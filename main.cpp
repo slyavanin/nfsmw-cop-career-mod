@@ -111,6 +111,8 @@ bool g_sirenAudioComponentLogged = false;
 bool g_sirenPlayerBodyLogged = false;
 bool g_sirenCopBodyLogged = false;
 bool g_sirenAIBodyLogged = false;
+bool g_playerAudioStateDumped = false;
+bool g_copAudioStateDumped = false;
 DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
@@ -164,6 +166,34 @@ void DebugWrite(const char* message) {
     WriteFile(file, message, static_cast<DWORD>(std::strlen(message)), &written, nullptr);
     WriteFile(file, newline, sizeof(newline) - 1, &written, nullptr);
     CloseHandle(file);
+}
+
+void DebugAudioState(const char* owner, const std::uint8_t* state) {
+    if (!owner || !IsReadable(state, 0x22Eu)) return;
+    char line[320]{};
+    wsprintfA(
+        line,
+        "%s audio: ptr=%p type=%ld desired=%ld current=%ld "
+        "flags90=%u 94=%u 95=%u 96=%u 97=%u 6c=%u enabled=%u "
+        "sirenSub=%08lX/%08lX/%08lX/%08lX/%08lX/%08lX",
+        owner, state,
+        *reinterpret_cast<const LONG*>(state + 0x228),
+        *reinterpret_cast<const LONG*>(state + 0xA0),
+        *reinterpret_cast<const LONG*>(state + 0x98),
+        static_cast<unsigned>(state[0x90]),
+        static_cast<unsigned>(state[0x94]),
+        static_cast<unsigned>(state[0x95]),
+        static_cast<unsigned>(state[0x96]),
+        static_cast<unsigned>(state[0x97]),
+        static_cast<unsigned>(state[0x6C]),
+        static_cast<unsigned>(state[0x22D]),
+        *reinterpret_cast<const DWORD*>(state + 0x78),
+        *reinterpret_cast<const DWORD*>(state + 0x7C),
+        *reinterpret_cast<const DWORD*>(state + 0x80),
+        *reinterpret_cast<const DWORD*>(state + 0x84),
+        *reinterpret_cast<const DWORD*>(state + 0x88),
+        *reinterpret_cast<const DWORD*>(state + 0x8C));
+    DebugWrite(line);
 }
 
 template <typename Fn>
@@ -611,6 +641,14 @@ void UpdatePoliceSirenBackingState() {
         }
         auto* body = *reinterpret_cast<std::uint8_t**>(
             component + kAudioComponentBodyOffset);
+        auto* audioState = *reinterpret_cast<std::uint8_t**>(
+            component + kAudioComponentStateOffset);
+        if (!g_copAudioStateDumped && IsReadable(body) &&
+            *reinterpret_cast<void**>(body) ==
+                reinterpret_cast<void*>(Rebase(kCopVehicleStateVtable))) {
+            DebugAudioState("AI CopCar", audioState);
+            g_copAudioStateDumped = true;
+        }
         if (!IsReadable(
                 body,
                 kPhysicsVehicleSimableOffset + sizeof(void*)) ||
@@ -618,8 +656,6 @@ void UpdatePoliceSirenBackingState() {
                 body + kPhysicsVehicleSimableOffset) != playerSimable) {
             continue;
         }
-        auto* audioState = *reinterpret_cast<std::uint8_t**>(
-            component + kAudioComponentStateOffset);
         if (!IsReadable(
                 audioState + kPersistentAudioSirenStateOffset,
                 sizeof(int))) {
@@ -631,6 +667,10 @@ void UpdatePoliceSirenBackingState() {
         if (!g_sirenAudioComponentLogged) {
             DebugWrite("player siren audio controller found");
             g_sirenAudioComponentLogged = true;
+        }
+        if (!g_playerAudioStateDumped) {
+            DebugAudioState("police player", audioState);
+            g_playerAudioStateDumped = true;
         }
         void* vtable = *reinterpret_cast<void**>(body);
         if (vtable == reinterpret_cast<void*>(Rebase(kCopVehicleStateVtable)) &&
