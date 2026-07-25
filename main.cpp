@@ -23,7 +23,6 @@ constexpr std::uintptr_t kCopVehicleStateVtable = 0x008AC0B4u;
 constexpr std::uintptr_t kCopVehicleStateUpdate = 0x00694660u;
 constexpr std::uintptr_t kAIVehicleStateVtable = 0x008AC0FCu;
 constexpr std::uintptr_t kAIVehicleStateUpdate = 0x00694700u;
-constexpr std::uintptr_t kSetAudioSirenStateAddress = 0x004B57E0u;
 constexpr std::uintptr_t kActiveVehicleComponentsAddress = 0x00913E74u;
 constexpr std::uintptr_t kActiveVehicleComponentCountAddress = 0x00913E7Cu;
 constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
@@ -86,7 +85,6 @@ using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 using GetGameElementFn = void*(CPA_CDECL*)(int);
 using HudTickFn = void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
 using PlayerVehicleStateFn = void(CPA_THISCALL*)(void*, void*);
-using SetAudioSirenStateFn = void(CPA_THISCALL*)(void*, int, int);
 using BarrierFn = void(CPA_THISCALL*)(void*);
 
 SetCopGoalFn g_originalSetCopGoal = nullptr;
@@ -119,8 +117,6 @@ DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
 DWORD g_nextRetargetAt = 0;
 int g_sirenOnState = kDefaultSirenOn;
 int g_liveSirenState = kDefaultSirenOn;
-void* g_armedSirenAudioState = nullptr;
-int g_armedSirenState = -1;
 void* g_focusRacer = nullptr;
 bool g_wasPoliceMode = false;
 int g_lastModeGate = -1;
@@ -629,16 +625,9 @@ void UpdatePoliceSirenBackingState() {
                 sizeof(int))) {
             continue;
         }
-        if (g_armedSirenAudioState != audioState ||
-            g_armedSirenState != g_liveSirenState) {
-            const auto setSirenState =
-                reinterpret_cast<SetAudioSirenStateFn>(
-                    Rebase(kSetAudioSirenStateAddress));
-            setSirenState(audioState, g_liveSirenState, 0);
-            g_armedSirenAudioState = audioState;
-            g_armedSirenState = g_liveSirenState;
-            DebugWrite("native siren voice armed for police player");
-        }
+        *reinterpret_cast<int*>(
+            audioState + kPersistentAudioSirenStateOffset) =
+            g_liveSirenState;
         if (!g_sirenAudioComponentLogged) {
             DebugWrite("player siren audio controller found");
             g_sirenAudioComponentLogged = true;
@@ -694,7 +683,6 @@ void InjectPlayerSirenState(void* self, void* audioState) {
     *reinterpret_cast<int*>(
         static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset) =
         g_liveSirenState;
-    UpdatePoliceSirenBackingState();
     if (!g_sirenStateAppliedLogged) {
         DebugWrite("active siren state injected into player audio frame");
         g_sirenStateAppliedLogged = true;
