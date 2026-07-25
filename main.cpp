@@ -145,7 +145,7 @@ bool g_carSfxCreateHookInstalled = false;
 bool g_carSfxContainerHookInstalled = false;
 volatile LONG g_carSfxSirenBindCount = 0;
 volatile LONG g_carSfxContainerRecordIndex = 0;
-void* g_recentCarSfxContainers[64]{};
+void* g_recentCarSfxContainers[256]{};
 void* g_lastPlayerSirenController = nullptr;
 void* g_lastPlayerSirenOwner = nullptr;
 void* g_lastCopSirenController = nullptr;
@@ -679,8 +679,7 @@ void* FindPlayerCarSfxContainer(void* audioState) {
     for (void* candidate : g_recentCarSfxContainers) {
         if (!IsReadable(candidate, 0x3Cu)) continue;
         const auto* bytes = static_cast<const std::uint8_t*>(candidate);
-        if (*reinterpret_cast<void* const*>(bytes + 0x34u) != audioState ||
-            *reinterpret_cast<const int*>(bytes + 0x14u) != 0) {
+        if (*reinterpret_cast<void* const*>(bytes + 0x34u) != audioState) {
             continue;
         }
         return candidate;
@@ -691,8 +690,7 @@ void* FindPlayerCarSfxContainer(void* audioState) {
 bool CreateDeferredPlayerSiren(void* container, void* audioState) {
     if (!IsReadable(container, 0x3Cu) || !audioState) return false;
     auto* owner = static_cast<std::uint8_t*>(container);
-    if (*reinterpret_cast<void**>(owner + 0x34u) != audioState ||
-        *reinterpret_cast<const int*>(owner + 0x14u) != 0) {
+    if (*reinterpret_cast<void**>(owner + 0x34u) != audioState) {
         return false;
     }
 
@@ -998,11 +996,7 @@ void CPA_THISCALL HookInitializeCarSfxContainer(
     // HUD thread; the previous implementation modified this construction
     // phase and could start CARSFX on a partial vehicle graph.
     g_originalInitializeCarSfxContainer(self, componentMask);
-    if (!IsReadable(self, 0x3Cu) ||
-        *reinterpret_cast<const int*>(
-            static_cast<const std::uint8_t*>(self) + 0x14u) != 0) {
-        return;
-    }
+    if (!IsReadable(self, 0x3Cu)) return;
     const LONG sequence = InterlockedIncrement(
         &g_carSfxContainerRecordIndex);
     InterlockedExchangePointer(
