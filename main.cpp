@@ -262,6 +262,28 @@ void DebugSirenController(
     DebugWrite(line);
 }
 
+void DebugSirenMixer(const void* mixer, const void* voice) {
+    if (!IsReadable(mixer, 0x0Cu)) return;
+    const auto* mixerWords = static_cast<const DWORD*>(mixer);
+    char line[320]{};
+    if (IsReadable(voice, 0x28u)) {
+        const auto* voiceWords = static_cast<const DWORD*>(voice);
+        wsprintfA(
+            line,
+            "player siren mixer: %08lX/%08lX/%08lX "
+            "voice: %08lX/%08lX/%08lX/%08lX/%08lX/%08lX/%08lX/%08lX",
+            mixerWords[0], mixerWords[1], mixerWords[2],
+            voiceWords[0], voiceWords[1], voiceWords[2], voiceWords[3],
+            voiceWords[4], voiceWords[5], voiceWords[6], voiceWords[7]);
+    } else {
+        wsprintfA(
+            line,
+            "player siren mixer: %08lX/%08lX/%08lX voice unavailable",
+            mixerWords[0], mixerWords[1], mixerWords[2]);
+    }
+    DebugWrite(line);
+}
+
 template <typename Fn>
 Fn VirtualFunction(void* object, std::size_t slot) {
     if (!IsReadable(object)) return nullptr;
@@ -782,6 +804,17 @@ bool CreateDeferredPlayerSiren(void* container, void* audioState) {
     }
     std::memcpy(g_playerSirenPrimaryMixer, primaryMixer, 0x40u);
     std::memcpy(g_playerSirenActiveMixer, activeMixer, 0x40u);
+
+    // The global fallback route is valid structurally, but it can still hold
+    // zero gain when no native AI cop siren has been initialized yet. The
+    // deferred player component owns this private copy, so make both gain
+    // controls audible without changing any global or AI-cop mixer state.
+    auto* activeMixerWords =
+        reinterpret_cast<std::uint32_t*>(g_playerSirenActiveMixer);
+    activeMixerWords[0] = 0x7FFF7FFFu;
+    activeMixerWords[2] =
+        (activeMixerWords[2] & 0xFFFF8000u) | 0x00007FFFu;
+
     *reinterpret_cast<void**>(siren + 0x0Cu) =
         g_playerSirenPrimaryMixer;
     *reinterpret_cast<void**>(siren + 0x10u) =
@@ -917,6 +950,14 @@ void UpdatePoliceSirenBackingState() {
                 DebugSirenController(
                     "police player", g_lastPlayerSirenController,
                     g_lastPlayerSirenOwner);
+                const auto* playerSirenBytes =
+                    static_cast<const std::uint8_t*>(
+                        g_lastPlayerSirenController);
+                DebugSirenMixer(
+                    *reinterpret_cast<void* const*>(
+                        playerSirenBytes + 0x10u),
+                    *reinterpret_cast<void* const*>(
+                        playerSirenBytes + 0x28u));
                 DebugWrite(
                     *reinterpret_cast<void**>(
                         static_cast<std::uint8_t*>(
