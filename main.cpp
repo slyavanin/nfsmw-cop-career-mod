@@ -4,59 +4,11 @@
 #include <cstdint>
 #include <cstring>
 
+#include "game_memory.hpp"
+
 namespace {
 
-constexpr std::uintptr_t kPreferredImageBase = 0x00400000u;
-constexpr std::uintptr_t kSetCopGoalAddress = 0x0042AB80u;
-constexpr std::uintptr_t kAcquireTargetAddress = 0x00423860u;
-constexpr std::uintptr_t kClearTargetAddress = 0x00409E60u;
-constexpr std::uintptr_t kRaceStatusAddress = 0x0091E000u;
-constexpr std::uintptr_t kIVehicleHandleAddress = 0x004040E0u;
-constexpr std::uintptr_t kFindInterfaceAddress = 0x005D59F0u;
-constexpr std::uintptr_t kGameGetPlayerElementAddress = 0x00612370u;
-constexpr std::uintptr_t kGameGetRacerElementAddress = 0x0060DB60u;
-constexpr std::uintptr_t kHudWidgetArrayVtable = 0x008A2538u;
-constexpr std::uintptr_t kHudWidgetArrayTick = 0x0058CA30u;
-constexpr std::uintptr_t kPlayerVehicleStateVtable = 0x008AC06Cu;
-constexpr std::uintptr_t kPlayerVehicleStateUpdate = 0x00694640u;
-constexpr std::uintptr_t kCopVehicleStateVtable = 0x008AC0B4u;
-constexpr std::uintptr_t kCopVehicleStateUpdate = 0x00694660u;
-constexpr std::uintptr_t kAIVehicleStateVtable = 0x008AC0FCu;
-constexpr std::uintptr_t kAIVehicleStateUpdate = 0x00694700u;
-constexpr std::uintptr_t kCarSfxSirenVtable = 0x00899954u;
-constexpr std::uintptr_t kCarSfxSirenBind = 0x004DEE80u;
-constexpr std::uintptr_t kCreateCarSfxComponentAddress = 0x004E5770u;
-constexpr std::uintptr_t kCreateCarSfxSirenAddress = 0x004F8750u;
-constexpr std::uintptr_t kInitializeCarSfxContainerAddress = 0x004F4AC0u;
-constexpr std::uintptr_t kActiveVehicleComponentsAddress = 0x00913E74u;
-constexpr std::uintptr_t kActiveVehicleComponentCountAddress = 0x00913E7Cu;
-constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
-constexpr std::uintptr_t kDisableBinBarriersAddress = 0x005E3030u;
-
-constexpr std::size_t kRaceInfoOffset = 0x18u;
-constexpr std::size_t kRaceInfoStride = 0x194u;
-constexpr std::size_t kRaceCountOffset = 0x1958u;
-constexpr std::size_t kRacePlayModeOffset = 0x1960u;
-constexpr std::size_t kRaceActivelyRacingOffset = 0x198Au;
-constexpr std::size_t kTargetSimableOffset = 0x1Cu;
-constexpr std::size_t kCopGoalVehicleDelta = 0x70Cu;
-constexpr std::size_t kLegacyGetTargetSlot = 0x64u / sizeof(void*);
-
-constexpr std::size_t kVehicleAiSlot = 43;
-constexpr std::size_t kAiPursuitSlot = 41;
-constexpr std::size_t kPursuitTargetSlot = 2;
-constexpr std::size_t kPlayerVehicleStateUpdateSlot = 10;
-constexpr std::size_t kCarSfxBindSlot = 5;
-constexpr int kCarSfxSirenComponentBit = 17;
-
 constexpr int kPlayModeRacing = 1;
-constexpr std::size_t kPhysicsVehicleSimableOffset = 0x34u;
-// CARSFX_Siren reads VehicleState::sirenMode at +0x1F4.  The temporary
-// vehicle-audio frame copied into that field stores the same value at +0x38.
-constexpr std::size_t kAudioSirenStateOffset = 0x38u;
-constexpr std::size_t kAudioComponentBodyOffset = 0x08u;
-constexpr std::size_t kAudioComponentStateOffset = 0x14u;
-constexpr std::size_t kPersistentAudioSirenStateOffset = 0x1F4u;
 constexpr int kDefaultSirenOn = 1;
 constexpr DWORD kDefaultRetargetIntervalMs = 250;
 constexpr int kMaxRaceEntries = 16;
@@ -148,12 +100,12 @@ bool g_carSfxContainerHookInstalled = false;
 volatile LONG g_carSfxSirenBindCount = 0;
 volatile LONG g_carSfxContainerRecordIndex = 0;
 void* g_recentCarSfxContainers[256]{};
-void* g_lastPlayerSirenController = nullptr;
-void* g_lastPlayerSirenOwner = nullptr;
-void* g_lastCopSirenController = nullptr;
-void* g_lastCopSirenOwner = nullptr;
-alignas(4) std::uint8_t g_playerSirenPrimaryMixer[0x40]{};
-alignas(4) std::uint8_t g_playerSirenActiveMixer[0x40]{};
+game::CarSfxSiren* g_lastPlayerSirenController = nullptr;
+game::CarSfxContainer* g_lastPlayerSirenOwner = nullptr;
+game::CarSfxSiren* g_lastCopSirenController = nullptr;
+game::CarSfxContainer* g_lastCopSirenOwner = nullptr;
+game::MixerControls g_playerSirenPrimaryMixer{};
+game::MixerControls g_playerSirenActiveMixer{};
 DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
@@ -172,7 +124,8 @@ KeyBinding g_abilityKeys[] = {
 };
 
 std::uintptr_t Rebase(std::uintptr_t preferredAddress) {
-    return g_imageBase + (preferredAddress - kPreferredImageBase);
+    return g_imageBase +
+        (preferredAddress - game::address::PreferredImageBase);
 }
 
 bool IsReadable(const void* ptr, std::size_t size = sizeof(void*)) {
@@ -209,78 +162,80 @@ void DebugWrite(const char* message) {
     CloseHandle(file);
 }
 
-void DebugAudioState(const char* owner, const std::uint8_t* state) {
-    if (!owner || !IsReadable(state, 0x22Eu)) return;
+void DebugAudioState(
+    const char* owner, const game::VehicleAudioState* state) {
+    if (!owner ||
+        !IsReadable(state, game::VehicleAudioState::MinimumReadableSize)) {
+        return;
+    }
+    const auto* bytes =
+        reinterpret_cast<const std::uint8_t*>(state);
     char line[320]{};
     wsprintfA(
         line,
         "%s audio: ptr=%p type=%ld siren=%ld legacyA0=%ld "
         "flags90=%u 94=%u 95=%u 96=%u 97=%u 6c=%u enabled=%u "
         "words78=%08lX/%08lX/%08lX/%08lX/%08lX/%08lX",
-        owner, state,
-        *reinterpret_cast<const LONG*>(state + 0x228),
-        *reinterpret_cast<const LONG*>(state + 0x1F4),
-        *reinterpret_cast<const LONG*>(state + 0xA0),
-        static_cast<unsigned>(state[0x90]),
-        static_cast<unsigned>(state[0x94]),
-        static_cast<unsigned>(state[0x95]),
-        static_cast<unsigned>(state[0x96]),
-        static_cast<unsigned>(state[0x97]),
-        static_cast<unsigned>(state[0x6C]),
-        static_cast<unsigned>(state[0x22D]),
-        *reinterpret_cast<const DWORD*>(state + 0x78),
-        *reinterpret_cast<const DWORD*>(state + 0x7C),
-        *reinterpret_cast<const DWORD*>(state + 0x80),
-        *reinterpret_cast<const DWORD*>(state + 0x84),
-        *reinterpret_cast<const DWORD*>(state + 0x88),
-        *reinterpret_cast<const DWORD*>(state + 0x8C));
+        owner, state, state->Type(), state->SirenMode(),
+        game::Field<const LONG>(state, 0xA0u),
+        static_cast<unsigned>(bytes[0x90]),
+        static_cast<unsigned>(bytes[0x94]),
+        static_cast<unsigned>(bytes[0x95]),
+        static_cast<unsigned>(bytes[0x96]),
+        static_cast<unsigned>(bytes[0x97]),
+        static_cast<unsigned>(bytes[0x6C]),
+        static_cast<unsigned>(state->Enabled()),
+        game::Field<const DWORD>(state, 0x78u),
+        game::Field<const DWORD>(state, 0x7Cu),
+        game::Field<const DWORD>(state, 0x80u),
+        game::Field<const DWORD>(state, 0x84u),
+        game::Field<const DWORD>(state, 0x88u),
+        game::Field<const DWORD>(state, 0x8Cu));
     DebugWrite(line);
 }
 
 void DebugSirenController(
-    const char* label, const void* controller, const void* owner) {
-    if (!label || !IsReadable(controller, 0x3Cu) ||
-        !IsReadable(owner, 0x38u)) {
+    const char* label, const game::CarSfxSiren* controller,
+    const game::CarSfxContainer* owner) {
+    if (!label ||
+        !IsReadable(controller, game::CarSfxSiren::Size) ||
+        !IsReadable(owner, game::CarSfxContainer::MinimumReadableSize)) {
         return;
     }
-    const auto* bytes = static_cast<const std::uint8_t*>(controller);
-    const auto* ownerBytes = static_cast<const std::uint8_t*>(owner);
     char line[320]{};
     wsprintfA(
         line,
         "%s CARSFX_Siren: self=%p owner=%p ownerType=%ld state=%p "
         "linkC=%p link10=%p primary14=%p active18=%p voice28=%p "
         "mode38=%ld",
-        label, controller, owner,
-        *reinterpret_cast<const LONG*>(ownerBytes + 0x14u),
-        *reinterpret_cast<void* const*>(ownerBytes + 0x34u),
-        *reinterpret_cast<void* const*>(bytes + 0x0Cu),
-        *reinterpret_cast<void* const*>(bytes + 0x10u),
-        *reinterpret_cast<void* const*>(bytes + 0x14u),
-        *reinterpret_cast<void* const*>(bytes + 0x18u),
-        *reinterpret_cast<void* const*>(bytes + 0x28u),
-        *reinterpret_cast<const LONG*>(bytes + 0x38u));
+        label, controller, owner, owner->OwnerType(), owner->State(),
+        controller->PrimaryMixer(), controller->ActiveMixer(),
+        controller->Owner(), controller->ActiveOwner(),
+        controller->Voice(), controller->CachedMode());
     DebugWrite(line);
 }
 
-void DebugSirenMixer(const void* mixer, const void* voice) {
-    if (!IsReadable(mixer, 0x0Cu)) return;
-    const auto* mixerWords = static_cast<const DWORD*>(mixer);
+void DebugSirenMixer(
+    const game::MixerControls* mixer, const game::AudioVoice* voice) {
+    if (!IsReadable(mixer, sizeof(*mixer))) return;
     char line[320]{};
-    if (IsReadable(voice, 0x28u)) {
-        const auto* voiceWords = static_cast<const DWORD*>(voice);
+    if (IsReadable(voice, game::AudioVoice::Size)) {
         wsprintfA(
             line,
             "player siren mixer: %08lX/%08lX/%08lX "
             "voice: %08lX/%08lX/%08lX/%08lX/%08lX/%08lX/%08lX/%08lX",
-            mixerWords[0], mixerWords[1], mixerWords[2],
-            voiceWords[0], voiceWords[1], voiceWords[2], voiceWords[3],
-            voiceWords[4], voiceWords[5], voiceWords[6], voiceWords[7]);
+            mixer->PackedGain(), mixer->PackedPitch(),
+            mixer->SpatialGain(), voice->Handle(),
+            voice->PrimaryGain(), voice->Pitch(),
+            voice->SecondaryGain(), voice->SpatialAttenuation(),
+            voice->SirenMode(), voice->EventId(),
+            game::Field<const DWORD>(voice, 0x1Cu));
     } else {
         wsprintfA(
             line,
             "player siren mixer: %08lX/%08lX/%08lX voice unavailable",
-            mixerWords[0], mixerWords[1], mixerWords[2]);
+            mixer->PackedGain(), mixer->PackedPitch(),
+            mixer->SpatialGain());
     }
     DebugWrite(line);
 }
@@ -299,9 +254,11 @@ void* FindIVehicle(void* simable) {
         static_cast<std::uint8_t*>(simable) + sizeof(void*));
     if (!IsReadable(comObject)) return nullptr;
     const auto getHandle =
-        reinterpret_cast<GetInterfaceHandleFn>(Rebase(kIVehicleHandleAddress));
+        reinterpret_cast<GetInterfaceHandleFn>(
+            Rebase(game::address::global::VehicleInterfaceHandle));
     const auto findInterface =
-        reinterpret_cast<FindInterfaceFn>(Rebase(kFindInterfaceAddress));
+        reinterpret_cast<FindInterfaceFn>(
+            Rebase(game::address::function::FindInterface));
     return findInterface(comObject, getHandle());
 }
 
@@ -331,37 +288,44 @@ bool VehicleActive(void* vehicle) {
 
 void* VehicleAI(void* vehicle) {
     using Fn = void*(CPA_THISCALL*)(void*);
-    const auto fn = VirtualFunction<Fn>(vehicle, kVehicleAiSlot);
+    const auto fn = VirtualFunction<Fn>(vehicle, game::slot::VehicleAi);
     return fn ? fn(vehicle) : nullptr;
 }
 
 void* AiPursuit(void* ai) {
     using Fn = void*(CPA_THISCALL*)(void*);
-    const auto fn = VirtualFunction<Fn>(ai, kAiPursuitSlot);
+    const auto fn = VirtualFunction<Fn>(ai, game::slot::AiPursuit);
     return fn ? fn(ai) : nullptr;
 }
 
 void* PursuitTarget(void* pursuit) {
     using Fn = void*(CPA_THISCALL*)(void*);
-    const auto fn = VirtualFunction<Fn>(pursuit, kPursuitTargetSlot);
+    const auto fn = VirtualFunction<Fn>(pursuit, game::slot::PursuitTarget);
     return fn ? fn(pursuit) : nullptr;
 }
 
 void* TargetSimable(void* target) {
-    if (!IsReadable(target, kTargetSimableOffset + sizeof(void*))) return nullptr;
+    if (!IsReadable(
+            target,
+            game::layout::PursuitTargetSimable + sizeof(void*))) {
+        return nullptr;
+    }
     return *reinterpret_cast<void**>(
-        static_cast<std::uint8_t*>(target) + kTargetSimableOffset);
+        static_cast<std::uint8_t*>(target) +
+        game::layout::PursuitTargetSimable);
 }
 
 void Acquire(void* target, void* simable) {
     if (!target || !simable || TargetSimable(target) == simable) return;
-    const auto fn = reinterpret_cast<TargetFn>(Rebase(kAcquireTargetAddress));
+    const auto fn = reinterpret_cast<TargetFn>(
+        Rebase(game::address::function::AcquirePursuitTarget));
     fn(target, simable);
 }
 
 void Clear(void* target) {
     if (!target) return;
-    const auto fn = reinterpret_cast<ClearTargetFn>(Rebase(kClearTargetAddress));
+    const auto fn = reinterpret_cast<ClearTargetFn>(
+        Rebase(game::address::function::ClearPursuitTarget));
     fn(target);
 }
 
@@ -378,30 +342,35 @@ bool ContainsCop(const char* value) {
 
 void* PlayerSimable() {
     const auto getPlayer = reinterpret_cast<GetGameElementFn>(
-        Rebase(kGameGetPlayerElementAddress));
+        Rebase(game::address::function::GetPlayerGameElement));
     return getPlayer ? getPlayer(0) : nullptr;
 }
 
 void* RacerSimable(int zeroBasedIndex) {
     const auto getRacer = reinterpret_cast<GetGameElementFn>(
-        Rebase(kGameGetRacerElementAddress));
+        Rebase(game::address::function::GetRacerGameElement));
     // Game_GetRacerElement uses one-based racer indices.
     return getRacer ? getRacer(zeroBasedIndex + 1) : nullptr;
 }
 
 std::uint8_t* RaceStatus() {
-    auto** slot = reinterpret_cast<void**>(Rebase(kRaceStatusAddress));
+    auto** slot = reinterpret_cast<void**>(
+        Rebase(game::address::global::RaceStatus));
     if (!IsReadable(slot)) return nullptr;
     auto* status = static_cast<std::uint8_t*>(*slot);
-    return IsReadable(status, kRaceActivelyRacingOffset + 1) ? status : nullptr;
+    return IsReadable(
+               status, game::layout::RaceActivelyRacing + 1)
+        ? status
+        : nullptr;
 }
 
 bool RaceIsActive() {
     auto* status = RaceStatus();
     if (!status) return false;
-    return *reinterpret_cast<int*>(status + kRacePlayModeOffset) ==
+    return *reinterpret_cast<int*>(
+               status + game::layout::RacePlayMode) ==
                kPlayModeRacing &&
-           status[kRaceActivelyRacingOffset] != 0;
+           status[game::layout::RaceActivelyRacing] != 0;
 }
 
 void SuppressTrackBarriers() {
@@ -412,7 +381,7 @@ void SuppressTrackBarriers() {
     void* status = RaceStatus();
     if (!status) return;
     const auto disable = reinterpret_cast<BarrierFn>(
-        Rebase(kDisableBinBarriersAddress));
+        Rebase(game::address::function::DisableTrackBarriers));
     disable(status);
     g_barriersSuppressed = true;
     DebugWrite("race barriers disabled for police-player mode");
@@ -423,7 +392,7 @@ void RestoreTrackBarriers() {
     void* status = RaceStatus();
     if (status && g_barrierFunctionsSupported) {
         const auto enable = reinterpret_cast<BarrierFn>(
-            Rebase(kEnableBinBarriersAddress));
+            Rebase(game::address::function::EnableTrackBarriers));
         enable(status);
         DebugWrite("race barriers restored");
     }
@@ -464,11 +433,14 @@ bool PolicePlayerMode(void** playerVehicleOut, void** playerSimableOut) {
 bool RacerInfoAllowsTarget(void* simable) {
     auto* status = RaceStatus();
     if (!status) return false;
-    int count = *reinterpret_cast<int*>(status + kRaceCountOffset);
+    int count = *reinterpret_cast<int*>(
+        status + game::layout::RaceCount);
     if (count < 0) return false;
     if (count > kMaxRaceEntries) count = kMaxRaceEntries;
     for (int i = 0; i < count; ++i) {
-        auto* info = status + kRaceInfoOffset + i * kRaceInfoStride;
+        auto* info =
+            status + game::layout::RaceInfo +
+            i * game::layout::RaceInfoStride;
         if (RacerSimable(i) != simable) continue;
         const bool eliminated =
             info[28] || info[29] || info[30] || info[31] ||
@@ -502,7 +474,8 @@ void* SelectStableRacer(void* playerVehicle) {
     auto* status = RaceStatus();
     if (!status) return nullptr;
     void* playerSimable = PlayerSimable();
-    int count = *reinterpret_cast<int*>(status + kRaceCountOffset);
+    int count = *reinterpret_cast<int*>(
+        status + game::layout::RaceCount);
     if (count < 0) return nullptr;
     if (count > kMaxRaceEntries) count = kMaxRaceEntries;
     for (int i = 0; i < count; ++i) {
@@ -702,158 +675,171 @@ void UpdateController() {
     RetargetAllCops(playerVehicle, playerSimable, racer);
 }
 
-void* FindPlayerCarSfxContainer(void* audioState) {
+game::CarSfxContainer* FindPlayerCarSfxContainer(
+    game::VehicleAudioState* audioState) {
     if (!audioState) return nullptr;
     for (void* candidate : g_recentCarSfxContainers) {
-        if (!IsReadable(candidate, 0x3Cu)) continue;
-        const auto* bytes = static_cast<const std::uint8_t*>(candidate);
-        if (*reinterpret_cast<void* const*>(bytes + 0x34u) != audioState) {
+        auto* container =
+            static_cast<game::CarSfxContainer*>(candidate);
+        if (!IsReadable(
+                container,
+                game::CarSfxContainer::MinimumReadableSize) ||
+            container->State() != audioState) {
             continue;
         }
-        return candidate;
+        return container;
     }
     return nullptr;
 }
 
-bool CreateDeferredPlayerSiren(void* container, void* audioState) {
-    if (!IsReadable(container, 0x3Cu) || !audioState) return false;
-    auto* owner = static_cast<std::uint8_t*>(container);
-    if (*reinterpret_cast<void**>(owner + 0x34u) != audioState) {
-        return false;
-    }
+bool IsCarSfxSiren(const game::CarSfxComponent* component) {
+    return IsReadable(component) &&
+        *reinterpret_cast<void* const*>(component) ==
+            reinterpret_cast<void*>(
+                Rebase(game::address::vtable::CarSfxSiren));
+}
 
-    void* cursor = *reinterpret_cast<void**>(owner + 0x24u);
-    void* tail = nullptr;
-    for (int i = 0; cursor && i < 64; ++i) {
-        if (!IsReadable(cursor, 8u)) return false;
-        if (*reinterpret_cast<void**>(cursor) ==
-            reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable))) {
-            g_lastPlayerSirenController = cursor;
-            g_lastPlayerSirenOwner = container;
-            return true;
-        }
-        tail = cursor;
-        cursor = *reinterpret_cast<void**>(
-            static_cast<std::uint8_t*>(cursor) + 0x04u);
-    }
-    if (cursor) return false;
-
-    void* context = *reinterpret_cast<void**>(owner + 0x0Cu);
-    if (!IsReadable(context, 0x10u)) return false;
-    const int ownerType = *reinterpret_cast<const int*>(
-        static_cast<const std::uint8_t*>(context) + 0x0Cu);
-    const int channel = *reinterpret_cast<const int*>(owner + 0x10u);
-
-    const auto createSiren = reinterpret_cast<CreateCarSfxSirenFn>(
-        Rebase(kCreateCarSfxSirenAddress));
-    auto* siren = static_cast<std::uint8_t*>(createSiren(0));
-    if (!IsReadable(siren, 0x40u) ||
-        *reinterpret_cast<void**>(siren) !=
-            reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable))) {
-        return false;
-    }
+std::uint32_t BuildCarSfxComponentKey(
+    int ownerType, int channel, int componentBit) {
     std::uint32_t key =
         (static_cast<std::uint32_t>(ownerType) << 5) |
         static_cast<std::uint32_t>(channel);
     key =
-        (key << 7) |
-        static_cast<std::uint32_t>(kCarSfxSirenComponentBit);
-    *reinterpret_cast<std::uint32_t*>(siren + 0x20u) = key << 4;
+        (key << 7) | static_cast<std::uint32_t>(componentBit);
+    return key << 4;
+}
+
+bool CreateDeferredPlayerSiren(
+    game::CarSfxContainer* owner,
+    game::VehicleAudioState* audioState) {
+    if (!IsReadable(
+            owner, game::CarSfxContainer::MinimumReadableSize) ||
+        !audioState || owner->State() != audioState) {
+        return false;
+    }
+
+    auto* cursor = owner->ActiveComponents();
+    game::CarSfxComponent* tail = nullptr;
+    for (int i = 0; cursor && i < 64; ++i) {
+        if (!IsReadable(cursor, sizeof(void*) * 2)) return false;
+        if (IsCarSfxSiren(cursor)) {
+            g_lastPlayerSirenController =
+                static_cast<game::CarSfxSiren*>(cursor);
+            g_lastPlayerSirenOwner = owner;
+            return true;
+        }
+        tail = cursor;
+        cursor = static_cast<game::CarSfxComponent*>(cursor->Next());
+    }
+    if (cursor) return false;
+
+    const auto* context = owner->Context();
+    if (!IsReadable(context, 0x10u)) return false;
+
+    const auto createSiren = reinterpret_cast<CreateCarSfxSirenFn>(
+        Rebase(game::address::function::CreateCarSfxSiren));
+    auto* siren =
+        static_cast<game::CarSfxSiren*>(createSiren(0));
+    if (!IsReadable(siren, game::CarSfxSiren::Size) ||
+        !IsCarSfxSiren(siren)) {
+        return false;
+    }
+    siren->Key() = BuildCarSfxComponentKey(
+        context->OwnerType(), owner->Channel(),
+        game::CarSfxSiren::ComponentBit);
 
     using BindFn = void(CPA_THISCALL*)(void*, void*);
-    const auto bind = VirtualFunction<BindFn>(siren, kCarSfxBindSlot);
+    const auto bind =
+        VirtualFunction<BindFn>(siren, game::slot::CarSfxBind);
     using InitializeFn = void(CPA_THISCALL*)(void*);
     const auto initialize = VirtualFunction<InitializeFn>(siren, 7);
     if (!bind || !initialize) return false;
-    bind(siren, container);
+    bind(siren, owner);
 
-    *reinterpret_cast<void**>(siren + 0x04u) = nullptr;
+    siren->Next() = nullptr;
     if (tail) {
-        *reinterpret_cast<void**>(
-            static_cast<std::uint8_t*>(tail) + 0x04u) = siren;
+        tail->Next() = siren;
     } else {
-        *reinterpret_cast<void**>(owner + 0x24u) = siren;
+        owner->ActiveComponents() = siren;
     }
-    ++*reinterpret_cast<int*>(owner + 0x2Cu);
+    ++owner->ActiveComponentCount();
 
     // A component created during the normal container pass receives mixer
     // routes before Initialize(). A deferred component misses that pass.
     // Clone the controls of a live native cop siren when available, keeping
     // private storage so cleanup cannot mutate the AI cop's routes.
-    const void* primaryMixer =
-        reinterpret_cast<void*>(Rebase(0x00914380u));
-    const void* activeMixer =
-        reinterpret_cast<void*>(Rebase(0x009143C0u));
-    if (IsReadable(g_lastCopSirenController, 0x14u) &&
-        *reinterpret_cast<void**>(g_lastCopSirenController) ==
-            reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable))) {
-        const auto* copSiren = static_cast<const std::uint8_t*>(
-            g_lastCopSirenController);
-        const void* candidatePrimary =
-            *reinterpret_cast<void* const*>(copSiren + 0x0Cu);
-        const void* candidateActive =
-            *reinterpret_cast<void* const*>(copSiren + 0x10u);
-        if (IsReadable(candidatePrimary, 0x40u)) {
+    const auto* primaryMixer =
+        reinterpret_cast<const game::MixerControls*>(
+            Rebase(game::address::global::DefaultSirenPrimaryMixer));
+    const auto* activeMixer =
+        reinterpret_cast<const game::MixerControls*>(
+            Rebase(game::address::global::DefaultSirenActiveMixer));
+    if (IsReadable(
+            g_lastCopSirenController, game::CarSfxSiren::Size) &&
+        IsCarSfxSiren(g_lastCopSirenController)) {
+        const auto* candidatePrimary =
+            g_lastCopSirenController->PrimaryMixer();
+        const auto* candidateActive =
+            g_lastCopSirenController->ActiveMixer();
+        if (IsReadable(candidatePrimary, sizeof(*candidatePrimary))) {
             primaryMixer = candidatePrimary;
         }
-        if (IsReadable(candidateActive, 0x40u)) {
+        if (IsReadable(candidateActive, sizeof(*candidateActive))) {
             activeMixer = candidateActive;
         }
     }
-    if (!IsReadable(primaryMixer, 0x40u) ||
-        !IsReadable(activeMixer, 0x40u)) {
+    if (!IsReadable(primaryMixer, sizeof(*primaryMixer)) ||
+        !IsReadable(activeMixer, sizeof(*activeMixer))) {
         return false;
     }
-    std::memcpy(g_playerSirenPrimaryMixer, primaryMixer, 0x40u);
-    std::memcpy(g_playerSirenActiveMixer, activeMixer, 0x40u);
+    std::memcpy(
+        &g_playerSirenPrimaryMixer, primaryMixer,
+        sizeof(g_playerSirenPrimaryMixer));
+    std::memcpy(
+        &g_playerSirenActiveMixer, activeMixer,
+        sizeof(g_playerSirenActiveMixer));
 
     // The global fallback route is valid structurally, but it can still hold
     // zero gain when no native AI cop siren has been initialized yet. The
     // deferred player component owns this private copy, so make both gain
     // controls audible without changing any global or AI-cop mixer state.
-    auto* activeMixerWords =
-        reinterpret_cast<std::uint32_t*>(g_playerSirenActiveMixer);
-    activeMixerWords[0] = 0x7FFF7FFFu;
-    activeMixerWords[2] =
-        (activeMixerWords[2] & 0xFFFF8000u) | 0x00007FFFu;
+    g_playerSirenActiveMixer.NormalizeAudibleGain();
 
-    *reinterpret_cast<void**>(siren + 0x0Cu) =
-        g_playerSirenPrimaryMixer;
-    *reinterpret_cast<void**>(siren + 0x10u) =
-        g_playerSirenActiveMixer;
+    siren->PrimaryMixer() = &g_playerSirenPrimaryMixer;
+    siren->ActiveMixer() = &g_playerSirenActiveMixer;
     initialize(siren);
 
     g_lastPlayerSirenController = siren;
-    g_lastPlayerSirenOwner = container;
+    g_lastPlayerSirenOwner = owner;
     DebugWrite("native player CARSFX_Siren created after vehicle initialization");
     return true;
 }
 
 bool EnsureDeferredPlayerSirenLinked(
-    std::uint8_t* owner, std::uint8_t* siren) {
-    if (!IsReadable(owner, 0x30u) || !IsReadable(siren, 8u)) {
+    game::CarSfxContainer* owner, game::CarSfxSiren* siren) {
+    if (!IsReadable(
+            owner, game::CarSfxContainer::MinimumReadableSize) ||
+        !IsReadable(siren, sizeof(void*) * 2)) {
         return false;
     }
 
-    void* cursor = *reinterpret_cast<void**>(owner + 0x24u);
-    void* tail = nullptr;
+    auto* cursor = owner->ActiveComponents();
+    game::CarSfxComponent* tail = nullptr;
     for (int i = 0; cursor && i < 64; ++i) {
-        if (!IsReadable(cursor, 8u)) return false;
+        if (!IsReadable(cursor, sizeof(void*) * 2)) return false;
         if (cursor == siren) return true;
         tail = cursor;
-        cursor = *reinterpret_cast<void**>(
-            static_cast<std::uint8_t*>(cursor) + 0x04u);
+        cursor = static_cast<game::CarSfxComponent*>(cursor->Next());
     }
     if (cursor) return false;
 
-    *reinterpret_cast<void**>(siren + 0x04u) = nullptr;
+    siren->Next() = nullptr;
     if (tail) {
-        *reinterpret_cast<void**>(
-            static_cast<std::uint8_t*>(tail) + 0x04u) = siren;
+        tail->Next() = siren;
     } else {
-        *reinterpret_cast<void**>(owner + 0x24u) = siren;
+        owner->ActiveComponents() = siren;
     }
-    ++*reinterpret_cast<int*>(owner + 0x2Cu);
+    ++owner->ActiveComponentCount();
     if (!g_deferredSirenRelinkLogged) {
         DebugWrite(
             "player siren restored in finalized native CARSFX list");
@@ -863,13 +849,10 @@ bool EnsureDeferredPlayerSirenLinked(
 }
 
 void PrimeDeferredPlayerSiren() {
-    auto* siren = static_cast<std::uint8_t*>(
-        g_lastPlayerSirenController);
-    auto* owner = static_cast<std::uint8_t*>(
-        g_lastPlayerSirenOwner);
-    if (!IsReadable(siren, 0x40u) ||
-        *reinterpret_cast<void**>(siren) !=
-            reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable))) {
+    auto* siren = g_lastPlayerSirenController;
+    auto* owner = g_lastPlayerSirenOwner;
+    if (!IsReadable(siren, game::CarSfxSiren::Size) ||
+        !IsCarSfxSiren(siren)) {
         return;
     }
     if (!EnsureDeferredPlayerSirenLinked(owner, siren)) return;
@@ -879,7 +862,7 @@ void PrimeDeferredPlayerSiren() {
     // the correct thread. Only seed the late-created mode cache here: calling
     // those virtual methods again from the HUD tick submits the same voice
     // out of phase and makes the audio engine repeatedly replace its handle.
-    *reinterpret_cast<int*>(siren + 0x38u) = g_liveSirenState;
+    siren->CachedMode() = g_liveSirenState;
     if (!g_deferredSirenTickLogged) {
         DebugWrite(
             "deferred player siren handed to native audio-frame updates");
@@ -902,49 +885,46 @@ void UpdatePoliceSirenBackingState() {
         g_sirenConfiguredStateLogged = true;
     }
 
-    auto** components = reinterpret_cast<void**>(
+    auto** components =
+        reinterpret_cast<game::ActiveVehicleAudioComponent**>(
         *reinterpret_cast<std::uintptr_t*>(
-            Rebase(kActiveVehicleComponentsAddress)));
+            Rebase(
+                game::address::global::
+                    ActiveVehicleAudioComponents)));
     const int count = *reinterpret_cast<int*>(
-        Rebase(kActiveVehicleComponentCountAddress));
+        Rebase(
+            game::address::global::
+                ActiveVehicleAudioComponentCount));
     if (!components || count <= 0 || count > kMaxActiveVehicleComponents ||
         !IsReadable(components, static_cast<std::size_t>(count) * sizeof(void*))) {
         return;
     }
     for (int i = 0; i < count; ++i) {
-        auto* component = static_cast<std::uint8_t*>(components[i]);
-        if (!IsReadable(
-                component,
-                kAudioComponentStateOffset + sizeof(void*))) {
+        auto* component = components[i];
+        if (!IsReadable(component, 0x18u)) {
             continue;
         }
-        auto* body = *reinterpret_cast<std::uint8_t**>(
-            component + kAudioComponentBodyOffset);
-        auto* audioState = *reinterpret_cast<std::uint8_t**>(
-            component + kAudioComponentStateOffset);
+        auto* body = component->Vehicle();
+        auto* audioState = component->State();
         if (!g_copAudioStateDumped && IsReadable(body) &&
             *reinterpret_cast<void**>(body) ==
-                reinterpret_cast<void*>(Rebase(kCopVehicleStateVtable))) {
+                reinterpret_cast<void*>(
+                    Rebase(game::address::vtable::CopVehicle))) {
             DebugAudioState("AI CopCar", audioState);
             g_copAudioStateDumped = true;
         }
-        if (!IsReadable(
-                body,
-                kPhysicsVehicleSimableOffset + sizeof(void*)) ||
-            *reinterpret_cast<void**>(
-                body + kPhysicsVehicleSimableOffset) != playerSimable) {
+        if (!IsReadable(body, 0x38u) ||
+            body->Simable() != playerSimable) {
             continue;
         }
         if (!IsReadable(
-                audioState + kPersistentAudioSirenStateOffset,
-                sizeof(int))) {
+                audioState,
+                game::VehicleAudioState::MinimumReadableSize)) {
             continue;
         }
-        *reinterpret_cast<int*>(
-            audioState + kPersistentAudioSirenStateOffset) =
-            g_liveSirenState;
+        audioState->SirenMode() = g_liveSirenState;
         if (!g_lastPlayerSirenController) {
-            void* container = FindPlayerCarSfxContainer(audioState);
+            auto* container = FindPlayerCarSfxContainer(audioState);
             if (container) {
                 CreateDeferredPlayerSiren(container, audioState);
             }
@@ -967,42 +947,39 @@ void UpdatePoliceSirenBackingState() {
             DebugWrite(line);
 
             const bool hasPlayerController =
-                IsReadable(g_lastPlayerSirenController, 0x3Cu) &&
-                IsReadable(g_lastPlayerSirenOwner, 0x38u) &&
-                *reinterpret_cast<void**>(g_lastPlayerSirenController) ==
-                    reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable));
+                IsReadable(
+                    g_lastPlayerSirenController,
+                    game::CarSfxSiren::Size) &&
+                IsReadable(
+                    g_lastPlayerSirenOwner,
+                    game::CarSfxContainer::MinimumReadableSize) &&
+                IsCarSfxSiren(g_lastPlayerSirenController);
             if (hasPlayerController) {
                 // Reassert the secondary owner link after world setup in case
                 // another CARSFX initialization pass cleared it.
-                *reinterpret_cast<void**>(
-                    static_cast<std::uint8_t*>(
-                        g_lastPlayerSirenController) + 0x18u) =
+                g_lastPlayerSirenController->ActiveOwner() =
                     g_lastPlayerSirenOwner;
                 DebugSirenController(
                     "police player", g_lastPlayerSirenController,
                     g_lastPlayerSirenOwner);
-                const auto* playerSirenBytes =
-                    static_cast<const std::uint8_t*>(
-                        g_lastPlayerSirenController);
                 DebugSirenMixer(
-                    *reinterpret_cast<void* const*>(
-                        playerSirenBytes + 0x10u),
-                    *reinterpret_cast<void* const*>(
-                        playerSirenBytes + 0x28u));
+                    g_lastPlayerSirenController->ActiveMixer(),
+                    g_lastPlayerSirenController->Voice());
                 DebugWrite(
-                    *reinterpret_cast<void**>(
-                        static_cast<std::uint8_t*>(
-                            g_lastPlayerSirenOwner) + 0x34u) == audioState
+                    g_lastPlayerSirenOwner->State() == audioState
                         ? "player CARSFX_Siren is bound to the active audio state"
                         : "player CARSFX_Siren belongs to a different audio state");
             } else {
                 DebugWrite(
                     "no native CARSFX_Siren controller was created for the player");
             }
-            if (IsReadable(g_lastCopSirenController, 0x3Cu) &&
-                IsReadable(g_lastCopSirenOwner, 0x38u) &&
-                *reinterpret_cast<void**>(g_lastCopSirenController) ==
-                    reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable))) {
+            if (IsReadable(
+                    g_lastCopSirenController,
+                    game::CarSfxSiren::Size) &&
+                IsReadable(
+                    g_lastCopSirenOwner,
+                    game::CarSfxContainer::MinimumReadableSize) &&
+                IsCarSfxSiren(g_lastCopSirenController)) {
                 DebugSirenController(
                     "AI cop", g_lastCopSirenController,
                     g_lastCopSirenOwner);
@@ -1010,19 +987,22 @@ void UpdatePoliceSirenBackingState() {
             g_sirenControllerStateDumped = true;
         }
         void* vtable = *reinterpret_cast<void**>(body);
-        if (vtable == reinterpret_cast<void*>(Rebase(kCopVehicleStateVtable)) &&
+        if (vtable == reinterpret_cast<void*>(
+                          Rebase(game::address::vtable::CopVehicle)) &&
             !g_sirenCopBodyLogged) {
             DebugWrite("player uses the native CopCar physics body");
             g_sirenCopBodyLogged = true;
         } else if (
             vtable ==
-                reinterpret_cast<void*>(Rebase(kPlayerVehicleStateVtable)) &&
+                reinterpret_cast<void*>(
+                    Rebase(game::address::vtable::PlayerVehicle)) &&
             !g_sirenPlayerBodyLogged) {
             DebugWrite("player uses the native PlayerCar physics body");
             g_sirenPlayerBodyLogged = true;
         } else if (
             vtable ==
-                reinterpret_cast<void*>(Rebase(kAIVehicleStateVtable)) &&
+                reinterpret_cast<void*>(
+                    Rebase(game::address::vtable::AiVehicle)) &&
             !g_sirenAIBodyLogged) {
             DebugWrite("player uses the native AICar physics body");
             g_sirenAIBodyLogged = true;
@@ -1040,34 +1020,25 @@ void CPA_THISCALL HookHudTick(
 }
 
 void InjectPlayerSirenState(void* self, void* audioState) {
+    auto* vehicle = static_cast<game::PhysicsVehicle*>(self);
+    auto* snapshot =
+        static_cast<game::VehicleAudioSnapshot*>(audioState);
     if (!g_policeSirenEnabled ||
         !IsReadable(
-            static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset,
-            sizeof(int)) ||
+            snapshot,
+            game::VehicleAudioSnapshot::PersistentSirenReadableSize) ||
         !IsReadable(
-            static_cast<std::uint8_t*>(audioState) +
-                kPersistentAudioSirenStateOffset,
-            sizeof(int)) ||
-        !IsReadable(
-            static_cast<std::uint8_t*>(self) + kPhysicsVehicleSimableOffset,
-            sizeof(void*))) {
+            vehicle, game::PhysicsVehicle::MinimumReadableSize)) {
         return;
     }
 
     void* playerSimable = nullptr;
     if (!PolicePlayerMode(nullptr, &playerSimable)) return;
-    if (*reinterpret_cast<void**>(
-            static_cast<std::uint8_t*>(self) +
-            kPhysicsVehicleSimableOffset) != playerSimable) {
+    if (vehicle->Simable() != playerSimable) {
         return;
     }
-    *reinterpret_cast<int*>(
-        static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset) =
-        g_liveSirenState;
-    *reinterpret_cast<int*>(
-        static_cast<std::uint8_t*>(audioState) +
-            kPersistentAudioSirenStateOffset) =
-        g_liveSirenState;
+    snapshot->SirenMode() = g_liveSirenState;
+    snapshot->PersistentSirenMode() = g_liveSirenState;
     if (!g_sirenStateAppliedLogged) {
         DebugWrite("active siren state injected into player audio frame");
         g_sirenStateAppliedLogged = true;
@@ -1103,11 +1074,12 @@ void* CPA_THISCALL HookCreateCarSfxComponent(
     void* context, int channel, int componentBit) {
     void* component =
         g_originalCreateCarSfxComponent(context, channel, componentBit);
+    auto* carSfxContext =
+        static_cast<game::CarSfxContext*>(context);
     if (component || !g_enabled || !g_policeSirenEnabled ||
-        componentBit != kCarSfxSirenComponentBit ||
-        !IsReadable(context, 0x10u) ||
-        *reinterpret_cast<const int*>(
-            static_cast<const std::uint8_t*>(context) + 0x0Cu) != 0) {
+        componentBit != game::CarSfxSiren::ComponentBit ||
+        !IsReadable(carSfxContext, 0x10u) ||
+        carSfxContext->OwnerType() != 0) {
         return component;
     }
 
@@ -1117,20 +1089,13 @@ void* CPA_THISCALL HookCreateCarSfxComponent(
     // assigned by CreateCarSFXComponent. The caller performs the standard
     // bind, list insertion and voice initialization afterwards.
     const auto createSiren = reinterpret_cast<CreateCarSfxSirenFn>(
-        Rebase(kCreateCarSfxSirenAddress));
+        Rebase(game::address::function::CreateCarSfxSiren));
     component = createSiren(0);
     if (!IsReadable(component, 0x24u)) return nullptr;
 
-    const int ownerType = *reinterpret_cast<const int*>(
-        static_cast<const std::uint8_t*>(context) + 0x0Cu);
-    std::uint32_t key =
-        (static_cast<std::uint32_t>(ownerType) << 5) |
-        static_cast<std::uint32_t>(channel);
-    key =
-        (key << 7) | static_cast<std::uint32_t>(componentBit);
-    key <<= 4;
-    *reinterpret_cast<std::uint32_t*>(
-        static_cast<std::uint8_t*>(component) + 0x20u) = key;
+    static_cast<game::CarSfxComponent*>(component)->Key() =
+        BuildCarSfxComponentKey(
+            carSfxContext->OwnerType(), channel, componentBit);
     return component;
 }
 
@@ -1140,7 +1105,10 @@ void CPA_THISCALL HookInitializeCarSfxContainer(
     // HUD thread; the previous implementation modified this construction
     // phase and could start CARSFX on a partial vehicle graph.
     g_originalInitializeCarSfxContainer(self, componentMask);
-    if (!IsReadable(self, 0x3Cu)) return;
+    if (!IsReadable(
+            self, game::CarSfxContainer::MinimumReadableSize)) {
+        return;
+    }
     const LONG sequence = InterlockedIncrement(
         &g_carSfxContainerRecordIndex);
     InterlockedExchangePointer(
@@ -1154,7 +1122,12 @@ void CPA_THISCALL HookInitializeCarSfxContainer(
 
 void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
     g_originalCarSfxSirenBind(self, owner);
-    if (!IsReadable(self, 0x1Cu) || !IsReadable(owner, 0x18u)) {
+    auto* siren = static_cast<game::CarSfxSiren*>(self);
+    auto* container = static_cast<game::CarSfxContainer*>(owner);
+    if (!IsReadable(siren, game::CarSfxSiren::Size) ||
+        !IsReadable(
+            container,
+            game::CarSfxContainer::MinimumReadableSize)) {
         return;
     }
     InterlockedIncrement(&g_carSfxSirenBindCount);
@@ -1163,33 +1136,32 @@ void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
     // for owner type 0 (the player).  The CARSFX manager uses this link to
     // activate and spatialize the controller, so a police player can have a
     // valid siren mode while the siren object remains silent.
-    const int ownerType = *reinterpret_cast<const int*>(
-        static_cast<const std::uint8_t*>(owner) + 0x14u);
-    void* audioState = *reinterpret_cast<void**>(
-        static_cast<std::uint8_t*>(owner) + 0x34u);
+    const int ownerType = container->OwnerType();
+    auto* audioState = container->State();
     const bool isPlayerAudio =
-        IsReadable(audioState, 0x22Cu) &&
-        *reinterpret_cast<const int*>(
-            static_cast<const std::uint8_t*>(audioState) + 0x228u) == 0;
+        IsReadable(
+            audioState,
+            game::VehicleAudioState::MinimumReadableSize) &&
+        audioState->Type() == 0;
     if (ownerType == 2 && !isPlayerAudio) {
-        g_lastCopSirenController = self;
-        g_lastCopSirenOwner = owner;
+        g_lastCopSirenController = siren;
+        g_lastCopSirenOwner = container;
     }
     if (!isPlayerAudio) return;
-    g_lastPlayerSirenController = self;
-    g_lastPlayerSirenOwner = owner;
+    g_lastPlayerSirenController = siren;
+    g_lastPlayerSirenOwner = container;
     if (!g_enabled || !g_policeSirenEnabled) return;
-    *reinterpret_cast<void**>(
-        static_cast<std::uint8_t*>(self) + 0x18u) = owner;
+    siren->ActiveOwner() = container;
 }
 
 void ClearLegacyPersonalTarget(void* copGoalThis) {
     if (!copGoalThis) return;
     auto* vehiclePart =
-        static_cast<std::uint8_t*>(copGoalThis) - kCopGoalVehicleDelta;
+        static_cast<std::uint8_t*>(copGoalThis) -
+        game::layout::CopGoalVehicleDelta;
     using Fn = void*(CPA_THISCALL*)(void*);
     const auto getTarget =
-        VirtualFunction<Fn>(vehiclePart, kLegacyGetTargetSlot);
+        VirtualFunction<Fn>(vehiclePart, game::slot::LegacyGetTarget);
     Clear(getTarget ? getTarget(vehiclePart) : nullptr);
 }
 
@@ -1216,7 +1188,8 @@ void CPA_THISCALL HookSetCopGoal(
 }
 
 bool InstallSetCopGoalDetour() {
-    auto* target = reinterpret_cast<std::uint8_t*>(Rebase(kSetCopGoalAddress));
+    auto* target = reinterpret_cast<std::uint8_t*>(
+        Rebase(game::address::function::SetAiCopPursuitGoal));
     if (!IsReadable(target, sizeof(kExpectedSetCopGoalPrologue)) ||
         std::memcmp(target, kExpectedSetCopGoalPrologue,
                     sizeof(kExpectedSetCopGoalPrologue)) != 0) {
@@ -1258,12 +1231,13 @@ bool InstallSetCopGoalDetour() {
 
 bool InstallHudTickHook() {
     auto** slot = reinterpret_cast<void**>(
-        Rebase(kHudWidgetArrayVtable) + sizeof(void*));
+        Rebase(game::address::vtable::HudWidgetArray) + sizeof(void*));
     if (!IsReadable(slot)) {
         DebugWrite("unsupported speed.exe: HUD tick vtable mismatch");
         return false;
     }
-    if (*slot != reinterpret_cast<void*>(Rebase(kHudWidgetArrayTick))) {
+    if (*slot != reinterpret_cast<void*>(
+                     Rebase(game::address::function::HudWidgetArrayTick))) {
         if (IsExternalExecutableHook(*slot)) {
             DebugWrite("HUD tick already hooked; keeping the active controller");
             return true;
@@ -1291,8 +1265,8 @@ bool InstallPoliceSirenHook() {
         return true;
     }
     auto** slot = reinterpret_cast<void**>(
-        Rebase(kPlayerVehicleStateVtable) +
-        kPlayerVehicleStateUpdateSlot * sizeof(void*));
+        Rebase(game::address::vtable::PlayerVehicle) +
+        game::slot::VehicleAudioUpdate * sizeof(void*));
     if (!IsReadable(slot)) {
         DebugWrite(
             "unsupported speed.exe: player audio-state vtable mismatch; "
@@ -1300,7 +1274,10 @@ bool InstallPoliceSirenHook() {
         return false;
     }
     const bool playerHookChained =
-        *slot != reinterpret_cast<void*>(Rebase(kPlayerVehicleStateUpdate));
+        *slot != reinterpret_cast<void*>(
+                     Rebase(
+                         game::address::function::
+                             UpdatePlayerVehicleAudio));
     if (playerHookChained && !IsExternalExecutableHook(*slot)) {
         DebugWrite(
             "unsupported speed.exe: player audio-state vtable mismatch; "
@@ -1324,8 +1301,8 @@ bool InstallPoliceSirenHook() {
             : "player police siren audio-state hook installed");
 
     auto** copSlot = reinterpret_cast<void**>(
-        Rebase(kCopVehicleStateVtable) +
-        kPlayerVehicleStateUpdateSlot * sizeof(void*));
+        Rebase(game::address::vtable::CopVehicle) +
+        game::slot::VehicleAudioUpdate * sizeof(void*));
     if (!IsReadable(copSlot)) {
         DebugWrite(
             "unsupported speed.exe: CopCar audio-state vtable mismatch; "
@@ -1333,7 +1310,10 @@ bool InstallPoliceSirenHook() {
         return false;
     }
     const bool copHookChained =
-        *copSlot != reinterpret_cast<void*>(Rebase(kCopVehicleStateUpdate));
+        *copSlot != reinterpret_cast<void*>(
+                        Rebase(
+                            game::address::function::
+                                UpdateCopVehicleAudio));
     if (copHookChained && !IsExternalExecutableHook(*copSlot)) {
         DebugWrite(
             "unsupported speed.exe: CopCar audio-state vtable mismatch; "
@@ -1356,8 +1336,8 @@ bool InstallPoliceSirenHook() {
             : "CopCar police siren audio-state hook installed");
 
     auto** aiSlot = reinterpret_cast<void**>(
-        Rebase(kAIVehicleStateVtable) +
-        kPlayerVehicleStateUpdateSlot * sizeof(void*));
+        Rebase(game::address::vtable::AiVehicle) +
+        game::slot::VehicleAudioUpdate * sizeof(void*));
     if (!IsReadable(aiSlot)) {
         DebugWrite(
             "unsupported speed.exe: AICar audio-state vtable mismatch; "
@@ -1365,7 +1345,10 @@ bool InstallPoliceSirenHook() {
         return false;
     }
     const bool aiHookChained =
-        *aiSlot != reinterpret_cast<void*>(Rebase(kAIVehicleStateUpdate));
+        *aiSlot != reinterpret_cast<void*>(
+                       Rebase(
+                           game::address::function::
+                               UpdateAiVehicleAudio));
     if (aiHookChained && !IsExternalExecutableHook(*aiSlot)) {
         DebugWrite(
             "unsupported speed.exe: AICar audio-state vtable mismatch; "
@@ -1393,9 +1376,11 @@ bool InstallCarSfxSirenBindHook() {
     if (g_carSfxBindHookInstalled) return true;
     if (!g_policeSirenEnabled) return true;
     auto** slot = reinterpret_cast<void**>(
-        Rebase(kCarSfxSirenVtable) + kCarSfxBindSlot * sizeof(void*));
+        Rebase(game::address::vtable::CarSfxSiren) +
+        game::slot::CarSfxBind * sizeof(void*));
     if (!IsReadable(slot) ||
-        *slot != reinterpret_cast<void*>(Rebase(kCarSfxSirenBind))) {
+        *slot != reinterpret_cast<void*>(
+                     Rebase(game::address::function::BindCarSfxSiren))) {
         DebugWrite(
             "unsupported speed.exe: CARSFX_Siren bind vtable mismatch; "
             "player siren controller activation disabled");
@@ -1419,7 +1404,7 @@ bool InstallCarSfxSirenBindHook() {
 bool InstallCarSfxComponentFactoryHook() {
     if (g_carSfxCreateHookInstalled || !g_policeSirenEnabled) return true;
     auto* target = reinterpret_cast<std::uint8_t*>(
-        Rebase(kCreateCarSfxComponentAddress));
+        Rebase(game::address::function::CreateCarSfxComponent));
     if (!IsReadable(target, sizeof(kExpectedCreateCarSfxPrologue)) ||
         std::memcmp(
             target, kExpectedCreateCarSfxPrologue,
@@ -1475,7 +1460,7 @@ bool InstallCarSfxComponentFactoryHook() {
 bool InstallCarSfxContainerRecorderHook() {
     if (g_carSfxContainerHookInstalled || !g_policeSirenEnabled) return true;
     auto* target = reinterpret_cast<std::uint8_t*>(
-        Rebase(kInitializeCarSfxContainerAddress));
+        Rebase(game::address::function::InitializeCarSfxContainer));
     if (!IsReadable(target, sizeof(kExpectedInitializeCarSfxPrologue)) ||
         std::memcmp(
             target, kExpectedInitializeCarSfxPrologue,
@@ -1646,9 +1631,13 @@ DWORD WINAPI InitializePlugin(void*) {
     // their original first bytes would incorrectly disable interoperability.
     g_barrierFunctionsSupported =
         IsReadable(
-            reinterpret_cast<void*>(Rebase(kEnableBinBarriersAddress)), 1) &&
+            reinterpret_cast<void*>(
+                Rebase(game::address::function::EnableTrackBarriers)),
+            1) &&
         IsReadable(
-            reinterpret_cast<void*>(Rebase(kDisableBinBarriersAddress)), 1);
+            reinterpret_cast<void*>(
+                Rebase(game::address::function::DisableTrackBarriers)),
+            1);
     if (g_ignoreTrackBarriers && !g_barrierFunctionsSupported) {
         DebugWrite("barrier functions unavailable; track-barrier bypass disabled");
     }
