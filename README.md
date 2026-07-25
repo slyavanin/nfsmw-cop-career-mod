@@ -24,6 +24,10 @@ Police ability keys are configurable in `CopPlayerAlly.ini`. Defaults:
 4 = air munitions
 ```
 
+CopPlayerAlly patches the four virtual-key operands in Rework Extras after its
+protected code has unpacked. It does not synthesize keyboard input, so the
+original support-action handling, cooldowns, and held-key checks remain intact.
+
 Key values may be a single letter/digit, `F1` through `F24`, `NUMPAD0` through
 `NUMPAD9`, `SPACE`, `SHIFT`, `CTRL`, `ALT`, a decimal virtual-key code, or a
 hexadecimal code such as `0x31`.

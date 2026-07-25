@@ -19,6 +19,12 @@ constexpr std::uintptr_t kHudWidgetArrayVtable = 0x008A2538u;
 constexpr std::uintptr_t kHudWidgetArrayTick = 0x0058CA30u;
 constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
 constexpr std::uintptr_t kDisableBinBarriersAddress = 0x005E3030u;
+// Rework Extras' Themida-unpacked code lives in its fixed 0x10000000 image.
+// These are absolute addresses in the analyzed build, not PE-file RVAs.
+constexpr std::uintptr_t kReworkHelicopterKeyAddress = 0x101057E2u;
+constexpr std::uintptr_t kReworkRoadblockKeyAddress = 0x101058D5u;
+constexpr std::uintptr_t kReworkSpikeStripKeyAddress = 0x1010593Cu;
+constexpr std::uintptr_t kReworkAirMunitionsKeyAddress = 0x10105973u;
 
 constexpr std::size_t kRaceInfoOffset = 0x18u;
 constexpr std::size_t kRaceInfoStride = 0x194u;
@@ -57,8 +63,8 @@ struct Vector3 {
 
 struct KeyBinding {
     int source;
-    int target;
-    bool wasDown;
+    int original;
+    std::uintptr_t instructionAddress;
 };
 
 using SetCopGoalFn = void(CPA_THISCALL*)(void*, void*, void*);
@@ -81,6 +87,8 @@ bool g_debugLog = false;
 bool g_ignoreTrackBarriers = true;
 bool g_barrierFunctionsSupported = false;
 bool g_barriersSuppressed = false;
+bool g_abilityPatchesInstalled = false;
+bool g_abilityPatchMismatchLogged = false;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
 DWORD g_nextRetargetAt = 0;
 void* g_focusRacer = nullptr;
@@ -88,10 +96,10 @@ bool g_wasPoliceMode = false;
 int g_lastModeGate = -1;
 
 KeyBinding g_abilityKeys[] = {
-    {'1', VK_NUMPAD8, false},  // helicopter
-    {'2', VK_NUMPAD6, false},  // roadblock
-    {'3', VK_NUMPAD2, false},  // spike strip
-    {'4', VK_NUMPAD4, false},  // air munitions
+    {'1', VK_NUMPAD8, kReworkHelicopterKeyAddress},
+    {'2', VK_NUMPAD6, kReworkRoadblockKeyAddress},
+    {'3', VK_NUMPAD2, kReworkSpikeStripKeyAddress},
+    {'4', VK_NUMPAD4, kReworkAirMunitionsKeyAddress},
 };
 
 std::uintptr_t Rebase(std::uintptr_t preferredAddress) {
@@ -386,29 +394,41 @@ void RetargetAllCops(void* playerVehicle, void* playerSimable, void* racer) {
     // array is not used here because memory-pool expansion mods relocate it.
 }
 
-void ResetKeyEdges() {
-    for (auto& binding : g_abilityKeys) {
-        binding.wasDown = (GetAsyncKeyState(binding.source) & 0x8000) != 0;
-    }
-}
+void InstallAbilityKeyPatches() {
+    if (g_abilityPatchesInstalled) return;
+    if (!GetModuleHandleA("ReworkExtras.asi")) return;
 
-void SendAbilityKey(int virtualKey) {
-    INPUT input[2]{};
-    input[0].type = INPUT_KEYBOARD;
-    input[0].ki.wVk = static_cast<WORD>(virtualKey);
-    input[1] = input[0];
-    input[1].ki.dwFlags = KEYEVENTF_KEYUP;
-    SendInput(2, input, sizeof(INPUT));
-}
-
-void UpdateAbilityKeys() {
-    for (auto& binding : g_abilityKeys) {
-        const bool down = (GetAsyncKeyState(binding.source) & 0x8000) != 0;
-        if (down && !binding.wasDown && binding.source != binding.target) {
-            SendAbilityKey(binding.target);
+    for (const auto& binding : g_abilityKeys) {
+        auto* instruction = reinterpret_cast<std::uint8_t*>(
+            binding.instructionAddress);
+        if (!IsReadable(instruction, 2) ||
+            instruction[0] != 0x6A ||
+            (instruction[1] != static_cast<std::uint8_t>(binding.original) &&
+             instruction[1] != static_cast<std::uint8_t>(binding.source))) {
+            if (!g_abilityPatchMismatchLogged) {
+                DebugWrite(
+                    "Rework Extras ability-key signature mismatch; retrying");
+                g_abilityPatchMismatchLogged = true;
+            }
+            return;
         }
-        binding.wasDown = down;
     }
+
+    for (const auto& binding : g_abilityKeys) {
+        auto* instruction = reinterpret_cast<std::uint8_t*>(
+            binding.instructionAddress);
+        DWORD oldProtect = 0;
+        if (!VirtualProtect(
+                instruction, 2, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+            return;
+        }
+        instruction[1] = static_cast<std::uint8_t>(binding.source);
+        DWORD ignored = 0;
+        VirtualProtect(instruction, 2, oldProtect, &ignored);
+        FlushInstructionCache(GetCurrentProcess(), instruction, 2);
+    }
+    g_abilityPatchesInstalled = true;
+    DebugWrite("Rework Extras police ability keys patched from INI");
 }
 
 void UpdateController() {
@@ -420,20 +440,17 @@ void UpdateController() {
         if (g_wasPoliceMode) {
             RestoreTrackBarriers();
             g_focusRacer = nullptr;
-            ResetKeyEdges();
             DebugWrite("police-player mode ended");
         }
         g_wasPoliceMode = false;
         return;
     }
     if (!g_wasPoliceMode) {
-        ResetKeyEdges();
         g_nextRetargetAt = 0;
         SuppressTrackBarriers();
         DebugWrite("police-player mode active");
     }
     g_wasPoliceMode = true;
-    UpdateAbilityKeys();
 
     const DWORD now = GetTickCount();
     if (static_cast<LONG>(g_nextRetargetAt - now) > 0) return;
@@ -444,6 +461,7 @@ void UpdateController() {
 
 void CPA_THISCALL HookHudTick(
     void* self, std::uint32_t argument1, std::uint32_t argument2) {
+    InstallAbilityKeyPatches();
     UpdateController();
     g_originalHudTick(self, argument1, argument2);
 }
