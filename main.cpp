@@ -21,6 +21,8 @@ constexpr std::uintptr_t kPlayerVehicleStateVtable = 0x008AC06Cu;
 constexpr std::uintptr_t kPlayerVehicleStateUpdate = 0x00694640u;
 constexpr std::uintptr_t kCopVehicleStateVtable = 0x008AC0B4u;
 constexpr std::uintptr_t kCopVehicleStateUpdate = 0x00694660u;
+constexpr std::uintptr_t kAIVehicleStateVtable = 0x008AC0FCu;
+constexpr std::uintptr_t kAIVehicleStateUpdate = 0x00694700u;
 constexpr std::uintptr_t kActiveVehicleComponentsAddress = 0x00913E74u;
 constexpr std::uintptr_t kActiveVehicleComponentCountAddress = 0x00913E7Cu;
 constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
@@ -91,6 +93,7 @@ SetCopGoalFn g_originalSetCopGoal = nullptr;
 HudTickFn g_originalHudTick = nullptr;
 PlayerVehicleStateFn g_originalPlayerVehicleState = nullptr;
 PlayerVehicleStateFn g_originalCopVehicleState = nullptr;
+PlayerVehicleStateFn g_originalAIVehicleState = nullptr;
 void* g_trampoline = nullptr;
 std::uintptr_t g_imageBase = 0;
 bool g_enabled = true;
@@ -110,6 +113,7 @@ bool g_sirenFallbackLogged = false;
 bool g_sirenAudioComponentLogged = false;
 bool g_sirenPlayerBodyLogged = false;
 bool g_sirenCopBodyLogged = false;
+bool g_sirenAIBodyLogged = false;
 DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
@@ -427,6 +431,36 @@ bool IsExecutableProtection(DWORD protection) {
            value == PAGE_EXECUTE_WRITECOPY;
 }
 
+bool IsExecutableAddress(const void* address) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    return address &&
+           VirtualQuery(address, &mbi, sizeof(mbi)) &&
+           mbi.State == MEM_COMMIT &&
+           IsExecutableProtection(mbi.Protect);
+}
+
+std::size_t MainImageSize() {
+    auto* image = reinterpret_cast<std::uint8_t*>(g_imageBase);
+    if (!IsReadable(image, sizeof(IMAGE_DOS_HEADER))) return 0;
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) return 0;
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(
+        image + dos->e_lfanew);
+    if (!IsReadable(nt, sizeof(*nt)) ||
+        nt->Signature != IMAGE_NT_SIGNATURE) {
+        return 0;
+    }
+    return nt->OptionalHeader.SizeOfImage;
+}
+
+bool IsExternalExecutableHook(const void* address) {
+    if (!IsExecutableAddress(address)) return false;
+    const std::size_t imageSize = MainImageSize();
+    const auto value = reinterpret_cast<std::uintptr_t>(address);
+    return imageSize &&
+           (value < g_imageBase || value >= g_imageBase + imageSize);
+}
+
 std::uint8_t* FindAbilityKeyInstruction(
     std::uint8_t* imageBase,
     std::size_t imageSize,
@@ -662,6 +696,12 @@ void UpdatePoliceSirenBackingState() {
             !g_sirenPlayerBodyLogged) {
             DebugWrite("player uses the native PlayerCar physics body");
             g_sirenPlayerBodyLogged = true;
+        } else if (
+            vtable ==
+                reinterpret_cast<void*>(Rebase(kAIVehicleStateVtable)) &&
+            !g_sirenAIBodyLogged) {
+            DebugWrite("player uses the native AICar physics body");
+            g_sirenAIBodyLogged = true;
         }
         return;
     }
@@ -713,6 +753,11 @@ void CPA_THISCALL HookPlayerVehicleState(void* self, void* audioState) {
 
 void CPA_THISCALL HookCopVehicleState(void* self, void* audioState) {
     g_originalCopVehicleState(self, audioState);
+    InjectPlayerSirenState(self, audioState);
+}
+
+void CPA_THISCALL HookAIVehicleState(void* self, void* audioState) {
+    g_originalAIVehicleState(self, audioState);
     InjectPlayerSirenState(self, audioState);
 }
 
@@ -792,8 +837,15 @@ bool InstallSetCopGoalDetour() {
 bool InstallHudTickHook() {
     auto** slot = reinterpret_cast<void**>(
         Rebase(kHudWidgetArrayVtable) + sizeof(void*));
-    if (!IsReadable(slot) ||
-        *slot != reinterpret_cast<void*>(Rebase(kHudWidgetArrayTick))) {
+    if (!IsReadable(slot)) {
+        DebugWrite("unsupported speed.exe: HUD tick vtable mismatch");
+        return false;
+    }
+    if (*slot != reinterpret_cast<void*>(Rebase(kHudWidgetArrayTick))) {
+        if (IsExternalExecutableHook(*slot)) {
+            DebugWrite("HUD tick already hooked; keeping the active controller");
+            return true;
+        }
         DebugWrite("unsupported speed.exe: HUD tick vtable mismatch");
         return false;
     }
@@ -819,9 +871,15 @@ bool InstallPoliceSirenHook() {
     auto** slot = reinterpret_cast<void**>(
         Rebase(kPlayerVehicleStateVtable) +
         kPlayerVehicleStateUpdateSlot * sizeof(void*));
-    if (!IsReadable(slot) ||
-        *slot != reinterpret_cast<void*>(
-                     Rebase(kPlayerVehicleStateUpdate))) {
+    if (!IsReadable(slot)) {
+        DebugWrite(
+            "unsupported speed.exe: player audio-state vtable mismatch; "
+            "police siren disabled");
+        return false;
+    }
+    const bool playerHookChained =
+        *slot != reinterpret_cast<void*>(Rebase(kPlayerVehicleStateUpdate));
+    if (playerHookChained && !IsExternalExecutableHook(*slot)) {
         DebugWrite(
             "unsupported speed.exe: player audio-state vtable mismatch; "
             "police siren disabled");
@@ -838,14 +896,23 @@ bool InstallPoliceSirenHook() {
     DWORD ignored = 0;
     VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
-    DebugWrite("player police siren audio-state hook installed");
+    DebugWrite(
+        playerHookChained
+            ? "player police siren hook chained for hot reload"
+            : "player police siren audio-state hook installed");
 
     auto** copSlot = reinterpret_cast<void**>(
         Rebase(kCopVehicleStateVtable) +
         kPlayerVehicleStateUpdateSlot * sizeof(void*));
-    if (!IsReadable(copSlot) ||
-        *copSlot != reinterpret_cast<void*>(
-                        Rebase(kCopVehicleStateUpdate))) {
+    if (!IsReadable(copSlot)) {
+        DebugWrite(
+            "unsupported speed.exe: CopCar audio-state vtable mismatch; "
+            "police siren disabled for CopCar body");
+        return false;
+    }
+    const bool copHookChained =
+        *copSlot != reinterpret_cast<void*>(Rebase(kCopVehicleStateUpdate));
+    if (copHookChained && !IsExternalExecutableHook(*copSlot)) {
         DebugWrite(
             "unsupported speed.exe: CopCar audio-state vtable mismatch; "
             "police siren disabled for CopCar body");
@@ -861,7 +928,42 @@ bool InstallPoliceSirenHook() {
     *copSlot = reinterpret_cast<void*>(&HookCopVehicleState);
     VirtualProtect(copSlot, sizeof(void*), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), copSlot, sizeof(void*));
-    DebugWrite("CopCar police siren audio-state hook installed");
+    DebugWrite(
+        copHookChained
+            ? "CopCar police siren hook chained for hot reload"
+            : "CopCar police siren audio-state hook installed");
+
+    auto** aiSlot = reinterpret_cast<void**>(
+        Rebase(kAIVehicleStateVtable) +
+        kPlayerVehicleStateUpdateSlot * sizeof(void*));
+    if (!IsReadable(aiSlot)) {
+        DebugWrite(
+            "unsupported speed.exe: AICar audio-state vtable mismatch; "
+            "police siren disabled for AICar body");
+        return false;
+    }
+    const bool aiHookChained =
+        *aiSlot != reinterpret_cast<void*>(Rebase(kAIVehicleStateUpdate));
+    if (aiHookChained && !IsExternalExecutableHook(*aiSlot)) {
+        DebugWrite(
+            "unsupported speed.exe: AICar audio-state vtable mismatch; "
+            "police siren disabled for AICar body");
+        return false;
+    }
+    if (!VirtualProtect(
+            aiSlot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
+        DebugWrite("failed to make AICar audio-state vtable writable");
+        return false;
+    }
+    g_originalAIVehicleState =
+        reinterpret_cast<PlayerVehicleStateFn>(*aiSlot);
+    *aiSlot = reinterpret_cast<void*>(&HookAIVehicleState);
+    VirtualProtect(aiSlot, sizeof(void*), oldProtect, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), aiSlot, sizeof(void*));
+    DebugWrite(
+        aiHookChained
+            ? "AICar police siren hook chained for hot reload"
+            : "AICar police siren audio-state hook installed");
     return true;
 }
 
