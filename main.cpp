@@ -151,6 +151,8 @@ void* g_lastPlayerSirenController = nullptr;
 void* g_lastPlayerSirenOwner = nullptr;
 void* g_lastCopSirenController = nullptr;
 void* g_lastCopSirenOwner = nullptr;
+alignas(4) std::uint8_t g_playerSirenPrimaryMixer[0x40]{};
+alignas(4) std::uint8_t g_playerSirenActiveMixer[0x40]{};
 DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
@@ -750,16 +752,40 @@ bool CreateDeferredPlayerSiren(void* container, void* audioState) {
     }
     ++*reinterpret_cast<int*>(owner + 0x2Cu);
 
-    // These are the stock fallback mixer links assigned by CarSFX before
-    // component initialization. They are process globals, not allocations.
-    if (!*reinterpret_cast<void**>(siren + 0x0Cu)) {
-        *reinterpret_cast<void**>(siren + 0x0Cu) =
-            reinterpret_cast<void*>(Rebase(0x00914380u));
+    // A component created during the normal container pass receives mixer
+    // routes before Initialize(). A deferred component misses that pass.
+    // Clone the controls of a live native cop siren when available, keeping
+    // private storage so cleanup cannot mutate the AI cop's routes.
+    const void* primaryMixer =
+        reinterpret_cast<void*>(Rebase(0x00914380u));
+    const void* activeMixer =
+        reinterpret_cast<void*>(Rebase(0x009143C0u));
+    if (IsReadable(g_lastCopSirenController, 0x14u) &&
+        *reinterpret_cast<void**>(g_lastCopSirenController) ==
+            reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable))) {
+        const auto* copSiren = static_cast<const std::uint8_t*>(
+            g_lastCopSirenController);
+        const void* candidatePrimary =
+            *reinterpret_cast<void* const*>(copSiren + 0x0Cu);
+        const void* candidateActive =
+            *reinterpret_cast<void* const*>(copSiren + 0x10u);
+        if (IsReadable(candidatePrimary, 0x40u)) {
+            primaryMixer = candidatePrimary;
+        }
+        if (IsReadable(candidateActive, 0x40u)) {
+            activeMixer = candidateActive;
+        }
     }
-    if (!*reinterpret_cast<void**>(siren + 0x10u)) {
-        *reinterpret_cast<void**>(siren + 0x10u) =
-            reinterpret_cast<void*>(Rebase(0x009143C0u));
+    if (!IsReadable(primaryMixer, 0x40u) ||
+        !IsReadable(activeMixer, 0x40u)) {
+        return false;
     }
+    std::memcpy(g_playerSirenPrimaryMixer, primaryMixer, 0x40u);
+    std::memcpy(g_playerSirenActiveMixer, activeMixer, 0x40u);
+    *reinterpret_cast<void**>(siren + 0x0Cu) =
+        g_playerSirenPrimaryMixer;
+    *reinterpret_cast<void**>(siren + 0x10u) =
+        g_playerSirenActiveMixer;
     initialize(siren);
 
     g_lastPlayerSirenController = siren;
