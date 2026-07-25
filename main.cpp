@@ -44,10 +44,12 @@ constexpr std::size_t kPlayerVehicleStateUpdateSlot = 10;
 
 constexpr int kPlayModeRacing = 1;
 constexpr std::size_t kPhysicsVehicleSimableOffset = 0x34u;
-constexpr std::size_t kAudioSirenStateOffset = 0x2Cu;
+// CARSFX_Siren reads VehicleState::sirenMode at +0x1F4.  The temporary
+// vehicle-audio frame copied into that field stores the same value at +0x38.
+constexpr std::size_t kAudioSirenStateOffset = 0x38u;
 constexpr std::size_t kAudioComponentBodyOffset = 0x08u;
 constexpr std::size_t kAudioComponentStateOffset = 0x14u;
-constexpr std::size_t kPersistentAudioSirenStateOffset = 0xA0u;
+constexpr std::size_t kPersistentAudioSirenStateOffset = 0x1F4u;
 constexpr int kDefaultSirenOn = 1;
 constexpr DWORD kDefaultRetargetIntervalMs = 250;
 constexpr int kMaxRaceEntries = 16;
@@ -173,13 +175,13 @@ void DebugAudioState(const char* owner, const std::uint8_t* state) {
     char line[320]{};
     wsprintfA(
         line,
-        "%s audio: ptr=%p type=%ld desired=%ld current=%ld "
+        "%s audio: ptr=%p type=%ld siren=%ld legacyA0=%ld "
         "flags90=%u 94=%u 95=%u 96=%u 97=%u 6c=%u enabled=%u "
-        "sirenSub=%08lX/%08lX/%08lX/%08lX/%08lX/%08lX",
+        "words78=%08lX/%08lX/%08lX/%08lX/%08lX/%08lX",
         owner, state,
         *reinterpret_cast<const LONG*>(state + 0x228),
+        *reinterpret_cast<const LONG*>(state + 0x1F4),
         *reinterpret_cast<const LONG*>(state + 0xA0),
-        *reinterpret_cast<const LONG*>(state + 0x98),
         static_cast<unsigned>(state[0x90]),
         static_cast<unsigned>(state[0x94]),
         static_cast<unsigned>(state[0x95]),
@@ -665,7 +667,7 @@ void UpdatePoliceSirenBackingState() {
             audioState + kPersistentAudioSirenStateOffset) =
             g_liveSirenState;
         if (!g_sirenAudioComponentLogged) {
-            DebugWrite("player siren audio controller found");
+            DebugWrite("player vehicle audio state found");
             g_sirenAudioComponentLogged = true;
         }
         if (!g_playerAudioStateDumped) {
@@ -1026,7 +1028,7 @@ void LoadConfiguration() {
     const int sirenState = GetPrivateProfileIntA(
         "PoliceSiren", "ActiveState", kDefaultSirenOn, ownIni);
     g_sirenOnState =
-        sirenState < 0 || sirenState > 2
+        sirenState < 0 || sirenState > 3
             ? kDefaultSirenOn
             : sirenState;
     g_liveSirenState = g_sirenOnState;
