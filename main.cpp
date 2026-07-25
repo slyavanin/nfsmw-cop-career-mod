@@ -141,6 +141,7 @@ bool g_playerAudioStateDumped = false;
 bool g_copAudioStateDumped = false;
 bool g_sirenControllerStateDumped = false;
 bool g_deferredSirenTickLogged = false;
+bool g_deferredSirenRelinkLogged = false;
 bool g_carSfxBindHookInstalled = false;
 bool g_carSfxCreateHookInstalled = false;
 bool g_carSfxContainerHookInstalled = false;
@@ -681,6 +682,7 @@ void UpdateController() {
             g_lastPlayerSirenOwner = nullptr;
             g_sirenControllerStateDumped = false;
             g_deferredSirenTickLogged = false;
+            g_deferredSirenRelinkLogged = false;
             DebugWrite("police-player mode ended");
         }
         g_wasPoliceMode = false;
@@ -827,14 +829,50 @@ bool CreateDeferredPlayerSiren(void* container, void* audioState) {
     return true;
 }
 
+bool EnsureDeferredPlayerSirenLinked(
+    std::uint8_t* owner, std::uint8_t* siren) {
+    if (!IsReadable(owner, 0x30u) || !IsReadable(siren, 8u)) {
+        return false;
+    }
+
+    void* cursor = *reinterpret_cast<void**>(owner + 0x24u);
+    void* tail = nullptr;
+    for (int i = 0; cursor && i < 64; ++i) {
+        if (!IsReadable(cursor, 8u)) return false;
+        if (cursor == siren) return true;
+        tail = cursor;
+        cursor = *reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(cursor) + 0x04u);
+    }
+    if (cursor) return false;
+
+    *reinterpret_cast<void**>(siren + 0x04u) = nullptr;
+    if (tail) {
+        *reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(tail) + 0x04u) = siren;
+    } else {
+        *reinterpret_cast<void**>(owner + 0x24u) = siren;
+    }
+    ++*reinterpret_cast<int*>(owner + 0x2Cu);
+    if (!g_deferredSirenRelinkLogged) {
+        DebugWrite(
+            "player siren restored in finalized native CARSFX list");
+        g_deferredSirenRelinkLogged = true;
+    }
+    return true;
+}
+
 void PrimeDeferredPlayerSiren() {
     auto* siren = static_cast<std::uint8_t*>(
         g_lastPlayerSirenController);
+    auto* owner = static_cast<std::uint8_t*>(
+        g_lastPlayerSirenOwner);
     if (!IsReadable(siren, 0x40u) ||
         *reinterpret_cast<void**>(siren) !=
             reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable))) {
         return;
     }
+    if (!EnsureDeferredPlayerSirenLinked(owner, siren)) return;
 
     // The component is linked into the owner's native +0x24 CARSFX list.
     // Its normal audio-frame pass therefore calls state and sound updates on
