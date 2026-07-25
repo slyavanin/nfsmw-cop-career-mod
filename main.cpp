@@ -42,7 +42,6 @@ constexpr std::size_t kVehicleAiSlot = 43;
 constexpr std::size_t kAiPursuitSlot = 41;
 constexpr std::size_t kPursuitTargetSlot = 2;
 constexpr std::size_t kPlayerVehicleStateUpdateSlot = 10;
-constexpr std::size_t kPursuitSirenStateSlot = 0x70u / sizeof(void*);
 
 constexpr int kPlayModeRacing = 1;
 constexpr std::size_t kPhysicsVehicleSimableOffset = 0x34u;
@@ -50,7 +49,6 @@ constexpr std::size_t kAudioSirenStateOffset = 0x2Cu;
 constexpr std::size_t kAudioComponentBodyOffset = 0x08u;
 constexpr std::size_t kAudioComponentStateOffset = 0x14u;
 constexpr std::size_t kPersistentAudioSirenStateOffset = 0xA0u;
-constexpr std::size_t kCopPursuitInterfaceOffset = 0x98u;
 constexpr int kDefaultSirenOn = 1;
 constexpr DWORD kDefaultRetargetIntervalMs = 250;
 constexpr int kMaxRaceEntries = 16;
@@ -110,8 +108,7 @@ bool g_abilityPatchesInstalled = false;
 bool g_abilityPatchMismatchLogged = false;
 bool g_sirenHookHitLogged = false;
 bool g_sirenStateAppliedLogged = false;
-bool g_sirenMirroringLogged = false;
-bool g_sirenFallbackLogged = false;
+bool g_sirenConfiguredStateLogged = false;
 bool g_sirenAudioComponentLogged = false;
 bool g_sirenPlayerBodyLogged = false;
 bool g_sirenCopBodyLogged = false;
@@ -585,70 +582,20 @@ void UpdateController() {
     RetargetAllCops(playerVehicle, playerSimable, racer);
 }
 
-int MirrorAICopSirenState() {
-    auto** components = reinterpret_cast<void**>(
-        *reinterpret_cast<std::uintptr_t*>(
-            Rebase(kActiveVehicleComponentsAddress)));
-    const int count = *reinterpret_cast<int*>(
-        Rebase(kActiveVehicleComponentCountAddress));
-    if (!components || count <= 0 || count > kMaxActiveVehicleComponents ||
-        !IsReadable(components, static_cast<std::size_t>(count) * sizeof(void*))) {
-        return g_sirenOnState;
-    }
-
-    int mirroredState = -1;
-    for (int i = 0; i < count; ++i) {
-        auto* component = static_cast<std::uint8_t*>(components[i]);
-        if (!IsReadable(
-                component,
-                kAudioComponentStateOffset + sizeof(void*))) {
-            continue;
-        }
-        auto* body = *reinterpret_cast<std::uint8_t**>(
-            component + kAudioComponentBodyOffset);
-        if (!IsReadable(
-                body,
-                kCopPursuitInterfaceOffset + sizeof(void*))) {
-            continue;
-        }
-        void* vtable = *reinterpret_cast<void**>(body);
-        if (vtable != reinterpret_cast<void*>(Rebase(kCopVehicleStateVtable))) {
-            continue;
-        }
-        void* pursuit = *reinterpret_cast<void**>(
-            body + kCopPursuitInterfaceOffset);
-        using GetSirenStateFn = int(CPA_THISCALL*)(void*);
-        const auto getSirenState =
-            VirtualFunction<GetSirenStateFn>(
-                pursuit, kPursuitSirenStateSlot);
-        if (!getSirenState) continue;
-        const int state = getSirenState(pursuit);
-        if (state >= 0 && state <= 2) {
-            mirroredState = state;
-            break;
-        }
-    }
-
-    if (mirroredState >= 0) {
-        if (!g_sirenMirroringLogged) {
-            DebugWrite("player siren is mirroring a live AI-cop siren state");
-            g_sirenMirroringLogged = true;
-        }
-        return mirroredState;
-    }
-    if (!g_sirenFallbackLogged) {
-        DebugWrite("no active AI-cop siren state; using configured fallback");
-        g_sirenFallbackLogged = true;
-    }
-    return g_sirenOnState;
-}
-
 void UpdatePoliceSirenBackingState() {
     if (!g_policeSirenEnabled) return;
     void* playerSimable = nullptr;
     if (!PolicePlayerMode(nullptr, &playerSimable)) return;
 
-    g_liveSirenState = MirrorAICopSirenState();
+    // A pursuit can contain several cops whose siren modes change on
+    // different frames. Mirroring whichever CopCar happens to be first
+    // repeatedly resets the player's native siren voice before it starts.
+    // The player owns one stable voice, controlled by ActiveState in the INI.
+    g_liveSirenState = g_sirenOnState;
+    if (!g_sirenConfiguredStateLogged) {
+        DebugWrite("player siren uses stable configured audio state");
+        g_sirenConfiguredStateLogged = true;
+    }
 
     auto** components = reinterpret_cast<void**>(
         *reinterpret_cast<std::uintptr_t*>(
