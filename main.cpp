@@ -43,12 +43,6 @@ constexpr int kMaxRaceEntries = 16;
 constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
     0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF
 };
-constexpr std::uint8_t kExpectedEnableBinBarriersPrologue[] = {
-    0x8B, 0x89, 0x6C, 0x19, 0x00, 0x00
-};
-constexpr std::uint8_t kExpectedDisableBinBarriersPrologue[] = {
-    0x8B, 0x81, 0x6C, 0x19, 0x00, 0x00
-};
 
 #if defined(__GNUC__)
 #define CPA_CDECL __attribute__((cdecl))
@@ -283,16 +277,6 @@ bool RaceIsActive() {
     return *reinterpret_cast<int*>(status + kRacePlayModeOffset) ==
                kPlayModeRacing &&
            status[kRaceActivelyRacingOffset] != 0;
-}
-
-bool MatchesCode(
-    std::uintptr_t preferredAddress,
-    const std::uint8_t* expected,
-    std::size_t size) {
-    const auto* address =
-        reinterpret_cast<const std::uint8_t*>(Rebase(preferredAddress));
-    return IsReadable(address, size) &&
-           std::memcmp(address, expected, size) == 0;
 }
 
 void SuppressTrackBarriers() {
@@ -683,19 +667,18 @@ DWORD WINAPI InitializePlugin(void*) {
         DebugWrite("disabled in CopPlayerAlly.ini");
         return 0;
     }
-    g_barrierFunctionsSupported =
-        MatchesCode(
-            kEnableBinBarriersAddress,
-            kExpectedEnableBinBarriersPrologue,
-            sizeof(kExpectedEnableBinBarriersPrologue)) &&
-        MatchesCode(
-            kDisableBinBarriersAddress,
-            kExpectedDisableBinBarriersPrologue,
-            sizeof(kExpectedDisableBinBarriersPrologue));
-    if (g_ignoreTrackBarriers && !g_barrierFunctionsSupported) {
-        DebugWrite("barrier functions mismatch; track-barrier bypass disabled");
-    }
     if (!InstallHudTickHook()) return 0;
+    // The HUD vtable signature above identifies the supported executable.
+    // Other ASI mods may already detour the barrier functions, so requiring
+    // their original first bytes would incorrectly disable interoperability.
+    g_barrierFunctionsSupported =
+        IsReadable(
+            reinterpret_cast<void*>(Rebase(kEnableBinBarriersAddress)), 1) &&
+        IsReadable(
+            reinterpret_cast<void*>(Rebase(kDisableBinBarriersAddress)), 1);
+    if (g_ignoreTrackBarriers && !g_barrierFunctionsSupported) {
+        DebugWrite("barrier functions unavailable; track-barrier bypass disabled");
+    }
     InstallSetCopGoalDetour();
     return 0;
 }
