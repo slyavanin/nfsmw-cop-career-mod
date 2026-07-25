@@ -783,6 +783,14 @@ void TickDeferredPlayerSiren() {
     const auto updateSound = VirtualFunction<SoundUpdateFn>(siren, 10);
     if (!updateState || !updateSound) return;
 
+    // Native construction randomizes the first mode-selection delay. Since
+    // this component is appended after the container's time pass, owner+0x40
+    // is initially zero and that delay never expires: UpdateSound keeps
+    // returning mode -1 and switches the voice off again. Force only the
+    // first selection; subsequent calls retain the selected native mode.
+    if (*reinterpret_cast<const int*>(siren + 0x38u) == -1) {
+        *reinterpret_cast<float*>(siren + 0x2Cu) = 0.0f;
+    }
     updateState(siren, 0.0f);
     updateSound(siren);
     if (!g_deferredSirenTickLogged) {
@@ -1047,11 +1055,17 @@ void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
     // valid siren mode while the siren object remains silent.
     const int ownerType = *reinterpret_cast<const int*>(
         static_cast<const std::uint8_t*>(owner) + 0x14u);
-    if (ownerType == 2) {
+    void* audioState = *reinterpret_cast<void**>(
+        static_cast<std::uint8_t*>(owner) + 0x34u);
+    const bool isPlayerAudio =
+        IsReadable(audioState, 0x22Cu) &&
+        *reinterpret_cast<const int*>(
+            static_cast<const std::uint8_t*>(audioState) + 0x228u) == 0;
+    if (ownerType == 2 && !isPlayerAudio) {
         g_lastCopSirenController = self;
         g_lastCopSirenOwner = owner;
     }
-    if (ownerType != 0) return;
+    if (!isPlayerAudio) return;
     g_lastPlayerSirenController = self;
     g_lastPlayerSirenOwner = owner;
     if (!g_enabled || !g_policeSirenEnabled) return;
