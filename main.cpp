@@ -827,7 +827,7 @@ bool CreateDeferredPlayerSiren(void* container, void* audioState) {
     return true;
 }
 
-void TickDeferredPlayerSiren() {
+void PrimeDeferredPlayerSiren() {
     auto* siren = static_cast<std::uint8_t*>(
         g_lastPlayerSirenController);
     if (!IsReadable(siren, 0x40u) ||
@@ -836,22 +836,15 @@ void TickDeferredPlayerSiren() {
         return;
     }
 
-    using StateUpdateFn = void(CPA_THISCALL*)(void*, float);
-    using SoundUpdateFn = void(CPA_THISCALL*)(void*);
-    const auto updateState = VirtualFunction<StateUpdateFn>(siren, 9);
-    const auto updateSound = VirtualFunction<SoundUpdateFn>(siren, 10);
-    if (!updateState || !updateSound) return;
-
-    // A late component misses the container pass that seeds the randomized
-    // mode selector, so its cached mode remains -1 indefinitely even though
-    // VehicleState::sirenMode is valid. Synchronize that cache explicitly;
-    // the original UpdateSound still owns voice creation, parameters and
-    // playback.
+    // The component is linked into the owner's native +0x24 CARSFX list.
+    // Its normal audio-frame pass therefore calls state and sound updates on
+    // the correct thread. Only seed the late-created mode cache here: calling
+    // those virtual methods again from the HUD tick submits the same voice
+    // out of phase and makes the audio engine repeatedly replace its handle.
     *reinterpret_cast<int*>(siren + 0x38u) = g_liveSirenState;
-    updateState(siren, 0.0f);
-    updateSound(siren);
     if (!g_deferredSirenTickLogged) {
-        DebugWrite("deferred player siren native state/sound update started");
+        DebugWrite(
+            "deferred player siren handed to native audio-frame updates");
         g_deferredSirenTickLogged = true;
     }
 }
@@ -918,7 +911,7 @@ void UpdatePoliceSirenBackingState() {
                 CreateDeferredPlayerSiren(container, audioState);
             }
         }
-        TickDeferredPlayerSiren();
+        PrimeDeferredPlayerSiren();
         if (!g_sirenAudioComponentLogged) {
             DebugWrite("player vehicle audio state found");
             g_sirenAudioComponentLogged = true;
