@@ -1045,6 +1045,10 @@ void InjectPlayerSirenState(void* self, void* audioState) {
             static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset,
             sizeof(int)) ||
         !IsReadable(
+            static_cast<std::uint8_t*>(audioState) +
+                kPersistentAudioSirenStateOffset,
+            sizeof(int)) ||
+        !IsReadable(
             static_cast<std::uint8_t*>(self) + kPhysicsVehicleSimableOffset,
             sizeof(void*))) {
         return;
@@ -1060,6 +1064,10 @@ void InjectPlayerSirenState(void* self, void* audioState) {
     *reinterpret_cast<int*>(
         static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset) =
         g_liveSirenState;
+    *reinterpret_cast<int*>(
+        static_cast<std::uint8_t*>(audioState) +
+            kPersistentAudioSirenStateOffset) =
+        g_liveSirenState;
     if (!g_sirenStateAppliedLogged) {
         DebugWrite("active siren state injected into player audio frame");
         g_sirenStateAppliedLogged = true;
@@ -1067,12 +1075,12 @@ void InjectPlayerSirenState(void* self, void* audioState) {
 }
 
 void CPA_THISCALL HookPlayerVehicleState(void* self, void* audioState) {
-    // The original update copies frame +0x38 into persistent
-    // VehicleState::sirenMode (+0x1F4). Inject before that copy; doing it
-    // afterwards only changes the disposable frame and the persistent mode
-    // is reset to -1 on the next audio update.
+    // Native vehicle-state functions rebuild the audio snapshot and can
+    // restore sirenMode=-1. Seed the input, then commit both the transient
+    // and persistent fields again after the original update.
     InjectPlayerSirenState(self, audioState);
     g_originalPlayerVehicleState(self, audioState);
+    InjectPlayerSirenState(self, audioState);
     if (!g_sirenHookHitLogged) {
         DebugWrite("PlayerCar audio-state hook is receiving frames");
         g_sirenHookHitLogged = true;
@@ -1082,11 +1090,13 @@ void CPA_THISCALL HookPlayerVehicleState(void* self, void* audioState) {
 void CPA_THISCALL HookCopVehicleState(void* self, void* audioState) {
     InjectPlayerSirenState(self, audioState);
     g_originalCopVehicleState(self, audioState);
+    InjectPlayerSirenState(self, audioState);
 }
 
 void CPA_THISCALL HookAIVehicleState(void* self, void* audioState) {
     InjectPlayerSirenState(self, audioState);
     g_originalAIVehicleState(self, audioState);
+    InjectPlayerSirenState(self, audioState);
 }
 
 void* CPA_THISCALL HookCreateCarSfxComponent(
