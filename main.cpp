@@ -23,6 +23,9 @@ constexpr std::uint8_t kExpectedCreateCarSfxPrologue[] = {
 constexpr std::uint8_t kExpectedInitializeCarSfxPrologue[] = {
     0x8B, 0x44, 0x24, 0x04, 0x56, 0x8B, 0xF1
 };
+constexpr std::uint8_t kExpectedBuildAudioSnapshotCall[] = {
+    0xE8, 0xCC, 0x87, 0x23, 0x00
+};
 
 #if defined(__GNUC__)
 #define CPA_CDECL __attribute__((cdecl))
@@ -51,7 +54,10 @@ using GetInterfaceHandleFn = void*(CPA_CDECL*)();
 using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 using GetGameElementFn = void*(CPA_CDECL*)(int);
 using HudTickFn = void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
-using PlayerVehicleStateFn = void(CPA_THISCALL*)(void*, void*);
+using BuildVehicleAudioSnapshotFn =
+    bool(CPA_THISCALL*)(
+        game::ActiveVehicleAudioComponent*,
+        game::VehicleAudioSnapshot*);
 using CarSfxBindFn = void(CPA_THISCALL*)(void*, void*);
 using CreateCarSfxComponentFn =
     void*(CPA_THISCALL*)(void*, int, int);
@@ -62,9 +68,7 @@ using BarrierFn = void(CPA_THISCALL*)(void*);
 
 SetCopGoalFn g_originalSetCopGoal = nullptr;
 HudTickFn g_originalHudTick = nullptr;
-PlayerVehicleStateFn g_originalPlayerVehicleState = nullptr;
-PlayerVehicleStateFn g_originalCopVehicleState = nullptr;
-PlayerVehicleStateFn g_originalAIVehicleState = nullptr;
+BuildVehicleAudioSnapshotFn g_originalBuildVehicleAudioSnapshot = nullptr;
 CarSfxBindFn g_originalCarSfxSirenBind = nullptr;
 CreateCarSfxComponentFn g_originalCreateCarSfxComponent = nullptr;
 InitializeCarSfxContainerFn g_originalInitializeCarSfxContainer = nullptr;
@@ -97,6 +101,7 @@ bool g_deferredSirenRelinkLogged = false;
 bool g_carSfxBindHookInstalled = false;
 bool g_carSfxCreateHookInstalled = false;
 bool g_carSfxContainerHookInstalled = false;
+bool g_finalAudioSnapshotHookInstalled = false;
 volatile LONG g_carSfxSirenBindCount = 0;
 volatile LONG g_carSfxContainerRecordIndex = 0;
 void* g_recentCarSfxContainers[256]{};
@@ -901,7 +906,9 @@ void UpdatePoliceSirenBackingState() {
     }
     for (int i = 0; i < count; ++i) {
         auto* component = components[i];
-        if (!IsReadable(component, 0x18u)) {
+        if (!IsReadable(
+                component,
+                game::ActiveVehicleAudioComponent::MinimumReadableSize)) {
             continue;
         }
         auto* body = component->Vehicle();
@@ -922,7 +929,6 @@ void UpdatePoliceSirenBackingState() {
                 game::VehicleAudioState::MinimumReadableSize)) {
             continue;
         }
-        audioState->SirenMode() = g_liveSirenState;
         if (!g_lastPlayerSirenController) {
             auto* container = FindPlayerCarSfxContainer(audioState);
             if (container) {
@@ -1019,55 +1025,44 @@ void CPA_THISCALL HookHudTick(
     g_originalHudTick(self, argument1, argument2);
 }
 
-void InjectPlayerSirenState(void* self, void* audioState) {
-    auto* vehicle = static_cast<game::PhysicsVehicle*>(self);
-    auto* snapshot =
-        static_cast<game::VehicleAudioSnapshot*>(audioState);
-    if (!g_policeSirenEnabled ||
+bool CPA_THISCALL HookBuildVehicleAudioSnapshot(
+    game::ActiveVehicleAudioComponent* component,
+    game::VehicleAudioSnapshot* snapshot) {
+    const bool built =
+        g_originalBuildVehicleAudioSnapshot(component, snapshot);
+    if (!g_sirenHookHitLogged) {
+        DebugWrite("final vehicle audio snapshot hook is receiving frames");
+        g_sirenHookHitLogged = true;
+    }
+
+    if (!built || !g_policeSirenEnabled ||
+        !IsReadable(
+            component,
+            game::ActiveVehicleAudioComponent::MinimumReadableSize) ||
         !IsReadable(
             snapshot,
-            game::VehicleAudioSnapshot::PersistentSirenReadableSize) ||
-        !IsReadable(
+            game::VehicleAudioSnapshot::MinimumReadableSize)) {
+        return built;
+    }
+
+    auto* vehicle = component->Vehicle();
+    if (!IsReadable(
             vehicle, game::PhysicsVehicle::MinimumReadableSize)) {
-        return;
+        return built;
     }
 
     void* playerSimable = nullptr;
-    if (!PolicePlayerMode(nullptr, &playerSimable)) return;
-    if (vehicle->Simable() != playerSimable) {
-        return;
+    if (!PolicePlayerMode(nullptr, &playerSimable) ||
+        vehicle->Simable() != playerSimable) {
+        return built;
     }
+
     snapshot->SirenMode() = g_liveSirenState;
-    snapshot->PersistentSirenMode() = g_liveSirenState;
     if (!g_sirenStateAppliedLogged) {
-        DebugWrite("active siren state injected into player audio frame");
+        DebugWrite("final player siren mode committed to audio snapshot");
         g_sirenStateAppliedLogged = true;
     }
-}
-
-void CPA_THISCALL HookPlayerVehicleState(void* self, void* audioState) {
-    // Native vehicle-state functions rebuild the audio snapshot and can
-    // restore sirenMode=-1. Seed the input, then commit both the transient
-    // and persistent fields again after the original update.
-    InjectPlayerSirenState(self, audioState);
-    g_originalPlayerVehicleState(self, audioState);
-    InjectPlayerSirenState(self, audioState);
-    if (!g_sirenHookHitLogged) {
-        DebugWrite("PlayerCar audio-state hook is receiving frames");
-        g_sirenHookHitLogged = true;
-    }
-}
-
-void CPA_THISCALL HookCopVehicleState(void* self, void* audioState) {
-    InjectPlayerSirenState(self, audioState);
-    g_originalCopVehicleState(self, audioState);
-    InjectPlayerSirenState(self, audioState);
-}
-
-void CPA_THISCALL HookAIVehicleState(void* self, void* audioState) {
-    InjectPlayerSirenState(self, audioState);
-    g_originalAIVehicleState(self, audioState);
-    InjectPlayerSirenState(self, audioState);
+    return built;
 }
 
 void* CPA_THISCALL HookCreateCarSfxComponent(
@@ -1259,116 +1254,53 @@ bool InstallHudTickHook() {
     return true;
 }
 
-bool InstallPoliceSirenHook() {
+bool InstallFinalAudioSnapshotHook() {
+    if (g_finalAudioSnapshotHookInstalled) return true;
     if (!g_policeSirenEnabled) {
         DebugWrite("player police siren disabled in INI");
         return true;
     }
-    auto** slot = reinterpret_cast<void**>(
-        Rebase(game::address::vtable::PlayerVehicle) +
-        game::slot::VehicleAudioUpdate * sizeof(void*));
-    if (!IsReadable(slot)) {
+
+    auto* call = reinterpret_cast<std::uint8_t*>(
+        Rebase(game::address::callsite::BuildVehicleAudioSnapshot));
+    if (!IsReadable(call, sizeof(kExpectedBuildAudioSnapshotCall)) ||
+        std::memcmp(
+            call, kExpectedBuildAudioSnapshotCall,
+            sizeof(kExpectedBuildAudioSnapshotCall)) != 0) {
         DebugWrite(
-            "unsupported speed.exe: player audio-state vtable mismatch; "
-            "police siren disabled");
+            "unsupported speed.exe: final audio snapshot call mismatch; "
+            "player siren state hook disabled");
         return false;
     }
-    const bool playerHookChained =
-        *slot != reinterpret_cast<void*>(
-                     Rebase(
-                         game::address::function::
-                             UpdatePlayerVehicleAudio));
-    if (playerHookChained && !IsExternalExecutableHook(*slot)) {
-        DebugWrite(
-            "unsupported speed.exe: player audio-state vtable mismatch; "
-            "police siren disabled");
-        return false;
-    }
+
+    g_originalBuildVehicleAudioSnapshot =
+        reinterpret_cast<BuildVehicleAudioSnapshotFn>(
+            Rebase(
+                game::address::function::BuildVehicleAudioSnapshot));
+
     DWORD oldProtect = 0;
-    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
-        DebugWrite("failed to make player audio-state vtable writable");
+    if (!VirtualProtect(
+            call, sizeof(kExpectedBuildAudioSnapshotCall),
+            PAGE_EXECUTE_READWRITE, &oldProtect)) {
+        DebugWrite("failed to make final audio snapshot call writable");
         return false;
     }
-    g_originalPlayerVehicleState =
-        reinterpret_cast<PlayerVehicleStateFn>(*slot);
-    *slot = reinterpret_cast<void*>(&HookPlayerVehicleState);
+    const std::int32_t jumpToHook = static_cast<std::int32_t>(
+        reinterpret_cast<std::intptr_t>(
+            &HookBuildVehicleAudioSnapshot) -
+        reinterpret_cast<std::intptr_t>(call + 5));
+    call[0] = 0xE8;
+    std::memcpy(call + 1, &jumpToHook, sizeof(jumpToHook));
     DWORD ignored = 0;
-    VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
-    DebugWrite(
-        playerHookChained
-            ? "player police siren hook chained for hot reload"
-            : "player police siren audio-state hook installed");
+    VirtualProtect(
+        call, sizeof(kExpectedBuildAudioSnapshotCall),
+        oldProtect, &ignored);
+    FlushInstructionCache(
+        GetCurrentProcess(), call,
+        sizeof(kExpectedBuildAudioSnapshotCall));
 
-    auto** copSlot = reinterpret_cast<void**>(
-        Rebase(game::address::vtable::CopVehicle) +
-        game::slot::VehicleAudioUpdate * sizeof(void*));
-    if (!IsReadable(copSlot)) {
-        DebugWrite(
-            "unsupported speed.exe: CopCar audio-state vtable mismatch; "
-            "police siren disabled for CopCar body");
-        return false;
-    }
-    const bool copHookChained =
-        *copSlot != reinterpret_cast<void*>(
-                        Rebase(
-                            game::address::function::
-                                UpdateCopVehicleAudio));
-    if (copHookChained && !IsExternalExecutableHook(*copSlot)) {
-        DebugWrite(
-            "unsupported speed.exe: CopCar audio-state vtable mismatch; "
-            "police siren disabled for CopCar body");
-        return false;
-    }
-    if (!VirtualProtect(
-            copSlot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
-        DebugWrite("failed to make CopCar audio-state vtable writable");
-        return false;
-    }
-    g_originalCopVehicleState =
-        reinterpret_cast<PlayerVehicleStateFn>(*copSlot);
-    *copSlot = reinterpret_cast<void*>(&HookCopVehicleState);
-    VirtualProtect(copSlot, sizeof(void*), oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), copSlot, sizeof(void*));
-    DebugWrite(
-        copHookChained
-            ? "CopCar police siren hook chained for hot reload"
-            : "CopCar police siren audio-state hook installed");
-
-    auto** aiSlot = reinterpret_cast<void**>(
-        Rebase(game::address::vtable::AiVehicle) +
-        game::slot::VehicleAudioUpdate * sizeof(void*));
-    if (!IsReadable(aiSlot)) {
-        DebugWrite(
-            "unsupported speed.exe: AICar audio-state vtable mismatch; "
-            "police siren disabled for AICar body");
-        return false;
-    }
-    const bool aiHookChained =
-        *aiSlot != reinterpret_cast<void*>(
-                       Rebase(
-                           game::address::function::
-                               UpdateAiVehicleAudio));
-    if (aiHookChained && !IsExternalExecutableHook(*aiSlot)) {
-        DebugWrite(
-            "unsupported speed.exe: AICar audio-state vtable mismatch; "
-            "police siren disabled for AICar body");
-        return false;
-    }
-    if (!VirtualProtect(
-            aiSlot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
-        DebugWrite("failed to make AICar audio-state vtable writable");
-        return false;
-    }
-    g_originalAIVehicleState =
-        reinterpret_cast<PlayerVehicleStateFn>(*aiSlot);
-    *aiSlot = reinterpret_cast<void*>(&HookAIVehicleState);
-    VirtualProtect(aiSlot, sizeof(void*), oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), aiSlot, sizeof(void*));
-    DebugWrite(
-        aiHookChained
-            ? "AICar police siren hook chained for hot reload"
-            : "AICar police siren audio-state hook installed");
+    g_finalAudioSnapshotHookInstalled = true;
+    DebugWrite("final player siren audio snapshot hook installed");
     return true;
 }
 
@@ -1625,7 +1557,7 @@ DWORD WINAPI InitializePlugin(void*) {
     InstallCarSfxContainerRecorderHook();
     InstallCarSfxSirenBindHook();
     if (!InstallHudTickHook()) return 0;
-    InstallPoliceSirenHook();
+    InstallFinalAudioSnapshotHook();
     // The HUD vtable signature above identifies the supported executable.
     // Other ASI mods may already detour the barrier functions, so requiring
     // their original first bytes would incorrectly disable interoperability.

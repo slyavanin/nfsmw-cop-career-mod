@@ -18,9 +18,7 @@ inline constexpr std::uintptr_t FindInterface = 0x005D59F0u;
 inline constexpr std::uintptr_t GetPlayerGameElement = 0x00612370u;
 inline constexpr std::uintptr_t GetRacerGameElement = 0x0060DB60u;
 inline constexpr std::uintptr_t HudWidgetArrayTick = 0x0058CA30u;
-inline constexpr std::uintptr_t UpdatePlayerVehicleAudio = 0x00694640u;
-inline constexpr std::uintptr_t UpdateCopVehicleAudio = 0x00694660u;
-inline constexpr std::uintptr_t UpdateAiVehicleAudio = 0x00694700u;
+inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x006E9E40u;
 inline constexpr std::uintptr_t BindCarSfxSiren = 0x004DEE80u;
 inline constexpr std::uintptr_t CreateCarSfxComponent = 0x004E5770u;
 inline constexpr std::uintptr_t CreateCarSfxSiren = 0x004F8750u;
@@ -28,6 +26,10 @@ inline constexpr std::uintptr_t InitializeCarSfxContainer = 0x004F4AC0u;
 inline constexpr std::uintptr_t EnableTrackBarriers = 0x005E3020u;
 inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
 }  // namespace function
+
+namespace callsite {
+inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x004B166Fu;
+}  // namespace callsite
 
 namespace global {
 inline constexpr std::uintptr_t RaceStatus = 0x0091E000u;
@@ -52,7 +54,6 @@ namespace slot {
 inline constexpr std::size_t VehicleAi = 43;
 inline constexpr std::size_t AiPursuit = 41;
 inline constexpr std::size_t PursuitTarget = 2;
-inline constexpr std::size_t VehicleAudioUpdate = 10;
 inline constexpr std::size_t CarSfxBind = 5;
 inline constexpr std::size_t LegacyGetTarget = 0x64u / sizeof(void*);
 }  // namespace slot
@@ -99,19 +100,16 @@ public:
 
 class VehicleAudioSnapshot {
 public:
-    static constexpr std::size_t SirenFrameReadableSize = 0x3Cu;
-    static constexpr std::size_t PersistentSirenReadableSize = 0x1F8u;
+    static constexpr std::size_t MinimumReadableSize = 0x3Cu;
 
     int& SirenMode() { return Field<int>(this, 0x38u); }
     int SirenMode() const { return Field<int>(this, 0x38u); }
-
-    // Some vehicle paths pass the complete persistent state through the same
-    // update hook. This accessor is guarded with IsReadable() by callers.
-    int& PersistentSirenMode() { return Field<int>(this, 0x1F4u); }
 };
 
 class ActiveVehicleAudioComponent {
 public:
+    static constexpr std::size_t MinimumReadableSize = 0x18u;
+
     PhysicsVehicle* Vehicle() const {
         return Field<PhysicsVehicle*>(this, 0x08u);
     }
