@@ -11,17 +11,18 @@ constexpr std::uintptr_t kSetCopGoalAddress = 0x0042AB80u;
 constexpr std::uintptr_t kAcquireTargetAddress = 0x00423860u;
 constexpr std::uintptr_t kClearTargetAddress = 0x00409E60u;
 constexpr std::uintptr_t kRaceStatusAddress = 0x0091E000u;
-constexpr std::uintptr_t kPVehicleInstancesAddress = 0x009352B0u;
 constexpr std::uintptr_t kIVehicleHandleAddress = 0x004040E0u;
 constexpr std::uintptr_t kFindInterfaceAddress = 0x005D59F0u;
+constexpr std::uintptr_t kGameGetPlayerElementAddress = 0x00612370u;
+constexpr std::uintptr_t kGameGetRacerElementAddress = 0x0060DB60u;
 constexpr std::uintptr_t kHudWidgetArrayVtable = 0x008A2538u;
 constexpr std::uintptr_t kHudWidgetArrayTick = 0x0058CA30u;
 constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
 constexpr std::uintptr_t kDisableBinBarriersAddress = 0x005E3030u;
 
-constexpr std::size_t kRaceInfoOffset = 0x1Cu;
+constexpr std::size_t kRaceInfoOffset = 0x18u;
 constexpr std::size_t kRaceInfoStride = 0x194u;
-constexpr std::size_t kRaceCountOffset = 0x195Cu;
+constexpr std::size_t kRaceCountOffset = 0x1958u;
 constexpr std::size_t kRacePlayModeOffset = 0x1960u;
 constexpr std::size_t kRaceActivelyRacingOffset = 0x198Au;
 constexpr std::size_t kTargetSimableOffset = 0x1Cu;
@@ -29,14 +30,10 @@ constexpr std::size_t kCopGoalVehicleDelta = 0x70Cu;
 constexpr std::size_t kLegacyGetTargetSlot = 0x64u / sizeof(void*);
 
 constexpr std::size_t kVehicleAiSlot = 43;
-constexpr std::size_t kAiTargetSlot = 25;
 constexpr std::size_t kAiPursuitSlot = 41;
 constexpr std::size_t kPursuitTargetSlot = 2;
-constexpr std::size_t kSimableOwnerHandleSlot = 13;
 
 constexpr int kPlayModeRacing = 1;
-constexpr int kDriverClassCop = 2;
-constexpr int kDriverClassRacer = 3;
 constexpr DWORD kDefaultRetargetIntervalMs = 250;
 constexpr int kMaxRaceEntries = 16;
 
@@ -58,11 +55,6 @@ struct Vector3 {
     float z;
 };
 
-struct PVehicleInstance {
-    void* vehicle;
-    std::uint32_t enabled;
-};
-
 struct KeyBinding {
     int source;
     int target;
@@ -74,6 +66,7 @@ using TargetFn = void(CPA_THISCALL*)(void*, void*);
 using ClearTargetFn = void(CPA_THISCALL*)(void*);
 using GetInterfaceHandleFn = void*(CPA_CDECL*)();
 using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
+using GetGameElementFn = void*(CPA_CDECL*)(int);
 using HudTickFn = void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
 using BarrierFn = void(CPA_THISCALL*)(void*);
 
@@ -92,6 +85,7 @@ DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
 DWORD g_nextRetargetAt = 0;
 void* g_focusRacer = nullptr;
 bool g_wasPoliceMode = false;
+int g_lastModeGate = -1;
 
 KeyBinding g_abilityKeys[] = {
     {'1', VK_NUMPAD8, false},  // helicopter
@@ -158,12 +152,6 @@ void* FindIVehicle(void* simable) {
     return findInterface(comObject, getHandle());
 }
 
-void* VehicleSimable(void* vehicle) {
-    using Fn = void*(CPA_THISCALL*)(void*);
-    const auto fn = VirtualFunction<Fn>(vehicle, 1);
-    return fn ? fn(vehicle) : nullptr;
-}
-
 const Vector3* VehiclePosition(void* vehicle) {
     using Fn = const Vector3*(CPA_THISCALL*)(void*);
     const auto fn = VirtualFunction<Fn>(vehicle, 3);
@@ -174,12 +162,6 @@ const char* VehicleName(void* vehicle) {
     using Fn = const char*(CPA_THISCALL*)(void*);
     const auto fn = VirtualFunction<Fn>(vehicle, 19);
     return fn ? fn(vehicle) : nullptr;
-}
-
-int VehicleDriverClass(void* vehicle) {
-    using Fn = int(CPA_THISCALL*)(void*);
-    const auto fn = VirtualFunction<Fn>(vehicle, 22);
-    return fn ? fn(vehicle) : -1;
 }
 
 bool VehicleDestroyed(void* vehicle) {
@@ -198,12 +180,6 @@ void* VehicleAI(void* vehicle) {
     using Fn = void*(CPA_THISCALL*)(void*);
     const auto fn = VirtualFunction<Fn>(vehicle, kVehicleAiSlot);
     return fn ? fn(vehicle) : nullptr;
-}
-
-void* AiTarget(void* ai) {
-    using Fn = void*(CPA_THISCALL*)(void*);
-    const auto fn = VirtualFunction<Fn>(ai, kAiTargetSlot);
-    return fn ? fn(ai) : nullptr;
 }
 
 void* AiPursuit(void* ai) {
@@ -247,21 +223,17 @@ bool ContainsCop(const char* value) {
     return false;
 }
 
-PVehicleInstance* VehicleInstances() {
-    return reinterpret_cast<PVehicleInstance*>(Rebase(kPVehicleInstancesAddress));
+void* PlayerSimable() {
+    const auto getPlayer = reinterpret_cast<GetGameElementFn>(
+        Rebase(kGameGetPlayerElementAddress));
+    return getPlayer ? getPlayer(0) : nullptr;
 }
 
-void* PlayerVehicleInterface() {
-    auto* instances = VehicleInstances();
-    for (std::size_t i = 0; i < 256; ++i) {
-        if (!IsReadable(instances + i, sizeof(PVehicleInstance))) break;
-        void* simable = instances[i].vehicle;
-        if (!simable) break;
-        using Fn = bool(CPA_THISCALL*)(void*);
-        const auto isPlayer = VirtualFunction<Fn>(simable, 9);
-        if (isPlayer && isPlayer(simable)) return FindIVehicle(simable);
-    }
-    return nullptr;
+void* RacerSimable(int zeroBasedIndex) {
+    const auto getRacer = reinterpret_cast<GetGameElementFn>(
+        Rebase(kGameGetRacerElementAddress));
+    // Game_GetRacerElement uses one-based racer indices.
+    return getRacer ? getRacer(zeroBasedIndex + 1) : nullptr;
 }
 
 std::uint8_t* RaceStatus() {
@@ -306,21 +278,34 @@ void RestoreTrackBarriers() {
 }
 
 bool PolicePlayerMode(void** playerVehicleOut, void** playerSimableOut) {
-    if (!g_enabled || !RaceIsActive()) return false;
-    if (g_requirePursuitRaces && !g_reworkPursuitRacesEnabled) return false;
-    void* playerVehicle = PlayerVehicleInterface();
-    if (!playerVehicle || !ContainsCop(VehicleName(playerVehicle))) return false;
-    void* playerSimable = VehicleSimable(playerVehicle);
-    if (!playerSimable) return false;
+    int gate = 0;
+    if (!g_enabled) gate = 1;
+    else if (!RaceIsActive()) gate = 2;
+    else if (g_requirePursuitRaces && !g_reworkPursuitRacesEnabled) gate = 3;
+
+    void* playerSimable = gate ? nullptr : PlayerSimable();
+    if (!gate && !playerSimable) gate = 4;
+    void* playerVehicle =
+        playerSimable ? FindIVehicle(playerSimable) : nullptr;
+    if (!gate && !playerVehicle) gate = 5;
+    if (!gate && !ContainsCop(VehicleName(playerVehicle))) gate = 6;
+
+    if (gate != g_lastModeGate && g_debugLog) {
+        switch (gate) {
+            case 0: DebugWrite("mode check: active COP player found"); break;
+            case 1: DebugWrite("mode check: plugin disabled"); break;
+            case 2: DebugWrite("mode check: race is not active"); break;
+            case 3: DebugWrite("mode check: Rework pursuit races disabled"); break;
+            case 4: DebugWrite("mode check: player simable unavailable"); break;
+            case 5: DebugWrite("mode check: player IVehicle unavailable"); break;
+            case 6: DebugWrite("mode check: player vehicle name is not COP*"); break;
+        }
+        g_lastModeGate = gate;
+    }
+    if (gate) return false;
     if (playerVehicleOut) *playerVehicleOut = playerVehicle;
     if (playerSimableOut) *playerSimableOut = playerSimable;
     return true;
-}
-
-void* SimableOwnerHandle(void* simable) {
-    using Fn = void*(CPA_THISCALL*)(void*);
-    const auto fn = VirtualFunction<Fn>(simable, kSimableOwnerHandleSlot);
-    return fn ? fn(simable) : nullptr;
 }
 
 bool RacerInfoAllowsTarget(void* simable) {
@@ -329,12 +314,9 @@ bool RacerInfoAllowsTarget(void* simable) {
     int count = *reinterpret_cast<int*>(status + kRaceCountOffset);
     if (count < 0) return false;
     if (count > kMaxRaceEntries) count = kMaxRaceEntries;
-    void* handle = SimableOwnerHandle(simable);
-    if (!handle) return false;
-
     for (int i = 0; i < count; ++i) {
         auto* info = status + kRaceInfoOffset + i * kRaceInfoStride;
-        if (*reinterpret_cast<void**>(info) != handle) continue;
+        if (RacerSimable(i) != simable) continue;
         const bool eliminated =
             info[28] || info[29] || info[30] || info[31] ||
             info[32] || info[33] || info[400];
@@ -345,17 +327,8 @@ bool RacerInfoAllowsTarget(void* simable) {
 
 bool IsUsableRacer(void* wantedSimable) {
     if (!wantedSimable || !RacerInfoAllowsTarget(wantedSimable)) return false;
-    auto* instances = VehicleInstances();
-    for (std::size_t i = 0; i < 256; ++i) {
-        if (!IsReadable(instances + i, sizeof(PVehicleInstance))) break;
-        void* simable = instances[i].vehicle;
-        if (!simable) break;
-        if (simable != wantedSimable) continue;
-        void* vehicle = FindIVehicle(simable);
-        return vehicle && VehicleDriverClass(vehicle) == kDriverClassRacer &&
-               VehicleActive(vehicle) && !VehicleDestroyed(vehicle);
-    }
-    return false;
+    void* vehicle = FindIVehicle(wantedSimable);
+    return vehicle && VehicleActive(vehicle) && !VehicleDestroyed(vehicle);
 }
 
 float DistanceSquared(const Vector3& a, const Vector3& b) {
@@ -373,14 +346,17 @@ void* SelectStableRacer(void* playerVehicle) {
     const Vector3* origin = VehiclePosition(playerVehicle);
     if (!origin) return nullptr;
     float bestDistance = 3.402823466e+38F;
-    auto* instances = VehicleInstances();
-    for (std::size_t i = 0; i < 256; ++i) {
-        if (!IsReadable(instances + i, sizeof(PVehicleInstance))) break;
-        void* simable = instances[i].vehicle;
-        if (!simable) break;
+    auto* status = RaceStatus();
+    if (!status) return nullptr;
+    void* playerSimable = PlayerSimable();
+    int count = *reinterpret_cast<int*>(status + kRaceCountOffset);
+    if (count < 0) return nullptr;
+    if (count > kMaxRaceEntries) count = kMaxRaceEntries;
+    for (int i = 0; i < count; ++i) {
+        void* simable = RacerSimable(i);
+        if (!simable || simable == playerSimable) continue;
         void* vehicle = FindIVehicle(simable);
-        if (!vehicle || VehicleDriverClass(vehicle) != kDriverClassRacer ||
-            !VehicleActive(vehicle) || VehicleDestroyed(vehicle) ||
+        if (!vehicle || !VehicleActive(vehicle) || VehicleDestroyed(vehicle) ||
             !RacerInfoAllowsTarget(simable)) {
             continue;
         }
@@ -406,21 +382,8 @@ void RetargetAllCops(void* playerVehicle, void* playerSimable, void* racer) {
         Clear(globalTarget);
     }
 
-    auto* instances = VehicleInstances();
-    for (std::size_t i = 0; i < 256; ++i) {
-        if (!IsReadable(instances + i, sizeof(PVehicleInstance))) break;
-        void* simable = instances[i].vehicle;
-        if (!simable) break;
-        if (simable == playerSimable) continue;
-        void* vehicle = FindIVehicle(simable);
-        if (!vehicle || VehicleDriverClass(vehicle) != kDriverClassCop) continue;
-        void* target = AiTarget(VehicleAI(vehicle));
-        if (racer) {
-            Acquire(target, racer);
-        } else if (TargetSimable(target) == playerSimable) {
-            Clear(target);
-        }
-    }
+    // Per-cop goals are repaired by HookSetCopGoal. The old fixed PVehicle
+    // array is not used here because memory-pool expansion mods relocate it.
 }
 
 void ResetKeyEdges() {
