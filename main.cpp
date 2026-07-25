@@ -19,12 +19,6 @@ constexpr std::uintptr_t kHudWidgetArrayVtable = 0x008A2538u;
 constexpr std::uintptr_t kHudWidgetArrayTick = 0x0058CA30u;
 constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
 constexpr std::uintptr_t kDisableBinBarriersAddress = 0x005E3030u;
-// Rework Extras' Themida-unpacked code lives in its fixed 0x10000000 image.
-// These are absolute addresses in the analyzed build, not PE-file RVAs.
-constexpr std::uintptr_t kReworkHelicopterKeyAddress = 0x101057E2u;
-constexpr std::uintptr_t kReworkRoadblockKeyAddress = 0x101058D5u;
-constexpr std::uintptr_t kReworkSpikeStripKeyAddress = 0x1010593Cu;
-constexpr std::uintptr_t kReworkAirMunitionsKeyAddress = 0x10105973u;
 
 constexpr std::size_t kRaceInfoOffset = 0x18u;
 constexpr std::size_t kRaceInfoStride = 0x194u;
@@ -64,7 +58,7 @@ struct Vector3 {
 struct KeyBinding {
     int source;
     int original;
-    std::uintptr_t instructionAddress;
+    std::uint8_t* instruction;
 };
 
 using SetCopGoalFn = void(CPA_THISCALL*)(void*, void*, void*);
@@ -89,6 +83,8 @@ bool g_barrierFunctionsSupported = false;
 bool g_barriersSuppressed = false;
 bool g_abilityPatchesInstalled = false;
 bool g_abilityPatchMismatchLogged = false;
+DWORD g_nextAbilityPatchAttemptAt = 0;
+unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
 DWORD g_nextRetargetAt = 0;
 void* g_focusRacer = nullptr;
@@ -96,10 +92,10 @@ bool g_wasPoliceMode = false;
 int g_lastModeGate = -1;
 
 KeyBinding g_abilityKeys[] = {
-    {'1', VK_NUMPAD8, kReworkHelicopterKeyAddress},
-    {'2', VK_NUMPAD6, kReworkRoadblockKeyAddress},
-    {'3', VK_NUMPAD2, kReworkSpikeStripKeyAddress},
-    {'4', VK_NUMPAD4, kReworkAirMunitionsKeyAddress},
+    {'1', VK_NUMPAD8, nullptr},
+    {'2', VK_NUMPAD6, nullptr},
+    {'3', VK_NUMPAD2, nullptr},
+    {'4', VK_NUMPAD4, nullptr},
 };
 
 std::uintptr_t Rebase(std::uintptr_t preferredAddress) {
@@ -394,20 +390,84 @@ void RetargetAllCops(void* playerVehicle, void* playerSimable, void* racer) {
     // array is not used here because memory-pool expansion mods relocate it.
 }
 
-void InstallAbilityKeyPatches() {
-    if (g_abilityPatchesInstalled) return;
-    if (!GetModuleHandleA("ReworkExtras.asi")) return;
+bool IsExecutableProtection(DWORD protection) {
+    const DWORD value = protection & 0xFFu;
+    return value == PAGE_EXECUTE ||
+           value == PAGE_EXECUTE_READ ||
+           value == PAGE_EXECUTE_READWRITE ||
+           value == PAGE_EXECUTE_WRITECOPY;
+}
 
-    for (const auto& binding : g_abilityKeys) {
-        auto* instruction = reinterpret_cast<std::uint8_t*>(
-            binding.instructionAddress);
-        if (!IsReadable(instruction, 2) ||
-            instruction[0] != 0x6A ||
-            (instruction[1] != static_cast<std::uint8_t>(binding.original) &&
-             instruction[1] != static_cast<std::uint8_t>(binding.source))) {
+std::uint8_t* FindAbilityKeyInstruction(
+    std::uint8_t* imageBase,
+    std::size_t imageSize,
+    std::uint8_t originalKey,
+    std::uint8_t configuredKey) {
+    const std::uint8_t suffix[] = {0xFF, 0xD6, 0x66, 0x85, 0xC0};
+    std::uint8_t* found = nullptr;
+    auto* cursor = imageBase;
+    auto* imageEnd = imageBase + imageSize;
+
+    while (cursor < imageEnd) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(cursor, &mbi, sizeof(mbi))) break;
+        auto* regionBegin = static_cast<std::uint8_t*>(mbi.BaseAddress);
+        auto* regionEnd = regionBegin + mbi.RegionSize;
+        if (regionEnd > imageEnd) regionEnd = imageEnd;
+        if (regionBegin < imageBase) regionBegin = imageBase;
+
+        if (mbi.State == MEM_COMMIT &&
+            !(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+            IsExecutableProtection(mbi.Protect)) {
+            for (auto* p = regionBegin; p + 7 <= regionEnd; ++p) {
+                if (p[0] != 0x6A ||
+                    (p[1] != originalKey && p[1] != configuredKey) ||
+                    std::memcmp(p + 2, suffix, sizeof(suffix)) != 0) {
+                    continue;
+                }
+                // Ambiguous signatures are rejected instead of patching an
+                // unrelated GetAsyncKeyState call.
+                if (found && found != p) return nullptr;
+                found = p;
+            }
+        }
+        if (regionEnd <= cursor) break;
+        cursor = regionEnd;
+    }
+    return found;
+}
+
+void InstallAbilityKeyPatches() {
+    if (g_abilityPatchesInstalled || g_abilityPatchAttempts >= 10) return;
+    const DWORD now = GetTickCount();
+    if (static_cast<LONG>(g_nextAbilityPatchAttemptAt - now) > 0) return;
+    g_nextAbilityPatchAttemptAt = now + 1000;
+    ++g_abilityPatchAttempts;
+
+    auto* reworkBase = reinterpret_cast<std::uint8_t*>(
+        GetModuleHandleA("ReworkExtras.asi"));
+    if (!reworkBase || !IsReadable(reworkBase, sizeof(IMAGE_DOS_HEADER))) return;
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(reworkBase);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE ||
+        dos->e_lfanew <= 0 ||
+        !IsReadable(
+            reworkBase + dos->e_lfanew, sizeof(IMAGE_NT_HEADERS32))) {
+        return;
+    }
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(
+        reworkBase + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
+    const std::size_t imageSize = nt->OptionalHeader.SizeOfImage;
+
+    for (auto& binding : g_abilityKeys) {
+        binding.instruction = FindAbilityKeyInstruction(
+            reworkBase, imageSize,
+            static_cast<std::uint8_t>(binding.original),
+            static_cast<std::uint8_t>(binding.source));
+        if (!binding.instruction) {
             if (!g_abilityPatchMismatchLogged) {
                 DebugWrite(
-                    "Rework Extras ability-key signature mismatch; retrying");
+                    "Rework Extras ability keys not unpacked yet; retrying scan");
                 g_abilityPatchMismatchLogged = true;
             }
             return;
@@ -415,8 +475,7 @@ void InstallAbilityKeyPatches() {
     }
 
     for (const auto& binding : g_abilityKeys) {
-        auto* instruction = reinterpret_cast<std::uint8_t*>(
-            binding.instructionAddress);
+        auto* instruction = binding.instruction;
         DWORD oldProtect = 0;
         if (!VirtualProtect(
                 instruction, 2, PAGE_EXECUTE_READWRITE, &oldProtect)) {
