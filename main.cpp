@@ -140,6 +140,7 @@ bool g_sirenAIBodyLogged = false;
 bool g_playerAudioStateDumped = false;
 bool g_copAudioStateDumped = false;
 bool g_sirenControllerStateDumped = false;
+bool g_deferredSirenTickLogged = false;
 bool g_carSfxBindHookInstalled = false;
 bool g_carSfxCreateHookInstalled = false;
 bool g_carSfxContainerHookInstalled = false;
@@ -655,6 +656,7 @@ void UpdateController() {
             g_lastPlayerSirenController = nullptr;
             g_lastPlayerSirenOwner = nullptr;
             g_sirenControllerStateDumped = false;
+            g_deferredSirenTickLogged = false;
             DebugWrite("police-player mode ended");
         }
         g_wasPoliceMode = false;
@@ -766,6 +768,29 @@ bool CreateDeferredPlayerSiren(void* container, void* audioState) {
     return true;
 }
 
+void TickDeferredPlayerSiren() {
+    auto* siren = static_cast<std::uint8_t*>(
+        g_lastPlayerSirenController);
+    if (!IsReadable(siren, 0x40u) ||
+        *reinterpret_cast<void**>(siren) !=
+            reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable))) {
+        return;
+    }
+
+    using StateUpdateFn = void(CPA_THISCALL*)(void*, float);
+    using SoundUpdateFn = void(CPA_THISCALL*)(void*);
+    const auto updateState = VirtualFunction<StateUpdateFn>(siren, 9);
+    const auto updateSound = VirtualFunction<SoundUpdateFn>(siren, 10);
+    if (!updateState || !updateSound) return;
+
+    updateState(siren, 0.0f);
+    updateSound(siren);
+    if (!g_deferredSirenTickLogged) {
+        DebugWrite("deferred player siren native state/sound update started");
+        g_deferredSirenTickLogged = true;
+    }
+}
+
 void UpdatePoliceSirenBackingState() {
     if (!g_policeSirenEnabled) return;
     void* playerSimable = nullptr;
@@ -828,6 +853,7 @@ void UpdatePoliceSirenBackingState() {
                 CreateDeferredPlayerSiren(container, audioState);
             }
         }
+        TickDeferredPlayerSiren();
         if (!g_sirenAudioComponentLogged) {
             DebugWrite("player vehicle audio state found");
             g_sirenAudioComponentLogged = true;
