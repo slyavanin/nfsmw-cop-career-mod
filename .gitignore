@@ -1,0 +1,30 @@
+# CMake output
+/build/
+/cmake-build-*/
+/CMakeFiles/
+/CMakeCache.txt
+/cmake_install.cmake
+/build.ninja
+/rules.ninja
+/.ninja_deps
+/.ninja_log
+
+# Compiled artifacts
+*.asi
+*.dll
+*.exe
+*.o
+*.obj
+*.pdb
+*.ilk
+
+# Runtime diagnostics
+*.log
+
+# IDE and editor files
+/.vs/
+/.vscode/
+/.idea/
+*.user
+*.suo
+*~

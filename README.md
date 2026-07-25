@@ -1,0 +1,54 @@
+# CopPlayerAlly
+
+`CopPlayerAlly.asi` makes a player driving a `COP*` vehicle an ally of the
+police during an active Rework Extras pursuit race.
+
+The plugin selects the nearest active AI racer as a stable pursuit focus and
+assigns that same target to the global pursuit controller, the HUD, and every
+police AI vehicle. With several racers, the focus does not jump back and forth:
+it changes only after the current racer is busted, destroyed, eliminated,
+finished, or removed. If no racer remains, a pursuit target that points at the
+police player is cleared.
+
+With `IgnoreTrackBarriers = 1`, the game's loaded race barriers are suppressed
+when police-player mode begins and restored when it ends. This does not enable
+general no-collision: vehicles, traffic, scenery, and ordinary world geometry
+remain solid.
+
+Police ability keys are configurable in `CopPlayerAlly.ini`. Defaults:
+
+```text
+1 = helicopter
+2 = roadblock
+3 = spike strip
+4 = air munitions
+```
+
+Key values may be a single letter/digit, `F1` through `F24`, `NUMPAD0` through
+`NUMPAD9`, `SPACE`, `SHIFT`, `CTRL`, `ALT`, a decimal virtual-key code, or a
+hexadecimal code such as `0x31`.
+
+## Supported executable
+
+```text
+speed.exe
+size   = 6025216 bytes
+sha256 = ac17d1977c4f3bf08b816dec7feb1cad8da4ea28c4f48fe774eccf106ab5528c
+```
+
+The plugin validates both the HUD vtable and the fallback cop-goal function
+signature before patching them.
+
+## Build
+
+Install an i686 MinGW compiler, then run:
+
+```sh
+cmake -S . -B build \
+  -DCMAKE_TOOLCHAIN_FILE=toolchain-mingw-i686.cmake \
+  -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
+`SCRIPTS` directory.

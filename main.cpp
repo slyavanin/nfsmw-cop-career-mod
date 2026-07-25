@@ -1,0 +1,713 @@
+#include <windows.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+namespace {
+
+constexpr std::uintptr_t kPreferredImageBase = 0x00400000u;
+constexpr std::uintptr_t kSetCopGoalAddress = 0x0042AB80u;
+constexpr std::uintptr_t kAcquireTargetAddress = 0x00423860u;
+constexpr std::uintptr_t kClearTargetAddress = 0x00409E60u;
+constexpr std::uintptr_t kRaceStatusAddress = 0x0091E000u;
+constexpr std::uintptr_t kPVehicleInstancesAddress = 0x009352B0u;
+constexpr std::uintptr_t kIVehicleHandleAddress = 0x004040E0u;
+constexpr std::uintptr_t kFindInterfaceAddress = 0x005D59F0u;
+constexpr std::uintptr_t kHudWidgetArrayVtable = 0x008A2538u;
+constexpr std::uintptr_t kHudWidgetArrayTick = 0x0058CA30u;
+constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
+constexpr std::uintptr_t kDisableBinBarriersAddress = 0x005E3030u;
+
+constexpr std::size_t kRaceInfoOffset = 0x1Cu;
+constexpr std::size_t kRaceInfoStride = 0x194u;
+constexpr std::size_t kRaceCountOffset = 0x195Cu;
+constexpr std::size_t kRacePlayModeOffset = 0x1960u;
+constexpr std::size_t kRaceActivelyRacingOffset = 0x198Au;
+constexpr std::size_t kTargetSimableOffset = 0x1Cu;
+constexpr std::size_t kCopGoalVehicleDelta = 0x70Cu;
+constexpr std::size_t kLegacyGetTargetSlot = 0x64u / sizeof(void*);
+
+constexpr std::size_t kVehicleAiSlot = 43;
+constexpr std::size_t kAiTargetSlot = 25;
+constexpr std::size_t kAiPursuitSlot = 41;
+constexpr std::size_t kPursuitTargetSlot = 2;
+constexpr std::size_t kSimableOwnerHandleSlot = 13;
+
+constexpr int kPlayModeRacing = 1;
+constexpr int kDriverClassCop = 2;
+constexpr int kDriverClassRacer = 3;
+constexpr DWORD kDefaultRetargetIntervalMs = 250;
+constexpr int kMaxRaceEntries = 16;
+
+constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
+    0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF
+};
+constexpr std::uint8_t kExpectedEnableBinBarriersPrologue[] = {
+    0x8B, 0x89, 0x6C, 0x19, 0x00, 0x00
+};
+constexpr std::uint8_t kExpectedDisableBinBarriersPrologue[] = {
+    0x8B, 0x81, 0x6C, 0x19, 0x00, 0x00
+};
+
+#if defined(__GNUC__)
+#define CPA_CDECL __attribute__((cdecl))
+#define CPA_THISCALL __attribute__((thiscall))
+#else
+#define CPA_CDECL __cdecl
+#define CPA_THISCALL __thiscall
+#endif
+
+struct Vector3 {
+    float x;
+    float y;
+    float z;
+};
+
+struct PVehicleInstance {
+    void* vehicle;
+    std::uint32_t enabled;
+};
+
+struct KeyBinding {
+    int source;
+    int target;
+    bool wasDown;
+};
+
+using SetCopGoalFn = void(CPA_THISCALL*)(void*, void*, void*);
+using TargetFn = void(CPA_THISCALL*)(void*, void*);
+using ClearTargetFn = void(CPA_THISCALL*)(void*);
+using GetInterfaceHandleFn = void*(CPA_CDECL*)();
+using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
+using HudTickFn = void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
+using BarrierFn = void(CPA_THISCALL*)(void*);
+
+SetCopGoalFn g_originalSetCopGoal = nullptr;
+HudTickFn g_originalHudTick = nullptr;
+void* g_trampoline = nullptr;
+std::uintptr_t g_imageBase = 0;
+bool g_enabled = true;
+bool g_requirePursuitRaces = true;
+bool g_reworkPursuitRacesEnabled = true;
+bool g_debugLog = false;
+bool g_ignoreTrackBarriers = true;
+bool g_barrierFunctionsSupported = false;
+bool g_barriersSuppressed = false;
+DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
+DWORD g_nextRetargetAt = 0;
+void* g_focusRacer = nullptr;
+bool g_wasPoliceMode = false;
+
+KeyBinding g_abilityKeys[] = {
+    {'1', VK_NUMPAD8, false},  // helicopter
+    {'2', VK_NUMPAD6, false},  // roadblock
+    {'3', VK_NUMPAD2, false},  // spike strip
+    {'4', VK_NUMPAD4, false},  // air munitions
+};
+
+std::uintptr_t Rebase(std::uintptr_t preferredAddress) {
+    return g_imageBase + (preferredAddress - kPreferredImageBase);
+}
+
+bool IsReadable(const void* ptr, std::size_t size = sizeof(void*)) {
+    if (!ptr || size == 0) return false;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!VirtualQuery(ptr, &mbi, sizeof(mbi))) return false;
+    if (mbi.State != MEM_COMMIT) return false;
+    if ((mbi.Protect & PAGE_GUARD) || (mbi.Protect & PAGE_NOACCESS)) return false;
+    const auto begin = reinterpret_cast<std::uintptr_t>(ptr);
+    const auto end = begin + size;
+    const auto regionEnd =
+        reinterpret_cast<std::uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    return end >= begin && end <= regionEnd;
+}
+
+void DebugWrite(const char* message) {
+    if (!message) return;
+    OutputDebugStringA("[CopPlayerAlly] ");
+    OutputDebugStringA(message);
+    OutputDebugStringA("\n");
+    if (!g_debugLog) return;
+
+    HANDLE file = CreateFileA(
+        "SCRIPTS\\CopPlayerAlly.log", FILE_APPEND_DATA,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    const char prefix[] = "[CopPlayerAlly] ";
+    const char newline[] = "\r\n";
+    WriteFile(file, prefix, sizeof(prefix) - 1, &written, nullptr);
+    WriteFile(file, message, static_cast<DWORD>(std::strlen(message)), &written, nullptr);
+    WriteFile(file, newline, sizeof(newline) - 1, &written, nullptr);
+    CloseHandle(file);
+}
+
+template <typename Fn>
+Fn VirtualFunction(void* object, std::size_t slot) {
+    if (!IsReadable(object)) return nullptr;
+    auto** table = *reinterpret_cast<void***>(object);
+    if (!IsReadable(table + slot)) return nullptr;
+    return reinterpret_cast<Fn>(table[slot]);
+}
+
+void* FindIVehicle(void* simable) {
+    if (!IsReadable(simable, 8)) return nullptr;
+    void* comObject = *reinterpret_cast<void**>(
+        static_cast<std::uint8_t*>(simable) + sizeof(void*));
+    if (!IsReadable(comObject)) return nullptr;
+    const auto getHandle =
+        reinterpret_cast<GetInterfaceHandleFn>(Rebase(kIVehicleHandleAddress));
+    const auto findInterface =
+        reinterpret_cast<FindInterfaceFn>(Rebase(kFindInterfaceAddress));
+    return findInterface(comObject, getHandle());
+}
+
+void* VehicleSimable(void* vehicle) {
+    using Fn = void*(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(vehicle, 1);
+    return fn ? fn(vehicle) : nullptr;
+}
+
+const Vector3* VehiclePosition(void* vehicle) {
+    using Fn = const Vector3*(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(vehicle, 3);
+    return fn ? fn(vehicle) : nullptr;
+}
+
+const char* VehicleName(void* vehicle) {
+    using Fn = const char*(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(vehicle, 19);
+    return fn ? fn(vehicle) : nullptr;
+}
+
+int VehicleDriverClass(void* vehicle) {
+    using Fn = int(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(vehicle, 22);
+    return fn ? fn(vehicle) : -1;
+}
+
+bool VehicleDestroyed(void* vehicle) {
+    using Fn = bool(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(vehicle, 31);
+    return !fn || fn(vehicle);
+}
+
+bool VehicleActive(void* vehicle) {
+    using Fn = bool(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(vehicle, 34);
+    return fn && fn(vehicle);
+}
+
+void* VehicleAI(void* vehicle) {
+    using Fn = void*(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(vehicle, kVehicleAiSlot);
+    return fn ? fn(vehicle) : nullptr;
+}
+
+void* AiTarget(void* ai) {
+    using Fn = void*(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(ai, kAiTargetSlot);
+    return fn ? fn(ai) : nullptr;
+}
+
+void* AiPursuit(void* ai) {
+    using Fn = void*(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(ai, kAiPursuitSlot);
+    return fn ? fn(ai) : nullptr;
+}
+
+void* PursuitTarget(void* pursuit) {
+    using Fn = void*(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(pursuit, kPursuitTargetSlot);
+    return fn ? fn(pursuit) : nullptr;
+}
+
+void* TargetSimable(void* target) {
+    if (!IsReadable(target, kTargetSimableOffset + sizeof(void*))) return nullptr;
+    return *reinterpret_cast<void**>(
+        static_cast<std::uint8_t*>(target) + kTargetSimableOffset);
+}
+
+void Acquire(void* target, void* simable) {
+    if (!target || !simable || TargetSimable(target) == simable) return;
+    const auto fn = reinterpret_cast<TargetFn>(Rebase(kAcquireTargetAddress));
+    fn(target, simable);
+}
+
+void Clear(void* target) {
+    if (!target) return;
+    const auto fn = reinterpret_cast<ClearTargetFn>(Rebase(kClearTargetAddress));
+    fn(target);
+}
+
+bool ContainsCop(const char* value) {
+    if (!value) return false;
+    for (; value[0] && value[1] && value[2]; ++value) {
+        const char a = static_cast<char>(value[0] & ~0x20);
+        const char b = static_cast<char>(value[1] & ~0x20);
+        const char c = static_cast<char>(value[2] & ~0x20);
+        if (a == 'C' && b == 'O' && c == 'P') return true;
+    }
+    return false;
+}
+
+PVehicleInstance* VehicleInstances() {
+    return reinterpret_cast<PVehicleInstance*>(Rebase(kPVehicleInstancesAddress));
+}
+
+void* PlayerVehicleInterface() {
+    auto* instances = VehicleInstances();
+    for (std::size_t i = 0; i < 256; ++i) {
+        if (!IsReadable(instances + i, sizeof(PVehicleInstance))) break;
+        void* simable = instances[i].vehicle;
+        if (!simable) break;
+        using Fn = bool(CPA_THISCALL*)(void*);
+        const auto isPlayer = VirtualFunction<Fn>(simable, 9);
+        if (isPlayer && isPlayer(simable)) return FindIVehicle(simable);
+    }
+    return nullptr;
+}
+
+std::uint8_t* RaceStatus() {
+    auto** slot = reinterpret_cast<void**>(Rebase(kRaceStatusAddress));
+    if (!IsReadable(slot)) return nullptr;
+    auto* status = static_cast<std::uint8_t*>(*slot);
+    return IsReadable(status, kRaceActivelyRacingOffset + 1) ? status : nullptr;
+}
+
+bool RaceIsActive() {
+    auto* status = RaceStatus();
+    if (!status) return false;
+    return *reinterpret_cast<int*>(status + kRacePlayModeOffset) ==
+               kPlayModeRacing &&
+           status[kRaceActivelyRacingOffset] != 0;
+}
+
+bool MatchesCode(
+    std::uintptr_t preferredAddress,
+    const std::uint8_t* expected,
+    std::size_t size) {
+    const auto* address =
+        reinterpret_cast<const std::uint8_t*>(Rebase(preferredAddress));
+    return IsReadable(address, size) &&
+           std::memcmp(address, expected, size) == 0;
+}
+
+void SuppressTrackBarriers() {
+    if (!g_ignoreTrackBarriers || !g_barrierFunctionsSupported ||
+        g_barriersSuppressed) {
+        return;
+    }
+    void* status = RaceStatus();
+    if (!status) return;
+    const auto disable = reinterpret_cast<BarrierFn>(
+        Rebase(kDisableBinBarriersAddress));
+    disable(status);
+    g_barriersSuppressed = true;
+    DebugWrite("race barriers disabled for police-player mode");
+}
+
+void RestoreTrackBarriers() {
+    if (!g_barriersSuppressed) return;
+    void* status = RaceStatus();
+    if (status && g_barrierFunctionsSupported) {
+        const auto enable = reinterpret_cast<BarrierFn>(
+            Rebase(kEnableBinBarriersAddress));
+        enable(status);
+        DebugWrite("race barriers restored");
+    }
+    g_barriersSuppressed = false;
+}
+
+bool PolicePlayerMode(void** playerVehicleOut, void** playerSimableOut) {
+    if (!g_enabled || !RaceIsActive()) return false;
+    if (g_requirePursuitRaces && !g_reworkPursuitRacesEnabled) return false;
+    void* playerVehicle = PlayerVehicleInterface();
+    if (!playerVehicle || !ContainsCop(VehicleName(playerVehicle))) return false;
+    void* playerSimable = VehicleSimable(playerVehicle);
+    if (!playerSimable) return false;
+    if (playerVehicleOut) *playerVehicleOut = playerVehicle;
+    if (playerSimableOut) *playerSimableOut = playerSimable;
+    return true;
+}
+
+void* SimableOwnerHandle(void* simable) {
+    using Fn = void*(CPA_THISCALL*)(void*);
+    const auto fn = VirtualFunction<Fn>(simable, kSimableOwnerHandleSlot);
+    return fn ? fn(simable) : nullptr;
+}
+
+bool RacerInfoAllowsTarget(void* simable) {
+    auto* status = RaceStatus();
+    if (!status) return false;
+    int count = *reinterpret_cast<int*>(status + kRaceCountOffset);
+    if (count < 0) return false;
+    if (count > kMaxRaceEntries) count = kMaxRaceEntries;
+    void* handle = SimableOwnerHandle(simable);
+    if (!handle) return false;
+
+    for (int i = 0; i < count; ++i) {
+        auto* info = status + kRaceInfoOffset + i * kRaceInfoStride;
+        if (*reinterpret_cast<void**>(info) != handle) continue;
+        const bool eliminated =
+            info[28] || info[29] || info[30] || info[31] ||
+            info[32] || info[33] || info[400];
+        return !eliminated;
+    }
+    return false;
+}
+
+bool IsUsableRacer(void* wantedSimable) {
+    if (!wantedSimable || !RacerInfoAllowsTarget(wantedSimable)) return false;
+    auto* instances = VehicleInstances();
+    for (std::size_t i = 0; i < 256; ++i) {
+        if (!IsReadable(instances + i, sizeof(PVehicleInstance))) break;
+        void* simable = instances[i].vehicle;
+        if (!simable) break;
+        if (simable != wantedSimable) continue;
+        void* vehicle = FindIVehicle(simable);
+        return vehicle && VehicleDriverClass(vehicle) == kDriverClassRacer &&
+               VehicleActive(vehicle) && !VehicleDestroyed(vehicle);
+    }
+    return false;
+}
+
+float DistanceSquared(const Vector3& a, const Vector3& b) {
+    const float dx = a.x - b.x;
+    const float dy = a.y - b.y;
+    const float dz = a.z - b.z;
+    return dx * dx + dy * dy + dz * dz;
+}
+
+void* SelectStableRacer(void* playerVehicle) {
+    if (IsUsableRacer(g_focusRacer)) return g_focusRacer;
+    if (g_focusRacer) DebugWrite("focus racer left the pursuit; selecting another");
+    g_focusRacer = nullptr;
+
+    const Vector3* origin = VehiclePosition(playerVehicle);
+    if (!origin) return nullptr;
+    float bestDistance = 3.402823466e+38F;
+    auto* instances = VehicleInstances();
+    for (std::size_t i = 0; i < 256; ++i) {
+        if (!IsReadable(instances + i, sizeof(PVehicleInstance))) break;
+        void* simable = instances[i].vehicle;
+        if (!simable) break;
+        void* vehicle = FindIVehicle(simable);
+        if (!vehicle || VehicleDriverClass(vehicle) != kDriverClassRacer ||
+            !VehicleActive(vehicle) || VehicleDestroyed(vehicle) ||
+            !RacerInfoAllowsTarget(simable)) {
+            continue;
+        }
+        const Vector3* position = VehiclePosition(vehicle);
+        if (!position) continue;
+        const float distance = DistanceSquared(*origin, *position);
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            g_focusRacer = simable;
+        }
+    }
+    if (g_focusRacer) DebugWrite("selected stable AI racer as pursuit focus");
+    return g_focusRacer;
+}
+
+void RetargetAllCops(void* playerVehicle, void* playerSimable, void* racer) {
+    void* playerAi = VehicleAI(playerVehicle);
+    void* pursuit = playerAi ? AiPursuit(playerAi) : nullptr;
+    void* globalTarget = pursuit ? PursuitTarget(pursuit) : nullptr;
+    if (racer) {
+        Acquire(globalTarget, racer);
+    } else if (TargetSimable(globalTarget) == playerSimable) {
+        Clear(globalTarget);
+    }
+
+    auto* instances = VehicleInstances();
+    for (std::size_t i = 0; i < 256; ++i) {
+        if (!IsReadable(instances + i, sizeof(PVehicleInstance))) break;
+        void* simable = instances[i].vehicle;
+        if (!simable) break;
+        if (simable == playerSimable) continue;
+        void* vehicle = FindIVehicle(simable);
+        if (!vehicle || VehicleDriverClass(vehicle) != kDriverClassCop) continue;
+        void* target = AiTarget(VehicleAI(vehicle));
+        if (racer) {
+            Acquire(target, racer);
+        } else if (TargetSimable(target) == playerSimable) {
+            Clear(target);
+        }
+    }
+}
+
+void ResetKeyEdges() {
+    for (auto& binding : g_abilityKeys) {
+        binding.wasDown = (GetAsyncKeyState(binding.source) & 0x8000) != 0;
+    }
+}
+
+void SendAbilityKey(int virtualKey) {
+    INPUT input[2]{};
+    input[0].type = INPUT_KEYBOARD;
+    input[0].ki.wVk = static_cast<WORD>(virtualKey);
+    input[1] = input[0];
+    input[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(2, input, sizeof(INPUT));
+}
+
+void UpdateAbilityKeys() {
+    for (auto& binding : g_abilityKeys) {
+        const bool down = (GetAsyncKeyState(binding.source) & 0x8000) != 0;
+        if (down && !binding.wasDown && binding.source != binding.target) {
+            SendAbilityKey(binding.target);
+        }
+        binding.wasDown = down;
+    }
+}
+
+void UpdateController() {
+    void* playerVehicle = nullptr;
+    void* playerSimable = nullptr;
+    const bool policeMode =
+        PolicePlayerMode(&playerVehicle, &playerSimable);
+    if (!policeMode) {
+        if (g_wasPoliceMode) {
+            RestoreTrackBarriers();
+            g_focusRacer = nullptr;
+            ResetKeyEdges();
+            DebugWrite("police-player mode ended");
+        }
+        g_wasPoliceMode = false;
+        return;
+    }
+    if (!g_wasPoliceMode) {
+        ResetKeyEdges();
+        g_nextRetargetAt = 0;
+        SuppressTrackBarriers();
+        DebugWrite("police-player mode active");
+    }
+    g_wasPoliceMode = true;
+    UpdateAbilityKeys();
+
+    const DWORD now = GetTickCount();
+    if (static_cast<LONG>(g_nextRetargetAt - now) > 0) return;
+    g_nextRetargetAt = now + g_retargetIntervalMs;
+    void* racer = SelectStableRacer(playerVehicle);
+    RetargetAllCops(playerVehicle, playerSimable, racer);
+}
+
+void CPA_THISCALL HookHudTick(
+    void* self, std::uint32_t argument1, std::uint32_t argument2) {
+    UpdateController();
+    g_originalHudTick(self, argument1, argument2);
+}
+
+void ClearLegacyPersonalTarget(void* copGoalThis) {
+    if (!copGoalThis) return;
+    auto* vehiclePart =
+        static_cast<std::uint8_t*>(copGoalThis) - kCopGoalVehicleDelta;
+    using Fn = void*(CPA_THISCALL*)(void*);
+    const auto getTarget =
+        VirtualFunction<Fn>(vehiclePart, kLegacyGetTargetSlot);
+    Clear(getTarget ? getTarget(vehiclePart) : nullptr);
+}
+
+void CPA_THISCALL HookSetCopGoal(
+    void* self, void* requestedTarget, void* requestedSimable) {
+    void* playerVehicle = nullptr;
+    void* playerSimable = nullptr;
+    if (!PolicePlayerMode(&playerVehicle, &playerSimable)) {
+        g_originalSetCopGoal(self, requestedTarget, requestedSimable);
+        return;
+    }
+    void* candidate = requestedSimable;
+    if (!candidate) candidate = TargetSimable(requestedTarget);
+    if (candidate != playerSimable) {
+        g_originalSetCopGoal(self, requestedTarget, requestedSimable);
+        return;
+    }
+    void* racer = SelectStableRacer(playerVehicle);
+    if (racer) {
+        g_originalSetCopGoal(self, nullptr, racer);
+    } else {
+        ClearLegacyPersonalTarget(self);
+    }
+}
+
+bool InstallSetCopGoalDetour() {
+    auto* target = reinterpret_cast<std::uint8_t*>(Rebase(kSetCopGoalAddress));
+    if (!IsReadable(target, sizeof(kExpectedSetCopGoalPrologue)) ||
+        std::memcmp(target, kExpectedSetCopGoalPrologue,
+                    sizeof(kExpectedSetCopGoalPrologue)) != 0) {
+        DebugWrite("SetAICopPursuitGoal signature mismatch; fallback disabled");
+        return false;
+    }
+    constexpr std::size_t stolenSize = sizeof(kExpectedSetCopGoalPrologue);
+    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
+        nullptr, stolenSize + 5, MEM_COMMIT | MEM_RESERVE,
+        PAGE_EXECUTE_READWRITE));
+    if (!trampoline) return false;
+    std::memcpy(trampoline, target, stolenSize);
+    trampoline[stolenSize] = 0xE9;
+    const std::int32_t jumpBack = static_cast<std::int32_t>(
+        reinterpret_cast<std::intptr_t>(target + stolenSize) -
+        reinterpret_cast<std::intptr_t>(trampoline + stolenSize + 5));
+    std::memcpy(trampoline + stolenSize + 1, &jumpBack, sizeof(jumpBack));
+
+    DWORD oldProtect = 0;
+    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE,
+                        &oldProtect)) {
+        VirtualFree(trampoline, 0, MEM_RELEASE);
+        return false;
+    }
+    target[0] = 0xE9;
+    const std::int32_t jumpToHook = static_cast<std::int32_t>(
+        reinterpret_cast<std::intptr_t>(&HookSetCopGoal) -
+        reinterpret_cast<std::intptr_t>(target + 5));
+    std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
+    for (std::size_t i = 5; i < stolenSize; ++i) target[i] = 0x90;
+    DWORD ignored = 0;
+    VirtualProtect(target, stolenSize, oldProtect, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
+    g_trampoline = trampoline;
+    g_originalSetCopGoal = reinterpret_cast<SetCopGoalFn>(trampoline);
+    DebugWrite("cop-goal fallback hook installed");
+    return true;
+}
+
+bool InstallHudTickHook() {
+    auto** slot = reinterpret_cast<void**>(
+        Rebase(kHudWidgetArrayVtable) + sizeof(void*));
+    if (!IsReadable(slot) ||
+        *slot != reinterpret_cast<void*>(Rebase(kHudWidgetArrayTick))) {
+        DebugWrite("unsupported speed.exe: HUD tick vtable mismatch");
+        return false;
+    }
+    DWORD oldProtect = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
+        DebugWrite("failed to make HUD vtable writable");
+        return false;
+    }
+    g_originalHudTick = reinterpret_cast<HudTickFn>(*slot);
+    *slot = reinterpret_cast<void*>(&HookHudTick);
+    DWORD ignored = 0;
+    VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
+    DebugWrite("HUD pursuit controller hook installed");
+    return true;
+}
+
+int ParseKey(const char* text, int fallback) {
+    if (!text) return fallback;
+    while (*text == ' ' || *text == '\t') ++text;
+    if (text[0] && !text[1]) {
+        char c = text[0];
+        if (c >= 'a' && c <= 'z') c -= 32;
+        if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')) return c;
+    }
+    if ((text[0] == 'F' || text[0] == 'f') &&
+        text[1] >= '1' && text[1] <= '9') {
+        int number = text[1] - '0';
+        if (text[2] >= '0' && text[2] <= '9') number = number * 10 + text[2] - '0';
+        if (number >= 1 && number <= 24) return VK_F1 + number - 1;
+    }
+    const char numpad[] = "NUMPAD";
+    bool isNumpad = true;
+    for (int i = 0; i < 6; ++i) {
+        char c = text[i];
+        if (c >= 'a' && c <= 'z') c -= 32;
+        if (!c || c != numpad[i]) isNumpad = false;
+    }
+    if (isNumpad && text[6] >= '0' && text[6] <= '9' && !text[7]) {
+        return VK_NUMPAD0 + text[6] - '0';
+    }
+    if (lstrcmpiA(text, "SPACE") == 0) return VK_SPACE;
+    if (lstrcmpiA(text, "SHIFT") == 0) return VK_SHIFT;
+    if (lstrcmpiA(text, "CTRL") == 0) return VK_CONTROL;
+    if (lstrcmpiA(text, "ALT") == 0) return VK_MENU;
+
+    int base = 10;
+    if (text[0] == '0' && (text[1] == 'x' || text[1] == 'X')) {
+        base = 16;
+        text += 2;
+    }
+    int value = 0;
+    bool parsed = false;
+    for (; *text; ++text) {
+        int digit = -1;
+        if (*text >= '0' && *text <= '9') digit = *text - '0';
+        else if (base == 16 && *text >= 'a' && *text <= 'f') digit = *text - 'a' + 10;
+        else if (base == 16 && *text >= 'A' && *text <= 'F') digit = *text - 'A' + 10;
+        else if (*text == ' ' || *text == '\t') break;
+        else return fallback;
+        value = value * base + digit;
+        parsed = true;
+    }
+    return parsed && value > 0 && value <= 255 ? value : fallback;
+}
+
+int ReadKey(const char* name, const char* fallback) {
+    char value[64]{};
+    GetPrivateProfileStringA(
+        "PoliceAbilities", name, fallback, value, sizeof(value),
+        "SCRIPTS\\CopPlayerAlly.ini");
+    return ParseKey(value, ParseKey(fallback, 0));
+}
+
+void LoadConfiguration() {
+    constexpr const char* ownIni = "SCRIPTS\\CopPlayerAlly.ini";
+    constexpr const char* reworkIni = "SCRIPTS\\ReworkExtrasSettings.ini";
+    g_enabled = GetPrivateProfileIntA("CopPlayerAlly", "Enabled", 1, ownIni) != 0;
+    g_requirePursuitRaces = GetPrivateProfileIntA(
+        "CopPlayerAlly", "RequirePursuitRaces", 1, ownIni) != 0;
+    g_debugLog =
+        GetPrivateProfileIntA("CopPlayerAlly", "DebugLog", 0, ownIni) != 0;
+    g_ignoreTrackBarriers = GetPrivateProfileIntA(
+        "CopPlayerAlly", "IgnoreTrackBarriers", 1, ownIni) != 0;
+    const int interval = GetPrivateProfileIntA(
+        "CopPlayerAlly", "RetargetIntervalMs",
+        static_cast<int>(kDefaultRetargetIntervalMs), ownIni);
+    g_retargetIntervalMs = interval < 50 ? 50u : static_cast<DWORD>(interval);
+    g_reworkPursuitRacesEnabled = GetPrivateProfileIntA(
+        "ReworkExtras", "EnablePursuitRaces", 0, reworkIni) != 0;
+    g_abilityKeys[0].source = ReadKey("HelicopterKey", "1");
+    g_abilityKeys[1].source = ReadKey("RoadblockKey", "2");
+    g_abilityKeys[2].source = ReadKey("SpikeStripKey", "3");
+    g_abilityKeys[3].source = ReadKey("AirMunitionsKey", "4");
+}
+
+DWORD WINAPI InitializePlugin(void*) {
+    Sleep(2000);
+    g_imageBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleA(nullptr));
+    LoadConfiguration();
+    if (!g_enabled) {
+        DebugWrite("disabled in CopPlayerAlly.ini");
+        return 0;
+    }
+    g_barrierFunctionsSupported =
+        MatchesCode(
+            kEnableBinBarriersAddress,
+            kExpectedEnableBinBarriersPrologue,
+            sizeof(kExpectedEnableBinBarriersPrologue)) &&
+        MatchesCode(
+            kDisableBinBarriersAddress,
+            kExpectedDisableBinBarriersPrologue,
+            sizeof(kExpectedDisableBinBarriersPrologue));
+    if (g_ignoreTrackBarriers && !g_barrierFunctionsSupported) {
+        DebugWrite("barrier functions mismatch; track-barrier bypass disabled");
+    }
+    if (!InstallHudTickHook()) return 0;
+    InstallSetCopGoalDetour();
+    return 0;
+}
+
+}  // namespace
+
+BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void*) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(instance);
+        HANDLE thread =
+            CreateThread(nullptr, 0, InitializePlugin, nullptr, 0, nullptr);
+        if (thread) CloseHandle(thread);
+    }
+    return TRUE;
+}
