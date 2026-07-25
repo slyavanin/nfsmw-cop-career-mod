@@ -20,6 +20,7 @@ constexpr std::uintptr_t kHudWidgetArrayTick = 0x0058CA30u;
 constexpr std::uintptr_t kPlayerVehicleStateVtable = 0x008AC06Cu;
 constexpr std::uintptr_t kPlayerVehicleStateUpdate = 0x00694640u;
 constexpr std::uintptr_t kCopVehicleStateVtable = 0x008AC0B4u;
+constexpr std::uintptr_t kCopVehicleStateUpdate = 0x00694660u;
 constexpr std::uintptr_t kActiveVehicleComponentsAddress = 0x00913E74u;
 constexpr std::uintptr_t kActiveVehicleComponentCountAddress = 0x00913E7Cu;
 constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
@@ -89,6 +90,7 @@ using BarrierFn = void(CPA_THISCALL*)(void*);
 SetCopGoalFn g_originalSetCopGoal = nullptr;
 HudTickFn g_originalHudTick = nullptr;
 PlayerVehicleStateFn g_originalPlayerVehicleState = nullptr;
+PlayerVehicleStateFn g_originalCopVehicleState = nullptr;
 void* g_trampoline = nullptr;
 std::uintptr_t g_imageBase = 0;
 bool g_enabled = true;
@@ -106,6 +108,8 @@ bool g_sirenStateAppliedLogged = false;
 bool g_sirenMirroringLogged = false;
 bool g_sirenFallbackLogged = false;
 bool g_sirenAudioComponentLogged = false;
+bool g_sirenPlayerBodyLogged = false;
+bool g_sirenCopBodyLogged = false;
 DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
@@ -647,6 +651,18 @@ void UpdatePoliceSirenBackingState() {
             DebugWrite("player persistent audio siren state found and updated");
             g_sirenAudioComponentLogged = true;
         }
+        void* vtable = *reinterpret_cast<void**>(body);
+        if (vtable == reinterpret_cast<void*>(Rebase(kCopVehicleStateVtable)) &&
+            !g_sirenCopBodyLogged) {
+            DebugWrite("player uses the native CopCar physics body");
+            g_sirenCopBodyLogged = true;
+        } else if (
+            vtable ==
+                reinterpret_cast<void*>(Rebase(kPlayerVehicleStateVtable)) &&
+            !g_sirenPlayerBodyLogged) {
+            DebugWrite("player uses the native PlayerCar physics body");
+            g_sirenPlayerBodyLogged = true;
+        }
         return;
     }
 }
@@ -659,20 +675,24 @@ void CPA_THISCALL HookHudTick(
     g_originalHudTick(self, argument1, argument2);
 }
 
-void CPA_THISCALL HookPlayerVehicleState(void* self, void* audioState) {
-    g_originalPlayerVehicleState(self, audioState);
-    if (!g_sirenHookHitLogged) {
-        DebugWrite("player vehicle audio-state hook is receiving frames");
-        g_sirenHookHitLogged = true;
-    }
+void InjectPlayerSirenState(void* self, void* audioState) {
     if (!g_policeSirenEnabled ||
         !IsReadable(
             static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset,
-            sizeof(int))) {
+            sizeof(int)) ||
+        !IsReadable(
+            static_cast<std::uint8_t*>(self) + kPhysicsVehicleSimableOffset,
+            sizeof(void*))) {
         return;
     }
 
-    if (!PolicePlayerMode(nullptr, nullptr)) return;
+    void* playerSimable = nullptr;
+    if (!PolicePlayerMode(nullptr, &playerSimable)) return;
+    if (*reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(self) +
+            kPhysicsVehicleSimableOffset) != playerSimable) {
+        return;
+    }
     *reinterpret_cast<int*>(
         static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset) =
         g_liveSirenState;
@@ -680,6 +700,20 @@ void CPA_THISCALL HookPlayerVehicleState(void* self, void* audioState) {
         DebugWrite("active siren state injected into player audio frame");
         g_sirenStateAppliedLogged = true;
     }
+}
+
+void CPA_THISCALL HookPlayerVehicleState(void* self, void* audioState) {
+    g_originalPlayerVehicleState(self, audioState);
+    if (!g_sirenHookHitLogged) {
+        DebugWrite("PlayerCar audio-state hook is receiving frames");
+        g_sirenHookHitLogged = true;
+    }
+    InjectPlayerSirenState(self, audioState);
+}
+
+void CPA_THISCALL HookCopVehicleState(void* self, void* audioState) {
+    g_originalCopVehicleState(self, audioState);
+    InjectPlayerSirenState(self, audioState);
 }
 
 void ClearLegacyPersonalTarget(void* copGoalThis) {
@@ -805,6 +839,29 @@ bool InstallPoliceSirenHook() {
     VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
     DebugWrite("player police siren audio-state hook installed");
+
+    auto** copSlot = reinterpret_cast<void**>(
+        Rebase(kCopVehicleStateVtable) +
+        kPlayerVehicleStateUpdateSlot * sizeof(void*));
+    if (!IsReadable(copSlot) ||
+        *copSlot != reinterpret_cast<void*>(
+                        Rebase(kCopVehicleStateUpdate))) {
+        DebugWrite(
+            "unsupported speed.exe: CopCar audio-state vtable mismatch; "
+            "police siren disabled for CopCar body");
+        return false;
+    }
+    if (!VirtualProtect(
+            copSlot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
+        DebugWrite("failed to make CopCar audio-state vtable writable");
+        return false;
+    }
+    g_originalCopVehicleState =
+        reinterpret_cast<PlayerVehicleStateFn>(*copSlot);
+    *copSlot = reinterpret_cast<void*>(&HookCopVehicleState);
+    VirtualProtect(copSlot, sizeof(void*), oldProtect, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), copSlot, sizeof(void*));
+    DebugWrite("CopCar police siren audio-state hook installed");
     return true;
 }
 
