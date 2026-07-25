@@ -120,7 +120,13 @@ bool g_sirenCopBodyLogged = false;
 bool g_sirenAIBodyLogged = false;
 bool g_playerAudioStateDumped = false;
 bool g_copAudioStateDumped = false;
-bool g_playerSirenBindingLogged = false;
+bool g_sirenControllerStateDumped = false;
+bool g_carSfxBindHookInstalled = false;
+volatile LONG g_carSfxSirenBindCount = 0;
+void* g_lastPlayerSirenController = nullptr;
+void* g_lastPlayerSirenOwner = nullptr;
+void* g_lastCopSirenController = nullptr;
+void* g_lastCopSirenOwner = nullptr;
 DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
@@ -201,6 +207,32 @@ void DebugAudioState(const char* owner, const std::uint8_t* state) {
         *reinterpret_cast<const DWORD*>(state + 0x84),
         *reinterpret_cast<const DWORD*>(state + 0x88),
         *reinterpret_cast<const DWORD*>(state + 0x8C));
+    DebugWrite(line);
+}
+
+void DebugSirenController(
+    const char* label, const void* controller, const void* owner) {
+    if (!label || !IsReadable(controller, 0x3Cu) ||
+        !IsReadable(owner, 0x38u)) {
+        return;
+    }
+    const auto* bytes = static_cast<const std::uint8_t*>(controller);
+    const auto* ownerBytes = static_cast<const std::uint8_t*>(owner);
+    char line[320]{};
+    wsprintfA(
+        line,
+        "%s CARSFX_Siren: self=%p owner=%p ownerType=%ld state=%p "
+        "linkC=%p link10=%p primary14=%p active18=%p voice28=%p "
+        "mode38=%ld",
+        label, controller, owner,
+        *reinterpret_cast<const LONG*>(ownerBytes + 0x14u),
+        *reinterpret_cast<void* const*>(ownerBytes + 0x34u),
+        *reinterpret_cast<void* const*>(bytes + 0x0Cu),
+        *reinterpret_cast<void* const*>(bytes + 0x10u),
+        *reinterpret_cast<void* const*>(bytes + 0x14u),
+        *reinterpret_cast<void* const*>(bytes + 0x18u),
+        *reinterpret_cast<void* const*>(bytes + 0x28u),
+        *reinterpret_cast<const LONG*>(bytes + 0x38u));
     DebugWrite(line);
 }
 
@@ -680,6 +712,49 @@ void UpdatePoliceSirenBackingState() {
             DebugAudioState("police player", audioState);
             g_playerAudioStateDumped = true;
         }
+        if (!g_sirenControllerStateDumped) {
+            char line[160]{};
+            wsprintfA(
+                line,
+                "CARSFX_Siren bind calls observed: %ld",
+                g_carSfxSirenBindCount);
+            DebugWrite(line);
+
+            const bool hasPlayerController =
+                IsReadable(g_lastPlayerSirenController, 0x3Cu) &&
+                IsReadable(g_lastPlayerSirenOwner, 0x38u) &&
+                *reinterpret_cast<void**>(g_lastPlayerSirenController) ==
+                    reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable));
+            if (hasPlayerController) {
+                // Reassert the secondary owner link after world setup in case
+                // another CARSFX initialization pass cleared it.
+                *reinterpret_cast<void**>(
+                    static_cast<std::uint8_t*>(
+                        g_lastPlayerSirenController) + 0x18u) =
+                    g_lastPlayerSirenOwner;
+                DebugSirenController(
+                    "police player", g_lastPlayerSirenController,
+                    g_lastPlayerSirenOwner);
+                DebugWrite(
+                    *reinterpret_cast<void**>(
+                        static_cast<std::uint8_t*>(
+                            g_lastPlayerSirenOwner) + 0x34u) == audioState
+                        ? "player CARSFX_Siren is bound to the active audio state"
+                        : "player CARSFX_Siren belongs to a different audio state");
+            } else {
+                DebugWrite(
+                    "no native CARSFX_Siren controller was created for the player");
+            }
+            if (IsReadable(g_lastCopSirenController, 0x3Cu) &&
+                IsReadable(g_lastCopSirenOwner, 0x38u) &&
+                *reinterpret_cast<void**>(g_lastCopSirenController) ==
+                    reinterpret_cast<void*>(Rebase(kCarSfxSirenVtable))) {
+                DebugSirenController(
+                    "AI cop", g_lastCopSirenController,
+                    g_lastCopSirenOwner);
+            }
+            g_sirenControllerStateDumped = true;
+        }
         void* vtable = *reinterpret_cast<void**>(body);
         if (vtable == reinterpret_cast<void*>(Rebase(kCopVehicleStateVtable)) &&
             !g_sirenCopBodyLogged) {
@@ -758,11 +833,10 @@ void CPA_THISCALL HookAIVehicleState(void* self, void* audioState) {
 
 void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
     g_originalCarSfxSirenBind(self, owner);
-    if (!g_policeSirenEnabled ||
-        !IsReadable(self, 0x1Cu) ||
-        !IsReadable(owner, 0x18u)) {
+    if (!IsReadable(self, 0x1Cu) || !IsReadable(owner, 0x18u)) {
         return;
     }
+    InterlockedIncrement(&g_carSfxSirenBindCount);
 
     // The stock binder deliberately leaves the secondary vehicle link null
     // for owner type 0 (the player).  The CARSFX manager uses this link to
@@ -770,13 +844,16 @@ void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
     // valid siren mode while the siren object remains silent.
     const int ownerType = *reinterpret_cast<const int*>(
         static_cast<const std::uint8_t*>(owner) + 0x14u);
+    if (ownerType == 2) {
+        g_lastCopSirenController = self;
+        g_lastCopSirenOwner = owner;
+    }
     if (ownerType != 0) return;
+    g_lastPlayerSirenController = self;
+    g_lastPlayerSirenOwner = owner;
+    if (!g_enabled || !g_policeSirenEnabled) return;
     *reinterpret_cast<void**>(
         static_cast<std::uint8_t*>(self) + 0x18u) = owner;
-    if (!g_playerSirenBindingLogged) {
-        DebugWrite("native CARSFX_Siren enabled for player vehicle owner");
-        g_playerSirenBindingLogged = true;
-    }
 }
 
 void ClearLegacyPersonalTarget(void* copGoalThis) {
@@ -986,6 +1063,7 @@ bool InstallPoliceSirenHook() {
 }
 
 bool InstallCarSfxSirenBindHook() {
+    if (g_carSfxBindHookInstalled) return true;
     if (!g_policeSirenEnabled) return true;
     auto** slot = reinterpret_cast<void**>(
         Rebase(kCarSfxSirenVtable) + kCarSfxBindSlot * sizeof(void*));
@@ -1006,6 +1084,7 @@ bool InstallCarSfxSirenBindHook() {
     DWORD ignored = 0;
     VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
+    g_carSfxBindHookInstalled = true;
     DebugWrite("CARSFX_Siren player binding hook installed");
     return true;
 }
@@ -1109,6 +1188,15 @@ DWORD WINAPI InitializePlugin(void*) {
     // before the delayed gameplay hooks are safe to install.
     InstallCarSfxSirenBindHook();
     Sleep(2000);
+    // Wine can establish the process working directory shortly after ASI
+    // loading. Reload here so relative INI/log paths use the final game CWD.
+    LoadConfiguration();
+    DebugWrite("initialization delay complete; configuration reloaded");
+    if (!g_enabled) {
+        DebugWrite("disabled in CopPlayerAlly.ini");
+        return 0;
+    }
+    InstallCarSfxSirenBindHook();
     if (!InstallHudTickHook()) return 0;
     InstallPoliceSirenHook();
     // The HUD vtable signature above identifies the supported executable.
