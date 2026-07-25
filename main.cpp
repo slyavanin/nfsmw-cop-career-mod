@@ -783,14 +783,12 @@ void TickDeferredPlayerSiren() {
     const auto updateSound = VirtualFunction<SoundUpdateFn>(siren, 10);
     if (!updateState || !updateSound) return;
 
-    // Native construction randomizes the first mode-selection delay. Since
-    // this component is appended after the container's time pass, owner+0x40
-    // is initially zero and that delay never expires: UpdateSound keeps
-    // returning mode -1 and switches the voice off again. Force only the
-    // first selection; subsequent calls retain the selected native mode.
-    if (*reinterpret_cast<const int*>(siren + 0x38u) == -1) {
-        *reinterpret_cast<float*>(siren + 0x2Cu) = 0.0f;
-    }
+    // A late component misses the container pass that seeds the randomized
+    // mode selector, so its cached mode remains -1 indefinitely even though
+    // VehicleState::sirenMode is valid. Synchronize that cache explicitly;
+    // the original UpdateSound still owns voice creation, parameters and
+    // playback.
+    *reinterpret_cast<int*>(siren + 0x38u) = g_liveSirenState;
     updateState(siren, 0.0f);
     updateSound(siren);
     if (!g_deferredSirenTickLogged) {
