@@ -15,6 +15,13 @@ when police-player mode begins and restored when it ends. This does not enable
 general no-collision: vehicles, traffic, scenery, and ordinary world geometry
 remain solid.
 
+With `[PoliceSiren] Enabled = 1`, the native spatial siren follows the player's
+police lightbar (`VehicleFX` light ID `0x7000`). Turning the lightbar on starts
+the siren and turning it off stops it. `ActiveState` accepts the game's active
+siren states `1` and `2`; the default is `1`. The implementation fills the
+siren field in the normal player-vehicle audio state, so game pause, distance,
+camera position, and mixer volume continue to work normally.
+
 Police ability keys are configurable in `CopPlayerAlly.ini`. Defaults:
 
 ```text
@@ -40,8 +47,8 @@ size   = 6025216 bytes
 sha256 = ac17d1977c4f3bf08b816dec7feb1cad8da4ea28c4f48fe774eccf106ab5528c
 ```
 
-The plugin validates both the HUD vtable and the fallback cop-goal function
-signature before patching them.
+The plugin validates the HUD and player-audio vtables as well as the fallback
+cop-goal function signature before patching them.
 
 ## Build
 

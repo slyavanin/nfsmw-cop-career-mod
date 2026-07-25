@@ -17,6 +17,8 @@ constexpr std::uintptr_t kGameGetPlayerElementAddress = 0x00612370u;
 constexpr std::uintptr_t kGameGetRacerElementAddress = 0x0060DB60u;
 constexpr std::uintptr_t kHudWidgetArrayVtable = 0x008A2538u;
 constexpr std::uintptr_t kHudWidgetArrayTick = 0x0058CA30u;
+constexpr std::uintptr_t kPlayerVehicleStateVtable = 0x008AC06Cu;
+constexpr std::uintptr_t kPlayerVehicleStateUpdate = 0x00694640u;
 constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
 constexpr std::uintptr_t kDisableBinBarriersAddress = 0x005E3030u;
 
@@ -32,8 +34,15 @@ constexpr std::size_t kLegacyGetTargetSlot = 0x64u / sizeof(void*);
 constexpr std::size_t kVehicleAiSlot = 43;
 constexpr std::size_t kAiPursuitSlot = 41;
 constexpr std::size_t kPursuitTargetSlot = 2;
+constexpr std::size_t kVehicleGlareStateSlot = 40;
+constexpr std::size_t kPlayerVehicleStateUpdateSlot = 10;
 
 constexpr int kPlayModeRacing = 1;
+constexpr std::uint32_t kPoliceLightbarGlare = 0x7000u;
+constexpr std::size_t kPhysicsVehicleSimableOffset = 0x34u;
+constexpr std::size_t kAudioSirenStateOffset = 0x2Cu;
+constexpr int kSirenOff = 0;
+constexpr int kDefaultSirenOn = 1;
 constexpr DWORD kDefaultRetargetIntervalMs = 250;
 constexpr int kMaxRaceEntries = 16;
 
@@ -68,10 +77,12 @@ using GetInterfaceHandleFn = void*(CPA_CDECL*)();
 using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 using GetGameElementFn = void*(CPA_CDECL*)(int);
 using HudTickFn = void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
+using PlayerVehicleStateFn = void(CPA_THISCALL*)(void*, void*);
 using BarrierFn = void(CPA_THISCALL*)(void*);
 
 SetCopGoalFn g_originalSetCopGoal = nullptr;
 HudTickFn g_originalHudTick = nullptr;
+PlayerVehicleStateFn g_originalPlayerVehicleState = nullptr;
 void* g_trampoline = nullptr;
 std::uintptr_t g_imageBase = 0;
 bool g_enabled = true;
@@ -79,6 +90,7 @@ bool g_requirePursuitRaces = true;
 bool g_reworkPursuitRacesEnabled = true;
 bool g_debugLog = false;
 bool g_ignoreTrackBarriers = true;
+bool g_policeSirenEnabled = true;
 bool g_barrierFunctionsSupported = false;
 bool g_barriersSuppressed = false;
 bool g_abilityPatchesInstalled = false;
@@ -87,6 +99,7 @@ DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
 DWORD g_nextRetargetAt = 0;
+int g_sirenOnState = kDefaultSirenOn;
 void* g_focusRacer = nullptr;
 bool g_wasPoliceMode = false;
 int g_lastModeGate = -1;
@@ -178,6 +191,12 @@ bool VehicleActive(void* vehicle) {
     using Fn = bool(CPA_THISCALL*)(void*);
     const auto fn = VirtualFunction<Fn>(vehicle, 34);
     return fn && fn(vehicle);
+}
+
+bool VehicleGlareOn(void* vehicle, std::uint32_t lightId) {
+    using Fn = bool(CPA_THISCALL*)(void*, std::uint32_t);
+    const auto fn = VirtualFunction<Fn>(vehicle, kVehicleGlareStateSlot);
+    return fn && fn(vehicle, lightId);
 }
 
 void* VehicleAI(void* vehicle) {
@@ -525,6 +544,34 @@ void CPA_THISCALL HookHudTick(
     g_originalHudTick(self, argument1, argument2);
 }
 
+void CPA_THISCALL HookPlayerVehicleState(void* self, void* audioState) {
+    g_originalPlayerVehicleState(self, audioState);
+    if (!g_policeSirenEnabled ||
+        !IsReadable(
+            static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset,
+            sizeof(int)) ||
+        !IsReadable(
+            static_cast<std::uint8_t*>(self) + kPhysicsVehicleSimableOffset,
+            sizeof(void*))) {
+        return;
+    }
+
+    void* playerVehicle = nullptr;
+    void* playerSimable = nullptr;
+    if (!PolicePlayerMode(&playerVehicle, &playerSimable)) return;
+    void* stateSimable = *reinterpret_cast<void**>(
+        static_cast<std::uint8_t*>(self) + kPhysicsVehicleSimableOffset);
+    if (stateSimable != playerSimable) return;
+
+    const int state =
+        VehicleGlareOn(playerVehicle, kPoliceLightbarGlare)
+            ? g_sirenOnState
+            : kSirenOff;
+    *reinterpret_cast<int*>(
+        static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset) =
+        state;
+}
+
 void ClearLegacyPersonalTarget(void* copGoalThis) {
     if (!copGoalThis) return;
     auto* vehiclePart =
@@ -620,6 +667,37 @@ bool InstallHudTickHook() {
     return true;
 }
 
+bool InstallPoliceSirenHook() {
+    if (!g_policeSirenEnabled) {
+        DebugWrite("player police siren disabled in INI");
+        return true;
+    }
+    auto** slot = reinterpret_cast<void**>(
+        Rebase(kPlayerVehicleStateVtable) +
+        kPlayerVehicleStateUpdateSlot * sizeof(void*));
+    if (!IsReadable(slot) ||
+        *slot != reinterpret_cast<void*>(
+                     Rebase(kPlayerVehicleStateUpdate))) {
+        DebugWrite(
+            "unsupported speed.exe: player audio-state vtable mismatch; "
+            "police siren disabled");
+        return false;
+    }
+    DWORD oldProtect = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
+        DebugWrite("failed to make player audio-state vtable writable");
+        return false;
+    }
+    g_originalPlayerVehicleState =
+        reinterpret_cast<PlayerVehicleStateFn>(*slot);
+    *slot = reinterpret_cast<void*>(&HookPlayerVehicleState);
+    DWORD ignored = 0;
+    VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
+    DebugWrite("player police siren audio-state hook installed");
+    return true;
+}
+
 int ParseKey(const char* text, int fallback) {
     if (!text) return fallback;
     while (*text == ' ' || *text == '\t') ++text;
@@ -687,6 +765,14 @@ void LoadConfiguration() {
         GetPrivateProfileIntA("CopPlayerAlly", "DebugLog", 0, ownIni) != 0;
     g_ignoreTrackBarriers = GetPrivateProfileIntA(
         "CopPlayerAlly", "IgnoreTrackBarriers", 1, ownIni) != 0;
+    g_policeSirenEnabled = GetPrivateProfileIntA(
+        "PoliceSiren", "Enabled", 1, ownIni) != 0;
+    const int sirenState = GetPrivateProfileIntA(
+        "PoliceSiren", "ActiveState", kDefaultSirenOn, ownIni);
+    g_sirenOnState =
+        sirenState < 1 || sirenState > 2
+            ? kDefaultSirenOn
+            : sirenState;
     const int interval = GetPrivateProfileIntA(
         "CopPlayerAlly", "RetargetIntervalMs",
         static_cast<int>(kDefaultRetargetIntervalMs), ownIni);
@@ -708,6 +794,7 @@ DWORD WINAPI InitializePlugin(void*) {
         return 0;
     }
     if (!InstallHudTickHook()) return 0;
+    InstallPoliceSirenHook();
     // The HUD vtable signature above identifies the supported executable.
     // Other ASI mods may already detour the barrier functions, so requiring
     // their original first bytes would incorrectly disable interoperability.
