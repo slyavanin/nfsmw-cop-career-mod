@@ -23,6 +23,8 @@ constexpr std::uintptr_t kCopVehicleStateVtable = 0x008AC0B4u;
 constexpr std::uintptr_t kCopVehicleStateUpdate = 0x00694660u;
 constexpr std::uintptr_t kAIVehicleStateVtable = 0x008AC0FCu;
 constexpr std::uintptr_t kAIVehicleStateUpdate = 0x00694700u;
+constexpr std::uintptr_t kCarSfxSirenVtable = 0x00899954u;
+constexpr std::uintptr_t kCarSfxSirenBind = 0x004DEE80u;
 constexpr std::uintptr_t kActiveVehicleComponentsAddress = 0x00913E74u;
 constexpr std::uintptr_t kActiveVehicleComponentCountAddress = 0x00913E7Cu;
 constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
@@ -41,6 +43,7 @@ constexpr std::size_t kVehicleAiSlot = 43;
 constexpr std::size_t kAiPursuitSlot = 41;
 constexpr std::size_t kPursuitTargetSlot = 2;
 constexpr std::size_t kPlayerVehicleStateUpdateSlot = 10;
+constexpr std::size_t kCarSfxBindSlot = 5;
 
 constexpr int kPlayModeRacing = 1;
 constexpr std::size_t kPhysicsVehicleSimableOffset = 0x34u;
@@ -87,6 +90,7 @@ using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 using GetGameElementFn = void*(CPA_CDECL*)(int);
 using HudTickFn = void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
 using PlayerVehicleStateFn = void(CPA_THISCALL*)(void*, void*);
+using CarSfxBindFn = void(CPA_THISCALL*)(void*, void*);
 using BarrierFn = void(CPA_THISCALL*)(void*);
 
 SetCopGoalFn g_originalSetCopGoal = nullptr;
@@ -94,6 +98,7 @@ HudTickFn g_originalHudTick = nullptr;
 PlayerVehicleStateFn g_originalPlayerVehicleState = nullptr;
 PlayerVehicleStateFn g_originalCopVehicleState = nullptr;
 PlayerVehicleStateFn g_originalAIVehicleState = nullptr;
+CarSfxBindFn g_originalCarSfxSirenBind = nullptr;
 void* g_trampoline = nullptr;
 std::uintptr_t g_imageBase = 0;
 bool g_enabled = true;
@@ -115,6 +120,7 @@ bool g_sirenCopBodyLogged = false;
 bool g_sirenAIBodyLogged = false;
 bool g_playerAudioStateDumped = false;
 bool g_copAudioStateDumped = false;
+bool g_playerSirenBindingLogged = false;
 DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
@@ -750,6 +756,29 @@ void CPA_THISCALL HookAIVehicleState(void* self, void* audioState) {
     InjectPlayerSirenState(self, audioState);
 }
 
+void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
+    g_originalCarSfxSirenBind(self, owner);
+    if (!g_policeSirenEnabled ||
+        !IsReadable(self, 0x1Cu) ||
+        !IsReadable(owner, 0x18u)) {
+        return;
+    }
+
+    // The stock binder deliberately leaves the secondary vehicle link null
+    // for owner type 0 (the player).  The CARSFX manager uses this link to
+    // activate and spatialize the controller, so a police player can have a
+    // valid siren mode while the siren object remains silent.
+    const int ownerType = *reinterpret_cast<const int*>(
+        static_cast<const std::uint8_t*>(owner) + 0x14u);
+    if (ownerType != 0) return;
+    *reinterpret_cast<void**>(
+        static_cast<std::uint8_t*>(self) + 0x18u) = owner;
+    if (!g_playerSirenBindingLogged) {
+        DebugWrite("native CARSFX_Siren enabled for player vehicle owner");
+        g_playerSirenBindingLogged = true;
+    }
+}
+
 void ClearLegacyPersonalTarget(void* copGoalThis) {
     if (!copGoalThis) return;
     auto* vehiclePart =
@@ -956,6 +985,31 @@ bool InstallPoliceSirenHook() {
     return true;
 }
 
+bool InstallCarSfxSirenBindHook() {
+    if (!g_policeSirenEnabled) return true;
+    auto** slot = reinterpret_cast<void**>(
+        Rebase(kCarSfxSirenVtable) + kCarSfxBindSlot * sizeof(void*));
+    if (!IsReadable(slot) ||
+        *slot != reinterpret_cast<void*>(Rebase(kCarSfxSirenBind))) {
+        DebugWrite(
+            "unsupported speed.exe: CARSFX_Siren bind vtable mismatch; "
+            "player siren controller activation disabled");
+        return false;
+    }
+    DWORD oldProtect = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
+        DebugWrite("failed to make CARSFX_Siren vtable writable");
+        return false;
+    }
+    g_originalCarSfxSirenBind = reinterpret_cast<CarSfxBindFn>(*slot);
+    *slot = reinterpret_cast<void*>(&HookCarSfxSirenBind);
+    DWORD ignored = 0;
+    VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
+    DebugWrite("CARSFX_Siren player binding hook installed");
+    return true;
+}
+
 int ParseKey(const char* text, int fallback) {
     if (!text) return fallback;
     while (*text == ' ' || *text == '\t') ++text;
@@ -1045,13 +1099,16 @@ void LoadConfiguration() {
 }
 
 DWORD WINAPI InitializePlugin(void*) {
-    Sleep(2000);
     g_imageBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleA(nullptr));
     LoadConfiguration();
     if (!g_enabled) {
         DebugWrite("disabled in CopPlayerAlly.ini");
         return 0;
     }
+    // CARSFX controllers can be constructed during the initial world load,
+    // before the delayed gameplay hooks are safe to install.
+    InstallCarSfxSirenBindHook();
+    Sleep(2000);
     if (!InstallHudTickHook()) return 0;
     InstallPoliceSirenHook();
     // The HUD vtable signature above identifies the supported executable.
