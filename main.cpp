@@ -19,6 +19,9 @@ constexpr std::uintptr_t kHudWidgetArrayVtable = 0x008A2538u;
 constexpr std::uintptr_t kHudWidgetArrayTick = 0x0058CA30u;
 constexpr std::uintptr_t kPlayerVehicleStateVtable = 0x008AC06Cu;
 constexpr std::uintptr_t kPlayerVehicleStateUpdate = 0x00694640u;
+constexpr std::uintptr_t kCopVehicleStateVtable = 0x008AC0B4u;
+constexpr std::uintptr_t kActiveVehicleComponentsAddress = 0x00913E74u;
+constexpr std::uintptr_t kActiveVehicleComponentCountAddress = 0x00913E7Cu;
 constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
 constexpr std::uintptr_t kDisableBinBarriersAddress = 0x005E3030u;
 
@@ -34,17 +37,20 @@ constexpr std::size_t kLegacyGetTargetSlot = 0x64u / sizeof(void*);
 constexpr std::size_t kVehicleAiSlot = 43;
 constexpr std::size_t kAiPursuitSlot = 41;
 constexpr std::size_t kPursuitTargetSlot = 2;
-constexpr std::size_t kVehicleGlareStateSlot = 40;
 constexpr std::size_t kPlayerVehicleStateUpdateSlot = 10;
+constexpr std::size_t kPursuitSirenStateSlot = 0x70u / sizeof(void*);
 
 constexpr int kPlayModeRacing = 1;
-constexpr std::uint32_t kPoliceLightbarGlare = 0x7000u;
 constexpr std::size_t kPhysicsVehicleSimableOffset = 0x34u;
 constexpr std::size_t kAudioSirenStateOffset = 0x2Cu;
-constexpr int kSirenOff = 0;
+constexpr std::size_t kAudioComponentBodyOffset = 0x08u;
+constexpr std::size_t kAudioComponentStateOffset = 0x14u;
+constexpr std::size_t kPersistentAudioSirenStateOffset = 0xA0u;
+constexpr std::size_t kCopPursuitInterfaceOffset = 0x98u;
 constexpr int kDefaultSirenOn = 1;
 constexpr DWORD kDefaultRetargetIntervalMs = 250;
 constexpr int kMaxRaceEntries = 16;
+constexpr int kMaxActiveVehicleComponents = 128;
 
 constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
     0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF
@@ -95,11 +101,17 @@ bool g_barrierFunctionsSupported = false;
 bool g_barriersSuppressed = false;
 bool g_abilityPatchesInstalled = false;
 bool g_abilityPatchMismatchLogged = false;
+bool g_sirenHookHitLogged = false;
+bool g_sirenStateAppliedLogged = false;
+bool g_sirenMirroringLogged = false;
+bool g_sirenFallbackLogged = false;
+bool g_sirenAudioComponentLogged = false;
 DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
 DWORD g_nextRetargetAt = 0;
 int g_sirenOnState = kDefaultSirenOn;
+int g_liveSirenState = kDefaultSirenOn;
 void* g_focusRacer = nullptr;
 bool g_wasPoliceMode = false;
 int g_lastModeGate = -1;
@@ -191,12 +203,6 @@ bool VehicleActive(void* vehicle) {
     using Fn = bool(CPA_THISCALL*)(void*);
     const auto fn = VirtualFunction<Fn>(vehicle, 34);
     return fn && fn(vehicle);
-}
-
-bool VehicleGlareOn(void* vehicle, std::uint32_t lightId) {
-    using Fn = bool(CPA_THISCALL*)(void*, std::uint32_t);
-    const auto fn = VirtualFunction<Fn>(vehicle, kVehicleGlareStateSlot);
-    return fn && fn(vehicle, lightId);
 }
 
 void* VehicleAI(void* vehicle) {
@@ -537,39 +543,143 @@ void UpdateController() {
     RetargetAllCops(playerVehicle, playerSimable, racer);
 }
 
+int MirrorAICopSirenState() {
+    auto** components = reinterpret_cast<void**>(
+        *reinterpret_cast<std::uintptr_t*>(
+            Rebase(kActiveVehicleComponentsAddress)));
+    const int count = *reinterpret_cast<int*>(
+        Rebase(kActiveVehicleComponentCountAddress));
+    if (!components || count <= 0 || count > kMaxActiveVehicleComponents ||
+        !IsReadable(components, static_cast<std::size_t>(count) * sizeof(void*))) {
+        return g_sirenOnState;
+    }
+
+    int mirroredState = -1;
+    for (int i = 0; i < count; ++i) {
+        auto* component = static_cast<std::uint8_t*>(components[i]);
+        if (!IsReadable(
+                component,
+                kAudioComponentStateOffset + sizeof(void*))) {
+            continue;
+        }
+        auto* body = *reinterpret_cast<std::uint8_t**>(
+            component + kAudioComponentBodyOffset);
+        if (!IsReadable(
+                body,
+                kCopPursuitInterfaceOffset + sizeof(void*))) {
+            continue;
+        }
+        void* vtable = *reinterpret_cast<void**>(body);
+        if (vtable != reinterpret_cast<void*>(Rebase(kCopVehicleStateVtable))) {
+            continue;
+        }
+        void* pursuit = *reinterpret_cast<void**>(
+            body + kCopPursuitInterfaceOffset);
+        using GetSirenStateFn = int(CPA_THISCALL*)(void*);
+        const auto getSirenState =
+            VirtualFunction<GetSirenStateFn>(
+                pursuit, kPursuitSirenStateSlot);
+        if (!getSirenState) continue;
+        const int state = getSirenState(pursuit);
+        if (state >= 0 && state <= 2) {
+            mirroredState = state;
+            break;
+        }
+    }
+
+    if (mirroredState >= 0) {
+        if (!g_sirenMirroringLogged) {
+            DebugWrite("player siren is mirroring a live AI-cop siren state");
+            g_sirenMirroringLogged = true;
+        }
+        return mirroredState;
+    }
+    if (!g_sirenFallbackLogged) {
+        DebugWrite("no active AI-cop siren state; using configured fallback");
+        g_sirenFallbackLogged = true;
+    }
+    return g_sirenOnState;
+}
+
+void UpdatePoliceSirenBackingState() {
+    if (!g_policeSirenEnabled) return;
+    void* playerSimable = nullptr;
+    if (!PolicePlayerMode(nullptr, &playerSimable)) return;
+
+    g_liveSirenState = MirrorAICopSirenState();
+
+    auto** components = reinterpret_cast<void**>(
+        *reinterpret_cast<std::uintptr_t*>(
+            Rebase(kActiveVehicleComponentsAddress)));
+    const int count = *reinterpret_cast<int*>(
+        Rebase(kActiveVehicleComponentCountAddress));
+    if (!components || count <= 0 || count > kMaxActiveVehicleComponents ||
+        !IsReadable(components, static_cast<std::size_t>(count) * sizeof(void*))) {
+        return;
+    }
+    for (int i = 0; i < count; ++i) {
+        auto* component = static_cast<std::uint8_t*>(components[i]);
+        if (!IsReadable(
+                component,
+                kAudioComponentStateOffset + sizeof(void*))) {
+            continue;
+        }
+        auto* body = *reinterpret_cast<std::uint8_t**>(
+            component + kAudioComponentBodyOffset);
+        if (!IsReadable(
+                body,
+                kPhysicsVehicleSimableOffset + sizeof(void*)) ||
+            *reinterpret_cast<void**>(
+                body + kPhysicsVehicleSimableOffset) != playerSimable) {
+            continue;
+        }
+        auto* audioState = *reinterpret_cast<std::uint8_t**>(
+            component + kAudioComponentStateOffset);
+        if (!IsReadable(
+                audioState + kPersistentAudioSirenStateOffset,
+                sizeof(int))) {
+            continue;
+        }
+        *reinterpret_cast<int*>(
+            audioState + kPersistentAudioSirenStateOffset) =
+            g_liveSirenState;
+        if (!g_sirenAudioComponentLogged) {
+            DebugWrite("player persistent audio siren state found and updated");
+            g_sirenAudioComponentLogged = true;
+        }
+        return;
+    }
+}
+
 void CPA_THISCALL HookHudTick(
     void* self, std::uint32_t argument1, std::uint32_t argument2) {
     InstallAbilityKeyPatches();
     UpdateController();
+    UpdatePoliceSirenBackingState();
     g_originalHudTick(self, argument1, argument2);
 }
 
 void CPA_THISCALL HookPlayerVehicleState(void* self, void* audioState) {
     g_originalPlayerVehicleState(self, audioState);
+    if (!g_sirenHookHitLogged) {
+        DebugWrite("player vehicle audio-state hook is receiving frames");
+        g_sirenHookHitLogged = true;
+    }
     if (!g_policeSirenEnabled ||
         !IsReadable(
             static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset,
-            sizeof(int)) ||
-        !IsReadable(
-            static_cast<std::uint8_t*>(self) + kPhysicsVehicleSimableOffset,
-            sizeof(void*))) {
+            sizeof(int))) {
         return;
     }
 
-    void* playerVehicle = nullptr;
-    void* playerSimable = nullptr;
-    if (!PolicePlayerMode(&playerVehicle, &playerSimable)) return;
-    void* stateSimable = *reinterpret_cast<void**>(
-        static_cast<std::uint8_t*>(self) + kPhysicsVehicleSimableOffset);
-    if (stateSimable != playerSimable) return;
-
-    const int state =
-        VehicleGlareOn(playerVehicle, kPoliceLightbarGlare)
-            ? g_sirenOnState
-            : kSirenOff;
+    if (!PolicePlayerMode(nullptr, nullptr)) return;
     *reinterpret_cast<int*>(
         static_cast<std::uint8_t*>(audioState) + kAudioSirenStateOffset) =
-        state;
+        g_liveSirenState;
+    if (!g_sirenStateAppliedLogged) {
+        DebugWrite("active siren state injected into player audio frame");
+        g_sirenStateAppliedLogged = true;
+    }
 }
 
 void ClearLegacyPersonalTarget(void* copGoalThis) {
@@ -770,9 +880,10 @@ void LoadConfiguration() {
     const int sirenState = GetPrivateProfileIntA(
         "PoliceSiren", "ActiveState", kDefaultSirenOn, ownIni);
     g_sirenOnState =
-        sirenState < 1 || sirenState > 2
+        sirenState < 0 || sirenState > 2
             ? kDefaultSirenOn
             : sirenState;
+    g_liveSirenState = g_sirenOnState;
     const int interval = GetPrivateProfileIntA(
         "CopPlayerAlly", "RetargetIntervalMs",
         static_cast<int>(kDefaultRetargetIntervalMs), ownIni);
