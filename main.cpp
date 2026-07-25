@@ -1067,22 +1067,26 @@ void InjectPlayerSirenState(void* self, void* audioState) {
 }
 
 void CPA_THISCALL HookPlayerVehicleState(void* self, void* audioState) {
+    // The original update copies frame +0x38 into persistent
+    // VehicleState::sirenMode (+0x1F4). Inject before that copy; doing it
+    // afterwards only changes the disposable frame and the persistent mode
+    // is reset to -1 on the next audio update.
+    InjectPlayerSirenState(self, audioState);
     g_originalPlayerVehicleState(self, audioState);
     if (!g_sirenHookHitLogged) {
         DebugWrite("PlayerCar audio-state hook is receiving frames");
         g_sirenHookHitLogged = true;
     }
-    InjectPlayerSirenState(self, audioState);
 }
 
 void CPA_THISCALL HookCopVehicleState(void* self, void* audioState) {
-    g_originalCopVehicleState(self, audioState);
     InjectPlayerSirenState(self, audioState);
+    g_originalCopVehicleState(self, audioState);
 }
 
 void CPA_THISCALL HookAIVehicleState(void* self, void* audioState) {
-    g_originalAIVehicleState(self, audioState);
     InjectPlayerSirenState(self, audioState);
+    g_originalAIVehicleState(self, audioState);
 }
 
 void* CPA_THISCALL HookCreateCarSfxComponent(
