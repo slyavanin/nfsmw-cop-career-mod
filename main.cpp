@@ -27,6 +27,7 @@ constexpr std::uintptr_t kCarSfxSirenVtable = 0x00899954u;
 constexpr std::uintptr_t kCarSfxSirenBind = 0x004DEE80u;
 constexpr std::uintptr_t kCreateCarSfxComponentAddress = 0x004E5770u;
 constexpr std::uintptr_t kCreateCarSfxSirenAddress = 0x004F8750u;
+constexpr std::uintptr_t kInitializeCarSfxContainerAddress = 0x004F4AC0u;
 constexpr std::uintptr_t kActiveVehicleComponentsAddress = 0x00913E74u;
 constexpr std::uintptr_t kActiveVehicleComponentCountAddress = 0x00913E7Cu;
 constexpr std::uintptr_t kEnableBinBarriersAddress = 0x005E3020u;
@@ -67,6 +68,9 @@ constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
 constexpr std::uint8_t kExpectedCreateCarSfxPrologue[] = {
     0x51, 0x53, 0x8B, 0x1D, 0xBC, 0x48, 0x91, 0x00
 };
+constexpr std::uint8_t kExpectedInitializeCarSfxPrologue[] = {
+    0x8B, 0x44, 0x24, 0x04, 0x56, 0x8B, 0xF1
+};
 
 #if defined(__GNUC__)
 #define CPA_CDECL __attribute__((cdecl))
@@ -100,6 +104,8 @@ using CarSfxBindFn = void(CPA_THISCALL*)(void*, void*);
 using CreateCarSfxComponentFn =
     void*(CPA_THISCALL*)(void*, int, int);
 using CreateCarSfxSirenFn = void*(CPA_CDECL*)(int);
+using InitializeCarSfxContainerFn =
+    void(CPA_THISCALL*)(void*, std::uint32_t);
 using BarrierFn = void(CPA_THISCALL*)(void*);
 
 SetCopGoalFn g_originalSetCopGoal = nullptr;
@@ -109,8 +115,10 @@ PlayerVehicleStateFn g_originalCopVehicleState = nullptr;
 PlayerVehicleStateFn g_originalAIVehicleState = nullptr;
 CarSfxBindFn g_originalCarSfxSirenBind = nullptr;
 CreateCarSfxComponentFn g_originalCreateCarSfxComponent = nullptr;
+InitializeCarSfxContainerFn g_originalInitializeCarSfxContainer = nullptr;
 void* g_trampoline = nullptr;
 void* g_carSfxCreateTrampoline = nullptr;
+void* g_carSfxContainerTrampoline = nullptr;
 std::uintptr_t g_imageBase = 0;
 bool g_enabled = true;
 bool g_requirePursuitRaces = true;
@@ -134,6 +142,7 @@ bool g_copAudioStateDumped = false;
 bool g_sirenControllerStateDumped = false;
 bool g_carSfxBindHookInstalled = false;
 bool g_carSfxCreateHookInstalled = false;
+bool g_carSfxContainerHookInstalled = false;
 volatile LONG g_carSfxSirenBindCount = 0;
 void* g_lastPlayerSirenController = nullptr;
 void* g_lastPlayerSirenOwner = nullptr;
@@ -878,6 +887,22 @@ void* CPA_THISCALL HookCreateCarSfxComponent(
     return component;
 }
 
+void CPA_THISCALL HookInitializeCarSfxContainer(
+    void* self, std::uint32_t componentMask) {
+    if (g_enabled && g_policeSirenEnabled &&
+        IsReadable(self, 0x10u)) {
+        void* context = *reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(self) + 0x0Cu);
+        if (IsReadable(context, 0x10u) &&
+            *reinterpret_cast<const int*>(
+                static_cast<const std::uint8_t*>(context) + 0x0Cu) == 0) {
+            componentMask |=
+                1u << static_cast<unsigned>(kCarSfxSirenComponentBit);
+        }
+    }
+    g_originalInitializeCarSfxContainer(self, componentMask);
+}
+
 void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
     g_originalCarSfxSirenBind(self, owner);
     if (!IsReadable(self, 0x1Cu) || !IsReadable(owner, 0x18u)) {
@@ -1173,6 +1198,8 @@ bool InstallCarSfxComponentFactoryHook() {
     DWORD oldProtect = 0;
     if (!VirtualProtect(
             target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+        g_originalCreateCarSfxComponent = nullptr;
+        g_carSfxCreateTrampoline = nullptr;
         VirtualFree(trampoline, 0, MEM_RELEASE);
         DebugWrite("failed to make CARSFX component factory writable");
         return false;
@@ -1189,6 +1216,64 @@ bool InstallCarSfxComponentFactoryHook() {
 
     g_carSfxCreateHookInstalled = true;
     DebugWrite("CARSFX player siren factory hook installed");
+    return true;
+}
+
+bool InstallCarSfxContainerHook() {
+    if (g_carSfxContainerHookInstalled || !g_policeSirenEnabled) return true;
+    auto* target = reinterpret_cast<std::uint8_t*>(
+        Rebase(kInitializeCarSfxContainerAddress));
+    if (!IsReadable(target, sizeof(kExpectedInitializeCarSfxPrologue)) ||
+        std::memcmp(
+            target, kExpectedInitializeCarSfxPrologue,
+            sizeof(kExpectedInitializeCarSfxPrologue)) != 0) {
+        DebugWrite(
+            "unsupported speed.exe: CARSFX container initializer mismatch; "
+            "player siren slot disabled");
+        return false;
+    }
+
+    constexpr std::size_t stolenSize =
+        sizeof(kExpectedInitializeCarSfxPrologue);
+    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
+        nullptr, stolenSize + 5, MEM_COMMIT | MEM_RESERVE,
+        PAGE_EXECUTE_READWRITE));
+    if (!trampoline) {
+        DebugWrite("failed to allocate CARSFX container trampoline");
+        return false;
+    }
+    std::memcpy(trampoline, target, stolenSize);
+    trampoline[stolenSize] = 0xE9;
+    const std::int32_t jumpBack = static_cast<std::int32_t>(
+        reinterpret_cast<std::intptr_t>(target + stolenSize) -
+        reinterpret_cast<std::intptr_t>(trampoline + stolenSize + 5));
+    std::memcpy(
+        trampoline + stolenSize + 1, &jumpBack, sizeof(jumpBack));
+    g_carSfxContainerTrampoline = trampoline;
+    g_originalInitializeCarSfxContainer =
+        reinterpret_cast<InitializeCarSfxContainerFn>(trampoline);
+
+    DWORD oldProtect = 0;
+    if (!VirtualProtect(
+            target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+        g_originalInitializeCarSfxContainer = nullptr;
+        g_carSfxContainerTrampoline = nullptr;
+        VirtualFree(trampoline, 0, MEM_RELEASE);
+        DebugWrite("failed to make CARSFX container initializer writable");
+        return false;
+    }
+    target[0] = 0xE9;
+    const std::int32_t jumpToHook = static_cast<std::int32_t>(
+        reinterpret_cast<std::intptr_t>(&HookInitializeCarSfxContainer) -
+        reinterpret_cast<std::intptr_t>(target + 5));
+    std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
+    for (std::size_t i = 5; i < stolenSize; ++i) target[i] = 0x90;
+    DWORD ignored = 0;
+    VirtualProtect(target, stolenSize, oldProtect, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
+
+    g_carSfxContainerHookInstalled = true;
+    DebugWrite("CARSFX player siren slot hook installed");
     return true;
 }
 
@@ -1290,6 +1375,7 @@ DWORD WINAPI InitializePlugin(void*) {
     // CARSFX controllers can be constructed during the initial world load,
     // before the delayed gameplay hooks are safe to install.
     InstallCarSfxComponentFactoryHook();
+    InstallCarSfxContainerHook();
     InstallCarSfxSirenBindHook();
     Sleep(2000);
     // Wine can establish the process working directory shortly after ASI
@@ -1301,6 +1387,7 @@ DWORD WINAPI InitializePlugin(void*) {
         return 0;
     }
     InstallCarSfxComponentFactoryHook();
+    InstallCarSfxContainerHook();
     InstallCarSfxSirenBindHook();
     if (!InstallHudTickHook()) return 0;
     InstallPoliceSirenHook();
