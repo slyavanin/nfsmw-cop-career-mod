@@ -174,8 +174,8 @@ PolicePlayerPursuitSession g_policePursuitSession{};
 void* g_playerRegisteredPursuit = nullptr;
 void* g_registeredPlayerVehicle = nullptr;
 void* g_lastRegisteredPursuitTask = nullptr;
-void* g_registeredPlayerPoliceSimable = nullptr;
-void* g_registeredPlayerPoliceVehicle = nullptr;
+void* g_policePlayerSimable = nullptr;
+void* g_policePlayerVehicle = nullptr;
 PursuitTargetContext g_pursuitTargets[kMaxRaceEntries]{};
 int g_pursuitTargetCount = 0;
 DWORD g_nextTargetMessageAt = 0;
@@ -205,9 +205,9 @@ game::ActiveVehicleAudioComponent** ActiveVehicleComponents(
 bool IsPoliceVehicle(void* vehicle, void* ai);
 void AssignCopGoal(
     void* ai, PursuitTargetContext* target);
-bool EnsurePlayerPoliceRegistration(
+bool PreparePolicePlayerRequest(
     void* playerVehicle, void* playerSimable);
-void ReleasePlayerPoliceRegistration();
+void ReleasePolicePlayerRequestState();
 void SynchronizePolicePlayerPursuit(
     void* playerVehicle, DWORD now);
 void Acquire(void* target, void* simable);
@@ -357,7 +357,7 @@ void LogPlayerPursuitTelemetry(DWORD now) {
     ReadCopManagerPoliceRoster(
         CopManager(), nullptr, nullptr,
         &managerRosterCount);
-    const bool managerOwnsPlayer =
+    const bool rosterContainsPlayer =
         IsVehicleInCopManagerPoliceRoster(
             CopManager(),
             g_registeredPlayerVehicle,
@@ -412,7 +412,7 @@ void LogPlayerPursuitTelemetry(DWORD now) {
         "vehicles=%ld participants=%ld sight=%ld cooldown=%ld "
         "finishTimerMs=%ld state=%ld adapterPursuit=%ld "
         "canSee=%ld engaged=%ld bustAllowed=%ld "
-        "bustTimeMs=%ld managerRoster=%ld managerOwnsPlayer=%ld "
+        "bustTimeMs=%ld managerRoster=%ld rosterContainsPlayer=%ld "
         "minimapPass=%ld",
         pursuit, nativeTarget, g_focusRacer,
         vehicles, participants, sight, cooldown,
@@ -422,7 +422,7 @@ void LogPlayerPursuitTelemetry(DWORD now) {
         g_playerPursuitAi.withinEngagementRadius ? 1 : 0,
         canShowBusted, timeUntilBustedMs,
         managerRosterCount,
-        managerOwnsPlayer ? 1 : 0,
+        rosterContainsPlayer ? 1 : 0,
         g_insideMinimapTick ? 1 : 0);
     DebugWrite(line);
 }
@@ -432,7 +432,7 @@ void DetachPlayerFromPursuit() {
     void* playerVehicle =
         IsReadable(g_registeredPlayerVehicle)
             ? g_registeredPlayerVehicle
-            : g_registeredPlayerPoliceVehicle;
+            : g_policePlayerVehicle;
     void* playerAi =
         IsReadable(playerVehicle)
             ? VehicleAI(playerVehicle)
@@ -734,84 +734,54 @@ bool BindPlayerVehicleAiToPursuit(
     return VehiclePursuit(playerAi) == pursuit;
 }
 
-bool EnsurePlayerPoliceRegistration(
+bool PreparePolicePlayerRequest(
     void* playerVehicle, void* playerSimable) {
     void* manager = CopManager();
     if (!manager || !IsReadable(playerVehicle) ||
         !IsReadable(playerSimable)) {
         return false;
     }
-    if (g_registeredPlayerPoliceSimable &&
-        (g_registeredPlayerPoliceSimable != playerSimable ||
-         g_registeredPlayerPoliceVehicle != playerVehicle)) {
-        ReleasePlayerPoliceRegistration();
-    }
     if (IsVehicleInCopManagerPoliceRoster(
             manager, playerVehicle)) {
-        g_registeredPlayerPoliceSimable = playerSimable;
-        g_registeredPlayerPoliceVehicle = playerVehicle;
-        return true;
-    }
-
-    using AttachFn = void(CPA_THISCALL*)(void*, void*);
-    const auto attach = reinterpret_cast<AttachFn>(
-        Rebase(game::address::function::CopManagerOnAttached));
-    auto* attachable = static_cast<std::uint8_t*>(manager) +
-        game::layout::CopManagerAttachable;
-    if (!IsReadable(
-            reinterpret_cast<void*>(attach),
-            1) ||
-        !IsReadable(attachable)) {
-        return false;
-    }
-    attach(attachable, playerSimable);
-    if (!IsVehicleInCopManagerPoliceRoster(
-            manager, playerVehicle)) {
         DebugWrite(
-            "AICopManager rejected PlayerCar police registration");
+            "unsafe PlayerCar AI-roster ownership detected; "
+            "police pursuit request rejected");
         return false;
     }
+    const bool firstPreparation =
+        !g_policePlayerSimable;
+    if (g_policePlayerSimable &&
+        (g_policePlayerSimable != playerSimable ||
+         g_policePlayerVehicle != playerVehicle)) {
+        ReleasePolicePlayerRequestState();
+    }
 
-    g_registeredPlayerPoliceSimable = playerSimable;
-    g_registeredPlayerPoliceVehicle = playerVehicle;
-    DebugWrite(
-        "PlayerCar registered in native AICopManager police roster");
+    // Never call AICopManager::OnAttached for PlayerCar. Although that is
+    // the native path for AICopCar, it also inserts the local IVehicle into
+    // mIVehicleList. The manager then runs AI ownership/activation methods
+    // on it during Update, hiding the rendered car and disabling player
+    // control. The pursuit-request branch consumes mPursuitRequestVehicle
+    // directly and does not require roster membership.
+    g_policePlayerSimable = playerSimable;
+    g_policePlayerVehicle = playerVehicle;
+    if (firstPreparation) {
+        DebugWrite(
+            "PlayerCar prepared outside AICopManager AI-owned roster");
+    }
     return true;
 }
 
-void ReleasePlayerPoliceRegistration() {
+void ReleasePolicePlayerRequestState() {
     // A COP* PlayerCar can be replaced without leaving police-player mode
     // (restart, car switch, world reload). Remove the old car from its native
-    // pursuit before detaching its manager/speech registration.
+    // pursuit, but never send PlayerCar through AICopManager::OnDetached:
+    // it was intentionally never attached to the AI-owned roster.
     if (g_playerRegisteredPursuit ||
         g_registeredPlayerVehicle) {
         DetachPlayerFromPursuit();
     }
-    void* manager = CopManager();
-    void* playerSimable =
-        g_registeredPlayerPoliceSimable;
-    void* playerVehicle =
-        g_registeredPlayerPoliceVehicle;
-    if (manager && IsReadable(playerSimable) &&
-        IsVehicleInCopManagerPoliceRoster(
-            manager, playerVehicle)) {
-        using DetachFn =
-            void(CPA_THISCALL*)(void*, void*);
-        const auto detach = reinterpret_cast<DetachFn>(
-            Rebase(
-                game::address::function::
-                    CopManagerOnDetached));
-        auto* attachable =
-            static_cast<std::uint8_t*>(manager) +
-            game::layout::CopManagerAttachable;
-        if (IsReadable(
-                reinterpret_cast<void*>(detach), 1) &&
-            IsReadable(attachable)) {
-            detach(attachable, playerSimable);
-        }
-    }
-    g_registeredPlayerPoliceSimable = nullptr;
-    g_registeredPlayerPoliceVehicle = nullptr;
+    g_policePlayerSimable = nullptr;
+    g_policePlayerVehicle = nullptr;
     g_playerRegisteredPursuit = nullptr;
     g_registeredPlayerVehicle = nullptr;
     g_policePursuitSession.Reset();
@@ -950,7 +920,7 @@ void SynchronizePolicePlayerPursuit(
 bool DispatchNativeCopToSpeedingRacer(
     void* playerVehicle, void* playerSimable,
     PursuitTargetContext& offender) {
-    if (!EnsurePlayerPoliceRegistration(
+    if (!PreparePolicePlayerRequest(
             playerVehicle, playerSimable)) {
         return false;
     }
@@ -965,10 +935,6 @@ bool DispatchNativeCopToSpeedingRacer(
     }
 
     void* manager = CopManager();
-    if (!IsVehicleInCopManagerPoliceRoster(
-            manager, playerVehicle)) {
-        return false;
-    }
     if (game::Field<std::uint8_t>(
             manager,
             game::layout::CopManagerNoNewPursuitsOrCops)) {
@@ -1670,7 +1636,7 @@ void UpdateController() {
         if (g_wasPoliceMode) {
             SetPolicePlayerMinimapClassification(false);
             DetachPlayerFromPursuit();
-            ReleasePlayerPoliceRegistration();
+            ReleasePolicePlayerRequestState();
             RestoreTrackBarriers();
             g_focusRacer = nullptr;
             g_speedingCandidate = nullptr;
@@ -1737,7 +1703,7 @@ void UpdateController() {
     g_wasPoliceMode = true;
 
     const DWORD now = GetTickCount();
-    EnsurePlayerPoliceRegistration(
+    PreparePolicePlayerRequest(
         playerVehicle, playerSimable);
     SynchronizePolicePlayerPursuit(
         playerVehicle, now);
@@ -2528,9 +2494,9 @@ void CPA_THISCALL HookCopManagerUpdate(void* manager) {
             g_playerPursuitRequestInFlightVehicle);
     }
     g_playerPursuitRequestInFlightVehicle = nullptr;
-    if (IsReadable(g_registeredPlayerPoliceVehicle)) {
+    if (IsReadable(g_policePlayerVehicle)) {
         SynchronizePolicePlayerPursuit(
-            g_registeredPlayerPoliceVehicle,
+            g_policePlayerVehicle,
             GetTickCount());
     }
     SynchronizePlayerPursuitSight();

@@ -15,18 +15,21 @@ Scripted `SpawnCop` requests that use the police player as their origin are
 redirected to the focused racer before the game calculates the road-valid
 spawn position.
 
-The police player's own `IVehicle` is registered with `AICopManager` through
-the manager's native attach path. No invisible vehicle, spawned proxy, or
-ShadowCop is created. `PlayerCar` remains the local input, camera, physics,
-render, and audio object while its existing `AIVehicleHuman` supplies the
-vehicle-side police identity.
+The police player's own `IVehicle` is deliberately kept out of
+`AICopManager::mIVehicleList`. Calling the normal `OnAttached` path transfers
+the vehicle into the AI-owned update roster, which hides a local `PlayerCar`
+and disables its controls. No invisible vehicle, spawned proxy, or ShadowCop
+is created. `PlayerCar` remains the local input, camera, physics, render, and
+audio object while its existing `AIVehicleHuman` supplies the vehicle-side
+police identity.
 
 `AIPursuit` expects every police vehicle to expose `IPursuitAI`. PlayerCar does
 not normally implement that interface, so the plugin exposes a small sidecar
 only for PlayerCar's existing COM owner. The sidecar uses PlayerCar's native
 personal `AITarget`, sight state, formation state, support goal, siren state,
-and engagement-radius latch. The manager therefore invokes the same pursuit
-request, start, update, and end callbacks it invokes for an `AICopCar`.
+and engagement-radius latch. The manager's pursuit-request branch consumes
+PlayerCar directly without requiring it in the AI vehicle roster, then invokes
+the same start, update, and end callbacks it invokes for an `AICopCar`.
 
 When the native manager accepts the request, it adds PlayerCar to the selected
 racer's `AIPursuit`. A normal `AICopCar` publishes that task through its
@@ -62,13 +65,12 @@ first and the accepted target remains stable throughout the join.
 `RequestCooldownMs` tune detection. Racers within 20 metres are detected
 regardless of view direction.
 
-Because PlayerCar is attached through `AICopManager::OnAttached`, the manager's
-police-speech system registers it with the other units. Once `GetPursuit`
-returns the offender's native task, the stock local-player pursuit transition
-also drives pursuit music and police radio from that task's sight/cooldown
-state. The plugin deliberately does not broadcast synthetic global
-player-enter-pursuit messages; those are racer-side events and can trigger
-career or arrest listeners.
+Once `GetPursuit` returns the offender's native task, the stock local-player
+pursuit transition drives pursuit music and the existing pursuit's police
+radio from that task's sight/cooldown state. The plugin deliberately does not
+broadcast synthetic global player-enter-pursuit messages or attach PlayerCar
+to the manager's AI/speech owner; those paths can trigger racer-side career,
+arrest, rendering, and input listeners.
 
 The actionable speeding prompt has priority over `DebugTargetOverlay`.
 Otherwise the debug overlay displays a short stock message in the form

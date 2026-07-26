@@ -34,10 +34,6 @@ inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
 inline constexpr std::uintptr_t SetUiNodeFromString = 0x005157E0u;
 inline constexpr std::uintptr_t GenericMessageRequest = 0x00568030u;
 inline constexpr std::uintptr_t ScriptSpawnCop = 0x0060A670u;
-// AICopManager implements IAttachable at primary object +0x38. These methods
-// receive that adjusted this pointer and an attached Simable/IAttachable.
-inline constexpr std::uintptr_t CopManagerOnAttached = 0x00439CF0u;
-inline constexpr std::uintptr_t CopManagerOnDetached = 0x0042E570u;
 // Called by the AICopManager task after its maintenance passes.
 inline constexpr std::uintptr_t UpdateCopManager = 0x0043E8D0u;
 inline constexpr std::uintptr_t CopManagerCreatePursuitTaskVehicle =
@@ -142,7 +138,6 @@ inline constexpr std::size_t PursuitState = 0x218u;
 // AICopManager::mPursuitRequestVehicle. The stock visual-detection path
 // writes an IVehicle here and OnTask consumes it to create/join a pursuit.
 inline constexpr std::size_t CopManagerPursuitRequestVehicle = 0xC0u;
-inline constexpr std::size_t CopManagerAttachable = 0x38u;
 inline constexpr std::size_t CopManagerNoNewPursuitsOrCops = 0xB4u;
 // Native police IVehicle roster. Update() walks this vector before pursuit
 // requests; vehicles absent here cannot become maintained police units.
