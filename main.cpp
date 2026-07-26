@@ -92,6 +92,7 @@ bool g_copAudioStateDumped = false;
 bool g_sirenControllerStateDumped = false;
 bool g_nativeSirenBindLogged = false;
 bool g_deferredSirenCreatedLogged = false;
+bool g_playerSirenMixerMuted = true;
 bool g_carSfxBindHookInstalled = false;
 bool g_carSfxContainerHookInstalled = false;
 bool g_finalAudioSnapshotHookInstalled = false;
@@ -100,6 +101,8 @@ volatile LONG g_carSfxContainerRecordIndex = 0;
 void* g_recentCarSfxContainers[256]{};
 game::CarSfxSiren* g_lastPlayerSirenController = nullptr;
 game::CarSfxContainer* g_lastPlayerSirenOwner = nullptr;
+game::MixerControls g_playerSirenPrimaryMixer{};
+game::MixerControls g_playerSirenActiveMixer{};
 DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
@@ -763,6 +766,24 @@ bool EnsurePlayerSiren(
                 game::address::function::
                     AssignDefaultCarSfxMixers));
     assignDefaultMixers(owner);
+    if (!IsReadable(
+            siren->PrimaryMixer(),
+            sizeof(g_playerSirenPrimaryMixer)) ||
+        !IsReadable(
+            siren->ActiveMixer(),
+            sizeof(g_playerSirenActiveMixer))) {
+        return false;
+    }
+    std::memcpy(
+        &g_playerSirenPrimaryMixer, siren->PrimaryMixer(),
+        sizeof(g_playerSirenPrimaryMixer));
+    std::memcpy(
+        &g_playerSirenActiveMixer, siren->ActiveMixer(),
+        sizeof(g_playerSirenActiveMixer));
+    g_playerSirenActiveMixer.SetAudible();
+    g_playerSirenMixerMuted = false;
+    siren->PrimaryMixer() = &g_playerSirenPrimaryMixer;
+    siren->ActiveMixer() = &g_playerSirenActiveMixer;
     initialize(siren);
 
     g_lastPlayerSirenController = siren;
@@ -773,6 +794,48 @@ bool EnsurePlayerSiren(
         g_deferredSirenCreatedLogged = true;
     }
     return true;
+}
+
+bool IsGameAudioPaused() {
+    auto** managerSlot = reinterpret_cast<void**>(
+        Rebase(game::address::global::AudioManager));
+    if (!IsReadable(managerSlot) || !*managerSlot ||
+        !IsReadable(
+            static_cast<std::uint8_t*>(*managerSlot) + 0x70u,
+            sizeof(int))) {
+        return false;
+    }
+    const int mode = game::Field<int>(*managerSlot, 0x70u);
+    return mode == 1 || mode == 8;
+}
+
+void UpdatePlayerSirenMixer() {
+    const bool shouldMute =
+        IsGameAudioPaused() ||
+        !PolicePlayerMode(nullptr, nullptr);
+    if (shouldMute == g_playerSirenMixerMuted) return;
+
+    if (shouldMute) {
+        g_playerSirenActiveMixer.SetMuted();
+    } else {
+        g_playerSirenActiveMixer.SetAudible();
+    }
+    g_playerSirenMixerMuted = shouldMute;
+
+    auto* siren = g_lastPlayerSirenController;
+    if (!IsReadable(siren, game::CarSfxSiren::Size) ||
+        !IsCarSfxSiren(siren) ||
+        siren->ActiveMixer() != &g_playerSirenActiveMixer) {
+        return;
+    }
+
+    // During pause the normal CARSFX frame pass is suspended. Submit one
+    // update to the already existing voice so the gain transition is applied
+    // immediately. Voice() remains intact, so this cannot create a duplicate.
+    using UpdateSoundFn = void(CPA_THISCALL*)(void*);
+    const auto updateSound =
+        VirtualFunction<UpdateSoundFn>(siren, 10);
+    if (updateSound) updateSound(siren);
 }
 
 void UpdatePoliceSirenBackingState() {
@@ -903,6 +966,7 @@ void CPA_THISCALL HookHudTick(
     InstallAbilityKeyPatches();
     UpdateController();
     UpdatePoliceSirenBackingState();
+    UpdatePlayerSirenMixer();
     g_originalHudTick(self, argument1, argument2);
 }
 
