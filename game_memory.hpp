@@ -38,6 +38,7 @@ inline constexpr std::uintptr_t ActiveVehicleAudioComponents = 0x00913E74u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
     0x00913E7Cu;
 inline constexpr std::uintptr_t AudioManager = 0x00911FA8u;
+inline constexpr std::uintptr_t SoundPauseState = 0x009203B0u;
 }  // namespace global
 
 namespace vtable {
@@ -144,10 +145,15 @@ public:
     const std::uint32_t& PackedPitch() const { return words_[1]; }
     const std::uint32_t& SpatialGain() const { return words_[2]; }
 
-    void SetAudible() {
-        PackedGain() = 0x7FFF7FFFu;
+    void SetVolumePercent(int percent) {
+        if (percent < 0) percent = 0;
+        if (percent > 100) percent = 100;
+        const auto gain = static_cast<std::uint32_t>(
+            (0x7FFFu * static_cast<unsigned>(percent) + 50u) /
+            100u);
+        PackedGain() = gain | (gain << 16u);
         SpatialGain() =
-            (SpatialGain() & 0xFFFF8000u) | 0x00007FFFu;
+            (SpatialGain() & 0xFFFF8000u) | gain;
     }
     void SetMuted() {
         PackedGain() = 0;

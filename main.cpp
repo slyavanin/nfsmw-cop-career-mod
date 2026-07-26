@@ -109,6 +109,7 @@ DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
 DWORD g_nextRetargetAt = 0;
 int g_sirenOnState = kDefaultSirenOn;
 int g_liveSirenState = kDefaultSirenOn;
+int g_sirenVolumePercent = 100;
 void* g_focusRacer = nullptr;
 bool g_wasPoliceMode = false;
 int g_lastModeGate = -1;
@@ -780,7 +781,8 @@ bool EnsurePlayerSiren(
     std::memcpy(
         &g_playerSirenActiveMixer, siren->ActiveMixer(),
         sizeof(g_playerSirenActiveMixer));
-    g_playerSirenActiveMixer.SetAudible();
+    g_playerSirenActiveMixer.SetVolumePercent(
+        g_sirenVolumePercent);
     g_playerSirenMixerMuted = false;
     siren->PrimaryMixer() = &g_playerSirenPrimaryMixer;
     siren->ActiveMixer() = &g_playerSirenActiveMixer;
@@ -797,6 +799,12 @@ bool EnsurePlayerSiren(
 }
 
 bool IsGameAudioPaused() {
+    const auto* pauseState = reinterpret_cast<const int*>(
+        Rebase(game::address::global::SoundPauseState));
+    if (IsReadable(pauseState) && *pauseState == 0) {
+        return true;
+    }
+
     auto** managerSlot = reinterpret_cast<void**>(
         Rebase(game::address::global::AudioManager));
     if (!IsReadable(managerSlot) || !*managerSlot ||
@@ -818,7 +826,8 @@ void UpdatePlayerSirenMixer() {
     if (shouldMute) {
         g_playerSirenActiveMixer.SetMuted();
     } else {
-        g_playerSirenActiveMixer.SetAudible();
+        g_playerSirenActiveMixer.SetVolumePercent(
+            g_sirenVolumePercent);
     }
     g_playerSirenMixerMuted = shouldMute;
 
@@ -1384,6 +1393,12 @@ void LoadConfiguration() {
             ? kDefaultSirenOn
             : sirenState;
     g_liveSirenState = g_sirenOnState;
+    const int sirenVolume = GetPrivateProfileIntA(
+        "PoliceSiren", "Volume", 100, ownIni);
+    g_sirenVolumePercent =
+        sirenVolume < 0
+            ? 0
+            : (sirenVolume > 100 ? 100 : sirenVolume);
     const int interval = GetPrivateProfileIntA(
         "CopPlayerAlly", "RetargetIntervalMs",
         static_cast<int>(kDefaultRetargetIntervalMs), ownIni);
