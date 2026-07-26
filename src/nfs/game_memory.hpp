@@ -15,9 +15,14 @@ inline constexpr std::uintptr_t SetAiCopPursuitGoal = 0x0042AB80u;
 inline constexpr std::uintptr_t AcquirePursuitTarget = 0x00423860u;
 inline constexpr std::uintptr_t ClearPursuitTarget = 0x00409E60u;
 inline constexpr std::uintptr_t FindInterface = 0x005D59F0u;
+inline constexpr std::uintptr_t GetPursuitAiInterfaceHandle = 0x004038E0u;
+inline constexpr std::uintptr_t GetPerpetratorInterfaceHandle = 0x004037E0u;
+inline constexpr std::uintptr_t ConstructAiTarget = 0x00418000u;
 inline constexpr std::uintptr_t GetPlayerGameElement = 0x00612370u;
 inline constexpr std::uintptr_t GetRacerGameElement = 0x0060DB60u;
 inline constexpr std::uintptr_t HudWidgetArrayTick = 0x0058CA30u;
+inline constexpr std::uintptr_t HudMinimapTick = 0x0059DB50u;
+inline constexpr std::uintptr_t SetUiObjectColor = 0x005157E0u;
 inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x006E9E40u;
 inline constexpr std::uintptr_t BindCarSfxSiren = 0x004DEE80u;
 inline constexpr std::uintptr_t CreateCarSfxSiren = 0x004F8750u;
@@ -29,8 +34,22 @@ inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
 inline constexpr std::uintptr_t SetUiNodeFromString = 0x005157E0u;
 inline constexpr std::uintptr_t GenericMessageRequest = 0x00568030u;
 inline constexpr std::uintptr_t ScriptSpawnCop = 0x0060A670u;
-inline constexpr std::uintptr_t AddPursuitVehicle = 0x00439CF0u;
-inline constexpr std::uintptr_t RemovePursuitVehicle = 0x0042E570u;
+// Called by the AICopManager task after its maintenance passes.
+inline constexpr std::uintptr_t UpdateCopManager = 0x0043E8D0u;
+inline constexpr std::uintptr_t CopManagerCreatePursuitTaskVehicle =
+    0x0043EE8Fu;
+// IPursuit::ShouldTerminate. AICopManager calls this before pursuit
+// maintenance and destroys the pursuit when it returns true.
+inline constexpr std::uintptr_t ShouldTerminatePursuit = 0x0040ADC0u;
+// IPursuit::GetCopCount. The stock implementation reads the number of
+// AICopCar participants accepted by AIPursuit.
+inline constexpr std::uintptr_t GetPursuitCopCount = 0x00433C90u;
+// HudMinimap normally routes the local PlayerCar through its dedicated
+// orange-arrow path. These are the three local-player branches that must be
+// toggled for a police player to use the native AI-police marker path.
+inline constexpr std::uintptr_t MinimapPlayerSpecialBranch = 0x00579EEAu;
+inline constexpr std::uintptr_t MinimapPlayerSkipColorBranch = 0x0057A026u;
+inline constexpr std::uintptr_t MinimapPlayerSkipSlotBranch = 0x0057A089u;
 }  // namespace function
 
 namespace callsite {
@@ -39,6 +58,7 @@ inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x004B166Fu;
 
 namespace global {
 inline constexpr std::uintptr_t RaceStatus = 0x0091E000u;
+inline constexpr std::uintptr_t CopManager = 0x0090D5F4u;
 inline constexpr std::uintptr_t VehicleInterfaceHandle = 0x004040E0u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponents = 0x00913E74u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
@@ -49,13 +69,18 @@ inline constexpr std::uintptr_t SimulationClock = 0x009885E0u;
 
 namespace vtable {
 inline constexpr std::uintptr_t HudWidgetArray = 0x008A2538u;
+inline constexpr std::uintptr_t HudMinimap = 0x008A2040u;
 inline constexpr std::uintptr_t PlayerVehicle = 0x008AC06Cu;
 inline constexpr std::uintptr_t CopVehicle = 0x008AC0B4u;
 inline constexpr std::uintptr_t AiVehicle = 0x008AC0FCu;
 inline constexpr std::uintptr_t CarSfxSiren = 0x00899954u;
-inline constexpr std::uintptr_t AiCopCar = 0x00892560u;
+// AICopCar is a multiple-inheritance object. VehicleAI() returns its
+// secondary AIVehicle interface at object +0x4C, not the primary object.
+inline constexpr std::uintptr_t AiCopCarPrimary = 0x00892560u;
+inline constexpr std::uintptr_t AiCopCarVehicleInterface = 0x00892480u;
 inline constexpr std::uintptr_t AiHelicopter = 0x008920D8u;
-inline constexpr std::uintptr_t AiPursuit = 0x008918D8u;
+inline constexpr std::uintptr_t CopManager = 0x00891978u;
+inline constexpr std::uintptr_t PursuitInterface = 0x00892770u;
 inline constexpr std::uintptr_t LeaderBoard = 0x008A237Cu;
 inline constexpr std::uintptr_t GenericMessage = 0x008A209Cu;
 inline constexpr std::uintptr_t GenericMessageInterface = 0x008A2088u;
@@ -66,8 +91,14 @@ inline constexpr std::uintptr_t BustedMeterInterface = 0x008A248Cu;
 
 namespace slot {
 inline constexpr std::size_t VehicleAi = 43;
-inline constexpr std::size_t AiPursuit = 41;
+inline constexpr std::size_t VehicleAbsoluteSpeed = 38;
+inline constexpr std::size_t VehicleComputeHeading = 46;
+// GetAIVehiclePtr returns the secondary IVehicleAI interface. Its vtable
+// begins at AIVehicle + 0x4C, where GetPursuit is interface slot 40.
+inline constexpr std::size_t VehiclePursuit = 40;
 inline constexpr std::size_t PursuitTarget = 2;
+inline constexpr std::size_t PursuitCopCount = 3;
+inline constexpr std::size_t PursuitShouldTerminate = 28;
 inline constexpr std::size_t CarSfxBind = 5;
 inline constexpr std::size_t LegacyGetTarget = 0x64u / sizeof(void*);
 inline constexpr std::size_t AiVehicle = 2;
@@ -80,6 +111,31 @@ inline constexpr std::size_t RaceCount = 0x1958u;
 inline constexpr std::size_t RacePlayMode = 0x1960u;
 inline constexpr std::size_t RaceActivelyRacing = 0x198Au;
 inline constexpr std::size_t PursuitTargetSimable = 0x1Cu;
+inline constexpr std::size_t PursuitTargetActive = 0x2Cu;
+// Number of police units accepted by native AIPursuit bookkeeping.
+inline constexpr std::size_t PursuitNativePoliceCount = 0x20u;
+// The live AIPursuit constructor installs IPursuit at object +0x48 and stores
+// mPerpInSight at object +0x130. Relative to IPursuit this is +0xE8.
+inline constexpr std::size_t PursuitPerpInSight = 0xE8u;
+// The following byte participates in the same stock lifetime check and is
+// set while the pursuit is transitioning through its cooldown state.
+inline constexpr std::size_t PursuitCooldownActive = 0xE9u;
+// AIPursuit's IVehicle vector is embedded at IPursuit + 0x8C; its logical
+// element count is the dword at +0x98.
+inline constexpr std::size_t PursuitVehicleCount = 0x98u;
+// Negative is the native "not finishing" sentinel. PlayerCar-based pursuit
+// creation otherwise leaves the constructor's zero value in place.
+inline constexpr std::size_t PursuitFinishTimer = 0xFCu;
+inline constexpr std::size_t PursuitState = 0x218u;
+// AICopManager::mPursuitRequestVehicle. The stock visual-detection path
+// writes an IVehicle here and OnTask consumes it to create/join a pursuit.
+inline constexpr std::size_t CopManagerPursuitRequestVehicle = 0xC0u;
+// Native police IVehicle roster. Update() walks this vector before pursuit
+// requests; vehicles absent here cannot become maintained police units.
+inline constexpr std::size_t CopManagerPoliceRoster = 0xC4u;
+inline constexpr std::size_t CopManagerPoliceRosterData = 0xC8u;
+inline constexpr std::size_t CopManagerPoliceRosterCapacity = 0xCCu;
+inline constexpr std::size_t CopManagerPoliceRosterCount = 0xD0u;
 inline constexpr std::size_t CopGoalVehicleDelta = 0x70Cu;
 inline constexpr std::size_t HudGenericMessage = 0x2F0u;
 inline constexpr std::size_t HudLeaderBoard = 0x2FCu;
@@ -91,6 +147,8 @@ inline constexpr std::size_t HudWidgetPointerExtent =
 inline constexpr std::size_t HudInterface = 0x30u;
 inline constexpr std::size_t LeaderBoardTextNodes = 0x244u;
 inline constexpr std::size_t LeaderBoardRowCount = 4u;
+// HudMinimap constructs the two local-player map objects at +0xC8/+0xCC.
+// +0x90 is only a state byte and must never be interpreted as a UI pointer.
 }  // namespace layout
 
 namespace sound_control_flag {

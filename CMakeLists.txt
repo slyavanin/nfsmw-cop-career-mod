@@ -7,7 +7,33 @@ endif()
 
 option(CPA_BUILD_LOAD_TEST "Build the standalone DLL loading smoke test" OFF)
 
-add_library(CopPlayerAlly SHARED main.cpp)
+add_library(CopPlayerAlly SHARED
+    src/audio/siren_math.cpp
+    src/audio/siren_math.hpp
+    src/core/code_patch.cpp
+    src/core/code_patch.hpp
+    src/core/game_memory.cpp
+    src/core/game_memory.hpp
+    src/core/logger.cpp
+    src/core/logger.hpp
+    src/core/settings.cpp
+    src/core/settings.hpp
+    src/dllmain.cpp
+    src/features/police_abilities.hpp
+    src/hooks/game_hooks.hpp
+    src/pursuit/player_pursuit_ai.cpp
+    src/pursuit/player_pursuit_ai.hpp
+    src/pursuit/pursuit_target.hpp
+    src/plugin.cpp
+    src/plugin.hpp
+    src/nfs/executable_profile.hpp
+    src/nfs/game_memory.hpp
+    src/nfs/pursuit.cpp
+    src/nfs/pursuit.hpp
+    src/nfs/vehicle.cpp
+    src/nfs/vehicle.hpp
+)
+target_include_directories(CopPlayerAlly PRIVATE src)
 set_target_properties(CopPlayerAlly PROPERTIES
     PREFIX ""
     SUFFIX ".asi"
@@ -40,8 +66,24 @@ endif()
 
 if(CPA_BUILD_LOAD_TEST)
     add_executable(CopPlayerAllyLoadTest tests/load_test.cpp)
+    add_executable(CopPlayerAllyCoreTest
+        tests/core_test.cpp
+        src/audio/siren_math.cpp
+        src/core/settings.cpp
+    )
+    target_include_directories(CopPlayerAllyCoreTest PRIVATE src)
     if(MINGW)
         target_link_options(CopPlayerAllyLoadTest PRIVATE
+            -static
+            -static-libgcc
+            -static-libstdc++
+        )
+        target_compile_options(CopPlayerAllyCoreTest PRIVATE
+            -Wall
+            -Wextra
+            -Wpedantic
+        )
+        target_link_options(CopPlayerAllyCoreTest PRIVATE
             -static
             -static-libgcc
             -static-libstdc++

@@ -1,0 +1,45 @@
+#pragma once
+
+#include <windows.h>
+
+#include <array>
+
+namespace cpa {
+
+struct GeneralSettings {
+    bool enabled = true;
+    bool requirePursuitRaces = true;
+    bool debugLog = false;
+    bool ignoreTrackBarriers = true;
+    bool showTargetInfo = false;
+    bool debugTargetOverlay = true;
+    DWORD retargetIntervalMs = 250;
+};
+
+struct SpeedDetectionSettings {
+    bool enabled = true;
+    float speedLimitMetersPerSecond = 80.0f / 3.6f;
+    float rangeMeters = 140.0f;
+    float fieldOfViewCosine = 0.5f;
+    DWORD confirmationMs = 500;
+    DWORD requestCooldownMs = 2000;
+};
+
+struct SirenSettings {
+    bool enabled = true;
+    int activeState = 1;
+    int volumePercent = 100;
+};
+
+struct Settings {
+    GeneralSettings general;
+    SpeedDetectionSettings speedDetection;
+    SirenSettings siren;
+    std::array<int, 4> abilityKeys{{'1', '2', '3', '4'}};
+    bool reworkPursuitRacesEnabled = false;
+};
+
+int ParseVirtualKey(const char* text, int fallback);
+Settings LoadSettings();
+
+}  // namespace cpa

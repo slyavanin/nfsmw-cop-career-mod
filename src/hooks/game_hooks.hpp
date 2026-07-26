@@ -1,0 +1,47 @@
+#pragma once
+
+#include <windows.h>
+
+#include <cstdint>
+
+#include "core/calling_conventions.hpp"
+#include "nfs/game_memory.hpp"
+
+namespace cpa::hooks {
+
+using SetCopGoalFn = void(CPA_THISCALL*)(void*, void*, void*);
+using TargetFn = void(CPA_THISCALL*)(void*, void*);
+using ClearTargetFn = void(CPA_THISCALL*)(void*);
+using GetInterfaceHandleFn = void*(CPA_CDECL*)();
+using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
+using GetGameElementFn = void*(CPA_CDECL*)(int);
+using HudTickFn =
+    void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
+using MinimapTickFn = void(CPA_THISCALL*)(void*, void*);
+using BuildVehicleAudioSnapshotFn =
+    bool(CPA_THISCALL*)(
+        game::ActiveVehicleAudioComponent*,
+        game::VehicleAudioSnapshot*);
+using CarSfxBindFn = void(CPA_THISCALL*)(void*, void*);
+using CreateCarSfxSirenFn = void*(CPA_CDECL*)(int);
+using InitializeCarSfxContainerFn =
+    void(CPA_THISCALL*)(void*, std::uint32_t);
+using AssignDefaultCarSfxMixersFn =
+    void(CPA_THISCALL*)(void*);
+using SetSoundControlFlagFn = void(CPA_CDECL*)(int, int, int);
+using BarrierFn = void(CPA_THISCALL*)(void*);
+using SetUiNodeFromStringFn =
+    void(CPA_CDECL*)(void*, const char*);
+using GenericMessageFn =
+    void(CPA_THISCALL*)(
+        void*, const char*, bool, std::uint32_t, std::uint32_t,
+        std::uint32_t, std::uint32_t);
+using ScriptSpawnCopFn =
+    void(CPA_CDECL*)(void*, const char*, bool, bool);
+using ConstructAiTargetFn =
+    void*(CPA_THISCALL*)(void*, void*);
+using CopManagerUpdateFn = void(CPA_THISCALL*)(void*);
+using PursuitShouldTerminateFn =
+    bool(CPA_THISCALL*)(void*);
+
+}  // namespace cpa::hooks
