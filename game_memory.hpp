@@ -26,7 +26,7 @@ inline constexpr std::uintptr_t AssignDefaultCarSfxMixers = 0x004D9010u;
 inline constexpr std::uintptr_t SetSoundControlFlag = 0x004B9080u;
 inline constexpr std::uintptr_t EnableTrackBarriers = 0x005E3020u;
 inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
-inline constexpr std::uintptr_t GenericMessageRequest = 0x00568030u;
+inline constexpr std::uintptr_t SetUiNodeFromString = 0x005157E0u;
 inline constexpr std::uintptr_t ScriptSpawnCop = 0x0060A670u;
 }  // namespace function
 
@@ -52,8 +52,7 @@ inline constexpr std::uintptr_t AiVehicle = 0x008AC0FCu;
 inline constexpr std::uintptr_t CarSfxSiren = 0x00899954u;
 inline constexpr std::uintptr_t AiCopCar = 0x00892560u;
 inline constexpr std::uintptr_t AiHelicopter = 0x008920D8u;
-inline constexpr std::uintptr_t GenericMessage = 0x008A209Cu;
-inline constexpr std::uintptr_t GenericMessageInterface = 0x008A2088u;
+inline constexpr std::uintptr_t LeaderBoard = 0x008A237Cu;
 inline constexpr std::uintptr_t BustedMeter = 0x008A2484u;
 inline constexpr std::uintptr_t BustedMeterInterface = 0x008A248Cu;
 }  // namespace vtable
@@ -84,6 +83,8 @@ inline constexpr std::size_t HudGetAwayMeter = 0x324u;
 inline constexpr std::size_t HudWidgetPointerExtent =
     HudGetAwayMeter + sizeof(void*);
 inline constexpr std::size_t HudInterface = 0x30u;
+inline constexpr std::size_t LeaderBoardTextNodes = 0x244u;
+inline constexpr std::size_t LeaderBoardRowCount = 4u;
 }  // namespace layout
 
 namespace sound_control_flag {

@@ -17,7 +17,7 @@ constexpr int kMaxActiveVehicleComponents = 128;
 constexpr float kMinimumSirenTimeScale = 0.0625f;
 constexpr float kMaximumSirenTimeScale = 4.0f;
 constexpr float kCentsPerOctave = 1200.0f;
-constexpr DWORD kTargetMessageRefreshMs = 1000;
+constexpr DWORD kTargetMessageRefreshMs = 250;
 
 constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
     0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF
@@ -73,9 +73,8 @@ using InitializeCarSfxContainerFn =
 using AssignDefaultCarSfxMixersFn = void(CPA_THISCALL*)(void*);
 using SetSoundControlFlagFn = void(CPA_CDECL*)(int, int, int);
 using BarrierFn = void(CPA_THISCALL*)(void*);
-using GenericMessageFn = void(CPA_THISCALL*)(
-    void*, const char*, bool, std::uint32_t, std::uint32_t,
-    std::uint32_t, std::uint32_t);
+using SetUiNodeFromStringFn = void(CPA_CDECL*)(
+    void*, const char*);
 using ScriptSpawnCopFn = void(CPA_CDECL*)(
     void*, const char*, bool, bool);
 
@@ -674,6 +673,11 @@ bool IsPoliceAi(void* ai) {
                         Rebase(game::address::vtable::AiHelicopter));
 }
 
+bool IsPoliceVehicle(void* vehicle, void* ai) {
+    return ai &&
+        (IsPoliceAi(ai) || ContainsCop(VehicleName(vehicle)));
+}
+
 PursuitTargetContext* SelectBalancedTarget(void* copVehicle) {
     const Vector3* copPosition = VehiclePosition(copVehicle);
     PursuitTargetContext* best = nullptr;
@@ -760,7 +764,7 @@ void RepairCopTargets(void* playerSimable) {
         void* simable = body->Simable();
         void* vehicle = FindIVehicle(simable);
         void* ai = vehicle ? VehicleAI(vehicle) : nullptr;
-        if (!IsPoliceAi(ai)) continue;
+        if (!IsPoliceVehicle(vehicle, ai)) continue;
         void* assignedSimable = TargetSimable(AiPersonalTarget(ai));
         auto* assigned = FindPursuitTarget(assignedSimable);
         if (assigned) ++assigned->assignedCops;
@@ -781,7 +785,7 @@ void RepairCopTargets(void* playerSimable) {
         void* simable = body->Simable();
         void* vehicle = FindIVehicle(simable);
         void* ai = vehicle ? VehicleAI(vehicle) : nullptr;
-        if (!IsPoliceAi(ai)) continue;
+        if (!IsPoliceVehicle(vehicle, ai)) continue;
         ++policeCount;
 
         void* personalTarget = AiPersonalTarget(ai);
@@ -1039,20 +1043,14 @@ void ShowFocusedTargetInfo(void* hud) {
     g_nextTargetMessageAt = now + kTargetMessageRefreshMs;
 
     void* widget =
-        HudWidget(hud, game::layout::HudGenericMessage);
-    if (!IsReadable(widget, game::layout::HudInterface + sizeof(void*)) ||
+        HudWidget(hud, game::layout::HudLeaderBoard);
+    const std::size_t requiredSize =
+        game::layout::LeaderBoardTextNodes +
+        game::layout::LeaderBoardRowCount * sizeof(void*);
+    if (!IsReadable(widget, requiredSize) ||
         *reinterpret_cast<void**>(widget) !=
             reinterpret_cast<void*>(
-                Rebase(game::address::vtable::GenericMessage))) {
-        return;
-    }
-    auto* messageInterface =
-        static_cast<std::uint8_t*>(widget) +
-        game::layout::HudInterface;
-    if (*reinterpret_cast<void**>(messageInterface) !=
-        reinterpret_cast<void*>(
-            Rebase(
-                game::address::vtable::GenericMessageInterface))) {
+                Rebase(game::address::vtable::LeaderBoard))) {
         return;
     }
 
@@ -1064,36 +1062,47 @@ void ShowFocusedTargetInfo(void* hud) {
             : target->assignedCops;
     const int evadePercent = static_cast<int>(
         target->evadeLevel * 100.0f + 0.5f);
-    char text[64]{};
+    char text[48]{};
     if (target->canShowBusted) {
         const int bustedTenths = static_cast<int>(
             target->timeUntilBusted * 10.0f + 0.5f);
         wsprintfA(
-            text, "TARGET %ld: %.18s\nBUST %ld.%lds  UNITS %ld",
-            target->raceIndex + 1, vehicleName,
-            bustedTenths / 10, bustedTenths % 10, unitCount);
+            text, "> %.16s  BUST %ld.%ld",
+            vehicleName, bustedTenths / 10,
+            bustedTenths % 10);
+    } else if (unitCount <= 0) {
+        wsprintfA(
+            text, "> %.22s  NO AI UNITS", vehicleName);
+    } else if (evadePercent > 0) {
+        wsprintfA(
+            text, "> %.14s  EVADE %ld%% C%ld",
+            vehicleName, evadePercent, unitCount);
     } else {
         wsprintfA(
-            text, "TARGET %ld: %.18s\n%s  EVADE %ld%%  UNITS %ld",
-            target->raceIndex + 1, vehicleName,
-            target->inSight ? "CHASE" : "EVADING",
-            evadePercent, unitCount);
+            text, "> %.17s  %s C%ld",
+            vehicleName,
+            target->inSight ? "CHASE" : "SEARCH",
+            unitCount);
     }
 
-    auto** table = *reinterpret_cast<void***>(messageInterface);
-    if (!IsReadable(table + 1) ||
-        table[1] != reinterpret_cast<void*>(
-                        Rebase(
-                            game::address::function::
-                                GenericMessageRequest))) {
+    int row = target->raceIndex;
+    if (row < 0 ||
+        row >= static_cast<int>(
+            game::layout::LeaderBoardRowCount)) {
+        row = 0;
+    }
+    void* textNode = game::Field<void*>(
+        widget,
+        game::layout::LeaderBoardTextNodes +
+            static_cast<std::size_t>(row) * sizeof(void*));
+    if (!IsReadable(textNode)) {
         return;
     }
-    const auto request =
-        reinterpret_cast<GenericMessageFn>(table[1]);
-    // Stock green/white message, lowest priority, no icon.
-    request(
-        messageInterface, text, false, 0x821E6378u,
-        0u, 0u, 0u);
+    const auto setText =
+        reinterpret_cast<SetUiNodeFromStringFn>(
+            Rebase(
+                game::address::function::SetUiNodeFromString));
+    setText(textNode, text);
 }
 
 void ApplyPursuitHud(void* hud) {

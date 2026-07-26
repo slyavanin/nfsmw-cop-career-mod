@@ -17,10 +17,10 @@ The nearest active racer is selected as a stable HUD focus. The focus changes
 only after that racer is busted, destroyed, eliminated, finished, or removed.
 The stock local-player BUSTED/EVADE meter is hidden in police-player mode
 because its native data source always measures the player's car. With
-`ShowTargetInfo = 1`, the stock GenericMessage HUD widget shows the focused
-racer's vehicle, assigned police-unit count, and native chase, evade, or bust
-state from that racer's own `IPursuit`. If no racer remains, personal and
-global pursuit targets that point at the police player are cleared.
+`ShowTargetInfo = 1`, the focused racer's compact row in the stock leaderboard
+shows its vehicle, assigned police-unit count, and native chase, evade, or bust
+state from that racer's own `IPursuit`. If no racer remains, personal and global
+pursuit targets that point at the police player are cleared.
 
 With `IgnoreTrackBarriers = 1`, the game's loaded race barriers are suppressed
 when police-player mode begins and restored when it ends. This does not enable
