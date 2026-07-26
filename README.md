@@ -16,11 +16,11 @@ general no-collision: vehicles, traffic, scenery, and ordinary world geometry
 remain solid.
 
 With `[PoliceSiren] Enabled = 1`, the player uses the game's native spatial
-police siren. `ActiveState` selects the native `CARSFX_Siren` mode from `0`
-through `3`. The siren is requested in the player's native CARSFX component
-mask and is therefore created, mixed, updated, paused, and destroyed by the
-same game code as an AI police siren. The final per-frame audio snapshot
-supplies its mode without creating a second voice or private mixer route.
+police siren mode. `ActiveState` selects the native audio-state value from `0`
+through `3`. The final per-frame audio snapshot supplies that value to the
+player vehicle. Early insertion of `CARSFX_Siren` into the player's native
+component mask is intentionally disabled because this executable has no
+corresponding player mixer route.
 
 Police ability keys are configurable in `CopPlayerAlly.ini`. Defaults:
 

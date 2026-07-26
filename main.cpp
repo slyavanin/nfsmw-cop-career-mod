@@ -20,9 +20,6 @@ constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
 constexpr std::uint8_t kExpectedCreateCarSfxPrologue[] = {
     0x51, 0x53, 0x8B, 0x1D, 0xBC, 0x48, 0x91, 0x00
 };
-constexpr std::uint8_t kExpectedInitializeCarSfxPrologue[] = {
-    0x8B, 0x44, 0x24, 0x04, 0x56, 0x8B, 0xF1
-};
 constexpr std::uint8_t kExpectedBuildAudioSnapshotCall[] = {
     0xE8, 0xCC, 0x87, 0x23, 0x00
 };
@@ -62,8 +59,6 @@ using CarSfxBindFn = void(CPA_THISCALL*)(void*, void*);
 using CreateCarSfxComponentFn =
     void*(CPA_THISCALL*)(void*, int, int);
 using CreateCarSfxSirenFn = void*(CPA_CDECL*)(int);
-using InitializeCarSfxContainerFn =
-    void(CPA_THISCALL*)(void*, std::uint32_t);
 using BarrierFn = void(CPA_THISCALL*)(void*);
 
 SetCopGoalFn g_originalSetCopGoal = nullptr;
@@ -71,10 +66,8 @@ HudTickFn g_originalHudTick = nullptr;
 BuildVehicleAudioSnapshotFn g_originalBuildVehicleAudioSnapshot = nullptr;
 CarSfxBindFn g_originalCarSfxSirenBind = nullptr;
 CreateCarSfxComponentFn g_originalCreateCarSfxComponent = nullptr;
-InitializeCarSfxContainerFn g_originalInitializeCarSfxContainer = nullptr;
 void* g_trampoline = nullptr;
 void* g_carSfxCreateTrampoline = nullptr;
-void* g_carSfxContainerTrampoline = nullptr;
 std::uintptr_t g_imageBase = 0;
 bool g_enabled = true;
 bool g_requirePursuitRaces = true;
@@ -96,11 +89,9 @@ bool g_sirenAIBodyLogged = false;
 bool g_playerAudioStateDumped = false;
 bool g_copAudioStateDumped = false;
 bool g_sirenControllerStateDumped = false;
-bool g_nativeSirenMaskLogged = false;
 bool g_nativeSirenBindLogged = false;
 bool g_carSfxBindHookInstalled = false;
 bool g_carSfxCreateHookInstalled = false;
-bool g_carSfxContainerHookInstalled = false;
 bool g_finalAudioSnapshotHookInstalled = false;
 volatile LONG g_carSfxSirenBindCount = 0;
 game::CarSfxSiren* g_lastPlayerSirenController = nullptr;
@@ -883,30 +874,6 @@ void* CPA_THISCALL HookCreateCarSfxComponent(
     return component;
 }
 
-void CPA_THISCALL HookInitializeCarSfxContainer(
-    void* self, std::uint32_t componentMask) {
-    auto* container = static_cast<game::CarSfxContainer*>(self);
-    if (g_enabled && g_policeSirenEnabled &&
-        IsReadable(
-            container,
-            game::CarSfxContainer::MinimumReadableSize)) {
-        auto* context = container->Context();
-        if (IsReadable(context, 0x10u) && context->OwnerType() == 0) {
-            componentMask |=
-                (1u << game::CarSfxSiren::ComponentBit);
-            if (!g_nativeSirenMaskLogged) {
-                DebugWrite(
-                    "native player siren requested in CARSFX component mask");
-                g_nativeSirenMaskLogged = true;
-            }
-        }
-    }
-
-    // The stock pass now owns creation, list insertion, mixer routing,
-    // frame updates and destruction just as it does for every AI siren.
-    g_originalInitializeCarSfxContainer(self, componentMask);
-}
-
 void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
     g_originalCarSfxSirenBind(self, owner);
     auto* siren = static_cast<game::CarSfxSiren*>(self);
@@ -1183,61 +1150,6 @@ bool InstallCarSfxComponentFactoryHook() {
     return true;
 }
 
-bool InstallCarSfxContainerMaskHook() {
-    if (g_carSfxContainerHookInstalled || !g_policeSirenEnabled) return true;
-    auto* target = reinterpret_cast<std::uint8_t*>(
-        Rebase(game::address::function::InitializeCarSfxContainer));
-    if (!IsReadable(target, sizeof(kExpectedInitializeCarSfxPrologue)) ||
-        std::memcmp(
-            target, kExpectedInitializeCarSfxPrologue,
-            sizeof(kExpectedInitializeCarSfxPrologue)) != 0) {
-        DebugWrite(
-            "unsupported speed.exe: CARSFX container initializer mismatch; "
-            "native player siren mask hook disabled");
-        return false;
-    }
-
-    constexpr std::size_t stolenSize =
-        sizeof(kExpectedInitializeCarSfxPrologue);
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, stolenSize + 5, MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE));
-    if (!trampoline) return false;
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
-    const std::int32_t jumpBack = static_cast<std::int32_t>(
-        reinterpret_cast<std::intptr_t>(target + stolenSize) -
-        reinterpret_cast<std::intptr_t>(trampoline + stolenSize + 5));
-    std::memcpy(
-        trampoline + stolenSize + 1, &jumpBack, sizeof(jumpBack));
-    g_carSfxContainerTrampoline = trampoline;
-    g_originalInitializeCarSfxContainer =
-        reinterpret_cast<InitializeCarSfxContainerFn>(trampoline);
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(
-            target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect)) {
-        g_originalInitializeCarSfxContainer = nullptr;
-        g_carSfxContainerTrampoline = nullptr;
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-    target[0] = 0xE9;
-    const std::int32_t jumpToHook = static_cast<std::int32_t>(
-        reinterpret_cast<std::intptr_t>(
-            &HookInitializeCarSfxContainer) -
-        reinterpret_cast<std::intptr_t>(target + 5));
-    std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t i = 5; i < stolenSize; ++i) target[i] = 0x90;
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
-
-    g_carSfxContainerHookInstalled = true;
-    DebugWrite("CARSFX native player siren mask hook installed");
-    return true;
-}
-
 int ParseKey(const char* text, int fallback) {
     if (!text) return fallback;
     while (*text == ' ' || *text == '\t') ++text;
@@ -1335,12 +1247,12 @@ DWORD WINAPI InitializePlugin(void*) {
     }
     // CARSFX controllers can be constructed during the initial world load,
     // before the delayed gameplay hooks are safe to install.
-    // The mask hook can be reached by the audio thread immediately. Install
-    // the binder first so a newly requested player siren can never reach the
-    // mixer initializer with its required active-owner link still null.
+    // The stock CARSFX mixer route table has no player entry for the siren.
+    // Injecting bit 17 into the construction mask reaches that missing route
+    // and crashes in the native mixer pass, so keep the early mask hook
+    // disabled. Player siren work must happen only after container setup.
     InstallCarSfxSirenBindHook();
     InstallCarSfxComponentFactoryHook();
-    InstallCarSfxContainerMaskHook();
     Sleep(2000);
     // Wine can establish the process working directory shortly after ASI
     // loading. Reload here so relative INI/log paths use the final game CWD.
@@ -1352,7 +1264,6 @@ DWORD WINAPI InitializePlugin(void*) {
     }
     InstallCarSfxSirenBindHook();
     InstallCarSfxComponentFactoryHook();
-    InstallCarSfxContainerMaskHook();
     if (!InstallHudTickHook()) return 0;
     InstallFinalAudioSnapshotHook();
     // The HUD vtable signature above identifies the supported executable.
