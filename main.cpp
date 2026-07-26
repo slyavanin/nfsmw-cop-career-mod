@@ -819,22 +819,16 @@ bool IsGameAudioPaused() {
     const auto* soundControlFlags =
         reinterpret_cast<const std::uint32_t*>(
             Rebase(game::address::global::SoundControlFlags));
-    if (IsReadable(soundControlFlags, sizeof(*soundControlFlags)) &&
-        (*soundControlFlags &
-         game::sound_control_flag::PauseMenu) != 0) {
-        return true;
-    }
-
-    auto** managerSlot =
-        reinterpret_cast<game::AudioManager**>(
-        Rebase(game::address::global::AudioManager));
-    if (!IsReadable(managerSlot) || !*managerSlot ||
-        !IsReadable(
-            *managerSlot,
-            game::AudioManager::MinimumReadableSize)) {
+    if (!IsReadable(soundControlFlags, sizeof(*soundControlFlags))) {
         return false;
     }
-    return (*managerSlot)->Paused();
+
+    // AudioManager::Paused also becomes true for non-menu audio modes,
+    // including Speedbreaker. The dedicated sound-control bit is the
+    // authoritative pause-menu state; the setter hook below applies its
+    // transition even when regular HUD/audio ticks have already stopped.
+    return (*soundControlFlags &
+            game::sound_control_flag::PauseMenu) != 0;
 }
 
 void SubmitPlayerSirenMixer() {

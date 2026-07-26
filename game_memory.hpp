@@ -38,7 +38,6 @@ inline constexpr std::uintptr_t VehicleInterfaceHandle = 0x004040E0u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponents = 0x00913E74u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
     0x00913E7Cu;
-inline constexpr std::uintptr_t AudioManager = 0x00911FA8u;
 inline constexpr std::uintptr_t SoundControlFlags = 0x00911FE8u;
 inline constexpr std::uintptr_t SimulationClock = 0x009885E0u;
 }  // namespace global
@@ -92,15 +91,6 @@ public:
 
     void*& Simable() { return Field<void*>(this, 0x34u); }
     void* Simable() const { return Field<void*>(this, 0x34u); }
-};
-
-class AudioManager {
-public:
-    static constexpr std::size_t MinimumReadableSize = 0x29u;
-
-    bool Paused() const {
-        return Field<std::uint8_t>(this, 0x28u) != 0;
-    }
 };
 
 class SimulationClock {
