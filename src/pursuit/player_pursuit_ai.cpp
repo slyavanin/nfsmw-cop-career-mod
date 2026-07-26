@@ -178,14 +178,15 @@ void CPA_THISCALL SetSupportGoal(
 
 void CPA_THISCALL SetWithinEngagementRadius(
     PlayerPursuitAiAdapter* self) {
-    // PlayerCar has no stock AICop engagement goal. Advertising this latch
-    // would immediately BUST a nearby moving target.
-    self->withinEngagementRadius = false;
+    // This latch belongs to the police participant, not to the local-player
+    // offender state. Once PlayerCar's pursuit target is an AI racer it is
+    // safe, and necessary, to preserve the value supplied by AIPursuit.
+    self->withinEngagementRadius = true;
 }
 
 bool CPA_THISCALL WasWithinEngagementRadius(
-    PlayerPursuitAiAdapter*) {
-    return false;
+    PlayerPursuitAiAdapter* self) {
+    return self->withinEngagementRadius;
 }
 
 constexpr std::size_t kPursuitAiSlotCount =

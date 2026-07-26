@@ -10,6 +10,8 @@ float PursuitTimeUntilBusted(void* pursuit);
 bool PursuitMeterCanShowBusted(void* pursuit);
 bool IsSupportedPursuit(void* pursuit);
 void* TargetSimable(void* target);
+bool TargetActive(void* target);
+bool RemovePursuitVehicle(void* pursuit, void* vehicle);
 void AcquireTarget(void* target, void* simable);
 void ClearTarget(void* target);
 

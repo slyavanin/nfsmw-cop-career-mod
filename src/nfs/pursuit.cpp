@@ -80,6 +80,22 @@ void* TargetSimable(void* target) {
         game::layout::PursuitTargetSimable);
 }
 
+bool TargetActive(void* target) {
+    return IsReadable(
+               target,
+               game::layout::PursuitTargetActive +
+                   sizeof(std::uint8_t)) &&
+        game::Field<std::uint8_t>(
+            target, game::layout::PursuitTargetActive) != 0;
+}
+
+bool RemovePursuitVehicle(void* pursuit, void* vehicle) {
+    using Function = bool(CPA_THISCALL*)(void*, void*);
+    const auto function = VirtualFunction<Function>(
+        pursuit, game::slot::PursuitRemoveVehicle);
+    return function && vehicle && function(pursuit, vehicle);
+}
+
 void AcquireTarget(void* target, void* simable) {
     if (!target || !simable || TargetSimable(target) == simable) {
         return;

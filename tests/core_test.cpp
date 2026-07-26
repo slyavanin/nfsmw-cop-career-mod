@@ -4,6 +4,7 @@
 
 #include "audio/siren_math.hpp"
 #include "core/settings.hpp"
+#include "pursuit/police_player_session.hpp"
 
 namespace {
 
@@ -27,5 +28,27 @@ int main() {
     Require(cpa::CalculateSirenPitchCents(0, 1.0f) == 0);
     Require(cpa::CalculateSirenPitchCents(100, 0.5f) == -1100);
     Require(cpa::CalculateSirenPitchCents(100, 2.0f) == 1300);
+
+    cpa::PolicePlayerPursuitSession pursuit{};
+    void* const player = reinterpret_cast<void*>(0x1000);
+    void* const racer = reinterpret_cast<void*>(0x2000);
+    void* const otherRacer = reinterpret_cast<void*>(0x3000);
+    void* const nativePursuit = reinterpret_cast<void*>(0x4000);
+    pursuit.SelectCandidate(racer);
+    Require(
+        pursuit.phase ==
+        cpa::PolicePursuitPhase::Candidate);
+    pursuit.BeginJoin(player, racer, 1234);
+    Require(pursuit.IsJoining());
+    Require(!pursuit.Activate(nativePursuit, otherRacer));
+    Require(pursuit.Activate(nativePursuit, racer));
+    Require(pursuit.IsActive());
+    Require(pursuit.OwnsPursuit(nativePursuit));
+    pursuit.SetCooldown(true);
+    Require(
+        pursuit.phase ==
+        cpa::PolicePursuitPhase::Cooldown);
+    pursuit.Finish();
+    Require(!pursuit.IsActive());
     return 0;
 }

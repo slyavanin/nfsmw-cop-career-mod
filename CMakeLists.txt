@@ -23,6 +23,8 @@ add_library(CopPlayerAlly SHARED
     src/hooks/game_hooks.hpp
     src/pursuit/player_pursuit_ai.cpp
     src/pursuit/player_pursuit_ai.hpp
+    src/pursuit/police_player_session.cpp
+    src/pursuit/police_player_session.hpp
     src/pursuit/pursuit_target.hpp
     src/plugin.cpp
     src/plugin.hpp
@@ -70,6 +72,7 @@ if(CPA_BUILD_LOAD_TEST)
         tests/core_test.cpp
         src/audio/siren_math.cpp
         src/core/settings.cpp
+        src/pursuit/police_player_session.cpp
     )
     target_include_directories(CopPlayerAllyCoreTest PRIVATE src)
     if(MINGW)

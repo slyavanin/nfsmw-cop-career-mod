@@ -34,6 +34,10 @@ inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
 inline constexpr std::uintptr_t SetUiNodeFromString = 0x005157E0u;
 inline constexpr std::uintptr_t GenericMessageRequest = 0x00568030u;
 inline constexpr std::uintptr_t ScriptSpawnCop = 0x0060A670u;
+// AICopManager implements IAttachable at primary object +0x38. These methods
+// receive that adjusted this pointer and an attached Simable/IAttachable.
+inline constexpr std::uintptr_t CopManagerOnAttached = 0x00439CF0u;
+inline constexpr std::uintptr_t CopManagerOnDetached = 0x0042E570u;
 // Called by the AICopManager task after its maintenance passes.
 inline constexpr std::uintptr_t UpdateCopManager = 0x0043E8D0u;
 inline constexpr std::uintptr_t CopManagerCreatePursuitTaskVehicle =
@@ -89,6 +93,8 @@ inline constexpr std::uintptr_t GenericMessage = 0x008A209Cu;
 inline constexpr std::uintptr_t GenericMessageInterface = 0x008A2088u;
 inline constexpr std::uintptr_t BustedMeter = 0x008A2484u;
 inline constexpr std::uintptr_t BustedMeterInterface = 0x008A248Cu;
+inline constexpr std::uintptr_t GetAwayMeter = 0x008A1EE8u;
+inline constexpr std::uintptr_t GetAwayMeterInterface = 0x008A1EE0u;
 }  // namespace vtable
 }  // namespace address
 
@@ -103,6 +109,8 @@ inline constexpr std::size_t PursuitTarget = 2;
 inline constexpr std::size_t PursuitCopCount = 3;
 inline constexpr std::size_t PursuitShouldTerminate = 28;
 inline constexpr std::size_t PursuitCanShowBusted = 25;
+inline constexpr std::size_t PursuitAddVehicle = 30;
+inline constexpr std::size_t PursuitRemoveVehicle = 31;
 inline constexpr std::size_t CarSfxBind = 5;
 inline constexpr std::size_t LegacyGetTarget = 0x64u / sizeof(void*);
 inline constexpr std::size_t AiVehicle = 2;
@@ -134,13 +142,20 @@ inline constexpr std::size_t PursuitState = 0x218u;
 // AICopManager::mPursuitRequestVehicle. The stock visual-detection path
 // writes an IVehicle here and OnTask consumes it to create/join a pursuit.
 inline constexpr std::size_t CopManagerPursuitRequestVehicle = 0xC0u;
+inline constexpr std::size_t CopManagerAttachable = 0x38u;
+inline constexpr std::size_t CopManagerNoNewPursuitsOrCops = 0xB4u;
 // Native police IVehicle roster. Update() walks this vector before pursuit
 // requests; vehicles absent here cannot become maintained police units.
 inline constexpr std::size_t CopManagerPoliceRoster = 0xC4u;
 inline constexpr std::size_t CopManagerPoliceRosterData = 0xC8u;
 inline constexpr std::size_t CopManagerPoliceRosterCapacity = 0xCCu;
 inline constexpr std::size_t CopManagerPoliceRosterCount = 0xD0u;
-inline constexpr std::size_t CopGoalVehicleDelta = 0x70Cu;
+// VehicleAI() returns AICopCar's secondary AIVehicle interface at primary
+// +0x4C. Its IPursuitAI interface is another 0x70C bytes after that.
+inline constexpr std::size_t AiCopPursuitInterfaceDelta = 0x70Cu;
+// AIVehicle::mPursuit. IVehicleAI::GetPursuit (slot 40, 0x431D70)
+// returns this field for PlayerCar, AICopCar and AI racers alike.
+inline constexpr std::size_t VehicleAiPursuit = 0x70u;
 inline constexpr std::size_t HudGenericMessage = 0x2F0u;
 inline constexpr std::size_t HudLeaderBoard = 0x2FCu;
 inline constexpr std::size_t HudPursuitBoard = 0x300u;
