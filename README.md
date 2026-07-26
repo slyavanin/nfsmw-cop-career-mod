@@ -13,11 +13,15 @@ Scripted `SpawnCop` requests that use the police player as their origin are
 redirected to the focused racer before the game calculates the road-valid
 spawn position.
 
-The police player's `IVehicle` is registered once with the focused racer's
-native `IPursuit`. It is removed before the focus changes or police-player mode
-ends. This makes the racer pursuit own the chase/evade/bust timers and count the
-player as an active police participant without duplicating the vehicle in the
-native contingent.
+The police player's `IVehicle` is never inserted into the native police roster:
+that container transfers AI spawn/render ownership and makes a local
+`PlayerCar` disappear. Instead, the manager's new-pursuit branch establishes
+the association through the native IPursuit add slot (`0x78`). Its neighboring
+slot `0x7C` is the removal path and must not be called while registering the
+player. Because `PlayerCar` has no `AICopCar` roster entry, the plugin exposes
+one police participant through `IPursuit::GetCopCount` for this pursuit. The
+player remains locally owned while the pursuit and its lifetime stay under the
+manager's normal task implementation.
 
 The nearest active racer is selected as a stable HUD focus. The focus changes
 only after that racer is busted, destroyed, eliminated, finished, or removed.
@@ -29,6 +33,21 @@ state from that racer's own `IPursuit`. If no racer remains, personal and global
 pursuit targets that point at the police player are cleared.
 This option defaults to `0` because several Rework HUD layouts already render
 the race leaderboard with incompatible row geometry.
+
+With `[SpeedDetection] Enabled = 1`, the police player automatically reports
+an AI racer that stays inside the configured view cone and exceeds
+`SpeedLimitKph`. The police player's vehicle exposes a native-compatible
+`IPursuitAI` interface, and the plugin writes that same player vehicle to the
+stock `AICopManager` pursuit-request field. The game's normal manager then
+reads the player's pursuit target and creates or joins the pursuit on its own
+task tick. The native task association and the pursuit's public cop-count
+contract make the player a participating unit without exposing it to the
+manager's global AI roster.
+Existing pursuits are never recreated, and
+when several racers are speeding the nearest detected racer is requested
+first. `RangeMeters`, `FieldOfViewDegrees`, `ConfirmationMs`, and
+`RequestCooldownMs` tune detection without changing native pursuit ownership.
+Racers within 20 metres are detected regardless of view direction.
 
 `DebugTargetOverlay = 1` displays only a short stock screen message in the
 form `TARGET N: CAR`; it never writes into the leaderboard. Whenever the focus
@@ -98,3 +117,17 @@ cmake --build build
 
 Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
 `SCRIPTS` directory.
+
+## Source layout
+
+- `src/nfs` is the supported-executable SDK: addresses, recovered layouts,
+  vehicle accessors, `AIPursuit`, and target operations.
+- `src/core` contains configuration, logging, memory validation, calling
+  conventions, and guarded code-patch helpers.
+- `src/pursuit`, `src/audio`, `src/features`, and `src/hooks` contain the
+  police-player ABI adapter and feature-specific types or logic.
+- `src/plugin.cpp` is the gameplay coordinator; `src/dllmain.cpp` contains
+  only the Windows DLL entrypoint.
+
+Build with `CPA_BUILD_LOAD_TEST=ON` to also produce the DLL loading smoke test
+and the pure configuration/siren-math regression test.
