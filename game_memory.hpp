@@ -23,6 +23,7 @@ inline constexpr std::uintptr_t BindCarSfxSiren = 0x004DEE80u;
 inline constexpr std::uintptr_t CreateCarSfxSiren = 0x004F8750u;
 inline constexpr std::uintptr_t InitializeCarSfxContainer = 0x004F4AC0u;
 inline constexpr std::uintptr_t AssignDefaultCarSfxMixers = 0x004D9010u;
+inline constexpr std::uintptr_t SetSoundControlFlag = 0x004B9080u;
 inline constexpr std::uintptr_t EnableTrackBarriers = 0x005E3020u;
 inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
 }  // namespace function

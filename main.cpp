@@ -23,6 +23,9 @@ constexpr std::uint8_t kExpectedInitializeCarSfxPrologue[] = {
 constexpr std::uint8_t kExpectedBuildAudioSnapshotCall[] = {
     0xE8, 0xCC, 0x87, 0x23, 0x00
 };
+constexpr std::uint8_t kExpectedSetSoundControlFlagPrologue[] = {
+    0xA0, 0xBC, 0xE5, 0x8E, 0x00
+};
 
 #if defined(__GNUC__)
 #define CPA_CDECL __attribute__((cdecl))
@@ -60,6 +63,7 @@ using CreateCarSfxSirenFn = void*(CPA_CDECL*)(int);
 using InitializeCarSfxContainerFn =
     void(CPA_THISCALL*)(void*, std::uint32_t);
 using AssignDefaultCarSfxMixersFn = void(CPA_THISCALL*)(void*);
+using SetSoundControlFlagFn = void(CPA_CDECL*)(int, int, int);
 using BarrierFn = void(CPA_THISCALL*)(void*);
 
 SetCopGoalFn g_originalSetCopGoal = nullptr;
@@ -67,8 +71,10 @@ HudTickFn g_originalHudTick = nullptr;
 BuildVehicleAudioSnapshotFn g_originalBuildVehicleAudioSnapshot = nullptr;
 CarSfxBindFn g_originalCarSfxSirenBind = nullptr;
 InitializeCarSfxContainerFn g_originalInitializeCarSfxContainer = nullptr;
+SetSoundControlFlagFn g_originalSetSoundControlFlag = nullptr;
 void* g_trampoline = nullptr;
 void* g_carSfxContainerTrampoline = nullptr;
+void* g_setSoundControlFlagTrampoline = nullptr;
 std::uintptr_t g_imageBase = 0;
 bool g_enabled = true;
 bool g_requirePursuitRaces = true;
@@ -96,6 +102,7 @@ bool g_playerSirenMixerMuted = true;
 bool g_carSfxBindHookInstalled = false;
 bool g_carSfxContainerHookInstalled = false;
 bool g_finalAudioSnapshotHookInstalled = false;
+bool g_soundControlFlagHookInstalled = false;
 volatile LONG g_carSfxSirenBindCount = 0;
 volatile LONG g_carSfxContainerRecordIndex = 0;
 void* g_recentCarSfxContainers[256]{};
@@ -820,10 +827,7 @@ bool IsGameAudioPaused() {
     return (*managerSlot)->Paused();
 }
 
-void UpdatePlayerSirenMixer() {
-    const bool shouldMute =
-        IsGameAudioPaused() ||
-        !PolicePlayerMode(nullptr, nullptr);
+void SetPlayerSirenMixerMuted(bool shouldMute) {
     if (shouldMute == g_playerSirenMixerMuted) return;
 
     if (shouldMute) {
@@ -848,6 +852,34 @@ void UpdatePlayerSirenMixer() {
     const auto updateSound =
         VirtualFunction<UpdateSoundFn>(siren, 10);
     if (updateSound) updateSound(siren);
+}
+
+void UpdatePlayerSirenMixer() {
+    SetPlayerSirenMixerMuted(
+        IsGameAudioPaused() ||
+        !PolicePlayerMode(nullptr, nullptr));
+}
+
+void CPA_CDECL HookSetSoundControlFlag(
+    int enabled, int flagIndex, int source) {
+    constexpr int kPauseMenuFlagIndex = 1;
+    const bool pauseTransition =
+        flagIndex == kPauseMenuFlagIndex;
+
+    // HUD updates stop before the pause menu becomes active. Mute the
+    // existing voice first so the gain reaches the audio backend while the
+    // normal CARSFX update path is still running.
+    if (pauseTransition && enabled != 0) {
+        SetPlayerSirenMixerMuted(true);
+    }
+
+    g_originalSetSoundControlFlag(enabled, flagIndex, source);
+
+    // Restore only after the game has cleared its native pause state. The
+    // regular detector remains authoritative if the clear was rejected.
+    if (pauseTransition && enabled == 0) {
+        UpdatePlayerSirenMixer();
+    }
 }
 
 void UpdatePoliceSirenBackingState() {
@@ -1231,6 +1263,69 @@ bool InstallFinalAudioSnapshotHook() {
     return true;
 }
 
+bool InstallSoundControlFlagHook() {
+    if (g_soundControlFlagHookInstalled) return true;
+    if (!g_policeSirenEnabled) return true;
+
+    auto* target = reinterpret_cast<std::uint8_t*>(
+        Rebase(game::address::function::SetSoundControlFlag));
+    if (!IsReadable(
+            target,
+            sizeof(kExpectedSetSoundControlFlagPrologue)) ||
+        std::memcmp(
+            target, kExpectedSetSoundControlFlagPrologue,
+            sizeof(kExpectedSetSoundControlFlagPrologue)) != 0) {
+        DebugWrite(
+            "unsupported speed.exe: sound-control flag signature mismatch; "
+            "pause-transition siren hook disabled");
+        return false;
+    }
+
+    constexpr std::size_t stolenSize =
+        sizeof(kExpectedSetSoundControlFlagPrologue);
+    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
+        nullptr, stolenSize + 5, MEM_COMMIT | MEM_RESERVE,
+        PAGE_EXECUTE_READWRITE));
+    if (!trampoline) return false;
+    std::memcpy(trampoline, target, stolenSize);
+    trampoline[stolenSize] = 0xE9;
+    const std::int32_t jumpBack = static_cast<std::int32_t>(
+        reinterpret_cast<std::intptr_t>(target + stolenSize) -
+        reinterpret_cast<std::intptr_t>(
+            trampoline + stolenSize + 5));
+    std::memcpy(
+        trampoline + stolenSize + 1, &jumpBack,
+        sizeof(jumpBack));
+    g_setSoundControlFlagTrampoline = trampoline;
+    g_originalSetSoundControlFlag =
+        reinterpret_cast<SetSoundControlFlagFn>(trampoline);
+
+    DWORD oldProtect = 0;
+    if (!VirtualProtect(
+            target, stolenSize, PAGE_EXECUTE_READWRITE,
+            &oldProtect)) {
+        g_originalSetSoundControlFlag = nullptr;
+        g_setSoundControlFlagTrampoline = nullptr;
+        VirtualFree(trampoline, 0, MEM_RELEASE);
+        return false;
+    }
+    target[0] = 0xE9;
+    const std::int32_t jumpToHook = static_cast<std::int32_t>(
+        reinterpret_cast<std::intptr_t>(
+            &HookSetSoundControlFlag) -
+        reinterpret_cast<std::intptr_t>(target + 5));
+    std::memcpy(
+        target + 1, &jumpToHook, sizeof(jumpToHook));
+    DWORD ignored = 0;
+    VirtualProtect(target, stolenSize, oldProtect, &ignored);
+    FlushInstructionCache(
+        GetCurrentProcess(), target, stolenSize);
+
+    g_soundControlFlagHookInstalled = true;
+    DebugWrite("sound-control pause transition hook installed");
+    return true;
+}
+
 bool InstallCarSfxSirenBindHook() {
     if (g_carSfxBindHookInstalled) return true;
     if (!g_policeSirenEnabled) return true;
@@ -1442,6 +1537,7 @@ DWORD WINAPI InitializePlugin(void*) {
     InstallCarSfxContainerRecorderHook();
     if (!InstallHudTickHook()) return 0;
     InstallFinalAudioSnapshotHook();
+    InstallSoundControlFlagHook();
     // The HUD vtable signature above identifies the supported executable.
     // Other ASI mods may already detour the barrier functions, so requiring
     // their original first bytes would incorrectly disable interoperability.
