@@ -97,6 +97,7 @@ bool g_playerAudioStateDumped = false;
 bool g_copAudioStateDumped = false;
 bool g_sirenControllerStateDumped = false;
 bool g_nativeSirenMaskLogged = false;
+bool g_nativeSirenBindLogged = false;
 bool g_carSfxBindHookInstalled = false;
 bool g_carSfxCreateHookInstalled = false;
 bool g_carSfxContainerHookInstalled = false;
@@ -922,11 +923,24 @@ void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
     // for owner type 0 (the player).  The CARSFX manager uses this link to
     // activate and spatialize the controller, so a police player can have a
     // valid siren mode while the siren object remains silent.
-    if (container->OwnerType() != 0) return;
+    auto* context = container->Context();
+    auto* audioState = container->State();
+    const bool isPlayerSiren =
+        (IsReadable(context, 0x10u) && context->OwnerType() == 0) ||
+        (IsReadable(
+             audioState,
+             game::VehicleAudioState::MinimumReadableSize) &&
+         audioState->Type() == 0);
+    if (!isPlayerSiren) return;
     g_lastPlayerSirenController = siren;
     g_lastPlayerSirenOwner = container;
     if (!g_enabled || !g_policeSirenEnabled) return;
     siren->ActiveOwner() = container;
+    if (!g_nativeSirenBindLogged) {
+        DebugWrite(
+            "native player CARSFX_Siren bound before mixer initialization");
+        g_nativeSirenBindLogged = true;
+    }
 }
 
 void ClearLegacyPersonalTarget(void* copGoalThis) {
@@ -1321,9 +1335,12 @@ DWORD WINAPI InitializePlugin(void*) {
     }
     // CARSFX controllers can be constructed during the initial world load,
     // before the delayed gameplay hooks are safe to install.
+    // The mask hook can be reached by the audio thread immediately. Install
+    // the binder first so a newly requested player siren can never reach the
+    // mixer initializer with its required active-owner link still null.
+    InstallCarSfxSirenBindHook();
     InstallCarSfxComponentFactoryHook();
     InstallCarSfxContainerMaskHook();
-    InstallCarSfxSirenBindHook();
     Sleep(2000);
     // Wine can establish the process working directory shortly after ASI
     // loading. Reload here so relative INI/log paths use the final game CWD.
@@ -1333,9 +1350,9 @@ DWORD WINAPI InitializePlugin(void*) {
         DebugWrite("disabled in CopPlayerAlly.ini");
         return 0;
     }
+    InstallCarSfxSirenBindHook();
     InstallCarSfxComponentFactoryHook();
     InstallCarSfxContainerMaskHook();
-    InstallCarSfxSirenBindHook();
     if (!InstallHudTickHook()) return 0;
     InstallFinalAudioSnapshotHook();
     // The HUD vtable signature above identifies the supported executable.
