@@ -799,9 +799,10 @@ bool EnsurePlayerSiren(
 }
 
 bool IsGameAudioPaused() {
-    const auto* pauseState = reinterpret_cast<const int*>(
-        Rebase(game::address::global::SoundPauseState));
-    if (IsReadable(pauseState) && *pauseState == 0) {
+    auto* owner = g_lastPlayerSirenOwner;
+    if (IsReadable(
+            owner, game::CarSfxContainer::MinimumReadableSize) &&
+        owner->AudioFrameSeconds() <= 0.0f) {
         return true;
     }
 

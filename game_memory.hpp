@@ -38,7 +38,6 @@ inline constexpr std::uintptr_t ActiveVehicleAudioComponents = 0x00913E74u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
     0x00913E7Cu;
 inline constexpr std::uintptr_t AudioManager = 0x00911FA8u;
-inline constexpr std::uintptr_t SoundPauseState = 0x009203B0u;
 }  // namespace global
 
 namespace vtable {
