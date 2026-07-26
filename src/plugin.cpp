@@ -17,6 +17,7 @@
 #include "nfs/game_memory.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/vehicle.hpp"
+#include "pursuit/police_player_session.hpp"
 #include "pursuit/player_pursuit_ai.hpp"
 #include "pursuit/pursuit_target.hpp"
 #include "plugin.hpp"
@@ -40,11 +41,13 @@ constexpr float kPi = 3.14159265358979323846f;
 constexpr int kMaxRaceEntries = 16;
 constexpr int kMaxActiveVehicleComponents = 128;
 constexpr DWORD kTargetMessageRefreshMs = 250;
+constexpr DWORD kPursuitPromptRefreshMs = 400;
 constexpr DWORD kDebugTargetRefreshMs = 2000;
 constexpr DWORD kPursuitTelemetryRefreshMs = 2000;
 constexpr int kMaximumCopManagerRosterEntries = 128;
 
 using cpa::PlayerPursuitAiAdapter;
+using cpa::PolicePlayerPursuitSession;
 using PursuitTargetContext = cpa::PursuitTarget;
 using cpa::Vector3;
 using cpa::nfs::AiPersonalTarget;
@@ -59,7 +62,9 @@ using cpa::nfs::PursuitMeterCanShowBusted;
 using cpa::nfs::PursuitPerpInSight;
 using cpa::nfs::PursuitTarget;
 using cpa::nfs::PursuitTimeUntilBusted;
+using cpa::nfs::RemovePursuitVehicle;
 using cpa::nfs::TargetSimable;
+using cpa::nfs::TargetActive;
 using cpa::nfs::VehicleAbsoluteSpeed;
 using cpa::nfs::VehicleActive;
 using cpa::nfs::VehicleAI;
@@ -83,11 +88,6 @@ InitializeCarSfxContainerFn g_originalInitializeCarSfxContainer = nullptr;
 SetSoundControlFlagFn g_originalSetSoundControlFlag = nullptr;
 ScriptSpawnCopFn g_originalScriptSpawnCop = nullptr;
 CopManagerUpdateFn g_originalCopManagerUpdate = nullptr;
-PursuitShouldTerminateFn g_originalPursuitShouldTerminate = nullptr;
-using PursuitCopCountFn = int(CPA_THISCALL*)(void*);
-PursuitCopCountFn g_originalPursuitCopCount = nullptr;
-using PursuitCanShowBustedFn = bool(CPA_THISCALL*)(void*);
-PursuitCanShowBustedFn g_originalPursuitCanShowBusted = nullptr;
 void* g_trampoline = nullptr;
 void* g_carSfxContainerTrampoline = nullptr;
 void* g_setSoundControlFlagTrampoline = nullptr;
@@ -103,7 +103,7 @@ bool g_ignoreTrackBarriers = true;
 bool g_policeSirenEnabled = true;
 bool g_showTargetInfo = false;
 bool g_debugTargetOverlay = true;
-bool g_autoStartSpeedingPursuit = true;
+bool g_speedDetectionEnabled = true;
 bool g_barrierFunctionsSupported = false;
 bool g_barriersSuppressed = false;
 bool g_abilityPatchesInstalled = false;
@@ -131,12 +131,6 @@ bool g_minimapHookInstalled = false;
 bool g_minimapPoliceClassificationEnabled = false;
 bool g_copManagerUpdateHookInstalled = false;
 bool g_copManagerCreateTaskHookInstalled = false;
-bool g_pursuitLifetimeHookInstalled = false;
-bool g_pursuitCopCountHookInstalled = false;
-bool g_pursuitBustedIsolationHookInstalled = false;
-bool g_playerRequestWasConsumed = false;
-bool g_playerPursuitInitializationPending = false;
-void* g_lastPlayerPursuitLifetimeGuard = nullptr;
 bool g_playerPursuitAiExposedLogged = false;
 bool g_playerPursuitSightSynchronizedLogged = false;
 volatile LONG g_carSfxSirenBindCount = 0;
@@ -160,6 +154,9 @@ DWORD g_detectionConfirmationMs = kDefaultDetectionConfirmationMs;
 DWORD g_pursuitRequestCooldownMs = kDefaultPursuitRequestCooldownMs;
 void* g_speedingCandidate = nullptr;
 DWORD g_speedingCandidateSince = 0;
+void* g_acceptedSpeedingOffender = nullptr;
+bool g_enterWasDown = false;
+DWORD g_nextPursuitPromptAt = 0;
 DWORD g_nextPursuitRequestAt = 0;
 int g_sirenOnState = kDefaultSirenOn;
 int g_liveSirenState = 0;
@@ -173,9 +170,12 @@ void* g_playerPursuitTarget = nullptr;
 void* volatile g_pendingPursuitPlayerVehicle = nullptr;
 void* g_playerPursuitRequestInFlightVehicle = nullptr;
 PlayerPursuitAiAdapter g_playerPursuitAi{&DebugWrite};
+PolicePlayerPursuitSession g_policePursuitSession{};
 void* g_playerRegisteredPursuit = nullptr;
 void* g_registeredPlayerVehicle = nullptr;
 void* g_lastRegisteredPursuitTask = nullptr;
+void* g_registeredPlayerPoliceSimable = nullptr;
+void* g_registeredPlayerPoliceVehicle = nullptr;
 PursuitTargetContext g_pursuitTargets[kMaxRaceEntries]{};
 int g_pursuitTargetCount = 0;
 DWORD g_nextTargetMessageAt = 0;
@@ -200,6 +200,19 @@ bool ReadCopManagerPoliceRoster(
     void* manager, void*** data, int* capacity, int* count);
 bool IsVehicleInCopManagerPoliceRoster(
     void* manager, void* vehicle, int* rosterCount = nullptr);
+game::ActiveVehicleAudioComponent** ActiveVehicleComponents(
+    int* count);
+bool IsPoliceVehicle(void* vehicle, void* ai);
+void AssignCopGoal(
+    void* ai, PursuitTargetContext* target);
+bool EnsurePlayerPoliceRegistration(
+    void* playerVehicle, void* playerSimable);
+void ReleasePlayerPoliceRegistration();
+void SynchronizePolicePlayerPursuit(
+    void* playerVehicle, DWORD now);
+void Acquire(void* target, void* simable);
+void Clear(void* target);
+bool IsGameAudioPaused();
 
 std::uintptr_t Rebase(std::uintptr_t preferredAddress) {
     return cpa::Rebase(preferredAddress);
@@ -416,68 +429,41 @@ void LogPlayerPursuitTelemetry(DWORD now) {
 
 void DetachPlayerFromPursuit() {
     void* pursuit = g_playerRegisteredPursuit;
+    void* playerVehicle =
+        IsReadable(g_registeredPlayerVehicle)
+            ? g_registeredPlayerVehicle
+            : g_registeredPlayerPoliceVehicle;
+    void* playerAi =
+        IsReadable(playerVehicle)
+            ? VehicleAI(playerVehicle)
+            : nullptr;
+    if (IsSupportedPursuit(pursuit) &&
+        IsReadable(playerVehicle)) {
+        RemovePursuitVehicle(
+            pursuit, playerVehicle);
+    }
+    if (IsReadable(
+            playerAi,
+            game::layout::VehicleAiPursuit +
+                sizeof(void*)) &&
+        game::Field<void*>(
+            playerAi,
+            game::layout::VehicleAiPursuit) == pursuit) {
+        game::Field<void*>(
+            playerAi,
+            game::layout::VehicleAiPursuit) = nullptr;
+    }
+    if (g_playerPursuitTarget) {
+        Clear(g_playerPursuitTarget);
+    }
     g_playerRegisteredPursuit = nullptr;
     g_registeredPlayerVehicle = nullptr;
+    g_policePursuitSession.Reset();
+    g_playerPursuitAi.EndPursuit();
     g_playerPursuitSightSynchronizedLogged = false;
     if (pursuit) {
         DebugWrite("police player detached from AI racer pursuit");
     }
-}
-
-void AttachPlayerToFocusedPursuit(void* playerVehicle) {
-    auto* target = FindPursuitTarget(g_focusRacer);
-    void* pursuit = target ? target->pursuit : nullptr;
-    if (!pursuit &&
-        IsSupportedPursuit(g_playerRegisteredPursuit) &&
-        playerVehicle == g_registeredPlayerVehicle &&
-        TargetSimable(
-            PursuitTarget(g_playerRegisteredPursuit)) ==
-                g_focusRacer) {
-        // In FREEROAM the racer's reverse pursuit link can disappear for a
-        // maintenance frame while AICopManager still owns the same pursuit.
-        // Preserve the authoritative registered association instead of
-        // detaching the player and immediately creating a duplicate request.
-        return;
-    }
-    if (pursuit == g_playerRegisteredPursuit &&
-        playerVehicle == g_registeredPlayerVehicle) {
-        void* nativeTarget = PursuitTarget(pursuit);
-        if (nativeTarget &&
-            g_playerPursuitAi.pursuitTarget != nativeTarget) {
-            g_playerPursuitAi.pursuitTarget = nativeTarget;
-            g_playerPursuitAi.targetSimable =
-                TargetSimable(nativeTarget);
-        }
-        return;
-    }
-    DetachPlayerFromPursuit();
-    if (!IsSupportedPursuit(pursuit) ||
-        !IsReadable(playerVehicle)) {
-        return;
-    }
-
-    // The IVehicle collection at IPursuit+0x8C contains pursued vehicles,
-    // not police participants. PlayerCar must never be inserted there.
-    g_playerRequestWasConsumed = false;
-    g_playerRegisteredPursuit = pursuit;
-    g_registeredPlayerVehicle = playerVehicle;
-    g_playerPursuitAi.StartPursuit(PursuitTarget(pursuit));
-    char line[192]{};
-    const int pursuitVehicleCount = IsReadable(
-            pursuit,
-            game::layout::PursuitVehicleCount + sizeof(int))
-        ? game::Field<int>(
-              pursuit,
-              game::layout::PursuitVehicleCount)
-        : -1;
-    wsprintfA(
-        line,
-        "police player attached to focused AI racer pursuit: "
-        "vehicle=%p pursuit=%p target=%p pursuedVehicles=%ld",
-        playerVehicle, pursuit,
-        TargetSimable(PursuitTarget(pursuit)),
-        pursuitVehicleCount);
-    DebugWrite(line);
 }
 
 void Acquire(void* target, void* simable) {
@@ -727,60 +713,388 @@ bool IsVehicleInCopManagerPoliceRoster(
     return false;
 }
 
-bool EnsurePlayerPursuitTarget(
-    void* playerSimable, void* offenderSimable) {
-    if (!IsReadable(playerSimable) || !IsReadable(offenderSimable)) {
+bool BindPlayerVehicleAiToPursuit(
+    void* playerVehicle, void* pursuit) {
+    void* playerAi = VehicleAI(playerVehicle);
+    if (!IsReadable(
+            playerAi,
+            game::layout::VehicleAiPursuit +
+                sizeof(void*))) {
         return false;
     }
-    if (!g_playerPursuitTarget) {
-        void* storage = VirtualAlloc(
-            nullptr, 0x40u, MEM_COMMIT | MEM_RESERVE,
-            PAGE_READWRITE);
-        if (!storage) return false;
-        const auto constructTarget =
-            reinterpret_cast<ConstructAiTargetFn>(
-                Rebase(
-                    game::address::function::
-                        ConstructAiTarget));
-        g_playerPursuitTarget =
-            constructTarget(storage, playerSimable);
-        if (!g_playerPursuitTarget) {
-            VirtualFree(storage, 0, MEM_RELEASE);
-            return false;
-        }
-    }
-    Acquire(g_playerPursuitTarget, offenderSimable);
-    g_playerPursuitAi.pursuitTarget = g_playerPursuitTarget;
-    g_playerPursuitAi.targetSimable = offenderSimable;
-    g_playerPursuitAi.targetVehicle = FindIVehicle(offenderSimable);
-    g_playerPursuitAi.targetSeenAt = GetTickCount();
-    g_playerPursuitAi.requestReturnedLogged = false;
-    return TargetSimable(g_playerPursuitTarget) == offenderSimable;
+
+    // AICopCar::IPursuitAI::StartPursuit normally writes the owning
+    // AIVehicle::mPursuit field because both interfaces live in one object.
+    // PlayerCar uses a sidecar IPursuitAI, so perform that one missing owner
+    // write explicitly. This makes IVehicleAI::GetPursuit, LocalPlayer, HUD
+    // and the presentation systems observe the same native AIPursuit.
+    game::Field<void*>(
+        playerAi,
+        game::layout::VehicleAiPursuit) = pursuit;
+    return VehiclePursuit(playerAi) == pursuit;
 }
 
-bool QueueNativePursuitRequest(
-    void* playerVehicle, void* playerSimable,
-    void* offenderSimable) {
+bool EnsurePlayerPoliceRegistration(
+    void* playerVehicle, void* playerSimable) {
     void* manager = CopManager();
     if (!manager || !IsReadable(playerVehicle) ||
-        !EnsurePlayerPursuitTarget(
-            playerSimable, offenderSimable)) {
+        !IsReadable(playerSimable)) {
         return false;
     }
-    // Maintenance performed by the manager's public task wrapper can replace
-    // this field between HUD tick and pursuit processing. Publish the request
-    // from HookCopManagerUpdate at the last safe point instead.
+    if (g_registeredPlayerPoliceSimable &&
+        (g_registeredPlayerPoliceSimable != playerSimable ||
+         g_registeredPlayerPoliceVehicle != playerVehicle)) {
+        ReleasePlayerPoliceRegistration();
+    }
+    if (IsVehicleInCopManagerPoliceRoster(
+            manager, playerVehicle)) {
+        g_registeredPlayerPoliceSimable = playerSimable;
+        g_registeredPlayerPoliceVehicle = playerVehicle;
+        return true;
+    }
+
+    using AttachFn = void(CPA_THISCALL*)(void*, void*);
+    const auto attach = reinterpret_cast<AttachFn>(
+        Rebase(game::address::function::CopManagerOnAttached));
+    auto* attachable = static_cast<std::uint8_t*>(manager) +
+        game::layout::CopManagerAttachable;
+    if (!IsReadable(
+            reinterpret_cast<void*>(attach),
+            1) ||
+        !IsReadable(attachable)) {
+        return false;
+    }
+    attach(attachable, playerSimable);
+    if (!IsVehicleInCopManagerPoliceRoster(
+            manager, playerVehicle)) {
+        DebugWrite(
+            "AICopManager rejected PlayerCar police registration");
+        return false;
+    }
+
+    g_registeredPlayerPoliceSimable = playerSimable;
+    g_registeredPlayerPoliceVehicle = playerVehicle;
+    DebugWrite(
+        "PlayerCar registered in native AICopManager police roster");
+    return true;
+}
+
+void ReleasePlayerPoliceRegistration() {
+    // A COP* PlayerCar can be replaced without leaving police-player mode
+    // (restart, car switch, world reload). Remove the old car from its native
+    // pursuit before detaching its manager/speech registration.
+    if (g_playerRegisteredPursuit ||
+        g_registeredPlayerVehicle) {
+        DetachPlayerFromPursuit();
+    }
+    void* manager = CopManager();
+    void* playerSimable =
+        g_registeredPlayerPoliceSimable;
+    void* playerVehicle =
+        g_registeredPlayerPoliceVehicle;
+    if (manager && IsReadable(playerSimable) &&
+        IsVehicleInCopManagerPoliceRoster(
+            manager, playerVehicle)) {
+        using DetachFn =
+            void(CPA_THISCALL*)(void*, void*);
+        const auto detach = reinterpret_cast<DetachFn>(
+            Rebase(
+                game::address::function::
+                    CopManagerOnDetached));
+        auto* attachable =
+            static_cast<std::uint8_t*>(manager) +
+            game::layout::CopManagerAttachable;
+        if (IsReadable(
+                reinterpret_cast<void*>(detach), 1) &&
+            IsReadable(attachable)) {
+            detach(attachable, playerSimable);
+        }
+    }
+    g_registeredPlayerPoliceSimable = nullptr;
+    g_registeredPlayerPoliceVehicle = nullptr;
+    g_playerRegisteredPursuit = nullptr;
+    g_registeredPlayerVehicle = nullptr;
+    g_policePursuitSession.Reset();
+}
+
+void SynchronizePolicePlayerPursuit(
+    void* playerVehicle, DWORD now) {
+    void* playerAi = VehicleAI(playerVehicle);
+    void* nativePursuit =
+        IsReadable(playerAi)
+            ? VehiclePursuit(playerAi)
+            : nullptr;
+
+    // Joining an existing racer pursuit does not pass through the
+    // new-task callsite. Resolve it from the selected offender after the
+    // manager's stock update and publish it through PlayerCar's AIVehicle.
+    if (!IsSupportedPursuit(nativePursuit) &&
+        g_policePursuitSession.IsJoining()) {
+        void* targetVehicle = FindIVehicle(
+            g_policePursuitSession.candidateTarget);
+        void* targetAi =
+            IsReadable(targetVehicle)
+                ? VehicleAI(targetVehicle)
+                : nullptr;
+        void* targetPursuit =
+            IsReadable(targetAi)
+                ? VehiclePursuit(targetAi)
+                : nullptr;
+        if (g_playerPursuitAi.inPursuit &&
+            IsSupportedPursuit(targetPursuit) &&
+            TargetSimable(PursuitTarget(targetPursuit)) ==
+                g_policePursuitSession.candidateTarget &&
+            BindPlayerVehicleAiToPursuit(
+                playerVehicle, targetPursuit)) {
+            nativePursuit = targetPursuit;
+            DebugWrite(
+                "PlayerCar linked to existing native racer pursuit");
+        }
+    }
+
+    if (!IsSupportedPursuit(nativePursuit)) {
+        if (IsReadable(
+                playerAi,
+                game::layout::VehicleAiPursuit +
+                    sizeof(void*))) {
+            game::Field<void*>(
+                playerAi,
+                game::layout::VehicleAiPursuit) = nullptr;
+        }
+        if (g_policePursuitSession.IsActive()) {
+            g_policePursuitSession.Finish();
+            g_playerPursuitAi.EndPursuit();
+            if (g_playerPursuitTarget) {
+                Clear(g_playerPursuitTarget);
+            }
+            DebugWrite(
+                "native police-player pursuit ended");
+        } else if (
+            g_policePursuitSession.IsJoining() &&
+            static_cast<DWORD>(
+                now -
+                g_policePursuitSession.joinStartedAt) >
+                4000u) {
+            g_policePursuitSession.Finish();
+            g_playerPursuitAi.StartPatrol();
+            if (g_playerPursuitTarget) {
+                Clear(g_playerPursuitTarget);
+            }
+            DebugWrite(
+                "native police-player pursuit join timed out");
+        }
+        g_playerRegisteredPursuit = nullptr;
+        g_registeredPlayerVehicle = nullptr;
+        return;
+    }
+
+    if (!g_playerPursuitAi.inPursuit) {
+        // A pointer copied from the offender is not proof of participation.
+        // Only AIPursuit::AddVehicle calling PlayerCar's IPursuitAI
+        // StartPursuit callback makes the player a native police unit.
+        BindPlayerVehicleAiToPursuit(
+            playerVehicle, nullptr);
+        return;
+    }
+
+    void* target =
+        TargetSimable(PursuitTarget(nativePursuit));
+    void* expected =
+        g_policePursuitSession.IsJoining()
+            ? g_policePursuitSession.candidateTarget
+            : g_policePursuitSession.activeTarget;
+    if (!target || (expected && target != expected)) {
+        // Fail closed. A malformed request must never turn PlayerCar into
+        // the offender or leave it attached to another racer's pursuit.
+        RemovePursuitVehicle(nativePursuit, playerVehicle);
+        BindPlayerVehicleAiToPursuit(
+            playerVehicle, nullptr);
+        g_playerPursuitAi.StartPatrol();
+        if (g_playerPursuitTarget) {
+            Clear(g_playerPursuitTarget);
+        }
+        g_playerRegisteredPursuit = nullptr;
+        g_registeredPlayerVehicle = nullptr;
+        g_policePursuitSession.Finish();
+        DebugWrite(
+            "rejected police-player pursuit with mismatched offender");
+        return;
+    }
+
+    const bool firstActivation =
+        !g_policePursuitSession.OwnsPursuit(nativePursuit);
+    if (!g_policePursuitSession.Activate(
+            nativePursuit, target)) {
+        return;
+    }
+    g_playerRegisteredPursuit = nativePursuit;
+    g_registeredPlayerVehicle = playerVehicle;
+    g_focusRacer = target;
+    g_playerPursuitAi.pursuitTarget =
+        PursuitTarget(nativePursuit);
+    g_playerPursuitAi.targetSimable = target;
+    const bool cooldown =
+        IsReadable(
+            nativePursuit,
+            game::layout::PursuitCooldownActive + 1) &&
+        game::Field<std::uint8_t>(
+            nativePursuit,
+            game::layout::PursuitCooldownActive) != 0;
+    g_policePursuitSession.SetCooldown(cooldown);
+    if (firstActivation) {
+        DebugWrite(
+            "PlayerCar joined native AI-racer pursuit as police");
+    }
+}
+
+bool DispatchNativeCopToSpeedingRacer(
+    void* playerVehicle, void* playerSimable,
+    PursuitTargetContext& offender) {
+    if (!EnsurePlayerPoliceRegistration(
+            playerVehicle, playerSimable)) {
+        return false;
+    }
+
+    void* playerAi = VehicleAI(playerVehicle);
+    if (!IsReadable(playerAi)) return false;
+    void* pursuit = VehiclePursuit(playerAi);
+    if (pursuit &&
+        TargetSimable(PursuitTarget(pursuit)) !=
+            offender.simable) {
+        return false;
+    }
+
+    void* manager = CopManager();
+    if (!IsVehicleInCopManagerPoliceRoster(
+            manager, playerVehicle)) {
+        return false;
+    }
+    if (game::Field<std::uint8_t>(
+            manager,
+            game::layout::CopManagerNoNewPursuitsOrCops)) {
+        return false;
+    }
+    auto& nativeRequest = game::Field<void*>(
+        manager,
+        game::layout::CopManagerPursuitRequestVehicle);
+    if (nativeRequest &&
+        nativeRequest != playerVehicle) {
+        // Another native unit owns this one-frame request slot. Keep the
+        // accepted offender queued and try again after the stock manager has
+        // consumed it instead of overwriting another police request.
+        return false;
+    }
+
+    void* nativeTarget = AiPersonalTarget(playerAi);
+    if (!IsReadable(nativeTarget)) {
+        return false;
+    }
+    g_playerPursuitAi.StartPatrol();
+    g_playerPursuitAi.pursuitTarget = nativeTarget;
+    g_playerPursuitAi.targetSimable = offender.simable;
+    g_playerPursuitAi.targetVehicle = offender.vehicle;
+    Acquire(nativeTarget, offender.simable);
+    if (!TargetActive(nativeTarget) ||
+        TargetSimable(nativeTarget) != offender.simable) {
+        return false;
+    }
+
+    // AICopManager's request contract is intentionally two-stage:
+    // IPursuitAI::PursuitRequest returns the active personal target only while
+    // the unit is still idle. SetAICopPursuitGoal cannot be used here because
+    // it sets inPursuit=true before the manager reads the request, causing the
+    // manager to consume the slot without creating AIPursuit. Arm the native
+    // AITarget and let the stock manager call StartPursuit while adding this
+    // roster-owned PlayerCar police unit to the pursuit.
+    g_playerPursuitTarget = nativeTarget;
+    g_policePursuitSession.BeginJoin(
+        playerVehicle, offender.simable,
+        GetTickCount());
     InterlockedExchangePointer(
-        &g_pendingPursuitPlayerVehicle, playerVehicle);
-    g_playerPursuitInitializationPending = true;
+        &g_pendingPursuitPlayerVehicle,
+        playerVehicle);
+    nativeRequest = playerVehicle;
+    char line[192]{};
+    wsprintfA(
+        line,
+        "PlayerCar target armed for native pursuit request: "
+        "vehicle=%p target=%p active=1",
+        playerVehicle, offender.simable);
+    DebugWrite(line);
     return true;
 }
 
 void UpdateSpeedingRacerDetection(
     void* playerVehicle, void* playerSimable, DWORD now) {
-    if (!g_autoStartSpeedingPursuit) {
+    const bool enterDown =
+        (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+    const bool enterPressed =
+        enterDown && !g_enterWasDown;
+    g_enterWasDown = enterDown;
+
+    if (!g_speedDetectionEnabled ||
+        IsGameAudioPaused()) {
         g_speedingCandidate = nullptr;
         g_speedingCandidateSince = 0;
+        g_acceptedSpeedingOffender = nullptr;
+        g_policePursuitSession.SelectCandidate(nullptr);
+        return;
+    }
+
+    void* playerAi = VehicleAI(playerVehicle);
+    void* nativeUnitPursuit =
+        IsReadable(playerAi)
+            ? VehiclePursuit(playerAi)
+            : nullptr;
+    if (nativeUnitPursuit) {
+        g_speedingCandidate = nullptr;
+        g_speedingCandidateSince = 0;
+        g_acceptedSpeedingOffender = nullptr;
+        return;
+    }
+
+    if (g_acceptedSpeedingOffender) {
+        auto* accepted =
+            FindPursuitTarget(g_acceptedSpeedingOffender);
+        if (!accepted ||
+            VehicleAbsoluteSpeed(accepted->vehicle) <
+                g_speedLimitMetersPerSecond) {
+            DebugWrite(
+                "accepted speeding offender is no longer eligible");
+            g_acceptedSpeedingOffender = nullptr;
+        } else if (
+            static_cast<LONG>(
+                g_nextPursuitRequestAt - now) <= 0 &&
+            DispatchNativeCopToSpeedingRacer(
+                playerVehicle, playerSimable, *accepted)) {
+            g_focusRacer = accepted->simable;
+            g_playerPursuitAi.canSeeTarget = true;
+            g_playerPursuitAi.targetSeenAt = now;
+            g_nextPursuitRequestAt =
+                now + g_pursuitRequestCooldownMs;
+            g_acceptedSpeedingOffender = nullptr;
+            g_speedingCandidate = nullptr;
+            g_speedingCandidateSince = 0;
+
+            const int speedKph = static_cast<int>(
+                VehicleAbsoluteSpeed(accepted->vehicle) *
+                    kKilometersPerHourPerMeterPerSecond +
+                0.5f);
+            const int distanceMeters = static_cast<int>(
+                std::sqrt(
+                    accepted->distanceToPlayerSquared) +
+                0.5f);
+            char line[224]{};
+            wsprintfA(
+                line,
+                "ENTER accepted; native police pursuit dispatched: "
+                "target=%p race=%ld speed=%ld km/h distance=%ld m "
+                "unit=%p",
+                accepted->simable, accepted->raceIndex + 1,
+                speedKph, distanceMeters,
+                playerVehicle);
+            DebugWrite(line);
+        }
         return;
     }
 
@@ -788,13 +1102,14 @@ void UpdateSpeedingRacerDetection(
     float bestDistanceSquared = 3.402823466e+38F;
     for (int i = 0; i < g_pursuitTargetCount; ++i) {
         auto& target = g_pursuitTargets[i];
-        // A racer already owned by a native pursuit needs no new request.
+        // The player may join an already active native pursuit. Only reject
+        // the exact target already owned by this PlayerCar session.
         const bool alreadyRegisteredTarget =
             IsSupportedPursuit(g_playerRegisteredPursuit) &&
             TargetSimable(
                 PursuitTarget(g_playerRegisteredPursuit)) ==
                     target.simable;
-        if (target.pursuit || alreadyRegisteredTarget ||
+        if (alreadyRegisteredTarget ||
             VehicleAbsoluteSpeed(target.vehicle) <
                 g_speedLimitMetersPerSecond ||
             !IsRacerDetected(playerVehicle, target)) {
@@ -809,44 +1124,30 @@ void UpdateSpeedingRacerDetection(
     if (!best) {
         g_speedingCandidate = nullptr;
         g_speedingCandidateSince = 0;
+        g_policePursuitSession.SelectCandidate(nullptr);
         return;
     }
     if (g_speedingCandidate != best->simable) {
         g_speedingCandidate = best->simable;
         g_speedingCandidateSince = now;
+        g_policePursuitSession.SelectCandidate(best->simable);
         return;
     }
     if (static_cast<DWORD>(now - g_speedingCandidateSince) <
-            g_detectionConfirmationMs ||
-        static_cast<LONG>(g_nextPursuitRequestAt - now) > 0) {
-        return;
-    }
-    if (!QueueNativePursuitRequest(
-            playerVehicle, playerSimable,
-            best->simable)) {
+        g_detectionConfirmationMs) {
         return;
     }
 
+    // Keep the action target stable while the prompt is visible. This also
+    // makes multiple racers deterministic: ENTER always selects the nearest
+    // confirmed violation currently in the player's field of view.
     g_focusRacer = best->simable;
-    g_playerPursuitAi.canSeeTarget = true;
-    g_nextPursuitRequestAt = now + g_pursuitRequestCooldownMs;
-    g_speedingCandidate = nullptr;
-    g_speedingCandidateSince = 0;
-
-    const int speedKph = static_cast<int>(
-        VehicleAbsoluteSpeed(best->vehicle) *
-            kKilometersPerHourPerMeterPerSecond +
-        0.5f);
-    const int distanceMeters = static_cast<int>(
-        std::sqrt(bestDistanceSquared) + 0.5f);
-    char line[224]{};
-    wsprintfA(
-        line,
-        "speeding racer detected by police player; native pursuit requested: "
-        "target=%p race=%d speed=%d km/h distance=%d m",
-        best->simable, best->raceIndex + 1, speedKph,
-        distanceMeters);
-    DebugWrite(line);
+    if (enterPressed &&
+        static_cast<LONG>(
+            g_nextPursuitRequestAt - now) <= 0) {
+        g_acceptedSpeedingOffender = best->simable;
+        DebugWrite("ENTER pressed for speeding offender");
+    }
 }
 
 PursuitTargetContext* FindPursuitTarget(void* simable) {
@@ -1040,6 +1341,7 @@ bool IsPoliceVehicle(void* vehicle, void* ai) {
         (IsPoliceAi(ai) || ContainsCop(VehicleName(vehicle)));
 }
 
+
 PursuitTargetContext* SelectBalancedTarget(void* copVehicle) {
     const Vector3* copPosition = VehiclePosition(copVehicle);
     PursuitTargetContext* best = nullptr;
@@ -1066,7 +1368,7 @@ void AssignCopGoal(void* ai, PursuitTargetContext* target) {
     if (!ai || !target || !g_originalSetCopGoal) return;
     ++target->assignedCops;
     auto* goal = static_cast<std::uint8_t*>(ai) +
-        game::layout::CopGoalVehicleDelta;
+        game::layout::AiCopPursuitInterfaceDelta;
     g_originalSetCopGoal(goal, nullptr, target->simable);
 }
 
@@ -1368,16 +1670,17 @@ void UpdateController() {
         if (g_wasPoliceMode) {
             SetPolicePlayerMinimapClassification(false);
             DetachPlayerFromPursuit();
+            ReleasePlayerPoliceRegistration();
             RestoreTrackBarriers();
             g_focusRacer = nullptr;
             g_speedingCandidate = nullptr;
             g_speedingCandidateSince = 0;
+            g_acceptedSpeedingOffender = nullptr;
+            g_enterWasDown = false;
+            g_nextPursuitPromptAt = 0;
             g_nextPursuitRequestAt = 0;
             InterlockedExchangePointer(
                 &g_pendingPursuitPlayerVehicle, nullptr);
-            g_playerRequestWasConsumed = false;
-            g_playerPursuitInitializationPending = false;
-            g_lastPlayerPursuitLifetimeGuard = nullptr;
             g_playerPursuitAi.StartPatrol();
             if (g_playerPursuitTarget) {
                 Clear(g_playerPursuitTarget);
@@ -1414,19 +1717,16 @@ void UpdateController() {
         g_lastDebugTarget = nullptr;
         g_speedingCandidate = nullptr;
         g_speedingCandidateSince = 0;
+        g_acceptedSpeedingOffender = nullptr;
+        g_enterWasDown = false;
+        g_nextPursuitPromptAt = 0;
         g_nextPursuitRequestAt = 0;
         InterlockedExchangePointer(
             &g_pendingPursuitPlayerVehicle, nullptr);
-        g_playerRequestWasConsumed = false;
-        g_playerPursuitInitializationPending = false;
-        g_lastPlayerPursuitLifetimeGuard = nullptr;
         if (raceFeatures) {
             SuppressTrackBarriers();
         }
-        // The executable branch rewrite does not reach the Rework Extras
-        // minimap renderer used by this installation. Keep the stock local
-        // marker path intact until that renderer is hooked directly.
-        SetPolicePlayerMinimapClassification(false);
+        SetPolicePlayerMinimapClassification(true);
         DebugWrite("police-player mode active");
     }
     if (raceFeatures) {
@@ -1437,17 +1737,28 @@ void UpdateController() {
     g_wasPoliceMode = true;
 
     const DWORD now = GetTickCount();
-    if (static_cast<LONG>(g_nextRetargetAt - now) > 0) return;
-    g_nextRetargetAt = now + g_retargetIntervalMs;
-    if (raceFeatures) {
-        RefreshPursuitTargets(
-            playerVehicle, playerSimable);
-    } else {
-        RefreshFreeRoamTargets(
-            playerVehicle, playerSimable);
+    EnsurePlayerPoliceRegistration(
+        playerVehicle, playerSimable);
+    SynchronizePolicePlayerPursuit(
+        playerVehicle, now);
+    const bool refreshDue =
+        static_cast<LONG>(
+            g_nextRetargetAt - now) <= 0;
+    if (refreshDue) {
+        g_nextRetargetAt =
+            now + g_retargetIntervalMs;
+        if (raceFeatures) {
+            RefreshPursuitTargets(
+                playerVehicle, playerSimable);
+        } else {
+            RefreshFreeRoamTargets(
+                playerVehicle, playerSimable);
+        }
     }
+
     UpdateSpeedingRacerDetection(
         playerVehicle, playerSimable, now);
+    if (!refreshDue) return;
     if (auto* focused = FindPursuitTarget(g_focusRacer)) {
         g_playerPursuitAi.canSeeTarget =
             IsRacerDetected(playerVehicle, *focused);
@@ -1461,10 +1772,8 @@ void UpdateController() {
         ? SelectStableRacer(playerVehicle)
         : g_focusRacer;
     RetargetAllCops(playerVehicle, playerSimable, racer);
-    AttachPlayerToFocusedPursuit(playerVehicle);
-    if (g_playerRegisteredPursuit) {
-        g_playerPursuitAi.inPursuit = true;
-    }
+    SynchronizePolicePlayerPursuit(
+        playerVehicle, now);
     SynchronizePlayerPursuitSight();
     LogPlayerPursuitTelemetry(now);
     // AddVehicle changes the target's native contingent immediately.
@@ -1485,101 +1794,208 @@ void HidePlayerRelativePursuitMeter(void* hud) {
         *reinterpret_cast<void**>(meter) !=
             reinterpret_cast<void*>(
                 Rebase(game::address::vtable::BustedMeter))) {
-        return;
+        meter = nullptr;
     }
-    auto* meterInterface =
-        static_cast<std::uint8_t*>(meter) +
-        game::layout::HudInterface;
-    if (*reinterpret_cast<void**>(meterInterface) !=
-        reinterpret_cast<void*>(
-            Rebase(
-                game::address::vtable::BustedMeterInterface))) {
-        return;
+    if (meter) {
+        auto* meterInterface =
+            static_cast<std::uint8_t*>(meter) +
+            game::layout::HudInterface;
+        if (*reinterpret_cast<void**>(meterInterface) !=
+            reinterpret_cast<void*>(
+                Rebase(
+                    game::address::vtable::
+                        BustedMeterInterface))) {
+            meter = nullptr;
+        }
     }
 
     // This passive widget is fed by the stock local-player pursuit writer.
     // In police-player mode that source is semantically wrong. Neutralize
     // it; focused-target status is displayed through GenericMessage below.
-    game::Field<std::uint8_t>(meter, 0x38u) = 0;
-    game::Field<std::uint32_t>(meter, 0x3Cu) = 0;
-    game::Field<std::uint8_t>(meter, 0x40u) = 0;
-    game::Field<std::uint8_t>(meter, 0x50u) = 0;
-    game::Field<std::uint8_t>(meter, 0x51u) = 0;
+    if (meter) {
+        game::Field<std::uint8_t>(meter, 0x38u) = 0;
+        game::Field<std::uint32_t>(meter, 0x3Cu) = 0;
+        game::Field<std::uint8_t>(meter, 0x40u) = 0;
+        game::Field<std::uint8_t>(meter, 0x50u) = 0;
+        game::Field<std::uint8_t>(meter, 0x51u) = 0;
+    }
+
+    void* getAway =
+        HudWidget(hud, game::layout::HudGetAwayMeter);
+    if (!IsReadable(getAway, 0x44u) ||
+        *reinterpret_cast<void**>(getAway) !=
+            reinterpret_cast<void*>(
+                Rebase(
+                    game::address::vtable::
+                        GetAwayMeter))) {
+        return;
+    }
+    auto* getAwayInterface =
+        static_cast<std::uint8_t*>(getAway) +
+        game::layout::HudInterface;
+    if (*reinterpret_cast<void**>(getAwayInterface) !=
+        reinterpret_cast<void*>(
+            Rebase(
+                game::address::vtable::
+                    GetAwayMeterInterface))) {
+        return;
+    }
+    // GetawayDistanceMeter's interface setter writes this exact byte.
+    // Keep its UI-node pointers at +0x3C/+0x40 intact.
+    game::Field<std::uint8_t>(getAway, 0x38u) = 0;
 }
+
+bool RequestGenericHudMessage(
+    void* hud, const char* text);
 
 void ShowFocusedTargetInfo(void* hud) {
     if (!g_showTargetInfo) return;
-    auto* target = FindPursuitTarget(g_focusRacer);
+    void* targetSimable =
+        g_policePursuitSession.IsActive()
+            ? g_policePursuitSession.activeTarget
+            : g_focusRacer;
+    auto* target = FindPursuitTarget(targetSimable);
     if (!target) return;
     const DWORD now = GetTickCount();
     if (static_cast<LONG>(g_nextTargetMessageAt - now) > 0) return;
     g_nextTargetMessageAt = now + kTargetMessageRefreshMs;
 
-    void* widget =
-        HudWidget(hud, game::layout::HudLeaderBoard);
-    const std::size_t requiredSize =
-        game::layout::LeaderBoardTextNodes +
-        game::layout::LeaderBoardRowCount * sizeof(void*);
-    if (!IsReadable(widget, requiredSize) ||
-        *reinterpret_cast<void**>(widget) !=
-            reinterpret_cast<void*>(
-                Rebase(game::address::vtable::LeaderBoard))) {
-        return;
-    }
-
     const char* vehicleName = VehicleName(target->vehicle);
     if (!vehicleName || !*vehicleName) vehicleName = "RACER";
+    void* pursuit =
+        g_policePursuitSession.IsActive()
+            ? g_policePursuitSession.activePursuit
+            : target->pursuit;
     const int unitCount =
-        target->nativeCopCount > 0
-            ? target->nativeCopCount
-            : target->assignedCops;
-    const int evadePercent = static_cast<int>(
-        target->evadeLevel * 100.0f + 0.5f);
+        IsSupportedPursuit(pursuit)
+            ? PursuitCopCount(pursuit)
+            : target->nativeCopCount;
+    const bool cooldown =
+        IsSupportedPursuit(pursuit) &&
+        IsReadable(
+            pursuit,
+            game::layout::PursuitCooldownActive + 1) &&
+        game::Field<std::uint8_t>(
+            pursuit,
+            game::layout::PursuitCooldownActive) != 0;
+    const bool inSight =
+        IsSupportedPursuit(pursuit)
+            ? PursuitPerpInSight(pursuit)
+            : target->inSight;
+    const bool canBust =
+        IsSupportedPursuit(pursuit) &&
+        PursuitMeterCanShowBusted(pursuit);
     char text[48]{};
-    if (target->canShowBusted) {
-        const int bustedTenths = static_cast<int>(
-            target->timeUntilBusted * 10.0f + 0.5f);
+    if (canBust) {
         wsprintfA(
-            text, "> %.16s  BUST %ld.%ld",
-            vehicleName, bustedTenths / 10,
-            bustedTenths % 10);
+            text, "TARGET %.20s - BUST", vehicleName);
+    } else if (cooldown) {
+        wsprintfA(
+            text, "TARGET %.16s - SEARCH U%ld",
+            vehicleName, unitCount);
     } else if (unitCount <= 0) {
         wsprintfA(
-            text, "> %.22s  NO AI UNITS", vehicleName);
-    } else if (evadePercent > 0) {
-        wsprintfA(
-            text, "> %.14s  EVADE %ld%% C%ld",
-            vehicleName, evadePercent, unitCount);
+            text, "TARGET %.18s - NO UNITS", vehicleName);
     } else {
         wsprintfA(
-            text, "> %.17s  %s C%ld",
+            text, "TARGET %.16s - %s U%ld",
             vehicleName,
-            target->inSight ? "CHASE" : "SEARCH",
+            inSight ? "PURSUED" : "EVADING",
             unitCount);
     }
+    RequestGenericHudMessage(hud, text);
+}
 
-    int row = target->raceIndex;
-    if (row < 0 ||
-        row >= static_cast<int>(
-            game::layout::LeaderBoardRowCount)) {
-        row = 0;
+bool RequestGenericHudMessage(
+    void* hud, const char* text) {
+    if (!text || !*text) return false;
+    void* widget =
+        HudWidget(hud, game::layout::HudGenericMessage);
+    if (!IsReadable(
+            widget,
+            game::layout::HudInterface + sizeof(void*)) ||
+        *reinterpret_cast<void**>(widget) !=
+            reinterpret_cast<void*>(
+                Rebase(game::address::vtable::GenericMessage))) {
+        return false;
     }
-    void* textNode = game::Field<void*>(
-        widget,
-        game::layout::LeaderBoardTextNodes +
-            static_cast<std::size_t>(row) * sizeof(void*));
-    if (!IsReadable(textNode)) {
-        return;
-    }
-    const auto setText =
-        reinterpret_cast<SetUiNodeFromStringFn>(
+    auto* messageInterface =
+        static_cast<std::uint8_t*>(widget) +
+        game::layout::HudInterface;
+    if (*reinterpret_cast<void**>(messageInterface) !=
+        reinterpret_cast<void*>(
             Rebase(
-                game::address::function::SetUiNodeFromString));
-    setText(textNode, text);
+                game::address::vtable::
+                    GenericMessageInterface))) {
+        return false;
+    }
+    auto** table = *reinterpret_cast<void***>(
+        messageInterface);
+    if (!IsReadable(table + 1) ||
+        table[1] != reinterpret_cast<void*>(
+                        Rebase(
+                            game::address::function::
+                                GenericMessageRequest))) {
+        return false;
+    }
+    const auto request =
+        reinterpret_cast<GenericMessageFn>(table[1]);
+    request(
+        messageInterface, text, false, 0x8AB83EDBu,
+        0u, 0u, 0u);
+    return true;
+}
+
+bool ShowPursuitStartPrompt(void* hud) {
+    if (g_policePursuitSession.IsJoining() ||
+        g_policePursuitSession.IsActive()) {
+        return false;
+    }
+    void* offenderSimable =
+        g_acceptedSpeedingOffender
+            ? g_acceptedSpeedingOffender
+            : g_speedingCandidate;
+    auto* target = FindPursuitTarget(offenderSimable);
+    if (!target) return false;
+
+    const DWORD now = GetTickCount();
+    if (!g_acceptedSpeedingOffender &&
+        (g_speedingCandidate != target->simable ||
+         static_cast<DWORD>(
+             now - g_speedingCandidateSince) <
+             g_detectionConfirmationMs)) {
+        return false;
+    }
+    if (static_cast<LONG>(
+            g_nextPursuitPromptAt - now) > 0) {
+        return true;
+    }
+    g_nextPursuitPromptAt =
+        now + kPursuitPromptRefreshMs;
+
+    char text[48]{};
+    if (g_acceptedSpeedingOffender) {
+        lstrcpynA(
+            text, "PURSUIT REQUEST ACCEPTED",
+            static_cast<int>(sizeof(text)));
+    } else {
+        const int speedKph = static_cast<int>(
+            VehicleAbsoluteSpeed(target->vehicle) *
+                kKilometersPerHourPerMeterPerSecond +
+            0.5f);
+        wsprintfA(
+            text, "SPEEDING %ld KM/H - PRESS ENTER",
+            speedKph);
+    }
+    return RequestGenericHudMessage(hud, text);
 }
 
 void ShowDebugTarget(void* hud) {
-    auto* target = FindPursuitTarget(g_focusRacer);
+    void* targetSimable =
+        g_policePursuitSession.IsActive()
+            ? g_policePursuitSession.activeTarget
+            : g_focusRacer;
+    auto* target = FindPursuitTarget(targetSimable);
     if (!target) {
         g_lastDebugTarget = nullptr;
         return;
@@ -1614,48 +2030,21 @@ void ShowDebugTarget(void* hud) {
     if (static_cast<LONG>(g_nextDebugTargetAt - now) > 0) return;
     g_nextDebugTargetAt = now + kDebugTargetRefreshMs;
 
-    void* widget =
-        HudWidget(hud, game::layout::HudGenericMessage);
-    if (!IsReadable(widget, game::layout::HudInterface + sizeof(void*)) ||
-        *reinterpret_cast<void**>(widget) !=
-            reinterpret_cast<void*>(
-                Rebase(game::address::vtable::GenericMessage))) {
-        return;
-    }
-    auto* messageInterface =
-        static_cast<std::uint8_t*>(widget) +
-        game::layout::HudInterface;
-    if (*reinterpret_cast<void**>(messageInterface) !=
-        reinterpret_cast<void*>(
-            Rebase(
-                game::address::vtable::GenericMessageInterface))) {
-        return;
-    }
-    auto** table = *reinterpret_cast<void***>(messageInterface);
-    if (!IsReadable(table + 1) ||
-        table[1] != reinterpret_cast<void*>(
-                        Rebase(
-                            game::address::function::
-                                GenericMessageRequest))) {
-        return;
-    }
-
     char text[48]{};
     wsprintfA(
         text, "TARGET %ld: %.24s",
         target->raceIndex + 1, vehicleName);
-    const auto request =
-        reinterpret_cast<GenericMessageFn>(table[1]);
-    request(
-        messageInterface, text, false, 0x8AB83EDBu,
-        0u, 0u, 0u);
+    RequestGenericHudMessage(hud, text);
 }
 
 void ApplyPursuitHud(void* hud) {
     if (!PolicePlayerMode(nullptr, nullptr)) return;
     HidePlayerRelativePursuitMeter(hud);
     ShowFocusedTargetInfo(hud);
-    ShowDebugTarget(hud);
+    if (!ShowPursuitStartPrompt(hud) &&
+        !g_showTargetInfo) {
+        ShowDebugTarget(hud);
+    }
 }
 
 bool IsCarSfxSiren(const game::CarSfxComponent* component) {
@@ -2074,18 +2463,17 @@ void AcceptNativePolicePlayerRegistration(
         return;
     }
 
-    // AICopManager has already invoked IPursuit slot 0x78 before the
-    // creation callback reaches this helper. That is the native add path.
-    // Slot 0x7C is its inverse: it reaches 0x6FC060 and removes the vehicle's
-    // observer/interface from the pursuit. Calling it here used to undo the
-    // stock registration immediately, leaving an empty pursuit which was
-    // destroyed and recreated in a loop.
-    // Keep the association from the exact frame in which AICopManager adds
-    // the request. Waiting for the racer's reverse link loses one maintenance
-    // frame and lets a zero-cop pursuit be collected.
-    g_playerRegisteredPursuit = pursuitTask;
-    g_registeredPlayerVehicle = playerVehicle;
-    g_playerPursuitAi.StartPursuit(g_playerPursuitTarget);
+    // The native AddVehicle call has already completed. AICopCar's embedded
+    // IPursuitAI would now publish the task through AIVehicle::mPursuit.
+    // PlayerCar's IPursuitAI is a sidecar, so complete that owner link here.
+    // The manager may still be publishing the offender target; validation
+    // therefore remains in the post-Update synchronization pass.
+    if (!BindPlayerVehicleAiToPursuit(
+            playerVehicle, pursuitTask)) {
+        DebugWrite(
+            "failed to publish native pursuit through PlayerCar AIVehicle");
+        return;
+    }
     if (g_lastRegisteredPursuitTask != pursuitTask) {
         g_lastRegisteredPursuitTask = pursuitTask;
         char line[224]{};
@@ -2094,7 +2482,7 @@ void AcceptNativePolicePlayerRegistration(
             "police player accepted through native pursuit add path: "
             "task=%p vehicle=%p target=%p",
             pursuitTask, playerVehicle,
-            g_playerPursuitAi.targetSimable);
+            TargetSimable(PursuitTarget(pursuitTask)));
         DebugWrite(line);
     }
 }
@@ -2114,249 +2502,40 @@ void CPA_CDECL RegisterPolicePlayerWithNewPursuitTask(
 }
 
 void CPA_THISCALL HookCopManagerUpdate(void* manager) {
-    void* playerVehicle = InterlockedExchangePointer(
-        &g_pendingPursuitPlayerVehicle, nullptr);
-    bool published = false;
-    if (playerVehicle &&
-        manager == CopManager() &&
+    void* pending = InterlockedCompareExchangePointer(
+        &g_pendingPursuitPlayerVehicle,
+        nullptr, nullptr);
+    void* request =
         IsReadable(
             manager,
             game::layout::CopManagerPursuitRequestVehicle +
-                sizeof(void*))) {
-        auto*& request = game::Field<void*>(
-            manager,
-            game::layout::CopManagerPursuitRequestVehicle);
-        // Do not discard a real AI cop's request from the same frame.
-        if (!request || request == playerVehicle) {
-            request = playerVehicle;
-            published = true;
-            DebugWrite(
-                "police-player pursuit request published in "
-                "AICopManager update");
-        } else {
-            InterlockedExchangePointer(
-                &g_pendingPursuitPlayerVehicle, playerVehicle);
-        }
-    }
-
+                sizeof(void*))
+            ? game::Field<void*>(
+                  manager,
+                  game::layout::
+                      CopManagerPursuitRequestVehicle)
+            : nullptr;
     g_playerPursuitRequestInFlightVehicle =
-        published ? playerVehicle : nullptr;
+        request && request == pending
+            ? request
+            : nullptr;
     g_originalCopManagerUpdate(manager);
+
+    if (g_playerPursuitRequestInFlightVehicle) {
+        InterlockedCompareExchangePointer(
+            &g_pendingPursuitPlayerVehicle,
+            nullptr,
+            g_playerPursuitRequestInFlightVehicle);
+    }
     g_playerPursuitRequestInFlightVehicle = nullptr;
-    // AIPursuit updates inside the manager and can clear its aggregate sight
-    // state because PlayerCar is not a native AICopCar. Publish the player's
-    // detector result after that pass so the next pursuit-state evaluation
-    // observes the target instead of incorrectly entering cooldown.
+    if (IsReadable(g_registeredPlayerPoliceVehicle)) {
+        SynchronizePolicePlayerPursuit(
+            g_registeredPlayerPoliceVehicle,
+            GetTickCount());
+    }
     SynchronizePlayerPursuitSight();
-    if (published &&
-        g_playerPursuitAi.requestReturnedLogged) {
-        g_playerRequestWasConsumed = true;
-    }
-
-    // The new-pursuit branch consumes the request synchronously but leaves
-    // the field latched. Clear only the value published by this broker.
-    if (published && IsReadable(
-            manager,
-            game::layout::CopManagerPursuitRequestVehicle +
-                sizeof(void*))) {
-        auto*& request = game::Field<void*>(
-            manager,
-            game::layout::CopManagerPursuitRequestVehicle);
-        if (request == playerVehicle) request = nullptr;
-    }
 }
 
-bool CPA_THISCALL HookPursuitShouldTerminate(void* pursuit) {
-    void* nativeTarget = PursuitTarget(pursuit);
-    void* targetSimable = TargetSimable(nativeTarget);
-    const bool initializationPending =
-        g_playerPursuitInitializationPending;
-    const bool targetMatchesPlayerRequest =
-        targetSimable &&
-        targetSimable == g_playerPursuitAi.targetSimable &&
-        (nativeTarget == g_playerPursuitTarget ||
-         targetSimable == g_focusRacer);
-    const bool inFlightPlayerRequest =
-        initializationPending &&
-        IsReadable(
-            g_playerPursuitRequestInFlightVehicle,
-            sizeof(void*) * 2);
-    if (inFlightPlayerRequest && !targetSimable) {
-        // The stock task can query its lifetime while the new pursuit is still
-        // being assembled. Preserve only this synchronous construction
-        // window; normal null-target pursuits retain their stock termination
-        // behavior.
-        if (g_lastPlayerPursuitLifetimeGuard != pursuit) {
-            DebugWrite(
-                "player pursuit creation lifetime guarded until "
-                "native target publication");
-            g_lastPlayerPursuitLifetimeGuard = pursuit;
-        }
-        return false;
-    }
-    const bool isPlayerPursuit =
-        inFlightPlayerRequest ||
-        (targetMatchesPlayerRequest &&
-         (initializationPending ||
-          pursuit == g_playerRegisteredPursuit ||
-          g_playerPursuitAi.inPursuit));
-
-    void* participantVehicle =
-        inFlightPlayerRequest
-            ? g_playerPursuitRequestInFlightVehicle
-            : g_registeredPlayerVehicle;
-    const bool managerRosterRegistered =
-        isPlayerPursuit &&
-        IsVehicleInCopManagerPoliceRoster(
-            CopManager(), participantVehicle);
-
-    bool repaired = false;
-    int targetActive = -1;
-    int initialFinishTimerMs = 0;
-    int effectiveFinishTimerMs = 0;
-    int pursuitState = -1;
-    int participantCount = -1;
-    int vehicleCount = -1;
-    int sightActive = -1;
-    int cooldownActive = -1;
-    if (isPlayerPursuit &&
-        IsReadable(
-            nativeTarget,
-            game::layout::PursuitTargetActive +
-                sizeof(std::uint8_t)) &&
-        IsReadable(
-            pursuit,
-            game::layout::PursuitState + sizeof(int))) {
-        targetActive = game::Field<std::uint8_t>(
-            nativeTarget,
-            game::layout::PursuitTargetActive)
-                ? 1
-                : 0;
-        float& finishTimer = game::Field<float>(
-            pursuit, game::layout::PursuitFinishTimer);
-        initialFinishTimerMs =
-            static_cast<int>(finishTimer * 1000.0f);
-        pursuitState = game::Field<int>(
-            pursuit, game::layout::PursuitState);
-        participantCount = game::Field<int>(
-            pursuit,
-            game::layout::PursuitNativePoliceCount);
-        vehicleCount = game::Field<int>(
-            pursuit, game::layout::PursuitVehicleCount);
-        sightActive = game::Field<std::uint8_t>(
-            pursuit, game::layout::PursuitPerpInSight)
-                ? 1
-                : 0;
-        cooldownActive = game::Field<std::uint8_t>(
-            pursuit, game::layout::PursuitCooldownActive)
-                ? 1
-                : 0;
-
-        // A native AICop setup pass changes the constructor's zero to -1
-        // before the pursuit enters AICopManager. PlayerCar has no AICop
-        // tuning object, so that pass is skipped and zero is interpreted as
-        // an already-finished pursuit. Repair only this first check; later
-        // genuine completion values remain under stock game control.
-        if (initializationPending &&
-            targetActive && finishTimer >= 0.0f &&
-            pursuitState != 4) {
-            finishTimer = -1.0f;
-            repaired = true;
-        }
-        effectiveFinishTimerMs =
-            static_cast<int>(finishTimer * 1000.0f);
-        if (initializationPending) {
-            g_playerPursuitInitializationPending = false;
-        }
-    }
-
-    const bool stockTerminate =
-        g_originalPursuitShouldTerminate(pursuit);
-
-    // ShouldTerminate runs before the manager's second roster pass. Preserve
-    // the pursuit for that transition frame while the filtered roster entry
-    // is waiting to become a native participant.
-    const bool missingOnlyNativeParticipant =
-        stockTerminate &&
-        isPlayerPursuit &&
-        targetActive == 1 &&
-        effectiveFinishTimerMs < 0 &&
-        pursuitState != 4 &&
-        (sightActive == 1 || cooldownActive == 1) &&
-        participantCount == 0 &&
-        vehicleCount > 0;
-    const bool terminate =
-        stockTerminate && !missingOnlyNativeParticipant;
-
-    if (initializationPending ||
-        (missingOnlyNativeParticipant &&
-         g_lastPlayerPursuitLifetimeGuard != pursuit)) {
-        char line[384]{};
-        wsprintfA(
-            line,
-            "player pursuit lifetime check: pursuit=%p target=%p "
-            "active=%ld initialTimerMs=%ld effectiveTimerMs=%ld "
-            "state=%ld sight=%ld cooldown=%ld participants=%ld "
-            "vehicles=%ld repaired=%ld stockTerminate=%ld "
-            "managerRoster=%ld participantGuard=%ld terminate=%ld",
-            pursuit, targetSimable, targetActive,
-            initialFinishTimerMs, effectiveFinishTimerMs,
-            pursuitState, sightActive, cooldownActive,
-            participantCount, vehicleCount, repaired ? 1 : 0,
-            stockTerminate ? 1 : 0,
-            managerRosterRegistered ? 1 : 0,
-            missingOnlyNativeParticipant ? 1 : 0,
-            terminate ? 1 : 0);
-        DebugWrite(line);
-    }
-    if (missingOnlyNativeParticipant) {
-        g_lastPlayerPursuitLifetimeGuard = pursuit;
-    }
-    return terminate;
-}
-
-bool IsPolicePlayerPursuit(void* pursuit) {
-    if (!pursuit || !g_playerPursuitAi.inPursuit) {
-        return false;
-    }
-    if (pursuit == g_playerRegisteredPursuit) {
-        return true;
-    }
-    void* target = PursuitTarget(pursuit);
-    void* targetSimable = TargetSimable(target);
-    return targetSimable &&
-        (targetSimable == g_playerPursuitAi.targetSimable ||
-         targetSimable == g_focusRacer);
-}
-
-int CPA_THISCALL HookPursuitCopCount(void* pursuit) {
-    const int nativeCount =
-        g_originalPursuitCopCount
-            ? g_originalPursuitCopCount(pursuit)
-            : 0;
-    // PlayerCar deliberately remains outside AICopManager's ownership roster:
-    // putting it there transfers lifecycle control to AICopCar code and can
-    // despawn the local vehicle. Expose it through the pursuit's public
-    // police-participant contract instead.
-    return nativeCount == 0 && IsPolicePlayerPursuit(pursuit)
-        ? 1
-        : nativeCount;
-}
-
-bool CPA_THISCALL HookPursuitCanShowBusted(void* pursuit) {
-    // Most Wanted assumes that every pursuit displayed through the local
-    // player's HUD has the local PlayerCar as its perpetrator. Once the
-    // police player contributes a non-zero cop count, allowing this method to
-    // return true routes the stock BUSTED result back to PlayerCar, freezes
-    // its controls, and reports the officer as arrested. AI-racer completion
-    // needs a separate target-side result path; never enter the player-side
-    // arrest path for a police-player pursuit.
-    if (IsPolicePlayerPursuit(pursuit)) {
-        return false;
-    }
-    return g_originalPursuitCanShowBusted &&
-        g_originalPursuitCanShowBusted(pursuit);
-}
 
 void CPA_THISCALL HookMinimapTick(
     void* self, void* player) {
@@ -2390,7 +2569,6 @@ bool CPA_THISCALL HookBuildVehicleAudioSnapshot(
             vehicle, game::PhysicsVehicle::MinimumReadableSize)) {
         return built;
     }
-
     void* activePlayerSimable = nullptr;
     const bool policeMode =
         PolicePlayerMode(nullptr, &activePlayerSimable);
@@ -2470,7 +2648,7 @@ void ClearLegacyPersonalTarget(void* copGoalThis) {
     if (!copGoalThis) return;
     auto* vehiclePart =
         static_cast<std::uint8_t*>(copGoalThis) -
-        game::layout::CopGoalVehicleDelta;
+        game::layout::AiCopPursuitInterfaceDelta;
     using Fn = void*(CPA_THISCALL*)(void*);
     const auto getTarget =
         VirtualFunction<Fn>(vehiclePart, game::slot::LegacyGetTarget);
@@ -2495,7 +2673,7 @@ void CPA_THISCALL HookSetCopGoal(
         RefreshPursuitTargets(playerVehicle, playerSimable);
     }
     auto* ai = static_cast<std::uint8_t*>(self) -
-        game::layout::CopGoalVehicleDelta;
+        game::layout::AiCopPursuitInterfaceDelta;
     auto* replacement =
         IsPoliceAi(ai)
             ? SelectBalancedTarget(AiVehicleObject(ai))
@@ -2776,112 +2954,6 @@ bool InstallFindInterfaceHook() {
     return true;
 }
 
-bool InstallPursuitLifetimeHook() {
-    if (g_pursuitLifetimeHookInstalled) return true;
-    auto** slot = reinterpret_cast<void**>(
-        Rebase(game::address::vtable::PursuitInterface) +
-        game::slot::PursuitShouldTerminate * sizeof(void*));
-    if (!IsReadable(slot) ||
-        *slot != reinterpret_cast<void*>(
-            Rebase(
-                game::address::function::
-                    ShouldTerminatePursuit))) {
-        DebugWrite(
-            "IPursuit lifetime signature mismatch; "
-            "player pursuit initialization disabled");
-        return false;
-    }
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(
-            slot, sizeof(void*), PAGE_READWRITE,
-            &oldProtect)) {
-        DebugWrite(
-            "failed to make IPursuit lifetime slot writable");
-        return false;
-    }
-    g_originalPursuitShouldTerminate =
-        reinterpret_cast<PursuitShouldTerminateFn>(*slot);
-    *slot =
-        reinterpret_cast<void*>(&HookPursuitShouldTerminate);
-    DWORD ignored = 0;
-    VirtualProtect(
-        slot, sizeof(void*), oldProtect, &ignored);
-    FlushInstructionCache(
-        GetCurrentProcess(), slot, sizeof(void*));
-    g_pursuitLifetimeHookInstalled = true;
-    DebugWrite(
-        "police-player pursuit lifetime initializer installed");
-    return true;
-}
-
-bool InstallPursuitCopCountHook() {
-    if (g_pursuitCopCountHookInstalled) return true;
-    auto** slot = reinterpret_cast<void**>(
-        Rebase(game::address::vtable::PursuitInterface) +
-        game::slot::PursuitCopCount * sizeof(void*));
-    if (!IsReadable(slot) ||
-        *slot != reinterpret_cast<void*>(
-            Rebase(game::address::function::GetPursuitCopCount))) {
-        DebugWrite(
-            "IPursuit cop-count signature mismatch; "
-            "police-player participation disabled");
-        return false;
-    }
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(
-            slot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
-        DebugWrite("failed to make IPursuit cop-count slot writable");
-        return false;
-    }
-    g_originalPursuitCopCount =
-        reinterpret_cast<PursuitCopCountFn>(*slot);
-    *slot = reinterpret_cast<void*>(&HookPursuitCopCount);
-    DWORD ignored = 0;
-    VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
-    FlushInstructionCache(
-        GetCurrentProcess(), slot, sizeof(void*));
-    g_pursuitCopCountHookInstalled = true;
-    DebugWrite(
-        "police player registered as an IPursuit police participant");
-    return true;
-}
-
-bool InstallPursuitBustedIsolationHook() {
-    if (g_pursuitBustedIsolationHookInstalled) return true;
-    auto** slot = reinterpret_cast<void**>(
-        Rebase(game::address::vtable::PursuitInterface) +
-        game::slot::PursuitCanShowBusted * sizeof(void*));
-    if (!IsReadable(slot) ||
-        *slot != reinterpret_cast<void*>(
-            Rebase(game::address::function::CanShowPursuitBusted))) {
-        DebugWrite(
-            "IPursuit busted-result signature mismatch; "
-            "police-player pursuit disabled");
-        return false;
-    }
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(
-            slot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
-        DebugWrite(
-            "failed to make IPursuit busted-result slot writable");
-        return false;
-    }
-    g_originalPursuitCanShowBusted =
-        reinterpret_cast<PursuitCanShowBustedFn>(*slot);
-    *slot = reinterpret_cast<void*>(
-        &HookPursuitCanShowBusted);
-    DWORD ignored = 0;
-    VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
-    FlushInstructionCache(
-        GetCurrentProcess(), slot, sizeof(void*));
-    g_pursuitBustedIsolationHookInstalled = true;
-    DebugWrite(
-        "police-player pursuit isolated from local BUSTED result");
-    return true;
-}
 
 void WriteRelativeJump(
     std::uint8_t* instruction, const void* destination) {
@@ -3237,7 +3309,7 @@ void LoadConfiguration() {
     g_debugTargetOverlay = settings.general.debugTargetOverlay;
     g_retargetIntervalMs = settings.general.retargetIntervalMs;
 
-    g_autoStartSpeedingPursuit = settings.speedDetection.enabled;
+    g_speedDetectionEnabled = settings.speedDetection.enabled;
     g_speedLimitMetersPerSecond =
         settings.speedDetection.speedLimitMetersPerSecond;
     g_detectionRangeMeters = settings.speedDetection.rangeMeters;
@@ -3287,22 +3359,10 @@ DWORD InitializePluginWorker() {
     InstallCarSfxSirenBindHook();
     InstallCarSfxContainerRecorderHook();
     if (!InstallFindInterfaceHook()) return 0;
-    if (!InstallPursuitCopCountHook()) return 0;
-    if (!InstallPursuitBustedIsolationHook()) return 0;
-    if (!InstallPursuitLifetimeHook()) return 0;
-    if (!InstallCopManagerCreateTaskHook()) {
-        // Publishing a PlayerCar request without a creation-time participant
-        // path recreates an empty pursuit every cooldown interval.
-        g_autoStartSpeedingPursuit = false;
-        DebugWrite(
-            "automatic speeding pursuits disabled: "
-            "creation-time registration unavailable");
-    }
     if (!InstallCopManagerUpdateHook()) return 0;
-    // 0x43ED47 is the manager's removal-queue pass. The old direct hook
-    // reached pursuit slot 0x7C from there and therefore removed PlayerCar
-    // from every matching pursuit. Registration is handled exclusively by
-    // the native creation-time slot 0x78 call above.
+    if (!InstallCopManagerCreateTaskHook()) return 0;
+    DebugWrite(
+        "direct PlayerCar native police-pursuit architecture enabled");
     if (!InstallHudTickHook()) return 0;
     InstallMinimapTickHook();
     InstallFinalAudioSnapshotHook();
