@@ -1,5 +1,6 @@
 #include <windows.h>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -13,6 +14,9 @@ constexpr int kDefaultSirenOn = 1;
 constexpr DWORD kDefaultRetargetIntervalMs = 250;
 constexpr int kMaxRaceEntries = 16;
 constexpr int kMaxActiveVehicleComponents = 128;
+constexpr float kMinimumSirenTimeScale = 0.0625f;
+constexpr float kMaximumSirenTimeScale = 4.0f;
+constexpr float kCentsPerOctave = 1200.0f;
 
 constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
     0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF
@@ -117,6 +121,8 @@ DWORD g_nextRetargetAt = 0;
 int g_sirenOnState = kDefaultSirenOn;
 int g_liveSirenState = kDefaultSirenOn;
 int g_sirenVolumePercent = 100;
+int g_playerSirenBasePitchCents = 0;
+int g_playerSirenPitchCents = 0;
 void* g_focusRacer = nullptr;
 bool g_wasPoliceMode = false;
 int g_lastModeGate = -1;
@@ -788,6 +794,10 @@ bool EnsurePlayerSiren(
     std::memcpy(
         &g_playerSirenActiveMixer, siren->ActiveMixer(),
         sizeof(g_playerSirenActiveMixer));
+    g_playerSirenBasePitchCents =
+        g_playerSirenActiveMixer.PitchCents();
+    g_playerSirenPitchCents =
+        g_playerSirenBasePitchCents;
     g_playerSirenActiveMixer.SetVolumePercent(
         g_sirenVolumePercent);
     g_playerSirenMixerMuted = false;
@@ -827,17 +837,7 @@ bool IsGameAudioPaused() {
     return (*managerSlot)->Paused();
 }
 
-void SetPlayerSirenMixerMuted(bool shouldMute) {
-    if (shouldMute == g_playerSirenMixerMuted) return;
-
-    if (shouldMute) {
-        g_playerSirenActiveMixer.SetMuted();
-    } else {
-        g_playerSirenActiveMixer.SetVolumePercent(
-            g_sirenVolumePercent);
-    }
-    g_playerSirenMixerMuted = shouldMute;
-
+void SubmitPlayerSirenMixer() {
     auto* siren = g_lastPlayerSirenController;
     if (!IsReadable(siren, game::CarSfxSiren::Size) ||
         !IsCarSfxSiren(siren) ||
@@ -854,10 +854,73 @@ void SetPlayerSirenMixerMuted(bool shouldMute) {
     if (updateSound) updateSound(siren);
 }
 
+void SetPlayerSirenMixerMuted(bool shouldMute) {
+    if (shouldMute == g_playerSirenMixerMuted) return;
+
+    if (shouldMute) {
+        g_playerSirenActiveMixer.SetMuted();
+    } else {
+        g_playerSirenActiveMixer.SetVolumePercent(
+            g_sirenVolumePercent);
+    }
+    g_playerSirenMixerMuted = shouldMute;
+    SubmitPlayerSirenMixer();
+}
+
+float PlayerSirenTimeScale() {
+    auto** clockSlot =
+        reinterpret_cast<game::SimulationClock**>(
+            Rebase(game::address::global::SimulationClock));
+    if (!IsReadable(clockSlot) || !*clockSlot ||
+        !IsReadable(
+            *clockSlot,
+            game::SimulationClock::MinimumReadableSize)) {
+        return 1.0f;
+    }
+
+    float timeScale = (*clockSlot)->TimeScale();
+    if (!std::isfinite(timeScale) || timeScale <= 0.0f) {
+        return 1.0f;
+    }
+    if (timeScale < kMinimumSirenTimeScale) {
+        timeScale = kMinimumSirenTimeScale;
+    } else if (timeScale > kMaximumSirenTimeScale) {
+        timeScale = kMaximumSirenTimeScale;
+    }
+    return timeScale;
+}
+
+bool UpdatePlayerSirenPitch() {
+    const float timeScale = PlayerSirenTimeScale();
+    const int timeScalePitchCents = static_cast<int>(
+        std::lround(
+            kCentsPerOctave *
+            std::log2(timeScale)));
+    const int pitchCents =
+        g_playerSirenBasePitchCents +
+        timeScalePitchCents;
+    if (pitchCents == g_playerSirenPitchCents) {
+        return false;
+    }
+
+    g_playerSirenActiveMixer.SetPitchCents(pitchCents);
+    g_playerSirenPitchCents =
+        g_playerSirenActiveMixer.PitchCents();
+    return true;
+}
+
 void UpdatePlayerSirenMixer() {
-    SetPlayerSirenMixerMuted(
+    const bool pitchChanged = UpdatePlayerSirenPitch();
+    const bool shouldMute =
         IsGameAudioPaused() ||
-        !PolicePlayerMode(nullptr, nullptr));
+        !PolicePlayerMode(nullptr, nullptr);
+    const bool muteChanged =
+        shouldMute != g_playerSirenMixerMuted;
+    if (muteChanged) {
+        SetPlayerSirenMixerMuted(shouldMute);
+    } else if (pitchChanged) {
+        SubmitPlayerSirenMixer();
+    }
 }
 
 void CPA_CDECL HookSetSoundControlFlag(

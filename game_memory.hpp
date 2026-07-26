@@ -40,6 +40,7 @@ inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
     0x00913E7Cu;
 inline constexpr std::uintptr_t AudioManager = 0x00911FA8u;
 inline constexpr std::uintptr_t SoundControlFlags = 0x00911FE8u;
+inline constexpr std::uintptr_t SimulationClock = 0x009885E0u;
 }  // namespace global
 
 namespace vtable {
@@ -102,6 +103,21 @@ public:
     }
 };
 
+class SimulationClock {
+public:
+    static constexpr std::size_t MinimumReadableSize = 0x28u;
+
+    float FrameSeconds() const {
+        return Field<float>(this, 0x18u);
+    }
+    float ScaledFrameSeconds() const {
+        return Field<float>(this, 0x1Cu);
+    }
+    float TimeScale() const {
+        return Field<float>(this, 0x24u);
+    }
+};
+
 class VehicleAudioState {
 public:
     static constexpr std::size_t MinimumReadableSize = 0x22Eu;
@@ -159,6 +175,19 @@ public:
     const std::uint32_t& PackedPitch() const { return words_[1]; }
     const std::uint32_t& SpatialGain() const { return words_[2]; }
 
+    int PitchCents() const {
+        return static_cast<std::int16_t>(
+            PackedPitch() >> 16u);
+    }
+    void SetPitchCents(int cents) {
+        if (cents < INT16_MIN) cents = INT16_MIN;
+        if (cents > INT16_MAX) cents = INT16_MAX;
+        const auto encoded = static_cast<std::uint16_t>(
+            static_cast<std::int16_t>(cents));
+        PackedPitch() =
+            (PackedPitch() & 0x0000FFFFu) |
+            (static_cast<std::uint32_t>(encoded) << 16u);
+    }
     void SetVolumePercent(int percent) {
         if (percent < 0) percent = 0;
         if (percent > 100) percent = 100;
