@@ -11,7 +11,7 @@ struct GeneralSettings {
     bool requirePursuitRaces = true;
     bool debugLog = false;
     bool ignoreTrackBarriers = true;
-    bool showTargetInfo = false;
+    bool showTargetInfo = true;
     bool debugTargetOverlay = true;
     DWORD retargetIntervalMs = 250;
 };

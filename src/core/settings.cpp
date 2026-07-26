@@ -103,7 +103,7 @@ Settings LoadSettings() {
     settings.general.ignoreTrackBarriers = GetPrivateProfileIntA(
         "CopPlayerAlly", "IgnoreTrackBarriers", 1, kPluginIni) != 0;
     settings.general.showTargetInfo = GetPrivateProfileIntA(
-        "CopPlayerAlly", "ShowTargetInfo", 0, kPluginIni) != 0;
+        "CopPlayerAlly", "ShowTargetInfo", 1, kPluginIni) != 0;
     settings.general.debugTargetOverlay = GetPrivateProfileIntA(
         "CopPlayerAlly", "DebugTargetOverlay", 1, kPluginIni) != 0;
 
