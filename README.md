@@ -30,6 +30,12 @@ pursuit targets that point at the police player are cleared.
 This option defaults to `0` because several Rework HUD layouts already render
 the race leaderboard with incompatible row geometry.
 
+`DebugTargetOverlay = 1` displays only a short stock screen message in the
+form `TARGET N: CAR`; it never writes into the leaderboard. Whenever the focus
+changes, `DebugLog = 1` also records the target's simable, pursuit pointer,
+assigned/native cop counts, evade percentage, and line-of-sight state in
+`SCRIPTS/CopPlayerAlly.log`.
+
 With `IgnoreTrackBarriers = 1`, the game's loaded race barriers are suppressed
 when police-player mode begins and restored when it ends. This does not enable
 general no-collision: vehicles, traffic, scenery, and ordinary world geometry

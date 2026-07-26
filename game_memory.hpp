@@ -27,6 +27,7 @@ inline constexpr std::uintptr_t SetSoundControlFlag = 0x004B9080u;
 inline constexpr std::uintptr_t EnableTrackBarriers = 0x005E3020u;
 inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
 inline constexpr std::uintptr_t SetUiNodeFromString = 0x005157E0u;
+inline constexpr std::uintptr_t GenericMessageRequest = 0x00568030u;
 inline constexpr std::uintptr_t ScriptSpawnCop = 0x0060A670u;
 inline constexpr std::uintptr_t AddPursuitVehicle = 0x00439CF0u;
 inline constexpr std::uintptr_t RemovePursuitVehicle = 0x0042E570u;
@@ -56,6 +57,8 @@ inline constexpr std::uintptr_t AiCopCar = 0x00892560u;
 inline constexpr std::uintptr_t AiHelicopter = 0x008920D8u;
 inline constexpr std::uintptr_t AiPursuit = 0x008918D8u;
 inline constexpr std::uintptr_t LeaderBoard = 0x008A237Cu;
+inline constexpr std::uintptr_t GenericMessage = 0x008A209Cu;
+inline constexpr std::uintptr_t GenericMessageInterface = 0x008A2088u;
 inline constexpr std::uintptr_t BustedMeter = 0x008A2484u;
 inline constexpr std::uintptr_t BustedMeterInterface = 0x008A248Cu;
 }  // namespace vtable

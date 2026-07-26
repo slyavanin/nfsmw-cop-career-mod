@@ -18,6 +18,7 @@ constexpr float kMinimumSirenTimeScale = 0.0625f;
 constexpr float kMaximumSirenTimeScale = 4.0f;
 constexpr float kCentsPerOctave = 1200.0f;
 constexpr DWORD kTargetMessageRefreshMs = 250;
+constexpr DWORD kDebugTargetRefreshMs = 2000;
 
 constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
     0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF
@@ -75,6 +76,9 @@ using SetSoundControlFlagFn = void(CPA_CDECL*)(int, int, int);
 using BarrierFn = void(CPA_THISCALL*)(void*);
 using SetUiNodeFromStringFn = void(CPA_CDECL*)(
     void*, const char*);
+using GenericMessageFn = void(CPA_THISCALL*)(
+    void*, const char*, bool, std::uint32_t, std::uint32_t,
+    std::uint32_t, std::uint32_t);
 using ScriptSpawnCopFn = void(CPA_CDECL*)(
     void*, const char*, bool, bool);
 
@@ -111,6 +115,7 @@ bool g_debugLog = false;
 bool g_ignoreTrackBarriers = true;
 bool g_policeSirenEnabled = true;
 bool g_showTargetInfo = false;
+bool g_debugTargetOverlay = true;
 bool g_barrierFunctionsSupported = false;
 bool g_barriersSuppressed = false;
 bool g_abilityPatchesInstalled = false;
@@ -155,6 +160,8 @@ void* g_registeredPlayerVehicle = nullptr;
 PursuitTargetContext g_pursuitTargets[kMaxRaceEntries]{};
 int g_pursuitTargetCount = 0;
 DWORD g_nextTargetMessageAt = 0;
+DWORD g_nextDebugTargetAt = 0;
+void* g_lastDebugTarget = nullptr;
 int g_lastLoggedCopCount = -1;
 int g_lastLoggedTargetCount = -1;
 bool g_wasPoliceMode = false;
@@ -1049,6 +1056,8 @@ void UpdateController() {
     if (!g_wasPoliceMode) {
         g_nextRetargetAt = 0;
         g_nextTargetMessageAt = 0;
+        g_nextDebugTargetAt = 0;
+        g_lastDebugTarget = nullptr;
         SuppressTrackBarriers();
         DebugWrite("police-player mode active");
     }
@@ -1172,10 +1181,78 @@ void ShowFocusedTargetInfo(void* hud) {
     setText(textNode, text);
 }
 
+void ShowDebugTarget(void* hud) {
+    auto* target = FindPursuitTarget(g_focusRacer);
+    if (!target) {
+        g_lastDebugTarget = nullptr;
+        return;
+    }
+    const char* vehicleName = VehicleName(target->vehicle);
+    if (!vehicleName || !*vehicleName) vehicleName = "RACER";
+
+    if (target->simable != g_lastDebugTarget) {
+        char line[224]{};
+        wsprintfA(
+            line,
+            "target: raceIndex=%ld car=%.32s simable=%p pursuit=%p "
+            "assignedCops=%ld nativeCops=%ld evade=%ld%% sight=%ld",
+            target->raceIndex + 1, vehicleName,
+            target->simable, target->pursuit,
+            target->assignedCops, target->nativeCopCount,
+            static_cast<int>(target->evadeLevel * 100.0f + 0.5f),
+            target->inSight ? 1 : 0);
+        DebugWrite(line);
+        g_lastDebugTarget = target->simable;
+        g_nextDebugTargetAt = 0;
+    }
+    if (!g_debugTargetOverlay) return;
+
+    const DWORD now = GetTickCount();
+    if (static_cast<LONG>(g_nextDebugTargetAt - now) > 0) return;
+    g_nextDebugTargetAt = now + kDebugTargetRefreshMs;
+
+    void* widget =
+        HudWidget(hud, game::layout::HudGenericMessage);
+    if (!IsReadable(widget, game::layout::HudInterface + sizeof(void*)) ||
+        *reinterpret_cast<void**>(widget) !=
+            reinterpret_cast<void*>(
+                Rebase(game::address::vtable::GenericMessage))) {
+        return;
+    }
+    auto* messageInterface =
+        static_cast<std::uint8_t*>(widget) +
+        game::layout::HudInterface;
+    if (*reinterpret_cast<void**>(messageInterface) !=
+        reinterpret_cast<void*>(
+            Rebase(
+                game::address::vtable::GenericMessageInterface))) {
+        return;
+    }
+    auto** table = *reinterpret_cast<void***>(messageInterface);
+    if (!IsReadable(table + 1) ||
+        table[1] != reinterpret_cast<void*>(
+                        Rebase(
+                            game::address::function::
+                                GenericMessageRequest))) {
+        return;
+    }
+
+    char text[48]{};
+    wsprintfA(
+        text, "TARGET %ld: %.24s",
+        target->raceIndex + 1, vehicleName);
+    const auto request =
+        reinterpret_cast<GenericMessageFn>(table[1]);
+    request(
+        messageInterface, text, false, 0x8AB83EDBu,
+        0u, 0u, 0u);
+}
+
 void ApplyPursuitHud(void* hud) {
     if (!PolicePlayerMode(nullptr, nullptr)) return;
     HidePlayerRelativePursuitMeter(hud);
     ShowFocusedTargetInfo(hud);
+    ShowDebugTarget(hud);
 }
 
 bool IsCarSfxSiren(const game::CarSfxComponent* component) {
@@ -2123,6 +2200,8 @@ void LoadConfiguration() {
         "CopPlayerAlly", "IgnoreTrackBarriers", 1, ownIni) != 0;
     g_showTargetInfo = GetPrivateProfileIntA(
         "CopPlayerAlly", "ShowTargetInfo", 0, ownIni) != 0;
+    g_debugTargetOverlay = GetPrivateProfileIntA(
+        "CopPlayerAlly", "DebugTargetOverlay", 1, ownIni) != 0;
     g_policeSirenEnabled = GetPrivateProfileIntA(
         "PoliceSiren", "Enabled", 1, ownIni) != 0;
     const int sirenState = GetPrivateProfileIntA(
