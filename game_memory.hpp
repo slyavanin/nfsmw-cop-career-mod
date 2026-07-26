@@ -38,6 +38,7 @@ inline constexpr std::uintptr_t ActiveVehicleAudioComponents = 0x00913E74u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
     0x00913E7Cu;
 inline constexpr std::uintptr_t AudioManager = 0x00911FA8u;
+inline constexpr std::uintptr_t SoundControlFlags = 0x00911FE8u;
 }  // namespace global
 
 namespace vtable {
@@ -67,6 +68,10 @@ inline constexpr std::size_t PursuitTargetSimable = 0x1Cu;
 inline constexpr std::size_t CopGoalVehicleDelta = 0x70Cu;
 }  // namespace layout
 
+namespace sound_control_flag {
+inline constexpr std::uint32_t PauseMenu = 0x02u;
+}  // namespace sound_control_flag
+
 template <typename T>
 T& Field(void* object, std::size_t offset) {
     return *reinterpret_cast<T*>(
@@ -85,6 +90,15 @@ public:
 
     void*& Simable() { return Field<void*>(this, 0x34u); }
     void* Simable() const { return Field<void*>(this, 0x34u); }
+};
+
+class AudioManager {
+public:
+    static constexpr std::size_t MinimumReadableSize = 0x29u;
+
+    bool Paused() const {
+        return Field<std::uint8_t>(this, 0x28u) != 0;
+    }
 };
 
 class VehicleAudioState {

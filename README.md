@@ -26,8 +26,9 @@ into the component mask remains disabled because this executable has no
 corresponding player-specific mixer route.
 
 `Volume` in `[PoliceSiren]` controls only the player's siren from `0` to
-`100` percent. The pause-menu sound state mutes its existing voice and restores
-the configured volume after gameplay resumes.
+`100` percent. The game's native sound-control pause flag mutes the existing
+voice in the pause menu and restores the configured volume after gameplay
+resumes.
 
 Police ability keys are configurable in `CopPlayerAlly.ini`. Defaults:
 

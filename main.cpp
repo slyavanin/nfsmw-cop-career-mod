@@ -799,23 +799,25 @@ bool EnsurePlayerSiren(
 }
 
 bool IsGameAudioPaused() {
-    auto* owner = g_lastPlayerSirenOwner;
-    if (IsReadable(
-            owner, game::CarSfxContainer::MinimumReadableSize) &&
-        owner->AudioFrameSeconds() <= 0.0f) {
+    const auto* soundControlFlags =
+        reinterpret_cast<const std::uint32_t*>(
+            Rebase(game::address::global::SoundControlFlags));
+    if (IsReadable(soundControlFlags, sizeof(*soundControlFlags)) &&
+        (*soundControlFlags &
+         game::sound_control_flag::PauseMenu) != 0) {
         return true;
     }
 
-    auto** managerSlot = reinterpret_cast<void**>(
+    auto** managerSlot =
+        reinterpret_cast<game::AudioManager**>(
         Rebase(game::address::global::AudioManager));
     if (!IsReadable(managerSlot) || !*managerSlot ||
         !IsReadable(
-            static_cast<std::uint8_t*>(*managerSlot) + 0x70u,
-            sizeof(int))) {
+            *managerSlot,
+            game::AudioManager::MinimumReadableSize)) {
         return false;
     }
-    const int mode = game::Field<int>(*managerSlot, 0x70u);
-    return mode == 1 || mode == 8;
+    return (*managerSlot)->Paused();
 }
 
 void UpdatePlayerSirenMixer() {
