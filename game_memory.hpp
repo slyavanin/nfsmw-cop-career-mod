@@ -100,10 +100,12 @@ public:
 
 class VehicleAudioSnapshot {
 public:
-    static constexpr std::size_t MinimumReadableSize = 0x3Cu;
+    static constexpr std::size_t MinimumReadableSize = 0x30u;
 
-    int& SirenMode() { return Field<int>(this, 0x38u); }
-    int SirenMode() const { return Field<int>(this, 0x38u); }
+    // Written by the native vehicle update at 0x0069467F and later copied
+    // into VehicleAudioState::SirenMode by the frame commit at 0x004B181F.
+    int& SirenMode() { return Field<int>(this, 0x2Cu); }
+    int SirenMode() const { return Field<int>(this, 0x2Cu); }
 };
 
 class ActiveVehicleAudioComponent {
