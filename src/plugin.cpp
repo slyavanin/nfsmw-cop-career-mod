@@ -37,14 +37,13 @@ constexpr int kDefaultDetectionRangeMeters = 140;
 constexpr int kDefaultDetectionFovDegrees = 120;
 constexpr int kDefaultDetectionConfirmationMs = 500;
 constexpr int kDefaultPursuitRequestCooldownMs = 2000;
+constexpr DWORD kSpeedingTargetLostGraceMs = 1500;
 constexpr float kCloseRangeDetectionMeters = 20.0f;
 constexpr float kKilometersPerHourPerMeterPerSecond = 3.6f;
 constexpr float kPi = 3.14159265358979323846f;
 constexpr int kMaxRaceEntries = 16;
 constexpr int kMaxActiveVehicleComponents = 128;
-constexpr DWORD kTargetMessageRefreshMs = 250;
-constexpr DWORD kPursuitPromptRefreshMs = 400;
-constexpr DWORD kDebugTargetRefreshMs = 2000;
+constexpr DWORD kPoliceHudPanelRefreshMs = 1500;
 constexpr DWORD kPursuitTelemetryRefreshMs = 2000;
 constexpr int kMaximumCopManagerRosterEntries = 128;
 
@@ -158,9 +157,9 @@ DWORD g_detectionConfirmationMs = kDefaultDetectionConfirmationMs;
 DWORD g_pursuitRequestCooldownMs = kDefaultPursuitRequestCooldownMs;
 void* g_speedingCandidate = nullptr;
 DWORD g_speedingCandidateSince = 0;
+DWORD g_speedingCandidateLastSeenAt = 0;
 void* g_acceptedSpeedingOffender = nullptr;
 bool g_enterWasDown = false;
-DWORD g_nextPursuitPromptAt = 0;
 DWORD g_nextPursuitRequestAt = 0;
 DWORD g_nextSoundAiRegistrationAttemptAt = 0;
 int g_sirenOnState = kDefaultSirenOn;
@@ -184,10 +183,12 @@ void* g_policePlayerSimable = nullptr;
 void* g_policePlayerVehicle = nullptr;
 PursuitTargetContext g_pursuitTargets[kMaxRaceEntries]{};
 int g_pursuitTargetCount = 0;
-DWORD g_nextTargetMessageAt = 0;
-DWORD g_nextDebugTargetAt = 0;
+DWORD g_nextPoliceHudPanelRefreshAt = 0;
+char g_lastPoliceHudPanelText[64]{};
 DWORD g_nextPursuitTelemetryAt = 0;
 void* g_lastDebugTarget = nullptr;
+bool g_pursuitRequestBrokerRearmedLogged = false;
+bool g_pursuitRequestBrokerDeferredLogged = false;
 int g_lastLoggedCopCount = -1;
 int g_lastLoggedTargetCount = -1;
 bool g_wasPoliceMode = false;
@@ -959,6 +960,9 @@ void SynchronizePolicePlayerPursuit(
         if (g_policePursuitSession.IsActive()) {
             g_policePursuitSession.Finish();
             g_playerPursuitAi.EndPursuit();
+            InterlockedCompareExchangePointer(
+                &g_pendingPursuitPlayerVehicle,
+                nullptr, playerVehicle);
             if (g_playerPursuitTarget) {
                 Clear(g_playerPursuitTarget);
             }
@@ -972,6 +976,9 @@ void SynchronizePolicePlayerPursuit(
                 4000u) {
             g_policePursuitSession.Finish();
             g_playerPursuitAi.StartPatrol();
+            InterlockedCompareExchangePointer(
+                &g_pendingPursuitPlayerVehicle,
+                nullptr, playerVehicle);
             if (g_playerPursuitTarget) {
                 Clear(g_playerPursuitTarget);
             }
@@ -1101,6 +1108,8 @@ bool DispatchNativeCopToSpeedingRacer(
     g_policePursuitSession.BeginJoin(
         playerVehicle, offender.simable,
         GetTickCount());
+    g_pursuitRequestBrokerRearmedLogged = false;
+    g_pursuitRequestBrokerDeferredLogged = false;
     InterlockedExchangePointer(
         &g_pendingPursuitPlayerVehicle,
         playerVehicle);
@@ -1127,6 +1136,7 @@ void UpdateSpeedingRacerDetection(
         IsGameAudioPaused()) {
         g_speedingCandidate = nullptr;
         g_speedingCandidateSince = 0;
+        g_speedingCandidateLastSeenAt = 0;
         g_acceptedSpeedingOffender = nullptr;
         g_policePursuitSession.SelectCandidate(nullptr);
         return;
@@ -1140,6 +1150,7 @@ void UpdateSpeedingRacerDetection(
     if (nativeUnitPursuit) {
         g_speedingCandidate = nullptr;
         g_speedingCandidateSince = 0;
+        g_speedingCandidateLastSeenAt = 0;
         g_acceptedSpeedingOffender = nullptr;
         return;
     }
@@ -1166,6 +1177,7 @@ void UpdateSpeedingRacerDetection(
             g_acceptedSpeedingOffender = nullptr;
             g_speedingCandidate = nullptr;
             g_speedingCandidateSince = 0;
+            g_speedingCandidateLastSeenAt = 0;
 
             const int speedKph = static_cast<int>(
                 VehicleAbsoluteSpeed(accepted->vehicle) *
@@ -1190,39 +1202,74 @@ void UpdateSpeedingRacerDetection(
     }
 
     PursuitTargetContext* best = nullptr;
-    float bestDistanceSquared = 3.402823466e+38F;
-    for (int i = 0; i < g_pursuitTargetCount; ++i) {
-        auto& target = g_pursuitTargets[i];
-        // The player may join an already active native pursuit. Only reject
-        // the exact target already owned by this PlayerCar session.
-        const bool alreadyRegisteredTarget =
-            IsSupportedPursuit(g_playerRegisteredPursuit) &&
-            TargetSimable(
-                PursuitTarget(g_playerRegisteredPursuit)) ==
-                    target.simable;
-        if (alreadyRegisteredTarget ||
-            VehicleAbsoluteSpeed(target.vehicle) <
-                g_speedLimitMetersPerSecond ||
-            !IsRacerDetected(playerVehicle, target)) {
-            continue;
-        }
-        if (target.distanceToPlayerSquared < bestDistanceSquared) {
-            best = &target;
-            bestDistanceSquared = target.distanceToPlayerSquared;
+    bool bestIsCurrentlyVisible = false;
+    auto* tracked = FindPursuitTarget(g_speedingCandidate);
+    if (tracked &&
+        VehicleAbsoluteSpeed(tracked->vehicle) >=
+            g_speedLimitMetersPerSecond &&
+        IsRacerDetected(playerVehicle, *tracked)) {
+        // Do not switch between two nearby racers every refresh. Once a
+        // violation is confirmed, retain that offender while it remains
+        // observable; another racer is selected only after this one is lost.
+        best = tracked;
+        bestIsCurrentlyVisible = true;
+    } else {
+        float bestDistanceSquared = 3.402823466e+38F;
+        for (int i = 0; i < g_pursuitTargetCount; ++i) {
+            auto& target = g_pursuitTargets[i];
+            // The player may join an already active native pursuit. Only
+            // reject the exact target already owned by this PlayerCar
+            // session.
+            const bool alreadyRegisteredTarget =
+                IsSupportedPursuit(g_playerRegisteredPursuit) &&
+                TargetSimable(
+                    PursuitTarget(g_playerRegisteredPursuit)) ==
+                        target.simable;
+            if (alreadyRegisteredTarget ||
+                VehicleAbsoluteSpeed(target.vehicle) <
+                    g_speedLimitMetersPerSecond ||
+                !IsRacerDetected(playerVehicle, target)) {
+                continue;
+            }
+            if (target.distanceToPlayerSquared <
+                bestDistanceSquared) {
+                best = &target;
+                bestIsCurrentlyVisible = true;
+                bestDistanceSquared =
+                    target.distanceToPlayerSquared;
+            }
         }
     }
 
     if (!best) {
-        g_speedingCandidate = nullptr;
-        g_speedingCandidateSince = 0;
-        g_policePursuitSession.SelectCandidate(nullptr);
-        return;
+        if (g_speedingCandidate &&
+            static_cast<DWORD>(
+                now - g_speedingCandidateLastSeenAt) <
+                kSpeedingTargetLostGraceMs &&
+            tracked &&
+            VehicleAbsoluteSpeed(tracked->vehicle) >=
+                g_speedLimitMetersPerSecond) {
+            // A brief FOV/range miss must not make the action prompt and
+            // target label alternate. Keep the confirmed offender actionable
+            // long enough for a human ENTER press.
+            best = tracked;
+        } else {
+            g_speedingCandidate = nullptr;
+            g_speedingCandidateSince = 0;
+            g_speedingCandidateLastSeenAt = 0;
+            g_policePursuitSession.SelectCandidate(nullptr);
+            return;
+        }
     }
     if (g_speedingCandidate != best->simable) {
         g_speedingCandidate = best->simable;
         g_speedingCandidateSince = now;
+        g_speedingCandidateLastSeenAt = now;
         g_policePursuitSession.SelectCandidate(best->simable);
         return;
+    }
+    if (bestIsCurrentlyVisible) {
+        g_speedingCandidateLastSeenAt = now;
     }
     if (static_cast<DWORD>(now - g_speedingCandidateSince) <
         g_detectionConfirmationMs) {
@@ -1768,10 +1815,12 @@ void UpdateController() {
             g_focusRacer = nullptr;
             g_speedingCandidate = nullptr;
             g_speedingCandidateSince = 0;
+            g_speedingCandidateLastSeenAt = 0;
             g_acceptedSpeedingOffender = nullptr;
             g_enterWasDown = false;
-            g_nextPursuitPromptAt = 0;
             g_nextPursuitRequestAt = 0;
+            g_nextPoliceHudPanelRefreshAt = 0;
+            g_lastPoliceHudPanelText[0] = '\0';
             InterlockedExchangePointer(
                 &g_pendingPursuitPlayerVehicle, nullptr);
             g_playerPursuitAi.StartPatrol();
@@ -1804,15 +1853,15 @@ void UpdateController() {
         PoliceRaceFeaturesEnabled();
     if (!g_wasPoliceMode) {
         g_nextRetargetAt = 0;
-        g_nextTargetMessageAt = 0;
-        g_nextDebugTargetAt = 0;
+        g_nextPoliceHudPanelRefreshAt = 0;
+        g_lastPoliceHudPanelText[0] = '\0';
         g_nextPursuitTelemetryAt = 0;
         g_lastDebugTarget = nullptr;
         g_speedingCandidate = nullptr;
         g_speedingCandidateSince = 0;
+        g_speedingCandidateLastSeenAt = 0;
         g_acceptedSpeedingOffender = nullptr;
         g_enterWasDown = false;
-        g_nextPursuitPromptAt = 0;
         g_nextPursuitRequestAt = 0;
         InterlockedExchangePointer(
             &g_pendingPursuitPlayerVehicle, nullptr);
@@ -1945,64 +1994,6 @@ void HidePlayerRelativePursuitMeter(void* hud) {
 bool RequestGenericHudMessage(
     void* hud, const char* text);
 
-void ShowFocusedTargetInfo(void* hud) {
-    if (!g_showTargetInfo) return;
-    void* targetSimable =
-        g_policePursuitSession.IsActive()
-            ? g_policePursuitSession.activeTarget
-            : g_focusRacer;
-    auto* target = FindPursuitTarget(targetSimable);
-    if (!target) return;
-    const DWORD now = GetTickCount();
-    if (static_cast<LONG>(g_nextTargetMessageAt - now) > 0) return;
-    g_nextTargetMessageAt = now + kTargetMessageRefreshMs;
-
-    const char* vehicleName = VehicleName(target->vehicle);
-    if (!vehicleName || !*vehicleName) vehicleName = "RACER";
-    void* pursuit =
-        g_policePursuitSession.IsActive()
-            ? g_policePursuitSession.activePursuit
-            : target->pursuit;
-    const int unitCount =
-        IsSupportedPursuit(pursuit)
-            ? PursuitCopCount(pursuit)
-            : target->nativeCopCount;
-    const bool cooldown =
-        IsSupportedPursuit(pursuit) &&
-        IsReadable(
-            pursuit,
-            game::layout::PursuitCooldownActive + 1) &&
-        game::Field<std::uint8_t>(
-            pursuit,
-            game::layout::PursuitCooldownActive) != 0;
-    const bool inSight =
-        IsSupportedPursuit(pursuit)
-            ? PursuitPerpInSight(pursuit)
-            : target->inSight;
-    const bool canBust =
-        IsSupportedPursuit(pursuit) &&
-        PursuitMeterCanShowBusted(pursuit);
-    char text[48]{};
-    if (canBust) {
-        wsprintfA(
-            text, "TARGET %.20s - BUST", vehicleName);
-    } else if (cooldown) {
-        wsprintfA(
-            text, "TARGET %.16s - SEARCH U%ld",
-            vehicleName, unitCount);
-    } else if (unitCount <= 0) {
-        wsprintfA(
-            text, "TARGET %.18s - NO UNITS", vehicleName);
-    } else {
-        wsprintfA(
-            text, "TARGET %.16s - %s U%ld",
-            vehicleName,
-            inSight ? "PURSUED" : "EVADING",
-            unitCount);
-    }
-    RequestGenericHudMessage(hud, text);
-}
-
 bool RequestGenericHudMessage(
     void* hud, const char* text) {
     if (!text || !*text) return false;
@@ -2043,56 +2034,7 @@ bool RequestGenericHudMessage(
     return true;
 }
 
-bool ShowPursuitStartPrompt(void* hud) {
-    if (g_policePursuitSession.IsJoining() ||
-        g_policePursuitSession.IsActive()) {
-        return false;
-    }
-    void* offenderSimable =
-        g_acceptedSpeedingOffender
-            ? g_acceptedSpeedingOffender
-            : g_speedingCandidate;
-    auto* target = FindPursuitTarget(offenderSimable);
-    if (!target) return false;
-
-    const DWORD now = GetTickCount();
-    if (!g_acceptedSpeedingOffender &&
-        (g_speedingCandidate != target->simable ||
-         static_cast<DWORD>(
-             now - g_speedingCandidateSince) <
-             g_detectionConfirmationMs)) {
-        return false;
-    }
-    if (static_cast<LONG>(
-            g_nextPursuitPromptAt - now) > 0) {
-        return true;
-    }
-    g_nextPursuitPromptAt =
-        now + kPursuitPromptRefreshMs;
-
-    char text[48]{};
-    if (g_acceptedSpeedingOffender) {
-        lstrcpynA(
-            text, "PURSUIT REQUEST ACCEPTED",
-            static_cast<int>(sizeof(text)));
-    } else {
-        const int speedKph = static_cast<int>(
-            VehicleAbsoluteSpeed(target->vehicle) *
-                kKilometersPerHourPerMeterPerSecond +
-            0.5f);
-        wsprintfA(
-            text, "SPEEDING %ld KM/H - PRESS ENTER",
-            speedKph);
-    }
-    return RequestGenericHudMessage(hud, text);
-}
-
-void ShowDebugTarget(void* hud) {
-    void* targetSimable =
-        g_policePursuitSession.IsActive()
-            ? g_policePursuitSession.activeTarget
-            : g_focusRacer;
-    auto* target = FindPursuitTarget(targetSimable);
+void LogFocusedTarget(const PursuitTargetContext* target) {
     if (!target) {
         g_lastDebugTarget = nullptr;
         return;
@@ -2119,29 +2061,157 @@ void ShowDebugTarget(void* hud) {
             target->inSight ? 1 : 0);
         DebugWrite(line);
         g_lastDebugTarget = target->simable;
-        g_nextDebugTargetAt = 0;
     }
-    if (!g_debugTargetOverlay) return;
+}
+
+bool BuildPoliceHudPanelText(
+    char* text, int textCapacity,
+    PursuitTargetContext** displayedTarget) {
+    if (!text || textCapacity <= 0) return false;
+    text[0] = '\0';
+
+    void* targetSimable = nullptr;
+    if (g_policePursuitSession.IsActive()) {
+        targetSimable =
+            g_policePursuitSession.activeTarget;
+    } else if (g_policePursuitSession.IsJoining()) {
+        targetSimable =
+            g_policePursuitSession.candidateTarget;
+    } else if (g_acceptedSpeedingOffender) {
+        targetSimable = g_acceptedSpeedingOffender;
+    } else if (g_speedingCandidate) {
+        targetSimable = g_speedingCandidate;
+    } else {
+        targetSimable = g_focusRacer;
+    }
+
+    auto* target = FindPursuitTarget(targetSimable);
+    if (displayedTarget) *displayedTarget = target;
+    if (!target) return false;
+
+    const char* vehicleName = VehicleName(target->vehicle);
+    if (!vehicleName || !*vehicleName) vehicleName = "RACER";
+
+    if (g_policePursuitSession.IsJoining()) {
+        wsprintfA(
+            text, "DISPATCHING TARGET %.24s",
+            vehicleName);
+        return true;
+    }
+
+    if (g_policePursuitSession.IsActive()) {
+        void* pursuit =
+            g_policePursuitSession.activePursuit;
+        const int unitCount =
+            IsSupportedPursuit(pursuit)
+                ? PursuitCopCount(pursuit)
+                : target->nativeCopCount;
+        const bool cooldown =
+            IsSupportedPursuit(pursuit) &&
+            IsReadable(
+                pursuit,
+                game::layout::PursuitCooldownActive + 1) &&
+            game::Field<std::uint8_t>(
+                pursuit,
+                game::layout::PursuitCooldownActive) != 0;
+        const bool inSight =
+            IsSupportedPursuit(pursuit)
+                ? PursuitPerpInSight(pursuit)
+                : target->inSight;
+        const bool canBust =
+            IsSupportedPursuit(pursuit) &&
+            PursuitMeterCanShowBusted(pursuit);
+        if (canBust) {
+            wsprintfA(
+                text, "TARGET %.20s - BUST",
+                vehicleName);
+        } else if (cooldown) {
+            wsprintfA(
+                text, "TARGET %.16s - SEARCH U%ld",
+                vehicleName, unitCount);
+        } else if (unitCount <= 0) {
+            wsprintfA(
+                text, "TARGET %.18s - NO UNITS",
+                vehicleName);
+        } else {
+            wsprintfA(
+                text, "TARGET %.16s - %s U%ld",
+                vehicleName,
+                inSight ? "PURSUED" : "EVADING",
+                unitCount);
+        }
+        return true;
+    }
 
     const DWORD now = GetTickCount();
-    if (static_cast<LONG>(g_nextDebugTargetAt - now) > 0) return;
-    g_nextDebugTargetAt = now + kDebugTargetRefreshMs;
+    const bool promptConfirmed =
+        g_acceptedSpeedingOffender ||
+        (g_speedingCandidate == target->simable &&
+         static_cast<DWORD>(
+             now - g_speedingCandidateSince) >=
+             g_detectionConfirmationMs);
+    if (promptConfirmed) {
+        if (g_acceptedSpeedingOffender) {
+            lstrcpynA(
+                text, "PURSUIT REQUEST ACCEPTED",
+                textCapacity);
+        } else {
+            // Keep the string stable. Continuously embedding the live speed
+            // made the stock message widget restart its transition on almost
+            // every frame.
+            wsprintfA(
+                text, "SPEEDING %.20s - ENTER: PURSUE",
+                vehicleName);
+        }
+        return true;
+    }
 
-    char text[48]{};
-    wsprintfA(
-        text, "TARGET %ld: %.24s",
-        target->raceIndex + 1, vehicleName);
-    RequestGenericHudMessage(hud, text);
+    if (g_showTargetInfo || g_debugTargetOverlay) {
+        wsprintfA(
+            text, "TARGET %ld: %.24s",
+            target->raceIndex + 1, vehicleName);
+        return true;
+    }
+    return false;
+}
+
+void UpdatePoliceHudPanel(void* hud) {
+    char text[64]{};
+    PursuitTargetContext* target = nullptr;
+    const bool hasMessage =
+        BuildPoliceHudPanelText(
+            text, static_cast<int>(sizeof(text)),
+            &target);
+    LogFocusedTarget(target);
+
+    if (!hasMessage) {
+        g_lastPoliceHudPanelText[0] = '\0';
+        g_nextPoliceHudPanelRefreshAt = 0;
+        return;
+    }
+
+    const DWORD now = GetTickCount();
+    const bool changed =
+        lstrcmpA(text, g_lastPoliceHudPanelText) != 0;
+    if (!changed &&
+        static_cast<LONG>(
+            g_nextPoliceHudPanelRefreshAt - now) > 0) {
+        return;
+    }
+    if (RequestGenericHudMessage(hud, text)) {
+        lstrcpynA(
+            g_lastPoliceHudPanelText, text,
+            static_cast<int>(
+                sizeof(g_lastPoliceHudPanelText)));
+        g_nextPoliceHudPanelRefreshAt =
+            now + kPoliceHudPanelRefreshMs;
+    }
 }
 
 void ApplyPursuitHud(void* hud) {
     if (!PolicePlayerMode(nullptr, nullptr)) return;
     HidePlayerRelativePursuitMeter(hud);
-    ShowFocusedTargetInfo(hud);
-    if (!ShowPursuitStartPrompt(hud) &&
-        !g_showTargetInfo) {
-        ShowDebugTarget(hud);
-    }
+    UpdatePoliceHudPanel(hud);
 }
 
 bool IsCarSfxSiren(const game::CarSfxComponent* component) {
@@ -2610,16 +2680,43 @@ void CPA_THISCALL HookCopManagerUpdate(void* manager) {
     void* pending = InterlockedCompareExchangePointer(
         &g_pendingPursuitPlayerVehicle,
         nullptr, nullptr);
-    void* request =
+    const bool requestFieldReadable =
         IsReadable(
             manager,
             game::layout::CopManagerPursuitRequestVehicle +
-                sizeof(void*))
-            ? game::Field<void*>(
-                  manager,
-                  game::layout::
-                      CopManagerPursuitRequestVehicle)
-            : nullptr;
+                sizeof(void*));
+    void* request = requestFieldReadable
+        ? game::Field<void*>(
+              manager,
+              game::layout::CopManagerPursuitRequestVehicle)
+        : nullptr;
+
+    // HUD/controller updates and AICopManager run at different points of the
+    // frame. The game's transient request slot may be reset between them.
+    // Present our accepted request again immediately before the exact native
+    // consumer executes. Never overwrite a request owned by another AI cop.
+    if (pending && requestFieldReadable) {
+        if (!request) {
+            game::Field<void*>(
+                manager,
+                game::layout::
+                    CopManagerPursuitRequestVehicle) = pending;
+            request = pending;
+            if (!g_pursuitRequestBrokerRearmedLogged) {
+                DebugWrite(
+                    "late pursuit broker rearmed PlayerCar request "
+                    "for native AICopManager update");
+                g_pursuitRequestBrokerRearmedLogged = true;
+            }
+        } else if (
+            request != pending &&
+            !g_pursuitRequestBrokerDeferredLogged) {
+            DebugWrite(
+                "late pursuit broker deferred PlayerCar request; "
+                "native police unit owns request slot");
+            g_pursuitRequestBrokerDeferredLogged = true;
+        }
+    }
     g_playerPursuitRequestInFlightVehicle =
         request && request == pending
             ? request

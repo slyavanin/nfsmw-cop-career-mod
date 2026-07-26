@@ -243,6 +243,9 @@ void PlayerPursuitAiAdapter::StartPatrol() {
     inPursuit = false;
     canSeeTarget = false;
     withinEngagementRadius = false;
+    requestReturnedLogged = false;
+    startPursuitLogged = false;
+    setInPursuitLogged = false;
 }
 
 void PlayerPursuitAiAdapter::StartPursuit(void* target) {
