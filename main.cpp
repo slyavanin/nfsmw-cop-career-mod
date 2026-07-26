@@ -96,21 +96,14 @@ bool g_sirenAIBodyLogged = false;
 bool g_playerAudioStateDumped = false;
 bool g_copAudioStateDumped = false;
 bool g_sirenControllerStateDumped = false;
-bool g_deferredSirenTickLogged = false;
-bool g_deferredSirenRelinkLogged = false;
+bool g_nativeSirenMaskLogged = false;
 bool g_carSfxBindHookInstalled = false;
 bool g_carSfxCreateHookInstalled = false;
 bool g_carSfxContainerHookInstalled = false;
 bool g_finalAudioSnapshotHookInstalled = false;
 volatile LONG g_carSfxSirenBindCount = 0;
-volatile LONG g_carSfxContainerRecordIndex = 0;
-void* g_recentCarSfxContainers[256]{};
 game::CarSfxSiren* g_lastPlayerSirenController = nullptr;
 game::CarSfxContainer* g_lastPlayerSirenOwner = nullptr;
-game::CarSfxSiren* g_lastCopSirenController = nullptr;
-game::CarSfxContainer* g_lastCopSirenOwner = nullptr;
-game::MixerControls g_playerSirenPrimaryMixer{};
-game::MixerControls g_playerSirenActiveMixer{};
 DWORD g_nextAbilityPatchAttemptAt = 0;
 unsigned g_abilityPatchAttempts = 0;
 DWORD g_retargetIntervalMs = kDefaultRetargetIntervalMs;
@@ -656,11 +649,7 @@ void UpdateController() {
         if (g_wasPoliceMode) {
             RestoreTrackBarriers();
             g_focusRacer = nullptr;
-            g_lastPlayerSirenController = nullptr;
-            g_lastPlayerSirenOwner = nullptr;
             g_sirenControllerStateDumped = false;
-            g_deferredSirenTickLogged = false;
-            g_deferredSirenRelinkLogged = false;
             DebugWrite("police-player mode ended");
         }
         g_wasPoliceMode = false;
@@ -680,23 +669,6 @@ void UpdateController() {
     RetargetAllCops(playerVehicle, playerSimable, racer);
 }
 
-game::CarSfxContainer* FindPlayerCarSfxContainer(
-    game::VehicleAudioState* audioState) {
-    if (!audioState) return nullptr;
-    for (void* candidate : g_recentCarSfxContainers) {
-        auto* container =
-            static_cast<game::CarSfxContainer*>(candidate);
-        if (!IsReadable(
-                container,
-                game::CarSfxContainer::MinimumReadableSize) ||
-            container->State() != audioState) {
-            continue;
-        }
-        return container;
-    }
-    return nullptr;
-}
-
 bool IsCarSfxSiren(const game::CarSfxComponent* component) {
     return IsReadable(component) &&
         *reinterpret_cast<void* const*>(component) ==
@@ -712,167 +684,6 @@ std::uint32_t BuildCarSfxComponentKey(
     key =
         (key << 7) | static_cast<std::uint32_t>(componentBit);
     return key << 4;
-}
-
-bool CreateDeferredPlayerSiren(
-    game::CarSfxContainer* owner,
-    game::VehicleAudioState* audioState) {
-    if (!IsReadable(
-            owner, game::CarSfxContainer::MinimumReadableSize) ||
-        !audioState || owner->State() != audioState) {
-        return false;
-    }
-
-    auto* cursor = owner->ActiveComponents();
-    game::CarSfxComponent* tail = nullptr;
-    for (int i = 0; cursor && i < 64; ++i) {
-        if (!IsReadable(cursor, sizeof(void*) * 2)) return false;
-        if (IsCarSfxSiren(cursor)) {
-            g_lastPlayerSirenController =
-                static_cast<game::CarSfxSiren*>(cursor);
-            g_lastPlayerSirenOwner = owner;
-            return true;
-        }
-        tail = cursor;
-        cursor = static_cast<game::CarSfxComponent*>(cursor->Next());
-    }
-    if (cursor) return false;
-
-    const auto* context = owner->Context();
-    if (!IsReadable(context, 0x10u)) return false;
-
-    const auto createSiren = reinterpret_cast<CreateCarSfxSirenFn>(
-        Rebase(game::address::function::CreateCarSfxSiren));
-    auto* siren =
-        static_cast<game::CarSfxSiren*>(createSiren(0));
-    if (!IsReadable(siren, game::CarSfxSiren::Size) ||
-        !IsCarSfxSiren(siren)) {
-        return false;
-    }
-    siren->Key() = BuildCarSfxComponentKey(
-        context->OwnerType(), owner->Channel(),
-        game::CarSfxSiren::ComponentBit);
-
-    using BindFn = void(CPA_THISCALL*)(void*, void*);
-    const auto bind =
-        VirtualFunction<BindFn>(siren, game::slot::CarSfxBind);
-    using InitializeFn = void(CPA_THISCALL*)(void*);
-    const auto initialize = VirtualFunction<InitializeFn>(siren, 7);
-    if (!bind || !initialize) return false;
-    bind(siren, owner);
-
-    siren->Next() = nullptr;
-    if (tail) {
-        tail->Next() = siren;
-    } else {
-        owner->ActiveComponents() = siren;
-    }
-    ++owner->ActiveComponentCount();
-
-    // A component created during the normal container pass receives mixer
-    // routes before Initialize(). A deferred component misses that pass.
-    // Clone the controls of a live native cop siren when available, keeping
-    // private storage so cleanup cannot mutate the AI cop's routes.
-    const auto* primaryMixer =
-        reinterpret_cast<const game::MixerControls*>(
-            Rebase(game::address::global::DefaultSirenPrimaryMixer));
-    const auto* activeMixer =
-        reinterpret_cast<const game::MixerControls*>(
-            Rebase(game::address::global::DefaultSirenActiveMixer));
-    if (IsReadable(
-            g_lastCopSirenController, game::CarSfxSiren::Size) &&
-        IsCarSfxSiren(g_lastCopSirenController)) {
-        const auto* candidatePrimary =
-            g_lastCopSirenController->PrimaryMixer();
-        const auto* candidateActive =
-            g_lastCopSirenController->ActiveMixer();
-        if (IsReadable(candidatePrimary, sizeof(*candidatePrimary))) {
-            primaryMixer = candidatePrimary;
-        }
-        if (IsReadable(candidateActive, sizeof(*candidateActive))) {
-            activeMixer = candidateActive;
-        }
-    }
-    if (!IsReadable(primaryMixer, sizeof(*primaryMixer)) ||
-        !IsReadable(activeMixer, sizeof(*activeMixer))) {
-        return false;
-    }
-    std::memcpy(
-        &g_playerSirenPrimaryMixer, primaryMixer,
-        sizeof(g_playerSirenPrimaryMixer));
-    std::memcpy(
-        &g_playerSirenActiveMixer, activeMixer,
-        sizeof(g_playerSirenActiveMixer));
-
-    // The global fallback route is valid structurally, but it can still hold
-    // zero gain when no native AI cop siren has been initialized yet. The
-    // deferred player component owns this private copy, so make both gain
-    // controls audible without changing any global or AI-cop mixer state.
-    g_playerSirenActiveMixer.NormalizeAudibleGain();
-
-    siren->PrimaryMixer() = &g_playerSirenPrimaryMixer;
-    siren->ActiveMixer() = &g_playerSirenActiveMixer;
-    initialize(siren);
-
-    g_lastPlayerSirenController = siren;
-    g_lastPlayerSirenOwner = owner;
-    DebugWrite("native player CARSFX_Siren created after vehicle initialization");
-    return true;
-}
-
-bool EnsureDeferredPlayerSirenLinked(
-    game::CarSfxContainer* owner, game::CarSfxSiren* siren) {
-    if (!IsReadable(
-            owner, game::CarSfxContainer::MinimumReadableSize) ||
-        !IsReadable(siren, sizeof(void*) * 2)) {
-        return false;
-    }
-
-    auto* cursor = owner->ActiveComponents();
-    game::CarSfxComponent* tail = nullptr;
-    for (int i = 0; cursor && i < 64; ++i) {
-        if (!IsReadable(cursor, sizeof(void*) * 2)) return false;
-        if (cursor == siren) return true;
-        tail = cursor;
-        cursor = static_cast<game::CarSfxComponent*>(cursor->Next());
-    }
-    if (cursor) return false;
-
-    siren->Next() = nullptr;
-    if (tail) {
-        tail->Next() = siren;
-    } else {
-        owner->ActiveComponents() = siren;
-    }
-    ++owner->ActiveComponentCount();
-    if (!g_deferredSirenRelinkLogged) {
-        DebugWrite(
-            "player siren restored in finalized native CARSFX list");
-        g_deferredSirenRelinkLogged = true;
-    }
-    return true;
-}
-
-void PrimeDeferredPlayerSiren() {
-    auto* siren = g_lastPlayerSirenController;
-    auto* owner = g_lastPlayerSirenOwner;
-    if (!IsReadable(siren, game::CarSfxSiren::Size) ||
-        !IsCarSfxSiren(siren)) {
-        return;
-    }
-    if (!EnsureDeferredPlayerSirenLinked(owner, siren)) return;
-
-    // The component is linked into the owner's native +0x24 CARSFX list.
-    // Its normal audio-frame pass therefore calls state and sound updates on
-    // the correct thread. Only seed the late-created mode cache here: calling
-    // those virtual methods again from the HUD tick submits the same voice
-    // out of phase and makes the audio engine repeatedly replace its handle.
-    siren->CachedMode() = g_liveSirenState;
-    if (!g_deferredSirenTickLogged) {
-        DebugWrite(
-            "deferred player siren handed to native audio-frame updates");
-        g_deferredSirenTickLogged = true;
-    }
 }
 
 void UpdatePoliceSirenBackingState() {
@@ -929,13 +740,6 @@ void UpdatePoliceSirenBackingState() {
                 game::VehicleAudioState::MinimumReadableSize)) {
             continue;
         }
-        if (!g_lastPlayerSirenController) {
-            auto* container = FindPlayerCarSfxContainer(audioState);
-            if (container) {
-                CreateDeferredPlayerSiren(container, audioState);
-            }
-        }
-        PrimeDeferredPlayerSiren();
         if (!g_sirenAudioComponentLogged) {
             DebugWrite("player vehicle audio state found");
             g_sirenAudioComponentLogged = true;
@@ -959,12 +763,9 @@ void UpdatePoliceSirenBackingState() {
                 IsReadable(
                     g_lastPlayerSirenOwner,
                     game::CarSfxContainer::MinimumReadableSize) &&
-                IsCarSfxSiren(g_lastPlayerSirenController);
+                IsCarSfxSiren(g_lastPlayerSirenController) &&
+                g_lastPlayerSirenOwner->State() == audioState;
             if (hasPlayerController) {
-                // Reassert the secondary owner link after world setup in case
-                // another CARSFX initialization pass cleared it.
-                g_lastPlayerSirenController->ActiveOwner() =
-                    g_lastPlayerSirenOwner;
                 DebugSirenController(
                     "police player", g_lastPlayerSirenController,
                     g_lastPlayerSirenOwner);
@@ -972,23 +773,10 @@ void UpdatePoliceSirenBackingState() {
                     g_lastPlayerSirenController->ActiveMixer(),
                     g_lastPlayerSirenController->Voice());
                 DebugWrite(
-                    g_lastPlayerSirenOwner->State() == audioState
-                        ? "player CARSFX_Siren is bound to the active audio state"
-                        : "player CARSFX_Siren belongs to a different audio state");
+                    "player CARSFX_Siren is bound to the active audio state");
             } else {
                 DebugWrite(
-                    "no native CARSFX_Siren controller was created for the player");
-            }
-            if (IsReadable(
-                    g_lastCopSirenController,
-                    game::CarSfxSiren::Size) &&
-                IsReadable(
-                    g_lastCopSirenOwner,
-                    game::CarSfxContainer::MinimumReadableSize) &&
-                IsCarSfxSiren(g_lastCopSirenController)) {
-                DebugSirenController(
-                    "AI cop", g_lastCopSirenController,
-                    g_lastCopSirenOwner);
+                    "no current native CARSFX_Siren controller for the player");
             }
             g_sirenControllerStateDumped = true;
         }
@@ -1096,23 +884,26 @@ void* CPA_THISCALL HookCreateCarSfxComponent(
 
 void CPA_THISCALL HookInitializeCarSfxContainer(
     void* self, std::uint32_t componentMask) {
-    // Let the stock initializer finish before publishing the pointer to the
-    // HUD thread; the previous implementation modified this construction
-    // phase and could start CARSFX on a partial vehicle graph.
-    g_originalInitializeCarSfxContainer(self, componentMask);
-    if (!IsReadable(
-            self, game::CarSfxContainer::MinimumReadableSize)) {
-        return;
+    auto* container = static_cast<game::CarSfxContainer*>(self);
+    if (g_enabled && g_policeSirenEnabled &&
+        IsReadable(
+            container,
+            game::CarSfxContainer::MinimumReadableSize)) {
+        auto* context = container->Context();
+        if (IsReadable(context, 0x10u) && context->OwnerType() == 0) {
+            componentMask |=
+                (1u << game::CarSfxSiren::ComponentBit);
+            if (!g_nativeSirenMaskLogged) {
+                DebugWrite(
+                    "native player siren requested in CARSFX component mask");
+                g_nativeSirenMaskLogged = true;
+            }
+        }
     }
-    const LONG sequence = InterlockedIncrement(
-        &g_carSfxContainerRecordIndex);
-    InterlockedExchangePointer(
-        reinterpret_cast<void* volatile*>(
-            &g_recentCarSfxContainers[
-                static_cast<unsigned>(sequence) %
-                (sizeof(g_recentCarSfxContainers) /
-                 sizeof(g_recentCarSfxContainers[0]))]),
-        self);
+
+    // The stock pass now owns creation, list insertion, mixer routing,
+    // frame updates and destruction just as it does for every AI siren.
+    g_originalInitializeCarSfxContainer(self, componentMask);
 }
 
 void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
@@ -1131,18 +922,7 @@ void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner) {
     // for owner type 0 (the player).  The CARSFX manager uses this link to
     // activate and spatialize the controller, so a police player can have a
     // valid siren mode while the siren object remains silent.
-    const int ownerType = container->OwnerType();
-    auto* audioState = container->State();
-    const bool isPlayerAudio =
-        IsReadable(
-            audioState,
-            game::VehicleAudioState::MinimumReadableSize) &&
-        audioState->Type() == 0;
-    if (ownerType == 2 && !isPlayerAudio) {
-        g_lastCopSirenController = siren;
-        g_lastCopSirenOwner = container;
-    }
-    if (!isPlayerAudio) return;
+    if (container->OwnerType() != 0) return;
     g_lastPlayerSirenController = siren;
     g_lastPlayerSirenOwner = container;
     if (!g_enabled || !g_policeSirenEnabled) return;
@@ -1389,7 +1169,7 @@ bool InstallCarSfxComponentFactoryHook() {
     return true;
 }
 
-bool InstallCarSfxContainerRecorderHook() {
+bool InstallCarSfxContainerMaskHook() {
     if (g_carSfxContainerHookInstalled || !g_policeSirenEnabled) return true;
     auto* target = reinterpret_cast<std::uint8_t*>(
         Rebase(game::address::function::InitializeCarSfxContainer));
@@ -1399,7 +1179,7 @@ bool InstallCarSfxContainerRecorderHook() {
             sizeof(kExpectedInitializeCarSfxPrologue)) != 0) {
         DebugWrite(
             "unsupported speed.exe: CARSFX container initializer mismatch; "
-            "deferred player siren disabled");
+            "native player siren mask hook disabled");
         return false;
     }
 
@@ -1440,7 +1220,7 @@ bool InstallCarSfxContainerRecorderHook() {
     FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     g_carSfxContainerHookInstalled = true;
-    DebugWrite("CARSFX container recorder hook installed");
+    DebugWrite("CARSFX native player siren mask hook installed");
     return true;
 }
 
@@ -1542,7 +1322,7 @@ DWORD WINAPI InitializePlugin(void*) {
     // CARSFX controllers can be constructed during the initial world load,
     // before the delayed gameplay hooks are safe to install.
     InstallCarSfxComponentFactoryHook();
-    InstallCarSfxContainerRecorderHook();
+    InstallCarSfxContainerMaskHook();
     InstallCarSfxSirenBindHook();
     Sleep(2000);
     // Wine can establish the process working directory shortly after ASI
@@ -1554,7 +1334,7 @@ DWORD WINAPI InitializePlugin(void*) {
         return 0;
     }
     InstallCarSfxComponentFactoryHook();
-    InstallCarSfxContainerRecorderHook();
+    InstallCarSfxContainerMaskHook();
     InstallCarSfxSirenBindHook();
     if (!InstallHudTickHook()) return 0;
     InstallFinalAudioSnapshotHook();

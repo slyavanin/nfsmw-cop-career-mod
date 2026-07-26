@@ -17,10 +17,10 @@ remain solid.
 
 With `[PoliceSiren] Enabled = 1`, the player uses the game's native spatial
 police siren. `ActiveState` selects the native `CARSFX_Siren` mode from `0`
-through `3`. The implementation overrides the final per-frame audio snapshot
-for the police player; the game then commits that value into the persistent
-vehicle state read by `CARSFX_Siren`. Game pause, distance, camera position,
-and mixer volume therefore continue to work normally.
+through `3`. The siren is requested in the player's native CARSFX component
+mask and is therefore created, mixed, updated, paused, and destroyed by the
+same game code as an AI police siren. The final per-frame audio snapshot
+supplies its mode without creating a second voice or private mixer route.
 
 Police ability keys are configurable in `CopPlayerAlly.ini`. Defaults:
 

@@ -37,8 +37,6 @@ inline constexpr std::uintptr_t VehicleInterfaceHandle = 0x004040E0u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponents = 0x00913E74u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
     0x00913E7Cu;
-inline constexpr std::uintptr_t DefaultSirenPrimaryMixer = 0x00914380u;
-inline constexpr std::uintptr_t DefaultSirenActiveMixer = 0x009143C0u;
 }  // namespace global
 
 namespace vtable {
@@ -144,12 +142,6 @@ public:
     const std::uint32_t& PackedGain() const { return words_[0]; }
     const std::uint32_t& PackedPitch() const { return words_[1]; }
     const std::uint32_t& SpatialGain() const { return words_[2]; }
-
-    void NormalizeAudibleGain() {
-        PackedGain() = 0x7FFF7FFFu;
-        SpatialGain() =
-            (SpatialGain() & 0xFFFF8000u) | 0x00007FFFu;
-    }
 
 private:
     std::uint32_t words_[Size / sizeof(std::uint32_t)]{};
