@@ -44,6 +44,9 @@ inline constexpr std::uintptr_t ShouldTerminatePursuit = 0x0040ADC0u;
 // IPursuit::GetCopCount. The stock implementation reads the number of
 // AICopCar participants accepted by AIPursuit.
 inline constexpr std::uintptr_t GetPursuitCopCount = 0x00433C90u;
+// IPursuit::CanShowBusted. In the original player-as-racer flow its result is
+// consumed by local-player HUD/control code.
+inline constexpr std::uintptr_t CanShowPursuitBusted = 0x00433BE0u;
 // HudMinimap normally routes the local PlayerCar through its dedicated
 // orange-arrow path. These are the three local-player branches that must be
 // toggled for a police player to use the native AI-police marker path.
@@ -99,6 +102,7 @@ inline constexpr std::size_t VehiclePursuit = 40;
 inline constexpr std::size_t PursuitTarget = 2;
 inline constexpr std::size_t PursuitCopCount = 3;
 inline constexpr std::size_t PursuitShouldTerminate = 28;
+inline constexpr std::size_t PursuitCanShowBusted = 25;
 inline constexpr std::size_t CarSfxBind = 5;
 inline constexpr std::size_t LegacyGetTarget = 0x64u / sizeof(void*);
 inline constexpr std::size_t AiVehicle = 2;

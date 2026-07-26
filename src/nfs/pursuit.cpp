@@ -62,7 +62,8 @@ float PursuitTimeUntilBusted(void* pursuit) {
 
 bool PursuitMeterCanShowBusted(void* pursuit) {
     using Function = bool(CPA_THISCALL*)(void*);
-    const auto function = VirtualFunction<Function>(pursuit, 25);
+    const auto function = VirtualFunction<Function>(
+        pursuit, game::slot::PursuitCanShowBusted);
     return function &&
            IsExecutableAddress(reinterpret_cast<void*>(function)) &&
            function(pursuit);

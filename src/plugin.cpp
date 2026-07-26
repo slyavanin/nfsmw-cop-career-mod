@@ -86,6 +86,8 @@ CopManagerUpdateFn g_originalCopManagerUpdate = nullptr;
 PursuitShouldTerminateFn g_originalPursuitShouldTerminate = nullptr;
 using PursuitCopCountFn = int(CPA_THISCALL*)(void*);
 PursuitCopCountFn g_originalPursuitCopCount = nullptr;
+using PursuitCanShowBustedFn = bool(CPA_THISCALL*)(void*);
+PursuitCanShowBustedFn g_originalPursuitCanShowBusted = nullptr;
 void* g_trampoline = nullptr;
 void* g_carSfxContainerTrampoline = nullptr;
 void* g_setSoundControlFlagTrampoline = nullptr;
@@ -131,6 +133,7 @@ bool g_copManagerUpdateHookInstalled = false;
 bool g_copManagerCreateTaskHookInstalled = false;
 bool g_pursuitLifetimeHookInstalled = false;
 bool g_pursuitCopCountHookInstalled = false;
+bool g_pursuitBustedIsolationHookInstalled = false;
 bool g_playerRequestWasConsumed = false;
 bool g_playerPursuitInitializationPending = false;
 void* g_lastPlayerPursuitLifetimeGuard = nullptr;
@@ -2340,6 +2343,21 @@ int CPA_THISCALL HookPursuitCopCount(void* pursuit) {
         : nativeCount;
 }
 
+bool CPA_THISCALL HookPursuitCanShowBusted(void* pursuit) {
+    // Most Wanted assumes that every pursuit displayed through the local
+    // player's HUD has the local PlayerCar as its perpetrator. Once the
+    // police player contributes a non-zero cop count, allowing this method to
+    // return true routes the stock BUSTED result back to PlayerCar, freezes
+    // its controls, and reports the officer as arrested. AI-racer completion
+    // needs a separate target-side result path; never enter the player-side
+    // arrest path for a police-player pursuit.
+    if (IsPolicePlayerPursuit(pursuit)) {
+        return false;
+    }
+    return g_originalPursuitCanShowBusted &&
+        g_originalPursuitCanShowBusted(pursuit);
+}
+
 void CPA_THISCALL HookMinimapTick(
     void* self, void* player) {
     g_insideMinimapTick = true;
@@ -2830,6 +2848,41 @@ bool InstallPursuitCopCountHook() {
     return true;
 }
 
+bool InstallPursuitBustedIsolationHook() {
+    if (g_pursuitBustedIsolationHookInstalled) return true;
+    auto** slot = reinterpret_cast<void**>(
+        Rebase(game::address::vtable::PursuitInterface) +
+        game::slot::PursuitCanShowBusted * sizeof(void*));
+    if (!IsReadable(slot) ||
+        *slot != reinterpret_cast<void*>(
+            Rebase(game::address::function::CanShowPursuitBusted))) {
+        DebugWrite(
+            "IPursuit busted-result signature mismatch; "
+            "police-player pursuit disabled");
+        return false;
+    }
+
+    DWORD oldProtect = 0;
+    if (!VirtualProtect(
+            slot, sizeof(void*), PAGE_READWRITE, &oldProtect)) {
+        DebugWrite(
+            "failed to make IPursuit busted-result slot writable");
+        return false;
+    }
+    g_originalPursuitCanShowBusted =
+        reinterpret_cast<PursuitCanShowBustedFn>(*slot);
+    *slot = reinterpret_cast<void*>(
+        &HookPursuitCanShowBusted);
+    DWORD ignored = 0;
+    VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
+    FlushInstructionCache(
+        GetCurrentProcess(), slot, sizeof(void*));
+    g_pursuitBustedIsolationHookInstalled = true;
+    DebugWrite(
+        "police-player pursuit isolated from local BUSTED result");
+    return true;
+}
+
 void WriteRelativeJump(
     std::uint8_t* instruction, const void* destination) {
     cpa::WriteRelativeJump(instruction, destination);
@@ -3235,6 +3288,7 @@ DWORD InitializePluginWorker() {
     InstallCarSfxContainerRecorderHook();
     if (!InstallFindInterfaceHook()) return 0;
     if (!InstallPursuitCopCountHook()) return 0;
+    if (!InstallPursuitBustedIsolationHook()) return 0;
     if (!InstallPursuitLifetimeHook()) return 0;
     if (!InstallCopManagerCreateTaskHook()) {
         // Publishing a PlayerCar request without a creation-time participant
