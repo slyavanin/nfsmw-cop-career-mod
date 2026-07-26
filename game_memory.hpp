@@ -26,6 +26,8 @@ inline constexpr std::uintptr_t AssignDefaultCarSfxMixers = 0x004D9010u;
 inline constexpr std::uintptr_t SetSoundControlFlag = 0x004B9080u;
 inline constexpr std::uintptr_t EnableTrackBarriers = 0x005E3020u;
 inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
+inline constexpr std::uintptr_t GenericMessageRequest = 0x00568030u;
+inline constexpr std::uintptr_t ScriptSpawnCop = 0x0060A670u;
 }  // namespace function
 
 namespace callsite {
@@ -48,6 +50,12 @@ inline constexpr std::uintptr_t PlayerVehicle = 0x008AC06Cu;
 inline constexpr std::uintptr_t CopVehicle = 0x008AC0B4u;
 inline constexpr std::uintptr_t AiVehicle = 0x008AC0FCu;
 inline constexpr std::uintptr_t CarSfxSiren = 0x00899954u;
+inline constexpr std::uintptr_t AiCopCar = 0x00892560u;
+inline constexpr std::uintptr_t AiHelicopter = 0x008920D8u;
+inline constexpr std::uintptr_t GenericMessage = 0x008A209Cu;
+inline constexpr std::uintptr_t GenericMessageInterface = 0x008A2088u;
+inline constexpr std::uintptr_t BustedMeter = 0x008A2484u;
+inline constexpr std::uintptr_t BustedMeterInterface = 0x008A248Cu;
 }  // namespace vtable
 }  // namespace address
 
@@ -57,6 +65,7 @@ inline constexpr std::size_t AiPursuit = 41;
 inline constexpr std::size_t PursuitTarget = 2;
 inline constexpr std::size_t CarSfxBind = 5;
 inline constexpr std::size_t LegacyGetTarget = 0x64u / sizeof(void*);
+inline constexpr std::size_t AiVehicle = 2;
 }  // namespace slot
 
 namespace layout {
@@ -67,6 +76,14 @@ inline constexpr std::size_t RacePlayMode = 0x1960u;
 inline constexpr std::size_t RaceActivelyRacing = 0x198Au;
 inline constexpr std::size_t PursuitTargetSimable = 0x1Cu;
 inline constexpr std::size_t CopGoalVehicleDelta = 0x70Cu;
+inline constexpr std::size_t HudGenericMessage = 0x2F0u;
+inline constexpr std::size_t HudLeaderBoard = 0x2FCu;
+inline constexpr std::size_t HudPursuitBoard = 0x300u;
+inline constexpr std::size_t HudBustedMeter = 0x308u;
+inline constexpr std::size_t HudGetAwayMeter = 0x324u;
+inline constexpr std::size_t HudWidgetPointerExtent =
+    HudGetAwayMeter + sizeof(void*);
+inline constexpr std::size_t HudInterface = 0x30u;
 }  // namespace layout
 
 namespace sound_control_flag {

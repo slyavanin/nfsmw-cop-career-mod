@@ -3,12 +3,24 @@
 `CopPlayerAlly.asi` makes a player driving a `COP*` vehicle an ally of the
 police during an active Rework Extras pursuit race.
 
-The plugin selects the nearest active AI racer as a stable pursuit focus and
-assigns that same target to the global pursuit controller, the HUD, and every
-police AI vehicle. With several racers, the focus does not jump back and forth:
-it changes only after the current racer is busted, destroyed, eliminated,
-finished, or removed. If no racer remains, a pursuit target that points at the
-police player is cleared.
+The plugin maintains a registry of every active AI racer. Police units keep
+their native personal pursuit target when it is valid; units aimed at the
+police player are reassigned to the least-covered racer, with distance used as
+a tie-breaker. This distributes roadblocks and reinforcements across several
+racers instead of making them follow the player. An idle patrol with no target
+is left idle, so merely seeing the police player does not activate its lights.
+Scripted `SpawnCop` requests that use the police player as their origin are
+redirected to the focused racer before the game calculates the road-valid
+spawn position.
+
+The nearest active racer is selected as a stable HUD focus. The focus changes
+only after that racer is busted, destroyed, eliminated, finished, or removed.
+The stock local-player BUSTED/EVADE meter is hidden in police-player mode
+because its native data source always measures the player's car. With
+`ShowTargetInfo = 1`, the stock GenericMessage HUD widget shows the focused
+racer's vehicle, assigned police-unit count, and native chase, evade, or bust
+state from that racer's own `IPursuit`. If no racer remains, personal and
+global pursuit targets that point at the police player are cleared.
 
 With `IgnoreTrackBarriers = 1`, the game's loaded race barriers are suppressed
 when police-player mode begins and restored when it ends. This does not enable
