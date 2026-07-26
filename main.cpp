@@ -110,7 +110,7 @@ bool g_reworkPursuitRacesEnabled = true;
 bool g_debugLog = false;
 bool g_ignoreTrackBarriers = true;
 bool g_policeSirenEnabled = true;
-bool g_showTargetInfo = true;
+bool g_showTargetInfo = false;
 bool g_barrierFunctionsSupported = false;
 bool g_barriersSuppressed = false;
 bool g_abilityPatchesInstalled = false;
@@ -150,6 +150,8 @@ int g_sirenVolumePercent = 100;
 int g_playerSirenBasePitchCents = 0;
 int g_playerSirenPitchCents = 0;
 void* g_focusRacer = nullptr;
+void* g_playerRegisteredPursuit = nullptr;
+void* g_registeredPlayerVehicle = nullptr;
 PursuitTargetContext g_pursuitTargets[kMaxRaceEntries]{};
 int g_pursuitTargetCount = 0;
 DWORD g_nextTargetMessageAt = 0;
@@ -164,6 +166,8 @@ KeyBinding g_abilityKeys[] = {
     {'3', VK_NUMPAD2, nullptr},
     {'4', VK_NUMPAD4, nullptr},
 };
+
+PursuitTargetContext* FindPursuitTarget(void* simable);
 
 std::uintptr_t Rebase(std::uintptr_t preferredAddress) {
     return g_imageBase +
@@ -384,6 +388,65 @@ bool PursuitMeterCanShowBusted(void* pursuit) {
     const auto fn = VirtualFunction<Fn>(pursuit, 25);
     return fn && IsExecutableAddress(reinterpret_cast<void*>(fn)) &&
         fn(pursuit);
+}
+
+bool IsSupportedPursuit(void* pursuit) {
+    return IsReadable(pursuit) &&
+        *reinterpret_cast<void**>(pursuit) ==
+            reinterpret_cast<void*>(
+                Rebase(game::address::vtable::AiPursuit));
+}
+
+void DetachPlayerFromPursuit() {
+    void* pursuit = g_playerRegisteredPursuit;
+    void* vehicle = g_registeredPlayerVehicle;
+    g_playerRegisteredPursuit = nullptr;
+    g_registeredPlayerVehicle = nullptr;
+    if (!IsSupportedPursuit(pursuit) || !IsReadable(vehicle)) {
+        return;
+    }
+    using Fn = void(CPA_THISCALL*)(void*, void*);
+    const auto removeVehicle =
+        VirtualFunction<Fn>(pursuit, 31);
+    if (removeVehicle != reinterpret_cast<Fn>(
+            Rebase(
+                game::address::function::
+                    RemovePursuitVehicle))) {
+        DebugWrite(
+            "IPursuit RemoveVehicle mismatch; stale player link not touched");
+        return;
+    }
+    removeVehicle(pursuit, vehicle);
+    DebugWrite("police player detached from AI racer pursuit");
+}
+
+void AttachPlayerToFocusedPursuit(void* playerVehicle) {
+    auto* target = FindPursuitTarget(g_focusRacer);
+    void* pursuit = target ? target->pursuit : nullptr;
+    if (pursuit == g_playerRegisteredPursuit &&
+        playerVehicle == g_registeredPlayerVehicle) {
+        return;
+    }
+    DetachPlayerFromPursuit();
+    if (!IsSupportedPursuit(pursuit) ||
+        !IsReadable(playerVehicle)) {
+        return;
+    }
+    using Fn = void(CPA_THISCALL*)(void*, void*);
+    const auto addVehicle =
+        VirtualFunction<Fn>(pursuit, 30);
+    if (addVehicle != reinterpret_cast<Fn>(
+            Rebase(
+                game::address::function::
+                    AddPursuitVehicle))) {
+        DebugWrite(
+            "IPursuit AddVehicle mismatch; player pursuit link disabled");
+        return;
+    }
+    addVehicle(pursuit, playerVehicle);
+    g_playerRegisteredPursuit = pursuit;
+    g_registeredPlayerVehicle = playerVehicle;
+    DebugWrite("police player attached to focused AI racer pursuit");
 }
 
 void* TargetSimable(void* target) {
@@ -974,6 +1037,7 @@ void UpdateController() {
         PolicePlayerMode(&playerVehicle, &playerSimable);
     if (!policeMode) {
         if (g_wasPoliceMode) {
+            DetachPlayerFromPursuit();
             RestoreTrackBarriers();
             g_focusRacer = nullptr;
             g_sirenControllerStateDumped = false;
@@ -996,6 +1060,9 @@ void UpdateController() {
     RefreshPursuitTargets(playerVehicle, playerSimable);
     void* racer = SelectStableRacer(playerVehicle);
     RetargetAllCops(playerVehicle, playerSimable, racer);
+    AttachPlayerToFocusedPursuit(playerVehicle);
+    // AddVehicle changes the target's native contingent immediately.
+    RefreshNativePursuitState();
 }
 
 void* HudWidget(void* hud, std::size_t offset) {
@@ -2055,7 +2122,7 @@ void LoadConfiguration() {
     g_ignoreTrackBarriers = GetPrivateProfileIntA(
         "CopPlayerAlly", "IgnoreTrackBarriers", 1, ownIni) != 0;
     g_showTargetInfo = GetPrivateProfileIntA(
-        "CopPlayerAlly", "ShowTargetInfo", 1, ownIni) != 0;
+        "CopPlayerAlly", "ShowTargetInfo", 0, ownIni) != 0;
     g_policeSirenEnabled = GetPrivateProfileIntA(
         "PoliceSiren", "Enabled", 1, ownIni) != 0;
     const int sirenState = GetPrivateProfileIntA(

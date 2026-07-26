@@ -13,6 +13,12 @@ Scripted `SpawnCop` requests that use the police player as their origin are
 redirected to the focused racer before the game calculates the road-valid
 spawn position.
 
+The police player's `IVehicle` is registered once with the focused racer's
+native `IPursuit`. It is removed before the focus changes or police-player mode
+ends. This makes the racer pursuit own the chase/evade/bust timers and count the
+player as an active police participant without duplicating the vehicle in the
+native contingent.
+
 The nearest active racer is selected as a stable HUD focus. The focus changes
 only after that racer is busted, destroyed, eliminated, finished, or removed.
 The stock local-player BUSTED/EVADE meter is hidden in police-player mode
@@ -21,6 +27,8 @@ because its native data source always measures the player's car. With
 shows its vehicle, assigned police-unit count, and native chase, evade, or bust
 state from that racer's own `IPursuit`. If no racer remains, personal and global
 pursuit targets that point at the police player are cleared.
+This option defaults to `0` because several Rework HUD layouts already render
+the race leaderboard with incompatible row geometry.
 
 With `IgnoreTrackBarriers = 1`, the game's loaded race barriers are suppressed
 when police-player mode begins and restored when it ends. This does not enable
