@@ -18,6 +18,7 @@
 #include "nfs/pursuit.hpp"
 #include "nfs/vehicle.hpp"
 #include "pursuit/police_player_session.hpp"
+#include "pursuit/police_unit_sound_registration.hpp"
 #include "pursuit/player_pursuit_ai.hpp"
 #include "pursuit/pursuit_target.hpp"
 #include "plugin.hpp"
@@ -27,6 +28,7 @@ namespace {
 using namespace cpa::profile;
 using namespace cpa::hooks;
 
+constexpr int kPlayModeRoaming = 0;
 constexpr int kPlayModeRacing = 1;
 constexpr int kDefaultSirenOn = 1;
 constexpr DWORD kDefaultRetargetIntervalMs = 250;
@@ -48,6 +50,7 @@ constexpr int kMaximumCopManagerRosterEntries = 128;
 
 using cpa::PlayerPursuitAiAdapter;
 using cpa::PolicePlayerPursuitSession;
+using cpa::PoliceUnitSoundRegistration;
 using PursuitTargetContext = cpa::PursuitTarget;
 using cpa::Vector3;
 using cpa::nfs::AiPersonalTarget;
@@ -133,6 +136,7 @@ bool g_copManagerUpdateHookInstalled = false;
 bool g_copManagerCreateTaskHookInstalled = false;
 bool g_playerPursuitAiExposedLogged = false;
 bool g_playerPursuitSightSynchronizedLogged = false;
+bool g_soundAiRegistrationFailureLogged = false;
 volatile LONG g_carSfxSirenBindCount = 0;
 volatile LONG g_carSfxContainerRecordIndex = 0;
 void* g_recentCarSfxContainers[256]{};
@@ -158,6 +162,7 @@ void* g_acceptedSpeedingOffender = nullptr;
 bool g_enterWasDown = false;
 DWORD g_nextPursuitPromptAt = 0;
 DWORD g_nextPursuitRequestAt = 0;
+DWORD g_nextSoundAiRegistrationAttemptAt = 0;
 int g_sirenOnState = kDefaultSirenOn;
 int g_liveSirenState = 0;
 int g_sirenVolumePercent = 100;
@@ -171,6 +176,7 @@ void* volatile g_pendingPursuitPlayerVehicle = nullptr;
 void* g_playerPursuitRequestInFlightVehicle = nullptr;
 PlayerPursuitAiAdapter g_playerPursuitAi{&DebugWrite};
 PolicePlayerPursuitSession g_policePursuitSession{};
+PoliceUnitSoundRegistration g_playerSoundAiRegistration{};
 void* g_playerRegisteredPursuit = nullptr;
 void* g_registeredPlayerVehicle = nullptr;
 void* g_lastRegisteredPursuitTask = nullptr;
@@ -210,6 +216,9 @@ bool PreparePolicePlayerRequest(
 void ReleasePolicePlayerRequestState();
 void SynchronizePolicePlayerPursuit(
     void* playerVehicle, DWORD now);
+void SynchronizePlayerSoundAiRegistration(
+    void* playerVehicle, void* playerSimable,
+    bool registrationAllowed);
 void Acquire(void* target, void* simable);
 void Clear(void* target);
 bool IsGameAudioPaused();
@@ -518,6 +527,16 @@ bool RaceIsActive() {
            status[game::layout::RaceActivelyRacing] != 0;
 }
 
+bool PolicePlayerDrivingSessionActive() {
+    auto* status = RaceStatus();
+    if (!status) return false;
+    const int playMode = *reinterpret_cast<int*>(
+        status + game::layout::RacePlayMode);
+    if (playMode == kPlayModeRoaming) return true;
+    return playMode == kPlayModeRacing &&
+        status[game::layout::RaceActivelyRacing] != 0;
+}
+
 void SuppressTrackBarriers() {
     if (!g_ignoreTrackBarriers || !g_barrierFunctionsSupported ||
         g_barriersSuppressed) {
@@ -711,6 +730,112 @@ bool IsVehicleInCopManagerPoliceRoster(
         if (data[index] == vehicle) return true;
     }
     return false;
+}
+
+void LogPlayerSoundAiRegistration(
+    const cpa::SoundAiRegistrationUpdate& update,
+    int rosterBefore, int rosterAfter) {
+    if (update.detachAttempted) {
+        char line[224]{};
+        wsprintfA(
+            line,
+            "SoundAI player unit detach: sound=%p vehicle=%p "
+            "success=%ld roster=%ld->%ld",
+            update.previousActivity,
+            update.previousVehicle,
+            update.detachSucceeded ? 1 : 0,
+            rosterBefore, rosterAfter);
+        DebugWrite(line);
+    } else if (update.staleRegistrationForgotten) {
+        char line[192]{};
+        wsprintfA(
+            line,
+            "stale SoundAI player unit forgotten safely: "
+            "sound=%p vehicle=%p",
+            update.previousActivity,
+            update.previousVehicle);
+        DebugWrite(line);
+    }
+
+    if (update.attachAttempted) {
+        char line[224]{};
+        wsprintfA(
+            line,
+            "SoundAI player unit attach: sound=%p vehicle=%p "
+            "success=%ld roster=%ld->%ld",
+            update.activity, update.vehicle,
+            update.attachSucceeded ? 1 : 0,
+            rosterBefore, rosterAfter);
+        DebugWrite(line);
+    }
+
+    if (rosterBefore >= 0 && rosterAfter >= 0 &&
+        rosterBefore != rosterAfter) {
+        char line[176]{};
+        wsprintfA(
+            line,
+            "ERROR: SoundAI-only registration changed police "
+            "AI roster: %ld->%ld",
+            rosterBefore, rosterAfter);
+        DebugWrite(line);
+    }
+}
+
+void SynchronizePlayerSoundAiRegistration(
+    void* playerVehicle, void* playerSimable,
+    bool registrationAllowed) {
+    const bool shouldRegister =
+        registrationAllowed &&
+        PolicePlayerDrivingSessionActive();
+    const DWORD now = GetTickCount();
+    if (shouldRegister &&
+        !g_playerSoundAiRegistration.IsRegistered() &&
+        static_cast<LONG>(
+            g_nextSoundAiRegistrationAttemptAt - now) > 0) {
+        return;
+    }
+
+    void* manager = CopManager();
+    int rosterBefore = -1;
+    ReadCopManagerPoliceRoster(
+        manager, nullptr, nullptr, &rosterBefore);
+    const auto update =
+        g_playerSoundAiRegistration.Synchronize(
+            manager, playerVehicle, playerSimable,
+            shouldRegister);
+    int rosterAfter = -1;
+    ReadCopManagerPoliceRoster(
+        manager, nullptr, nullptr, &rosterAfter);
+    LogPlayerSoundAiRegistration(
+        update, rosterBefore, rosterAfter);
+
+    if (update.attachSucceeded) {
+        g_nextSoundAiRegistrationAttemptAt = 0;
+        g_soundAiRegistrationFailureLogged = false;
+        DebugWrite(
+            "PlayerCar registered as a SoundAI police voice unit "
+            "outside AICopManager AI roster");
+        return;
+    }
+    if (!shouldRegister) {
+        g_nextSoundAiRegistrationAttemptAt = 0;
+        g_soundAiRegistrationFailureLogged = false;
+        return;
+    }
+    if (update.activityUnavailable ||
+        (update.attachAttempted &&
+         !update.attachSucceeded)) {
+        g_nextSoundAiRegistrationAttemptAt = now + 1000u;
+        if (!g_soundAiRegistrationFailureLogged) {
+            DebugWrite(
+                update.activityUnavailable
+                    ? "SoundAI activity unavailable or vtable mismatch; "
+                      "player voice-unit registration will retry"
+                    : "SoundAI rejected PlayerCar Attach; "
+                      "player voice-unit registration will retry");
+            g_soundAiRegistrationFailureLogged = true;
+        }
+    }
 }
 
 bool BindPlayerVehicleAiToPursuit(
@@ -1633,6 +1758,8 @@ void UpdateController() {
     const bool policeMode =
         PolicePlayerMode(&playerVehicle, &playerSimable);
     if (!policeMode) {
+        SynchronizePlayerSoundAiRegistration(
+            nullptr, nullptr, false);
         if (g_wasPoliceMode) {
             SetPolicePlayerMinimapClassification(false);
             DetachPlayerFromPursuit();
@@ -1703,8 +1830,12 @@ void UpdateController() {
     g_wasPoliceMode = true;
 
     const DWORD now = GetTickCount();
-    PreparePolicePlayerRequest(
-        playerVehicle, playerSimable);
+    const bool playerPrepared =
+        PreparePolicePlayerRequest(
+            playerVehicle, playerSimable);
+    SynchronizePlayerSoundAiRegistration(
+        playerVehicle, playerSimable,
+        playerPrepared);
     SynchronizePolicePlayerPursuit(
         playerVehicle, now);
     const bool refreshDue =
@@ -2395,6 +2526,14 @@ void CPA_THISCALL HookHudTick(
     UpdatePoliceSirenBackingState();
     UpdatePlayerSirenMixer();
     g_originalHudTick(self, argument1, argument2);
+    // The stock tick may switch an active race to STANDINGS and then stop
+    // ticking this widget. Only detach here; new registration still goes
+    // through UpdateController after the PlayerPursuitAI adapter is ready.
+    if (!PolicePlayerMode(nullptr, nullptr) ||
+        !PolicePlayerDrivingSessionActive()) {
+        SynchronizePlayerSoundAiRegistration(
+            nullptr, nullptr, false);
+    }
     // A completed race can switch to STANDINGS inside the stock tick. There
     // may be no next HUD tick, so apply the new inactive state immediately.
     UpdatePlayerSirenMixer();

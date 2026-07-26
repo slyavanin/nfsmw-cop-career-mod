@@ -38,6 +38,11 @@ inline constexpr std::uintptr_t ScriptSpawnCop = 0x0060A670u;
 inline constexpr std::uintptr_t UpdateCopManager = 0x0043E8D0u;
 inline constexpr std::uintptr_t CopManagerCreatePursuitTaskVehicle =
     0x0043EE8Fu;
+// Sim::IActivity thunks used by the SoundAI instance owned by AICopManager.
+// Call these through the SoundAI IActivity vtable, never as raw free
+// functions: their this pointer is the secondary IActivity interface.
+inline constexpr std::uintptr_t SoundAiActivityAttach = 0x00402900u;
+inline constexpr std::uintptr_t SoundAiActivityDetach = 0x00406610u;
 // IPursuit::ShouldTerminate. AICopManager calls this before pursuit
 // maintenance and destroys the pursuit when it returns true.
 inline constexpr std::uintptr_t ShouldTerminatePursuit = 0x0040ADC0u;
@@ -83,6 +88,9 @@ inline constexpr std::uintptr_t AiCopCarPrimary = 0x00892560u;
 inline constexpr std::uintptr_t AiCopCarVehicleInterface = 0x00892480u;
 inline constexpr std::uintptr_t AiHelicopter = 0x008920D8u;
 inline constexpr std::uintptr_t CopManager = 0x00891978u;
+// SoundAI +0x2C, returned by the activity factory and stored in
+// AICopManager::mSpeech.
+inline constexpr std::uintptr_t SoundAiActivity = 0x008B24C8u;
 inline constexpr std::uintptr_t PursuitInterface = 0x00892770u;
 inline constexpr std::uintptr_t LeaderBoard = 0x008A237Cu;
 inline constexpr std::uintptr_t GenericMessage = 0x008A209Cu;
@@ -110,6 +118,8 @@ inline constexpr std::size_t PursuitRemoveVehicle = 31;
 inline constexpr std::size_t CarSfxBind = 5;
 inline constexpr std::size_t LegacyGetTarget = 0x64u / sizeof(void*);
 inline constexpr std::size_t AiVehicle = 2;
+inline constexpr std::size_t ActivityAttach = 2;
+inline constexpr std::size_t ActivityDetach = 3;
 }  // namespace slot
 
 namespace layout {
@@ -145,6 +155,9 @@ inline constexpr std::size_t CopManagerPoliceRoster = 0xC4u;
 inline constexpr std::size_t CopManagerPoliceRosterData = 0xC8u;
 inline constexpr std::size_t CopManagerPoliceRosterCapacity = 0xCCu;
 inline constexpr std::size_t CopManagerPoliceRosterCount = 0xD0u;
+// Sim::IActivity* AICopManager::mSpeech. This points at SoundAI's secondary
+// IActivity interface, not at the primary SoundAI object.
+inline constexpr std::size_t CopManagerSpeechActivity = 0x140u;
 // VehicleAI() returns AICopCar's secondary AIVehicle interface at primary
 // +0x4C. Its IPursuitAI interface is another 0x70C bytes after that.
 inline constexpr std::size_t AiCopPursuitInterfaceDelta = 0x70Cu;

@@ -32,8 +32,12 @@ add_library(CopPlayerAlly SHARED
     src/nfs/game_memory.hpp
     src/nfs/pursuit.cpp
     src/nfs/pursuit.hpp
+    src/nfs/sound_ai.cpp
+    src/nfs/sound_ai.hpp
     src/nfs/vehicle.cpp
     src/nfs/vehicle.hpp
+    src/pursuit/police_unit_sound_registration.cpp
+    src/pursuit/police_unit_sound_registration.hpp
 )
 target_include_directories(CopPlayerAlly PRIVATE src)
 set_target_properties(CopPlayerAlly PROPERTIES

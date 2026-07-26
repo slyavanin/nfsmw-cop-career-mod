@@ -67,10 +67,14 @@ regardless of view direction.
 
 Once `GetPursuit` returns the offender's native task, the stock local-player
 pursuit transition drives pursuit music and the existing pursuit's police
-radio from that task's sight/cooldown state. The plugin deliberately does not
-broadcast synthetic global player-enter-pursuit messages or attach PlayerCar
-to the manager's AI/speech owner; those paths can trigger racer-side career,
-arrest, rendering, and input listeners.
+radio from that task's sight/cooldown state. PlayerCar is registered separately
+with the manager-owned `SoundAI` activity for the lifetime of the active
+police driving session. This creates the normal police voice actor without
+calling `AICopManager::OnAttached` or inserting PlayerCar into its AI-owned
+vehicle roster. The speech registration remains stable through patrol,
+pursuit, cooldown, and pause, and is removed on car replacement, STANDINGS,
+world unload, or police-mode exit. The plugin does not broadcast synthetic
+global player-enter-pursuit messages.
 
 The actionable speeding prompt has priority over `DebugTargetOverlay`.
 Otherwise the debug overlay displays a short stock message in the form
@@ -125,8 +129,8 @@ size   = 6025216 bytes
 sha256 = ac17d1977c4f3bf08b816dec7feb1cad8da4ea28c4f48fe774eccf106ab5528c
 ```
 
-The plugin validates the HUD and player-audio vtables as well as the fallback
-cop-goal function signature before patching them.
+The plugin validates the HUD, player-audio, and SoundAI activity vtables as
+well as the fallback cop-goal function signature before using them.
 
 ## Build
 
