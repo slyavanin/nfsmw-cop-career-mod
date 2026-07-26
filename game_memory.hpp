@@ -20,8 +20,9 @@ inline constexpr std::uintptr_t GetRacerGameElement = 0x0060DB60u;
 inline constexpr std::uintptr_t HudWidgetArrayTick = 0x0058CA30u;
 inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x006E9E40u;
 inline constexpr std::uintptr_t BindCarSfxSiren = 0x004DEE80u;
-inline constexpr std::uintptr_t CreateCarSfxComponent = 0x004E5770u;
 inline constexpr std::uintptr_t CreateCarSfxSiren = 0x004F8750u;
+inline constexpr std::uintptr_t InitializeCarSfxContainer = 0x004F4AC0u;
+inline constexpr std::uintptr_t AssignDefaultCarSfxMixers = 0x004D9010u;
 inline constexpr std::uintptr_t EnableTrackBarriers = 0x005E3020u;
 inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
 }  // namespace function
