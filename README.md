@@ -83,8 +83,8 @@ The actionable speeding prompt has priority over `DebugTargetOverlay`.
 Otherwise the debug overlay displays a short stock message in the form
 `TARGET N: CAR`; it never writes into the leaderboard. Whenever the focus
 changes, `DebugLog = 1` also records the target's simable, pursuit pointer,
-assigned/native cop counts, evade percentage, and line-of-sight state in
-`SCRIPTS/CopPlayerAlly.log`.
+assigned/native cop counts, remaining cooldown seconds, and line-of-sight
+state in `SCRIPTS/CopPlayerAlly.log`.
 
 With `IgnoreTrackBarriers = 1`, the game's loaded race barriers are suppressed
 when police-player mode begins and restored when it ends. This does not enable
@@ -151,14 +151,19 @@ Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
 
 ## Source layout
 
-- `src/nfs` is the supported-executable SDK: addresses, recovered layouts,
-  vehicle accessors, `AIPursuit`, and target operations.
-- `src/core` contains configuration, logging, memory validation, calling
-  conventions, and guarded code-patch helpers.
+- `CopPlayerAllyPlugin` is the single owner of mutable plugin state and the
+  gameplay lifecycle. Its native ABI hooks are static adapters containing no
+  gameplay decisions; they forward into private instance methods.
+- `VehicleFacade`, `PursuitFacade`, and `SoundAiFacade` form the
+  supported-executable SDK over recovered addresses and layouts.
+- `GameMemory`, `SettingsLoader`, `Logger`, and `CodePatcher` encapsulate
+  process memory, configuration, diagnostics, and guarded executable writes.
+- `PlayerPursuitAiNativeApi` contains the raw native vtable thunks, while
+  `PlayerPursuitAiAdapter` owns their police-player state.
 - `src/pursuit`, `src/audio`, `src/features`, and `src/hooks` contain the
   police-player ABI adapter and feature-specific types or logic.
-- `src/plugin.cpp` is the gameplay coordinator; `src/dllmain.cpp` contains
-  only the Windows DLL entrypoint.
+- `src/plugin.cpp` implements the class-based gameplay coordinator;
+  `src/dllmain.cpp` contains only the Windows DLL entrypoint.
 
 Build with `CPA_BUILD_LOAD_TEST=ON` to also produce the DLL loading smoke test
 and the pure configuration/siren-math regression test.
