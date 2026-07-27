@@ -13,6 +13,7 @@ enum class PursuitStatus : int {
 
 void* PursuitTarget(void* pursuit);
 int PursuitCopCount(void* pursuit);
+int PursuitHudUnitCount(void* pursuit);
 float PursuitEvadeLevel(void* pursuit);
 bool PursuitPerpInSight(void* pursuit);
 float PursuitTimeUntilBusted(void* pursuit);

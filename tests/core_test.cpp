@@ -24,6 +24,14 @@ int main() {
         game::layout::PursuitPerpInSight == 0x114u);
     Require(
         game::layout::PursuitState == 0x218u);
+    Require(game::slot::PursuitStatus == 69u);
+    Require(game::slot::PursuitHudUnitCount == 52u);
+    Require(
+        game::layout::HudPursuitBoardArrestProgress == 0x40u);
+    Require(
+        game::layout::HudPursuitBoardUnitCount == 0x58u);
+    Require(
+        game::layout::RacerBustStateProgress == 0x3Cu);
 
     Require(cpa::ParseVirtualKey("1", 0) == '1');
     Require(cpa::ParseVirtualKey("f12", 0) == VK_F12);

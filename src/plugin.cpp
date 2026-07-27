@@ -48,6 +48,7 @@ constexpr int kMaxActiveVehicleComponents = 128;
 constexpr DWORD kPoliceHudPanelRefreshMs = 1500;
 constexpr DWORD kPursuitJoinFailureHudMs = 2500;
 constexpr DWORD kPursuitTelemetryRefreshMs = 2000;
+constexpr DWORD kBustedAiStopGoalRefreshMs = 500;
 constexpr int kMaximumCopManagerRosterEntries = 128;
 
 using cpa::PlayerPursuitAiAdapter;
@@ -66,6 +67,7 @@ using cpa::nfs::IsSupportedPursuit;
 using cpa::nfs::GetPursuitStatus;
 using cpa::nfs::PursuitCopCount;
 using cpa::nfs::PursuitEvadeLevel;
+using cpa::nfs::PursuitHudUnitCount;
 using cpa::nfs::PursuitInCooldown;
 using cpa::nfs::PursuitIsPerpBusted;
 using cpa::nfs::PursuitMeterCanShowBusted;
@@ -85,6 +87,8 @@ using cpa::nfs::VehicleName;
 using cpa::nfs::VehiclePosition;
 using cpa::nfs::VehiclePursuit;
 using cpa::nfs::SetVehiclePoliceLights;
+using cpa::nfs::SetAiRacerBustedGoal;
+using cpa::nfs::CommitAiRacerBust;
 
 void DebugWrite(const char* message);
 
@@ -141,12 +145,14 @@ bool g_scriptSpawnCopHookInstalled = false;
 bool g_findInterfaceHookInstalled = false;
 bool g_minimapHookInstalled = false;
 bool g_minimapPoliceClassificationEnabled = false;
+bool g_minimapNativePoliceRouteLogged = false;
 bool g_copManagerUpdateHookInstalled = false;
 bool g_copManagerCreateTaskHookInstalled = false;
 bool g_playerPursuitAiExposedLogged = false;
 bool g_playerAttachableExposedLogged = false;
 bool g_playerPerpetratorSuppressedLogged = false;
 bool g_playerPursuitSightSynchronizedLogged = false;
+bool g_nativePursuitBoardActiveLogged = false;
 bool g_soundAiRegistrationFailureLogged = false;
 volatile LONG g_carSfxSirenBindCount = 0;
 volatile LONG g_carSfxContainerRecordIndex = 0;
@@ -216,6 +222,9 @@ bool g_wasPoliceMode = false;
 int g_lastModeGate = -1;
 void* g_playerPoliceLightsVehicle = nullptr;
 bool g_playerPoliceLightsActive = false;
+void* g_bustedAiStopTarget = nullptr;
+DWORD g_nextBustedAiStopGoalAt = 0;
+bool g_bustedAiStopGoalLogged = false;
 
 cpa::PoliceAbilityBinding g_abilityKeys[] = {
     {'1', VK_NUMPAD8, nullptr},
@@ -1850,62 +1859,127 @@ void InstallAbilityKeyPatches() {
     DebugWrite("Rework Extras police ability keys patched from INI");
 }
 
-bool WriteCodeBytes(
-    std::uintptr_t preferredAddress,
-    const std::uint8_t* expected,
-    const std::uint8_t* replacement,
-    std::size_t size,
-    bool restoring) {
-    return cpa::PatchCode(
-        preferredAddress, expected, replacement, size, restoring);
-}
-
 void SetPolicePlayerMinimapClassification(bool enabled) {
     if (enabled == g_minimapPoliceClassificationEnabled) return;
-
-    static constexpr std::uint8_t specialOriginal[] = {
-        0x0F, 0x85, 0xDD, 0x00, 0x00, 0x00};
-    static constexpr std::uint8_t specialPolice[] = {
-        0xE9, 0xDE, 0x00, 0x00, 0x00, 0x90};
-    static constexpr std::uint8_t skipColorOriginal[] = {0x74, 0x52};
-    static constexpr std::uint8_t skipSlotOriginal[] = {0x74, 0x14};
-    static constexpr std::uint8_t fallThrough[] = {0x90, 0x90};
-
-    const bool special = WriteCodeBytes(
-        game::address::function::MinimapPlayerSpecialBranch,
-        specialOriginal, specialPolice, sizeof(specialOriginal), !enabled);
-    const bool color = WriteCodeBytes(
-        game::address::function::MinimapPlayerSkipColorBranch,
-        skipColorOriginal, fallThrough, sizeof(skipColorOriginal), !enabled);
-    const bool slot = WriteCodeBytes(
-        game::address::function::MinimapPlayerSkipSlotBranch,
-        skipSlotOriginal, fallThrough, sizeof(skipSlotOriginal), !enabled);
-    if (!special || !color || !slot) {
-        // Return every successfully changed branch to the normal state.
-        if (enabled) {
-            WriteCodeBytes(
-                game::address::function::MinimapPlayerSpecialBranch,
-                specialOriginal, specialPolice,
-                sizeof(specialOriginal), true);
-            WriteCodeBytes(
-                game::address::function::MinimapPlayerSkipColorBranch,
-                skipColorOriginal, fallThrough,
-                sizeof(skipColorOriginal), true);
-            WriteCodeBytes(
-                game::address::function::MinimapPlayerSkipSlotBranch,
-                skipSlotOriginal, fallThrough,
-                sizeof(skipSlotOriginal), true);
-        }
-        DebugWrite(
-            "HudMinimap player classification mismatch; native cop marker disabled");
-        g_minimapPoliceClassificationEnabled = false;
-        return;
-    }
     g_minimapPoliceClassificationEnabled = enabled;
     DebugWrite(
         enabled
-            ? "player routed through native AI-police minimap marker"
+            ? "local player minimap marker styled as police"
             : "normal player minimap marker restored");
+}
+
+void ApplyPolicePlayerMinimapStyle(void* minimap) {
+    if (!g_minimapPoliceClassificationEnabled ||
+        !IsReadable(
+            minimap,
+            game::layout::HudMinimapPlayerMarkerOverlay +
+                sizeof(void*))) {
+        return;
+    }
+
+    std::uint32_t color = 0xFFCCCCCCu;
+    if (g_policePursuitSession.IsActive() &&
+        g_playerPursuitAi.inPursuit) {
+        const auto cycle = game::Field<std::uint32_t>(
+            minimap, game::layout::HudMinimapColorCycle);
+        if (cycle <= 2u) {
+            color = 0xFF0000FFu;
+        } else if (cycle >= 4u && cycle <= 6u) {
+            color = 0xFFA00000u;
+        }
+    }
+
+    const auto setColor =
+        reinterpret_cast<SetUiObjectColorFn>(
+            Rebase(game::address::function::SetUiObjectColor));
+    if (!cpa::IsExecutableAddress(
+            reinterpret_cast<void*>(setColor))) {
+        return;
+    }
+    constexpr std::size_t kPlayerMarkerOffsets[] = {
+        game::layout::HudMinimapPlayerMarker,
+        game::layout::HudMinimapPlayerMarkerOverlay,
+    };
+    for (const auto offset : kPlayerMarkerOffsets) {
+        void* marker = game::Field<void*>(minimap, offset);
+        if (IsReadable(marker)) {
+            setColor(marker, color);
+        }
+    }
+}
+
+void ResetBustedAiStopState() {
+    g_bustedAiStopTarget = nullptr;
+    g_nextBustedAiStopGoalAt = 0;
+    g_bustedAiStopGoalLogged = false;
+}
+
+void UpdateBustedAiRacerControl(DWORD now) {
+    void* pursuit =
+        g_policePursuitSession.activePursuit;
+    const bool busted =
+        g_policePursuitSession.IsActive() &&
+        IsSupportedPursuit(pursuit) &&
+        (PursuitIsPerpBusted(pursuit) ||
+         GetPursuitStatus(pursuit) ==
+             PursuitStatus::Busted);
+    if (!busted) {
+        ResetBustedAiStopState();
+        return;
+    }
+
+    auto* target = FindPursuitTarget(
+        g_policePursuitSession.activeTarget);
+    if (!target || !IsReadable(target->simable) ||
+        !IsReadable(target->vehicle)) {
+        return;
+    }
+    if (g_bustedAiStopTarget != target->simable) {
+        ResetBustedAiStopState();
+        g_bustedAiStopTarget = target->simable;
+    }
+    if (static_cast<LONG>(
+            g_nextBustedAiStopGoalAt - now) > 0) {
+        return;
+    }
+    if (g_bustedAiStopGoalLogged) return;
+    g_nextBustedAiStopGoalAt =
+        now + kBustedAiStopGoalRefreshMs;
+
+    if (CommitAiRacerBust(target->vehicle)) {
+        char line[192]{};
+        wsprintfA(
+            line,
+            "native racer arrest committed through "
+            "IRacerBustState: target=%p vehicle=%p",
+            target->simable, target->vehicle);
+        DebugWrite(line);
+        g_bustedAiStopGoalLogged = true;
+        return;
+    }
+
+    // Stock racers may expose IPursuitAI instead of Rework's
+    // IRacerBustState controller. Keep the native StopShort goal as a
+    // compatibility fallback for those vehicles.
+    void* pursuitAi = FindVehicleInterface(
+        target->vehicle,
+        game::address::function::
+            GetPursuitAiInterfaceHandle);
+    if (!IsReadable(pursuitAi) ||
+        !SetAiRacerBustedGoal(
+            target->simable, pursuitAi)) {
+        return;
+    }
+    if (!g_bustedAiStopGoalLogged) {
+        char line[192]{};
+        wsprintfA(
+            line,
+            "native AIGoalStopShort assigned to busted racer: "
+            "target=%p pursuitAI=%p",
+            target->simable, pursuitAi);
+        DebugWrite(line);
+        g_bustedAiStopGoalLogged = true;
+    }
 }
 
 void UpdatePlayerPoliceLights(
@@ -1956,6 +2030,7 @@ void UpdateController() {
             g_nextPursuitRequestAt = 0;
             g_nextPoliceHudPanelRefreshAt = 0;
             g_lastPoliceHudPanelText[0] = '\0';
+            ResetBustedAiStopState();
             InterlockedExchangePointer(
                 &g_pendingPursuitPlayerVehicle, nullptr);
             g_playerPursuitAi.StartPatrol();
@@ -2058,6 +2133,7 @@ void UpdateController() {
         playerVehicle,
         g_policePursuitSession.IsActive() &&
             g_playerPursuitAi.inPursuit);
+    UpdateBustedAiRacerControl(now);
     if (!refreshDue) return;
     if (auto* focused = FindPursuitTarget(g_focusRacer)) {
         g_playerPursuitAi.canSeeTarget =
@@ -2387,6 +2463,102 @@ void UpdatePoliceHudPanel(void* hud) {
                 sizeof(g_lastPoliceHudPanelText)));
         g_nextPoliceHudPanelRefreshAt =
             now + kPoliceHudPanelRefreshMs;
+    }
+}
+
+void UpdateNativePolicePursuitBoardModel(void* hud) {
+    void* board =
+        HudWidget(hud, game::layout::HudPursuitBoard);
+    if (!IsReadable(board, 0xD8u) ||
+        *reinterpret_cast<void**>(board) !=
+            reinterpret_cast<void*>(
+                Rebase(
+                    game::address::vtable::
+                        HudPursuitBoard))) {
+        return;
+    }
+    auto* boardInterface =
+        static_cast<std::uint8_t*>(board) +
+        game::layout::HudInterface;
+    if (*reinterpret_cast<void**>(boardInterface) !=
+        reinterpret_cast<void*>(
+            Rebase(
+                game::address::vtable::
+                    HudPursuitBoardInterface))) {
+        return;
+    }
+
+    void* pursuit =
+        g_policePursuitSession.activePursuit;
+    const bool active =
+        PolicePlayerMode(nullptr, nullptr) &&
+        g_policePursuitSession.IsActive() &&
+        IsSupportedPursuit(pursuit);
+    int unitCount =
+        active ? PursuitHudUnitCount(pursuit) : 0;
+    if (active && unitCount < 1) unitCount = 1;
+
+    using SetVisibleFn =
+        void(CPA_THISCALL*)(void*, bool);
+    using SetArrestProgressFn =
+        void(CPA_THISCALL*)(void*, float, bool);
+    using SetUnitCountFn =
+        void(CPA_THISCALL*)(void*, int);
+    const auto setVisible = VirtualFunction<SetVisibleFn>(
+        boardInterface, game::slot::PursuitBoardVisible);
+    const auto setArrestProgress =
+        VirtualFunction<SetArrestProgressFn>(
+            boardInterface,
+            game::slot::PursuitBoardArrestProgress);
+    const auto setUnitCount =
+        VirtualFunction<SetUnitCountFn>(
+            boardInterface,
+            game::slot::PursuitBoardUnitCount);
+    if (!setVisible || !setArrestProgress || !setUnitCount ||
+        setVisible != reinterpret_cast<SetVisibleFn>(
+                          Rebase(
+                              game::address::function::
+                                  SetPursuitBoardVisible)) ||
+        setArrestProgress !=
+            reinterpret_cast<SetArrestProgressFn>(
+                Rebase(
+                    game::address::function::
+                        SetPursuitBoardArrestProgress)) ||
+        setUnitCount != reinterpret_cast<SetUnitCountFn>(
+                            Rebase(
+                                game::address::function::
+                                    SetPursuitBoardUnitCount))) {
+        return;
+    }
+
+    float arrestProgress =
+        active ? PursuitTimeUntilBusted(pursuit) : 0.0f;
+    if (!std::isfinite(arrestProgress) ||
+        arrestProgress < 0.0f) {
+        arrestProgress = 0.0f;
+    } else if (arrestProgress > 1.0f) {
+        arrestProgress = 1.0f;
+    }
+    const bool busted =
+        active &&
+        (PursuitIsPerpBusted(pursuit) ||
+         GetPursuitStatus(pursuit) ==
+             PursuitStatus::Busted);
+
+    // This is the exact model route used by speed.exe:0x6F1946..0x6F195D.
+    // In particular, the normalized arrest meter belongs to board +0x40,
+    // while the UNITS integer belongs to board +0x58.
+    setVisible(boardInterface, active);
+    setArrestProgress(
+        boardInterface, arrestProgress, busted);
+    setUnitCount(boardInterface, unitCount);
+
+    if (active && !g_nativePursuitBoardActiveLogged) {
+        DebugWrite(
+            "native pursuit board bound to focused AI-racer pursuit");
+        g_nativePursuitBoardActiveLogged = true;
+    } else if (!active) {
+        g_nativePursuitBoardActiveLogged = false;
     }
 }
 
@@ -2777,7 +2949,12 @@ void CPA_THISCALL HookHudTick(
     UpdateController();
     UpdatePoliceSirenBackingState();
     UpdatePlayerSirenMixer();
+    UpdateNativePolicePursuitBoardModel(self);
     g_originalHudTick(self, argument1, argument2);
+    // The stock HUD dispatcher looks up the local player's pursuit. Bind
+    // the board back to the focused AI racer's pursuit after that pass too;
+    // the corrected model is then consumed at the start of the next frame.
+    UpdateNativePolicePursuitBoardModel(self);
     // The stock tick may switch an active race to STANDINGS and then stop
     // ticking this widget. Only detach here; new registration still goes
     // through UpdateController after the PlayerPursuitAI adapter is ready.
@@ -2999,7 +3176,44 @@ void CPA_THISCALL HookCopManagerUpdate(void* manager) {
 void CPA_THISCALL HookMinimapTick(
     void* self, void* player) {
     g_insideMinimapTick = true;
+
+    // HudMinimap has a dedicated local-player branch which never reaches
+    // the IPursuitAI police-marker path. Hide the local identity only for
+    // this minimap update so the existing PlayerCar is rendered through the
+    // same generic slot as an AI cop. World ownership and vehicle physics
+    // remain untouched.
+    auto* localIdentity = reinterpret_cast<std::uint32_t*>(
+        Rebase(
+            game::address::global::
+                LocalPlayerMinimapIdentity));
+    const bool routeAsPolice =
+        g_minimapPoliceClassificationEnabled &&
+        IsReadable(localIdentity, sizeof(*localIdentity)) &&
+        *localIdentity != 0u;
+    const std::uint32_t savedIdentity =
+        routeAsPolice ? *localIdentity : 0u;
+    const bool savedEngagement =
+        g_playerPursuitAi.withinEngagementRadius;
+    if (routeAsPolice) {
+        *localIdentity = 0u;
+        // Generic police markers are visible only after this native latch.
+        // Patrol still renders white; active pursuit uses the stock
+        // red/blue cycle through GetInPursuit().
+        g_playerPursuitAi.withinEngagementRadius = true;
+    }
     g_originalMinimapTick(self, player);
+    if (routeAsPolice) {
+        *localIdentity = savedIdentity;
+        g_playerPursuitAi.withinEngagementRadius =
+            savedEngagement;
+        if (!g_minimapNativePoliceRouteLogged) {
+            DebugWrite(
+                "local minimap marker routed through native AI-cop slot");
+            g_minimapNativePoliceRouteLogged = true;
+        }
+    } else {
+        ApplyPolicePlayerMinimapStyle(self);
+    }
     g_insideMinimapTick = false;
 }
 

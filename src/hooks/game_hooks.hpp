@@ -30,8 +30,8 @@ using AssignDefaultCarSfxMixersFn =
     void(CPA_THISCALL*)(void*);
 using SetSoundControlFlagFn = void(CPA_CDECL*)(int, int, int);
 using BarrierFn = void(CPA_THISCALL*)(void*);
-using SetUiNodeFromStringFn =
-    void(CPA_CDECL*)(void*, const char*);
+using SetUiObjectColorFn =
+    void(CPA_CDECL*)(void*, std::uint32_t);
 using GenericMessageFn =
     void(CPA_THISCALL*)(
         void*, const char*, bool, std::uint32_t, std::uint32_t,

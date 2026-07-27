@@ -174,4 +174,97 @@ bool IsPoliceAi(void* ai) {
                         Rebase(game::address::vtable::AiHelicopter));
 }
 
+bool SetAiRacerBustedGoal(void* simable, void* pursuitAi) {
+    if (!IsReadable(simable) || !IsReadable(pursuitAi)) {
+        return false;
+    }
+
+    using SetAiFlagsFn =
+        void(CPA_THISCALL*)(void*, std::uint32_t);
+    using SetGoalFn =
+        void(CPA_THISCALL*)(void*, const std::uint32_t*);
+    using CommitGoalFn = void(CPA_THISCALL*)(void*);
+    using BuildStringHashFn =
+        std::uint32_t(CPA_CDECL*)(const char*);
+
+    const auto setAiFlags = VirtualFunction<SetAiFlagsFn>(
+        simable, game::slot::SimableSetAiFlags);
+    const auto setGoal = VirtualFunction<SetGoalFn>(
+        pursuitAi,
+        game::slot::PursuitAiSetInPositionGoal);
+    const auto commitGoal = VirtualFunction<CommitGoalFn>(
+        pursuitAi, game::slot::PursuitAiCommitGoal);
+    if (!setAiFlags || !setGoal || !commitGoal ||
+        !IsExecutableAddress(
+            reinterpret_cast<void*>(setAiFlags)) ||
+        !IsExecutableAddress(
+            reinterpret_cast<void*>(setGoal)) ||
+        !IsExecutableAddress(
+            reinterpret_cast<void*>(commitGoal))) {
+        return false;
+    }
+
+    const auto buildStringHash =
+        reinterpret_cast<BuildStringHashFn>(
+            Rebase(game::address::function::BuildStringHash));
+    if (!IsExecutableAddress(
+            reinterpret_cast<void*>(buildStringHash))) {
+        return false;
+    }
+
+    // This mirrors speed.exe:0x44463B..0x44466F. It transfers control of the
+    // caught vehicle to AIActionStopShort instead of touching its physics or
+    // the local player's input state.
+    setAiFlags(simable, 0x7000u);
+    const std::uint32_t stopGoal =
+        buildStringHash("AIGoalStopShort");
+    setGoal(pursuitAi, &stopGoal);
+    commitGoal(pursuitAi);
+    return true;
+}
+
+bool CommitAiRacerBust(void* vehicle) {
+    void* bustState = FindVehicleInterface(
+        vehicle,
+        game::address::function::
+            GetRacerBustStateInterfaceHandle);
+    if (!IsReadable(
+            bustState,
+            game::layout::RacerBustStateProgress +
+                sizeof(float)) ||
+        *reinterpret_cast<void**>(bustState) !=
+            reinterpret_cast<void*>(
+                Rebase(
+                    game::address::vtable::
+                        RacerBustStateInterface))) {
+        return false;
+    }
+
+    using ReadyFn = bool(CPA_THISCALL*)(void*);
+    using CommitFn = void(CPA_THISCALL*)(void*);
+    const auto ready = VirtualFunction<ReadyFn>(
+        bustState, game::slot::RacerBustStateReady);
+    const auto commit = VirtualFunction<CommitFn>(
+        bustState, game::slot::RacerBustStateCommit);
+    if (!ready || !commit ||
+        !IsExecutableAddress(reinterpret_cast<void*>(ready)) ||
+        !IsExecutableAddress(reinterpret_cast<void*>(commit))) {
+        return false;
+    }
+
+    // ReworkExtras calls Ready() and then Commit(). Native AIPursuit marks
+    // its own offender as busted, but in police-player mode it does not feed
+    // this separate racer-controller progress value. Synchronize only after
+    // AIPursuit has already confirmed Busted, then use the exact native
+    // commit method instead of freezing physics or player controls.
+    float& progress = game::Field<float>(
+        bustState, game::layout::RacerBustStateProgress);
+    if (!std::isfinite(progress) || progress < 1.0f) {
+        progress = 1.0f;
+    }
+    if (!ready(bustState)) return false;
+    commit(bustState);
+    return true;
+}
+
 }  // namespace cpa::nfs

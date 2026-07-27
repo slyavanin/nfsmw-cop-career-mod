@@ -18,6 +18,10 @@ inline constexpr std::uintptr_t FindInterface = 0x005D59F0u;
 inline constexpr std::uintptr_t GetAttachableInterfaceHandle = 0x00402820u;
 inline constexpr std::uintptr_t GetPursuitAiInterfaceHandle = 0x004038E0u;
 inline constexpr std::uintptr_t GetPerpetratorInterfaceHandle = 0x004037E0u;
+// IRacerBustState. ReworkExtras uses this interface to query whether an AI
+// racer is ready to be arrested and to commit the arrest.
+inline constexpr std::uintptr_t GetRacerBustStateInterfaceHandle =
+    0x00405000u;
 inline constexpr std::uintptr_t ConstructAiTarget = 0x00418000u;
 inline constexpr std::uintptr_t DestroyAiTarget = 0x00418070u;
 inline constexpr std::uintptr_t GetPlayerGameElement = 0x00612370u;
@@ -25,6 +29,7 @@ inline constexpr std::uintptr_t GetRacerGameElement = 0x0060DB60u;
 inline constexpr std::uintptr_t HudWidgetArrayTick = 0x0058CA30u;
 inline constexpr std::uintptr_t HudMinimapTick = 0x0059DB50u;
 inline constexpr std::uintptr_t SetUiObjectColor = 0x005157E0u;
+inline constexpr std::uintptr_t BuildStringHash = 0x005CC240u;
 inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x006E9E40u;
 inline constexpr std::uintptr_t BindCarSfxSiren = 0x004DEE80u;
 inline constexpr std::uintptr_t CreateCarSfxSiren = 0x004F8750u;
@@ -33,7 +38,6 @@ inline constexpr std::uintptr_t AssignDefaultCarSfxMixers = 0x004D9010u;
 inline constexpr std::uintptr_t SetSoundControlFlag = 0x004B9080u;
 inline constexpr std::uintptr_t EnableTrackBarriers = 0x005E3020u;
 inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
-inline constexpr std::uintptr_t SetUiNodeFromString = 0x005157E0u;
 inline constexpr std::uintptr_t GenericMessageRequest = 0x00568030u;
 inline constexpr std::uintptr_t ScriptSpawnCop = 0x0060A670u;
 // Called by the AICopManager task after its maintenance passes.
@@ -54,12 +58,11 @@ inline constexpr std::uintptr_t GetPursuitCopCount = 0x00433C90u;
 // IPursuit::CanShowBusted. In the original player-as-racer flow its result is
 // consumed by local-player HUD/control code.
 inline constexpr std::uintptr_t CanShowPursuitBusted = 0x00433BE0u;
-// HudMinimap normally routes the local PlayerCar through its dedicated
-// orange-arrow path. These are the three local-player branches that must be
-// toggled for a police player to use the native AI-police marker path.
-inline constexpr std::uintptr_t MinimapPlayerSpecialBranch = 0x00579EEAu;
-inline constexpr std::uintptr_t MinimapPlayerSkipColorBranch = 0x0057A026u;
-inline constexpr std::uintptr_t MinimapPlayerSkipSlotBranch = 0x0057A089u;
+// HudPursuitBoard model setters used by the stock HUD dispatcher.
+inline constexpr std::uintptr_t SetPursuitBoardVisible = 0x00568C80u;
+inline constexpr std::uintptr_t SetPursuitBoardArrestProgress =
+    0x00595A40u;
+inline constexpr std::uintptr_t SetPursuitBoardUnitCount = 0x00568D60u;
 }  // namespace function
 
 namespace callsite {
@@ -75,11 +78,16 @@ inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
     0x00913E7Cu;
 inline constexpr std::uintptr_t SoundControlFlags = 0x00911FE8u;
 inline constexpr std::uintptr_t SimulationClock = 0x009885E0u;
+// HudMinimap compares each world vehicle's identity token against this value
+// and routes the local vehicle to a dedicated player-arrow branch.
+inline constexpr std::uintptr_t LocalPlayerMinimapIdentity = 0x0092C4F4u;
 }  // namespace global
 
 namespace vtable {
 inline constexpr std::uintptr_t HudWidgetArray = 0x008A2538u;
 inline constexpr std::uintptr_t HudMinimap = 0x008A2040u;
+inline constexpr std::uintptr_t HudPursuitBoard = 0x008A2468u;
+inline constexpr std::uintptr_t HudPursuitBoardInterface = 0x008A2428u;
 inline constexpr std::uintptr_t PlayerVehicle = 0x008AC06Cu;
 inline constexpr std::uintptr_t CopVehicle = 0x008AC0B4u;
 inline constexpr std::uintptr_t AiVehicle = 0x008AC0FCu;
@@ -94,6 +102,7 @@ inline constexpr std::uintptr_t CopManager = 0x00891978u;
 // AICopManager::mSpeech.
 inline constexpr std::uintptr_t SoundAiActivity = 0x008B24C8u;
 inline constexpr std::uintptr_t PursuitInterface = 0x00892770u;
+inline constexpr std::uintptr_t RacerBustStateInterface = 0x008AD324u;
 inline constexpr std::uintptr_t LeaderBoard = 0x008A237Cu;
 inline constexpr std::uintptr_t GenericMessage = 0x008A209Cu;
 inline constexpr std::uintptr_t GenericMessageInterface = 0x008A2088u;
@@ -115,13 +124,28 @@ inline constexpr std::size_t VehicleComputeHeading = 46;
 inline constexpr std::size_t VehiclePursuit = 40;
 inline constexpr std::size_t PursuitTarget = 2;
 inline constexpr std::size_t PursuitCopCount = 3;
+// Value consumed by HudPursuitBoard's UNITS display. It is distinct from
+// GetCopCount: stock code derives it from dispatch totals and removals.
+inline constexpr std::size_t PursuitHudUnitCount = 52;
 inline constexpr std::size_t PursuitPerpInSight = 10;
 inline constexpr std::size_t PursuitShouldTerminate = 28;
 inline constexpr std::size_t PursuitIsPerpBusted = 29;
 inline constexpr std::size_t PursuitCanShowBusted = 25;
 inline constexpr std::size_t PursuitAddVehicle = 30;
 inline constexpr std::size_t PursuitRemoveVehicle = 31;
-inline constexpr std::size_t PursuitStatus = 73;
+// IPursuit::GetStatus (0x433B60) reads AIPursuit +0x218.
+inline constexpr std::size_t PursuitStatus = 69;
+// These are the exact calls made by the stock race-completion path before it
+// assigns AIGoalStopShort to an AI racer's IPursuitAI interface.
+inline constexpr std::size_t SimableSetAiFlags = 41;
+inline constexpr std::size_t PursuitAiCommitGoal = 7;
+inline constexpr std::size_t PursuitAiSetInPositionGoal = 18;
+inline constexpr std::size_t RacerBustStateReset = 4;
+inline constexpr std::size_t RacerBustStateReady = 6;
+inline constexpr std::size_t RacerBustStateCommit = 7;
+inline constexpr std::size_t PursuitBoardVisible = 1;
+inline constexpr std::size_t PursuitBoardArrestProgress = 4;
+inline constexpr std::size_t PursuitBoardUnitCount = 10;
 inline constexpr std::size_t CarSfxBind = 5;
 inline constexpr std::size_t LegacyGetTarget = 0x64u / sizeof(void*);
 inline constexpr std::size_t AiVehicle = 2;
@@ -177,10 +201,22 @@ inline constexpr std::size_t HudGetAwayMeter = 0x324u;
 inline constexpr std::size_t HudWidgetPointerExtent =
     HudGetAwayMeter + sizeof(void*);
 inline constexpr std::size_t HudInterface = 0x30u;
+inline constexpr std::size_t HudPursuitBoardVisible = 0x38u;
+// HudPursuitBoard model fields. ArrestProgress is a normalized float and
+// must never receive a unit count; UnitCount is a separate integer field.
+inline constexpr std::size_t HudPursuitBoardArrestProgress = 0x40u;
+inline constexpr std::size_t HudPursuitBoardUnitCount = 0x58u;
+// IRacerBustState's capture progress. ReworkExtras checks Ready() and then
+// calls Commit(); native AIPursuit does not populate this field for the
+// police-player flow, so it must be synchronized when AIPursuit says Busted.
+inline constexpr std::size_t RacerBustStateProgress = 0x3Cu;
 inline constexpr std::size_t LeaderBoardTextNodes = 0x244u;
 inline constexpr std::size_t LeaderBoardRowCount = 4u;
 // HudMinimap constructs the two local-player map objects at +0xC8/+0xCC.
 // +0x90 is only a state byte and must never be interpreted as a UI pointer.
+inline constexpr std::size_t HudMinimapColorCycle = 0xC0u;
+inline constexpr std::size_t HudMinimapPlayerMarker = 0xC8u;
+inline constexpr std::size_t HudMinimapPlayerMarkerOverlay = 0xCCu;
 }  // namespace layout
 
 namespace sound_control_flag {

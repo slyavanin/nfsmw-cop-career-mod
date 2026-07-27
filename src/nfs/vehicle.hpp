@@ -22,5 +22,7 @@ void* VehiclePursuit(void* ai);
 void* AiPersonalTarget(void* ai);
 void* AiVehicleObject(void* ai);
 bool IsPoliceAi(void* ai);
+bool SetAiRacerBustedGoal(void* simable, void* pursuitAi);
+bool CommitAiRacerBust(void* vehicle);
 
 }  // namespace cpa::nfs

@@ -25,6 +25,16 @@ int PursuitCopCount(void* pursuit) {
         : 0;
 }
 
+int PursuitHudUnitCount(void* pursuit) {
+    using Function = int(CPA_THISCALL*)(void*);
+    const auto function = VirtualFunction<Function>(
+        pursuit, game::slot::PursuitHudUnitCount);
+    return function &&
+           IsExecutableAddress(reinterpret_cast<void*>(function))
+        ? function(pursuit)
+        : 0;
+}
+
 float PursuitEvadeLevel(void* pursuit) {
     using Function = float(CPA_THISCALL*)(void*);
     const auto function = VirtualFunction<Function>(pursuit, 7);
