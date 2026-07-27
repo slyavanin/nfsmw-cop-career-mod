@@ -293,7 +293,7 @@ private:
 
     // HUD and minimap presentation state.
     bool minimapPoliceClassificationEnabled_ = false;
-    bool minimapNativePoliceRouteLogged_ = false;
+    bool minimapPlayerMarkerStyleLogged_ = false;
     bool nativePursuitBoardActiveLogged_ = false;
     DWORD nextPoliceHudPanelRefreshAt_ = 0;
     char lastPoliceHudPanelText_[64]{};
@@ -1902,6 +1902,9 @@ private:
     void SetPolicePlayerMinimapClassification(bool enabled) {
         if (enabled == minimapPoliceClassificationEnabled_) return;
         minimapPoliceClassificationEnabled_ = enabled;
+        if (!enabled) {
+            minimapPlayerMarkerStyleLogged_ = false;
+        }
         DebugWrite(
             enabled
                 ? "local player minimap marker styled as police"
@@ -1940,11 +1943,18 @@ private:
             game::layout::HudMinimapPlayerMarker,
             game::layout::HudMinimapPlayerMarkerOverlay,
         };
+        bool styledMarker = false;
         for (const auto offset : kPlayerMarkerOffsets) {
             void* marker = game::Field<void*>(minimap, offset);
             if (IsReadable(marker)) {
                 setColor(marker, color);
+                styledMarker = true;
             }
+        }
+        if (styledMarker && !minimapPlayerMarkerStyleLogged_) {
+            DebugWrite(
+                "dedicated local-player minimap marker recolored as police");
+            minimapPlayerMarkerStyleLogged_ = true;
         }
     }
 
@@ -3215,44 +3225,13 @@ private:
     void OnMinimapTick(
         void* self, void* player) {
         insideMinimapTick_ = true;
-
-        // HudMinimap has a dedicated local-player branch which never reaches
-        // the IPursuitAI police-marker path. Hide the local identity only for
-        // this minimap update so the existing PlayerCar is rendered through the
-        // same generic slot as an AI cop. World ownership and vehicle physics
-        // remain untouched.
-        auto* localIdentity = reinterpret_cast<std::uint32_t*>(
-            Rebase(
-                game::address::global::
-                    LocalPlayerMinimapIdentity));
-        const bool routeAsPolice =
-            minimapPoliceClassificationEnabled_ &&
-            IsReadable(localIdentity, sizeof(*localIdentity)) &&
-            *localIdentity != 0u;
-        const std::uint32_t savedIdentity =
-            routeAsPolice ? *localIdentity : 0u;
-        const bool savedEngagement =
-            playerPursuitAi_.withinEngagementRadius;
-        if (routeAsPolice) {
-            *localIdentity = 0u;
-            // Generic police markers are visible only after this native latch.
-            // Patrol still renders white; active pursuit uses the stock
-            // red/blue cycle through GetInPursuit().
-            playerPursuitAi_.withinEngagementRadius = true;
-        }
         originalMinimapTick_(self, player);
-        if (routeAsPolice) {
-            *localIdentity = savedIdentity;
-            playerPursuitAi_.withinEngagementRadius =
-                savedEngagement;
-            if (!minimapNativePoliceRouteLogged_) {
-                DebugWrite(
-                    "local minimap marker routed through native AI-cop slot");
-                minimapNativePoliceRouteLogged_ = true;
-            }
-        } else {
-            ApplyPolicePlayerMinimapStyle(self);
-        }
+
+        // Keep the native local-player route intact. HudMinimap owns dedicated
+        // PLAYERCARINDICATOR objects at +0x90/+0x94; they are not part of the
+        // generic AI-cop marker array. Recolor those objects after the stock
+        // tick instead of trying to route PlayerCar through an AI marker slot.
+        ApplyPolicePlayerMinimapStyle(self);
         insideMinimapTick_ = false;
     }
 

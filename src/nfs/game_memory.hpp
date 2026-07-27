@@ -79,9 +79,6 @@ inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
     0x00913E7Cu;
 inline constexpr std::uintptr_t SoundControlFlags = 0x00911FE8u;
 inline constexpr std::uintptr_t SimulationClock = 0x009885E0u;
-// HudMinimap compares each world vehicle's identity token against this value
-// and routes the local vehicle to a dedicated player-arrow branch.
-inline constexpr std::uintptr_t LocalPlayerMinimapIdentity = 0x0092C4F4u;
 }  // namespace global
 
 namespace vtable {
@@ -215,11 +212,11 @@ inline constexpr std::size_t HudPursuitBoardUnitCount = 0x58u;
 inline constexpr std::size_t RacerBustStateProgress = 0x3Cu;
 inline constexpr std::size_t LeaderBoardTextNodes = 0x244u;
 inline constexpr std::size_t LeaderBoardRowCount = 4u;
-// HudMinimap constructs the two local-player map objects at +0xC8/+0xCC.
-// +0x90 is only a state byte and must never be interpreted as a UI pointer.
+// HudMinimap resolves PLAYERCARINDICATOR and PLAYERCARINDICATOR2 into these
+// two UI-object pointers during construction.
 inline constexpr std::size_t HudMinimapColorCycle = 0xC0u;
-inline constexpr std::size_t HudMinimapPlayerMarker = 0xC8u;
-inline constexpr std::size_t HudMinimapPlayerMarkerOverlay = 0xCCu;
+inline constexpr std::size_t HudMinimapPlayerMarker = 0x90u;
+inline constexpr std::size_t HudMinimapPlayerMarkerOverlay = 0x94u;
 }  // namespace layout
 
 namespace sound_control_flag {
