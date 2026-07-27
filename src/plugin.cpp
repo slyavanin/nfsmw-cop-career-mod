@@ -147,7 +147,6 @@ bool g_playerPursuitAiExposedLogged = false;
 bool g_playerAttachableExposedLogged = false;
 bool g_playerPerpetratorSuppressedLogged = false;
 bool g_playerPursuitSightSynchronizedLogged = false;
-bool g_nativePursuitBoardActiveLogged = false;
 bool g_soundAiRegistrationFailureLogged = false;
 volatile LONG g_carSfxSirenBindCount = 0;
 volatile LONG g_carSfxContainerRecordIndex = 0;
@@ -2391,68 +2390,9 @@ void UpdatePoliceHudPanel(void* hud) {
     }
 }
 
-void UpdateNativePolicePursuitBoard(void* hud) {
-    void* board =
-        HudWidget(hud, game::layout::HudPursuitBoard);
-    if (!IsReadable(board, 0xD8u) ||
-        *reinterpret_cast<void**>(board) !=
-            reinterpret_cast<void*>(
-                Rebase(
-                    game::address::vtable::
-                        HudPursuitBoard))) {
-        return;
-    }
-    auto* boardInterface =
-        static_cast<std::uint8_t*>(board) +
-        game::layout::HudInterface;
-    if (*reinterpret_cast<void**>(boardInterface) !=
-        reinterpret_cast<void*>(
-            Rebase(
-                game::address::vtable::
-                    HudPursuitBoardInterface))) {
-        return;
-    }
-
-    void* pursuit =
-        g_policePursuitSession.activePursuit;
-    const bool active =
-        g_policePursuitSession.IsActive() &&
-        IsSupportedPursuit(pursuit);
-    int unitCount =
-        active ? PursuitCopCount(pursuit) : 0;
-    if (active && unitCount < 1) unitCount = 1;
-
-    game::Field<std::uint8_t>(
-        board,
-        game::layout::HudPursuitBoardVisible) =
-        active ? 1u : 0u;
-    game::Field<float>(
-        board,
-        game::layout::HudPursuitBoardUnitCount) =
-        static_cast<float>(unitCount);
-
-    using UpdateFn = void(CPA_THISCALL*)(void*);
-    const auto update = VirtualFunction<UpdateFn>(board, 1);
-    if (update != reinterpret_cast<UpdateFn>(
-                      Rebase(
-                          game::address::function::
-                              HudPursuitBoardTick))) {
-        return;
-    }
-    update(board);
-    if (active && !g_nativePursuitBoardActiveLogged) {
-        DebugWrite(
-            "native pursuit board activated for focused AI racer");
-        g_nativePursuitBoardActiveLogged = true;
-    } else if (!active) {
-        g_nativePursuitBoardActiveLogged = false;
-    }
-}
-
 void ApplyPursuitHud(void* hud) {
     if (!PolicePlayerMode(nullptr, nullptr)) return;
     HidePlayerRelativePursuitMeter(hud);
-    UpdateNativePolicePursuitBoard(hud);
     UpdatePoliceHudPanel(hud);
 }
 

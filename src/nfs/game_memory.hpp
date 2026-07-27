@@ -24,7 +24,6 @@ inline constexpr std::uintptr_t GetPlayerGameElement = 0x00612370u;
 inline constexpr std::uintptr_t GetRacerGameElement = 0x0060DB60u;
 inline constexpr std::uintptr_t HudWidgetArrayTick = 0x0058CA30u;
 inline constexpr std::uintptr_t HudMinimapTick = 0x0059DB50u;
-inline constexpr std::uintptr_t HudPursuitBoardTick = 0x0057AEE0u;
 inline constexpr std::uintptr_t SetUiObjectColor = 0x005157E0u;
 inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x006E9E40u;
 inline constexpr std::uintptr_t BindCarSfxSiren = 0x004DEE80u;
@@ -81,8 +80,6 @@ inline constexpr std::uintptr_t SimulationClock = 0x009885E0u;
 namespace vtable {
 inline constexpr std::uintptr_t HudWidgetArray = 0x008A2538u;
 inline constexpr std::uintptr_t HudMinimap = 0x008A2040u;
-inline constexpr std::uintptr_t HudPursuitBoard = 0x008A2468u;
-inline constexpr std::uintptr_t HudPursuitBoardInterface = 0x008A2428u;
 inline constexpr std::uintptr_t PlayerVehicle = 0x008AC06Cu;
 inline constexpr std::uintptr_t CopVehicle = 0x008AC0B4u;
 inline constexpr std::uintptr_t AiVehicle = 0x008AC0FCu;
@@ -180,8 +177,6 @@ inline constexpr std::size_t HudGetAwayMeter = 0x324u;
 inline constexpr std::size_t HudWidgetPointerExtent =
     HudGetAwayMeter + sizeof(void*);
 inline constexpr std::size_t HudInterface = 0x30u;
-inline constexpr std::size_t HudPursuitBoardVisible = 0x38u;
-inline constexpr std::size_t HudPursuitBoardUnitCount = 0x40u;
 inline constexpr std::size_t LeaderBoardTextNodes = 0x244u;
 inline constexpr std::size_t LeaderBoardRowCount = 4u;
 // HudMinimap constructs the two local-player map objects at +0xC8/+0xCC.
