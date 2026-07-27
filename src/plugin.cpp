@@ -18,6 +18,7 @@
 #include "nfs/pursuit.hpp"
 #include "nfs/vehicle.hpp"
 #include "pursuit/police_player_session.hpp"
+#include "pursuit/police_radio_controller.hpp"
 #include "pursuit/police_pursuit_request_target.hpp"
 #include "pursuit/police_unit_sound_registration.hpp"
 #include "pursuit/player_attachable.hpp"
@@ -55,6 +56,7 @@ constexpr int kMaximumCopManagerRosterEntries = 128;
 using cpa::PlayerPursuitAiAdapter;
 using cpa::PlayerAttachableAdapter;
 using cpa::PolicePlayerPursuitSession;
+using cpa::PoliceRadioController;
 using cpa::PolicePursuitRequestTarget;
 using cpa::PoliceUnitSoundRegistration;
 using PursuitTargetContext = cpa::PursuitTarget;
@@ -111,6 +113,10 @@ private:
 
     static void CPA_THISCALL HookCopManagerUpdate(void* manager) {
         Instance().OnCopManagerUpdate(manager);
+    }
+
+    static void CPA_THISCALL HookSoundAiSyncPursuit(void* soundAi) {
+        Instance().OnSoundAiSyncPursuit(soundAi);
     }
 
     static void CPA_THISCALL HookMinimapTick(
@@ -189,6 +195,7 @@ private:
     SetSoundControlFlagFn originalSetSoundControlFlag_ = nullptr;
     ScriptSpawnCopFn originalScriptSpawnCop_ = nullptr;
     CopManagerUpdateFn originalCopManagerUpdate_ = nullptr;
+    SoundAiSyncPursuitFn originalSoundAiSyncPursuit_ = nullptr;
     void* setCopGoalTrampoline_ = nullptr;
     void* carSfxContainerTrampoline_ = nullptr;
     void* setSoundControlFlagTrampoline_ = nullptr;
@@ -205,6 +212,7 @@ private:
     bool minimapHookInstalled_ = false;
     bool copManagerUpdateHookInstalled_ = false;
     bool copManagerAddVehicleHookInstalled_ = false;
+    bool soundAiSyncPursuitHookInstalled_ = false;
 
     // World and feature lifecycle.
     bool barrierFunctionsSupported_ = false;
@@ -255,6 +263,7 @@ private:
     PlayerPursuitAiAdapter playerPursuitAi_{&LogMessage};
     PlayerAttachableAdapter playerAttachable_{};
     PolicePlayerPursuitSession policePursuitSession_{};
+    PoliceRadioController policeRadio_{};
     PolicePursuitRequestTarget policePursuitRequestTarget_{};
     PoliceUnitSoundRegistration playerSoundAiRegistration_{};
     bool playerPursuitAiExposedLogged_ = false;
@@ -291,6 +300,8 @@ private:
     void* bustedAiStopTarget_ = nullptr;
     DWORD nextBustedAiStopGoalAt_ = 0;
     bool bustedAiStopGoalLogged_ = false;
+    void* radioPromotionLoggedPursuit_ = nullptr;
+    void* radioPromotionFailureLoggedPursuit_ = nullptr;
 
     // HUD and minimap presentation state.
     bool minimapPoliceClassificationEnabled_ = false;
@@ -831,14 +842,17 @@ private:
         const cpa::SoundAiRegistrationUpdate& update,
         int rosterBefore, int rosterAfter) {
         if (update.detachAttempted) {
-            char line[224]{};
+            char line[288]{};
             wsprintfA(
                 line,
                 "SoundAI player unit detach: sound=%p vehicle=%p "
-                "success=%ld roster=%ld->%ld",
+                "activity=%ld voice=%ld roster=%ld->%ld",
                 update.previousActivity,
                 update.previousVehicle,
                 update.detachSucceeded ? 1 : 0,
+                update.voiceActorRemoveAttempted
+                    ? (update.voiceActorRemoveSucceeded ? 1 : 0)
+                    : -1,
                 rosterBefore, rosterAfter);
             DebugWrite(line);
         } else if (update.staleRegistrationForgotten) {
@@ -853,13 +867,20 @@ private:
         }
 
         if (update.attachAttempted) {
-            char line[224]{};
+            char line[320]{};
             wsprintfA(
                 line,
                 "SoundAI player unit attach: sound=%p vehicle=%p "
-                "success=%ld roster=%ld->%ld",
+                "activity=%ld voice=%ld actors=%ld->%ld "
+                "unitId=%lu actor=%p "
+                "roster=%ld->%ld",
                 update.activity, update.vehicle,
-                update.attachSucceeded ? 1 : 0,
+                update.activityAttachSucceeded ? 1 : 0,
+                update.voiceActorAddSucceeded ? 1 : 0,
+                update.voiceActorsBefore,
+                update.voiceActorsAfter,
+                update.voiceActorId,
+                update.voiceActor,
                 rosterBefore, rosterAfter);
             DebugWrite(line);
         }
@@ -926,7 +947,7 @@ private:
             rejectedSoundAiSimable_ = nullptr;
             soundAiRegistrationFailureLogged_ = false;
             DebugWrite(
-                "PlayerCar registered as a SoundAI police voice unit "
+                "PlayerCar registered as a native EAXCop radio actor "
                 "outside AICopManager AI roster");
             return;
         }
@@ -955,10 +976,77 @@ private:
             rejectedSoundAiSimable_ = playerSimable;
             if (!soundAiRegistrationFailureLogged_) {
                 DebugWrite(
-                    "SoundAI rejected PlayerCar Attach; retry suppressed "
+                    update.activityAttachSucceeded
+                        ? "SoundAI failed to create PlayerCar EAXCop actor; "
+                          "retry suppressed until the activity or PlayerCar "
+                          "identity changes"
+                        : "SoundAI rejected PlayerCar Attach; retry suppressed "
                     "until the activity or PlayerCar identity changes");
                 soundAiRegistrationFailureLogged_ = true;
             }
+        }
+    }
+
+    void SynchronizePoliceRadioContext() {
+        const bool active =
+            PlayerPursuitPresentationActive();
+        void* pursuit =
+            active ? playerRegisteredPursuit_ : nullptr;
+        policeRadio_.SetPursuit(pursuit, active);
+        if (!active) {
+            radioPromotionLoggedPursuit_ = nullptr;
+            radioPromotionFailureLoggedPursuit_ = nullptr;
+        }
+    }
+
+    void OnSoundAiSyncPursuit(void* soundAi) {
+        if (!originalSoundAiSyncPursuit_) return;
+        originalSoundAiSyncPursuit_(soundAi);
+
+        const auto promotion =
+            policeRadio_.PromoteAfterNativeSync(soundAi);
+        if (promotion.promoted) {
+            radioPromotionFailureLoggedPursuit_ = nullptr;
+            if (radioPromotionLoggedPursuit_ !=
+                promotion.selectedPursuit) {
+                char line[320]{};
+                wsprintfA(
+                    line,
+                    "native police radio pursuit activated: "
+                    "sound=%p pursuit=%p nativeAI=%p previous=%p "
+                    "state=%ld focus=%ld actors=%ld attached=%ld",
+                    promotion.soundAi,
+                    promotion.selectedPursuit,
+                    promotion.nativeAiPursuit,
+                    promotion.previousPursuit,
+                    promotion.previousState,
+                    promotion.focus,
+                    promotion.voiceActorCount,
+                    promotion.attachedSelectedPursuit ? 1 : 0);
+                DebugWrite(line);
+                radioPromotionLoggedPursuit_ =
+                    promotion.selectedPursuit;
+            }
+            return;
+        }
+
+        if (promotion.attempted &&
+            radioPromotionFailureLoggedPursuit_ !=
+                promotion.selectedPursuit) {
+            char line[256]{};
+            wsprintfA(
+                line,
+                "native police radio pursuit activation failed: "
+                "sound=%p selected=%p nativeAI=%p state=%ld "
+                "actors=%ld",
+                promotion.soundAi,
+                promotion.selectedPursuit,
+                promotion.nativeAiPursuit,
+                promotion.previousState,
+                promotion.voiceActorCount);
+            DebugWrite(line);
+            radioPromotionFailureLoggedPursuit_ =
+                promotion.selectedPursuit;
         }
     }
 
@@ -2094,6 +2182,9 @@ private:
         const bool policeMode =
             PolicePlayerMode(&playerVehicle, &playerSimable);
         if (!policeMode) {
+            policeRadio_.Clear();
+            radioPromotionLoggedPursuit_ = nullptr;
+            radioPromotionFailureLoggedPursuit_ = nullptr;
             SynchronizePlayerSoundAiRegistration(
                 nullptr, nullptr, false);
             if (wasPoliceMode_) {
@@ -2137,6 +2228,7 @@ private:
             // detached from the outgoing PlayerCar.
             SynchronizePlayerSoundAiRegistration(
                 nullptr, nullptr, false);
+            policeRadio_.Clear();
             ReleasePolicePlayerRequestState();
             playerAttachable_.Reset();
             playerPursuitAi_.comObject = nullptr;
@@ -2194,6 +2286,7 @@ private:
             playerPrepared);
         SynchronizePolicePlayerPursuit(
             playerVehicle, now);
+        SynchronizePoliceRadioContext();
         const bool refreshDue =
             static_cast<LONG>(
                 nextRetargetAt_ - now) <= 0;
@@ -3064,6 +3157,7 @@ private:
         // through UpdateController after the PlayerPursuitAI adapter is ready.
         if (!PolicePlayerMode(nullptr, nullptr) ||
             !PolicePlayerDrivingSessionActive()) {
+            policeRadio_.Clear();
             SynchronizePlayerSoundAiRegistration(
                 nullptr, nullptr, false);
         }
@@ -3273,6 +3367,7 @@ private:
                 policePlayerVehicle_,
                 GetTickCount());
         }
+        SynchronizePoliceRadioContext();
         SynchronizePlayerPursuitSight();
     }
 
@@ -3871,6 +3966,67 @@ private:
         return true;
     }
 
+    bool InstallSoundAiSyncPursuitHook() {
+        if (soundAiSyncPursuitHookInstalled_) return true;
+        auto* call = reinterpret_cast<std::uint8_t*>(
+            Rebase(
+                game::address::callsite::
+                    SoundAiSyncPursuit));
+        constexpr std::size_t callSize =
+            sizeof(kExpectedSoundAiSyncPursuitCall);
+        if (!IsReadable(call, callSize) ||
+            std::memcmp(
+                call,
+                kExpectedSoundAiSyncPursuitCall,
+                callSize) != 0) {
+            DebugWrite(
+                "SoundAI SyncPursuit call mismatch; "
+                "native police radio disabled");
+            return false;
+        }
+
+        originalSoundAiSyncPursuit_ =
+            reinterpret_cast<SoundAiSyncPursuitFn>(
+                Rebase(
+                    game::address::function::
+                        SoundAiSyncPursuit));
+        if (!cpa::GameMemory::IsExecutableAddress(
+                reinterpret_cast<void*>(
+                    originalSoundAiSyncPursuit_))) {
+            originalSoundAiSyncPursuit_ = nullptr;
+            return false;
+        }
+
+        DWORD oldProtect = 0;
+        if (!VirtualProtect(
+                call, callSize,
+                PAGE_EXECUTE_READWRITE,
+                &oldProtect)) {
+            originalSoundAiSyncPursuit_ = nullptr;
+            return false;
+        }
+        const std::int32_t displacement =
+            static_cast<std::int32_t>(
+                reinterpret_cast<std::intptr_t>(
+                    &HookSoundAiSyncPursuit) -
+                reinterpret_cast<std::intptr_t>(
+                    call + callSize));
+        call[0] = 0xE8;
+        std::memcpy(
+            call + 1, &displacement,
+            sizeof(displacement));
+        DWORD ignored = 0;
+        VirtualProtect(
+            call, callSize, oldProtect, &ignored);
+        FlushInstructionCache(
+            GetCurrentProcess(), call, callSize);
+
+        soundAiSyncPursuitHookInstalled_ = true;
+        DebugWrite(
+            "native SoundAI police-radio pursuit bridge installed");
+        return true;
+    }
+
     bool InstallFinalAudioSnapshotHook() {
         if (finalAudioSnapshotHookInstalled_) return true;
         if (!policeSirenEnabled_) {
@@ -4138,6 +4294,7 @@ private:
         if (!InstallFindInterfaceHook()) return 0;
         if (!InstallCopManagerUpdateHook()) return 0;
         if (!InstallCopManagerAddVehicleHook()) return 0;
+        InstallSoundAiSyncPursuitHook();
         DebugWrite(
             "direct PlayerCar native police-pursuit architecture enabled");
         if (!InstallHudTickHook()) return 0;

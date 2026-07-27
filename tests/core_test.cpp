@@ -39,6 +39,32 @@ int main() {
         game::address::callsite::CopManagerAddVehicle ==
         0x0043EE8Fu);
     Require(
+        game::address::function::SoundAiAddNewCop ==
+        0x0071FA90u);
+    Require(
+        game::address::function::SoundAiRemoveCop ==
+        0x007159D0u);
+    Require(
+        game::address::function::SoundAiSyncPursuit ==
+        0x00704E70u);
+    Require(
+        game::address::callsite::SoundAiSyncPursuit ==
+        0x00720887u);
+    Require(
+        game::layout::SoundAiActivityInterface == 0x2Cu);
+    Require(
+        game::layout::SoundAiActorMapBegin == 0x5Cu);
+    Require(
+        game::layout::SoundAiLatestCop == 0x100u);
+    Require(
+        game::layout::SoundAiPursuit == 0x130u);
+    Require(
+        game::layout::SoundAiAiPursuit == 0x134u);
+    Require(
+        game::layout::SoundAiFocus == 0x138u);
+    Require(
+        game::layout::SoundAiPursuitState == 0x1D4u);
+    Require(
         game::layout::HudPursuitBoardArrestProgress == 0x40u);
     Require(
         game::layout::HudPursuitBoardUnitCount == 0x58u);

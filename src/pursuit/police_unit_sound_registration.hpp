@@ -11,8 +11,17 @@ struct SoundAiRegistrationUpdate {
     void* vehicle = nullptr;
     bool detachAttempted = false;
     bool detachSucceeded = false;
+    bool voiceActorRemoveAttempted = false;
+    bool voiceActorRemoveSucceeded = false;
     bool attachAttempted = false;
     bool attachSucceeded = false;
+    bool activityAttachSucceeded = false;
+    bool voiceActorAddAttempted = false;
+    bool voiceActorAddSucceeded = false;
+    int voiceActorsBefore = -1;
+    int voiceActorsAfter = -1;
+    std::uint32_t voiceActorId = 0;
+    void* voiceActor = nullptr;
     bool staleRegistrationForgotten = false;
     bool activityUnavailable = false;
 };
@@ -39,6 +48,7 @@ private:
     void* activity_ = nullptr;
     void* vehicle_ = nullptr;
     void* simable_ = nullptr;
+    std::uint32_t voiceActorId_ = 0;
 };
 
 }  // namespace cpa

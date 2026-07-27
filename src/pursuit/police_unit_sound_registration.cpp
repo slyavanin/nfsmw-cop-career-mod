@@ -32,11 +32,17 @@ PoliceUnitSoundRegistration::Synchronize(
     if (IsRegistered()) {
         update.previousActivity = activity_;
         update.previousVehicle = vehicle_;
+        if (soundAi_.IsSupportedActivity(activity_)) {
+            update.voiceActorRemoveAttempted = true;
+            update.voiceActorRemoveSucceeded =
+                soundAi_.RemovePoliceVoiceActor(
+                    activity_, voiceActorId_);
+        }
         if (soundAi_.IsSupportedActivity(activity_) &&
             GameMemory::IsReadable(vehicle_)) {
             update.detachAttempted = true;
             update.detachSucceeded =
-                soundAi_.DetachVehicle(activity_, vehicle_);
+                soundAi_.DetachObject(activity_, vehicle_);
         } else {
             // The world may destroy SoundAI or PlayerCar before the next HUD
             // pass. Never invoke a virtual method through either stale
@@ -46,6 +52,7 @@ PoliceUnitSoundRegistration::Synchronize(
         activity_ = nullptr;
         vehicle_ = nullptr;
         simable_ = nullptr;
+        voiceActorId_ = 0;
     }
 
     if (!shouldRegister || !desiredActivity ||
@@ -56,13 +63,43 @@ PoliceUnitSoundRegistration::Synchronize(
     update.attachAttempted = true;
     update.activity = desiredActivity;
     update.vehicle = playerVehicle;
-    update.attachSucceeded =
-        soundAi_.AttachVehicle(
+    update.activityAttachSucceeded =
+        soundAi_.AttachObject(
             desiredActivity, playerVehicle);
+    if (update.activityAttachSucceeded) {
+        const auto voiceActor =
+            soundAi_.AddPoliceVoiceActor(
+                desiredActivity, playerVehicle);
+        update.voiceActorAddAttempted =
+            voiceActor.attempted;
+        update.voiceActorAddSucceeded =
+            voiceActor.succeeded;
+        update.voiceActorsBefore =
+            voiceActor.actorsBefore;
+        update.voiceActorsAfter =
+            voiceActor.actorsAfter;
+        update.voiceActorId =
+            voiceActor.actorId;
+        update.voiceActor =
+            voiceActor.actor;
+        update.attachSucceeded =
+            voiceActor.succeeded;
+    }
     if (update.attachSucceeded) {
         activity_ = desiredActivity;
         vehicle_ = playerVehicle;
         simable_ = playerSimable;
+        voiceActorId_ = update.voiceActorId;
+    } else if (update.activityAttachSucceeded) {
+        // Do not leave a half-registered PlayerCar in the native activity
+        // graph. A failed EAXCop creation is stable for this world identity
+        // and the caller suppresses retries until either object changes.
+        if (update.voiceActorAddSucceeded) {
+            soundAi_.RemovePoliceVoiceActor(
+                desiredActivity, update.voiceActorId);
+        }
+        soundAi_.DetachObject(
+            desiredActivity, playerVehicle);
     }
     return update;
 }

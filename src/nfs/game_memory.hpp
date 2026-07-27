@@ -49,6 +49,12 @@ inline constexpr std::uintptr_t UpdateCopManager = 0x0043E8D0u;
 // functions: their this pointer is the secondary IActivity interface.
 inline constexpr std::uintptr_t SoundAiActivityAttach = 0x00402900u;
 inline constexpr std::uintptr_t SoundAiActivityDetach = 0x00406610u;
+// Speech::SoundAI native radio pipeline. AddNewCop creates the EAXCop voice
+// actor without transferring vehicle ownership to AICopManager. SyncPursuit
+// selects the pursuit consumed by dispatch and the police conversation flows.
+inline constexpr std::uintptr_t SoundAiAddNewCop = 0x0071FA90u;
+inline constexpr std::uintptr_t SoundAiRemoveCop = 0x007159D0u;
+inline constexpr std::uintptr_t SoundAiSyncPursuit = 0x00704E70u;
 // IPursuit::ShouldTerminate. AICopManager calls this before pursuit
 // maintenance and destroys the pursuit when it returns true.
 inline constexpr std::uintptr_t ShouldTerminatePursuit = 0x0040ADC0u;
@@ -67,6 +73,8 @@ inline constexpr std::uintptr_t SetPursuitBoardUnitCount = 0x00568D60u;
 
 namespace callsite {
 inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x004B166Fu;
+// SoundAI::UpdateStateMachines -> SoundAI::SyncPursuit.
+inline constexpr std::uintptr_t SoundAiSyncPursuit = 0x00720887u;
 // Internal AICopManager::Update call to AIPursuit::AddVehicle. This is a
 // hook site inside UpdateCopManager, not a standalone function entry.
 inline constexpr std::uintptr_t CopManagerAddVehicle = 0x0043EE8Fu;
@@ -104,6 +112,7 @@ inline constexpr std::uintptr_t CopManager = 0x00891978u;
 // SoundAI +0x2C, returned by the activity factory and stored in
 // AICopManager::mSpeech.
 inline constexpr std::uintptr_t SoundAiActivity = 0x008B24C8u;
+inline constexpr std::uintptr_t SoundAi = 0x008B24E4u;
 inline constexpr std::uintptr_t PursuitInterface = 0x00892770u;
 inline constexpr std::uintptr_t RacerBustStateInterface = 0x008AD324u;
 inline constexpr std::uintptr_t LeaderBoard = 0x008A237Cu;
@@ -192,6 +201,21 @@ inline constexpr std::size_t CopManagerPoliceRosterCount = 0xD0u;
 // Sim::IActivity* AICopManager::mSpeech. This points at SoundAI's secondary
 // IActivity interface, not at the primary SoundAI object.
 inline constexpr std::size_t CopManagerSpeechActivity = 0x140u;
+// The supported executable is eight bytes smaller than the public SDK
+// SoundAI layout: mProcessObservations and mFlags are absent. These offsets
+// were verified against the constructor at 0x7200C0 and the live instance.
+inline constexpr std::size_t SoundAiActivityInterface = 0x2Cu;
+inline constexpr std::size_t SoundAiActorMap = 0x58u;
+inline constexpr std::size_t SoundAiActorMapBegin = 0x5Cu;
+inline constexpr std::size_t SoundAiActorMapEnd = 0x60u;
+inline constexpr std::size_t SoundAiActorMapCapacity = 0x64u;
+// EAXCop* most recently created by SoundAI::AddNewCop. The actor map is
+// keyed by a native 32-bit unit identifier, not by an HSIMABLE pointer.
+inline constexpr std::size_t SoundAiLatestCop = 0x100u;
+inline constexpr std::size_t SoundAiPursuit = 0x130u;
+inline constexpr std::size_t SoundAiAiPursuit = 0x134u;
+inline constexpr std::size_t SoundAiFocus = 0x138u;
+inline constexpr std::size_t SoundAiPursuitState = 0x1D4u;
 // VehicleAI() returns AICopCar's secondary AIVehicle interface at primary
 // +0x4C. Its IPursuitAI interface is another 0x70C bytes after that.
 inline constexpr std::size_t AiCopPursuitInterfaceDelta = 0x70Cu;

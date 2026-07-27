@@ -29,6 +29,8 @@ add_library(CopPlayerAlly SHARED
     src/pursuit/police_pursuit_request_target.hpp
     src/pursuit/police_player_session.cpp
     src/pursuit/police_player_session.hpp
+    src/pursuit/police_radio_controller.cpp
+    src/pursuit/police_radio_controller.hpp
     src/pursuit/pursuit_target.hpp
     src/plugin.cpp
     src/plugin.hpp

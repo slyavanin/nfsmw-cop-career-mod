@@ -5,7 +5,7 @@
 namespace cpa::profile {
 
 inline constexpr char kBuildId[] =
-    "build 2026-07-27 class-runtime-v37";
+    "build 2026-07-27 native-police-radio-v38";
 
 inline constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
     0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF};
@@ -24,5 +24,11 @@ inline constexpr std::uint8_t kExpectedCopManagerUpdatePrologue[] = {
 inline constexpr std::uint8_t
     kExpectedCopManagerAddVehicleCallsite[] = {
         0x8B, 0x06, 0x51, 0x8B, 0xCE};
+inline constexpr std::uint8_t kExpectedSoundAiSyncPursuitCall[] = {
+    0xE8, 0xE4, 0x45, 0xFE, 0xFF};
+inline constexpr std::uint8_t kExpectedSoundAiAddNewCopPrologue[] = {
+    0x6A, 0xFF, 0x68, 0x9B, 0x03, 0x88, 0x00};
+inline constexpr std::uint8_t kExpectedSoundAiRemoveCopPrologue[] = {
+    0x57, 0x8B, 0xF9, 0x8B, 0x57, 0x5C};
 
 }  // namespace cpa::profile

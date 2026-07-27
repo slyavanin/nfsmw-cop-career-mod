@@ -43,5 +43,7 @@ using ConstructAiTargetFn =
 using CopManagerUpdateFn = void(CPA_THISCALL*)(void*);
 using PursuitShouldTerminateFn =
     bool(CPA_THISCALL*)(void*);
+using SoundAiSyncPursuitFn =
+    void(CPA_THISCALL*)(void*);
 
 }  // namespace cpa::hooks
