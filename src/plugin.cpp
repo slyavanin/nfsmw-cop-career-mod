@@ -2056,6 +2056,22 @@ private:
                 : "native PlayerCar police-light channels disabled");
     }
 
+    bool PlayerEmergencyEquipmentActive() {
+        if (!policePursuitSession_.IsActive() ||
+            !playerPursuitAi_.inPursuit) {
+            return false;
+        }
+
+        void* pursuit = policePursuitSession_.activePursuit;
+        if (!PursuitApi::IsSupported(pursuit) ||
+            PursuitApi::IsPerpBusted(pursuit)) {
+            return false;
+        }
+
+        return !cpa::nfs::IsTerminalPursuitStatus(
+            PursuitApi::Status(pursuit));
+    }
+
     void UpdateController() {
         void* playerVehicle = nullptr;
         void* playerSimable = nullptr;
@@ -2181,8 +2197,7 @@ private:
             playerVehicle, playerSimable, now);
         UpdatePlayerPoliceLights(
             playerVehicle,
-            policePursuitSession_.IsActive() &&
-                playerPursuitAi_.inPursuit);
+            PlayerEmergencyEquipmentActive());
         UpdateBustedAiRacerControl(now);
         if (!refreshDue) return;
         if (auto* focused = FindPursuitTarget(focusRacer_)) {
@@ -2862,9 +2877,15 @@ private:
     }
 
     void UpdatePoliceSirenBackingState() {
-        if (!policeSirenEnabled_) return;
+        if (!policeSirenEnabled_) {
+            liveSirenState_ = 0;
+            return;
+        }
         void* playerSimable = nullptr;
-        if (!PolicePlayerMode(nullptr, &playerSimable)) return;
+        if (!PolicePlayerMode(nullptr, &playerSimable)) {
+            liveSirenState_ = 0;
+            return;
+        }
         // Retain the exact owner after the race ends. The results screen stops
         // regular HUD updates, but the final audio snapshot can still use this
         // identity to commit a zero siren mode instead of leaving the last
@@ -2874,8 +2895,10 @@ private:
         // The player's siren must follow its police role, not merely the COP*
         // vehicle name. Patrol keeps the voice stopped; native AIPursuit methods
         // switch the adapter state on when the player actually joins a chase.
+        // A busted pursuit remains allocated for its post-arrest sequence, so
+        // its terminal state must override the still-live participant adapter.
         liveSirenState_ =
-            playerPursuitAi_.inPursuit
+            PlayerEmergencyEquipmentActive()
                 ? sirenOnState_
                 : 0;
         if (!sirenConfiguredStateLogged_) {

@@ -6,6 +6,7 @@
 #include "core/calling_conventions.hpp"
 #include "core/settings.hpp"
 #include "nfs/game_memory.hpp"
+#include "nfs/pursuit.hpp"
 #include "pursuit/player_attachable.hpp"
 #include "pursuit/police_player_session.hpp"
 
@@ -43,6 +44,14 @@ int main() {
         game::layout::HudPursuitBoardUnitCount == 0x58u);
     Require(
         game::layout::RacerBustStateProgress == 0x3Cu);
+    Require(!cpa::nfs::IsTerminalPursuitStatus(
+        cpa::nfs::PursuitStatus::InitialChase));
+    Require(!cpa::nfs::IsTerminalPursuitStatus(
+        cpa::nfs::PursuitStatus::Cooldown));
+    Require(cpa::nfs::IsTerminalPursuitStatus(
+        cpa::nfs::PursuitStatus::Busted));
+    Require(cpa::nfs::IsTerminalPursuitStatus(
+        cpa::nfs::PursuitStatus::Evaded));
 
     Require(
         cpa::SettingsLoader::ParseVirtualKey("1", 0) == '1');

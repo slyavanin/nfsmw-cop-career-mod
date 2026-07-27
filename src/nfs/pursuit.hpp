@@ -11,6 +11,11 @@ enum class PursuitStatus : int {
     Evaded = 4,
 };
 
+constexpr bool IsTerminalPursuitStatus(PursuitStatus status) {
+    return status == PursuitStatus::Busted ||
+        status == PursuitStatus::Evaded;
+}
+
 class PursuitFacade final {
 public:
     static void* Target(void* pursuit);
