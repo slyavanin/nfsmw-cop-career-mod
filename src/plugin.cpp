@@ -33,6 +33,7 @@ using namespace cpa::hooks;
 constexpr int kPlayModeRoaming = 0;
 constexpr int kPlayModeRacing = 1;
 constexpr int kDefaultSirenOn = 1;
+constexpr int kNativeSirenOff = -1;
 constexpr DWORD kDefaultRetargetIntervalMs = 250;
 constexpr int kDefaultSpeedLimitKph = 80;
 constexpr int kDefaultDetectionRangeMeters = 140;
@@ -236,9 +237,9 @@ private:
     game::CarSfxSiren* lastPlayerSirenController_ = nullptr;
     game::CarSfxContainer* lastPlayerSirenOwner_ = nullptr;
     void* playerSirenSimable_ = nullptr;
-    game::MixerControls playerSirenPrimaryMixer_{};
-    game::MixerControls playerSirenActiveMixer_{};
-    int liveSirenState_ = 0;
+    game::SirenMixerControls playerSirenPrimaryMixer_{};
+    game::SirenMixerControls playerSirenActiveMixer_{};
+    int liveSirenState_ = kNativeSirenOff;
     int playerSirenBasePitchCents_ = 0;
     int playerSirenPitchCents_ = 0;
 
@@ -362,26 +363,42 @@ private:
     }
 
     void DebugSirenMixer(
-        const game::MixerControls* mixer, const game::AudioVoice* voice) {
+        const game::SirenMixerControls* mixer,
+        const game::AudioVoice* voice) {
         if (!IsReadable(mixer, sizeof(*mixer))) return;
-        char line[320]{};
+        char line[512]{};
         if (IsReadable(voice, game::AudioVoice::Size)) {
             wsprintfA(
                 line,
-                "player siren mixer: %08lX/%08lX/%08lX "
-                "voice: %08lX/%08lX/%08lX/%08lX/%08lX/%08lX/%08lX/%08lX",
-                mixer->PackedGain(), mixer->PackedPitch(),
-                mixer->SpatialGain(), voice->Handle(),
-                voice->PrimaryGain(), voice->Pitch(),
-                voice->SecondaryGain(), voice->SpatialAttenuation(),
+                "player siren mixer: primary=%04lX secondary=%04lX "
+                "pitch=%ld auxiliary=%04lX raw=%08lX/%08lX/%08lX "
+                "voice: handle=%p primary=%08lX secondary=%08lX "
+                "pitch=%ld distance=%08lX mode=%ld event=%08lX "
+                "reference=%08lX auxiliary=%08lX",
+                static_cast<DWORD>(mixer->PrimaryVoiceControl()),
+                static_cast<DWORD>(mixer->SecondaryVoiceControl()),
+                mixer->PitchCents(),
+                static_cast<DWORD>(mixer->AuxiliaryVoiceControl()),
+                mixer->PackedVoiceControls(),
+                mixer->PackedPitchControl(),
+                mixer->PackedAuxiliaryControl(), voice->Handle(),
+                voice->PrimaryControl(), voice->SecondaryControl(),
+                voice->Pitch(), voice->DistanceAttenuation(),
                 voice->SirenMode(), voice->EventId(),
-                game::Field<const DWORD>(voice, 0x1Cu));
+                voice->ReferenceLevel(), voice->AuxiliaryControl());
         } else {
             wsprintfA(
                 line,
-                "player siren mixer: %08lX/%08lX/%08lX voice unavailable",
-                mixer->PackedGain(), mixer->PackedPitch(),
-                mixer->SpatialGain());
+                "player siren mixer: primary=%04lX secondary=%04lX "
+                "pitch=%ld auxiliary=%04lX raw=%08lX/%08lX/%08lX "
+                "voice unavailable",
+                static_cast<DWORD>(mixer->PrimaryVoiceControl()),
+                static_cast<DWORD>(mixer->SecondaryVoiceControl()),
+                mixer->PitchCents(),
+                static_cast<DWORD>(mixer->AuxiliaryVoiceControl()),
+                mixer->PackedVoiceControls(),
+                mixer->PackedPitchControl(),
+                mixer->PackedAuxiliaryControl());
         }
         DebugWrite(line);
     }
@@ -1921,8 +1938,7 @@ private:
         }
 
         std::uint32_t color = 0xFFCCCCCCu;
-        if (policePursuitSession_.IsActive() &&
-            playerPursuitAi_.inPursuit) {
+        if (PlayerPursuitPresentationActive()) {
             const auto cycle = game::Field<std::uint32_t>(
                 minimap, game::layout::HudMinimapColorCycle);
             if (cycle <= 2u) {
@@ -2056,7 +2072,7 @@ private:
                 : "native PlayerCar police-light channels disabled");
     }
 
-    bool PlayerEmergencyEquipmentActive() {
+    bool PlayerPursuitPresentationActive() {
         if (!policePursuitSession_.IsActive() ||
             !playerPursuitAi_.inPursuit) {
             return false;
@@ -2197,7 +2213,7 @@ private:
             playerVehicle, playerSimable, now);
         UpdatePlayerPoliceLights(
             playerVehicle,
-            PlayerEmergencyEquipmentActive());
+            PlayerPursuitPresentationActive());
         UpdateBustedAiRacerControl(now);
         if (!refreshDue) return;
         if (auto* focused = FindPursuitTarget(focusRacer_)) {
@@ -2363,6 +2379,11 @@ private:
         PursuitTargetContext** displayedTarget) {
         if (!text || textCapacity <= 0) return false;
         text[0] = '\0';
+        if (policePursuitSession_.IsActive() &&
+            !PlayerPursuitPresentationActive()) {
+            if (displayedTarget) *displayedTarget = nullptr;
+            return false;
+        }
 
         void* targetSimable = nullptr;
         if (policePursuitSession_.IsActive()) {
@@ -2556,8 +2577,7 @@ private:
             policePursuitSession_.activePursuit;
         const bool active =
             PolicePlayerMode(nullptr, nullptr) &&
-            policePursuitSession_.IsActive() &&
-            PursuitApi::IsSupported(pursuit);
+            PlayerPursuitPresentationActive();
         int unitCount =
             active ? PursuitApi::HudUnitCount(pursuit) : 0;
         if (active && unitCount < 1) unitCount = 1;
@@ -2673,6 +2693,13 @@ private:
             owner->State() != audioState) {
             return false;
         }
+        if (IsCarSfxSiren(lastPlayerSirenController_) &&
+            IsReadable(
+                lastPlayerSirenOwner_,
+                game::CarSfxContainer::MinimumReadableSize) &&
+            lastPlayerSirenOwner_->State() == audioState) {
+            return true;
+        }
 
         auto* cursor = owner->ActiveComponents();
         game::CarSfxComponent* tail = nullptr;
@@ -2748,9 +2775,14 @@ private:
             playerSirenActiveMixer_.PitchCents();
         playerSirenPitchCents_ =
             playerSirenBasePitchCents_;
-        playerSirenActiveMixer_.SetVolumePercent(
+        playerSirenActiveMixer_.SetSirenVolumePercent(
             sirenVolumePercent_);
-        playerSirenMixerMuted_ = false;
+        playerSirenMixerMuted_ =
+            liveSirenState_ == kNativeSirenOff ||
+            !PolicePlayerMode(nullptr, nullptr);
+        if (playerSirenMixerMuted_) {
+            playerSirenActiveMixer_.SetMuted();
+        }
         siren->PrimaryMixer() = &playerSirenPrimaryMixer_;
         siren->ActiveMixer() = &playerSirenActiveMixer_;
         initialize(siren);
@@ -2804,7 +2836,7 @@ private:
         if (shouldMute) {
             playerSirenActiveMixer_.SetMuted();
         } else {
-            playerSirenActiveMixer_.SetVolumePercent(
+            playerSirenActiveMixer_.SetSirenVolumePercent(
                 sirenVolumePercent_);
         }
         playerSirenMixerMuted_ = shouldMute;
@@ -2844,7 +2876,7 @@ private:
         const bool shouldMute =
             IsGameAudioPaused() ||
             !PolicePlayerMode(nullptr, nullptr) ||
-            liveSirenState_ == 0;
+            liveSirenState_ == kNativeSirenOff;
         const bool muteChanged =
             shouldMute != playerSirenMixerMuted_;
         if (muteChanged) {
@@ -2878,17 +2910,17 @@ private:
 
     void UpdatePoliceSirenBackingState() {
         if (!policeSirenEnabled_) {
-            liveSirenState_ = 0;
+            liveSirenState_ = kNativeSirenOff;
             return;
         }
         void* playerSimable = nullptr;
         if (!PolicePlayerMode(nullptr, &playerSimable)) {
-            liveSirenState_ = 0;
+            liveSirenState_ = kNativeSirenOff;
             return;
         }
         // Retain the exact owner after the race ends. The results screen stops
         // regular HUD updates, but the final audio snapshot can still use this
-        // identity to commit a zero siren mode instead of leaving the last
+        // identity to commit the native off sentinel instead of leaving the last
         // gameplay state latched.
         playerSirenSimable_ = playerSimable;
 
@@ -2898,9 +2930,9 @@ private:
         // A busted pursuit remains allocated for its post-arrest sequence, so
         // its terminal state must override the still-live participant adapter.
         liveSirenState_ =
-            PlayerEmergencyEquipmentActive()
+            PlayerPursuitPresentationActive()
                 ? sirenOnState_
-                : 0;
+                : kNativeSirenOff;
         if (!sirenConfiguredStateLogged_) {
             DebugWrite(
                 "player siren follows native IPursuitAI pursuit state");
@@ -3293,10 +3325,12 @@ private:
             return built;
         }
 
-        // Explicitly write zero after gameplay. Returning the stock snapshot
-        // unchanged leaves the last non-zero siren mode alive on STANDINGS.
+        // Explicitly write the native off sentinel after gameplay. In this
+        // executable, zero is still an active siren mode; only -1 makes
+        // CARSFX_Siren destroy its AudioVoice and stop the entire 0x61A8
+        // event.
         snapshot->SirenMode() =
-            policeMode ? liveSirenState_ : 0;
+            policeMode ? liveSirenState_ : kNativeSirenOff;
         if (!sirenStateAppliedLogged_) {
             DebugWrite("final player siren mode committed to audio snapshot");
             sirenStateAppliedLogged_ = true;
@@ -3334,10 +3368,11 @@ private:
         }
         InterlockedIncrement(&carSfxSirenBindCount_);
 
-        // The stock binder deliberately leaves the secondary vehicle link null
-        // for owner type 0 (the player).  The CARSFX manager uses this link to
-        // activate and spatialize the controller, so a police player can have a
-        // valid siren mode while the siren object remains silent.
+        // Capture the player controller after the native bind. In the
+        // supported executable the live PlayerCar container has owner type 2,
+        // while its VehicleAudioState has type 0. BindCarSfxSiren already
+        // populates ActiveOwner for owner types 2, 3, 4, 5 and 12, so preserve
+        // that native relationship instead of overwriting it here.
         auto* context = container->Context();
         auto* audioState = container->State();
         const bool isPlayerSiren =
@@ -3347,10 +3382,9 @@ private:
                  game::VehicleAudioState::MinimumReadableSize) &&
              audioState->Type() == 0);
         if (!isPlayerSiren) return;
+        if (!enabled_ || !policeSirenEnabled_) return;
         lastPlayerSirenController_ = siren;
         lastPlayerSirenOwner_ = container;
-        if (!enabled_ || !policeSirenEnabled_) return;
-        siren->ActiveOwner() = container;
         if (!nativeSirenBindLogged_) {
             DebugWrite(
                 "native player CARSFX_Siren bound before mixer initialization");
@@ -4060,7 +4094,10 @@ private:
 
         policeSirenEnabled_ = settings.siren.enabled;
         sirenOnState_ = settings.siren.activeState;
-        liveSirenState_ = sirenOnState_;
+        // CARSFX_Siren uses -1 as its only inactive mode. Starting at the
+        // configured on-state creates a hidden voice before the first pursuit
+        // and lets its layered event survive across later activations.
+        liveSirenState_ = kNativeSirenOff;
         sirenVolumePercent_ = settings.siren.volumePercent;
         reworkPursuitRacesEnabled_ = settings.reworkPursuitRacesEnabled;
         for (std::size_t index = 0;

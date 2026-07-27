@@ -104,7 +104,11 @@ corresponding player-specific mixer route.
 `Volume` in `[PoliceSiren]` controls only the player's siren from `0` to
 `100` percent. The game's native sound-control pause flag mutes the existing
 voice in the pause menu and restores the configured volume after gameplay
-resumes. The siren pitch follows the native simulation time scale, including
+resumes. Volume is applied to the primary CARSFX voice control supplied by the
+player vehicle's fallback mixer route. The secondary and auxiliary voice
+controls remain zero. `SIREN` and `SIREN_BED` are inputs of the native event;
+the plugin does not assume that they correspond to particular packed control
+fields. The siren pitch follows the native simulation time scale, including
 the smooth transitions into and out of Speedbreaker.
 
 Police ability keys are configurable in `CopPlayerAlly.ini`. Defaults:

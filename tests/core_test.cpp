@@ -81,6 +81,22 @@ int main() {
         cpa::SirenMath::CalculatePitchCents(
             100, 2.0f) == 1300);
 
+    game::SirenMixerControls sirenMixer{};
+    sirenMixer.PackedVoiceControls() = 0xA5A55A5Au;
+    sirenMixer.PackedAuxiliaryControl() = 0x12347FFFu;
+    sirenMixer.SetSirenVolumePercent(100);
+    Require(sirenMixer.PackedVoiceControls() == 0x7FFF0000u);
+    Require(sirenMixer.PackedAuxiliaryControl() == 0x12340000u);
+    Require(sirenMixer.PrimaryVoiceControl() == 0x7FFFu);
+    Require(sirenMixer.SecondaryVoiceControl() == 0u);
+    Require(sirenMixer.AuxiliaryVoiceControl() == 0u);
+    sirenMixer.SetSirenVolumePercent(50);
+    Require(sirenMixer.PackedVoiceControls() == 0x40000000u);
+    Require(sirenMixer.PrimaryVoiceControl() == 0x4000u);
+    sirenMixer.SetMuted();
+    Require(sirenMixer.PackedVoiceControls() == 0u);
+    Require(sirenMixer.PackedAuxiliaryControl() == 0x12340000u);
+
     cpa::PlayerAttachableAdapter attachable{};
     void* const owner = reinterpret_cast<void*>(0x500);
     void* const pursuitActivity =

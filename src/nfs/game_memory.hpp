@@ -33,6 +33,7 @@ inline constexpr std::uintptr_t SetUiObjectColor = 0x005157E0u;
 inline constexpr std::uintptr_t BuildStringHash = 0x005CC240u;
 inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x006E9E40u;
 inline constexpr std::uintptr_t BindCarSfxSiren = 0x004DEE80u;
+inline constexpr std::uintptr_t UpdateCarSfxSiren = 0x004F03A0u;
 inline constexpr std::uintptr_t CreateCarSfxSiren = 0x004F8750u;
 inline constexpr std::uintptr_t InitializeCarSfxContainer = 0x004F4AC0u;
 inline constexpr std::uintptr_t AssignDefaultCarSfxMixers = 0x004D9010u;
@@ -77,7 +78,11 @@ inline constexpr std::uintptr_t CopManager = 0x0090D5F4u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponents = 0x00913E74u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
     0x00913E7Cu;
+inline constexpr std::uintptr_t AudioManager = 0x00911FA8u;
 inline constexpr std::uintptr_t SoundControlFlags = 0x00911FE8u;
+// The pair copied into components by AssignDefaultCarSfxMixers.
+inline constexpr std::uintptr_t DefaultCarSfxPrimaryMixer = 0x00914380u;
+inline constexpr std::uintptr_t DefaultCarSfxActiveMixer = 0x009143C0u;
 inline constexpr std::uintptr_t SimulationClock = 0x009885E0u;
 }  // namespace global
 
@@ -303,74 +308,108 @@ public:
     std::uint32_t Key() const { return Field<std::uint32_t>(this, 0x20u); }
 };
 
-class MixerControls {
+// The 0x40-byte control block consumed by CARSFX_Siren::UpdateSound.
+//
+// These fields are control inputs, not AudioVoice output levels. In the
+// supported executable UpdateSound maps them as follows:
+//   word 0 high -> AudioVoice +0x04
+//   word 0 low  -> AudioVoice +0x0C (when the AudioManager gate is enabled)
+//   word 1 high -> pitch conversion -> AudioVoice +0x08
+//   word 2 low  -> AudioVoice +0x24
+// Spatial attenuation at AudioVoice +0x10 is calculated independently.
+class SirenMixerControls {
 public:
     static constexpr std::size_t Size = 0x40u;
 
-    std::uint32_t& PackedGain() { return words_[0]; }
-    std::uint32_t& PackedPitch() { return words_[1]; }
-    std::uint32_t& SpatialGain() { return words_[2]; }
+    std::uint32_t& PackedVoiceControls() { return words_[0]; }
+    std::uint32_t& PackedPitchControl() { return words_[1]; }
+    std::uint32_t& PackedAuxiliaryControl() { return words_[2]; }
 
-    const std::uint32_t& PackedGain() const { return words_[0]; }
-    const std::uint32_t& PackedPitch() const { return words_[1]; }
-    const std::uint32_t& SpatialGain() const { return words_[2]; }
+    const std::uint32_t& PackedVoiceControls() const { return words_[0]; }
+    const std::uint32_t& PackedPitchControl() const { return words_[1]; }
+    const std::uint32_t& PackedAuxiliaryControl() const {
+        return words_[2];
+    }
+
+    std::uint16_t PrimaryVoiceControl() const {
+        return static_cast<std::uint16_t>(
+            (PackedVoiceControls() >> 16u) & 0x7FFFu);
+    }
+    std::uint16_t SecondaryVoiceControl() const {
+        return static_cast<std::uint16_t>(
+            PackedVoiceControls() & 0xFFFFu);
+    }
+    std::uint16_t AuxiliaryVoiceControl() const {
+        return static_cast<std::uint16_t>(
+            PackedAuxiliaryControl() & 0x7FFFu);
+    }
 
     int PitchCents() const {
         return static_cast<std::int16_t>(
-            PackedPitch() >> 16u);
+            PackedPitchControl() >> 16u);
     }
     void SetPitchCents(int cents) {
         if (cents < INT16_MIN) cents = INT16_MIN;
         if (cents > INT16_MAX) cents = INT16_MAX;
         const auto encoded = static_cast<std::uint16_t>(
             static_cast<std::int16_t>(cents));
-        PackedPitch() =
-            (PackedPitch() & 0x0000FFFFu) |
+        PackedPitchControl() =
+            (PackedPitchControl() & 0x0000FFFFu) |
             (static_cast<std::uint32_t>(encoded) << 16u);
     }
-    void SetVolumePercent(int percent) {
+    void SetSirenVolumePercent(int percent) {
         if (percent < 0) percent = 0;
         if (percent > 100) percent = 100;
-        const auto gain = static_cast<std::uint32_t>(
+
+        // PlayerCar receives the default CARSFX fallback mixer. Disassembly
+        // proves that the high half of word 0 feeds AudioVoice +0x04. The
+        // previously loaded lower-only build left that control at zero and
+        // produced no audible player siren. Drive this one control and keep
+        // the other two voice controls clear; their content semantics are not
+        // inferred from the SIREN/SIREN_BED input names.
+        const auto control = static_cast<std::uint32_t>(
             (0x7FFFu * static_cast<unsigned>(percent) + 50u) /
             100u);
-        PackedGain() = gain | (gain << 16u);
-        SpatialGain() =
-            (SpatialGain() & 0xFFFF8000u) | gain;
+        PackedVoiceControls() = control << 16u;
+        PackedAuxiliaryControl() &= 0xFFFF8000u;
     }
     void SetMuted() {
-        PackedGain() = 0;
-        SpatialGain() &= 0xFFFF8000u;
+        PackedVoiceControls() = 0;
+        PackedAuxiliaryControl() &= 0xFFFF8000u;
     }
 
 private:
     std::uint32_t words_[Size / sizeof(std::uint32_t)]{};
 };
 
-static_assert(sizeof(MixerControls) == MixerControls::Size);
+static_assert(
+    sizeof(SirenMixerControls) == SirenMixerControls::Size);
 
 class AudioVoice {
 public:
     static constexpr std::size_t Size = 0x28u;
 
     void* Handle() const { return Field<void*>(this, 0x00u); }
-    std::uint32_t PrimaryGain() const {
+    std::uint32_t PrimaryControl() const {
         return Field<std::uint32_t>(this, 0x04u);
     }
     std::int32_t Pitch() const {
         return Field<std::int32_t>(this, 0x08u);
     }
-    std::uint32_t SecondaryGain() const {
+    std::uint32_t SecondaryControl() const {
         return Field<std::uint32_t>(this, 0x0Cu);
     }
-    std::uint32_t SpatialAttenuation() const {
+    std::uint32_t DistanceAttenuation() const {
         return Field<std::uint32_t>(this, 0x10u);
     }
     int SirenMode() const { return Field<int>(this, 0x14u); }
     std::uint32_t EventId() const {
         return Field<std::uint32_t>(this, 0x18u);
     }
-    std::uint32_t FinalGain() const {
+    std::uint32_t ReferenceLevel() const {
+        return Field<std::uint32_t>(this, 0x20u);
+    }
+    std::uint32_t AuxiliaryControl() const {
         return Field<std::uint32_t>(this, 0x24u);
     }
 };
@@ -386,17 +425,17 @@ public:
     std::uint8_t Active() const {
         return Field<std::uint8_t>(this, 0x08u);
     }
-    MixerControls*& PrimaryMixer() {
-        return Field<MixerControls*>(this, 0x0Cu);
+    SirenMixerControls*& PrimaryMixer() {
+        return Field<SirenMixerControls*>(this, 0x0Cu);
     }
-    MixerControls* PrimaryMixer() const {
-        return Field<MixerControls*>(this, 0x0Cu);
+    SirenMixerControls* PrimaryMixer() const {
+        return Field<SirenMixerControls*>(this, 0x0Cu);
     }
-    MixerControls*& ActiveMixer() {
-        return Field<MixerControls*>(this, 0x10u);
+    SirenMixerControls*& ActiveMixer() {
+        return Field<SirenMixerControls*>(this, 0x10u);
     }
-    MixerControls* ActiveMixer() const {
-        return Field<MixerControls*>(this, 0x10u);
+    SirenMixerControls* ActiveMixer() const {
+        return Field<SirenMixerControls*>(this, 0x10u);
     }
     CarSfxContainer*& Owner() {
         return Field<CarSfxContainer*>(this, 0x14u);
