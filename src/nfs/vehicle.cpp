@@ -85,6 +85,38 @@ bool VehicleHeading(void* vehicle, Vector3* heading) {
     return true;
 }
 
+bool SetVehicleGlare(
+    void* vehicle, std::uint32_t light, bool enabled) {
+    using Function =
+        void(CPA_THISCALL*)(void*, std::uint32_t);
+    const auto function = VirtualFunction<Function>(
+        vehicle,
+        enabled
+            ? game::slot::VehicleGlareOn
+            : game::slot::VehicleGlareOff);
+    if (!function ||
+        !IsExecutableAddress(
+            reinterpret_cast<void*>(function))) {
+        return false;
+    }
+    function(vehicle, light);
+    return true;
+}
+
+void SetVehiclePoliceLights(void* vehicle, bool enabled) {
+    // These are VehicleFX::LightID bits used by the stock renderer for the
+    // red, blue and centre police-light channels. Rework Extras consumes the
+    // same native glare state, so no renderer-specific ownership is needed.
+    constexpr std::uint32_t kPoliceLightChannels[] = {
+        0x1000u,
+        0x2000u,
+        0x4000u,
+    };
+    for (const auto channel : kPoliceLightChannels) {
+        SetVehicleGlare(vehicle, channel, enabled);
+    }
+}
+
 const char* VehicleName(void* vehicle) {
     using Function = const char*(CPA_THISCALL*)(void*);
     const auto function = VirtualFunction<Function>(vehicle, 19);

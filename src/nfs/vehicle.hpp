@@ -12,6 +12,8 @@ void* FindVehicleInterface(
 const Vector3* VehiclePosition(void* vehicle);
 float VehicleAbsoluteSpeed(void* vehicle);
 bool VehicleHeading(void* vehicle, Vector3* heading);
+bool SetVehicleGlare(void* vehicle, std::uint32_t light, bool enabled);
+void SetVehiclePoliceLights(void* vehicle, bool enabled);
 const char* VehicleName(void* vehicle);
 bool VehicleDestroyed(void* vehicle);
 bool VehicleActive(void* vehicle);

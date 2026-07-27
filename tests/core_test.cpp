@@ -5,6 +5,7 @@
 #include "audio/siren_math.hpp"
 #include "core/calling_conventions.hpp"
 #include "core/settings.hpp"
+#include "nfs/game_memory.hpp"
 #include "pursuit/player_attachable.hpp"
 #include "pursuit/police_player_session.hpp"
 
@@ -17,6 +18,13 @@ void Require(bool condition) {
 }  // namespace
 
 int main() {
+    Require(
+        game::layout::PursuitIsPerpBusted == 0xE8u);
+    Require(
+        game::layout::PursuitPerpInSight == 0x114u);
+    Require(
+        game::layout::PursuitState == 0x218u);
+
     Require(cpa::ParseVirtualKey("1", 0) == '1');
     Require(cpa::ParseVirtualKey("f12", 0) == VK_F12);
     Require(cpa::ParseVirtualKey("NUMPAD4", 0) == VK_NUMPAD4);

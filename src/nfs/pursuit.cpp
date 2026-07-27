@@ -42,13 +42,12 @@ bool IsSupportedPursuit(void* pursuit) {
 }
 
 bool PursuitPerpInSight(void* pursuit) {
-    return IsSupportedPursuit(pursuit) &&
-        IsReadable(
-            pursuit,
-            game::layout::PursuitPerpInSight +
-                sizeof(std::uint8_t)) &&
-        game::Field<std::uint8_t>(
-            pursuit, game::layout::PursuitPerpInSight) != 0u;
+    using Function = bool(CPA_THISCALL*)(void*);
+    const auto function = VirtualFunction<Function>(
+        pursuit, game::slot::PursuitPerpInSight);
+    return function &&
+           IsExecutableAddress(reinterpret_cast<void*>(function)) &&
+           function(pursuit);
 }
 
 float PursuitTimeUntilBusted(void* pursuit) {
@@ -67,6 +66,35 @@ bool PursuitMeterCanShowBusted(void* pursuit) {
     return function &&
            IsExecutableAddress(reinterpret_cast<void*>(function)) &&
            function(pursuit);
+}
+
+bool PursuitIsPerpBusted(void* pursuit) {
+    using Function = bool(CPA_THISCALL*)(void*);
+    const auto function = VirtualFunction<Function>(
+        pursuit, game::slot::PursuitIsPerpBusted);
+    return function &&
+           IsExecutableAddress(reinterpret_cast<void*>(function)) &&
+           function(pursuit);
+}
+
+PursuitStatus GetPursuitStatus(void* pursuit) {
+    using Function = int(CPA_THISCALL*)(void*);
+    const auto function = VirtualFunction<Function>(
+        pursuit, game::slot::PursuitStatus);
+    if (!function ||
+        !IsExecutableAddress(reinterpret_cast<void*>(function))) {
+        return PursuitStatus::Unknown;
+    }
+    const int value = function(pursuit);
+    return value >= static_cast<int>(PursuitStatus::InitialChase) &&
+                   value <= static_cast<int>(PursuitStatus::Evaded)
+        ? static_cast<PursuitStatus>(value)
+        : PursuitStatus::Unknown;
+}
+
+bool PursuitInCooldown(void* pursuit) {
+    return GetPursuitStatus(pursuit) ==
+        PursuitStatus::Cooldown;
 }
 
 void* TargetSimable(void* target) {

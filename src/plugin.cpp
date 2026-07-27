@@ -63,10 +63,14 @@ using cpa::nfs::FindIVehicle;
 using cpa::nfs::FindVehicleInterface;
 using cpa::nfs::IsPoliceAi;
 using cpa::nfs::IsSupportedPursuit;
+using cpa::nfs::GetPursuitStatus;
 using cpa::nfs::PursuitCopCount;
 using cpa::nfs::PursuitEvadeLevel;
+using cpa::nfs::PursuitInCooldown;
+using cpa::nfs::PursuitIsPerpBusted;
 using cpa::nfs::PursuitMeterCanShowBusted;
 using cpa::nfs::PursuitPerpInSight;
+using cpa::nfs::PursuitStatus;
 using cpa::nfs::PursuitTarget;
 using cpa::nfs::PursuitTimeUntilBusted;
 using cpa::nfs::RemovePursuitVehicle;
@@ -80,6 +84,7 @@ using cpa::nfs::VehicleHeading;
 using cpa::nfs::VehicleName;
 using cpa::nfs::VehiclePosition;
 using cpa::nfs::VehiclePursuit;
+using cpa::nfs::SetVehiclePoliceLights;
 
 void DebugWrite(const char* message);
 
@@ -142,6 +147,7 @@ bool g_playerPursuitAiExposedLogged = false;
 bool g_playerAttachableExposedLogged = false;
 bool g_playerPerpetratorSuppressedLogged = false;
 bool g_playerPursuitSightSynchronizedLogged = false;
+bool g_nativePursuitBoardActiveLogged = false;
 bool g_soundAiRegistrationFailureLogged = false;
 volatile LONG g_carSfxSirenBindCount = 0;
 volatile LONG g_carSfxContainerRecordIndex = 0;
@@ -209,6 +215,8 @@ int g_lastLoggedCopCount = -1;
 int g_lastLoggedTargetCount = -1;
 bool g_wasPoliceMode = false;
 int g_lastModeGate = -1;
+void* g_playerPoliceLightsVehicle = nullptr;
+bool g_playerPoliceLightsActive = false;
 
 cpa::PoliceAbilityBinding g_abilityKeys[] = {
     {'1', VK_NUMPAD8, nullptr},
@@ -377,8 +385,9 @@ void LogPlayerPursuitTelemetry(DWORD now) {
     int participants = -1;
     int sight = -1;
     int cooldown = -1;
-    int finishTimerMs = -1;
+    int cooldownRemainingMs = -1;
     int pursuitState = -1;
+    int perpBusted = -1;
     int canShowBusted = -1;
     int timeUntilBustedMs = -1;
     int managerRosterCount = -1;
@@ -402,13 +411,14 @@ void LogPlayerPursuitTelemetry(DWORD now) {
             participants = game::Field<int>(
                 pursuit,
                 game::layout::PursuitNativePoliceCount);
-            finishTimerMs = static_cast<int>(
+            cooldownRemainingMs = static_cast<int>(
                 game::Field<float>(
                     pursuit,
-                    game::layout::PursuitFinishTimer) *
+                    game::layout::
+                        PursuitCooldownTimeRemaining) *
                 1000.0f);
-            pursuitState = game::Field<int>(
-                pursuit, game::layout::PursuitState);
+            pursuitState = static_cast<int>(
+                GetPursuitStatus(pursuit));
         }
         if (IsReadable(
                 pursuit,
@@ -419,11 +429,10 @@ void LogPlayerPursuitTelemetry(DWORD now) {
                 game::layout::PursuitPerpInSight)
                     ? 1
                     : 0;
-            cooldown = game::Field<std::uint8_t>(
-                pursuit,
-                game::layout::PursuitCooldownActive)
-                    ? 1
-                    : 0;
+            cooldown =
+                PursuitInCooldown(pursuit) ? 1 : 0;
+            perpBusted =
+                PursuitIsPerpBusted(pursuit) ? 1 : 0;
         }
         nativeTarget =
             TargetSimable(PursuitTarget(pursuit));
@@ -438,13 +447,14 @@ void LogPlayerPursuitTelemetry(DWORD now) {
         line,
         "pursuit memory: pursuit=%p target=%p focus=%p "
         "vehicles=%ld participants=%ld sight=%ld cooldown=%ld "
-        "finishTimerMs=%ld state=%ld adapterPursuit=%ld "
+        "cooldownRemainingMs=%ld state=%ld perpBusted=%ld "
+        "adapterPursuit=%ld "
         "canSee=%ld engaged=%ld bustAllowed=%ld "
         "bustTimeMs=%ld managerRoster=%ld rosterContainsPlayer=%ld "
         "minimapPass=%ld",
         pursuit, nativeTarget, g_focusRacer,
         vehicles, participants, sight, cooldown,
-        finishTimerMs, pursuitState,
+        cooldownRemainingMs, pursuitState, perpBusted,
         g_playerPursuitAi.inPursuit ? 1 : 0,
         g_playerPursuitAi.canSeeTarget ? 1 : 0,
         g_playerPursuitAi.withinEngagementRadius ? 1 : 0,
@@ -1130,12 +1140,7 @@ void SynchronizePolicePlayerPursuit(
         PursuitTarget(nativePursuit);
     g_playerPursuitAi.targetSimable = target;
     const bool cooldown =
-        IsReadable(
-            nativePursuit,
-            game::layout::PursuitCooldownActive + 1) &&
-        game::Field<std::uint8_t>(
-            nativePursuit,
-            game::layout::PursuitCooldownActive) != 0;
+        PursuitInCooldown(nativePursuit);
     g_policePursuitSession.SetCooldown(cooldown);
     if (firstActivation) {
         DebugWrite(
@@ -1904,6 +1909,30 @@ void SetPolicePlayerMinimapClassification(bool enabled) {
             : "normal player minimap marker restored");
 }
 
+void UpdatePlayerPoliceLights(
+    void* playerVehicle, bool active) {
+    if (g_playerPoliceLightsVehicle != playerVehicle) {
+        if (IsReadable(g_playerPoliceLightsVehicle)) {
+            SetVehiclePoliceLights(
+                g_playerPoliceLightsVehicle, false);
+        }
+        g_playerPoliceLightsVehicle =
+            IsReadable(playerVehicle) ? playerVehicle : nullptr;
+        g_playerPoliceLightsActive = false;
+    }
+    if (!g_playerPoliceLightsVehicle ||
+        g_playerPoliceLightsActive == active) {
+        return;
+    }
+    SetVehiclePoliceLights(
+        g_playerPoliceLightsVehicle, active);
+    g_playerPoliceLightsActive = active;
+    DebugWrite(
+        active
+            ? "native PlayerCar police-light channels enabled"
+            : "native PlayerCar police-light channels disabled");
+}
+
 void UpdateController() {
     void* playerVehicle = nullptr;
     void* playerSimable = nullptr;
@@ -1913,6 +1942,8 @@ void UpdateController() {
         SynchronizePlayerSoundAiRegistration(
             nullptr, nullptr, false);
         if (g_wasPoliceMode) {
+            UpdatePlayerPoliceLights(
+                g_playerPoliceLightsVehicle, false);
             SetPolicePlayerMinimapClassification(false);
             DetachPlayerFromPursuit();
             ReleasePolicePlayerRequestState();
@@ -2024,6 +2055,10 @@ void UpdateController() {
 
     UpdateSpeedingRacerDetection(
         playerVehicle, playerSimable, now);
+    UpdatePlayerPoliceLights(
+        playerVehicle,
+        g_policePursuitSession.IsActive() &&
+            g_playerPursuitAi.inPursuit);
     if (!refreshDue) return;
     if (auto* focused = FindPursuitTarget(g_focusRacer)) {
         g_playerPursuitAi.canSeeTarget =
@@ -2239,12 +2274,7 @@ bool BuildPoliceHudPanelText(
                 : target->nativeCopCount;
         const bool cooldown =
             IsSupportedPursuit(pursuit) &&
-            IsReadable(
-                pursuit,
-                game::layout::PursuitCooldownActive + 1) &&
-            game::Field<std::uint8_t>(
-                pursuit,
-                game::layout::PursuitCooldownActive) != 0;
+            PursuitInCooldown(pursuit);
         const bool inSight =
             IsSupportedPursuit(pursuit)
                 ? PursuitPerpInSight(pursuit)
@@ -2252,10 +2282,32 @@ bool BuildPoliceHudPanelText(
         const bool canBust =
             IsSupportedPursuit(pursuit) &&
             PursuitMeterCanShowBusted(pursuit);
-        if (canBust) {
+        const bool busted =
+            IsSupportedPursuit(pursuit) &&
+            (PursuitIsPerpBusted(pursuit) ||
+             GetPursuitStatus(pursuit) ==
+                 PursuitStatus::Busted);
+        float arrestProgress =
+            IsSupportedPursuit(pursuit)
+                ? PursuitTimeUntilBusted(pursuit)
+                : target->timeUntilBusted;
+        if (!std::isfinite(arrestProgress) ||
+            arrestProgress < 0.0f) {
+            arrestProgress = 0.0f;
+        } else if (arrestProgress > 1.0f) {
+            arrestProgress = 1.0f;
+        }
+        const int arrestPercent = static_cast<int>(
+            arrestProgress * 100.0f + 0.5f);
+        if (busted) {
             wsprintfA(
-                text, "TARGET %.20s - BUST",
-                vehicleName);
+                text, "TARGET %.14s - BUSTED U%ld",
+                vehicleName, unitCount);
+        } else if (canBust) {
+            wsprintfA(
+                text,
+                "TARGET %.12s - ARREST %ld%% U%ld",
+                vehicleName, arrestPercent, unitCount);
         } else if (cooldown) {
             wsprintfA(
                 text, "TARGET %.16s - SEARCH U%ld",
@@ -2339,9 +2391,68 @@ void UpdatePoliceHudPanel(void* hud) {
     }
 }
 
+void UpdateNativePolicePursuitBoard(void* hud) {
+    void* board =
+        HudWidget(hud, game::layout::HudPursuitBoard);
+    if (!IsReadable(board, 0xD8u) ||
+        *reinterpret_cast<void**>(board) !=
+            reinterpret_cast<void*>(
+                Rebase(
+                    game::address::vtable::
+                        HudPursuitBoard))) {
+        return;
+    }
+    auto* boardInterface =
+        static_cast<std::uint8_t*>(board) +
+        game::layout::HudInterface;
+    if (*reinterpret_cast<void**>(boardInterface) !=
+        reinterpret_cast<void*>(
+            Rebase(
+                game::address::vtable::
+                    HudPursuitBoardInterface))) {
+        return;
+    }
+
+    void* pursuit =
+        g_policePursuitSession.activePursuit;
+    const bool active =
+        g_policePursuitSession.IsActive() &&
+        IsSupportedPursuit(pursuit);
+    int unitCount =
+        active ? PursuitCopCount(pursuit) : 0;
+    if (active && unitCount < 1) unitCount = 1;
+
+    game::Field<std::uint8_t>(
+        board,
+        game::layout::HudPursuitBoardVisible) =
+        active ? 1u : 0u;
+    game::Field<float>(
+        board,
+        game::layout::HudPursuitBoardUnitCount) =
+        static_cast<float>(unitCount);
+
+    using UpdateFn = void(CPA_THISCALL*)(void*);
+    const auto update = VirtualFunction<UpdateFn>(board, 1);
+    if (update != reinterpret_cast<UpdateFn>(
+                      Rebase(
+                          game::address::function::
+                              HudPursuitBoardTick))) {
+        return;
+    }
+    update(board);
+    if (active && !g_nativePursuitBoardActiveLogged) {
+        DebugWrite(
+            "native pursuit board activated for focused AI racer");
+        g_nativePursuitBoardActiveLogged = true;
+    } else if (!active) {
+        g_nativePursuitBoardActiveLogged = false;
+    }
+}
+
 void ApplyPursuitHud(void* hud) {
     if (!PolicePlayerMode(nullptr, nullptr)) return;
     HidePlayerRelativePursuitMeter(hud);
+    UpdateNativePolicePursuitBoard(hud);
     UpdatePoliceHudPanel(hud);
 }
 

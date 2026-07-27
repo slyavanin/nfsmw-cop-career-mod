@@ -24,6 +24,7 @@ inline constexpr std::uintptr_t GetPlayerGameElement = 0x00612370u;
 inline constexpr std::uintptr_t GetRacerGameElement = 0x0060DB60u;
 inline constexpr std::uintptr_t HudWidgetArrayTick = 0x0058CA30u;
 inline constexpr std::uintptr_t HudMinimapTick = 0x0059DB50u;
+inline constexpr std::uintptr_t HudPursuitBoardTick = 0x0057AEE0u;
 inline constexpr std::uintptr_t SetUiObjectColor = 0x005157E0u;
 inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x006E9E40u;
 inline constexpr std::uintptr_t BindCarSfxSiren = 0x004DEE80u;
@@ -80,6 +81,8 @@ inline constexpr std::uintptr_t SimulationClock = 0x009885E0u;
 namespace vtable {
 inline constexpr std::uintptr_t HudWidgetArray = 0x008A2538u;
 inline constexpr std::uintptr_t HudMinimap = 0x008A2040u;
+inline constexpr std::uintptr_t HudPursuitBoard = 0x008A2468u;
+inline constexpr std::uintptr_t HudPursuitBoardInterface = 0x008A2428u;
 inline constexpr std::uintptr_t PlayerVehicle = 0x008AC06Cu;
 inline constexpr std::uintptr_t CopVehicle = 0x008AC0B4u;
 inline constexpr std::uintptr_t AiVehicle = 0x008AC0FCu;
@@ -107,16 +110,21 @@ inline constexpr std::uintptr_t GetAwayMeterInterface = 0x008A1EE0u;
 namespace slot {
 inline constexpr std::size_t VehicleAi = 43;
 inline constexpr std::size_t VehicleAbsoluteSpeed = 38;
+inline constexpr std::size_t VehicleGlareOn = 40;
+inline constexpr std::size_t VehicleGlareOff = 41;
 inline constexpr std::size_t VehicleComputeHeading = 46;
 // GetAIVehiclePtr returns the secondary IVehicleAI interface. Its vtable
 // begins at AIVehicle + 0x4C, where GetPursuit is interface slot 40.
 inline constexpr std::size_t VehiclePursuit = 40;
 inline constexpr std::size_t PursuitTarget = 2;
 inline constexpr std::size_t PursuitCopCount = 3;
+inline constexpr std::size_t PursuitPerpInSight = 10;
 inline constexpr std::size_t PursuitShouldTerminate = 28;
+inline constexpr std::size_t PursuitIsPerpBusted = 29;
 inline constexpr std::size_t PursuitCanShowBusted = 25;
 inline constexpr std::size_t PursuitAddVehicle = 30;
 inline constexpr std::size_t PursuitRemoveVehicle = 31;
+inline constexpr std::size_t PursuitStatus = 73;
 inline constexpr std::size_t CarSfxBind = 5;
 inline constexpr std::size_t LegacyGetTarget = 0x64u / sizeof(void*);
 inline constexpr std::size_t AiVehicle = 2;
@@ -134,18 +142,16 @@ inline constexpr std::size_t PursuitTargetSimable = 0x1Cu;
 inline constexpr std::size_t PursuitTargetActive = 0x2Cu;
 // Number of police units accepted by native AIPursuit bookkeeping.
 inline constexpr std::size_t PursuitNativePoliceCount = 0x20u;
-// The live AIPursuit constructor installs IPursuit at object +0x48 and stores
-// mPerpInSight at object +0x130. Relative to IPursuit this is +0xE8.
-inline constexpr std::size_t PursuitPerpInSight = 0xE8u;
-// The following byte participates in the same stock lifetime check and is
-// set while the pursuit is transitioning through its cooldown state.
-inline constexpr std::size_t PursuitCooldownActive = 0xE9u;
+// The live AIPursuit constructor installs IPursuit at object +0x48. These
+// fields are therefore expressed relative to the secondary IPursuit
+// interface, matching the native virtual accessors in speed.exe.
+inline constexpr std::size_t PursuitIsPerpBusted = 0xE8u;
+inline constexpr std::size_t PursuitIsBailed = 0xE9u;
+inline constexpr std::size_t PursuitPerpInSight = 0x114u;
 // AIPursuit's IVehicle vector is embedded at IPursuit + 0x8C; its logical
 // element count is the dword at +0x98.
 inline constexpr std::size_t PursuitVehicleCount = 0x98u;
-// Negative is the native "not finishing" sentinel. PlayerCar-based pursuit
-// creation otherwise leaves the constructor's zero value in place.
-inline constexpr std::size_t PursuitFinishTimer = 0xFCu;
+inline constexpr std::size_t PursuitCooldownTimeRemaining = 0xFCu;
 inline constexpr std::size_t PursuitState = 0x218u;
 // AICopManager::mPursuitRequestVehicle. The stock visual-detection path
 // writes an IVehicle here and OnTask consumes it to create/join a pursuit.
@@ -174,6 +180,8 @@ inline constexpr std::size_t HudGetAwayMeter = 0x324u;
 inline constexpr std::size_t HudWidgetPointerExtent =
     HudGetAwayMeter + sizeof(void*);
 inline constexpr std::size_t HudInterface = 0x30u;
+inline constexpr std::size_t HudPursuitBoardVisible = 0x38u;
+inline constexpr std::size_t HudPursuitBoardUnitCount = 0x40u;
 inline constexpr std::size_t LeaderBoardTextNodes = 0x244u;
 inline constexpr std::size_t LeaderBoardRowCount = 4u;
 // HudMinimap constructs the two local-player map objects at +0xC8/+0xCC.
