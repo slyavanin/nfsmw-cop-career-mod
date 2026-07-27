@@ -24,28 +24,28 @@ audio object while its existing `AIVehicleHuman` supplies the vehicle-side
 police identity.
 
 `AIPursuit` expects every police vehicle to expose `IPursuitAI`. PlayerCar does
-not normally implement that interface, so the plugin exposes a small sidecar
-only for PlayerCar's existing COM owner. The sidecar uses PlayerCar's native
-personal `AITarget`, sight state, formation state, support goal, siren state,
-and engagement-radius latch. The manager's pursuit-request branch consumes
-PlayerCar directly without requiring it in the AI vehicle roster, then invokes
-the same start, update, and end callbacks it invokes for an `AICopCar`.
+not normally implement that interface, so the plugin exposes `IPursuitAI` and
+`IAttachable` sidecars only for PlayerCar's existing COM owner. The attachable
+sidecar completes the same bidirectional activity handshake used by an
+`AICopCar` and can track both `AIPursuit` and `SoundAI` simultaneously. While
+police-player mode is active, PlayerCar's racer-only `IPerpetrator` interface
+is hidden so the pursuit cannot classify the local police unit as its target.
 
 When the native manager accepts the request, it adds PlayerCar to the selected
-racer's `AIPursuit`. A normal `AICopCar` publishes that task through its
-owning `AIVehicle::mPursuit`; the sidecar cannot perform this owner write, so
-the plugin completes that single link at `AIVehicleHuman::mPursuit`. This makes
-`IVehicleAI::GetPursuit`, LocalPlayer, minimap, HUD, pursuit music, and police
-presentation all observe the same offender-owned native task. PlayerCar is
-never inserted into the pursued-vehicle array and is never made the
-perpetrator, so the racer-only busted control lock is not applied to it.
+racer's `AIPursuit`. That `AddVehicle` result and the matching
+`IPursuitAI::StartPursuit` callback are the authoritative police membership.
+The task is deliberately not copied into `AIVehicleHuman::mPursuit`: for a
+local `PlayerCar`, the game interprets that field as a pursuit against the
+player and enters its racer-only busted/input-lock path. The plugin keeps the
+police-side task in a separate session while `AIPursuit` retains PlayerCar in
+its native police participant bookkeeping.
 
 The nearest active racer is selected as a stable HUD focus. The focus changes
 only after that racer is busted, destroyed, eliminated, finished, or removed.
 The stock local-player BUSTED/EVADE widgets are hidden in police-player mode
-because they are offender controls, not a police dashboard. The normal pursuit
-board still receives the native task through PlayerCar's `GetPursuit`.
-`ShowTargetInfo = 1` additionally displays the offender vehicle and its native
+because they are offender controls, not a police dashboard. They never receive
+the police-side task through PlayerCar's offender-only `GetPursuit` link.
+`ShowTargetInfo = 1` displays the offender vehicle and its native
 `PURSUED`, `EVADING`, `SEARCH`, or `BUST` state through the stock generic
 message widget. It never writes to the leaderboard, which avoids the malformed
 standings layout produced by the earlier implementation.
@@ -55,26 +55,29 @@ configured view cone and exceeds `SpeedLimitKph` produces the stock HUD
 message `SPEEDING ... - PRESS ENTER`. Pressing ENTER accepts that exact
 offender; pursuit creation is never automatic.
 
-After ENTER, PlayerCar's native personal target is armed and PlayerCar itself
-is placed in `AICopManager::mPursuitRequestVehicle`. On the next stock manager
-update, its sidecar returns that target and the manager creates or joins the
-racer's `AIPursuit` normally. Existing pursuits are reused rather than
-recreated. With several racers, the nearest confirmed violation is offered
-first and the accepted target remains stable throughout the join.
+After ENTER, a dedicated native `AITarget` owned for the current PlayerCar
+session is armed and PlayerCar itself is placed in
+`AICopManager::mPursuitRequestVehicle`. This target cannot be rewritten by the
+stock player AI between HUD and manager updates. The plugin accepts a new
+pursuit only after native `AddVehicle` succeeds, its target still matches the
+selected racer, and `IPursuitAI::StartPursuit` confirms PlayerCar as a police
+participant. Existing pursuits are reused rather than recreated. With several
+racers, the nearest confirmed violation is offered first and the accepted
+target remains stable throughout the join.
 `RangeMeters`, `FieldOfViewDegrees`, `ConfirmationMs`, and
 `RequestCooldownMs` tune detection. Racers within 20 metres are detected
 regardless of view direction.
 
-Once `GetPursuit` returns the offender's native task, the stock local-player
-pursuit transition drives pursuit music and the existing pursuit's police
-radio from that task's sight/cooldown state. PlayerCar is registered separately
-with the manager-owned `SoundAI` activity for the lifetime of the active
-police driving session. This creates the normal police voice actor without
-calling `AICopManager::OnAttached` or inserting PlayerCar into its AI-owned
-vehicle roster. The speech registration remains stable through patrol,
-pursuit, cooldown, and pause, and is removed on car replacement, STANDINGS,
-world unload, or police-mode exit. The plugin does not broadcast synthetic
-global player-enter-pursuit messages.
+The active police-player session reads pursuit sight/cooldown state directly
+from the offender's native task, without exposing that task to LocalPlayer's
+racer transition. PlayerCar is registered separately with the manager-owned
+`SoundAI` activity for the lifetime of the active police driving session. This
+creates the normal police voice actor without calling
+`AICopManager::OnAttached` or inserting PlayerCar into its AI-owned vehicle
+roster. The speech registration remains stable through patrol, pursuit,
+cooldown, and pause, and is removed on car replacement, STANDINGS, world
+unload, or police-mode exit. The plugin does not broadcast synthetic global
+player-enter-pursuit messages.
 
 The actionable speeding prompt has priority over `DebugTargetOverlay`.
 Otherwise the debug overlay displays a short stock message in the form
