@@ -71,7 +71,15 @@ if(MINGW)
         -static-libgcc
         -static-libstdc++
         -Wl,--enable-stdcall-fixup
+        -Wl,--exclude-all-symbols
     )
+    if(CMAKE_BUILD_TYPE STREQUAL "Release")
+        add_custom_command(TARGET CopPlayerAlly POST_BUILD
+            COMMAND "${CMAKE_STRIP}" --strip-unneeded
+                "$<TARGET_FILE:CopPlayerAlly>"
+            VERBATIM
+        )
+    endif()
 endif()
 
 if(CPA_BUILD_LOAD_TEST)
