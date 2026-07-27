@@ -48,6 +48,21 @@ int main() {
         game::address::function::SoundAiSyncPursuit ==
         0x00704E70u);
     Require(
+        game::address::function::
+            SoundAiMessageAiPerpBusted ==
+        0x0070AD10u);
+    Require(
+        game::address::function::
+            EaxCopReportPursuitStart ==
+        0x00717DC0u);
+    Require(
+        game::address::function::SoundAiMakeLeader ==
+        0x00713310u);
+    Require(
+        game::address::function::
+            SoundAiStrategyFlowUpdate ==
+        0x00719CC0u);
+    Require(
         game::address::callsite::SoundAiSyncPursuit ==
         0x00720887u);
     Require(
@@ -57,6 +72,10 @@ int main() {
     Require(
         game::layout::SoundAiLatestCop == 0x100u);
     Require(
+        game::layout::SoundAiDispatch == 0xD8u);
+    Require(
+        game::layout::SoundAiLeader == 0xDCu);
+    Require(
         game::layout::SoundAiPursuit == 0x130u);
     Require(
         game::layout::SoundAiAiPursuit == 0x134u);
@@ -64,6 +83,30 @@ int main() {
         game::layout::SoundAiFocus == 0x138u);
     Require(
         game::layout::SoundAiPursuitState == 0x1D4u);
+    Require(
+        game::layout::SoundAiFlags == 0x54u);
+    Require(
+        game::layout::SoundAiFlagBusted == 0x80u);
+    Require(game::layout::SoundAiFocusPursuit == 1);
+    Require(game::layout::SoundAiFocusLost == 666);
+    Require(game::layout::SoundAiFocusTerminal == 999);
+    Require(game::layout::EaxCopState == 0x0Cu);
+    Require(
+        game::layout::SoundAiStrategyFlow == 0x200u);
+    Require(
+        game::layout::StrategyFlowStage == 0x0Cu);
+    Require(
+        game::address::vtable::EaxDispatch ==
+        0x008B1E18u);
+    Require(
+        game::address::vtable::StrategyFlow ==
+        0x008B1EE0u);
+    Require(
+        game::address::global::SoundAi == 0x00993CC8u);
+    Require(
+        game::address::vtable::EaxCop == 0x008B1FA0u);
+    Require(
+        game::slot::EaxCopReportPursuitStart == 32u);
     Require(
         game::layout::HudPursuitBoardArrestProgress == 0x40u);
     Require(
@@ -78,6 +121,12 @@ int main() {
         cpa::nfs::PursuitStatus::Busted));
     Require(cpa::nfs::IsTerminalPursuitStatus(
         cpa::nfs::PursuitStatus::Evaded));
+    Require(cpa::nfs::IsCompletedPursuit(
+        cpa::nfs::PursuitStatus::InitialChase, true));
+    Require(cpa::nfs::IsCompletedPursuit(
+        cpa::nfs::PursuitStatus::Busted, false));
+    Require(!cpa::nfs::IsCompletedPursuit(
+        cpa::nfs::PursuitStatus::InitialChase, false));
 
     Require(
         cpa::SettingsLoader::ParseVirtualKey("1", 0) == '1');

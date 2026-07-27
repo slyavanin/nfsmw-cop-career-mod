@@ -988,12 +988,119 @@ private:
     }
 
     void SynchronizePoliceRadioContext() {
+        void* pursuit =
+            PursuitApi::IsSupported(
+                playerRegisteredPursuit_)
+                ? playerRegisteredPursuit_
+                : nullptr;
         const bool active =
             PlayerPursuitPresentationActive();
-        void* pursuit =
-            active ? playerRegisteredPursuit_ : nullptr;
-        policeRadio_.SetPursuit(pursuit, active);
-        if (!active) {
+        const bool offenderBusted =
+            pursuit &&
+            (PursuitApi::IsPerpBusted(pursuit) ||
+             PursuitApi::Status(pursuit) ==
+                 PursuitStatus::Busted);
+        const auto update = policeRadio_.Synchronize(
+            playerSoundAiRegistration_.Activity(),
+            playerSoundAiRegistration_.VoiceActor(),
+            pursuit, active, offenderBusted,
+            GetTickCount());
+
+        if (update.outcomeHoldStarted) {
+            char line[176]{};
+            wsprintfA(
+                line,
+                "police radio retaining busted pursuit outcome: "
+                "pursuit=%p",
+                pursuit);
+            DebugWrite(line);
+        }
+        if (update.bustedOutcome.dispatched) {
+            char line[256]{};
+            wsprintfA(
+                line,
+                "native AI-offender busted radio outcome dispatched: "
+                "pursuit=%p previousState=%ld previousFocus=%ld "
+                "actors=%ld",
+                pursuit,
+                update.bustedOutcome.previousState,
+                update.bustedOutcome.previousFocus,
+                update.bustedOutcome.voiceActorCount);
+            DebugWrite(line);
+        }
+        if (update.startContext.prepared) {
+            char line[224]{};
+            wsprintfA(
+                line,
+                "native police radio start context prepared: "
+                "focus=%ld->%ld flags=%08lX->%08lX",
+                update.startContext.previousFocus,
+                update.startContext.focus,
+                update.startContext.previousFlags,
+                update.startContext.flags);
+            DebugWrite(line);
+        }
+        if (update.startReport.dispatched) {
+            char line[320]{};
+            wsprintfA(
+                line,
+                "native PlayerCar pursuit-start radio report "
+                "dispatched: pursuit=%p actor=%p state=%ld->%ld "
+                "pursuitState=%ld focus=%ld actors=%ld leader=%ld "
+                "strategy=%p stage=%ld->%ld dispatch=%p",
+                pursuit,
+                update.startReport.actor,
+                update.startReport.actorStateBefore,
+                update.startReport.actorStateAfter,
+                update.startReport.pursuitState,
+                update.startReport.focus,
+                update.startReport.voiceActorCount,
+                update.startReport.leaderAccepted ? 1 : 0,
+                update.startReport.strategyFlow,
+                update.startReport.strategyStageBefore,
+                update.startReport.strategyStageAfter,
+                update.startReport.dispatcher);
+            DebugWrite(line);
+        } else if (
+            update.startReport.actor &&
+            update.startReport.leaderAttempted) {
+            char line[288]{};
+            wsprintfA(
+                line,
+                "native PlayerCar pursuit-start radio report "
+                "rejected: pursuit=%p actor=%p state=%ld->%ld "
+                "pursuitState=%ld actors=%ld leader=%ld/%ld "
+                "strategy=%p stage=%ld->%ld dispatch=%p/%ld",
+                pursuit,
+                update.startReport.actor,
+                update.startReport.actorStateBefore,
+                update.startReport.actorStateAfter,
+                update.startReport.pursuitState,
+                update.startReport.voiceActorCount,
+                update.startReport.leaderAttempted ? 1 : 0,
+                update.startReport.leaderAccepted ? 1 : 0,
+                update.startReport.strategyFlow,
+                update.startReport.strategyStageBefore,
+                update.startReport.strategyStageAfter,
+                update.startReport.dispatcher,
+                update.startReport.dispatcherAvailable ? 1 : 0);
+            DebugWrite(line);
+        }
+        if (update.outcomeHoldFinished) {
+            DebugWrite(
+                update.outcomeWasDispatched
+                    ? "police radio busted outcome playback completed; "
+                      "terminal state remains latched"
+                    : "police radio busted outcome unavailable; "
+                      "no native voice actor accepted the report");
+        }
+        if (update.outcomeStateReleased) {
+            DebugWrite(
+                "police radio released busted outcome after SoundAI "
+                "detached the completed pursuit");
+        }
+
+        if (!policeRadio_.IsActive()) {
             radioPromotionLoggedPursuit_ = nullptr;
             radioPromotionFailureLoggedPursuit_ = nullptr;
         }
@@ -1261,6 +1368,35 @@ private:
                 ? policePursuitSession_.candidateTarget
                 : policePursuitSession_.activeTarget;
         if (!target || (expected && target != expected)) {
+            const auto status =
+                PursuitApi::Status(nativePursuit);
+            const bool completed =
+                cpa::nfs::IsCompletedPursuit(
+                    status,
+                    PursuitApi::IsPerpBusted(nativePursuit));
+
+            if (completed &&
+                policePursuitSession_.IsActive()) {
+                // AIPursuit clears or recycles its target while winding down a
+                // completed AI-offender task. This is normal teardown, not an
+                // offender mismatch. Remove only the PlayerCar participant and
+                // leave the radio controller's terminal reference to expire
+                // independently after its final dispatch.
+                PursuitApi::RemoveVehicle(
+                    nativePursuit, playerVehicle);
+                playerPursuitAi_.StartPatrol();
+                if (playerPursuitTarget_) {
+                    Clear(playerPursuitTarget_);
+                }
+                playerRegisteredPursuit_ = nullptr;
+                registeredPlayerVehicle_ = nullptr;
+                policePursuitSession_.Finish();
+                pursuitJoinFailureUntil_ = 0;
+                DebugWrite(
+                    "completed police-player pursuit detached normally");
+                return;
+            }
+
             // Fail closed. A malformed request must never turn PlayerCar into
             // the offender or leave it attached to another racer's pursuit.
             PursuitApi::RemoveVehicle(nativePursuit, playerVehicle);

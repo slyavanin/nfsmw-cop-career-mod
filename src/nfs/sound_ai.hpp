@@ -14,6 +14,41 @@ struct SoundAiVoiceActorUpdate {
     void* actor = nullptr;
 };
 
+struct SoundAiBustedOutcomeUpdate {
+    bool attempted = false;
+    bool dispatched = false;
+    int previousState = -1;
+    int previousFocus = -1;
+    int voiceActorCount = -1;
+};
+
+struct SoundAiPursuitStartReportUpdate {
+    bool attempted = false;
+    bool dispatched = false;
+    void* actor = nullptr;
+    bool leaderAttempted = false;
+    bool leaderAccepted = false;
+    bool dispatcherAvailable = false;
+    bool strategyAttempted = false;
+    void* strategyFlow = nullptr;
+    void* dispatcher = nullptr;
+    int strategyStageBefore = -1;
+    int strategyStageAfter = -1;
+    int actorStateBefore = -1;
+    int actorStateAfter = -1;
+    int pursuitState = -1;
+    int focus = -1;
+    int voiceActorCount = -1;
+};
+
+struct SoundAiPursuitContextUpdate {
+    bool prepared = false;
+    int previousFocus = -1;
+    int focus = -1;
+    std::uint32_t previousFlags = 0;
+    std::uint32_t flags = 0;
+};
+
 // Narrow adapter over the native Speech::SoundAI owned by AICopManager.
 // Voice actors and radio context are sound-only state: they never add
 // PlayerCar to AICopManager's AI-owned vehicle roster.
@@ -34,6 +69,17 @@ public:
         void* activity, void* vehicle) const;
     bool RemovePoliceVoiceActor(
         void* activity, std::uint32_t actorId) const;
+    SoundAiPursuitStartReportUpdate
+    DispatchPursuitStartReport(
+        void* activity, void* actor,
+        void* pursuit) const;
+    SoundAiPursuitContextUpdate PreparePursuitStartContext(
+        void* activity) const;
+    SoundAiBustedOutcomeUpdate DispatchAiPerpBustedOutcome(
+        void* activity) const;
+    bool ReferencesPursuit(
+        void* activity, void* pursuit) const;
+    bool ResetAiPerpBustedOutcome(void* activity) const;
 
 private:
     struct VoiceActorPair {

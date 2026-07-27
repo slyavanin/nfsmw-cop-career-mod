@@ -55,6 +55,27 @@ inline constexpr std::uintptr_t SoundAiActivityDetach = 0x00406610u;
 inline constexpr std::uintptr_t SoundAiAddNewCop = 0x0071FA90u;
 inline constexpr std::uintptr_t SoundAiRemoveCop = 0x007159D0u;
 inline constexpr std::uintptr_t SoundAiSyncPursuit = 0x00704E70u;
+// Native MPerpBusted handler for an AI-controlled offender. Unlike the local
+// player handler, it asks an active EAXCop to report the arrest over radio.
+inline constexpr std::uintptr_t SoundAiMessageAiPerpBusted =
+    0x0070AD10u;
+// EAXCop's initial pursuit report. The stock strategy flow invokes this
+// through virtual slot +0x80 after selecting an active AI-owned unit.
+// PlayerCar's sound-only EAXCop is intentionally outside that roster, so the
+// police-player bridge invokes the same virtual method once after promotion.
+inline constexpr std::uintptr_t EaxCopReportPursuitStart =
+    0x00717DC0u;
+// Activates the selected EAXCop and assigns it as the primary pursuit unit.
+// The stock StrategyFlow requires this before asking an inactive unit to
+// submit its initial pursuit report.
+inline constexpr std::uintptr_t SoundAiMakeLeader =
+    0x00713310u;
+// StrategyFlow's native task body. Stage zero performs the complete initial
+// exchange: unit report, dispatcher acknowledgement, vehicle description,
+// then advances the flow so the report cannot be replayed as a later
+// infraction.
+inline constexpr std::uintptr_t SoundAiStrategyFlowUpdate =
+    0x00719CC0u;
 // IPursuit::ShouldTerminate. AICopManager calls this before pursuit
 // maintenance and destroys the pursuit when it returns true.
 inline constexpr std::uintptr_t ShouldTerminatePursuit = 0x0040ADC0u;
@@ -92,6 +113,8 @@ inline constexpr std::uintptr_t SoundControlFlags = 0x00911FE8u;
 inline constexpr std::uintptr_t DefaultCarSfxPrimaryMixer = 0x00914380u;
 inline constexpr std::uintptr_t DefaultCarSfxActiveMixer = 0x009143C0u;
 inline constexpr std::uintptr_t SimulationClock = 0x009885E0u;
+// Speech::SoundAI* used by EAXCop report methods.
+inline constexpr std::uintptr_t SoundAi = 0x00993CC8u;
 }  // namespace global
 
 namespace vtable {
@@ -113,6 +136,9 @@ inline constexpr std::uintptr_t CopManager = 0x00891978u;
 // AICopManager::mSpeech.
 inline constexpr std::uintptr_t SoundAiActivity = 0x008B24C8u;
 inline constexpr std::uintptr_t SoundAi = 0x008B24E4u;
+inline constexpr std::uintptr_t EaxCop = 0x008B1FA0u;
+inline constexpr std::uintptr_t EaxDispatch = 0x008B1E18u;
+inline constexpr std::uintptr_t StrategyFlow = 0x008B1EE0u;
 inline constexpr std::uintptr_t PursuitInterface = 0x00892770u;
 inline constexpr std::uintptr_t RacerBustStateInterface = 0x008AD324u;
 inline constexpr std::uintptr_t LeaderBoard = 0x008A237Cu;
@@ -165,6 +191,8 @@ inline constexpr std::size_t LegacyGetTarget = 0x64u / sizeof(void*);
 inline constexpr std::size_t AiVehicle = 2;
 inline constexpr std::size_t ActivityAttach = 2;
 inline constexpr std::size_t ActivityDetach = 3;
+inline constexpr std::size_t EaxCopReportPursuitStart =
+    0x80u / sizeof(void*);
 }  // namespace slot
 
 namespace layout {
@@ -209,13 +237,26 @@ inline constexpr std::size_t SoundAiActorMap = 0x58u;
 inline constexpr std::size_t SoundAiActorMapBegin = 0x5Cu;
 inline constexpr std::size_t SoundAiActorMapEnd = 0x60u;
 inline constexpr std::size_t SoundAiActorMapCapacity = 0x64u;
+inline constexpr std::size_t SoundAiFlags = 0x54u;
 // EAXCop* most recently created by SoundAI::AddNewCop. The actor map is
 // keyed by a native 32-bit unit identifier, not by an HSIMABLE pointer.
 inline constexpr std::size_t SoundAiLatestCop = 0x100u;
+inline constexpr std::size_t SoundAiDispatch = 0xD8u;
+inline constexpr std::size_t SoundAiLeader = 0xDCu;
 inline constexpr std::size_t SoundAiPursuit = 0x130u;
 inline constexpr std::size_t SoundAiAiPursuit = 0x134u;
 inline constexpr std::size_t SoundAiFocus = 0x138u;
 inline constexpr std::size_t SoundAiPursuitState = 0x1D4u;
+inline constexpr std::uint32_t SoundAiFlagBusted = 0x80u;
+inline constexpr int SoundAiFocusPursuit = 1;
+inline constexpr int SoundAiFocusLost = 666;
+inline constexpr int SoundAiFocusTerminal = 999;
+inline constexpr int SoundAiPursuitStateActive = 0;
+inline constexpr int SoundAiPursuitStateInactive = 2;
+inline constexpr std::size_t SoundAiStrategyFlow = 0x200u;
+inline constexpr std::size_t StrategyFlowStage = 0x0Cu;
+// Shared EAX voice-actor base stores its current tactical speech state here.
+inline constexpr std::size_t EaxCopState = 0x0Cu;
 // VehicleAI() returns AICopCar's secondary AIVehicle interface at primary
 // +0x4C. Its IPursuitAI interface is another 0x70C bytes after that.
 inline constexpr std::size_t AiCopPursuitInterfaceDelta = 0x70Cu;

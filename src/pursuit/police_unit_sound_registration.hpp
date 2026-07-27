@@ -41,6 +41,7 @@ public:
     void* Activity() const;
     void* Vehicle() const;
     void* Simable() const;
+    void* VoiceActor() const;
     void* ResolveActivity(void* copManager) const;
 
 private:
@@ -49,6 +50,7 @@ private:
     void* vehicle_ = nullptr;
     void* simable_ = nullptr;
     std::uint32_t voiceActorId_ = 0;
+    void* voiceActor_ = nullptr;
 };
 
 }  // namespace cpa

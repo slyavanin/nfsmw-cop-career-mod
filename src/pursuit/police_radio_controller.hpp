@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "nfs/sound_ai.hpp"
 
 namespace cpa {
@@ -17,6 +19,16 @@ struct PoliceRadioPromotion {
     bool promoted = false;
 };
 
+struct PoliceRadioStateUpdate {
+    bool outcomeHoldStarted = false;
+    bool outcomeHoldFinished = false;
+    bool outcomeWasDispatched = false;
+    bool outcomeStateReleased = false;
+    nfs::SoundAiPursuitContextUpdate startContext{};
+    nfs::SoundAiPursuitStartReportUpdate startReport{};
+    nfs::SoundAiBustedOutcomeUpdate bustedOutcome{};
+};
+
 // Bridges the player's AI-racer pursuit into the stock police speech state
 // machine. SoundAI normally keeps AI-racer pursuits only in mAIPursuit and
 // drives dispatch/conversation exclusively from mPursuit (the local offender
@@ -26,6 +38,11 @@ class PoliceRadioController {
 public:
     void SetPursuit(void* pursuit, bool active);
     void Clear();
+    PoliceRadioStateUpdate Synchronize(
+        void* soundAiActivity, void* voiceActor,
+        void* pursuit,
+        bool pursuitActive, bool offenderBusted,
+        std::uint32_t now);
 
     void* Pursuit() const;
     bool IsActive() const;
@@ -37,6 +54,20 @@ private:
     nfs::SoundAiFacade soundAi_{};
     void* volatile pursuit_ = nullptr;
     volatile long active_ = 0;
+    void* outcomeActivity_ = nullptr;
+    void* outcomePursuit_ = nullptr;
+    std::uint32_t outcomeHoldUntil_ = 0;
+    bool outcomeDispatched_ = false;
+    bool outcomeHoldFinished_ = false;
+    void* startReportPursuit_ = nullptr;
+    void* startReportActor_ = nullptr;
+    bool startReportPending_ = false;
+    bool startContextPrepared_ = false;
+
+    void DeactivatePursuit();
+    void ResetOutcomeState();
+    void QueuePursuitStartReport(
+        void* pursuit, void* voiceActor);
 };
 
 }  // namespace cpa

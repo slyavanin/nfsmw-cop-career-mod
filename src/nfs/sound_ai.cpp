@@ -16,6 +16,12 @@ using ActivityObjectFn = bool(CPA_THISCALL*)(void*, void*);
 using AddNewCopFn = void(CPA_THISCALL*)(void*, void*);
 using RemoveCopFn =
     void(CPA_THISCALL*)(void*, std::uint32_t);
+using MessageAiPerpBustedFn =
+    void(CPA_THISCALL*)(void*, const void*);
+using MakeLeaderFn =
+    bool(CPA_THISCALL*)(void*, void*);
+using UpdateStrategyFlowFn =
+    void(CPA_THISCALL*)(void*);
 
 constexpr int kMaximumVoiceActors = 64;
 
@@ -311,6 +317,275 @@ bool SoundAiFacade::RemovePoliceVoiceActor(
                 game::address::function::SoundAiRemoveCop));
     removeCop(soundAi, actorId);
     return !HasVoiceActor(activity, actorId);
+}
+
+SoundAiPursuitStartReportUpdate
+SoundAiFacade::DispatchPursuitStartReport(
+    void* activity, void* actor,
+    void* pursuit) const {
+    SoundAiPursuitStartReportUpdate update{};
+    update.actor = actor;
+    void* soundAi = ResolvePrimary(activity);
+    if (!soundAi) return update;
+
+    update.pursuitState = game::Field<int>(
+        soundAi, game::layout::SoundAiPursuitState);
+    update.focus = game::Field<int>(
+        soundAi, game::layout::SoundAiFocus);
+    update.voiceActorCount = VoiceActorCount(activity);
+    if (update.voiceActorCount <= 0 ||
+        !GameMemory::IsReadable(actor, sizeof(void*)) ||
+        !pursuit ||
+        game::Field<void*>(
+            soundAi,
+            game::layout::SoundAiPursuit) != pursuit) {
+        return update;
+    }
+    update.actorStateBefore = game::Field<int>(
+        actor, game::layout::EaxCopState);
+    if (update.pursuitState ==
+        game::layout::SoundAiPursuitStateInactive) {
+        // The hook runs immediately after native SyncPursuit, before the rest
+        // of UpdateStateMachines transitions the new pursuit out of inactive.
+        // Wait for the following tick; early speech requests have no active
+        // pursuit voice context and are silently discarded.
+        return update;
+    }
+
+    auto** primarySlot = reinterpret_cast<void**>(
+        GameMemory::Rebase(
+            game::address::global::SoundAi));
+    if (!GameMemory::IsReadable(primarySlot) ||
+        *primarySlot != soundAi) {
+        return update;
+    }
+
+    VoiceActorPair* begin = nullptr;
+    VoiceActorPair* end = nullptr;
+    if (!ReadVoiceActors(activity, &begin, &end)) {
+        return update;
+    }
+    bool registeredActor = false;
+    for (auto* pair = begin; pair && pair != end; ++pair) {
+        if (pair->actor == actor) {
+            registeredActor = true;
+            break;
+        }
+    }
+    if (!registeredActor) return update;
+
+    auto** table = *reinterpret_cast<void***>(actor);
+    if (table != reinterpret_cast<void**>(
+                     GameMemory::Rebase(
+                         game::address::vtable::EaxCop))) {
+        return update;
+    }
+
+    update.dispatcher = game::Field<void*>(
+        soundAi, game::layout::SoundAiDispatch);
+    if (!GameMemory::IsReadable(
+            update.dispatcher, sizeof(void*)) ||
+        *reinterpret_cast<void***>(
+            update.dispatcher) !=
+            reinterpret_cast<void**>(
+                GameMemory::Rebase(
+                    game::address::vtable::EaxDispatch))) {
+        return update;
+    }
+    update.dispatcherAvailable = true;
+
+    update.strategyFlow = game::Field<void*>(
+        soundAi, game::layout::SoundAiStrategyFlow);
+    if (!GameMemory::IsReadable(
+            update.strategyFlow,
+            game::layout::StrategyFlowStage +
+                sizeof(int)) ||
+        *reinterpret_cast<void***>(
+            update.strategyFlow) !=
+            reinterpret_cast<void**>(
+                GameMemory::Rebase(
+                    game::address::vtable::StrategyFlow)) ||
+        !IsSupportedNativeFunction(
+            game::address::function::
+                SoundAiStrategyFlowUpdate,
+            profile::
+                kExpectedSoundAiStrategyFlowUpdatePrologue,
+            sizeof(
+                profile::
+                    kExpectedSoundAiStrategyFlowUpdatePrologue))) {
+        return update;
+    }
+    update.strategyStageBefore = game::Field<int>(
+        update.strategyFlow,
+        game::layout::StrategyFlowStage);
+    if (update.strategyStageBefore != 0) {
+        // Native StrategyFlow already completed or started the exchange.
+        // Treat it as handled so the police-player bridge never replays it.
+        update.strategyStageAfter =
+            update.strategyStageBefore;
+        update.attempted = true;
+        update.dispatched = true;
+        return update;
+    }
+
+    if (!IsSupportedNativeFunction(
+            game::address::function::SoundAiMakeLeader,
+            profile::kExpectedSoundAiMakeLeaderPrologue,
+            sizeof(
+                profile::kExpectedSoundAiMakeLeaderPrologue))) {
+        return update;
+    }
+    update.leaderAttempted = true;
+    const auto makeLeader =
+        reinterpret_cast<MakeLeaderFn>(
+            GameMemory::Rebase(
+                game::address::function::SoundAiMakeLeader));
+    update.leaderAccepted =
+        makeLeader(soundAi, actor);
+    update.actorStateAfter = game::Field<int>(
+        actor, game::layout::EaxCopState);
+    if (!update.leaderAccepted ||
+        game::Field<void*>(
+            soundAi, game::layout::SoundAiLeader) != actor) {
+        return update;
+    }
+
+    // Run the stock stage-zero strategy as one atomic conversation. It calls
+    // EAXCop::ReportPursuitStart, EAXDispatch::Acknowledge and the unit's
+    // vehicle-description response, then increments StrategyFlow::mStage.
+    // Calling only the first EAXCop virtual leaves mStage at zero and causes
+    // the game to replay that report when a later collision sets mInfraction.
+    update.attempted = true;
+    update.strategyAttempted = true;
+    const auto updateStrategyFlow =
+        reinterpret_cast<UpdateStrategyFlowFn>(
+            GameMemory::Rebase(
+                game::address::function::
+                    SoundAiStrategyFlowUpdate));
+    updateStrategyFlow(update.strategyFlow);
+    update.strategyStageAfter = game::Field<int>(
+        update.strategyFlow,
+        game::layout::StrategyFlowStage);
+    update.dispatched =
+        update.strategyStageAfter >
+        update.strategyStageBefore;
+    return update;
+}
+
+SoundAiPursuitContextUpdate
+SoundAiFacade::PreparePursuitStartContext(
+    void* activity) const {
+    SoundAiPursuitContextUpdate update{};
+    void* soundAi = ResolvePrimary(activity);
+    if (!soundAi) return update;
+
+    auto& focus = game::Field<int>(
+        soundAi, game::layout::SoundAiFocus);
+    auto& flags = game::Field<std::uint32_t>(
+        soundAi, game::layout::SoundAiFlags);
+    update.previousFocus = focus;
+    update.previousFlags = flags;
+
+    // A completed AI-offender pursuit can pass through kTerminal and then
+    // kLost before SoundAI finally drops its native pursuit reference. Neither
+    // state belongs to the next pursuit. Normalize the one-shot conversation
+    // context before its unit is elected leader; normal SoundAI updates remain
+    // authoritative after the report has started.
+    focus = game::layout::SoundAiFocusPursuit;
+    flags &= ~game::layout::SoundAiFlagBusted;
+
+    update.focus = focus;
+    update.flags = flags;
+    update.prepared = true;
+    return update;
+}
+
+SoundAiBustedOutcomeUpdate
+SoundAiFacade::DispatchAiPerpBustedOutcome(
+    void* activity) const {
+    SoundAiBustedOutcomeUpdate update{};
+    void* soundAi = ResolvePrimary(activity);
+    if (!soundAi) return update;
+
+    update.previousState = game::Field<int>(
+        soundAi, game::layout::SoundAiPursuitState);
+    update.previousFocus = game::Field<int>(
+        soundAi, game::layout::SoundAiFocus);
+    update.voiceActorCount = VoiceActorCount(activity);
+    if (update.voiceActorCount <= 0 ||
+        !IsSupportedNativeFunction(
+            game::address::function::
+                SoundAiMessageAiPerpBusted,
+            profile::
+                kExpectedSoundAiMessageAiPerpBustedPrologue,
+            sizeof(
+                profile::
+                    kExpectedSoundAiMessageAiPerpBustedPrologue))) {
+        return update;
+    }
+
+    update.attempted = true;
+    // SyncPursuit classifies an AI-racer pursuit as non-local and leaves the
+    // speech state inactive. Temporarily expose the promoted pursuit as
+    // active so the stock AI-offender handler does not discard MPerpBusted.
+    game::Field<int>(
+        soundAi,
+        game::layout::SoundAiPursuitState) =
+        game::layout::SoundAiPursuitStateActive;
+    const auto messageAiPerpBusted =
+        reinterpret_cast<MessageAiPerpBustedFn>(
+            GameMemory::Rebase(
+                game::address::function::
+                    SoundAiMessageAiPerpBusted));
+    messageAiPerpBusted(soundAi, nullptr);
+
+    // The promoted AI pursuit occupies the local speech slot only for radio.
+    // Mirror the terminal markers used by MessagePerpBusted so the ordinary
+    // lost-target state machine cannot enqueue a contradictory outcome.
+    game::Field<std::uint32_t>(
+        soundAi, game::layout::SoundAiFlags) |=
+        game::layout::SoundAiFlagBusted;
+    game::Field<int>(
+        soundAi, game::layout::SoundAiFocus) =
+        game::layout::SoundAiFocusTerminal;
+    game::Field<int>(
+        soundAi,
+        game::layout::SoundAiPursuitState) =
+        game::layout::SoundAiPursuitStateInactive;
+    update.dispatched = true;
+    return update;
+}
+
+bool SoundAiFacade::ReferencesPursuit(
+    void* activity, void* pursuit) const {
+    if (!pursuit) return false;
+    void* soundAi = ResolvePrimary(activity);
+    if (!soundAi) return false;
+
+    return game::Field<void*>(
+               soundAi,
+               game::layout::SoundAiPursuit) == pursuit ||
+        game::Field<void*>(
+               soundAi,
+               game::layout::SoundAiAiPursuit) == pursuit;
+}
+
+bool SoundAiFacade::ResetAiPerpBustedOutcome(
+    void* activity) const {
+    void* soundAi = ResolvePrimary(activity);
+    if (!soundAi) return false;
+    const int focus = game::Field<int>(
+        soundAi, game::layout::SoundAiFocus);
+    if (focus == game::layout::SoundAiFocusTerminal ||
+        focus == game::layout::SoundAiFocusLost) {
+        game::Field<int>(
+            soundAi, game::layout::SoundAiFocus) =
+            game::layout::SoundAiFocusPursuit;
+    }
+    game::Field<std::uint32_t>(
+        soundAi, game::layout::SoundAiFlags) &=
+        ~game::layout::SoundAiFlagBusted;
+    return true;
 }
 
 }  // namespace cpa::nfs

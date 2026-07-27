@@ -16,6 +16,12 @@ constexpr bool IsTerminalPursuitStatus(PursuitStatus status) {
         status == PursuitStatus::Evaded;
 }
 
+constexpr bool IsCompletedPursuit(
+    PursuitStatus status, bool perpetratorBusted) {
+    return perpetratorBusted ||
+        IsTerminalPursuitStatus(status);
+}
+
 class PursuitFacade final {
 public:
     static void* Target(void* pursuit);

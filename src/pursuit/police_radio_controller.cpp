@@ -7,6 +7,18 @@
 #include "nfs/pursuit.hpp"
 
 namespace cpa {
+namespace {
+
+constexpr std::uint32_t kBustedOutcomeHoldMilliseconds =
+    3500u;
+
+bool DeadlinePending(
+    std::uint32_t deadline, std::uint32_t now) {
+    return static_cast<std::int32_t>(
+               deadline - now) > 0;
+}
+
+}  // namespace
 
 void PoliceRadioController::SetPursuit(
     void* pursuit, bool active) {
@@ -16,8 +28,156 @@ void PoliceRadioController::SetPursuit(
 }
 
 void PoliceRadioController::Clear() {
+    ResetOutcomeState();
+    DeactivatePursuit();
+}
+
+void PoliceRadioController::DeactivatePursuit() {
     InterlockedExchange(&active_, 0L);
     InterlockedExchangePointer(&pursuit_, nullptr);
+    startReportPursuit_ = nullptr;
+    startReportActor_ = nullptr;
+    startReportPending_ = false;
+    startContextPrepared_ = false;
+}
+
+void PoliceRadioController::ResetOutcomeState() {
+    if (outcomeActivity_) {
+        soundAi_.ResetAiPerpBustedOutcome(
+            outcomeActivity_);
+    }
+    outcomeActivity_ = nullptr;
+    outcomePursuit_ = nullptr;
+    outcomeHoldUntil_ = 0;
+    outcomeDispatched_ = false;
+    outcomeHoldFinished_ = false;
+}
+
+void PoliceRadioController::QueuePursuitStartReport(
+    void* pursuit, void* voiceActor) {
+    startReportPursuit_ = pursuit;
+    startReportActor_ = voiceActor;
+    startReportPending_ = pursuit != nullptr;
+    startContextPrepared_ = false;
+}
+
+PoliceRadioStateUpdate
+PoliceRadioController::Synchronize(
+    void* soundAiActivity, void* voiceActor,
+    void* pursuit,
+    bool pursuitActive, bool offenderBusted,
+    std::uint32_t now) {
+    PoliceRadioStateUpdate update{};
+    const bool supportedPursuit =
+        nfs::PursuitFacade::IsSupported(pursuit);
+
+    if (pursuitActive && supportedPursuit &&
+        !offenderBusted) {
+        if (outcomePursuit_) ResetOutcomeState();
+        if (!IsActive() || Pursuit() != pursuit) {
+            QueuePursuitStartReport(
+                pursuit, voiceActor);
+        } else if (
+            startReportPending_ &&
+            startReportPursuit_ == pursuit &&
+            !startReportActor_) {
+            // SoundAI registration can finish one HUD tick after native
+            // pursuit creation. Retain the one-shot report until its EAXCop
+            // actor becomes available.
+            startReportActor_ = voiceActor;
+        }
+        SetPursuit(pursuit, true);
+
+        if (startReportPending_ &&
+            startReportPursuit_ == pursuit) {
+            if (!startContextPrepared_) {
+                update.startContext =
+                    soundAi_.PreparePursuitStartContext(
+                        soundAiActivity);
+                startContextPrepared_ =
+                    update.startContext.prepared;
+            }
+        }
+
+        if (startReportPending_ &&
+            startContextPrepared_ &&
+            startReportPursuit_ == pursuit &&
+            startReportActor_) {
+            update.startReport =
+                soundAi_.DispatchPursuitStartReport(
+                    soundAiActivity,
+                    startReportActor_, pursuit);
+            // Consume after the native leader/report sequence was reached.
+            // Until SoundAI publishes the promoted pursuit and leaves its
+            // inactive state, this remains pending without touching game code.
+            if (update.startReport.dispatched ||
+                (update.startReport.leaderAttempted &&
+                 !update.startReport.leaderAccepted)) {
+                startReportPending_ = false;
+            }
+        }
+        return update;
+    }
+
+    if (offenderBusted && supportedPursuit) {
+        if (outcomePursuit_ != pursuit) {
+            ResetOutcomeState();
+            outcomeActivity_ = soundAiActivity;
+            outcomePursuit_ = pursuit;
+            outcomeHoldUntil_ =
+                now + kBustedOutcomeHoldMilliseconds;
+            outcomeHoldFinished_ = false;
+            update.outcomeHoldStarted = true;
+        }
+
+        if (!outcomeHoldFinished_ &&
+            DeadlinePending(outcomeHoldUntil_, now)) {
+            SetPursuit(outcomePursuit_, true);
+            if (!outcomeDispatched_) {
+                update.bustedOutcome =
+                    soundAi_.DispatchAiPerpBustedOutcome(
+                        outcomeActivity_);
+                outcomeDispatched_ =
+                    update.bustedOutcome.dispatched;
+            }
+            return update;
+        }
+
+        if (!outcomeHoldFinished_) {
+            outcomeHoldFinished_ = true;
+            update.outcomeHoldFinished = true;
+            update.outcomeWasDispatched =
+                outcomeDispatched_;
+        }
+        // The hold controls only how long the promoted pursuit remains active
+        // for speech. Do not clear kTerminal/BUSTED here: SoundAI still keeps
+        // this AI offender in mAIPursuit and would immediately classify the
+        // completed pursuit as kLost, enqueueing a contradictory "lost"
+        // report. The terminal markers are released only after SoundAI drops
+        // both references or a new active pursuit supersedes this one.
+        DeactivatePursuit();
+        return update;
+    }
+
+    if (outcomePursuit_ && !outcomeHoldFinished_ &&
+        DeadlinePending(outcomeHoldUntil_, now) &&
+        nfs::PursuitFacade::IsSupported(
+            outcomePursuit_)) {
+        SetPursuit(outcomePursuit_, true);
+        return update;
+    }
+
+    if (outcomePursuit_) {
+        if (soundAi_.ReferencesPursuit(
+                outcomeActivity_, outcomePursuit_)) {
+            DeactivatePursuit();
+            return update;
+        }
+        ResetOutcomeState();
+        update.outcomeStateReleased = true;
+    }
+    DeactivatePursuit();
+    return update;
 }
 
 void* PoliceRadioController::Pursuit() const {
@@ -82,6 +242,7 @@ PoliceRadioController::PromoteAfterNativeSync(
         game::layout::SoundAiPursuit) =
         selectedPursuit;
     result.promoted = true;
+
     return result;
 }
 

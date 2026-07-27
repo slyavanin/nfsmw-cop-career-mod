@@ -53,6 +53,7 @@ PoliceUnitSoundRegistration::Synchronize(
         vehicle_ = nullptr;
         simable_ = nullptr;
         voiceActorId_ = 0;
+        voiceActor_ = nullptr;
     }
 
     if (!shouldRegister || !desiredActivity ||
@@ -90,6 +91,7 @@ PoliceUnitSoundRegistration::Synchronize(
         vehicle_ = playerVehicle;
         simable_ = playerSimable;
         voiceActorId_ = update.voiceActorId;
+        voiceActor_ = update.voiceActor;
     } else if (update.activityAttachSucceeded) {
         // Do not leave a half-registered PlayerCar in the native activity
         // graph. A failed EAXCop creation is stable for this world identity
@@ -127,6 +129,10 @@ void* PoliceUnitSoundRegistration::Vehicle() const {
 
 void* PoliceUnitSoundRegistration::Simable() const {
     return simable_;
+}
+
+void* PoliceUnitSoundRegistration::VoiceActor() const {
+    return voiceActor_;
 }
 
 void* PoliceUnitSoundRegistration::ResolveActivity(
