@@ -8,6 +8,7 @@ enum class PolicePursuitPhase : std::uint8_t {
     Patrol,
     Candidate,
     JoinPending,
+    JoinFailed,
     Active,
     Cooldown,
     Finished,
@@ -21,10 +22,12 @@ public:
         void* playerVehicle, void* targetSimable,
         std::uint32_t timestamp);
     bool Activate(void* pursuit, void* targetSimable);
+    void FailJoin();
     void SetCooldown(bool cooldown);
     void Finish();
 
     bool IsJoining() const;
+    bool HasJoinFailed() const;
     bool IsActive() const;
     bool OwnsPursuit(void* pursuit) const;
 

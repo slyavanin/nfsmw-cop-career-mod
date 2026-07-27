@@ -23,6 +23,10 @@ add_library(CopPlayerAlly SHARED
     src/hooks/game_hooks.hpp
     src/pursuit/player_pursuit_ai.cpp
     src/pursuit/player_pursuit_ai.hpp
+    src/pursuit/player_attachable.cpp
+    src/pursuit/player_attachable.hpp
+    src/pursuit/police_pursuit_request_target.cpp
+    src/pursuit/police_pursuit_request_target.hpp
     src/pursuit/police_player_session.cpp
     src/pursuit/police_player_session.hpp
     src/pursuit/pursuit_target.hpp
@@ -76,6 +80,7 @@ if(CPA_BUILD_LOAD_TEST)
         tests/core_test.cpp
         src/audio/siren_math.cpp
         src/core/settings.cpp
+        src/pursuit/player_attachable.cpp
         src/pursuit/police_player_session.cpp
     )
     target_include_directories(CopPlayerAllyCoreTest PRIVATE src)
@@ -89,6 +94,7 @@ if(CPA_BUILD_LOAD_TEST)
             -Wall
             -Wextra
             -Wpedantic
+            -Wno-attributes
         )
         target_link_options(CopPlayerAllyCoreTest PRIVATE
             -static

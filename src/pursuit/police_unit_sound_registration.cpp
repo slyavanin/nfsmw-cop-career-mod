@@ -92,4 +92,9 @@ void* PoliceUnitSoundRegistration::Simable() const {
     return simable_;
 }
 
+void* PoliceUnitSoundRegistration::ResolveActivity(
+    void* copManager) const {
+    return soundAi_.ResolveActivity(copManager);
+}
+
 }  // namespace cpa

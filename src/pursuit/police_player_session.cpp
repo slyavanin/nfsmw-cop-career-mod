@@ -13,7 +13,7 @@ void PolicePlayerPursuitSession::Reset() {
 
 void PolicePlayerPursuitSession::SelectCandidate(
     void* targetSimable) {
-    if (IsActive() || IsJoining()) return;
+    if (IsActive() || IsJoining() || HasJoinFailed()) return;
     candidateTarget = targetSimable;
     phase = targetSimable
         ? PolicePursuitPhase::Candidate
@@ -44,6 +44,12 @@ bool PolicePlayerPursuitSession::Activate(
     return true;
 }
 
+void PolicePlayerPursuitSession::FailJoin() {
+    phase = PolicePursuitPhase::JoinFailed;
+    activeTarget = nullptr;
+    activePursuit = nullptr;
+}
+
 void PolicePlayerPursuitSession::SetCooldown(bool cooldown) {
     if (!activePursuit) return;
     phase = cooldown
@@ -59,6 +65,10 @@ void PolicePlayerPursuitSession::Finish() {
 
 bool PolicePlayerPursuitSession::IsJoining() const {
     return phase == PolicePursuitPhase::JoinPending;
+}
+
+bool PolicePlayerPursuitSession::HasJoinFailed() const {
+    return phase == PolicePursuitPhase::JoinFailed;
 }
 
 bool PolicePlayerPursuitSession::IsActive() const {

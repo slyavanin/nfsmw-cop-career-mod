@@ -3,7 +3,9 @@
 #include <cstdlib>
 
 #include "audio/siren_math.hpp"
+#include "core/calling_conventions.hpp"
 #include "core/settings.hpp"
+#include "pursuit/player_attachable.hpp"
 #include "pursuit/police_player_session.hpp"
 
 namespace {
@@ -29,6 +31,38 @@ int main() {
     Require(cpa::CalculateSirenPitchCents(100, 0.5f) == -1100);
     Require(cpa::CalculateSirenPitchCents(100, 2.0f) == 1300);
 
+    cpa::PlayerAttachableAdapter attachable{};
+    void* const owner = reinterpret_cast<void*>(0x500);
+    void* const pursuitActivity =
+        reinterpret_cast<void*>(0x600);
+    void* const soundActivity =
+        reinterpret_cast<void*>(0x700);
+    attachable.SetComObject(owner);
+    using AttachableActivityFn =
+        bool(CPA_THISCALL*)(
+            cpa::PlayerAttachableAdapter*, void*);
+    const auto nativeAttach =
+        reinterpret_cast<AttachableActivityFn>(
+            attachable.vtable[1]);
+    const auto nativeDetach =
+        reinterpret_cast<AttachableActivityFn>(
+            attachable.vtable[2]);
+    const auto nativeContains =
+        reinterpret_cast<AttachableActivityFn>(
+            attachable.vtable[3]);
+    Require(nativeAttach(&attachable, pursuitActivity));
+    Require(attachable.AttachActivity(pursuitActivity));
+    Require(attachable.AttachActivity(soundActivity));
+    Require(attachable.ActivityCount() == 2);
+    Require(nativeContains(&attachable, pursuitActivity));
+    Require(attachable.ContainsActivity(soundActivity));
+    Require(nativeDetach(&attachable, pursuitActivity));
+    Require(!attachable.ContainsActivity(pursuitActivity));
+    Require(attachable.ActivityCount() == 1);
+    attachable.SetComObject(reinterpret_cast<void*>(0x800));
+    Require(attachable.ActivityCount() == 0);
+    Require(!attachable.ContainsActivity(soundActivity));
+
     cpa::PolicePlayerPursuitSession pursuit{};
     void* const player = reinterpret_cast<void*>(0x1000);
     void* const racer = reinterpret_cast<void*>(0x2000);
@@ -41,6 +75,11 @@ int main() {
     pursuit.BeginJoin(player, racer, 1234);
     Require(pursuit.IsJoining());
     Require(!pursuit.Activate(nativePursuit, otherRacer));
+    pursuit.FailJoin();
+    Require(pursuit.HasJoinFailed());
+    pursuit.Reset();
+    pursuit.SelectCandidate(racer);
+    pursuit.BeginJoin(player, racer, 1234);
     Require(pursuit.Activate(nativePursuit, racer));
     Require(pursuit.IsActive());
     Require(pursuit.OwnsPursuit(nativePursuit));

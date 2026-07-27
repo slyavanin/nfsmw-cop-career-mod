@@ -32,6 +32,7 @@ public:
     void* Activity() const;
     void* Vehicle() const;
     void* Simable() const;
+    void* ResolveActivity(void* copManager) const;
 
 private:
     nfs::SoundAiFacade soundAi_{};
