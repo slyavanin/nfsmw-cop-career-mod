@@ -11,6 +11,9 @@ public:
     bool IsSupportedActivity(void* activity) const;
     bool AttachVehicle(void* activity, void* vehicle) const;
     bool DetachVehicle(void* activity, void* vehicle) const;
+
+private:
+    static bool IsUsableInterface(void* object);
 };
 
 }  // namespace cpa::nfs

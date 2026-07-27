@@ -2,7 +2,11 @@
 
 namespace cpa {
 
-float ClampSirenTimeScale(float timeScale);
-int CalculateSirenPitchCents(int basePitchCents, float timeScale);
+class SirenMath final {
+public:
+    static float ClampTimeScale(float timeScale);
+    static int CalculatePitchCents(
+        int basePitchCents, float timeScale);
+};
 
 }  // namespace cpa

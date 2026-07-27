@@ -7,237 +7,255 @@
 namespace cpa {
 namespace {
 
-void* CPA_THISCALL Destroy(
-    PlayerPursuitAiAdapter* self, unsigned) {
-    return self;
-}
+// Keeps the game's raw IPursuitAI ABI isolated from the stateful adapter.
+// Every entry below is a native calling-convention thunk; gameplay state
+// remains owned by PlayerPursuitAiAdapter.
+class PlayerPursuitAiNativeApi final {
+public:
+    static std::array<void*, static_cast<std::size_t>(
+        PursuitAiSlot::Count)>& Vtable();
 
-void CPA_THISCALL StartPatrol(PlayerPursuitAiAdapter* self) {
-    if (self->inPursuit) {
-        self->Log("native IPursuitAI returned police player to patrol");
+private:
+    static void* CPA_THISCALL Destroy(
+        PlayerPursuitAiAdapter* self, unsigned) {
+        return self;
     }
-    self->StartPatrol();
-}
 
-void CPA_THISCALL NoOp(PlayerPursuitAiAdapter*) {}
-
-void CPA_THISCALL SetInPursuit(
-    PlayerPursuitAiAdapter* self, bool value) {
-    if (self->inPursuit != value) {
-        self->Log(
-            value
-                ? "native IPursuitAI enabled police-player pursuit state"
-                : "native IPursuitAI disabled police-player pursuit state");
+    static void CPA_THISCALL StartPatrol(PlayerPursuitAiAdapter* self) {
+        if (self->inPursuit) {
+            self->Log("native IPursuitAI returned police player to patrol");
+        }
+        self->StartPatrol();
     }
-    self->inPursuit = value;
-    if (value && !self->setInPursuitLogged) {
-        self->Log(
-            "native AIPursuit set police player in-pursuit state");
-        self->setInPursuitLogged = true;
+
+    static void CPA_THISCALL NoOp(PlayerPursuitAiAdapter*) {}
+
+    static void CPA_THISCALL SetInPursuit(
+        PlayerPursuitAiAdapter* self, bool value) {
+        if (self->inPursuit != value) {
+            self->Log(
+                value
+                    ? "native IPursuitAI enabled police-player pursuit state"
+                    : "native IPursuitAI disabled police-player pursuit state");
+        }
+        self->inPursuit = value;
+        if (value && !self->setInPursuitLogged) {
+            self->Log(
+                "native AIPursuit set police player in-pursuit state");
+            self->setInPursuitLogged = true;
+        }
     }
-}
 
-bool CPA_THISCALL GetInPursuit(PlayerPursuitAiAdapter* self) {
-    return self->inPursuit;
-}
-
-void CPA_THISCALL StartPursuit(
-    PlayerPursuitAiAdapter* self, void* target, void*) {
-    self->StartPursuit(target);
-    if (!self->startPursuitLogged) {
-        self->Log(
-            "native AIPursuit started pursuit for police player");
-        self->startPursuitLogged = true;
+    static bool CPA_THISCALL GetInPursuit(PlayerPursuitAiAdapter* self) {
+        return self->inPursuit;
     }
-}
 
-void CPA_THISCALL EndPursuit(PlayerPursuitAiAdapter* self) {
-    self->Log("native IPursuitAI ended police-player pursuit");
-    self->EndPursuit();
-}
-
-void* CPA_THISCALL GetTarget(PlayerPursuitAiAdapter* self) {
-    if (self->pursuitTarget && !self->requestReturnedLogged) {
-        self->Log("player IPursuitAI returned a native pursuit target");
-        self->requestReturnedLogged = true;
+    static void CPA_THISCALL StartPursuit(
+        PlayerPursuitAiAdapter* self, void* target, void*) {
+        self->StartPursuit(target);
+        if (!self->startPursuitLogged) {
+            self->Log(
+                "native AIPursuit started pursuit for police player");
+            self->startPursuitLogged = true;
+        }
     }
-    return self->pursuitTarget;
-}
 
-bool CPA_THISCALL False(PlayerPursuitAiAdapter*) {
-    return false;
-}
+    static void CPA_THISCALL EndPursuit(PlayerPursuitAiAdapter* self) {
+        self->Log("native IPursuitAI ended police-player pursuit");
+        self->EndPursuit();
+    }
 
-void CPA_THISCALL SetInFormation(
-    PlayerPursuitAiAdapter* self, bool value) {
-    self->inFormation = value;
-}
+    static void* CPA_THISCALL GetTarget(PlayerPursuitAiAdapter* self) {
+        if (self->pursuitTarget && !self->requestReturnedLogged) {
+            self->Log("player IPursuitAI returned a native pursuit target");
+            self->requestReturnedLogged = true;
+        }
+        return self->pursuitTarget;
+    }
 
-bool CPA_THISCALL GetInFormation(PlayerPursuitAiAdapter* self) {
-    return self->inFormation;
-}
+    static bool CPA_THISCALL False(PlayerPursuitAiAdapter*) {
+        return false;
+    }
 
-void CPA_THISCALL SetInPosition(
-    PlayerPursuitAiAdapter* self, bool value) {
-    self->inPosition = value;
-}
+    static void CPA_THISCALL SetInFormation(
+        PlayerPursuitAiAdapter* self, bool value) {
+        self->inFormation = value;
+    }
 
-bool CPA_THISCALL GetInPosition(PlayerPursuitAiAdapter* self) {
-    return self->inPosition;
-}
+    static bool CPA_THISCALL GetInFormation(PlayerPursuitAiAdapter* self) {
+        return self->inFormation;
+    }
 
-void CPA_THISCALL SetPursuitOffset(
-    PlayerPursuitAiAdapter* self, const Vector3& value) {
-    self->pursuitOffset = value;
-}
+    static void CPA_THISCALL SetInPosition(
+        PlayerPursuitAiAdapter* self, bool value) {
+        self->inPosition = value;
+    }
 
-const Vector3* CPA_THISCALL GetPursuitOffset(
-    PlayerPursuitAiAdapter* self) {
-    return &self->pursuitOffset;
-}
+    static bool CPA_THISCALL GetInPosition(PlayerPursuitAiAdapter* self) {
+        return self->inPosition;
+    }
 
-void CPA_THISCALL SetInPositionGoal(
-    PlayerPursuitAiAdapter* self, const std::uint32_t& value) {
-    self->inPositionGoal = value;
-}
+    static void CPA_THISCALL SetPursuitOffset(
+        PlayerPursuitAiAdapter* self, const Vector3& value) {
+        self->pursuitOffset = value;
+    }
 
-const std::uint32_t* CPA_THISCALL GetInPositionGoal(
-    PlayerPursuitAiAdapter* self) {
-    return &self->inPositionGoal;
-}
+    static const Vector3* CPA_THISCALL GetPursuitOffset(
+        PlayerPursuitAiAdapter* self) {
+        return &self->pursuitOffset;
+    }
 
-void CPA_THISCALL SetInPositionOffset(
-    PlayerPursuitAiAdapter* self, const Vector3& value) {
-    self->inPositionOffset = value;
-}
+    static void CPA_THISCALL SetInPositionGoal(
+        PlayerPursuitAiAdapter* self, const std::uint32_t& value) {
+        self->inPositionGoal = value;
+    }
 
-const Vector3* CPA_THISCALL GetInPositionOffset(
-    PlayerPursuitAiAdapter* self) {
-    return &self->inPositionOffset;
-}
+    static const std::uint32_t* CPA_THISCALL GetInPositionGoal(
+        PlayerPursuitAiAdapter* self) {
+        return &self->inPositionGoal;
+    }
 
-void CPA_THISCALL SetBreaker(
-    PlayerPursuitAiAdapter* self, bool value) {
-    self->breaker = value;
-}
+    static void CPA_THISCALL SetInPositionOffset(
+        PlayerPursuitAiAdapter* self, const Vector3& value) {
+        self->inPositionOffset = value;
+    }
 
-bool CPA_THISCALL GetBreaker(PlayerPursuitAiAdapter* self) {
-    return self->breaker;
-}
+    static const Vector3* CPA_THISCALL GetInPositionOffset(
+        PlayerPursuitAiAdapter* self) {
+        return &self->inPositionOffset;
+    }
 
-void CPA_THISCALL SetChicken(
-    PlayerPursuitAiAdapter* self, bool value) {
-    self->chicken = value;
-}
+    static void CPA_THISCALL SetBreaker(
+        PlayerPursuitAiAdapter* self, bool value) {
+        self->breaker = value;
+    }
 
-bool CPA_THISCALL GetChicken(PlayerPursuitAiAdapter* self) {
-    return self->chicken;
-}
+    static bool CPA_THISCALL GetBreaker(PlayerPursuitAiAdapter* self) {
+        return self->breaker;
+    }
 
-void CPA_THISCALL SetDamagedByPerp(
-    PlayerPursuitAiAdapter* self, bool value) {
-    self->damagedByPerp = value;
-}
+    static void CPA_THISCALL SetChicken(
+        PlayerPursuitAiAdapter* self, bool value) {
+        self->chicken = value;
+    }
 
-bool CPA_THISCALL GetDamagedByPerp(
-    PlayerPursuitAiAdapter* self) {
-    return self->damagedByPerp;
-}
+    static bool CPA_THISCALL GetChicken(PlayerPursuitAiAdapter* self) {
+        return self->chicken;
+    }
 
-int CPA_THISCALL GetSirenState(PlayerPursuitAiAdapter* self) {
-    return self->inPursuit ? 1 : 0;
-}
+    static void CPA_THISCALL SetDamagedByPerp(
+        PlayerPursuitAiAdapter* self, bool value) {
+        self->damagedByPerp = value;
+    }
 
-float CPA_THISCALL GetTimeSinceTargetSeen(
-    PlayerPursuitAiAdapter* self) {
-    return self->targetSeenAt
-        ? static_cast<float>(GetTickCount() - self->targetSeenAt) *
-              0.001f
-        : 0.0f;
-}
+    static bool CPA_THISCALL GetDamagedByPerp(
+        PlayerPursuitAiAdapter* self) {
+        return self->damagedByPerp;
+    }
 
-void CPA_THISCALL ZeroTimeSinceTargetSeen(
-    PlayerPursuitAiAdapter* self) {
-    self->targetSeenAt = GetTickCount();
-}
+    static int CPA_THISCALL GetSirenState(PlayerPursuitAiAdapter* self) {
+        return self->inPursuit ? 1 : 0;
+    }
 
-bool CPA_THISCALL CanSeeTarget(
-    PlayerPursuitAiAdapter* self, void*) {
-    return self->canSeeTarget;
-}
+    static float CPA_THISCALL GetTimeSinceTargetSeen(
+        PlayerPursuitAiAdapter* self) {
+        return self->targetSeenAt
+            ? static_cast<float>(GetTickCount() - self->targetSeenAt) *
+                  0.001f
+            : 0.0f;
+    }
 
-const std::uint32_t* CPA_THISCALL GetSupportGoal(
-    PlayerPursuitAiAdapter* self) {
-    return &self->supportGoal;
-}
+    static void CPA_THISCALL ZeroTimeSinceTargetSeen(
+        PlayerPursuitAiAdapter* self) {
+        self->targetSeenAt = GetTickCount();
+    }
 
-void CPA_THISCALL SetSupportGoal(
-    PlayerPursuitAiAdapter* self, std::uint32_t value) {
-    self->supportGoal = value;
-}
+    static bool CPA_THISCALL CanSeeTarget(
+        PlayerPursuitAiAdapter* self, void*) {
+        return self->canSeeTarget;
+    }
 
-void CPA_THISCALL SetWithinEngagementRadius(
-    PlayerPursuitAiAdapter* self) {
-    // This latch belongs to the police participant, not to the local-player
-    // offender state. Once PlayerCar's pursuit target is an AI racer it is
-    // safe, and necessary, to preserve the value supplied by AIPursuit.
-    self->withinEngagementRadius = true;
-}
+    static const std::uint32_t* CPA_THISCALL GetSupportGoal(
+        PlayerPursuitAiAdapter* self) {
+        return &self->supportGoal;
+    }
 
-bool CPA_THISCALL WasWithinEngagementRadius(
-    PlayerPursuitAiAdapter* self) {
-    return self->withinEngagementRadius;
-}
+    static void CPA_THISCALL SetSupportGoal(
+        PlayerPursuitAiAdapter* self, std::uint32_t value) {
+        self->supportGoal = value;
+    }
 
-constexpr std::size_t kPursuitAiSlotCount =
-    static_cast<std::size_t>(PursuitAiSlot::Count);
+    static void CPA_THISCALL SetWithinEngagementRadius(
+        PlayerPursuitAiAdapter* self) {
+        // This latch belongs to the police participant, not to the local-player
+        // offender state. Once PlayerCar's pursuit target is an AI racer it is
+        // safe, and necessary, to preserve the value supplied by AIPursuit.
+        self->withinEngagementRadius = true;
+    }
 
-std::array<void*, kPursuitAiSlotCount>& Vtable() {
-    static std::array<void*, kPursuitAiSlotCount> table{{
-        reinterpret_cast<void*>(&Destroy),
-        reinterpret_cast<void*>(&StartPatrol),
-        reinterpret_cast<void*>(&NoOp),
-        reinterpret_cast<void*>(&NoOp),
-        reinterpret_cast<void*>(&SetInPursuit),
-        reinterpret_cast<void*>(&GetInPursuit),
-        reinterpret_cast<void*>(&StartPursuit),
-        reinterpret_cast<void*>(&NoOp),
-        reinterpret_cast<void*>(&EndPursuit),
-        reinterpret_cast<void*>(&GetTarget),
-        reinterpret_cast<void*>(&False),
-        reinterpret_cast<void*>(&GetTarget),
-        reinterpret_cast<void*>(&SetInFormation),
-        reinterpret_cast<void*>(&GetInFormation),
-        reinterpret_cast<void*>(&SetInPosition),
-        reinterpret_cast<void*>(&GetInPosition),
-        reinterpret_cast<void*>(&SetPursuitOffset),
-        reinterpret_cast<void*>(&GetPursuitOffset),
-        reinterpret_cast<void*>(&SetInPositionGoal),
-        reinterpret_cast<void*>(&GetInPositionGoal),
-        reinterpret_cast<void*>(&SetInPositionOffset),
-        reinterpret_cast<void*>(&GetInPositionOffset),
-        reinterpret_cast<void*>(&SetBreaker),
-        reinterpret_cast<void*>(&GetBreaker),
-        reinterpret_cast<void*>(&SetChicken),
-        reinterpret_cast<void*>(&GetChicken),
-        reinterpret_cast<void*>(&SetDamagedByPerp),
-        reinterpret_cast<void*>(&GetDamagedByPerp),
-        reinterpret_cast<void*>(&GetSirenState),
-        reinterpret_cast<void*>(&GetTimeSinceTargetSeen),
-        reinterpret_cast<void*>(&ZeroTimeSinceTargetSeen),
-        reinterpret_cast<void*>(&CanSeeTarget),
-        reinterpret_cast<void*>(&GetSupportGoal),
-        reinterpret_cast<void*>(&SetSupportGoal),
-        reinterpret_cast<void*>(&SetWithinEngagementRadius),
-        reinterpret_cast<void*>(&WasWithinEngagementRadius),
-    }};
-    return table;
+    static bool CPA_THISCALL WasWithinEngagementRadius(
+        PlayerPursuitAiAdapter* self) {
+        return self->withinEngagementRadius;
+    }
+
+    static constexpr std::size_t kPursuitAiSlotCount =
+        static_cast<std::size_t>(PursuitAiSlot::Count);
+
+    static std::array<void*, kPursuitAiSlotCount>& BuildVtable() {
+        static std::array<void*, kPursuitAiSlotCount> table{{
+            reinterpret_cast<void*>(&Destroy),
+            reinterpret_cast<void*>(&StartPatrol),
+            reinterpret_cast<void*>(&NoOp),
+            reinterpret_cast<void*>(&NoOp),
+            reinterpret_cast<void*>(&SetInPursuit),
+            reinterpret_cast<void*>(&GetInPursuit),
+            reinterpret_cast<void*>(&StartPursuit),
+            reinterpret_cast<void*>(&NoOp),
+            reinterpret_cast<void*>(&EndPursuit),
+            reinterpret_cast<void*>(&GetTarget),
+            reinterpret_cast<void*>(&False),
+            reinterpret_cast<void*>(&GetTarget),
+            reinterpret_cast<void*>(&SetInFormation),
+            reinterpret_cast<void*>(&GetInFormation),
+            reinterpret_cast<void*>(&SetInPosition),
+            reinterpret_cast<void*>(&GetInPosition),
+            reinterpret_cast<void*>(&SetPursuitOffset),
+            reinterpret_cast<void*>(&GetPursuitOffset),
+            reinterpret_cast<void*>(&SetInPositionGoal),
+            reinterpret_cast<void*>(&GetInPositionGoal),
+            reinterpret_cast<void*>(&SetInPositionOffset),
+            reinterpret_cast<void*>(&GetInPositionOffset),
+            reinterpret_cast<void*>(&SetBreaker),
+            reinterpret_cast<void*>(&GetBreaker),
+            reinterpret_cast<void*>(&SetChicken),
+            reinterpret_cast<void*>(&GetChicken),
+            reinterpret_cast<void*>(&SetDamagedByPerp),
+            reinterpret_cast<void*>(&GetDamagedByPerp),
+            reinterpret_cast<void*>(&GetSirenState),
+            reinterpret_cast<void*>(&GetTimeSinceTargetSeen),
+            reinterpret_cast<void*>(&ZeroTimeSinceTargetSeen),
+            reinterpret_cast<void*>(&CanSeeTarget),
+            reinterpret_cast<void*>(&GetSupportGoal),
+            reinterpret_cast<void*>(&SetSupportGoal),
+            reinterpret_cast<void*>(&SetWithinEngagementRadius),
+            reinterpret_cast<void*>(&WasWithinEngagementRadius),
+        }};
+        return table;
+    }
+};
+
+std::array<
+    void*,
+    static_cast<std::size_t>(PursuitAiSlot::Count)>&
+PlayerPursuitAiNativeApi::Vtable() {
+    return BuildVtable();
 }
 
 }  // namespace
 
 PlayerPursuitAiAdapter::PlayerPursuitAiAdapter(LogSink logSink)
-    : vtable(Vtable().data()), logSink(logSink) {}
+    : vtable(PlayerPursuitAiNativeApi::Vtable().data()),
+      logSink(logSink) {}
 
 void PlayerPursuitAiAdapter::StartPatrol() {
     inPursuit = false;

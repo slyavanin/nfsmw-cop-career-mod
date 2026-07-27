@@ -17,13 +17,13 @@ using DestroyAiTargetFn =
 
 bool PolicePursuitRequestTarget::BindOwner(
     void* playerSimable) {
-    if (!IsReadable(playerSimable)) return false;
+    if (!GameMemory::IsReadable(playerSimable)) return false;
     if (IsBoundTo(playerSimable)) return true;
 
     Reset();
     const auto construct =
         reinterpret_cast<ConstructAiTargetFn>(
-            Rebase(
+            GameMemory::Rebase(
                 game::address::function::
                     ConstructAiTarget));
     if (!construct) return false;
@@ -44,12 +44,12 @@ void PolicePursuitRequestTarget::Reset() {
     }
 
     void* target = storage_.data();
-    if (nfs::TargetActive(target)) {
-        nfs::ClearTarget(target);
+    if (nfs::PursuitFacade::TargetActive(target)) {
+        nfs::PursuitFacade::ClearTarget(target);
     }
     const auto destroy =
         reinterpret_cast<DestroyAiTargetFn>(
-            Rebase(
+            GameMemory::Rebase(
                 game::address::function::
                     DestroyAiTarget));
     if (destroy) {

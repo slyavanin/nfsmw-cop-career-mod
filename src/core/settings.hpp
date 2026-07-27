@@ -39,7 +39,14 @@ struct Settings {
     bool reworkPursuitRacesEnabled = false;
 };
 
-int ParseVirtualKey(const char* text, int fallback);
-Settings LoadSettings();
+class SettingsLoader final {
+public:
+    static int ParseVirtualKey(const char* text, int fallback);
+    static Settings Load();
+
+private:
+    static int ReadAbilityKey(
+        const char* name, const char* fallback);
+};
 
 }  // namespace cpa

@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <type_traits>
 
+#include "core/calling_conventions.hpp"
+
 namespace cpa {
 
 // Sidecar implementation of Sim::IAttachable for PlayerCar. Native
@@ -23,6 +25,18 @@ public:
     bool ContainsActivity(void* activity) const;
     std::size_t ActivityCount() const;
 
+private:
+    static void* CPA_THISCALL DestroyNative(
+        PlayerAttachableAdapter* self, unsigned flags);
+    static bool CPA_THISCALL AttachNative(
+        PlayerAttachableAdapter* self, void* activity);
+    static bool CPA_THISCALL DetachNative(
+        PlayerAttachableAdapter* self, void* activity);
+    static bool CPA_THISCALL ContainsNative(
+        PlayerAttachableAdapter* self, void* activity);
+    static std::array<void*, 4>& NativeVtable();
+
+public:
     // Native ABI: vtable and COM owner must be the first two fields.
     void** vtable = nullptr;
     void* comObject = nullptr;

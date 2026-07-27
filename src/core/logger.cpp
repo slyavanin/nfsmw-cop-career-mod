@@ -6,7 +6,7 @@
 
 namespace cpa {
 
-void WriteLog(const char* message, bool appendToFile) {
+void Logger::Write(const char* message, bool appendToFile) {
     if (!message) return;
 
     constexpr char kPrefix[] = "[CopPlayerAlly] ";

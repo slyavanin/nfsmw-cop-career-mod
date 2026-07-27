@@ -2,6 +2,9 @@
 
 namespace cpa {
 
-void WriteLog(const char* message, bool appendToFile);
+class Logger final {
+public:
+    static void Write(const char* message, bool appendToFile);
+};
 
 }  // namespace cpa

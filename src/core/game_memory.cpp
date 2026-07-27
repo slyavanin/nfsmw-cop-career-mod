@@ -3,26 +3,29 @@
 #include "nfs/game_memory.hpp"
 
 namespace cpa {
-namespace {
 
-std::uintptr_t g_mainImageBase = 0;
-
-}  // namespace
-
-void InitializeGameMemory(HMODULE executable) {
-    g_mainImageBase = reinterpret_cast<std::uintptr_t>(executable);
+GameMemory& GameMemory::Instance() {
+    static GameMemory instance;
+    return instance;
 }
 
-std::uintptr_t MainImageBase() {
-    return g_mainImageBase;
+void GameMemory::Initialize(HMODULE executable) {
+    Instance().imageBase_ =
+        reinterpret_cast<std::uintptr_t>(executable);
 }
 
-std::uintptr_t Rebase(std::uintptr_t preferredAddress) {
-    return g_mainImageBase +
+std::uintptr_t GameMemory::ImageBase() {
+    return Instance().imageBase_;
+}
+
+std::uintptr_t GameMemory::Rebase(
+    std::uintptr_t preferredAddress) {
+    return ImageBase() +
         (preferredAddress - game::address::PreferredImageBase);
 }
 
-bool IsReadable(const void* address, std::size_t size) {
+bool GameMemory::IsReadable(
+    const void* address, std::size_t size) {
     if (!address || size == 0) return false;
     MEMORY_BASIC_INFORMATION region{};
     if (!VirtualQuery(address, &region, sizeof(region))) return false;
@@ -40,7 +43,7 @@ bool IsReadable(const void* address, std::size_t size) {
     return end >= begin && end <= regionEnd;
 }
 
-bool IsExecutableProtection(DWORD protection) {
+bool GameMemory::IsExecutableProtection(DWORD protection) {
     const DWORD value = protection & 0xFFu;
     return value == PAGE_EXECUTE ||
            value == PAGE_EXECUTE_READ ||
@@ -48,7 +51,7 @@ bool IsExecutableProtection(DWORD protection) {
            value == PAGE_EXECUTE_WRITECOPY;
 }
 
-bool IsExecutableAddress(const void* address) {
+bool GameMemory::IsExecutableAddress(const void* address) {
     MEMORY_BASIC_INFORMATION region{};
     return address &&
            VirtualQuery(address, &region, sizeof(region)) &&
@@ -56,8 +59,8 @@ bool IsExecutableAddress(const void* address) {
            IsExecutableProtection(region.Protect);
 }
 
-std::size_t MainImageSize() {
-    auto* image = reinterpret_cast<std::uint8_t*>(g_mainImageBase);
+std::size_t GameMemory::ImageSize() {
+    auto* image = reinterpret_cast<std::uint8_t*>(ImageBase());
     if (!IsReadable(image, sizeof(IMAGE_DOS_HEADER))) return 0;
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
     if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) {
@@ -72,13 +75,15 @@ std::size_t MainImageSize() {
     return nt->OptionalHeader.SizeOfImage;
 }
 
-bool IsExternalExecutableAddress(const void* address) {
+bool GameMemory::IsExternalExecutableAddress(
+    const void* address) {
     if (!IsExecutableAddress(address)) return false;
-    const std::size_t imageSize = MainImageSize();
+    const std::size_t imageSize = ImageSize();
     const auto value = reinterpret_cast<std::uintptr_t>(address);
+    const auto imageBase = ImageBase();
     return imageSize &&
-        (value < g_mainImageBase ||
-         value >= g_mainImageBase + imageSize);
+        (value < imageBase ||
+         value >= imageBase + imageSize);
 }
 
 }  // namespace cpa

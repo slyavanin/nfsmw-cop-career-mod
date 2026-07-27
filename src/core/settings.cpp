@@ -10,17 +10,20 @@ constexpr const char* kReworkExtrasIni =
     "SCRIPTS\\ReworkExtrasSettings.ini";
 constexpr float kPi = 3.14159265358979323846f;
 
-int ReadAbilityKey(const char* name, const char* fallback) {
+}  // namespace
+
+int SettingsLoader::ReadAbilityKey(
+    const char* name, const char* fallback) {
     char value[64]{};
     GetPrivateProfileStringA(
         "PoliceAbilities", name, fallback, value, sizeof(value),
         kPluginIni);
-    return ParseVirtualKey(value, ParseVirtualKey(fallback, 0));
+    return ParseVirtualKey(
+        value, ParseVirtualKey(fallback, 0));
 }
 
-}  // namespace
-
-int ParseVirtualKey(const char* text, int fallback) {
+int SettingsLoader::ParseVirtualKey(
+    const char* text, int fallback) {
     if (!text) return fallback;
     while (*text == ' ' || *text == '\t') ++text;
 
@@ -92,7 +95,7 @@ int ParseVirtualKey(const char* text, int fallback) {
         : fallback;
 }
 
-Settings LoadSettings() {
+Settings SettingsLoader::Load() {
     Settings settings{};
     settings.general.enabled = GetPrivateProfileIntA(
         "CopPlayerAlly", "Enabled", 1, kPluginIni) != 0;

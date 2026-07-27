@@ -14,8 +14,8 @@ PoliceUnitSoundRegistration::Synchronize(
             ? soundAi_.ResolveActivity(copManager)
             : nullptr;
     const bool validIdentity =
-        IsReadable(playerVehicle) &&
-        IsReadable(playerSimable);
+        GameMemory::IsReadable(playerVehicle) &&
+        GameMemory::IsReadable(playerSimable);
 
     if (shouldRegister && !desiredActivity) {
         update.activityUnavailable = true;
@@ -33,7 +33,7 @@ PoliceUnitSoundRegistration::Synchronize(
         update.previousActivity = activity_;
         update.previousVehicle = vehicle_;
         if (soundAi_.IsSupportedActivity(activity_) &&
-            IsReadable(vehicle_)) {
+            GameMemory::IsReadable(vehicle_)) {
             update.detachAttempted = true;
             update.detachSucceeded =
                 soundAi_.DetachVehicle(activity_, vehicle_);

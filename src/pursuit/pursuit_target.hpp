@@ -11,8 +11,8 @@ struct PursuitTarget {
     int assignedCops = 0;
     float distanceToPlayerSquared = 0.0f;
     int nativeCopCount = 0;
-    float evadeLevel = 0.0f;
-    float timeUntilBusted = 0.0f;
+    float cooldownSecondsRemaining = 0.0f;
+    float arrestProgress = 0.0f;
     bool inSight = false;
     bool canShowBusted = false;
 };

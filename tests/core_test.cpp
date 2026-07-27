@@ -27,25 +27,50 @@ int main() {
     Require(game::slot::PursuitStatus == 69u);
     Require(game::slot::PursuitHudUnitCount == 52u);
     Require(
+        game::slot::PursuitCooldownSecondsRemaining == 7u);
+    Require(game::slot::PursuitArrestProgress == 24u);
+    Require(
+        game::layout::PursuitCooldownSecondsRemaining == 0xFCu);
+    Require(
+        game::address::function::GetVehicleInterfaceHandle ==
+        0x004040E0u);
+    Require(
+        game::address::callsite::CopManagerAddVehicle ==
+        0x0043EE8Fu);
+    Require(
         game::layout::HudPursuitBoardArrestProgress == 0x40u);
     Require(
         game::layout::HudPursuitBoardUnitCount == 0x58u);
     Require(
         game::layout::RacerBustStateProgress == 0x3Cu);
 
-    Require(cpa::ParseVirtualKey("1", 0) == '1');
-    Require(cpa::ParseVirtualKey("f12", 0) == VK_F12);
-    Require(cpa::ParseVirtualKey("NUMPAD4", 0) == VK_NUMPAD4);
-    Require(cpa::ParseVirtualKey("0x31", 0) == '1');
-    Require(cpa::ParseVirtualKey("CTRL", 0) == VK_CONTROL);
-    Require(cpa::ParseVirtualKey("invalid", VK_SPACE) == VK_SPACE);
+    Require(
+        cpa::SettingsLoader::ParseVirtualKey("1", 0) == '1');
+    Require(
+        cpa::SettingsLoader::ParseVirtualKey("f12", 0) == VK_F12);
+    Require(
+        cpa::SettingsLoader::ParseVirtualKey(
+            "NUMPAD4", 0) == VK_NUMPAD4);
+    Require(
+        cpa::SettingsLoader::ParseVirtualKey("0x31", 0) == '1');
+    Require(
+        cpa::SettingsLoader::ParseVirtualKey(
+            "CTRL", 0) == VK_CONTROL);
+    Require(
+        cpa::SettingsLoader::ParseVirtualKey(
+            "invalid", VK_SPACE) == VK_SPACE);
 
-    Require(cpa::ClampSirenTimeScale(0.0f) == 1.0f);
-    Require(cpa::ClampSirenTimeScale(0.01f) == 0.0625f);
-    Require(cpa::ClampSirenTimeScale(8.0f) == 4.0f);
-    Require(cpa::CalculateSirenPitchCents(0, 1.0f) == 0);
-    Require(cpa::CalculateSirenPitchCents(100, 0.5f) == -1100);
-    Require(cpa::CalculateSirenPitchCents(100, 2.0f) == 1300);
+    Require(cpa::SirenMath::ClampTimeScale(0.0f) == 1.0f);
+    Require(cpa::SirenMath::ClampTimeScale(0.01f) == 0.0625f);
+    Require(cpa::SirenMath::ClampTimeScale(8.0f) == 4.0f);
+    Require(
+        cpa::SirenMath::CalculatePitchCents(0, 1.0f) == 0);
+    Require(
+        cpa::SirenMath::CalculatePitchCents(
+            100, 0.5f) == -1100);
+    Require(
+        cpa::SirenMath::CalculatePitchCents(
+            100, 2.0f) == 1300);
 
     cpa::PlayerAttachableAdapter attachable{};
     void* const owner = reinterpret_cast<void*>(0x500);

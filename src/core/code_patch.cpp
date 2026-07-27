@@ -8,7 +8,7 @@
 
 namespace cpa {
 
-void WriteRelativeJump(
+void CodePatcher::WriteRelativeJump(
     std::uint8_t* instruction, const void* destination) {
     instruction[0] = 0xE9;
     const auto displacement = static_cast<std::int32_t>(
@@ -19,17 +19,17 @@ void WriteRelativeJump(
         sizeof(displacement));
 }
 
-bool PatchCode(
+bool CodePatcher::Patch(
     std::uintptr_t preferredAddress,
     const std::uint8_t* expected,
     const std::uint8_t* replacement,
     std::size_t size,
     bool restoring) {
     auto* address = reinterpret_cast<std::uint8_t*>(
-        Rebase(preferredAddress));
+        GameMemory::Rebase(preferredAddress));
     const auto* required = restoring ? replacement : expected;
     const auto* value = restoring ? expected : replacement;
-    if (!IsReadable(address, size) ||
+    if (!GameMemory::IsReadable(address, size) ||
         std::memcmp(address, required, size) != 0) {
         return false;
     }

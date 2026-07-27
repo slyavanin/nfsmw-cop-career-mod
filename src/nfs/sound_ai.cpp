@@ -11,22 +11,22 @@ namespace {
 
 using ActivityVehicleFn = bool(CPA_THISCALL*)(void*, void*);
 
-bool IsUsableInterface(void* object) {
-    if (!IsReadable(object, sizeof(void*) * 2)) {
+}  // namespace
+
+bool SoundAiFacade::IsUsableInterface(void* object) {
+    if (!GameMemory::IsReadable(object, sizeof(void*) * 2)) {
         return false;
     }
     auto** table = *reinterpret_cast<void***>(object);
     void* comOwner = *reinterpret_cast<void**>(
         static_cast<std::uint8_t*>(object) + sizeof(void*));
-    return IsReadable(table) &&
-        IsExecutableAddress(table[0]) &&
-        IsReadable(comOwner);
+    return GameMemory::IsReadable(table) &&
+        GameMemory::IsExecutableAddress(table[0]) &&
+        GameMemory::IsReadable(comOwner);
 }
 
-}  // namespace
-
 void* SoundAiFacade::ResolveActivity(void* copManager) const {
-    if (!IsReadable(
+    if (!GameMemory::IsReadable(
             copManager,
             game::layout::CopManagerSpeechActivity +
                 sizeof(void*))) {
@@ -38,28 +38,28 @@ void* SoundAiFacade::ResolveActivity(void* copManager) const {
 }
 
 bool SoundAiFacade::IsSupportedActivity(void* activity) const {
-    if (!IsReadable(activity)) return false;
+    if (!GameMemory::IsReadable(activity)) return false;
     auto** table = *reinterpret_cast<void***>(activity);
     if (table != reinterpret_cast<void**>(
-                     Rebase(game::address::vtable::SoundAiActivity)) ||
-        !IsReadable(
+                     GameMemory::Rebase(game::address::vtable::SoundAiActivity)) ||
+        !GameMemory::IsReadable(
             table + game::slot::ActivityDetach,
             sizeof(void*))) {
         return false;
     }
     return table[game::slot::ActivityAttach] ==
                reinterpret_cast<void*>(
-                   Rebase(
+                   GameMemory::Rebase(
                        game::address::function::
                            SoundAiActivityAttach)) &&
            table[game::slot::ActivityDetach] ==
                reinterpret_cast<void*>(
-                   Rebase(
+                   GameMemory::Rebase(
                        game::address::function::
                            SoundAiActivityDetach)) &&
-           IsExecutableAddress(
+           GameMemory::IsExecutableAddress(
                table[game::slot::ActivityAttach]) &&
-           IsExecutableAddress(
+           GameMemory::IsExecutableAddress(
                table[game::slot::ActivityDetach]);
 }
 
@@ -69,7 +69,7 @@ bool SoundAiFacade::AttachVehicle(
         !IsUsableInterface(vehicle)) {
         return false;
     }
-    const auto attach = VirtualFunction<ActivityVehicleFn>(
+    const auto attach = GameMemory::VirtualFunction<ActivityVehicleFn>(
         activity, game::slot::ActivityAttach);
     return attach && attach(activity, vehicle);
 }
@@ -80,7 +80,7 @@ bool SoundAiFacade::DetachVehicle(
         !IsUsableInterface(vehicle)) {
         return false;
     }
-    const auto detach = VirtualFunction<ActivityVehicleFn>(
+    const auto detach = GameMemory::VirtualFunction<ActivityVehicleFn>(
         activity, game::slot::ActivityDetach);
     return detach && detach(activity, vehicle);
 }

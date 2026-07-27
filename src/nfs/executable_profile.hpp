@@ -5,7 +5,7 @@
 namespace cpa::profile {
 
 inline constexpr char kBuildId[] =
-    "build 2026-07-27 native-target-hud-v36";
+    "build 2026-07-27 class-runtime-v37";
 
 inline constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
     0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF};
@@ -22,7 +22,7 @@ inline constexpr std::uint8_t kExpectedFindInterfacePrologue[] = {
 inline constexpr std::uint8_t kExpectedCopManagerUpdatePrologue[] = {
     0x6A, 0xFF, 0x68, 0x28, 0x95, 0x86, 0x00};
 inline constexpr std::uint8_t
-    kExpectedCopManagerCreatePursuitTaskVehicle[] = {
+    kExpectedCopManagerAddVehicleCallsite[] = {
         0x8B, 0x06, 0x51, 0x8B, 0xCE};
 
 }  // namespace cpa::profile

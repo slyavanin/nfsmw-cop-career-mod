@@ -6,23 +6,28 @@
 
 namespace cpa::nfs {
 
-void* FindIVehicle(void* simable);
-void* FindVehicleInterface(
-    void* vehicle, std::uintptr_t handleFunction);
-const Vector3* VehiclePosition(void* vehicle);
-float VehicleAbsoluteSpeed(void* vehicle);
-bool VehicleHeading(void* vehicle, Vector3* heading);
-bool SetVehicleGlare(void* vehicle, std::uint32_t light, bool enabled);
-void SetVehiclePoliceLights(void* vehicle, bool enabled);
-const char* VehicleName(void* vehicle);
-bool VehicleDestroyed(void* vehicle);
-bool VehicleActive(void* vehicle);
-void* VehicleAI(void* vehicle);
-void* VehiclePursuit(void* ai);
-void* AiPersonalTarget(void* ai);
-void* AiVehicleObject(void* ai);
-bool IsPoliceAi(void* ai);
-bool SetAiRacerBustedGoal(void* simable, void* pursuitAi);
-bool CommitAiRacerBust(void* vehicle);
+class VehicleFacade final {
+public:
+    static void* Find(void* simable);
+    static void* FindInterface(
+        void* vehicle, std::uintptr_t handleFunction);
+    static const Vector3* Position(void* vehicle);
+    static float AbsoluteSpeed(void* vehicle);
+    static bool Heading(void* vehicle, Vector3* heading);
+    static bool SetGlare(
+        void* vehicle, std::uint32_t light, bool enabled);
+    static void SetPoliceLights(void* vehicle, bool enabled);
+    static const char* Name(void* vehicle);
+    static bool IsDestroyed(void* vehicle);
+    static bool IsActive(void* vehicle);
+    static void* Ai(void* vehicle);
+    static void* AiPursuit(void* ai);
+    static void* AiPersonalTarget(void* ai);
+    static void* AiVehicle(void* ai);
+    static bool IsPoliceAi(void* ai);
+    static bool SetRacerBustedGoal(
+        void* simable, void* pursuitAi);
+    static bool CommitRacerBust(void* vehicle);
+};
 
 }  // namespace cpa::nfs

@@ -1,44 +1,40 @@
 #include "pursuit/player_attachable.hpp"
 
 #include <algorithm>
-#include <array>
-
-#include "core/calling_conventions.hpp"
 
 namespace cpa {
-namespace {
-
-void* CPA_THISCALL Destroy(
+void* CPA_THISCALL PlayerAttachableAdapter::DestroyNative(
     PlayerAttachableAdapter* self, unsigned) {
     return self;
 }
 
-bool CPA_THISCALL Attach(
+bool CPA_THISCALL PlayerAttachableAdapter::AttachNative(
     PlayerAttachableAdapter* self, void* activity) {
     return self->AttachActivity(activity);
 }
 
-bool CPA_THISCALL Detach(
+bool CPA_THISCALL PlayerAttachableAdapter::DetachNative(
     PlayerAttachableAdapter* self, void* activity) {
     return self->DetachActivity(activity);
 }
 
-bool CPA_THISCALL Contains(
+bool CPA_THISCALL PlayerAttachableAdapter::ContainsNative(
     PlayerAttachableAdapter* self, void* activity) {
     return self->ContainsActivity(activity);
 }
 
-std::array<void*, 4> g_vtable = {
-    reinterpret_cast<void*>(&Destroy),
-    reinterpret_cast<void*>(&Attach),
-    reinterpret_cast<void*>(&Detach),
-    reinterpret_cast<void*>(&Contains),
-};
-
-}  // namespace
+std::array<void*, 4>& PlayerAttachableAdapter::NativeVtable() {
+    static std::array<void*, 4> table = {
+        reinterpret_cast<void*>(&DestroyNative),
+        reinterpret_cast<void*>(&AttachNative),
+        reinterpret_cast<void*>(&DetachNative),
+        reinterpret_cast<void*>(&ContainsNative),
+    };
+    return table;
+}
 
 PlayerAttachableAdapter::PlayerAttachableAdapter()
-    : vtable(g_vtable.data()) {}
+    : vtable(NativeVtable().data()) {}
 
 void PlayerAttachableAdapter::SetComObject(void* owner) {
     if (comObject == owner) return;

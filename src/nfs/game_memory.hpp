@@ -6,7 +6,7 @@
 namespace game {
 
 // Preferred-image addresses for the supported speed.exe build. Callers must
-// pass these through Rebase() before dereferencing them.
+// pass these through GameMemory::Rebase() before dereferencing them.
 namespace address {
 inline constexpr std::uintptr_t PreferredImageBase = 0x00400000u;
 
@@ -18,6 +18,7 @@ inline constexpr std::uintptr_t FindInterface = 0x005D59F0u;
 inline constexpr std::uintptr_t GetAttachableInterfaceHandle = 0x00402820u;
 inline constexpr std::uintptr_t GetPursuitAiInterfaceHandle = 0x004038E0u;
 inline constexpr std::uintptr_t GetPerpetratorInterfaceHandle = 0x004037E0u;
+inline constexpr std::uintptr_t GetVehicleInterfaceHandle = 0x004040E0u;
 // IRacerBustState. ReworkExtras uses this interface to query whether an AI
 // racer is ready to be arrested and to commit the arrest.
 inline constexpr std::uintptr_t GetRacerBustStateInterfaceHandle =
@@ -42,8 +43,6 @@ inline constexpr std::uintptr_t GenericMessageRequest = 0x00568030u;
 inline constexpr std::uintptr_t ScriptSpawnCop = 0x0060A670u;
 // Called by the AICopManager task after its maintenance passes.
 inline constexpr std::uintptr_t UpdateCopManager = 0x0043E8D0u;
-inline constexpr std::uintptr_t CopManagerCreatePursuitTaskVehicle =
-    0x0043EE8Fu;
 // Sim::IActivity thunks used by the SoundAI instance owned by AICopManager.
 // Call these through the SoundAI IActivity vtable, never as raw free
 // functions: their this pointer is the secondary IActivity interface.
@@ -67,12 +66,14 @@ inline constexpr std::uintptr_t SetPursuitBoardUnitCount = 0x00568D60u;
 
 namespace callsite {
 inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x004B166Fu;
+// Internal AICopManager::Update call to AIPursuit::AddVehicle. This is a
+// hook site inside UpdateCopManager, not a standalone function entry.
+inline constexpr std::uintptr_t CopManagerAddVehicle = 0x0043EE8Fu;
 }  // namespace callsite
 
 namespace global {
 inline constexpr std::uintptr_t RaceStatus = 0x0091E000u;
 inline constexpr std::uintptr_t CopManager = 0x0090D5F4u;
-inline constexpr std::uintptr_t VehicleInterfaceHandle = 0x004040E0u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponents = 0x00913E74u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
     0x00913E7Cu;
@@ -124,12 +125,14 @@ inline constexpr std::size_t VehicleComputeHeading = 46;
 inline constexpr std::size_t VehiclePursuit = 40;
 inline constexpr std::size_t PursuitTarget = 2;
 inline constexpr std::size_t PursuitCopCount = 3;
+inline constexpr std::size_t PursuitCooldownSecondsRemaining = 7;
 // Value consumed by HudPursuitBoard's UNITS display. It is distinct from
 // GetCopCount: stock code derives it from dispatch totals and removals.
 inline constexpr std::size_t PursuitHudUnitCount = 52;
 inline constexpr std::size_t PursuitPerpInSight = 10;
 inline constexpr std::size_t PursuitShouldTerminate = 28;
 inline constexpr std::size_t PursuitIsPerpBusted = 29;
+inline constexpr std::size_t PursuitArrestProgress = 24;
 inline constexpr std::size_t PursuitCanShowBusted = 25;
 inline constexpr std::size_t PursuitAddVehicle = 30;
 inline constexpr std::size_t PursuitRemoveVehicle = 31;
@@ -172,7 +175,7 @@ inline constexpr std::size_t PursuitPerpInSight = 0x114u;
 // AIPursuit's IVehicle vector is embedded at IPursuit + 0x8C; its logical
 // element count is the dword at +0x98.
 inline constexpr std::size_t PursuitVehicleCount = 0x98u;
-inline constexpr std::size_t PursuitCooldownTimeRemaining = 0xFCu;
+inline constexpr std::size_t PursuitCooldownSecondsRemaining = 0xFCu;
 inline constexpr std::size_t PursuitState = 0x218u;
 // AICopManager::mPursuitRequestVehicle. The stock visual-detection path
 // writes an IVehicle here and OnTask consumes it to create/join a pursuit.

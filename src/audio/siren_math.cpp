@@ -11,7 +11,7 @@ constexpr float kCentsPerOctave = 1200.0f;
 
 }  // namespace
 
-float ClampSirenTimeScale(float timeScale) {
+float SirenMath::ClampTimeScale(float timeScale) {
     if (!std::isfinite(timeScale) || timeScale <= 0.0f) {
         return 1.0f;
     }
@@ -20,9 +20,10 @@ float ClampSirenTimeScale(float timeScale) {
     return timeScale;
 }
 
-int CalculateSirenPitchCents(int basePitchCents, float timeScale) {
+int SirenMath::CalculatePitchCents(
+    int basePitchCents, float timeScale) {
     return basePitchCents + static_cast<int>(std::lround(
-        kCentsPerOctave * std::log2(ClampSirenTimeScale(timeScale))));
+        kCentsPerOctave * std::log2(ClampTimeScale(timeScale))));
 }
 
 }  // namespace cpa
