@@ -16,6 +16,7 @@ void CPolicePursuit::Reset()
     m_arrest = {};
     m_radio.Clear();
     m_bullhorn.Clear();
+    m_targetSelector.Reset();
 }
 
 void CPolicePursuit::ResetNativeRegistration()
@@ -30,6 +31,7 @@ void CPolicePursuit::ResetNativeRegistration()
     m_pRequestInFlightVehicle = nullptr;
     m_bNativeJoinFailed = false;
     m_dwJoinFailureUntil = 0;
+    m_targetSelector.Reset();
 }
 
 void CPolicePursuit::ResetTargets()
@@ -61,6 +63,11 @@ PoliceRadioController& CPolicePursuit::GetRadio()
 PoliceBullhornController& CPolicePursuit::GetBullhorn()
 {
     return m_bullhorn;
+}
+
+PoliceTargetSelector& CPolicePursuit::GetTargetSelector()
+{
+    return m_targetSelector;
 }
 
 PursuitTarget* CPolicePursuit::GetTargets()

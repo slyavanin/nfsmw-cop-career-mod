@@ -16,6 +16,7 @@
 #include "pursuit/player_attachable.hpp"
 #include "pursuit/player_pursuit_ai.hpp"
 #include "pursuit/police_player_session.hpp"
+#include "pursuit/police_target_selector.hpp"
 #include "race/police_race.hpp"
 #include "race/police_race_controller.hpp"
 
@@ -230,6 +231,9 @@ int main() {
             "CTRL", 0) == VK_CONTROL);
     Require(
         cpa::SettingsLoader::ParseVirtualKey(
+            "TAB", 0) == VK_TAB);
+    Require(
+        cpa::SettingsLoader::ParseVirtualKey(
             "invalid", VK_SPACE) == VK_SPACE);
 
     Require(cpa::SirenMath::ClampTimeScale(0.0f) == 1.0f);
@@ -308,6 +312,25 @@ int main() {
     attachable.SetComObject(reinterpret_cast<void*>(0x800));
     Require(attachable.ActivityCount() == 0);
     Require(!attachable.ContainsActivity(soundActivity));
+
+    cpa::PoliceTargetSelector targetSelector{};
+    void* const firstTarget =
+        reinterpret_cast<void*>(0x900);
+    void* const secondTarget =
+        reinterpret_cast<void*>(0xA00);
+    Require(!targetSelector.ObserveNextKey(false));
+    Require(targetSelector.ObserveNextKey(true));
+    Require(!targetSelector.ObserveNextKey(true));
+    Require(!targetSelector.ObserveNextKey(false));
+    Require(targetSelector.RequestSwitch(
+        firstTarget, secondTarget, 1234));
+    Require(targetSelector.HasRequest());
+    Require(!targetSelector.IsInProgress());
+    targetSelector.MarkDispatched();
+    Require(targetSelector.IsInProgress());
+    Require(!targetSelector.CompleteIfMatches(firstTarget));
+    Require(targetSelector.CompleteIfMatches(secondTarget));
+    Require(!targetSelector.HasRequest());
 
     cpa::PlayerPursuitAiAdapter pursuitAi{nullptr};
     using PursuitAiPatrolFn =

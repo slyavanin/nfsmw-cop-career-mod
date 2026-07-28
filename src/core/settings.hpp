@@ -38,11 +38,16 @@ struct BullhornSettings {
     DWORD repeatIntervalMs = 15000;
 };
 
+struct TargetSelectionSettings {
+    int nextTargetKey = VK_TAB;
+};
+
 struct Settings {
     GeneralSettings general;
     SpeedDetectionSettings speedDetection;
     SirenSettings siren;
     BullhornSettings bullhorn;
+    TargetSelectionSettings targetSelection;
     std::array<int, 4> abilityKeys{{'1', '2', '3', '4'}};
     bool reworkPursuitRacesEnabled = false;
 };
@@ -53,6 +58,10 @@ public:
     static Settings Load();
 
 private:
+    static int ReadVirtualKey(
+        const char* section,
+        const char* name,
+        const char* fallback);
     static int ReadAbilityKey(
         const char* name, const char* fallback);
 };

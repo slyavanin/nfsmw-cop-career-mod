@@ -14,9 +14,17 @@ constexpr float kPi = 3.14159265358979323846f;
 
 int SettingsLoader::ReadAbilityKey(
     const char* name, const char* fallback) {
+    return ReadVirtualKey(
+        "PoliceAbilities", name, fallback);
+}
+
+int SettingsLoader::ReadVirtualKey(
+    const char* section,
+    const char* name,
+    const char* fallback) {
     char value[64]{};
     GetPrivateProfileStringA(
-        "PoliceAbilities", name, fallback, value, sizeof(value),
+        section, name, fallback, value, sizeof(value),
         kPluginIni);
     return ParseVirtualKey(
         value, ParseVirtualKey(fallback, 0));
@@ -64,6 +72,7 @@ int SettingsLoader::ParseVirtualKey(
     if (lstrcmpiA(text, "SHIFT") == 0) return VK_SHIFT;
     if (lstrcmpiA(text, "CTRL") == 0) return VK_CONTROL;
     if (lstrcmpiA(text, "ALT") == 0) return VK_MENU;
+    if (lstrcmpiA(text, "TAB") == 0) return VK_TAB;
 
     int base = 10;
     if (text[0] == '0' && (text[1] == 'x' || text[1] == 'X')) {
@@ -171,6 +180,12 @@ Settings SettingsLoader::Load() {
         bullhornRepeatInterval < 3000
             ? 3000
             : bullhornRepeatInterval);
+
+    settings.targetSelection.nextTargetKey =
+        ReadVirtualKey(
+            "TargetSelection",
+            "NextTargetKey",
+            "TAB");
 
     settings.reworkPursuitRacesEnabled = GetPrivateProfileIntA(
         "ReworkExtras", "EnablePursuitRaces", 0, kReworkExtrasIni) != 0;

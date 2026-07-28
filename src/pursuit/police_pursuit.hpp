@@ -6,6 +6,7 @@
 #include "pursuit/police_player_session.hpp"
 #include "pursuit/police_pursuit_request_target.hpp"
 #include "pursuit/police_radio_controller.hpp"
+#include "pursuit/police_target_selector.hpp"
 #include "pursuit/pursuit_target.hpp"
 
 namespace cpa
@@ -56,6 +57,7 @@ public:
     PolicePursuitRequestTarget& GetRequestTarget();
     PoliceRadioController& GetRadio();
     PoliceBullhornController& GetBullhorn();
+    PoliceTargetSelector& GetTargetSelector();
 
     PursuitTarget* GetTargets();
     int GetTargetCount() const;
@@ -82,6 +84,7 @@ private:
     PolicePursuitRequestTarget m_requestTarget;
     PoliceRadioController m_radio;
     PoliceBullhornController m_bullhorn;
+    PoliceTargetSelector m_targetSelector;
     PursuitTarget m_targets[MAX_TARGETS]{};
     int m_nTargetCount = 0;
     void* m_pFocusTarget = nullptr;

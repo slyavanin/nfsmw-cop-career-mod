@@ -72,6 +72,17 @@ becomes disabled is removed from the pursuit roster immediately. The police
 objective continues for the remaining racers and resolves as a loss after no
 arrestable opponent remains.
 
+While PlayerCar is attached to a pursuit, `TAB` cycles to the next eligible
+offender. The key is configurable through
+`[TargetSelection] NextTargetKey`. In FREEROAM the selector includes only
+racers already owned by a live native police pursuit. During a supported
+police race it includes every remaining racer who has not finished or been
+arrested. Switching removes PlayerCar from the old `AIPursuit` and submits it
+to the selected racer's pursuit through the stock police request broker. The
+old pursuit and any remaining AI units continue independently, while
+PlayerCar's lights, siren, minimap presentation, HUD focus, and radio context
+move to the new target.
+
 After ENTER, a dedicated native `AITarget` owned for the current PlayerCar
 session is armed and PlayerCar itself is placed in
 `AICopManager::mPursuitRequestVehicle`. This target cannot be rewritten by the

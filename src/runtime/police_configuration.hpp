@@ -32,6 +32,7 @@ struct SPoliceConfiguration
     float m_fBullhornRange = 45.0f;
     DWORD m_dwBullhornInitialDelay = 6000;
     DWORD m_dwBullhornRepeatInterval = 15000;
+    int m_nNextTargetKey = VK_TAB;
 
     PoliceAbilityBinding m_abilityKeys[4] = {
         {'1', VK_NUMPAD8, nullptr},

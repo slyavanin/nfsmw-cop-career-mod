@@ -42,6 +42,8 @@ add_library(CopPlayerAlly SHARED
     src/pursuit/police_bullhorn_controller.hpp
     src/pursuit/police_radio_controller.cpp
     src/pursuit/police_radio_controller.hpp
+    src/pursuit/police_target_selector.cpp
+    src/pursuit/police_target_selector.hpp
     src/pursuit/pursuit_target.hpp
     src/plugin.cpp
     src/plugin.hpp
@@ -126,6 +128,7 @@ if(CPA_BUILD_LOAD_TEST)
         src/pursuit/player_attachable.cpp
         src/pursuit/player_pursuit_ai.cpp
         src/pursuit/police_player_session.cpp
+        src/pursuit/police_target_selector.cpp
         src/race/police_race.cpp
         src/race/police_race_controller.cpp
     )
