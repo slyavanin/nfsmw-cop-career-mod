@@ -2,10 +2,75 @@
 
 #include <cstdint>
 
+#include "nfs/pursuit.hpp"
 #include "pursuit/player_pursuit_ai.hpp"
 
 namespace cpa::nfs {
 
+class CIVehicle;
+
+class CSimable final {
+public:
+    CSimable() = default;
+    explicit CSimable(void* pNativeSimable);
+
+    bool IsValid() const;
+    void* GetNativeObject() const;
+    CIVehicle GetVehicle() const;
+    bool SetRacerBustedGoal(void* pPursuitAI) const;
+
+private:
+    void* m_pNativeSimable = nullptr;
+};
+
+class CAIVehicle final {
+public:
+    CAIVehicle() = default;
+    explicit CAIVehicle(void* pNativeAI);
+
+    bool IsValid() const;
+    void* GetNativeObject() const;
+    bool IsPoliceUnit() const;
+    CAIPursuit GetPursuit() const;
+    CAITarget GetPersonalTarget() const;
+    CIVehicle GetVehicle() const;
+
+private:
+    void* m_pNativeAI = nullptr;
+};
+
+// Non-owning native IVehicle view. It is safe to copy and never changes game
+// ownership. Vehicle-specific virtual calls are named at this boundary.
+class CIVehicle final {
+public:
+    CIVehicle() = default;
+    explicit CIVehicle(void* pNativeVehicle);
+
+    static CIVehicle Find(const CSimable& simable);
+
+    bool IsValid() const;
+    void* GetNativeObject() const;
+    CSimable GetSimable() const;
+    const Vector3* GetPosition() const;
+    float GetAbsoluteSpeed() const;
+    bool GetHeading(Vector3& heading) const;
+    const char* GetName() const;
+    bool IsPoliceVehicle() const;
+    bool IsDestroyed() const;
+    bool IsActive() const;
+    CAIVehicle GetAI() const;
+    void* FindInterface(std::uintptr_t nHandleFunction) const;
+    bool SetGlare(
+        std::uint32_t nLight, bool bEnabled) const;
+    void SetPoliceLights(bool bEnabled) const;
+    bool CommitRacerBust() const;
+
+private:
+    void* m_pNativeVehicle = nullptr;
+};
+
+// Compatibility shim for legacy call sites. New subsystems should accept
+// CSimable/CIVehicle/CAIVehicle instead of unrelated void pointers.
 class VehicleFacade final {
 public:
     static void* Find(void* simable);
@@ -25,6 +90,7 @@ public:
     static void* AiPersonalTarget(void* ai);
     static void* AiVehicle(void* ai);
     static bool IsPoliceAi(void* ai);
+    static bool IsPoliceName(const char* szVehicleName);
     static bool SetRacerBustedGoal(
         void* simable, void* pursuitAi);
     static bool CommitRacerBust(void* vehicle);

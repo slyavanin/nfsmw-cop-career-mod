@@ -72,7 +72,7 @@ PoliceRadioController::Synchronize(
     std::uint32_t now) {
     PoliceRadioStateUpdate update{};
     const bool supportedPursuit =
-        nfs::PursuitFacade::IsSupported(pursuit);
+        nfs::CAIPursuit(pursuit).IsValid();
 
     if (pursuitActive && supportedPursuit &&
         !offenderBusted) {
@@ -175,8 +175,8 @@ PoliceRadioController::Synchronize(
 
     if (outcomePursuit_ && !outcomeHoldFinished_ &&
         DeadlinePending(outcomeHoldUntil_, now) &&
-        nfs::PursuitFacade::IsSupported(
-            outcomePursuit_)) {
+        nfs::CAIPursuit(outcomePursuit_).
+            IsValid()) {
         SetPursuit(outcomePursuit_, true);
         return update;
     }
@@ -217,8 +217,8 @@ PoliceRadioController::PromoteAfterNativeSync(
     }
 
     void* selectedPursuit = Pursuit();
-    if (!nfs::PursuitFacade::IsSupported(
-            selectedPursuit)) {
+    if (!nfs::CAIPursuit(selectedPursuit).
+            IsValid()) {
         return result;
     }
 

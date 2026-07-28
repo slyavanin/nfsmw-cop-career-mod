@@ -8,6 +8,8 @@ endif()
 option(CPA_BUILD_LOAD_TEST "Build the standalone DLL loading smoke test" OFF)
 
 add_library(CopPlayerAlly SHARED
+    src/audio/police_siren.cpp
+    src/audio/police_siren.hpp
     src/audio/siren_math.cpp
     src/audio/siren_math.hpp
     src/core/code_patch.cpp
@@ -21,6 +23,13 @@ add_library(CopPlayerAlly SHARED
     src/dllmain.cpp
     src/features/police_abilities.hpp
     src/hooks/game_hooks.hpp
+    src/hooks/police_hook_state.hpp
+    src/hud/police_hud.cpp
+    src/hud/police_hud.hpp
+    src/player/police_player.cpp
+    src/player/police_player.hpp
+    src/pursuit/police_pursuit.cpp
+    src/pursuit/police_pursuit.hpp
     src/pursuit/player_pursuit_ai.cpp
     src/pursuit/player_pursuit_ai.hpp
     src/pursuit/player_attachable.cpp
@@ -37,9 +46,17 @@ add_library(CopPlayerAlly SHARED
     src/plugin.cpp
     src/plugin.hpp
     src/nfs/executable_profile.hpp
+    src/nfs/cop_manager.cpp
+    src/nfs/cop_manager.hpp
     src/nfs/game_memory.hpp
+    src/nfs/hud_minimap.cpp
+    src/nfs/hud_minimap.hpp
+    src/nfs/hud_widgets.cpp
+    src/nfs/hud_widgets.hpp
     src/nfs/pursuit.cpp
     src/nfs/pursuit.hpp
+    src/nfs/race_status.cpp
+    src/nfs/race_status.hpp
     src/nfs/sound_ai.cpp
     src/nfs/sound_ai.hpp
     src/nfs/vehicle.cpp
@@ -48,6 +65,10 @@ add_library(CopPlayerAlly SHARED
     src/pursuit/police_unit_sound_registration.hpp
     src/race/police_race_controller.cpp
     src/race/police_race_controller.hpp
+    src/race/police_race.cpp
+    src/race/police_race.hpp
+    src/runtime/police_configuration.hpp
+    src/runtime/police_world.hpp
 )
 target_include_directories(CopPlayerAlly PRIVATE src)
 set_target_properties(CopPlayerAlly PROPERTIES
@@ -92,11 +113,20 @@ if(CPA_BUILD_LOAD_TEST)
     add_executable(CopPlayerAllyLoadTest tests/load_test.cpp)
     add_executable(CopPlayerAllyCoreTest
         tests/core_test.cpp
+        src/audio/police_siren.cpp
         src/audio/siren_math.cpp
+        src/core/game_memory.cpp
         src/core/settings.cpp
+        src/nfs/cop_manager.cpp
+        src/nfs/hud_minimap.cpp
+        src/nfs/hud_widgets.cpp
+        src/nfs/pursuit.cpp
+        src/nfs/race_status.cpp
+        src/nfs/vehicle.cpp
         src/pursuit/player_attachable.cpp
         src/pursuit/player_pursuit_ai.cpp
         src/pursuit/police_player_session.cpp
+        src/race/police_race.cpp
         src/race/police_race_controller.cpp
     )
     target_include_directories(CopPlayerAllyCoreTest PRIVATE src)

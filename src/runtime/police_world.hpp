@@ -1,0 +1,25 @@
+#pragma once
+
+#include <windows.h>
+
+namespace cpa
+{
+
+// State shared by hooks that execute at different points of the same game
+// frame. LONG fields are intentionally compatible with Win32 interlocked APIs.
+struct SPoliceWorld
+{
+    bool m_bBarrierFunctionsSupported = false;
+    bool m_bBarriersSuppressed = false;
+    bool m_bAbilityPatchesInstalled = false;
+    bool m_bAbilityPatchMismatchLogged = false;
+    DWORD m_dwNextAbilityPatchAttempt = 0;
+    unsigned m_nAbilityPatchAttempts = 0;
+    bool m_bWasPoliceMode = false;
+    volatile LONG m_bPoliceRuntimeActive = 0;
+    volatile LONG m_bTransitionCleanupComplete = 1;
+    int m_nLastModeGate = -1;
+    bool m_bInsideMinimapTick = false;
+};
+
+} // namespace cpa

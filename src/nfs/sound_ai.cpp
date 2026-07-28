@@ -6,6 +6,7 @@
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
+#include "nfs/cop_manager.hpp"
 #include "nfs/executable_profile.hpp"
 #include "nfs/game_memory.hpp"
 
@@ -42,14 +43,9 @@ bool SoundAiFacade::IsUsableInterface(void* object) {
 }
 
 void* SoundAiFacade::ResolveActivity(void* copManager) const {
-    if (!GameMemory::IsReadable(
-            copManager,
-            game::layout::CopManagerSpeechActivity +
-                sizeof(void*))) {
-        return nullptr;
-    }
-    void* activity = game::Field<void*>(
-        copManager, game::layout::CopManagerSpeechActivity);
+    void* activity =
+        CAICopManager(copManager).
+            GetSpeechActivity();
     return IsSupportedActivity(activity) ? activity : nullptr;
 }
 

@@ -2,14 +2,21 @@
 
 #include <cstdlib>
 
+#include "audio/police_siren.hpp"
 #include "audio/siren_math.hpp"
 #include "core/calling_conventions.hpp"
 #include "core/settings.hpp"
+#include "nfs/cop_manager.hpp"
 #include "nfs/game_memory.hpp"
+#include "nfs/hud_minimap.hpp"
+#include "nfs/hud_widgets.hpp"
 #include "nfs/pursuit.hpp"
+#include "nfs/race_status.hpp"
+#include "nfs/vehicle.hpp"
 #include "pursuit/player_attachable.hpp"
 #include "pursuit/player_pursuit_ai.hpp"
 #include "pursuit/police_player_session.hpp"
+#include "race/police_race.hpp"
 #include "race/police_race_controller.hpp"
 
 namespace {
@@ -53,6 +60,22 @@ int main() {
     Require(game::slot::PursuitArrestProgress == 24u);
     Require(
         game::layout::PursuitCooldownSecondsRemaining == 0xFCu);
+    Require(
+        cpa::nfs::CHudMinimap::ResolvePolicePlayerColor(
+            cpa::nfs::ePPMS_Patrol, 0u) ==
+        0xFFCCCCCCu);
+    Require(
+        cpa::nfs::CHudMinimap::ResolvePolicePlayerColor(
+            cpa::nfs::ePPMS_Pursuit, 1u) ==
+        0xFF0000FFu);
+    Require(
+        cpa::nfs::CHudMinimap::ResolvePolicePlayerColor(
+            cpa::nfs::ePPMS_Pursuit, 5u) ==
+        0xFFA00000u);
+    Require(
+        cpa::nfs::CHudMinimap::ResolvePolicePlayerColor(
+            cpa::nfs::ePPMS_Pursuit, 3u) ==
+        0xFFCCCCCCu);
     Require(
         game::address::function::GetVehicleInterfaceHandle ==
         0x004040E0u);
@@ -140,6 +163,44 @@ int main() {
         game::layout::HudPursuitBoardUnitCount == 0x58u);
     Require(
         game::layout::RacerBustStateProgress == 0x3Cu);
+
+    cpa::nfs::CRaceStatus emptyRaceStatus{};
+    Require(!emptyRaceStatus.IsValid());
+    Require(emptyRaceStatus.GetRacerCount() == 0);
+    Require(!emptyRaceStatus.GetRacer(0).IsValid());
+
+    cpa::nfs::CAIPursuit emptyPursuit{};
+    Require(!emptyPursuit.IsValid());
+    Require(emptyPursuit.GetTargetSimable() == nullptr);
+    Require(
+        emptyPursuit.GetStatus() ==
+        cpa::nfs::PursuitStatus::Unknown);
+    cpa::nfs::CAITarget emptyTarget{};
+    Require(!emptyTarget.IsValid());
+    Require(emptyTarget.GetSimable() == nullptr);
+
+    void* policeVehicles[2] = {
+        reinterpret_cast<void*>(0x1010),
+        reinterpret_cast<void*>(0x2020)};
+    cpa::nfs::CPoliceVehicleRoster policeRoster(
+        policeVehicles, 2, 2);
+    Require(policeRoster.IsValid());
+    Require(policeRoster.GetCount() == 2);
+    Require(policeRoster.Contains(policeVehicles[1]));
+    Require(!policeRoster.Contains(
+        reinterpret_cast<void*>(0x3030)));
+
+    cpa::nfs::CHudWidgetArray emptyHud{};
+    Require(!emptyHud.IsValid());
+    Require(!emptyHud.GetPursuitBoard().IsValid());
+
+    cpa::nfs::CSimable emptySimable{};
+    Require(!emptySimable.IsValid());
+    Require(!emptySimable.GetVehicle().IsValid());
+    cpa::nfs::CIVehicle emptyVehicle{};
+    Require(!emptyVehicle.IsValid());
+    Require(!emptyVehicle.GetAI().IsValid());
+
     Require(!cpa::nfs::IsTerminalPursuitStatus(
         cpa::nfs::PursuitStatus::InitialChase));
     Require(!cpa::nfs::IsTerminalPursuitStatus(
@@ -198,6 +259,23 @@ int main() {
     sirenMixer.SetMuted();
     Require(sirenMixer.PackedVoiceControls() == 0u);
     Require(sirenMixer.PackedAuxiliaryControl() == 0x12340000u);
+
+    cpa::CPoliceSiren policeSiren{};
+    void* const audioContainer =
+        reinterpret_cast<void*>(0x450);
+    policeSiren.RecordContainer(audioContainer);
+    Require(
+        policeSiren.HasRecordedContainer(
+            audioContainer));
+    policeSiren.GetState().m_pPlayerSimable =
+        reinterpret_cast<void*>(0x451);
+    policeSiren.GetState().m_nLiveState = 1;
+    policeSiren.ResetController();
+    Require(
+        policeSiren.GetState().m_pPlayerSimable ==
+        nullptr);
+    Require(
+        policeSiren.GetState().m_nLiveState == -1);
 
     cpa::PlayerAttachableAdapter attachable{};
     void* const owner = reinterpret_cast<void*>(0x500);
@@ -430,5 +508,32 @@ int main() {
         15200u);
     Require(raceUpdate.finalizeFailure);
     Require(!cpa::PoliceRaceController::SupportsMode(2));
+
+    cpa::CPoliceRace raceEntity{};
+    void* const secondEvent =
+        reinterpret_cast<void*>(0x9100);
+    Require(
+        raceEntity.AddFinishedOpponent(
+            event, racer));
+    Require(
+        !raceEntity.AddFinishedOpponent(
+            event, racer));
+    Require(
+        raceEntity.IsFinishedOpponent(
+            event, racer));
+    Require(
+        raceEntity.GetFinishedOpponentCount() == 1);
+    Require(
+        raceEntity.AddFinishedOpponent(
+            secondEvent, otherRacer));
+    Require(
+        !raceEntity.IsFinishedOpponent(
+            secondEvent, racer));
+    Require(
+        raceEntity.IsFinishedOpponent(
+            secondEvent, otherRacer));
+    Require(
+        raceEntity.ClassifyPursuit(nullptr) ==
+        cpa::PoliceRacePursuitState::None);
     return 0;
 }

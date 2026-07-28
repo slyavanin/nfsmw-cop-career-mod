@@ -1,0 +1,132 @@
+#include "nfs/hud_minimap.hpp"
+
+#include "core/calling_conventions.hpp"
+#include "core/game_memory.hpp"
+#include "nfs/game_memory.hpp"
+
+namespace cpa::nfs
+{
+namespace
+{
+
+using TSetUIObjectColor =
+    void(CPA_THISCALL*)(void*, std::uint32_t);
+
+constexpr std::uint32_t kPatrolColor = 0xFFCCCCCCu;
+constexpr std::uint32_t kPursuitBlue = 0xFF0000FFu;
+constexpr std::uint32_t kPursuitRed = 0xFFA00000u;
+
+} // namespace
+
+CHudMinimap::CHudMinimap(void* pNativeMinimap)
+    : m_pNativeMinimap(pNativeMinimap)
+{
+}
+
+bool CHudMinimap::IsValid() const
+{
+    if (!GameMemory::IsReadable(
+            m_pNativeMinimap,
+            game::layout::HudMinimapColorCycle +
+                sizeof(std::uint32_t)))
+    {
+        return false;
+    }
+    return *reinterpret_cast<void* const*>(
+               m_pNativeMinimap) ==
+        reinterpret_cast<void*>(
+            GameMemory::Rebase(
+                game::address::vtable::HudMinimap));
+}
+
+void* CHudMinimap::GetNativeObject() const
+{
+    return IsValid() ? m_pNativeMinimap : nullptr;
+}
+
+void* CHudMinimap::GetPlayerMarker(
+    EPlayerMinimapMarker marker) const
+{
+    if (!IsValid())
+    {
+        return nullptr;
+    }
+    const std::size_t offset =
+        marker == ePMM_Overlay
+            ? game::layout::HudMinimapPlayerMarkerOverlay
+            : game::layout::HudMinimapPlayerMarker;
+    void* pMarker = game::Field<void*>(
+        m_pNativeMinimap, offset);
+    return GameMemory::IsReadable(pMarker)
+        ? pMarker
+        : nullptr;
+}
+
+std::uint32_t CHudMinimap::GetColorCycle() const
+{
+    return IsValid()
+        ? game::Field<std::uint32_t>(
+              m_pNativeMinimap,
+              game::layout::HudMinimapColorCycle)
+        : 0u;
+}
+
+std::uint32_t CHudMinimap::ResolvePolicePlayerColor(
+    EPolicePlayerMinimapState state,
+    std::uint32_t nColorCycle)
+{
+    if (state != ePPMS_Pursuit)
+    {
+        return kPatrolColor;
+    }
+    if (nColorCycle <= 2u)
+    {
+        return kPursuitBlue;
+    }
+    if (nColorCycle >= 4u && nColorCycle <= 6u)
+    {
+        return kPursuitRed;
+    }
+    return kPatrolColor;
+}
+
+bool CHudMinimap::SetMarkerColor(
+    void* pMarker, std::uint32_t color) const
+{
+    if (!GameMemory::IsReadable(pMarker))
+    {
+        return false;
+    }
+    const auto setColor =
+        reinterpret_cast<TSetUIObjectColor>(
+            GameMemory::Rebase(
+                game::address::function::SetUiObjectColor));
+    if (!GameMemory::IsExecutableAddress(
+            reinterpret_cast<void*>(setColor)))
+    {
+        return false;
+    }
+    setColor(pMarker, color);
+    return true;
+}
+
+bool CHudMinimap::SetPolicePlayerState(
+    EPolicePlayerMinimapState state)
+{
+    if (!IsValid())
+    {
+        return false;
+    }
+    const std::uint32_t color =
+        ResolvePolicePlayerColor(
+            state, GetColorCycle());
+    const bool bPrimaryStyled =
+        SetMarkerColor(
+            GetPlayerMarker(ePMM_Primary), color);
+    const bool bOverlayStyled =
+        SetMarkerColor(
+            GetPlayerMarker(ePMM_Overlay), color);
+    return bPrimaryStyled || bOverlayStyled;
+}
+
+} // namespace cpa::nfs

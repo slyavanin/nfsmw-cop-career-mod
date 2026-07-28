@@ -44,8 +44,9 @@ void PolicePursuitRequestTarget::Reset() {
     }
 
     void* target = storage_.data();
-    if (nfs::PursuitFacade::TargetActive(target)) {
-        nfs::PursuitFacade::ClearTarget(target);
+    const nfs::CAITarget aiTarget(target);
+    if (aiTarget.IsActive()) {
+        aiTarget.Clear();
     }
     const auto destroy =
         reinterpret_cast<DestroyAiTargetFn>(

@@ -30,6 +30,53 @@ constexpr bool IsCompletedPursuit(
         IsTerminalPursuitStatus(status);
 }
 
+// Non-owning view over the native AITarget embedded in an AIVehicle or
+// returned by AIPursuit. The target's lifetime remains owned by the game.
+class CAITarget final {
+public:
+    CAITarget() = default;
+    explicit CAITarget(void* pNativeTarget);
+
+    bool IsValid() const;
+    void* GetNativeObject() const;
+    void* GetSimable() const;
+    bool IsActive() const;
+    void Acquire(void* pSimable) const;
+    void Clear() const;
+
+private:
+    void* m_pNativeTarget = nullptr;
+};
+
+// Non-owning view over a native AIPursuit. This is the only class that knows
+// the recovered virtual slots and mutable chase-state layout.
+class CAIPursuit final {
+public:
+    CAIPursuit() = default;
+    explicit CAIPursuit(void* pNativePursuit);
+
+    bool IsValid() const;
+    void* GetNativeObject() const;
+    CAITarget GetTarget() const;
+    void* GetTargetSimable() const;
+    int GetCopCount() const;
+    int GetHudUnitCount() const;
+    float GetCooldownSecondsRemaining() const;
+    bool IsPerpInSight() const;
+    float GetArrestProgress() const;
+    bool CanShowBustedMeter() const;
+    bool IsPerpBusted() const;
+    PursuitStatus GetStatus() const;
+    bool IsInCooldown() const;
+    bool RemoveVehicle(void* pVehicle) const;
+    PursuitChaseLockUpdate KeepRaceTargetActive() const;
+
+private:
+    void* m_pNativePursuit = nullptr;
+};
+
+// Compatibility shim for code that has not yet crossed an object boundary.
+// New code should construct CAIPursuit/CAITarget at that boundary.
 class PursuitFacade final {
 public:
     static void* Target(void* pursuit);

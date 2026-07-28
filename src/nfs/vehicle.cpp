@@ -14,6 +14,187 @@ using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 
 }  // namespace
 
+CSimable::CSimable(void* pNativeSimable)
+    : m_pNativeSimable(pNativeSimable)
+{
+}
+
+bool CSimable::IsValid() const
+{
+    return GameMemory::IsReadable(
+        m_pNativeSimable, sizeof(void*) * 2);
+}
+
+void* CSimable::GetNativeObject() const
+{
+    return IsValid() ? m_pNativeSimable : nullptr;
+}
+
+CIVehicle CSimable::GetVehicle() const
+{
+    return CIVehicle(
+        VehicleFacade::Find(
+            GetNativeObject()));
+}
+
+bool CSimable::SetRacerBustedGoal(
+    void* pPursuitAI) const
+{
+    return VehicleFacade::SetRacerBustedGoal(
+        GetNativeObject(), pPursuitAI);
+}
+
+CAIVehicle::CAIVehicle(void* pNativeAI)
+    : m_pNativeAI(pNativeAI)
+{
+}
+
+bool CAIVehicle::IsValid() const
+{
+    return GameMemory::IsReadable(m_pNativeAI);
+}
+
+void* CAIVehicle::GetNativeObject() const
+{
+    return IsValid() ? m_pNativeAI : nullptr;
+}
+
+bool CAIVehicle::IsPoliceUnit() const
+{
+    return VehicleFacade::IsPoliceAi(
+        GetNativeObject());
+}
+
+CAIPursuit CAIVehicle::GetPursuit() const
+{
+    return CAIPursuit(
+        VehicleFacade::AiPursuit(
+            GetNativeObject()));
+}
+
+CAITarget CAIVehicle::GetPersonalTarget() const
+{
+    return CAITarget(
+        VehicleFacade::AiPersonalTarget(
+            GetNativeObject()));
+}
+
+CIVehicle CAIVehicle::GetVehicle() const
+{
+    return CIVehicle(
+        VehicleFacade::AiVehicle(
+            GetNativeObject()));
+}
+
+CIVehicle::CIVehicle(void* pNativeVehicle)
+    : m_pNativeVehicle(pNativeVehicle)
+{
+}
+
+CIVehicle CIVehicle::Find(
+    const CSimable& simable)
+{
+    return simable.GetVehicle();
+}
+
+bool CIVehicle::IsValid() const
+{
+    return GameMemory::IsReadable(m_pNativeVehicle);
+}
+
+void* CIVehicle::GetNativeObject() const
+{
+    return IsValid() ? m_pNativeVehicle : nullptr;
+}
+
+CSimable CIVehicle::GetSimable() const
+{
+    using Function = void*(CPA_THISCALL*)(void*);
+    const auto function =
+        GameMemory::VirtualFunction<Function>(
+            m_pNativeVehicle, 1);
+    return CSimable(
+        function ? function(m_pNativeVehicle) : nullptr);
+}
+
+const Vector3* CIVehicle::GetPosition() const
+{
+    return VehicleFacade::Position(
+        GetNativeObject());
+}
+
+float CIVehicle::GetAbsoluteSpeed() const
+{
+    return VehicleFacade::AbsoluteSpeed(
+        GetNativeObject());
+}
+
+bool CIVehicle::GetHeading(
+    Vector3& heading) const
+{
+    return VehicleFacade::Heading(
+        GetNativeObject(), &heading);
+}
+
+const char* CIVehicle::GetName() const
+{
+    return VehicleFacade::Name(
+        GetNativeObject());
+}
+
+bool CIVehicle::IsPoliceVehicle() const
+{
+    return VehicleFacade::IsPoliceName(
+        GetName());
+}
+
+bool CIVehicle::IsDestroyed() const
+{
+    return VehicleFacade::IsDestroyed(
+        GetNativeObject());
+}
+
+bool CIVehicle::IsActive() const
+{
+    return VehicleFacade::IsActive(
+        GetNativeObject());
+}
+
+CAIVehicle CIVehicle::GetAI() const
+{
+    return CAIVehicle(
+        VehicleFacade::Ai(
+            GetNativeObject()));
+}
+
+void* CIVehicle::FindInterface(
+    std::uintptr_t nHandleFunction) const
+{
+    return VehicleFacade::FindInterface(
+        GetNativeObject(), nHandleFunction);
+}
+
+bool CIVehicle::SetGlare(
+    std::uint32_t nLight,
+    bool bEnabled) const
+{
+    return VehicleFacade::SetGlare(
+        GetNativeObject(), nLight, bEnabled);
+}
+
+void CIVehicle::SetPoliceLights(
+    bool bEnabled) const
+{
+    VehicleFacade::SetPoliceLights(
+        GetNativeObject(), bEnabled);
+}
+
+bool CIVehicle::CommitRacerBust() const
+{
+    return VehicleFacade::CommitRacerBust(
+        GetNativeObject());
+}
+
 void* VehicleFacade::Find(void* simable) {
     if (!GameMemory::IsReadable(simable, 8)) return nullptr;
     void* comObject = *reinterpret_cast<void**>(
@@ -172,6 +353,25 @@ bool VehicleFacade::IsPoliceAi(void* ai) {
                                 AiCopCarVehicleInterface)) ||
            table == reinterpret_cast<void*>(
                         GameMemory::Rebase(game::address::vtable::AiHelicopter));
+}
+
+bool VehicleFacade::IsPoliceName(const char* szVehicleName) {
+    if (!szVehicleName) return false;
+    for (; szVehicleName[0] &&
+           szVehicleName[1] &&
+           szVehicleName[2];
+         ++szVehicleName) {
+        const char a =
+            static_cast<char>(szVehicleName[0] & ~0x20);
+        const char b =
+            static_cast<char>(szVehicleName[1] & ~0x20);
+        const char c =
+            static_cast<char>(szVehicleName[2] & ~0x20);
+        if (a == 'C' && b == 'O' && c == 'P') {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool VehicleFacade::SetRacerBustedGoal(void* simable, void* pursuitAi) {

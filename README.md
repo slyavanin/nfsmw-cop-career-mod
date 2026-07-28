@@ -172,19 +172,53 @@ Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
 
 ## Source layout
 
-- `CopPlayerAllyPlugin` is the single owner of mutable plugin state and the
-  gameplay lifecycle. Its native ABI hooks are static adapters containing no
-  gameplay decisions; they forward into private instance methods.
-- `VehicleFacade`, `PursuitFacade`, and `SoundAiFacade` form the
-  supported-executable SDK over recovered addresses and layouts.
+- `CCopPlayerAlly` is the high-level game-framework coordinator. Its native
+  ABI hooks are static adapters containing no gameplay decisions; they only
+  establish update order between the systems below.
+- `CPolicePlayer` owns PlayerCar identity, native sidecar interfaces, police
+  lights, and SoundAI registration state without taking ownership of game
+  objects.
+- `CPolicePursuit` owns offender selection, native pursuit registration,
+  dispatch/radio/bullhorn controllers, and the active target registry.
+- `CPoliceRace` owns Sprint/Circuit objective rules and the event-scoped
+  finish-line roster. A finished racer cannot leak into the next event.
+- `CPoliceHUD` is the only class that mutates stock pursuit widgets and the
+  local minimap presentation. It receives resolved state and makes no gameplay
+  decisions.
+- `CHudMinimap` is a non-owning object wrapper over the native minimap
+  instance. It validates the recovered layout and exposes PlayerCar markers,
+  the stock color cycle, and patrol/pursuit marker states without leaking a
+  raw `void*` into gameplay code.
+- `CHudWidgetArray` owns typed access to `CHudPursuitBoard`,
+  `CHudGenericMessage`, `CHudBustedMeter`, and `CHudGetAwayMeter`. Each
+  wrapper validates both the native object and secondary interface vtables
+  before invoking the recovered stock methods.
+- `CRaceStatus` and `CRacerInfo` contain the native race singleton, play mode,
+  racer array, lifecycle flags, and `GetRacerGameElement` handle convention.
+  Race gameplay no longer reads `GRaceStatus` offsets directly.
+- `CAIPursuit` and `CAITarget` contain pursuit virtual calls and mutable chase
+  state. `CAICopManager` owns the transient pursuit-request contract and
+  exposes its native police roster as a deliberately read-only
+  `CPoliceVehicleRoster`.
+- `CSimable`, `CIVehicle`, and `CAIVehicle` are non-owning typed references
+  used at gameplay boundaries. They make the Simable/vehicle/AI distinction
+  explicit without changing native object ownership or inheritance.
+- `CPoliceSiren` owns borrowed CARSFX controller state, mixers, recent
+  containers, and audio diagnostics.
+- `SPoliceConfiguration`, `SPoliceHookState`, and `SPoliceWorld` isolate
+  normalized settings, detour ownership, and cross-hook world lifetime.
+- The classes in `src/nfs` form the supported-executable SDK over recovered
+  addresses and layouts. Compatibility facades remain only for call sites
+  that have not yet crossed a subsystem boundary; new subsystem APIs use
+  typed native views.
 - `GameMemory`, `SettingsLoader`, `Logger`, and `CodePatcher` encapsulate
   process memory, configuration, diagnostics, and guarded executable writes.
 - `PlayerPursuitAiNativeApi` contains the raw native vtable thunks, while
   `PlayerPursuitAiAdapter` owns their police-player state.
-- `src/pursuit`, `src/audio`, `src/features`, and `src/hooks` contain the
-  police-player ABI adapter and feature-specific types or logic.
-- `src/plugin.cpp` implements the class-based gameplay coordinator;
+- `src/player`, `src/pursuit`, `src/race`, `src/hud`, `src/audio`,
+  `src/runtime`, and `src/hooks` contain their corresponding systems.
+- `src/plugin.cpp` implements only cross-system orchestration and hook setup;
   `src/dllmain.cpp` contains only the Windows DLL entrypoint.
 
 Build with `CPA_BUILD_LOAD_TEST=ON` to also produce the DLL loading smoke test
-and the pure configuration/siren-math regression test.
+and core lifecycle regression tests.
