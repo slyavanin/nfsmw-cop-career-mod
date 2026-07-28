@@ -21,6 +21,7 @@ struct SPolicePlayerDiagnostics
 {
     bool m_bPursuitAIExposed = false;
     bool m_bAttachableExposed = false;
+    bool m_bNativeAttachablePreserved = false;
     bool m_bPerpetratorSuppressed = false;
     bool m_bPursuitSightSynchronized = false;
     bool m_bSoundRegistrationFailed = false;

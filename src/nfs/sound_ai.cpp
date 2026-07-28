@@ -14,6 +14,8 @@ namespace cpa::nfs {
 namespace {
 
 using ActivityObjectFn = bool(CPA_THISCALL*)(void*, void*);
+using GetInterfaceHandleFn = void*(CPA_CDECL*)();
+using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 using AddNewCopFn = void(CPA_THISCALL*)(void*, void*);
 using RemoveCopFn =
     void(CPA_THISCALL*)(void*, std::uint32_t);
@@ -27,6 +29,44 @@ using SetupBullhornFn =
     void(CPA_THISCALL*)(void*);
 
 constexpr int kMaximumVoiceActors = 64;
+constexpr int kMaximumActivityObjects = 256;
+
+// Sim::IActivity is a secondary interface. Its +0x18 field points at the
+// shared activity implementation whose intrusive object list begins at +0x08.
+// Each list node stores the resolved Sim::IAttachable at +0x08. These offsets
+// are the exact fields walked by Sim::Activity::Attach/Detach at
+// speed.exe 0x006FBF80/0x006FC060.
+constexpr std::size_t kActivityImplementation = 0x18u;
+constexpr std::size_t kActivityObjectList = 0x08u;
+constexpr std::size_t kActivityObjectCount = 0x0Cu;
+constexpr std::size_t kActivityNodeNext = 0x00u;
+constexpr std::size_t kActivityNodeAttachable = 0x08u;
+
+void* ResolveObjectAttachable(void* object) {
+    if (!GameMemory::IsReadable(
+            object, sizeof(void*) * 2)) {
+        return nullptr;
+    }
+    void* comObject = *reinterpret_cast<void**>(
+        static_cast<std::uint8_t*>(object) +
+        sizeof(void*));
+    if (!GameMemory::IsReadable(comObject)) {
+        return nullptr;
+    }
+
+    const auto getHandle =
+        reinterpret_cast<GetInterfaceHandleFn>(
+            GameMemory::Rebase(
+                game::address::function::
+                    GetAttachableInterfaceHandle));
+    const auto findInterface =
+        reinterpret_cast<FindInterfaceFn>(
+            GameMemory::Rebase(
+                game::address::function::FindInterface));
+    return getHandle && findInterface
+        ? findInterface(comObject, getHandle())
+        : nullptr;
+}
 
 }  // namespace
 
@@ -98,6 +138,68 @@ bool SoundAiFacade::IsSupportedPrimary(void* soundAi) const {
     auto* activity = static_cast<std::uint8_t*>(soundAi) +
         game::layout::SoundAiActivityInterface;
     return IsSupportedActivity(activity);
+}
+
+bool SoundAiFacade::IsObjectAttached(
+    void* activity, void* object) const {
+    if (!IsSupportedActivity(activity) ||
+        !IsUsableInterface(object)) {
+        return false;
+    }
+
+    // PlayerCar already exposes the stock Sim::IAttachable. Preserve that
+    // identity instead of registering a second sidecar pointer for the same
+    // COM owner: native Activity teardown resolves the interface again and
+    // requires the returned pointer to match its stored list node exactly.
+    void* attachable =
+        ResolveObjectAttachable(object);
+    if (!GameMemory::IsReadable(
+            attachable, sizeof(void*) * 2)) {
+        return false;
+    }
+
+    void* implementation = *reinterpret_cast<void**>(
+        static_cast<std::uint8_t*>(activity) +
+        kActivityImplementation);
+    if (!GameMemory::IsReadable(
+            implementation,
+            kActivityObjectCount + sizeof(std::uint32_t))) {
+        return false;
+    }
+
+    void* sentinel = *reinterpret_cast<void**>(
+        static_cast<std::uint8_t*>(implementation) +
+        kActivityObjectList);
+    const auto count = *reinterpret_cast<const std::uint32_t*>(
+        static_cast<const std::uint8_t*>(implementation) +
+        kActivityObjectCount);
+    if (!GameMemory::IsReadable(sentinel, sizeof(void*) * 2) ||
+        count > static_cast<std::uint32_t>(
+                    kMaximumActivityObjects)) {
+        return false;
+    }
+
+    void* node = *reinterpret_cast<void**>(
+        static_cast<std::uint8_t*>(sentinel) +
+        kActivityNodeNext);
+    for (std::uint32_t index = 0;
+         index < count && node != sentinel;
+         ++index) {
+        if (!GameMemory::IsReadable(
+                node,
+                kActivityNodeAttachable + sizeof(void*))) {
+            return false;
+        }
+        if (*reinterpret_cast<void**>(
+                static_cast<std::uint8_t*>(node) +
+                kActivityNodeAttachable) == attachable) {
+            return true;
+        }
+        node = *reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(node) +
+            kActivityNodeNext);
+    }
+    return false;
 }
 
 bool SoundAiFacade::AttachObject(

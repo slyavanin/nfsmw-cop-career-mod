@@ -867,6 +867,11 @@ private:
                 update.voiceActor,
                 rosterBefore, rosterAfter);
             DebugWrite(line);
+            if (update.activityAlreadyAttached) {
+                DebugWrite(
+                    "SoundAI voice actor reused PlayerCar native "
+                    "IAttachable graph edge");
+            }
         }
 
         if (rosterBefore >= 0 && rosterAfter >= 0 &&
@@ -3521,10 +3526,26 @@ private:
             if (handle == m_player.GetInterfaces().m_pAttachable &&
                 m_player.GetAttachable().comObject ==
                     interfaceList) {
+                void* nativeAttachable =
+                    m_hooks.m_pFindInterface
+                        ? m_hooks.m_pFindInterface(
+                              interfaceList, handle)
+                        : nullptr;
+                if (nativeAttachable) {
+                    if (!m_player.GetDiagnostics().
+                            m_bNativeAttachablePreserved) {
+                        DebugWrite(
+                            "native PlayerCar IAttachable preserved; "
+                            "sidecar fallback not required");
+                        m_player.GetDiagnostics().
+                            m_bNativeAttachablePreserved = true;
+                    }
+                    return nativeAttachable;
+                }
                 if (!m_player.GetDiagnostics().m_bAttachableExposed) {
                     DebugWrite(
-                        "native game requested player IAttachable; "
-                        "adapter exposed");
+                        "PlayerCar native IAttachable unavailable; "
+                        "sidecar adapter exposed");
                     m_player.GetDiagnostics().m_bAttachableExposed = true;
                 }
                 return &m_player.GetAttachable();

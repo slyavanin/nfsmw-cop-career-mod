@@ -16,6 +16,7 @@ struct SoundAiRegistrationUpdate {
     bool attachAttempted = false;
     bool attachSucceeded = false;
     bool activityAttachSucceeded = false;
+    bool activityAlreadyAttached = false;
     bool voiceActorAddAttempted = false;
     bool voiceActorAddSucceeded = false;
     int voiceActorsBefore = -1;
@@ -51,6 +52,7 @@ private:
     void* simable_ = nullptr;
     std::uint32_t voiceActorId_ = 0;
     void* voiceActor_ = nullptr;
+    bool ownsActivityAttachment_ = false;
 };
 
 }  // namespace cpa

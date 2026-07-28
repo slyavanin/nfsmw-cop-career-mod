@@ -74,6 +74,8 @@ public:
     bool IsSupportedActivity(void* activity) const;
     bool IsSupportedPrimary(void* soundAi) const;
 
+    bool IsObjectAttached(
+        void* activity, void* object) const;
     bool AttachObject(void* activity, void* object) const;
     bool DetachObject(void* activity, void* object) const;
 
