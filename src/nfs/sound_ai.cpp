@@ -22,6 +22,8 @@ using MakeLeaderFn =
     bool(CPA_THISCALL*)(void*, void*);
 using UpdateStrategyFlowFn =
     void(CPA_THISCALL*)(void*);
+using SetupBullhornFn =
+    void(CPA_THISCALL*)(void*);
 
 constexpr int kMaximumVoiceActors = 64;
 
@@ -472,6 +474,78 @@ SoundAiFacade::DispatchPursuitStartReport(
     return update;
 }
 
+SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
+    void* activity, void* actor) const {
+    SoundAiBullhornUpdate update{};
+    update.actor = actor;
+    void* soundAi = ResolvePrimary(activity);
+    if (!soundAi ||
+        !GameMemory::IsReadable(actor, sizeof(void*))) {
+        return update;
+    }
+
+    update.voiceActorCount = VoiceActorCount(activity);
+    update.actorState = game::Field<int>(
+        actor, game::layout::EaxCopState);
+    if (update.voiceActorCount <= 0) return update;
+
+    auto** primarySlot = reinterpret_cast<void**>(
+        GameMemory::Rebase(
+            game::address::global::SoundAi));
+    if (!GameMemory::IsReadable(primarySlot) ||
+        *primarySlot != soundAi) {
+        return update;
+    }
+
+    VoiceActorPair* begin = nullptr;
+    VoiceActorPair* end = nullptr;
+    if (!ReadVoiceActors(activity, &begin, &end)) {
+        return update;
+    }
+    bool registeredActor = false;
+    for (auto* pair = begin; pair && pair != end; ++pair) {
+        if (pair->actor == actor) {
+            registeredActor = true;
+            break;
+        }
+    }
+    if (!registeredActor) return update;
+
+    auto** table = *reinterpret_cast<void***>(actor);
+    if (table != reinterpret_cast<void**>(
+                     GameMemory::Rebase(
+                         game::address::vtable::EaxCop)) ||
+        !GameMemory::IsReadable(
+            table + game::slot::EaxCopSetupBullhorn,
+            sizeof(void*))) {
+        return update;
+    }
+    void* virtualFunction =
+        table[game::slot::EaxCopSetupBullhorn];
+    if (virtualFunction != reinterpret_cast<void*>(
+            GameMemory::Rebase(
+                game::address::function::
+                    EaxCopSetupBullhorn)) ||
+        !IsSupportedNativeFunction(
+            game::address::function::
+                EaxCopSetupBullhorn,
+            profile::
+                kExpectedEaxCopSetupBullhornPrologue,
+            sizeof(
+                profile::
+                    kExpectedEaxCopSetupBullhornPrologue))) {
+        return update;
+    }
+
+    update.attempted = true;
+    const auto setupBullhorn =
+        reinterpret_cast<SetupBullhornFn>(
+            virtualFunction);
+    setupBullhorn(actor);
+    update.invoked = true;
+    return update;
+}
+
 SoundAiPursuitContextUpdate
 SoundAiFacade::PreparePursuitStartContext(
     void* activity) const {
@@ -500,6 +574,33 @@ SoundAiFacade::PreparePursuitStartContext(
     return update;
 }
 
+SoundAiCooldownRecoveryUpdate
+SoundAiFacade::RestorePursuitAfterCooldown(
+    void* activity, void* pursuit) const {
+    SoundAiCooldownRecoveryUpdate update{};
+    void* soundAi = ResolvePrimary(activity);
+    if (!soundAi || !pursuit) return update;
+
+    update.pursuitReferenced =
+        game::Field<void*>(
+            soundAi,
+            game::layout::SoundAiPursuit) == pursuit ||
+        game::Field<void*>(
+            soundAi,
+            game::layout::SoundAiAiPursuit) == pursuit;
+    if (!update.pursuitReferenced) return update;
+
+    auto& focus = game::Field<int>(
+        soundAi, game::layout::SoundAiFocus);
+    update.previousFocus = focus;
+    if (focus == game::layout::SoundAiFocusLost) {
+        focus = game::layout::SoundAiFocusPursuit;
+        update.restored = true;
+    }
+    update.focus = focus;
+    return update;
+}
+
 SoundAiBustedOutcomeUpdate
 SoundAiFacade::DispatchAiPerpBustedOutcome(
     void* activity) const {
@@ -525,6 +626,19 @@ SoundAiFacade::DispatchAiPerpBustedOutcome(
     }
 
     update.attempted = true;
+    // A short loss of sight can leave SoundAI in kLost even after AIPursuit
+    // has reacquired the offender. If the arrest handler runs with that stale
+    // focus, the queued "lost" branch wins over the arrest report. Normalize
+    // the focus before asking the stock AI-offender handler to report BUSTED.
+    if (game::Field<int>(
+            soundAi,
+            game::layout::SoundAiFocus) ==
+        game::layout::SoundAiFocusLost) {
+        game::Field<int>(
+            soundAi,
+            game::layout::SoundAiFocus) =
+            game::layout::SoundAiFocusPursuit;
+    }
     // SyncPursuit classifies an AI-racer pursuit as non-local and leaves the
     // speech state inactive. Temporarily expose the promoted pursuit as
     // active so the stock AI-offender handler does not discard MPerpBusted.
@@ -568,24 +682,6 @@ bool SoundAiFacade::ReferencesPursuit(
         game::Field<void*>(
                soundAi,
                game::layout::SoundAiAiPursuit) == pursuit;
-}
-
-bool SoundAiFacade::ResetAiPerpBustedOutcome(
-    void* activity) const {
-    void* soundAi = ResolvePrimary(activity);
-    if (!soundAi) return false;
-    const int focus = game::Field<int>(
-        soundAi, game::layout::SoundAiFocus);
-    if (focus == game::layout::SoundAiFocusTerminal ||
-        focus == game::layout::SoundAiFocusLost) {
-        game::Field<int>(
-            soundAi, game::layout::SoundAiFocus) =
-            game::layout::SoundAiFocusPursuit;
-    }
-    game::Field<std::uint32_t>(
-        soundAi, game::layout::SoundAiFlags) &=
-        ~game::layout::SoundAiFlagBusted;
-    return true;
 }
 
 }  // namespace cpa::nfs

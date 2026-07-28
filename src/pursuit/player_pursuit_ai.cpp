@@ -22,6 +22,15 @@ private:
     }
 
     static void CPA_THISCALL StartPatrol(PlayerPursuitAiAdapter* self) {
+        if (self->racePursuitLocked) {
+            if (!self->raceEndSuppressedLogged) {
+                self->Log(
+                    "ignored native patrol transition while police race "
+                    "target remains unfinished");
+                self->raceEndSuppressedLogged = true;
+            }
+            return;
+        }
         if (self->inPursuit) {
             self->Log("native IPursuitAI returned police player to patrol");
         }
@@ -32,6 +41,16 @@ private:
 
     static void CPA_THISCALL SetInPursuit(
         PlayerPursuitAiAdapter* self, bool value) {
+        if (!value &&
+            self->racePursuitLocked) {
+            if (!self->raceEndSuppressedLogged) {
+                self->Log(
+                    "ignored native pursuit disable while police race "
+                    "target remains unfinished");
+                self->raceEndSuppressedLogged = true;
+            }
+            return;
+        }
         if (self->inPursuit != value) {
             self->Log(
                 value
@@ -61,6 +80,15 @@ private:
     }
 
     static void CPA_THISCALL EndPursuit(PlayerPursuitAiAdapter* self) {
+        if (self->racePursuitLocked) {
+            if (!self->raceEndSuppressedLogged) {
+                self->Log(
+                    "ignored native pursuit end while police race "
+                    "target remains unfinished");
+                self->raceEndSuppressedLogged = true;
+            }
+            return;
+        }
         self->Log("native IPursuitAI ended police-player pursuit");
         self->EndPursuit();
     }
@@ -258,6 +286,8 @@ PlayerPursuitAiAdapter::PlayerPursuitAiAdapter(LogSink logSink)
       logSink(logSink) {}
 
 void PlayerPursuitAiAdapter::StartPatrol() {
+    racePursuitLocked = false;
+    raceEndSuppressedLogged = false;
     inPursuit = false;
     canSeeTarget = false;
     withinEngagementRadius = false;
@@ -274,11 +304,24 @@ void PlayerPursuitAiAdapter::StartPursuit(void* target) {
 }
 
 void PlayerPursuitAiAdapter::EndPursuit() {
+    racePursuitLocked = false;
+    raceEndSuppressedLogged = false;
     inPursuit = false;
     inFormation = false;
     inPosition = false;
     canSeeTarget = false;
     withinEngagementRadius = false;
+}
+
+void PlayerPursuitAiAdapter::SetRacePursuitLock(
+    bool enabled) {
+    racePursuitLocked = enabled;
+    if (enabled) {
+        canSeeTarget = true;
+        targetSeenAt = GetTickCount();
+    } else {
+        raceEndSuppressedLogged = false;
+    }
 }
 
 void PlayerPursuitAiAdapter::Log(const char* message) const {

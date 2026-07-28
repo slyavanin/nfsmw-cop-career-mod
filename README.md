@@ -1,9 +1,10 @@
 # CopPlayerAlly
 
 `CopPlayerAlly.asi` enables the police role whenever the local player drives
-a vehicle whose internal name contains `COP`. FREEROAM is the primary
-supported gameplay path; pursuit races retain their existing target-routing
-support.
+a vehicle whose internal name contains `COP`. FREEROAM supports voluntary
+speed-enforcement pursuits. Sprint and Circuit events use a dedicated police
+objective: arrest every AI racer through the native pursuit system before an
+uncaptured racer completes the event.
 
 The plugin maintains a registry of every active AI racer. Police units keep
 their native personal pursuit target when it is valid; units aimed at the
@@ -54,6 +55,22 @@ With `[SpeedDetection] Enabled = 1`, an AI racer that remains inside the
 configured view cone and exceeds `SpeedLimitKph` produces the stock HUD
 message `SPEEDING ... - PRESS ENTER`. Pressing ENTER accepts that exact
 offender; pursuit creation is never automatic.
+
+Sprint and Circuit are explicit police operations, so they do not use the
+FREEROAM speeding prompt. Once the event is actively racing, PlayerCar joins
+the nearest remaining offender's native `AIPursuit` automatically. After a
+bust and its terminal radio exchange, PlayerCar detaches and joins the next
+offender. Crossing the finish line in the police car does not end the event.
+While the event remains active, an unfinished racer is held in native
+`InitialChase` even outside line of sight: the pursuit cannot enter
+cooldown/search or complete as evaded. Only crossing the finish line removes
+that racer as escaped. FREEROAM retains the stock cooldown/search behavior.
+When every opponent has `GRacerInfo::mBusted`, the plugin calls the stock
+`Game_NotifyRaceFinished` path for PlayerCar, preserving native timers,
+standings, rewards, and the post-race flow. An opponent that finishes or
+becomes disabled is removed from the pursuit roster immediately. The police
+objective continues for the remaining racers and resolves as a loss after no
+arrestable opponent remains.
 
 After ENTER, a dedicated native `AITarget` owned for the current PlayerCar
 session is armed and PlayerCar itself is placed in

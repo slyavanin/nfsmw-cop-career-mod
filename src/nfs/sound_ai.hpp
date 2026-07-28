@@ -49,6 +49,21 @@ struct SoundAiPursuitContextUpdate {
     std::uint32_t flags = 0;
 };
 
+struct SoundAiCooldownRecoveryUpdate {
+    bool pursuitReferenced = false;
+    bool restored = false;
+    int previousFocus = -1;
+    int focus = -1;
+};
+
+struct SoundAiBullhornUpdate {
+    bool attempted = false;
+    bool invoked = false;
+    void* actor = nullptr;
+    int actorState = -1;
+    int voiceActorCount = -1;
+};
+
 // Narrow adapter over the native Speech::SoundAI owned by AICopManager.
 // Voice actors and radio context are sound-only state: they never add
 // PlayerCar to AICopManager's AI-owned vehicle roster.
@@ -73,13 +88,16 @@ public:
     DispatchPursuitStartReport(
         void* activity, void* actor,
         void* pursuit) const;
+    SoundAiBullhornUpdate DispatchBullhorn(
+        void* activity, void* actor) const;
     SoundAiPursuitContextUpdate PreparePursuitStartContext(
         void* activity) const;
+    SoundAiCooldownRecoveryUpdate RestorePursuitAfterCooldown(
+        void* activity, void* pursuit) const;
     SoundAiBustedOutcomeUpdate DispatchAiPerpBustedOutcome(
         void* activity) const;
     bool ReferencesPursuit(
         void* activity, void* pursuit) const;
-    bool ResetAiPerpBustedOutcome(void* activity) const;
 
 private:
     struct VoiceActorPair {

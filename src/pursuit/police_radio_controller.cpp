@@ -28,7 +28,7 @@ void PoliceRadioController::SetPursuit(
 }
 
 void PoliceRadioController::Clear() {
-    ResetOutcomeState();
+    ForgetOutcomeState();
     DeactivatePursuit();
 }
 
@@ -39,13 +39,15 @@ void PoliceRadioController::DeactivatePursuit() {
     startReportActor_ = nullptr;
     startReportPending_ = false;
     startContextPrepared_ = false;
+    pursuitInCooldown_ = false;
 }
 
-void PoliceRadioController::ResetOutcomeState() {
-    if (outcomeActivity_) {
-        soundAi_.ResetAiPerpBustedOutcome(
-            outcomeActivity_);
-    }
+void PoliceRadioController::ForgetOutcomeState() {
+    // Do not clear SoundAI's terminal focus or BUSTED flag here. With no
+    // replacement pursuit, returning the global state to kPursuit makes the
+    // stock state machine reinterpret the completed AI pursuit as "lost".
+    // PreparePursuitStartContext resets these one-shot markers atomically when
+    // a real new pursuit is ready to take ownership of the radio context.
     outcomeActivity_ = nullptr;
     outcomePursuit_ = nullptr;
     outcomeHoldUntil_ = 0;
@@ -65,7 +67,8 @@ PoliceRadioStateUpdate
 PoliceRadioController::Synchronize(
     void* soundAiActivity, void* voiceActor,
     void* pursuit,
-    bool pursuitActive, bool offenderBusted,
+    bool pursuitActive, bool pursuitInCooldown,
+    bool offenderBusted,
     std::uint32_t now) {
     PoliceRadioStateUpdate update{};
     const bool supportedPursuit =
@@ -73,8 +76,10 @@ PoliceRadioController::Synchronize(
 
     if (pursuitActive && supportedPursuit &&
         !offenderBusted) {
-        if (outcomePursuit_) ResetOutcomeState();
-        if (!IsActive() || Pursuit() != pursuit) {
+        if (outcomePursuit_) ForgetOutcomeState();
+        const bool pursuitChanged =
+            !IsActive() || Pursuit() != pursuit;
+        if (pursuitChanged) {
             QueuePursuitStartReport(
                 pursuit, voiceActor);
         } else if (
@@ -86,6 +91,15 @@ PoliceRadioController::Synchronize(
             // actor becomes available.
             startReportActor_ = voiceActor;
         }
+
+        if (!pursuitChanged &&
+            pursuitInCooldown_ &&
+            !pursuitInCooldown) {
+            update.cooldownRecovery =
+                soundAi_.RestorePursuitAfterCooldown(
+                    soundAiActivity, pursuit);
+        }
+        pursuitInCooldown_ = pursuitInCooldown;
         SetPursuit(pursuit, true);
 
         if (startReportPending_ &&
@@ -121,7 +135,7 @@ PoliceRadioController::Synchronize(
 
     if (offenderBusted && supportedPursuit) {
         if (outcomePursuit_ != pursuit) {
-            ResetOutcomeState();
+            ForgetOutcomeState();
             outcomeActivity_ = soundAiActivity;
             outcomePursuit_ = pursuit;
             outcomeHoldUntil_ =
@@ -173,7 +187,7 @@ PoliceRadioController::Synchronize(
             DeactivatePursuit();
             return update;
         }
-        ResetOutcomeState();
+        ForgetOutcomeState();
         update.outcomeStateReleased = true;
     }
     DeactivatePursuit();

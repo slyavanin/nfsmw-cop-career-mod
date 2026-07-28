@@ -27,6 +27,12 @@ inline constexpr std::uintptr_t ConstructAiTarget = 0x00418000u;
 inline constexpr std::uintptr_t DestroyAiTarget = 0x00418070u;
 inline constexpr std::uintptr_t GetPlayerGameElement = 0x00612370u;
 inline constexpr std::uintptr_t GetRacerGameElement = 0x0060DB60u;
+inline constexpr std::uintptr_t GetRaceType = 0x005FAA20u;
+// Standard race-completion entry used by checkpoint/lap scripts for both
+// player and AI participants. Police Sprint/Circuit defers the PlayerCar call
+// until the arrest objective has resolved, then re-enters this exact path so
+// timing, results, rewards and post-race flow remain native.
+inline constexpr std::uintptr_t NotifyRaceFinished = 0x006119F0u;
 inline constexpr std::uintptr_t HudWidgetArrayTick = 0x0058CA30u;
 inline constexpr std::uintptr_t HudMinimapTick = 0x0059DB50u;
 inline constexpr std::uintptr_t SetUiObjectColor = 0x005157E0u;
@@ -65,6 +71,12 @@ inline constexpr std::uintptr_t SoundAiMessageAiPerpBusted =
 // police-player bridge invokes the same virtual method once after promotion.
 inline constexpr std::uintptr_t EaxCopReportPursuitStart =
     0x00717DC0u;
+// EAXCop::Setup_Bullhorn. Stock SoundAI calls this through virtual slot
+// +0x12C when an active police unit requests the suspect to stop. It queues
+// the dedicated Setup_Bullhorn speech event and does not advance the
+// dispatcher conversation flow.
+inline constexpr std::uintptr_t EaxCopSetupBullhorn =
+    0x00718DF0u;
 // Activates the selected EAXCop and assigns it as the primary pursuit unit.
 // The stock StrategyFlow requires this before asking an inactive unit to
 // submit its initial pursuit report.
@@ -193,14 +205,32 @@ inline constexpr std::size_t ActivityAttach = 2;
 inline constexpr std::size_t ActivityDetach = 3;
 inline constexpr std::size_t EaxCopReportPursuitStart =
     0x80u / sizeof(void*);
+inline constexpr std::size_t EaxCopSetupBullhorn =
+    0x12Cu / sizeof(void*);
 }  // namespace slot
 
 namespace layout {
 inline constexpr std::size_t RaceInfo = 0x18u;
 inline constexpr std::size_t RaceInfoStride = 0x194u;
 inline constexpr std::size_t RaceCount = 0x1958u;
+// GRaceStatus::mIsLoading. World transitions set this before mPlayMode or
+// PlayerCar change, so police-player activities must stop publishing native
+// pursuit and SoundAI state as soon as this byte becomes non-zero.
+inline constexpr std::size_t RaceIsLoading = 0x195Cu;
 inline constexpr std::size_t RacePlayMode = 0x1960u;
+inline constexpr std::size_t RaceContext = 0x1964u;
+inline constexpr std::size_t RaceParameters = 0x1968u;
 inline constexpr std::size_t RaceActivelyRacing = 0x198Au;
+inline constexpr std::size_t RacerSimable = 0x00u;
+inline constexpr std::size_t RacerRanking = 0x10u;
+inline constexpr std::size_t RacerPercentComplete = 0x18u;
+inline constexpr std::size_t RacerKnockedOut = 0x1Cu;
+inline constexpr std::size_t RacerTotalled = 0x1Du;
+inline constexpr std::size_t RacerEngineBlown = 0x1Eu;
+inline constexpr std::size_t RacerBusted = 0x1Fu;
+inline constexpr std::size_t RacerChallengeComplete = 0x20u;
+inline constexpr std::size_t RacerFinished = 0x21u;
+inline constexpr std::size_t RacerDidNotFinish = 0x190u;
 inline constexpr std::size_t PursuitTargetSimable = 0x1Cu;
 inline constexpr std::size_t PursuitTargetActive = 0x2Cu;
 // Number of police units accepted by native AIPursuit bookkeeping.
@@ -216,6 +246,7 @@ inline constexpr std::size_t PursuitPerpInSight = 0x114u;
 inline constexpr std::size_t PursuitVehicleCount = 0x98u;
 inline constexpr std::size_t PursuitCooldownSecondsRemaining = 0xFCu;
 inline constexpr std::size_t PursuitState = 0x218u;
+inline constexpr std::size_t PursuitStateTimer = 0x21Cu;
 // AICopManager::mPursuitRequestVehicle. The stock visual-detection path
 // writes an IVehicle here and OnTask consumes it to create/join a pursuit.
 inline constexpr std::size_t CopManagerPursuitRequestVehicle = 0xC0u;

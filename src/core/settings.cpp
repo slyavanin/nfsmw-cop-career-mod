@@ -155,6 +155,23 @@ Settings SettingsLoader::Load() {
     settings.siren.volumePercent =
         sirenVolume < 0 ? 0 : (sirenVolume > 100 ? 100 : sirenVolume);
 
+    settings.bullhorn.enabled = GetPrivateProfileIntA(
+        "PoliceBullhorn", "Enabled", 1, kPluginIni) != 0;
+    const int bullhornRange = GetPrivateProfileIntA(
+        "PoliceBullhorn", "RangeMeters", 45, kPluginIni);
+    settings.bullhorn.rangeMeters = static_cast<float>(
+        bullhornRange < 10 ? 10 : bullhornRange);
+    const int bullhornInitialDelay = GetPrivateProfileIntA(
+        "PoliceBullhorn", "InitialDelayMs", 6000, kPluginIni);
+    settings.bullhorn.initialDelayMs = static_cast<DWORD>(
+        bullhornInitialDelay < 0 ? 0 : bullhornInitialDelay);
+    const int bullhornRepeatInterval = GetPrivateProfileIntA(
+        "PoliceBullhorn", "RepeatIntervalMs", 15000, kPluginIni);
+    settings.bullhorn.repeatIntervalMs = static_cast<DWORD>(
+        bullhornRepeatInterval < 3000
+            ? 3000
+            : bullhornRepeatInterval);
+
     settings.reworkPursuitRacesEnabled = GetPrivateProfileIntA(
         "ReworkExtras", "EnablePursuitRaces", 0, kReworkExtrasIni) != 0;
     settings.abilityKeys = {{

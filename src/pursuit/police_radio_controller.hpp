@@ -24,6 +24,7 @@ struct PoliceRadioStateUpdate {
     bool outcomeHoldFinished = false;
     bool outcomeWasDispatched = false;
     bool outcomeStateReleased = false;
+    nfs::SoundAiCooldownRecoveryUpdate cooldownRecovery{};
     nfs::SoundAiPursuitContextUpdate startContext{};
     nfs::SoundAiPursuitStartReportUpdate startReport{};
     nfs::SoundAiBustedOutcomeUpdate bustedOutcome{};
@@ -41,7 +42,8 @@ public:
     PoliceRadioStateUpdate Synchronize(
         void* soundAiActivity, void* voiceActor,
         void* pursuit,
-        bool pursuitActive, bool offenderBusted,
+        bool pursuitActive, bool pursuitInCooldown,
+        bool offenderBusted,
         std::uint32_t now);
 
     void* Pursuit() const;
@@ -63,9 +65,10 @@ private:
     void* startReportActor_ = nullptr;
     bool startReportPending_ = false;
     bool startContextPrepared_ = false;
+    bool pursuitInCooldown_ = false;
 
     void DeactivatePursuit();
-    void ResetOutcomeState();
+    void ForgetOutcomeState();
     void QueuePursuitStartReport(
         void* pursuit, void* voiceActor);
 };

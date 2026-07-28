@@ -11,6 +11,14 @@ enum class PursuitStatus : int {
     Evaded = 4,
 };
 
+struct PursuitChaseLockUpdate {
+    bool applied = false;
+    bool sightRestored = false;
+    bool targetReactivated = false;
+    bool stateRestored = false;
+    PursuitStatus previousStatus = PursuitStatus::Unknown;
+};
+
 constexpr bool IsTerminalPursuitStatus(PursuitStatus status) {
     return status == PursuitStatus::Busted ||
         status == PursuitStatus::Evaded;
@@ -35,6 +43,8 @@ public:
     static PursuitStatus Status(void* pursuit);
     static bool InCooldown(void* pursuit);
     static bool IsSupported(void* pursuit);
+    static PursuitChaseLockUpdate KeepRaceTargetActive(
+        void* pursuit);
     static void* TargetSimable(void* target);
     static bool TargetActive(void* target);
     static bool RemoveVehicle(void* pursuit, void* vehicle);

@@ -8,7 +8,9 @@
 #include "nfs/game_memory.hpp"
 #include "nfs/pursuit.hpp"
 #include "pursuit/player_attachable.hpp"
+#include "pursuit/player_pursuit_ai.hpp"
 #include "pursuit/police_player_session.hpp"
+#include "race/police_race_controller.hpp"
 
 namespace {
 
@@ -19,12 +21,31 @@ void Require(bool condition) {
 }  // namespace
 
 int main() {
+    Require(game::layout::RaceCount == 0x1958u);
+    Require(game::layout::RaceIsLoading == 0x195Cu);
+    Require(game::layout::RacePlayMode == 0x1960u);
+    Require(game::layout::RaceParameters == 0x1968u);
+    Require(game::layout::RaceActivelyRacing == 0x198Au);
+    Require(game::layout::RacerBusted == 0x1Fu);
+    Require(
+        game::layout::RacerChallengeComplete == 0x20u);
+    Require(game::layout::RacerFinished == 0x21u);
+    Require(
+        game::layout::RacerDidNotFinish == 0x190u);
+    Require(
+        game::address::function::GetRaceType ==
+        0x005FAA20u);
+    Require(
+        game::address::function::NotifyRaceFinished ==
+        0x006119F0u);
     Require(
         game::layout::PursuitIsPerpBusted == 0xE8u);
     Require(
         game::layout::PursuitPerpInSight == 0x114u);
     Require(
         game::layout::PursuitState == 0x218u);
+    Require(
+        game::layout::PursuitStateTimer == 0x21Cu);
     Require(game::slot::PursuitStatus == 69u);
     Require(game::slot::PursuitHudUnitCount == 52u);
     Require(
@@ -55,6 +76,10 @@ int main() {
         game::address::function::
             EaxCopReportPursuitStart ==
         0x00717DC0u);
+    Require(
+        game::address::function::
+            EaxCopSetupBullhorn ==
+        0x00718DF0u);
     Require(
         game::address::function::SoundAiMakeLeader ==
         0x00713310u);
@@ -107,6 +132,8 @@ int main() {
         game::address::vtable::EaxCop == 0x008B1FA0u);
     Require(
         game::slot::EaxCopReportPursuitStart == 32u);
+    Require(
+        game::slot::EaxCopSetupBullhorn == 75u);
     Require(
         game::layout::HudPursuitBoardArrestProgress == 0x40u);
     Require(
@@ -204,6 +231,51 @@ int main() {
     Require(attachable.ActivityCount() == 0);
     Require(!attachable.ContainsActivity(soundActivity));
 
+    cpa::PlayerPursuitAiAdapter pursuitAi{nullptr};
+    using PursuitAiPatrolFn =
+        void(CPA_THISCALL*)(
+            cpa::PlayerPursuitAiAdapter*);
+    using PursuitAiSetActiveFn =
+        void(CPA_THISCALL*)(
+            cpa::PlayerPursuitAiAdapter*, bool);
+    using PursuitAiStartFn =
+        void(CPA_THISCALL*)(
+            cpa::PlayerPursuitAiAdapter*, void*, void*);
+    const auto pursuitAiStart =
+        reinterpret_cast<PursuitAiStartFn>(
+            pursuitAi.vtable[
+                static_cast<std::size_t>(
+                    cpa::PursuitAiSlot::StartPursuit)]);
+    const auto pursuitAiPatrol =
+        reinterpret_cast<PursuitAiPatrolFn>(
+            pursuitAi.vtable[
+                static_cast<std::size_t>(
+                    cpa::PursuitAiSlot::StartPatrol)]);
+    const auto pursuitAiSetActive =
+        reinterpret_cast<PursuitAiSetActiveFn>(
+            pursuitAi.vtable[
+                static_cast<std::size_t>(
+                    cpa::PursuitAiSlot::SetInPursuit)]);
+    const auto pursuitAiEnd =
+        reinterpret_cast<PursuitAiPatrolFn>(
+            pursuitAi.vtable[
+                static_cast<std::size_t>(
+                    cpa::PursuitAiSlot::EndPursuit)]);
+    void* const lockedTarget =
+        reinterpret_cast<void*>(0xA000);
+    pursuitAiStart(
+        &pursuitAi, lockedTarget, nullptr);
+    pursuitAi.SetRacePursuitLock(true);
+    pursuitAiPatrol(&pursuitAi);
+    pursuitAiSetActive(&pursuitAi, false);
+    pursuitAiEnd(&pursuitAi);
+    Require(pursuitAi.inPursuit);
+    Require(pursuitAi.canSeeTarget);
+    Require(pursuitAi.pursuitTarget == lockedTarget);
+    pursuitAi.SetRacePursuitLock(false);
+    pursuitAiEnd(&pursuitAi);
+    Require(!pursuitAi.inPursuit);
+
     cpa::PolicePlayerPursuitSession pursuit{};
     void* const player = reinterpret_cast<void*>(0x1000);
     void* const racer = reinterpret_cast<void*>(0x2000);
@@ -230,5 +302,133 @@ int main() {
         cpa::PolicePursuitPhase::Cooldown);
     pursuit.Finish();
     Require(!pursuit.IsActive());
+
+    cpa::PoliceRaceController policeRace{};
+    cpa::PoliceRaceRoster roster{};
+    roster.opponents = 3;
+    void* const event =
+        reinterpret_cast<void*>(0x9000);
+    auto raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Sprint),
+        true, roster,
+        cpa::PoliceRacePursuitState::None,
+        100u);
+    Require(raceUpdate.started);
+    Require(policeRace.IsRunning());
+    Require(policeRace.OpponentCount() == 3);
+
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Sprint),
+        true, roster,
+        cpa::PoliceRacePursuitState::Busted,
+        100u);
+    Require(!raceUpdate.detachCompletedPursuit);
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Sprint),
+        true, roster,
+        cpa::PoliceRacePursuitState::Busted,
+        3850u);
+    Require(raceUpdate.detachCompletedPursuit);
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Sprint),
+        true, roster,
+        cpa::PoliceRacePursuitState::None,
+        3900u);
+
+    roster.arrested = 3;
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Sprint),
+        true, roster,
+        cpa::PoliceRacePursuitState::Busted,
+        5000u);
+    Require(!raceUpdate.finalizeVictory);
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Sprint),
+        true, roster,
+        cpa::PoliceRacePursuitState::Busted,
+        8750u);
+    Require(raceUpdate.detachCompletedPursuit);
+    Require(raceUpdate.finalizeVictory);
+    policeRace.MarkFinalized();
+    Require(
+        policeRace.Outcome() ==
+        cpa::PoliceRaceOutcome::Finalized);
+
+    policeRace.Reset();
+    roster = {};
+    roster.opponents = 2;
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Circuit),
+        true, roster,
+        cpa::PoliceRacePursuitState::Active,
+        10000u);
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Circuit),
+        true, roster,
+        cpa::PoliceRacePursuitState::Cooldown,
+        10100u);
+    Require(!raceUpdate.finalizeFailure);
+    Require(!raceUpdate.detachCompletedPursuit);
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Circuit),
+        true, roster,
+        cpa::PoliceRacePursuitState::Active,
+        10200u);
+    Require(!raceUpdate.finalizeFailure);
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Circuit),
+        true, roster,
+        cpa::PoliceRacePursuitState::Evaded,
+        10300u);
+    Require(!raceUpdate.finalizeFailure);
+    Require(!raceUpdate.detachCompletedPursuit);
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Circuit),
+        true, roster,
+        cpa::PoliceRacePursuitState::None,
+        14050u);
+    Require(!raceUpdate.detachCompletedPursuit);
+    Require(!raceUpdate.finalizeFailure);
+
+    policeRace.Reset();
+    roster = {};
+    roster.opponents = 3;
+    roster.escaped = 1;
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Circuit),
+        true, roster,
+        cpa::PoliceRacePursuitState::None,
+        15000u);
+    Require(!raceUpdate.finalizeFailure);
+    Require(policeRace.IsRunning());
+    roster.arrested = 1;
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Circuit),
+        true, roster,
+        cpa::PoliceRacePursuitState::None,
+        15100u);
+    Require(!raceUpdate.finalizeFailure);
+    roster.arrested = 2;
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Circuit),
+        true, roster,
+        cpa::PoliceRacePursuitState::None,
+        15200u);
+    Require(raceUpdate.finalizeFailure);
+    Require(!cpa::PoliceRaceController::SupportsMode(2));
     return 0;
 }

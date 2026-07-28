@@ -31,10 +31,18 @@ struct SirenSettings {
     int volumePercent = 100;
 };
 
+struct BullhornSettings {
+    bool enabled = true;
+    float rangeMeters = 45.0f;
+    DWORD initialDelayMs = 6000;
+    DWORD repeatIntervalMs = 15000;
+};
+
 struct Settings {
     GeneralSettings general;
     SpeedDetectionSettings speedDetection;
     SirenSettings siren;
+    BullhornSettings bullhorn;
     std::array<int, 4> abilityKeys{{'1', '2', '3', '4'}};
     bool reworkPursuitRacesEnabled = false;
 };

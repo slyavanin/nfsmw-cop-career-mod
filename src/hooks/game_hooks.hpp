@@ -15,6 +15,8 @@ using ClearTargetFn = void(CPA_THISCALL*)(void*);
 using GetInterfaceHandleFn = void*(CPA_CDECL*)();
 using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 using GetGameElementFn = void*(CPA_CDECL*)(int);
+using GetRaceTypeFn = int(CPA_THISCALL*)(void*);
+using NotifyRaceFinishedFn = int(CPA_CDECL*)(void*);
 using HudTickFn =
     void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
 using MinimapTickFn = void(CPA_THISCALL*)(void*, void*);

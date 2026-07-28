@@ -109,6 +109,72 @@ bool PursuitFacade::InCooldown(void* pursuit) {
         PursuitStatus::Cooldown;
 }
 
+PursuitChaseLockUpdate
+PursuitFacade::KeepRaceTargetActive(
+    void* pursuit) {
+    PursuitChaseLockUpdate update{};
+    if (!IsSupported(pursuit) ||
+        !GameMemory::IsReadable(
+            pursuit,
+            game::layout::PursuitStateTimer +
+                sizeof(float)) ||
+        IsPerpBusted(pursuit)) {
+        return update;
+    }
+
+    void* target = Target(pursuit);
+    if (!target ||
+        !TargetSimable(target)) {
+        return update;
+    }
+
+    update.applied = true;
+    update.previousStatus = Status(pursuit);
+
+    auto& inSight = game::Field<std::uint8_t>(
+        pursuit,
+        game::layout::PursuitPerpInSight);
+    update.sightRestored = inSight == 0;
+    inSight = 1u;
+
+    game::Field<std::uint8_t>(
+        pursuit,
+        game::layout::PursuitIsBailed) = 0u;
+
+    if (GameMemory::IsReadable(
+            target,
+            game::layout::PursuitTargetActive +
+                sizeof(std::uint8_t))) {
+        auto& active = game::Field<std::uint8_t>(
+            target,
+            game::layout::PursuitTargetActive);
+        update.targetReactivated = active == 0;
+        active = 1u;
+    }
+
+    if (update.previousStatus ==
+            PursuitStatus::Cooldown ||
+        update.previousStatus ==
+            PursuitStatus::Evaded) {
+        game::Field<int>(
+            pursuit,
+            game::layout::PursuitState) =
+                static_cast<int>(
+                    PursuitStatus::InitialChase);
+        game::Field<float>(
+            pursuit,
+            game::layout::
+                PursuitCooldownSecondsRemaining) =
+                    0.0f;
+        game::Field<float>(
+            pursuit,
+            game::layout::PursuitStateTimer) =
+                0.0f;
+        update.stateRestored = true;
+    }
+    return update;
+}
+
 void* PursuitFacade::TargetSimable(void* target) {
     if (!GameMemory::IsReadable(
             target,

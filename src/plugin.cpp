@@ -17,6 +17,7 @@
 #include "nfs/game_memory.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/vehicle.hpp"
+#include "pursuit/police_bullhorn_controller.hpp"
 #include "pursuit/police_player_session.hpp"
 #include "pursuit/police_radio_controller.hpp"
 #include "pursuit/police_pursuit_request_target.hpp"
@@ -24,6 +25,7 @@
 #include "pursuit/player_attachable.hpp"
 #include "pursuit/player_pursuit_ai.hpp"
 #include "pursuit/pursuit_target.hpp"
+#include "race/police_race_controller.hpp"
 #include "plugin.hpp"
 
 namespace {
@@ -52,11 +54,19 @@ constexpr DWORD kPursuitJoinFailureHudMs = 2500;
 constexpr DWORD kPursuitTelemetryRefreshMs = 2000;
 constexpr DWORD kBustedAiStopGoalRefreshMs = 500;
 constexpr int kMaximumCopManagerRosterEntries = 128;
+constexpr int kDefaultBullhornRangeMeters = 45;
+constexpr DWORD kDefaultBullhornInitialDelayMs = 6000;
+constexpr DWORD kDefaultBullhornRepeatIntervalMs = 15000;
 
 using cpa::PlayerPursuitAiAdapter;
 using cpa::PlayerAttachableAdapter;
+using cpa::PoliceBullhornController;
 using cpa::PolicePlayerPursuitSession;
 using cpa::PoliceRadioController;
+using cpa::PoliceRaceController;
+using cpa::PoliceRaceOutcome;
+using cpa::PoliceRacePursuitState;
+using cpa::PoliceRaceRoster;
 using cpa::PolicePursuitRequestTarget;
 using cpa::PoliceUnitSoundRegistration;
 using PursuitTargetContext = cpa::PursuitTarget;
@@ -157,6 +167,12 @@ private:
             inPursuit, roadBlock);
     }
 
+    static int CPA_CDECL HookNotifyRaceFinished(
+        void* racerSimable) {
+        return Instance().OnNotifyRaceFinished(
+            racerSimable);
+    }
+
     // User configuration. Gameplay code reads only these normalized values.
     bool enabled_ = true;
     bool requirePursuitRaces_ = true;
@@ -167,6 +183,7 @@ private:
     bool showTargetInfo_ = false;
     bool debugTargetOverlay_ = true;
     bool speedDetectionEnabled_ = true;
+    bool policeBullhornEnabled_ = true;
     DWORD retargetIntervalMs_ = kDefaultRetargetIntervalMs;
     float speedLimitMetersPerSecond_ =
         kDefaultSpeedLimitKph / kKilometersPerHourPerMeterPerSecond;
@@ -177,6 +194,12 @@ private:
     DWORD pursuitRequestCooldownMs_ = kDefaultPursuitRequestCooldownMs;
     int sirenOnState_ = kDefaultSirenOn;
     int sirenVolumePercent_ = 100;
+    float bullhornRangeMeters_ =
+        static_cast<float>(kDefaultBullhornRangeMeters);
+    DWORD bullhornInitialDelayMs_ =
+        kDefaultBullhornInitialDelayMs;
+    DWORD bullhornRepeatIntervalMs_ =
+        kDefaultBullhornRepeatIntervalMs;
     cpa::PoliceAbilityBinding abilityKeys_[4] = {
         {'1', VK_NUMPAD8, nullptr},
         {'2', VK_NUMPAD6, nullptr},
@@ -194,12 +217,14 @@ private:
     InitializeCarSfxContainerFn originalInitializeCarSfxContainer_ = nullptr;
     SetSoundControlFlagFn originalSetSoundControlFlag_ = nullptr;
     ScriptSpawnCopFn originalScriptSpawnCop_ = nullptr;
+    NotifyRaceFinishedFn originalNotifyRaceFinished_ = nullptr;
     CopManagerUpdateFn originalCopManagerUpdate_ = nullptr;
     SoundAiSyncPursuitFn originalSoundAiSyncPursuit_ = nullptr;
     void* setCopGoalTrampoline_ = nullptr;
     void* carSfxContainerTrampoline_ = nullptr;
     void* setSoundControlFlagTrampoline_ = nullptr;
     void* scriptSpawnCopTrampoline_ = nullptr;
+    void* notifyRaceFinishedTrampoline_ = nullptr;
     void* findInterfaceTrampoline_ = nullptr;
     void* copManagerUpdateTrampoline_ = nullptr;
     void* copManagerAddVehicleStub_ = nullptr;
@@ -208,6 +233,7 @@ private:
     bool finalAudioSnapshotHookInstalled_ = false;
     bool soundControlFlagHookInstalled_ = false;
     bool scriptSpawnCopHookInstalled_ = false;
+    bool notifyRaceFinishedHookInstalled_ = false;
     bool findInterfaceHookInstalled_ = false;
     bool minimapHookInstalled_ = false;
     bool copManagerUpdateHookInstalled_ = false;
@@ -222,6 +248,12 @@ private:
     DWORD nextAbilityPatchAttemptAt_ = 0;
     unsigned abilityPatchAttempts_ = 0;
     bool wasPoliceMode_ = false;
+    volatile LONG policeRuntimeActive_ = 0;
+    // 0 while a police-player world is active, 1 after the outgoing native
+    // activities have been detached. AICopManager can keep ticking after the
+    // HUD has stopped during an event transition, so it owns the final,
+    // post-Update cleanup fallback.
+    volatile LONG worldTransitionCleanupComplete_ = 1;
     int lastModeGate_ = -1;
     bool insideMinimapTick_ = false;
 
@@ -263,6 +295,8 @@ private:
     PlayerPursuitAiAdapter playerPursuitAi_{&LogMessage};
     PlayerAttachableAdapter playerAttachable_{};
     PolicePlayerPursuitSession policePursuitSession_{};
+    PoliceRaceController policeRace_{};
+    PoliceBullhornController policeBullhorn_{};
     PoliceRadioController policeRadio_{};
     PolicePursuitRequestTarget policePursuitRequestTarget_{};
     PoliceUnitSoundRegistration playerSoundAiRegistration_{};
@@ -302,6 +336,14 @@ private:
     bool bustedAiStopGoalLogged_ = false;
     void* radioPromotionLoggedPursuit_ = nullptr;
     void* radioPromotionFailureLoggedPursuit_ = nullptr;
+    void* bullhornFailureLoggedPursuit_ = nullptr;
+    DWORD nextPoliceRacePursuitAt_ = 0;
+    bool policeRaceResolutionInProgress_ = false;
+    bool policeRaceFinishSuppressionLogged_ = false;
+    void* volatile policeRaceFinishedEvent_ = nullptr;
+    void* policeRaceFinishedOpponents_[kMaxRaceEntries]{};
+    int policeRaceFinishedOpponentCount_ = 0;
+    void* policeRaceSearchSuppressionLoggedPursuit_ = nullptr;
 
     // HUD and minimap presentation state.
     bool minimapPoliceClassificationEnabled_ = false;
@@ -421,6 +463,10 @@ private:
 
     void SynchronizePlayerPursuitSight() {
         void* pursuit = playerRegisteredPursuit_;
+        if (MaintainPoliceRacePursuitChase(
+                pursuit)) {
+            return;
+        }
         if (!playerPursuitAi_.inPursuit ||
             !playerPursuitAi_.canSeeTarget ||
             !PursuitApi::IsSupported(pursuit) ||
@@ -444,6 +490,53 @@ private:
                 "police-player target visibility synchronized with AIPursuit");
             playerPursuitSightSynchronizedLogged_ = true;
         }
+    }
+
+    bool MaintainPoliceRacePursuitChase(
+        void* pursuit) {
+        if (!PoliceArrestRaceActive()) {
+            playerPursuitAi_.SetRacePursuitLock(false);
+            return false;
+        }
+        if (!PursuitApi::IsSupported(pursuit)) {
+            // Preserve a lock armed by the automatic dispatch while the
+            // native manager is still constructing the pursuit.
+            return false;
+        }
+        if (PursuitApi::IsPerpBusted(pursuit)) {
+            playerPursuitAi_.SetRacePursuitLock(false);
+            return false;
+        }
+
+        void* target = PursuitApi::TargetSimable(
+            PursuitApi::Target(pursuit));
+        if (!target ||
+            IsPoliceRaceFinishedOpponent(target)) {
+            playerPursuitAi_.SetRacePursuitLock(false);
+            return false;
+        }
+
+        playerPursuitAi_.SetRacePursuitLock(true);
+        const auto update =
+            PursuitApi::KeepRaceTargetActive(
+                pursuit);
+        if (update.stateRestored &&
+            policeRaceSearchSuppressionLoggedPursuit_ !=
+                pursuit) {
+            char line[192]{};
+            wsprintfA(
+                line,
+                "police race search transition suppressed: "
+                "pursuit=%p previousState=%ld",
+                pursuit,
+                static_cast<int>(
+                    update.previousStatus));
+            DebugWrite(line);
+            policeRaceSearchSuppressionLoggedPursuit_ =
+                pursuit;
+        }
+        policePursuitSession_.SetCooldown(false);
+        return update.applied;
     }
 
     void LogPlayerPursuitTelemetry(DWORD now) {
@@ -541,6 +634,9 @@ private:
     }
 
     void DetachPlayerFromPursuit() {
+        playerPursuitAi_.SetRacePursuitLock(false);
+        policeRaceSearchSuppressionLoggedPursuit_ =
+            nullptr;
         void* pursuit = playerRegisteredPursuit_;
         void* playerVehicle =
             IsReadable(registeredPlayerVehicle_)
@@ -633,14 +729,131 @@ private:
                status[game::layout::RaceActivelyRacing] != 0;
     }
 
+    void* RaceParameters() {
+        auto* status = RaceStatus();
+        if (!status) return nullptr;
+        void* parameters = game::Field<void*>(
+            status, game::layout::RaceParameters);
+        return IsReadable(parameters)
+            ? parameters
+            : nullptr;
+    }
+
+    int CurrentRaceType() {
+        void* parameters = RaceParameters();
+        if (!parameters) return -1;
+        const auto getRaceType =
+            reinterpret_cast<GetRaceTypeFn>(
+                Rebase(
+                    game::address::function::
+                        GetRaceType));
+        if (!cpa::GameMemory::IsExecutableAddress(
+                reinterpret_cast<void*>(getRaceType))) {
+            return -1;
+        }
+        return getRaceType(parameters);
+    }
+
+    bool PoliceArrestRaceActive() {
+        return RaceIsActive() &&
+            PoliceRaceController::SupportsMode(
+                CurrentRaceType());
+    }
+
     bool PolicePlayerDrivingSessionActive() {
         auto* status = RaceStatus();
-        if (!status) return false;
+        if (!status ||
+            status[game::layout::RaceIsLoading] != 0) {
+            return false;
+        }
         const int playMode = *reinterpret_cast<int*>(
             status + game::layout::RacePlayMode);
-        if (playMode == kPlayModeRoaming) return true;
+        if (playMode == kPlayModeRoaming) {
+            // Selecting an event fills mRaceParms and reserves GRacerInfo
+            // before mIsLoading or mPlayMode change. Treat that pre-race phase
+            // as a world boundary; publishing PlayerCar activities there keeps
+            // the Free Roam world alive and stalls the transition.
+            const int racerCount = game::Field<int>(
+                status, game::layout::RaceCount);
+            return racerCount == 0 &&
+                game::Field<void*>(
+                    status,
+                    game::layout::RaceParameters) == nullptr;
+        }
         return playMode == kPlayModeRacing &&
             status[game::layout::RaceActivelyRacing] != 0;
+    }
+
+    bool PoliceRuntimeHooksActive() {
+        return InterlockedCompareExchange(
+                   &policeRuntimeActive_, 0L, 0L) != 0 &&
+            PolicePlayerDrivingSessionActive();
+    }
+
+    void CancelOutgoingPolicePlayerPursuitRequest(
+        void* manager) {
+        void* pending = InterlockedExchangePointer(
+            &pendingPursuitPlayerVehicle_, nullptr);
+        void* inFlight =
+            playerPursuitRequestInFlightVehicle_;
+        playerPursuitRequestInFlightVehicle_ = nullptr;
+
+        if (!IsReadable(
+                manager,
+                game::layout::CopManagerPursuitRequestVehicle +
+                    sizeof(void*))) {
+            return;
+        }
+
+        auto& request = game::Field<void*>(
+            manager,
+            game::layout::CopManagerPursuitRequestVehicle);
+        const bool requestBelongsToPlayer =
+            request &&
+            ((pending && request == pending) ||
+             (inFlight && request == inFlight) ||
+             (policePlayerVehicle_ &&
+              request == policePlayerVehicle_) ||
+             (registeredPlayerVehicle_ &&
+              request == registeredPlayerVehicle_));
+        if (requestBelongsToPlayer) {
+            request = nullptr;
+            DebugWrite(
+                "cancelled outgoing PlayerCar pursuit request "
+                "before world transition");
+        }
+    }
+
+    void CompletePoliceWorldTransitionCleanup() {
+        if (InterlockedCompareExchange(
+                &worldTransitionCleanupComplete_,
+                1L, 0L) != 0) {
+            return;
+        }
+
+        const bool hadSoundRegistration =
+            playerSoundAiRegistration_.IsRegistered();
+        const bool hadPursuitRegistration =
+            playerRegisteredPursuit_ ||
+            registeredPlayerVehicle_;
+
+        // This method is called only after the stock AICopManager::Update has
+        // returned. Mutating SoundAI's attachment/voice-actor containers while
+        // that update is walking them can invalidate its iterator and crash.
+        SynchronizePlayerSoundAiRegistration(
+            nullptr, nullptr, false);
+        if (hadPursuitRegistration) {
+            DetachPlayerFromPursuit();
+        }
+
+        policeRadio_.Clear();
+        policeBullhorn_.Clear();
+        if (hadSoundRegistration ||
+            hadPursuitRegistration) {
+            DebugWrite(
+                "police-player native activities detached "
+                "after AICopManager world-transition update");
+        }
     }
 
     void SuppressTrackBarriers() {
@@ -706,7 +919,175 @@ private:
             (!requirePursuitRaces_ || reworkPursuitRacesEnabled_);
     }
 
+    bool IsRaceOpponent(
+        void* racerSimable, void* playerSimable) {
+        if (!racerSimable ||
+            racerSimable == playerSimable) {
+            return false;
+        }
+        auto* status = RaceStatus();
+        if (!status) return false;
+        int count = game::Field<int>(
+            status, game::layout::RaceCount);
+        if (count < 0) return false;
+        if (count > kMaxRaceEntries) {
+            count = kMaxRaceEntries;
+        }
+        for (int index = 0; index < count; ++index) {
+            // GRacerInfo::mhSimable is an opaque game handle, not a stable
+            // raw Simable pointer. Use the same indexed accessor as the
+            // native race code when matching a finish notification.
+            if (RacerSimable(index) ==
+                racerSimable) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void ClearPoliceRaceFinishLatch() {
+        // The event pointer is the publication flag. Clear it first so a
+        // reader can never combine a new event with the old opponent list.
+        InterlockedExchangePointer(
+            &policeRaceFinishedEvent_, nullptr);
+        for (int index = 0;
+             index < kMaxRaceEntries; ++index) {
+            policeRaceFinishedOpponents_[index] =
+                nullptr;
+        }
+        policeRaceFinishedOpponentCount_ = 0;
+        policeRaceSearchSuppressionLoggedPursuit_ =
+            nullptr;
+    }
+
+    bool IsPoliceRaceFinishedOpponent(
+        void* racerSimable) {
+        if (!racerSimable ||
+            InterlockedCompareExchangePointer(
+                &policeRaceFinishedEvent_,
+                nullptr, nullptr) !=
+                RaceParameters()) {
+            return false;
+        }
+        for (int index = 0;
+             index <
+                 policeRaceFinishedOpponentCount_;
+             ++index) {
+            if (policeRaceFinishedOpponents_[index] ==
+                racerSimable) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool LatchPoliceRaceFinishedOpponent(
+        void* eventIdentity, void* racerSimable) {
+        if (!eventIdentity || !racerSimable) {
+            return false;
+        }
+        void* activeEvent =
+            InterlockedCompareExchangePointer(
+                &policeRaceFinishedEvent_,
+                nullptr, nullptr);
+        if (activeEvent != eventIdentity) {
+            ClearPoliceRaceFinishLatch();
+        }
+        for (int index = 0;
+             index <
+                 policeRaceFinishedOpponentCount_;
+             ++index) {
+            if (policeRaceFinishedOpponents_[index] ==
+                racerSimable) {
+                return false;
+            }
+        }
+        if (policeRaceFinishedOpponentCount_ >=
+            kMaxRaceEntries) {
+            return false;
+        }
+
+        policeRaceFinishedOpponents_[
+            policeRaceFinishedOpponentCount_++] =
+                racerSimable;
+        // Publish the event only after the payload is complete.
+        InterlockedExchangePointer(
+            &policeRaceFinishedEvent_,
+            eventIdentity);
+        return true;
+    }
+
+    PoliceRacePursuitState ClassifyPoliceRacePursuit(
+        void* pursuit) {
+        if (!PursuitApi::IsSupported(pursuit)) {
+            return PoliceRacePursuitState::None;
+        }
+        const auto nativeState =
+            PursuitApi::Status(pursuit);
+        if (PursuitApi::IsPerpBusted(pursuit) ||
+            nativeState == PursuitStatus::Busted) {
+            return PoliceRacePursuitState::Busted;
+        }
+        if (nativeState == PursuitStatus::Evaded) {
+            return PoliceRacePursuitState::Evaded;
+        }
+        if (nativeState == PursuitStatus::Cooldown) {
+            return PoliceRacePursuitState::Cooldown;
+        }
+        return PoliceRacePursuitState::Active;
+    }
+
+    PoliceRaceRoster ReadPoliceRaceRoster(
+        void* playerSimable) {
+        PoliceRaceRoster roster{};
+        auto* status = RaceStatus();
+        if (!status) return roster;
+        int count = game::Field<int>(
+            status, game::layout::RaceCount);
+        if (count < 0) count = 0;
+        if (count > kMaxRaceEntries) {
+            count = kMaxRaceEntries;
+        }
+        for (int index = 0; index < count; ++index) {
+            auto* info =
+                status + game::layout::RaceInfo +
+                index * game::layout::RaceInfoStride;
+            if (!IsReadable(
+                    info,
+                    game::layout::RaceInfoStride)) {
+                continue;
+            }
+            // Match the stock race code: GRacerInfo is indexed by race slot,
+            // while the corresponding Simable comes from
+            // Game_GetRacerElement(index + 1). mhSimable is a game handle and
+            // can legitimately contain zero even for a live participant.
+            void* simable = RacerSimable(index);
+            if (!simable || simable == playerSimable) {
+                continue;
+            }
+            ++roster.opponents;
+            if (info[game::layout::RacerBusted]) {
+                ++roster.arrested;
+                continue;
+            }
+            if (info[game::layout::RacerFinished] ||
+                IsPoliceRaceFinishedOpponent(
+                    simable)) {
+                ++roster.escaped;
+            } else if (
+                info[game::layout::RacerKnockedOut] ||
+                info[game::layout::RacerTotalled] ||
+                info[game::layout::RacerEngineBlown]) {
+                ++roster.disabledWithoutArrest;
+            }
+        }
+        return roster;
+    }
+
     bool RacerInfoAllowsTarget(void* simable) {
+        if (IsPoliceRaceFinishedOpponent(simable)) {
+            return false;
+        }
         auto* status = RaceStatus();
         if (!status) return false;
         int count = *reinterpret_cast<int*>(
@@ -719,8 +1100,13 @@ private:
                 i * game::layout::RaceInfoStride;
             if (RacerSimable(i) != simable) continue;
             const bool eliminated =
-                info[28] || info[29] || info[30] || info[31] ||
-                info[32] || info[33] || info[400];
+                info[game::layout::RacerKnockedOut] ||
+                info[game::layout::RacerTotalled] ||
+                info[game::layout::RacerEngineBlown] ||
+                info[game::layout::RacerBusted] ||
+                info[game::layout::RacerChallengeComplete] ||
+                info[game::layout::RacerFinished] ||
+                info[game::layout::RacerDidNotFinish];
             return !eliminated;
         }
         return false;
@@ -995,6 +1381,9 @@ private:
                 : nullptr;
         const bool active =
             PlayerPursuitPresentationActive();
+        const bool cooldown =
+            active && pursuit &&
+            PursuitApi::InCooldown(pursuit);
         const bool offenderBusted =
             pursuit &&
             (PursuitApi::IsPerpBusted(pursuit) ||
@@ -1003,7 +1392,8 @@ private:
         const auto update = policeRadio_.Synchronize(
             playerSoundAiRegistration_.Activity(),
             playerSoundAiRegistration_.VoiceActor(),
-            pursuit, active, offenderBusted,
+            pursuit, active, cooldown,
+            offenderBusted,
             GetTickCount());
 
         if (update.outcomeHoldStarted) {
@@ -1099,6 +1489,17 @@ private:
                 "police radio released busted outcome after SoundAI "
                 "detached the completed pursuit");
         }
+        if (update.cooldownRecovery.restored) {
+            char line[192]{};
+            wsprintfA(
+                line,
+                "police radio target reacquired: "
+                "pursuit=%p focus=%ld->%ld",
+                pursuit,
+                update.cooldownRecovery.previousFocus,
+                update.cooldownRecovery.focus);
+            DebugWrite(line);
+        }
 
         if (!policeRadio_.IsActive()) {
             radioPromotionLoggedPursuit_ = nullptr;
@@ -1106,8 +1507,112 @@ private:
         }
     }
 
+    void SynchronizePoliceBullhorn(
+        void* playerVehicle, DWORD now) {
+        void* pursuit =
+            PursuitApi::IsSupported(
+                policePursuitSession_.activePursuit)
+                ? policePursuitSession_.activePursuit
+                : nullptr;
+        const bool pursuitActive =
+            policeBullhornEnabled_ &&
+            PlayerPursuitPresentationActive() &&
+            pursuit &&
+            !PursuitApi::InCooldown(pursuit);
+
+        void* targetVehicle = nullptr;
+        float distanceSquared = 0.0f;
+        bool commandEligible = false;
+        auto* activeTarget = pursuitActive
+            ? FindPursuitTarget(
+                  policePursuitSession_.activeTarget)
+            : nullptr;
+        if (activeTarget &&
+            IsRacerDetected(
+                playerVehicle, *activeTarget)) {
+            targetVehicle = activeTarget->vehicle;
+            const Vector3* playerPosition =
+                VehicleApi::Position(playerVehicle);
+            const Vector3* targetPosition =
+                VehicleApi::Position(targetVehicle);
+            if (targetVehicle &&
+                VehicleApi::IsActive(targetVehicle) &&
+                !VehicleApi::IsDestroyed(targetVehicle) &&
+                playerPosition && targetPosition) {
+                distanceSquared = DistanceSquared(
+                    *playerPosition, *targetPosition);
+                commandEligible =
+                    distanceSquared <=
+                    bullhornRangeMeters_ *
+                        bullhornRangeMeters_;
+            }
+        }
+
+        const auto update = policeBullhorn_.Synchronize(
+            playerSoundAiRegistration_.Activity(),
+            playerSoundAiRegistration_.VoiceActor(),
+            pursuit, pursuitActive,
+            commandEligible, now);
+        if (update.pursuitChanged) {
+            bullhornFailureLoggedPursuit_ = nullptr;
+        }
+        if (update.speech.invoked) {
+            const int distanceMeters = static_cast<int>(
+                std::sqrt(distanceSquared) + 0.5f);
+            const int targetSpeedKph = targetVehicle
+                ? static_cast<int>(
+                      VehicleApi::AbsoluteSpeed(
+                          targetVehicle) *
+                          kKilometersPerHourPerMeterPerSecond +
+                      0.5f)
+                : 0;
+            char line[256]{};
+            wsprintfA(
+                line,
+                "native PlayerCar bullhorn command requested: "
+                "pursuit=%p actor=%p target=%p distance=%ldm "
+                "targetSpeed=%ldkph actorState=%ld actors=%ld",
+                pursuit,
+                update.speech.actor,
+                policePursuitSession_.activeTarget,
+                distanceMeters,
+                targetSpeedKph,
+                update.speech.actorState,
+                update.speech.voiceActorCount);
+            DebugWrite(line);
+            bullhornFailureLoggedPursuit_ = nullptr;
+        } else if (
+            update.retryScheduled &&
+            bullhornFailureLoggedPursuit_ != pursuit) {
+            char line[224]{};
+            wsprintfA(
+                line,
+                "PlayerCar bullhorn voice unavailable; retry scheduled: "
+                "pursuit=%p actor=%p attempted=%ld actors=%ld",
+                pursuit,
+                update.speech.actor,
+                update.speech.attempted ? 1 : 0,
+                update.speech.voiceActorCount);
+            DebugWrite(line);
+            bullhornFailureLoggedPursuit_ = pursuit;
+        }
+        if (!pursuitActive) {
+            bullhornFailureLoggedPursuit_ = nullptr;
+        }
+    }
+
     void OnSoundAiSyncPursuit(void* soundAi) {
         if (!originalSoundAiSyncPursuit_) return;
+        if (!PoliceRuntimeHooksActive()) {
+            // GRaceStatus enters loading before PlayerCar and mPlayMode are
+            // replaced. Do not restore the promoted pursuit after native
+            // SoundAI has begun detaching the outgoing world.
+            policeRadio_.Clear();
+            radioPromotionLoggedPursuit_ = nullptr;
+            radioPromotionFailureLoggedPursuit_ = nullptr;
+            originalSoundAiSyncPursuit_(soundAi);
+            return;
+        }
         originalSoundAiSyncPursuit_(soundAi);
 
         const auto promotion =
@@ -2272,6 +2777,180 @@ private:
         }
     }
 
+    void FinalizePoliceRace(
+        void* playerSimable, bool victory) {
+        playerPursuitAi_.SetRacePursuitLock(false);
+        if (!originalNotifyRaceFinished_ ||
+            !IsReadable(playerSimable) ||
+            policeRaceResolutionInProgress_) {
+            return;
+        }
+
+        if (policePursuitSession_.IsActive() ||
+            policePursuitSession_.IsJoining() ||
+            PursuitApi::IsSupported(
+                playerRegisteredPursuit_)) {
+            DetachPlayerFromPursuit();
+        }
+        policeRadio_.Clear();
+        policeBullhorn_.Clear();
+        UpdatePlayerPoliceLights(
+            playerPoliceLightsVehicle_, false);
+
+        policeRaceResolutionInProgress_ = true;
+        const int result =
+            originalNotifyRaceFinished_(playerSimable);
+        policeRaceResolutionInProgress_ = false;
+        policeRace_.MarkFinalized();
+        ClearPoliceRaceFinishLatch();
+
+        char line[192]{};
+        wsprintfA(
+            line,
+            "police %s objective handed to native race finish: "
+            "player=%p result=%ld arrested=%ld/%ld",
+            victory ? "victory" : "failure",
+            playerSimable, result,
+            policeRace_.ArrestedCount(),
+            policeRace_.OpponentCount());
+        DebugWrite(line);
+    }
+
+    bool UpdatePoliceRaceObjective(
+        void* playerVehicle,
+        void* playerSimable,
+        DWORD now) {
+        const bool raceActive =
+            PoliceArrestRaceActive();
+        const int raceMode =
+            raceActive ? CurrentRaceType() : -1;
+        const PoliceRaceRoster roster =
+            ReadPoliceRaceRoster(playerSimable);
+
+        void* pursuitTarget =
+            policePursuitSession_.activeTarget;
+        if (IsPoliceRaceFinishedOpponent(
+                pursuitTarget)) {
+            // A finish notification is authoritative even when
+            // GRacerInfo::mFinishedRacing is published later in the frame.
+            // End only this unit's pursuit; the police race remains active
+            // and will select another unresolved opponent.
+            InterlockedExchangePointer(
+                &pendingPursuitPlayerVehicle_, nullptr);
+            playerPursuitRequestInFlightVehicle_ =
+                nullptr;
+            DetachPlayerFromPursuit();
+            ResetBustedAiStopState();
+            focusRacer_ = nullptr;
+            nextRetargetAt_ = 0;
+            nextPoliceRacePursuitAt_ =
+                now + pursuitRequestCooldownMs_;
+            DebugWrite(
+                "finished racer detached from police pursuit; "
+                "race objective continues");
+        }
+
+        void* pursuit =
+            policePursuitSession_.activePursuit;
+        PoliceRacePursuitState pursuitState =
+            PoliceRacePursuitState::None;
+        if (policePursuitSession_.IsActive() &&
+            PursuitApi::IsSupported(pursuit)) {
+            MaintainPoliceRacePursuitChase(
+                pursuit);
+            pursuitState =
+                ClassifyPoliceRacePursuit(pursuit);
+        }
+
+        const auto update = policeRace_.Synchronize(
+            RaceParameters(), raceMode, raceActive,
+            roster, pursuitState, now);
+        if (update.started) {
+            policeRaceFinishSuppressionLogged_ = false;
+            nextPoliceRacePursuitAt_ = now;
+            char line[160]{};
+            wsprintfA(
+                line,
+                "police %s objective active: arrest all %ld racers",
+                raceMode == 0 ? "Sprint" : "Circuit",
+                roster.opponents);
+            DebugWrite(line);
+        }
+        if (update.objectiveChanged) {
+            char line[192]{};
+            wsprintfA(
+                line,
+                "police race objective: arrested=%ld/%ld "
+                "escaped=%ld disabled=%ld",
+                roster.arrested, roster.opponents,
+                roster.escaped,
+                roster.disabledWithoutArrest);
+            DebugWrite(line);
+        }
+        if (update.detachCompletedPursuit) {
+            DetachPlayerFromPursuit();
+            ResetBustedAiStopState();
+            nextPoliceRacePursuitAt_ =
+                now + pursuitRequestCooldownMs_;
+        }
+
+        if (update.finalizeVictory ||
+            update.finalizeFailure) {
+            FinalizePoliceRace(
+                playerSimable,
+                update.finalizeVictory);
+            return true;
+        }
+        if (!policeRace_.IsRunning() ||
+            policePursuitSession_.IsJoining() ||
+            policePursuitSession_.IsActive() ||
+            PursuitApi::IsSupported(
+                playerRegisteredPursuit_) ||
+            static_cast<LONG>(
+                nextPoliceRacePursuitAt_ - now) > 0) {
+            return false;
+        }
+
+        PursuitTargetContext* target =
+            FindPursuitTarget(focusRacer_);
+        if (!target && pursuitTargetCount_ > 0) {
+            float nearest =
+                3.402823466e+38F;
+            for (int index = 0;
+                 index < pursuitTargetCount_;
+                 ++index) {
+                if (pursuitTargets_[index].
+                        distanceToPlayerSquared <
+                    nearest) {
+                    nearest = pursuitTargets_[index].
+                        distanceToPlayerSquared;
+                    target = &pursuitTargets_[index];
+                }
+            }
+        }
+        if (!target) return false;
+
+        focusRacer_ = target->simable;
+        if (!DispatchNativeCopToSpeedingRacer(
+                playerVehicle, playerSimable,
+                *target)) {
+            nextPoliceRacePursuitAt_ = now + 250u;
+            return false;
+        }
+        playerPursuitAi_.SetRacePursuitLock(true);
+        nextPoliceRacePursuitAt_ =
+            now + pursuitRequestCooldownMs_;
+        char line[192]{};
+        wsprintfA(
+            line,
+            "police race pursuit dispatched automatically: "
+            "target=%p race=%ld unit=%p",
+            target->simable, target->raceIndex + 1,
+            playerVehicle);
+        DebugWrite(line);
+        return false;
+    }
+
     void UpdatePlayerPoliceLights(
         void* playerVehicle, bool active) {
         if (playerPoliceLightsVehicle_ != playerVehicle) {
@@ -2297,7 +2976,8 @@ private:
     }
 
     bool PlayerPursuitPresentationActive() {
-        if (!policePursuitSession_.IsActive() ||
+        if (!PoliceRuntimeHooksActive() ||
+            !policePursuitSession_.IsActive() ||
             !playerPursuitAi_.inPursuit) {
             return false;
         }
@@ -2317,8 +2997,22 @@ private:
         void* playerSimable = nullptr;
         const bool policeMode =
             PolicePlayerMode(&playerVehicle, &playerSimable);
-        if (!policeMode) {
+        const bool drivingSessionActive =
+            policeMode && PolicePlayerDrivingSessionActive();
+        if (!drivingSessionActive) {
+            // This flag is consumed by AICopManager and SoundAI hooks that can
+            // run at other points in the same frame. Drop it before touching
+            // native activity state so neither hook can resurrect the outgoing
+            // PlayerCar or pursuit while GRaceStatus is changing worlds.
+            InterlockedExchange(&policeRuntimeActive_, 0L);
             policeRadio_.Clear();
+            policeBullhorn_.Clear();
+            policeRace_.Reset();
+            nextPoliceRacePursuitAt_ = 0;
+            policeRaceResolutionInProgress_ = false;
+            policeRaceFinishSuppressionLogged_ = false;
+            ClearPoliceRaceFinishLatch();
+            bullhornFailureLoggedPursuit_ = nullptr;
             radioPromotionLoggedPursuit_ = nullptr;
             radioPromotionFailureLoggedPursuit_ = nullptr;
             SynchronizePlayerSoundAiRegistration(
@@ -2352,7 +3046,10 @@ private:
                 playerPursuitAi_.comObject = nullptr;
                 playerAttachable_.Reset();
                 sirenControllerStateDumped_ = false;
-                DebugWrite("police-player mode ended");
+                DebugWrite(
+                    policeMode
+                        ? "police-player runtime detached for world transition"
+                        : "police-player mode ended");
             }
             wasPoliceMode_ = false;
             return;
@@ -2360,11 +3057,14 @@ private:
         if (policePlayerSimable_ &&
             (policePlayerSimable_ != playerSimable ||
              policePlayerVehicle_ != playerVehicle)) {
+            InterlockedExchange(&policeRuntimeActive_, 0L);
             // Keep the old COM identity exposed until both native activities have
             // detached from the outgoing PlayerCar.
             SynchronizePlayerSoundAiRegistration(
                 nullptr, nullptr, false);
             policeRadio_.Clear();
+            policeBullhorn_.Clear();
+            bullhornFailureLoggedPursuit_ = nullptr;
             ReleasePolicePlayerRequestState();
             playerAttachable_.Reset();
             playerPursuitAi_.comObject = nullptr;
@@ -2384,8 +3084,11 @@ private:
             playerAiComObject_;
         playerAttachable_.SetComObject(
             playerAiComObject_);
+        const bool policeArrestRace =
+            PoliceArrestRaceActive();
         const bool raceFeatures =
-            PoliceRaceFeaturesEnabled();
+            PoliceRaceFeaturesEnabled() ||
+            policeArrestRace;
         if (!wasPoliceMode_) {
             nextRetargetAt_ = 0;
             nextPoliceHudPanelRefreshAt_ = 0;
@@ -2412,8 +3115,28 @@ private:
             RestoreTrackBarriers();
         }
         wasPoliceMode_ = true;
+        InterlockedExchange(
+            &worldTransitionCleanupComplete_, 0L);
+        InterlockedExchange(&policeRuntimeActive_, 1L);
 
         const DWORD now = GetTickCount();
+        if (!policeArrestRace) {
+            playerPursuitAi_.SetRacePursuitLock(
+                false);
+        } else {
+            void* raceTarget =
+                policePursuitSession_.IsJoining()
+                    ? policePursuitSession_.candidateTarget
+                    : policePursuitSession_.activeTarget;
+            if ((policePursuitSession_.IsJoining() ||
+                 policePursuitSession_.IsActive()) &&
+                raceTarget &&
+                !IsPoliceRaceFinishedOpponent(
+                    raceTarget)) {
+                playerPursuitAi_.SetRacePursuitLock(
+                    true);
+            }
+        }
         const bool playerPrepared =
             PreparePolicePlayerRequest(
                 playerVehicle, playerSimable);
@@ -2438,32 +3161,56 @@ private:
             }
         }
 
-        UpdateSpeedingRacerDetection(
-            playerVehicle, playerSimable, now);
+        UpdateBustedAiRacerControl(now);
+        if (policeArrestRace) {
+            const bool raceFinalized =
+                UpdatePoliceRaceObjective(
+                    playerVehicle, playerSimable, now);
+            speedingCandidate_ = nullptr;
+            speedingCandidateSince_ = 0;
+            speedingCandidateLastSeenAt_ = 0;
+            acceptedSpeedingOffender_ = nullptr;
+            if (raceFinalized) {
+                InterlockedExchange(
+                    &policeRuntimeActive_, 0L);
+                return;
+            }
+        } else {
+            if (policeRace_.IsActive()) {
+                policeRace_.Reset();
+                ClearPoliceRaceFinishLatch();
+            }
+            UpdateSpeedingRacerDetection(
+                playerVehicle, playerSimable, now);
+        }
         UpdatePlayerPoliceLights(
             playerVehicle,
             PlayerPursuitPresentationActive());
-        UpdateBustedAiRacerControl(now);
-        if (!refreshDue) return;
-        if (auto* focused = FindPursuitTarget(focusRacer_)) {
-            playerPursuitAi_.canSeeTarget =
-                IsRacerDetected(playerVehicle, *focused);
-            if (playerPursuitAi_.canSeeTarget) {
-                playerPursuitAi_.targetSeenAt = now;
+        if (refreshDue) {
+            if (auto* focused = FindPursuitTarget(focusRacer_)) {
+                playerPursuitAi_.canSeeTarget =
+                    policeArrestRace ||
+                    IsRacerDetected(
+                        playerVehicle, *focused);
+                if (playerPursuitAi_.canSeeTarget) {
+                    playerPursuitAi_.targetSeenAt = now;
+                }
+            } else {
+                playerPursuitAi_.canSeeTarget = false;
             }
-        } else {
-            playerPursuitAi_.canSeeTarget = false;
+            void* racer = raceFeatures
+                ? SelectStableRacer(playerVehicle)
+                : focusRacer_;
+            RetargetAllCops(playerVehicle, playerSimable, racer);
+            SynchronizePolicePlayerPursuit(
+                playerVehicle, now);
+            SynchronizePlayerPursuitSight();
+            LogPlayerPursuitTelemetry(now);
+            // AddVehicle changes the target's native contingent immediately.
+            RefreshNativePursuitState();
         }
-        void* racer = raceFeatures
-            ? SelectStableRacer(playerVehicle)
-            : focusRacer_;
-        RetargetAllCops(playerVehicle, playerSimable, racer);
-        SynchronizePolicePlayerPursuit(
+        SynchronizePoliceBullhorn(
             playerVehicle, now);
-        SynchronizePlayerPursuitSight();
-        LogPlayerPursuitTelemetry(now);
-        // AddVehicle changes the target's native contingent immediately.
-        RefreshNativePursuitState();
     }
 
     void* HudWidget(void* hud, std::size_t offset) {
@@ -2608,8 +3355,11 @@ private:
         PursuitTargetContext** displayedTarget) {
         if (!text || textCapacity <= 0) return false;
         text[0] = '\0';
+        const bool policeRaceActive =
+            policeRace_.IsActive();
         if (policePursuitSession_.IsActive() &&
-            !PlayerPursuitPresentationActive()) {
+            !PlayerPursuitPresentationActive() &&
+            !policeRaceActive) {
             if (displayedTarget) *displayedTarget = nullptr;
             return false;
         }
@@ -2635,15 +3385,41 @@ private:
 
         auto* target = FindPursuitTarget(targetSimable);
         if (displayedTarget) *displayedTarget = target;
-        if (!target) return false;
+        if (!target) {
+            if (!policeRaceActive) return false;
+            const char* state =
+                policeRace_.Outcome() ==
+                        PoliceRaceOutcome::VictoryPending
+                    ? "ALL TARGETS BUSTED"
+                    : policeRace_.Outcome() ==
+                              PoliceRaceOutcome::FailurePending
+                        ? "TARGET ESCAPED"
+                        : "ACQUIRING TARGET";
+            wsprintfA(
+                text,
+                "POLICE RACE %ld/%ld - %s",
+                policeRace_.ArrestedCount(),
+                policeRace_.OpponentCount(),
+                state);
+            return true;
+        }
 
         const char* vehicleName = VehicleApi::Name(target->vehicle);
         if (!vehicleName || !*vehicleName) vehicleName = "RACER";
 
         if (policePursuitSession_.IsJoining()) {
-            wsprintfA(
-                text, "DISPATCHING TARGET %.24s",
-                vehicleName);
+            if (policeRaceActive) {
+                wsprintfA(
+                    text,
+                    "POLICE %ld/%ld - DISPATCH %.18s",
+                    policeRace_.ArrestedCount(),
+                    policeRace_.OpponentCount(),
+                    vehicleName);
+            } else {
+                wsprintfA(
+                    text, "DISPATCHING TARGET %.24s",
+                    vehicleName);
+            }
             return true;
         }
 
@@ -2688,6 +3464,38 @@ private:
             }
             const int arrestPercent = static_cast<int>(
                 arrestProgress * 100.0f + 0.5f);
+            if (policeRaceActive) {
+                if (busted) {
+                    wsprintfA(
+                        text,
+                        "POLICE %ld/%ld - %.14s BUSTED",
+                        policeRace_.ArrestedCount(),
+                        policeRace_.OpponentCount(),
+                        vehicleName);
+                } else if (cooldown) {
+                    wsprintfA(
+                        text,
+                        "POLICE %ld/%ld - SEARCH %.15s",
+                        policeRace_.ArrestedCount(),
+                        policeRace_.OpponentCount(),
+                        vehicleName);
+                } else if (canBust) {
+                    wsprintfA(
+                        text,
+                        "POLICE %ld/%ld - ARREST %ld%% %.10s",
+                        policeRace_.ArrestedCount(),
+                        policeRace_.OpponentCount(),
+                        arrestPercent, vehicleName);
+                } else {
+                    wsprintfA(
+                        text,
+                        "POLICE %ld/%ld - PURSUE %.16s",
+                        policeRace_.ArrestedCount(),
+                        policeRace_.OpponentCount(),
+                        vehicleName);
+                }
+                return true;
+            }
             if (busted) {
                 wsprintfA(
                     text, "TARGET %.14s - BUSTED U%ld",
@@ -3288,14 +4096,14 @@ private:
         // the board back to the focused AI racer's pursuit after that pass too;
         // the corrected model is then consumed at the start of the next frame.
         UpdateNativePolicePursuitBoardModel(self);
-        // The stock tick may switch an active race to STANDINGS and then stop
-        // ticking this widget. Only detach here; new registration still goes
-        // through UpdateController after the PlayerPursuitAI adapter is ready.
+        // The stock tick may begin a world transition (or switch an active race
+        // to STANDINGS) and then stop ticking this widget. Perform the complete
+        // inactive transition now; waiting for a next frame can leave the old
+        // AIPursuit referenced by PlayerCar and SoundAI indefinitely.
         if (!PolicePlayerMode(nullptr, nullptr) ||
             !PolicePlayerDrivingSessionActive()) {
-            policeRadio_.Clear();
-            SynchronizePlayerSoundAiRegistration(
-                nullptr, nullptr, false);
+            InterlockedExchange(&policeRuntimeActive_, 0L);
+            UpdateController();
         }
         // A completed race can switch to STANDINGS inside the stock tick. There
         // may be no next HUD tick, so apply the new inactive state immediately.
@@ -3445,6 +4253,26 @@ private:
     }
 
     void OnCopManagerUpdate(void* manager) {
+        if (!PoliceRuntimeHooksActive()) {
+            // Cancel the transient broker before the stock manager sees it.
+            // Re-presenting an outgoing PlayerCar while GRaceStatus is loading
+            // keeps the old AIPursuit activity alive and blocks world teardown.
+            CancelOutgoingPolicePlayerPursuitRequest(
+                manager);
+            policeRadio_.Clear();
+            policeBullhorn_.Clear();
+            originalCopManagerUpdate_(manager);
+            // HUD::Update stops before the pre-race world boundary is fully
+            // observable. AICopManager still completes this update, making
+            // this the last safe point at which to detach the outgoing
+            // PlayerCar from SoundAI and its pursuit.
+            CompletePoliceWorldTransitionCleanup();
+            return;
+        }
+        InterlockedExchange(
+            &worldTransitionCleanupComplete_, 0L);
+        MaintainPoliceRacePursuitChase(
+            playerRegisteredPursuit_);
         void* pending = InterlockedCompareExchangePointer(
             &pendingPursuitPlayerVehicle_,
             nullptr, nullptr);
@@ -3678,6 +4506,166 @@ private:
         }
         originalScriptSpawnCop_(
             requestedElement, vehicleName, inPursuit, roadBlock);
+    }
+
+    int OnNotifyRaceFinished(void* racerSimable) {
+        if (!originalNotifyRaceFinished_) return 0;
+        if (policeRaceResolutionInProgress_) {
+            return originalNotifyRaceFinished_(
+                racerSimable);
+        }
+
+        void* playerSimable = nullptr;
+        const bool policePlayer =
+            PolicePlayerMode(nullptr, &playerSimable);
+        if (policePlayer &&
+            racerSimable == playerSimable &&
+            PoliceArrestRaceActive()) {
+            // Crossing the finish line is not a police victory. Leave the
+            // participant and its timers alive; the objective controller will
+            // call this same native function after every opponent is arrested,
+            // or when an opponent escapes and the police side loses.
+            if (!policeRaceFinishSuppressionLogged_) {
+                DebugWrite(
+                    "ignored PlayerCar finish line in police race; "
+                    "arrest objective remains active");
+                policeRaceFinishSuppressionLogged_ = true;
+            }
+            return 0;
+        }
+
+        const bool policeOpponentFinished =
+            policePlayer &&
+            PoliceArrestRaceActive() &&
+            IsRaceOpponent(
+                racerSimable, playerSimable);
+        void* const eventIdentity =
+            policeOpponentFinished
+                ? RaceParameters()
+                : nullptr;
+        const int result =
+            originalNotifyRaceFinished_(
+                racerSimable);
+        if (policeOpponentFinished &&
+            eventIdentity) {
+            if (LatchPoliceRaceFinishedOpponent(
+                    eventIdentity,
+                    racerSimable)) {
+                char line[224]{};
+                wsprintfA(
+                    line,
+                    "unbusted racer crossed the finish line; "
+                    "removed from police targets: "
+                    "event=%p racer=%p finished=%ld",
+                    eventIdentity, racerSimable,
+                    policeRaceFinishedOpponentCount_);
+                DebugWrite(line);
+            }
+        }
+        return result;
+    }
+
+    bool InstallNotifyRaceFinishedDetour() {
+        if (notifyRaceFinishedHookInstalled_) {
+            return true;
+        }
+        auto* getRaceType =
+            reinterpret_cast<std::uint8_t*>(
+                Rebase(
+                    game::address::function::
+                        GetRaceType));
+        if (!IsReadable(
+                getRaceType,
+                sizeof(kExpectedGetRaceTypePrologue)) ||
+            std::memcmp(
+                getRaceType,
+                kExpectedGetRaceTypePrologue,
+                sizeof(kExpectedGetRaceTypePrologue)) != 0) {
+            DebugWrite(
+                "race type resolver signature mismatch; "
+                "police Sprint/Circuit rules disabled");
+            return false;
+        }
+
+        auto* target =
+            reinterpret_cast<std::uint8_t*>(
+                Rebase(
+                    game::address::function::
+                        NotifyRaceFinished));
+        constexpr std::size_t stolenSize =
+            sizeof(kExpectedNotifyRaceFinishedPrologue);
+        if (!IsReadable(target, stolenSize) ||
+            std::memcmp(
+                target,
+                kExpectedNotifyRaceFinishedPrologue,
+                stolenSize) != 0) {
+            DebugWrite(
+                "NotifyRaceFinished signature mismatch; "
+                "police race finish rules disabled");
+            return false;
+        }
+
+        auto* trampoline =
+            static_cast<std::uint8_t*>(VirtualAlloc(
+                nullptr, stolenSize + 5,
+                MEM_COMMIT | MEM_RESERVE,
+                PAGE_EXECUTE_READWRITE));
+        if (!trampoline) return false;
+        std::memcpy(
+            trampoline, target, stolenSize);
+        trampoline[stolenSize] = 0xE9;
+        const std::int32_t jumpBack =
+            static_cast<std::int32_t>(
+                reinterpret_cast<std::intptr_t>(
+                    target + stolenSize) -
+                reinterpret_cast<std::intptr_t>(
+                    trampoline + stolenSize + 5));
+        std::memcpy(
+            trampoline + stolenSize + 1,
+            &jumpBack, sizeof(jumpBack));
+        notifyRaceFinishedTrampoline_ = trampoline;
+        originalNotifyRaceFinished_ =
+            reinterpret_cast<NotifyRaceFinishedFn>(
+                trampoline);
+
+        DWORD oldProtect = 0;
+        if (!VirtualProtect(
+                target, stolenSize,
+                PAGE_EXECUTE_READWRITE,
+                &oldProtect)) {
+            originalNotifyRaceFinished_ = nullptr;
+            notifyRaceFinishedTrampoline_ = nullptr;
+            VirtualFree(
+                trampoline, 0, MEM_RELEASE);
+            return false;
+        }
+        target[0] = 0xE9;
+        const std::int32_t jumpToHook =
+            static_cast<std::int32_t>(
+                reinterpret_cast<std::intptr_t>(
+                    &HookNotifyRaceFinished) -
+                reinterpret_cast<std::intptr_t>(
+                    target + 5));
+        std::memcpy(
+            target + 1, &jumpToHook,
+            sizeof(jumpToHook));
+        for (std::size_t index = 5;
+             index < stolenSize;
+             ++index) {
+            target[index] = 0x90;
+        }
+        DWORD ignored = 0;
+        VirtualProtect(
+            target, stolenSize,
+            oldProtect, &ignored);
+        FlushInstructionCache(
+            GetCurrentProcess(), target,
+            stolenSize);
+
+        notifyRaceFinishedHookInstalled_ = true;
+        DebugWrite(
+            "police Sprint/Circuit finish-rule hook installed");
+        return true;
     }
 
     bool InstallScriptSpawnCopDetour() {
@@ -4391,6 +5379,15 @@ private:
         // and lets its layered event survive across later activations.
         liveSirenState_ = kNativeSirenOff;
         sirenVolumePercent_ = settings.siren.volumePercent;
+        policeBullhornEnabled_ = settings.bullhorn.enabled;
+        bullhornRangeMeters_ = settings.bullhorn.rangeMeters;
+        bullhornInitialDelayMs_ =
+            settings.bullhorn.initialDelayMs;
+        bullhornRepeatIntervalMs_ =
+            settings.bullhorn.repeatIntervalMs;
+        policeBullhorn_.Configure(
+            bullhornInitialDelayMs_,
+            bullhornRepeatIntervalMs_);
         reworkPursuitRacesEnabled_ = settings.reworkPursuitRacesEnabled;
         for (std::size_t index = 0;
              index < settings.abilityKeys.size();
@@ -4437,6 +5434,7 @@ private:
         InstallMinimapTickHook();
         InstallFinalAudioSnapshotHook();
         InstallSoundControlFlagHook();
+        InstallNotifyRaceFinishedDetour();
         // The HUD vtable signature above identifies the supported executable.
         // Other ASI mods may already detour the barrier functions, so requiring
         // their original first bytes would incorrectly disable interoperability.
