@@ -10,7 +10,7 @@ namespace
 {
 
 using TSetUIObjectColor =
-    void(CPA_THISCALL*)(void*, std::uint32_t);
+    void(CPA_CDECL*)(void*, std::uint32_t);
 
 constexpr std::uint32_t kPatrolColor = 0xFFCCCCCCu;
 constexpr std::uint32_t kPursuitBlue = 0xFF0000FFu;
