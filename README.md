@@ -107,6 +107,16 @@ cooldown, and pause, and is removed on car replacement, STANDINGS, world
 unload, or police-mode exit. The plugin does not broadcast synthetic global
 player-enter-pursuit messages.
 
+The pursuit score uses the stock interactive `MusicFlow`, not an additional
+audio stream. After native `AIPursuit::AddVehicle` confirms PlayerCar as a
+police participant, `CInteractiveMusicFlow` publishes the selected AI-racer
+pursuit through the `SoundAI` context already read by the game's music state
+machine. Ordinary race music is therefore left untouched during
+`JoinPending`, then the game performs its own pursuit stem transition,
+ducking, pause, and volume handling. `CPolicePursuitMusic` retains the
+operation between targets in Sprint/Circuit without reactivating a completed
+pursuit; target switching does not create a second music channel.
+
 The actionable speeding prompt has priority over `DebugTargetOverlay`.
 Otherwise the debug overlay displays a short stock message in the form
 `TARGET N: CAR`; it never writes into the leaderboard. Whenever the focus
@@ -216,6 +226,9 @@ Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
   explicit without changing native object ownership or inheritance.
 - `CPoliceSiren` owns borrowed CARSFX controller state, mixers, recent
   containers, and audio diagnostics.
+- `CPolicePursuitMusic` owns the testable police-operation music lifetime;
+  `CInteractiveMusicFlow` is the narrow native adapter that publishes only a
+  confirmed pursuit to the stock interactive score.
 - `SPoliceConfiguration`, `SPoliceHookState`, and `SPoliceWorld` isolate
   normalized settings, detour ownership, and cross-hook world lifetime.
 - The classes in `src/nfs` form the supported-executable SDK over recovered

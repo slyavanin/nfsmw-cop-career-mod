@@ -63,6 +63,7 @@ public:
     void* GetParameters() const;
     int GetRaceType() const;
     int GetRacerCount() const;
+    bool ShowRaceOverSummary() const;
     CRacerInfo GetRacer(int nIndex) const;
     CRacerInfo FindRacer(void* pSimable) const;
     bool ContainsRacer(void* pSimable) const;

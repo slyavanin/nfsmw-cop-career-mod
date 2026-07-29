@@ -33,6 +33,10 @@ inline constexpr std::uintptr_t GetRaceType = 0x005FAA20u;
 // until the arrest objective has resolved, then re-enters this exact path so
 // timing, results, rewards and post-race flow remain native.
 inline constexpr std::uintptr_t NotifyRaceFinished = 0x006119F0u;
+// Script-native companion to NotifyRaceFinished. The stock finish-line
+// script raises this event after publishing the participant result so the
+// gameplay/frontend flow can leave the active race and show standings.
+inline constexpr std::uintptr_t ShowRaceOverSummary = 0x006120C0u;
 inline constexpr std::uintptr_t HudWidgetArrayTick = 0x0058CA30u;
 inline constexpr std::uintptr_t HudMinimapTick = 0x0059DB50u;
 inline constexpr std::uintptr_t SetUiObjectColor = 0x005157E0u;
@@ -77,6 +81,10 @@ inline constexpr std::uintptr_t EaxCopReportPursuitStart =
 // dispatcher conversation flow.
 inline constexpr std::uintptr_t EaxCopSetupBullhorn =
     0x00718DF0u;
+// EAXCop::Setup_AttmptVehStp. Unlike the generic bullhorn setup cue, this
+// virtual queues the actual "pull over/stop the vehicle" loudspeaker line.
+inline constexpr std::uintptr_t EaxCopAttemptVehicleStop =
+    0x00719360u;
 // Activates the selected EAXCop and assigns it as the primary pursuit unit.
 // The stock StrategyFlow requires this before asking an inactive unit to
 // submit its initial pursuit report.
@@ -88,6 +96,19 @@ inline constexpr std::uintptr_t SoundAiMakeLeader =
 // infraction.
 inline constexpr std::uintptr_t SoundAiStrategyFlowUpdate =
     0x00719CC0u;
+// Native MusicFlow mode transitions. TryStartPursuitMusic is the gameplay
+// controller's complete transition: it validates the current audio state,
+// clears the previous EA Trax/race event, then invokes MusicFlow's
+// StartInteractive virtual. Calling StartInteractive directly leaves the old
+// event latched and can put MusicFlow into a silent mode 1.
+inline constexpr std::uintptr_t MusicFlowTryStartPursuitMusic =
+    0x004E7500u;
+// StopInteractive releases only mode 1 and lets the gameplay music controller
+// choose the next appropriate mode.
+inline constexpr std::uintptr_t MusicFlowStopInteractive =
+    0x004DF0B0u;
+inline constexpr std::uintptr_t MusicFlowStartInteractive =
+    0x004DF1C0u;
 // IPursuit::ShouldTerminate. AICopManager calls this before pursuit
 // maintenance and destroys the pursuit when it returns true.
 inline constexpr std::uintptr_t ShouldTerminatePursuit = 0x0040ADC0u;
@@ -151,6 +172,7 @@ inline constexpr std::uintptr_t SoundAi = 0x008B24E4u;
 inline constexpr std::uintptr_t EaxCop = 0x008B1FA0u;
 inline constexpr std::uintptr_t EaxDispatch = 0x008B1E18u;
 inline constexpr std::uintptr_t StrategyFlow = 0x008B1EE0u;
+inline constexpr std::uintptr_t MusicFlow = 0x00899B80u;
 inline constexpr std::uintptr_t PursuitInterface = 0x00892770u;
 inline constexpr std::uintptr_t RacerBustStateInterface = 0x008AD324u;
 inline constexpr std::uintptr_t LeaderBoard = 0x008A237Cu;
@@ -207,6 +229,8 @@ inline constexpr std::size_t EaxCopReportPursuitStart =
     0x80u / sizeof(void*);
 inline constexpr std::size_t EaxCopSetupBullhorn =
     0x12Cu / sizeof(void*);
+inline constexpr std::size_t EaxCopAttemptVehicleStop =
+    0x204u / sizeof(void*);
 }  // namespace slot
 
 namespace layout {
@@ -286,6 +310,13 @@ inline constexpr int SoundAiPursuitStateActive = 0;
 inline constexpr int SoundAiPursuitStateInactive = 2;
 inline constexpr std::size_t SoundAiStrategyFlow = 0x200u;
 inline constexpr std::size_t StrategyFlowStage = 0x0Cu;
+inline constexpr std::size_t MusicFlowFlags = 0x114u;
+inline constexpr std::size_t MusicFlowPreviousEvent = 0x12Cu;
+inline constexpr std::size_t MusicFlowTrack = 0x144u;
+inline constexpr std::size_t MusicFlowMode = 0x148u;
+inline constexpr int MusicFlowModeStopped = 0;
+inline constexpr int MusicFlowModeInteractive = 1;
+inline constexpr int MusicFlowModeLicensed = 2;
 // Shared EAX voice-actor base stores its current tactical speech state here.
 inline constexpr std::size_t EaxCopState = 0x0Cu;
 // VehicleAI() returns AICopCar's secondary AIVehicle interface at primary

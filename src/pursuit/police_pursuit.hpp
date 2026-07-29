@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include "audio/police_pursuit_music.hpp"
 #include "pursuit/police_bullhorn_controller.hpp"
 #include "pursuit/police_player_session.hpp"
 #include "pursuit/police_pursuit_request_target.hpp"
@@ -57,6 +58,7 @@ public:
     PolicePursuitRequestTarget& GetRequestTarget();
     PoliceRadioController& GetRadio();
     PoliceBullhornController& GetBullhorn();
+    CPolicePursuitMusic& GetMusic();
     PoliceTargetSelector& GetTargetSelector();
 
     PursuitTarget* GetTargets();
@@ -84,6 +86,7 @@ private:
     PolicePursuitRequestTarget m_requestTarget;
     PoliceRadioController m_radio;
     PoliceBullhornController m_bullhorn;
+    CPolicePursuitMusic m_music;
     PoliceTargetSelector m_targetSelector;
     PursuitTarget m_targets[MAX_TARGETS]{};
     int m_nTargetCount = 0;

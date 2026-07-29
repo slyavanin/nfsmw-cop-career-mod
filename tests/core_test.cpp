@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 
+#include "audio/police_pursuit_music.hpp"
 #include "audio/police_siren.hpp"
 #include "audio/siren_math.hpp"
 #include "core/calling_conventions.hpp"
@@ -46,6 +47,9 @@ int main() {
     Require(
         game::address::function::NotifyRaceFinished ==
         0x006119F0u);
+    Require(
+        game::address::function::ShowRaceOverSummary ==
+        0x006120C0u);
     Require(
         game::layout::PursuitIsPerpBusted == 0xE8u);
     Require(
@@ -558,5 +562,74 @@ int main() {
     Require(
         raceEntity.ClassifyPursuit(nullptr) ==
         cpa::PoliceRacePursuitState::None);
+
+    cpa::CPolicePursuitMusic pursuitMusic{};
+    cpa::SPolicePursuitMusicContext musicContext{};
+    void* const musicOperation =
+        reinterpret_cast<void*>(0xB000);
+    void* const secondNativePursuit =
+        reinterpret_cast<void*>(0xC000);
+    musicContext.m_pOperation = musicOperation;
+    musicContext.m_pPursuit = nativePursuit;
+    musicContext.m_pTarget = racer;
+    musicContext.m_bRuntimeActive = true;
+    musicContext.m_bJoinPending = true;
+    auto musicUpdate =
+        pursuitMusic.Synchronize(musicContext);
+    Require(!musicUpdate.m_bAcquire);
+    Require(!pursuitMusic.IsAcquired());
+
+    musicContext.m_bJoinPending = false;
+    musicContext.m_bPursuitConfirmed = true;
+    musicUpdate =
+        pursuitMusic.Synchronize(musicContext);
+    Require(musicUpdate.m_bAcquire);
+    Require(musicUpdate.m_bMaintain);
+    Require(musicUpdate.m_bPublish);
+    Require(!musicUpdate.m_bRelease);
+    Require(pursuitMusic.IsAcquired());
+
+    // A completed target inside a police race retains the MusicFlow lease but
+    // must not re-publish the terminal pursuit as active.
+    musicContext.m_bPursuitConfirmed = false;
+    musicContext.m_bKeepBetweenTargets = true;
+    musicUpdate =
+        pursuitMusic.Synchronize(musicContext);
+    Require(musicUpdate.m_bMaintain);
+    Require(!musicUpdate.m_bPublish);
+    Require(!musicUpdate.m_bRelease);
+
+    musicContext.m_pPursuit = secondNativePursuit;
+    musicContext.m_pTarget = otherRacer;
+    musicContext.m_bPursuitConfirmed = true;
+    musicUpdate =
+        pursuitMusic.Synchronize(musicContext);
+    Require(!musicUpdate.m_bAcquire);
+    Require(musicUpdate.m_bRebind);
+    Require(musicUpdate.m_bPublish);
+    Require(
+        pursuitMusic.GetPursuit() ==
+        secondNativePursuit);
+
+    musicContext.m_bRuntimeActive = false;
+    musicUpdate =
+        pursuitMusic.Synchronize(musicContext);
+    Require(musicUpdate.m_bRelease);
+    Require(!pursuitMusic.IsAcquired());
+
+    cpa::CPolicePursuitMusic freeRoamMusic{};
+    musicContext = {};
+    musicContext.m_pOperation = player;
+    musicContext.m_pPursuit = nativePursuit;
+    musicContext.m_pTarget = racer;
+    musicContext.m_bRuntimeActive = true;
+    musicContext.m_bPursuitConfirmed = true;
+    musicUpdate =
+        freeRoamMusic.Synchronize(musicContext);
+    Require(musicUpdate.m_bAcquire);
+    musicContext.m_bPursuitConfirmed = false;
+    musicUpdate =
+        freeRoamMusic.Synchronize(musicContext);
+    Require(musicUpdate.m_bRelease);
     return 0;
 }

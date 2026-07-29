@@ -59,6 +59,9 @@ struct SoundAiCooldownRecoveryUpdate {
 struct SoundAiBullhornUpdate {
     bool attempted = false;
     bool invoked = false;
+    bool pursuitContextMatched = false;
+    bool leaderAttempted = false;
+    bool leaderAccepted = false;
     void* actor = nullptr;
     int actorState = -1;
     int voiceActorCount = -1;
@@ -91,7 +94,8 @@ public:
         void* activity, void* actor,
         void* pursuit) const;
     SoundAiBullhornUpdate DispatchBullhorn(
-        void* activity, void* actor) const;
+        void* activity, void* actor,
+        void* pursuit) const;
     SoundAiPursuitContextUpdate PreparePursuitStartContext(
         void* activity) const;
     SoundAiCooldownRecoveryUpdate RestorePursuitAfterCooldown(

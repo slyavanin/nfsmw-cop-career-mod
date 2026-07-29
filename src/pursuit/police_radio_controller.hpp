@@ -15,11 +15,16 @@ struct PoliceRadioPromotion {
     int focus = -1;
     int voiceActorCount = -1;
     bool attempted = false;
+    bool selectedPursuitAlreadyAttached = false;
     bool attachedSelectedPursuit = false;
+    bool reboundNativeAiPursuit = false;
+    bool normalizedConversationState = false;
     bool promoted = false;
 };
 
 struct PoliceRadioStateUpdate {
+    bool targetSwitchCompleted = false;
+    bool targetSwitchExpired = false;
     bool outcomeHoldStarted = false;
     bool outcomeHoldFinished = false;
     bool outcomeWasDispatched = false;
@@ -38,6 +43,8 @@ struct PoliceRadioStateUpdate {
 class PoliceRadioController {
 public:
     void SetPursuit(void* pursuit, bool active);
+    void BeginTargetSwitch(
+        void* currentPursuit, std::uint32_t now);
     void Clear();
     PoliceRadioStateUpdate Synchronize(
         void* soundAiActivity, void* voiceActor,
@@ -66,9 +73,13 @@ private:
     bool startReportPending_ = false;
     bool startContextPrepared_ = false;
     bool pursuitInCooldown_ = false;
+    void* targetSwitchSourcePursuit_ = nullptr;
+    std::uint32_t targetSwitchDeadline_ = 0;
+    bool targetSwitchPending_ = false;
 
     void DeactivatePursuit();
     void ForgetOutcomeState();
+    void ForgetTargetSwitch();
     void QueuePursuitStartReport(
         void* pursuit, void* voiceActor);
 };

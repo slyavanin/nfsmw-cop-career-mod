@@ -9,6 +9,7 @@
 #include "nfs/cop_manager.hpp"
 #include "nfs/executable_profile.hpp"
 #include "nfs/game_memory.hpp"
+#include "nfs/pursuit.hpp"
 
 namespace cpa::nfs {
 namespace {
@@ -25,8 +26,8 @@ using MakeLeaderFn =
     bool(CPA_THISCALL*)(void*, void*);
 using UpdateStrategyFlowFn =
     void(CPA_THISCALL*)(void*);
-using SetupBullhornFn =
-    void(CPA_THISCALL*)(void*);
+using AttemptVehicleStopFn =
+    void(CPA_THISCALL*)(void*, int);
 
 constexpr int kMaximumVoiceActors = 64;
 constexpr int kMaximumActivityObjects = 256;
@@ -573,7 +574,8 @@ SoundAiFacade::DispatchPursuitStartReport(
 }
 
 SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
-    void* activity, void* actor) const {
+    void* activity, void* actor,
+    void* pursuit) const {
     SoundAiBullhornUpdate update{};
     update.actor = actor;
     void* soundAi = ResolvePrimary(activity);
@@ -609,37 +611,96 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
     }
     if (!registeredActor) return update;
 
+    // Bullhorn speech reads the offender through SoundAI, not through the
+    // EAXCop argument. Refuse to speak unless both native observation slots
+    // identify the exact pursuit selected by PlayerCar. This prevents a valid
+    // voice actor from addressing an old racer after a target switch.
+    if (!CAIPursuit(pursuit).IsValid() ||
+        game::Field<void*>(
+            soundAi,
+            game::layout::SoundAiPursuit) != pursuit ||
+        game::Field<void*>(
+            soundAi,
+            game::layout::SoundAiAiPursuit) != pursuit ||
+        game::Field<int>(
+            soundAi,
+            game::layout::SoundAiPursuitState) ==
+            game::layout::SoundAiPursuitStateInactive ||
+        game::Field<int>(
+            soundAi,
+            game::layout::SoundAiFocus) !=
+            game::layout::SoundAiFocusPursuit) {
+        return update;
+    }
+    update.pursuitContextMatched = true;
+
+    if (game::Field<void*>(
+            soundAi,
+            game::layout::SoundAiLeader) != actor) {
+        if (!IsSupportedNativeFunction(
+                game::address::function::SoundAiMakeLeader,
+                profile::kExpectedSoundAiMakeLeaderPrologue,
+                sizeof(
+                    profile::
+                        kExpectedSoundAiMakeLeaderPrologue))) {
+            return update;
+        }
+        update.leaderAttempted = true;
+        const auto makeLeader =
+            reinterpret_cast<MakeLeaderFn>(
+                GameMemory::Rebase(
+                    game::address::function::
+                        SoundAiMakeLeader));
+        update.leaderAccepted =
+            makeLeader(soundAi, actor);
+        update.actorState = game::Field<int>(
+            actor, game::layout::EaxCopState);
+        if (!update.leaderAccepted ||
+            game::Field<void*>(
+                soundAi,
+                game::layout::SoundAiLeader) != actor) {
+            return update;
+        }
+    } else {
+        update.leaderAccepted = true;
+    }
+
     auto** table = *reinterpret_cast<void***>(actor);
     if (table != reinterpret_cast<void**>(
                      GameMemory::Rebase(
                          game::address::vtable::EaxCop)) ||
         !GameMemory::IsReadable(
-            table + game::slot::EaxCopSetupBullhorn,
+            table +
+                game::slot::EaxCopAttemptVehicleStop,
             sizeof(void*))) {
         return update;
     }
     void* virtualFunction =
-        table[game::slot::EaxCopSetupBullhorn];
+        table[
+            game::slot::EaxCopAttemptVehicleStop];
     if (virtualFunction != reinterpret_cast<void*>(
             GameMemory::Rebase(
                 game::address::function::
-                    EaxCopSetupBullhorn)) ||
+                    EaxCopAttemptVehicleStop)) ||
         !IsSupportedNativeFunction(
             game::address::function::
-                EaxCopSetupBullhorn,
+                EaxCopAttemptVehicleStop,
             profile::
-                kExpectedEaxCopSetupBullhornPrologue,
+                kExpectedEaxCopAttemptVehicleStopPrologue,
             sizeof(
                 profile::
-                    kExpectedEaxCopSetupBullhornPrologue))) {
+                    kExpectedEaxCopAttemptVehicleStopPrologue))) {
         return update;
     }
 
     update.attempted = true;
-    const auto setupBullhorn =
-        reinterpret_cast<SetupBullhornFn>(
+    const auto attemptVehicleStop =
+        reinterpret_cast<AttemptVehicleStopFn>(
             virtualFunction);
-    setupBullhorn(actor);
+    // Native observation routing selects one of two urgency variants. The
+    // regular stop request is variant 1; tactical escalation remains owned by
+    // SoundAI's normal suspect-behaviour observations.
+    attemptVehicleStop(actor, 1);
     update.invoked = true;
     return update;
 }

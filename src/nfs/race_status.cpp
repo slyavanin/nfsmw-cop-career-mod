@@ -16,6 +16,7 @@ constexpr int MAX_RACERS = 16;
 
 using TGetGameElement = void*(CPA_CDECL*)(int);
 using TGetRaceType = int(CPA_THISCALL*)(void*);
+using TShowRaceOverSummary = void(CPA_CDECL*)();
 
 void* GetRacerSimable(int nIndex)
 {
@@ -270,6 +271,30 @@ int CRaceStatus::GetRacerCount() const
     return count > MAX_RACERS
         ? MAX_RACERS
         : count;
+}
+
+bool CRaceStatus::ShowRaceOverSummary() const
+{
+    // NotifyRaceFinished may clear mActivelyRacing before returning. The
+    // stock script still raises the summary event afterwards, so validity of
+    // the singleton—not the transient racing flag—is the correct guard.
+    if (!IsValid())
+    {
+        return false;
+    }
+
+    const auto showSummary =
+        reinterpret_cast<TShowRaceOverSummary>(
+            GameMemory::Rebase(
+                game::address::function::ShowRaceOverSummary));
+    if (!GameMemory::IsExecutableAddress(
+            reinterpret_cast<void*>(showSummary)))
+    {
+        return false;
+    }
+
+    showSummary();
+    return true;
 }
 
 CRacerInfo CRaceStatus::GetRacer(int nIndex) const

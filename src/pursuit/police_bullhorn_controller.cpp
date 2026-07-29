@@ -51,7 +51,7 @@ PoliceBullhornController::Synchronize(
     }
 
     update.speech = soundAi_.DispatchBullhorn(
-        soundAiActivity, voiceActor);
+        soundAiActivity, voiceActor, pursuit);
     if (update.speech.invoked) {
         nextRequestAt_ = now + repeatIntervalMs_;
     } else {

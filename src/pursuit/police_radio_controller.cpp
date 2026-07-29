@@ -11,6 +11,8 @@ namespace {
 
 constexpr std::uint32_t kBustedOutcomeHoldMilliseconds =
     3500u;
+constexpr std::uint32_t kTargetSwitchHoldMilliseconds =
+    5000u;
 
 bool DeadlinePending(
     std::uint32_t deadline, std::uint32_t now) {
@@ -27,8 +29,31 @@ void PoliceRadioController::SetPursuit(
         &active_, active && pursuit ? 1L : 0L);
 }
 
+void PoliceRadioController::BeginTargetSwitch(
+    void* currentPursuit, std::uint32_t now) {
+    if (!nfs::CAIPursuit(currentPursuit).IsValid()) {
+        ForgetTargetSwitch();
+        return;
+    }
+
+    // A player target change is one continuous police operation. Keep the
+    // outgoing pursuit published while AICopManager moves PlayerCar to the
+    // next offender; otherwise native SoundAI observes a one-frame null
+    // pursuit and emits LostSuspect before the replacement task exists.
+    SetPursuit(currentPursuit, true);
+    targetSwitchSourcePursuit_ = currentPursuit;
+    targetSwitchDeadline_ =
+        now + kTargetSwitchHoldMilliseconds;
+    targetSwitchPending_ = true;
+    startReportPursuit_ = nullptr;
+    startReportActor_ = nullptr;
+    startReportPending_ = false;
+    startContextPrepared_ = false;
+}
+
 void PoliceRadioController::Clear() {
     ForgetOutcomeState();
+    ForgetTargetSwitch();
     DeactivatePursuit();
 }
 
@@ -40,6 +65,12 @@ void PoliceRadioController::DeactivatePursuit() {
     startReportPending_ = false;
     startContextPrepared_ = false;
     pursuitInCooldown_ = false;
+}
+
+void PoliceRadioController::ForgetTargetSwitch() {
+    targetSwitchSourcePursuit_ = nullptr;
+    targetSwitchDeadline_ = 0;
+    targetSwitchPending_ = false;
 }
 
 void PoliceRadioController::ForgetOutcomeState() {
@@ -79,7 +110,21 @@ PoliceRadioController::Synchronize(
         if (outcomePursuit_) ForgetOutcomeState();
         const bool pursuitChanged =
             !IsActive() || Pursuit() != pursuit;
-        if (pursuitChanged) {
+        if (targetSwitchPending_) {
+            // Whether the requested target succeeded or the caller restored
+            // the old target, neither case starts a new police operation.
+            // Rebind the native observation context without replaying the
+            // pursuit-start exchange.
+            if (pursuitChanged ||
+                pursuit == targetSwitchSourcePursuit_) {
+                ForgetTargetSwitch();
+                update.targetSwitchCompleted = true;
+                startReportPursuit_ = nullptr;
+                startReportActor_ = nullptr;
+                startReportPending_ = false;
+                startContextPrepared_ = false;
+            }
+        } else if (pursuitChanged) {
             QueuePursuitStartReport(
                 pursuit, voiceActor);
         } else if (
@@ -131,6 +176,20 @@ PoliceRadioController::Synchronize(
             }
         }
         return update;
+    }
+
+    if (targetSwitchPending_) {
+        if (IsActive() &&
+            nfs::CAIPursuit(Pursuit()).IsValid() &&
+            DeadlinePending(
+                targetSwitchDeadline_, now)) {
+            // The old AIPursuit remains alive during the short native request
+            // hand-off. Keep it selected until the replacement is attached so
+            // radio/music state machines never see an artificial loss.
+            return update;
+        }
+        ForgetTargetSwitch();
+        update.targetSwitchExpired = true;
     }
 
     if (offenderBusted && supportedPursuit) {
@@ -237,24 +296,82 @@ PoliceRadioController::PromoteAfterNativeSync(
             static_cast<std::uint8_t*>(soundAi) +
             game::layout::SoundAiActivityInterface);
 
-    if (result.nativeAiPursuit != selectedPursuit) {
+    void* activity =
+        static_cast<std::uint8_t*>(soundAi) +
+        game::layout::SoundAiActivityInterface;
+    result.selectedPursuitAlreadyAttached =
+        soundAi_.IsObjectAttached(
+            activity, selectedPursuit);
+    if (!result.selectedPursuitAlreadyAttached) {
         // Native SoundAI retains only the first non-local pursuit in
         // mAIPursuit. If several racers are being chased, explicitly attach
         // the player's selected pursuit before exposing it to the radio flow.
         result.attachedSelectedPursuit =
             soundAi_.AttachObject(
-                static_cast<std::uint8_t*>(soundAi) +
-                    game::layout::SoundAiActivityInterface,
+                activity,
                 selectedPursuit);
         if (!result.attachedSelectedPursuit) {
             return result;
         }
     }
 
+    // SyncPursuit uses two offender slots. mPursuit drives dispatch and
+    // conversation flows; mAIPursuit drives observations such as braking,
+    // U-turns, loss/reacquisition and the bullhorn setup. Publishing only the
+    // first slot creates a contradictory "two suspects" context and leaves
+    // observations bound to the first racer encountered in the world.
     game::Field<void*>(
         soundAi,
         game::layout::SoundAiPursuit) =
         selectedPursuit;
+    game::Field<void*>(
+        soundAi,
+        game::layout::SoundAiAiPursuit) =
+        selectedPursuit;
+    result.reboundNativeAiPursuit =
+        result.nativeAiPursuit != selectedPursuit;
+
+    if (!nfs::CAIPursuit(selectedPursuit).
+            IsPerpBusted()) {
+        auto& state = game::Field<int>(
+            soundAi,
+            game::layout::SoundAiPursuitState);
+        auto& focus = game::Field<int>(
+            soundAi,
+            game::layout::SoundAiFocus);
+        auto& flags = game::Field<std::uint32_t>(
+            soundAi,
+            game::layout::SoundAiFlags);
+
+        // Promote only invalid/terminal state. SoundAI legitimately advances
+        // state 0 -> 1 while its observation and AnytimeEvents machines are
+        // processing suspect braking, U-turns and behaviour changes. Resetting
+        // it to zero after every native SyncPursuit call starves those machines
+        // and suppresses their radio reports.
+        bool normalized = false;
+        if (state ==
+            game::layout::SoundAiPursuitStateInactive) {
+            state =
+                game::layout::SoundAiPursuitStateActive;
+            normalized = true;
+        }
+        if (focus ==
+                game::layout::SoundAiFocusLost ||
+            focus ==
+                game::layout::SoundAiFocusTerminal) {
+            focus =
+                game::layout::SoundAiFocusPursuit;
+            normalized = true;
+        }
+        if ((flags &
+             game::layout::SoundAiFlagBusted) != 0) {
+            flags &=
+                ~game::layout::SoundAiFlagBusted;
+            normalized = true;
+        }
+        result.normalizedConversationState =
+            normalized;
+    }
     result.promoted = true;
 
     return result;

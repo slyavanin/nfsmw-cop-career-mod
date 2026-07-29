@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "audio/police_siren.hpp"
+#include "audio/police_pursuit_music.hpp"
 #include "audio/siren_math.hpp"
 #include "core/code_patch.hpp"
 #include "core/calling_conventions.hpp"
@@ -21,6 +22,7 @@
 #include "nfs/game_memory.hpp"
 #include "nfs/hud_minimap.hpp"
 #include "nfs/hud_widgets.hpp"
+#include "nfs/interactive_music.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
@@ -74,6 +76,7 @@ using cpa::Vector3;
 using cpa::nfs::PursuitStatus;
 using cpa::nfs::CHudMinimap;
 using cpa::nfs::CHudWidgetArray;
+using cpa::nfs::CInteractiveMusicFlow;
 using cpa::nfs::CAICopManager;
 using cpa::nfs::CAIVehicle;
 using cpa::nfs::CRaceStatus;
@@ -190,6 +193,7 @@ private:
     CPoliceRace m_race;
     CPoliceHUD m_hud;
     CPoliceSiren m_siren;
+    CInteractiveMusicFlow m_interactiveMusic;
 
     std::uintptr_t Rebase(std::uintptr_t preferredAddress) {
         return cpa::GameMemory::Rebase(preferredAddress);
@@ -1108,10 +1112,120 @@ private:
                 update.cooldownRecovery.focus);
             DebugWrite(line);
         }
+        if (update.targetSwitchCompleted) {
+            char line[192]{};
+            wsprintfA(
+                line,
+                "police radio context retargeted without "
+                "ending operation: pursuit=%p",
+                pursuit);
+            DebugWrite(line);
+        }
+        if (update.targetSwitchExpired) {
+            DebugWrite(
+                "police radio target-switch hand-off expired");
+        }
 
         if (!m_pursuit.GetRadio().IsActive()) {
             m_pursuit.GetDiagnostics().m_pRadioPromotedPursuit = nullptr;
             m_pursuit.GetDiagnostics().m_pRadioPromotionFailure = nullptr;
+        }
+    }
+
+    void StopPolicePursuitMusic() {
+        const auto update =
+            m_pursuit.GetMusic().Stop();
+        const auto nativeUpdate =
+            m_interactiveMusic.Synchronize(
+                m_player.GetSoundRegistration().Activity(),
+                update);
+        if (update.m_bRelease) {
+            char line[288]{};
+            wsprintfA(
+                line,
+                "native police pursuit music released: "
+                "pursuit=%p sound=%p state=%ld->%ld native=%ld "
+                "music=%p mode=%ld->%ld stopped=%ld",
+                update.m_pPursuit,
+                nativeUpdate.m_pSoundAi,
+                nativeUpdate.m_nPreviousState,
+                nativeUpdate.m_nState,
+                nativeUpdate.m_bReleased ? 1 : 0,
+                nativeUpdate.m_pMusicFlow,
+                nativeUpdate.m_nPreviousMusicMode,
+                nativeUpdate.m_nMusicMode,
+                nativeUpdate.m_bMusicStopped ? 1 : 0);
+            DebugWrite(line);
+        }
+    }
+
+    void SynchronizePolicePursuitMusic(
+        void* playerVehicle,
+        bool policeArrestRace) {
+        const bool pursuitActive =
+            PlayerPursuitPresentationActive();
+        void* pursuit =
+            pursuitActive &&
+            PursuitApi::IsSupported(
+                m_pursuit.GetSession().activePursuit)
+                ? m_pursuit.GetSession().activePursuit
+                : nullptr;
+        void* target =
+            pursuit
+                ? m_pursuit.GetSession().activeTarget
+                : nullptr;
+
+        cpa::SPolicePursuitMusicContext context{};
+        context.m_pOperation =
+            policeArrestRace
+                ? RaceParameters()
+                : playerVehicle;
+        context.m_pPursuit = pursuit;
+        context.m_pTarget = target;
+        context.m_bRuntimeActive =
+            PoliceRuntimeHooksActive();
+        context.m_bPursuitConfirmed =
+            pursuitActive;
+        context.m_bJoinPending =
+            m_pursuit.GetSession().IsJoining();
+        context.m_bKeepBetweenTargets =
+            policeArrestRace ||
+            m_pursuit.GetTargetSelector().
+                IsInProgress();
+
+        const auto update =
+            m_pursuit.GetMusic().Synchronize(
+                context);
+        const auto nativeUpdate =
+            m_interactiveMusic.Synchronize(
+                m_player.GetSoundRegistration().Activity(),
+                update);
+
+        if (((update.m_bAcquire ||
+              update.m_bRebind) &&
+             nativeUpdate.m_bPublished) ||
+            (nativeUpdate.m_bMusicStartAttempted &&
+             nativeUpdate.m_bMusicStarted)) {
+            char line[352]{};
+            wsprintfA(
+                line,
+                "native police pursuit music %s: "
+                "pursuit=%p target=%p sound=%p state=%ld->%ld "
+                "music=%p mode=%ld->%ld start=%ld/%ld",
+                update.m_bAcquire
+                    ? "acquired"
+                    : "retargeted",
+                update.m_pPursuit,
+                update.m_pTarget,
+                nativeUpdate.m_pSoundAi,
+                nativeUpdate.m_nPreviousState,
+                nativeUpdate.m_nState,
+                nativeUpdate.m_pMusicFlow,
+                nativeUpdate.m_nPreviousMusicMode,
+                nativeUpdate.m_nMusicMode,
+                nativeUpdate.m_bMusicStartAttempted ? 1 : 0,
+                nativeUpdate.m_bMusicStarted ? 1 : 0);
+            DebugWrite(line);
         }
     }
 
@@ -1192,15 +1306,19 @@ private:
         } else if (
             update.retryScheduled &&
             m_pursuit.GetDiagnostics().m_pBullhornFailure != pursuit) {
-            char line[224]{};
+            char line[320]{};
             wsprintfA(
                 line,
                 "PlayerCar bullhorn voice unavailable; retry scheduled: "
-                "pursuit=%p actor=%p attempted=%ld actors=%ld",
+                "pursuit=%p actor=%p attempted=%ld actors=%ld "
+                "context=%ld leader=%ld/%ld",
                 pursuit,
                 update.speech.actor,
                 update.speech.attempted ? 1 : 0,
-                update.speech.voiceActorCount);
+                update.speech.voiceActorCount,
+                update.speech.pursuitContextMatched ? 1 : 0,
+                update.speech.leaderAttempted ? 1 : 0,
+                update.speech.leaderAccepted ? 1 : 0);
             DebugWrite(line);
             m_pursuit.GetDiagnostics().m_pBullhornFailure = pursuit;
         }
@@ -1234,7 +1352,8 @@ private:
                     line,
                     "native police radio pursuit activated: "
                     "sound=%p pursuit=%p nativeAI=%p previous=%p "
-                    "state=%ld focus=%ld actors=%ld attached=%ld",
+                    "state=%ld focus=%ld actors=%ld "
+                    "attached=%ld/%ld reboundAI=%ld normalized=%ld",
                     promotion.soundAi,
                     promotion.selectedPursuit,
                     promotion.nativeAiPursuit,
@@ -1242,7 +1361,10 @@ private:
                     promotion.previousState,
                     promotion.focus,
                     promotion.voiceActorCount,
-                    promotion.attachedSelectedPursuit ? 1 : 0);
+                    promotion.selectedPursuitAlreadyAttached ? 1 : 0,
+                    promotion.attachedSelectedPursuit ? 1 : 0,
+                    promotion.reboundNativeAiPursuit ? 1 : 0,
+                    promotion.normalizedConversationState ? 1 : 0);
                 DebugWrite(line);
                 m_pursuit.GetDiagnostics().m_pRadioPromotedPursuit =
                     promotion.selectedPursuit;
@@ -2007,7 +2129,10 @@ private:
 
         void* previousTarget =
             selector.GetPreviousTarget();
-        m_pursuit.GetRadio().Clear();
+        void* previousPursuit =
+            m_pursuit.NativePursuit();
+        m_pursuit.GetRadio().BeginTargetSwitch(
+            previousPursuit, now);
         m_pursuit.GetBullhorn().Clear();
         m_pursuit.GetDiagnostics().
             m_pRadioPromotedPursuit = nullptr;
@@ -2027,6 +2152,7 @@ private:
             InterlockedExchangePointer(
                 &m_pursuit.PendingVehicle(), nullptr);
             DetachPlayerFromPursuit();
+            selector.CancelSwitch();
             RestorePreviousPursuitTarget(
                 playerVehicle,
                 playerSimable,
@@ -2613,6 +2739,7 @@ private:
             return;
         }
 
+        StopPolicePursuitMusic();
         if (m_pursuit.GetSession().IsActive() ||
             m_pursuit.GetSession().IsJoining() ||
             PursuitApi::IsSupported(
@@ -2627,17 +2754,28 @@ private:
         m_race.GetRuntime().m_bResolutionInProgress = true;
         const int result =
             m_hooks.m_pNotifyRaceFinished(playerSimable);
+        // NotifyRaceFinished records the participant result. Stock
+        // finish-line scripts then publish ShowRaceOverSummary, which is the
+        // event that advances gameplay/frontend out of the active race.
+        // PlayerCar never crosses the finish line for a police objective, so
+        // reproduce that complete native pair here.
+        const bool summaryQueued =
+            CRaceStatus::Get().ShowRaceOverSummary();
         m_race.GetRuntime().m_bResolutionInProgress = false;
         m_race.GetRules().MarkFinalized();
-        m_race.ClearFinishedOpponents();
 
-        char line[192]{};
+        // The frontend consumes the summary asynchronously. Preserve the
+        // event-scoped finish roster until GRaceStatus leaves this world;
+        // otherwise the finished racers become valid pursuit targets again
+        // during the transition.
+        char line[224]{};
         wsprintfA(
             line,
             "police %s objective handed to native race finish: "
-            "player=%p result=%ld arrested=%ld/%ld",
+            "player=%p result=%ld summary=%ld arrested=%ld/%ld",
             victory ? "victory" : "failure",
             playerSimable, result,
+            summaryQueued ? 1L : 0L,
             m_race.GetRules().ArrestedCount(),
             m_race.GetRules().OpponentCount());
         DebugWrite(line);
@@ -2841,6 +2979,7 @@ private:
             // native activity state so neither hook can resurrect the outgoing
             // PlayerCar or pursuit while GRaceStatus is changing worlds.
             InterlockedExchange(&m_world.m_bPoliceRuntimeActive, 0L);
+            StopPolicePursuitMusic();
             m_pursuit.GetRadio().Clear();
             m_pursuit.GetBullhorn().Clear();
             m_race.Reset();
@@ -2889,6 +3028,7 @@ private:
             !m_player.IsBoundTo(
                 playerSimable, playerVehicle)) {
             InterlockedExchange(&m_world.m_bPoliceRuntimeActive, 0L);
+            StopPolicePursuitMusic();
             // Keep the old COM identity exposed until both native activities have
             // detached from the outgoing PlayerCar.
             SynchronizePlayerSoundAiRegistration(
@@ -2972,6 +3112,9 @@ private:
         SynchronizePolicePlayerPursuit(
             playerVehicle, now);
         SynchronizePoliceRadioContext();
+        SynchronizePolicePursuitMusic(
+            playerVehicle,
+            policeArrestRace);
         const bool refreshDue =
             static_cast<LONG>(
                 m_pursuit.NextRetargetTime() - now) <= 0;

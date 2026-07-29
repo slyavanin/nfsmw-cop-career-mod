@@ -8,6 +8,8 @@ endif()
 option(CPA_BUILD_LOAD_TEST "Build the standalone DLL loading smoke test" OFF)
 
 add_library(CopPlayerAlly SHARED
+    src/audio/police_pursuit_music.cpp
+    src/audio/police_pursuit_music.hpp
     src/audio/police_siren.cpp
     src/audio/police_siren.hpp
     src/audio/siren_math.cpp
@@ -55,6 +57,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/hud_minimap.hpp
     src/nfs/hud_widgets.cpp
     src/nfs/hud_widgets.hpp
+    src/nfs/interactive_music.cpp
+    src/nfs/interactive_music.hpp
     src/nfs/pursuit.cpp
     src/nfs/pursuit.hpp
     src/nfs/race_status.cpp
@@ -115,6 +119,7 @@ if(CPA_BUILD_LOAD_TEST)
     add_executable(CopPlayerAllyLoadTest tests/load_test.cpp)
     add_executable(CopPlayerAllyCoreTest
         tests/core_test.cpp
+        src/audio/police_pursuit_music.cpp
         src/audio/police_siren.cpp
         src/audio/siren_math.cpp
         src/core/game_memory.cpp
