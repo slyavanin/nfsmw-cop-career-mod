@@ -78,6 +78,8 @@ add_library(CopPlayerAlly SHARED
     src/race/police_race.cpp
     src/race/police_race.hpp
     src/runtime/police_configuration.hpp
+    src/runtime/police_player_lifecycle.cpp
+    src/runtime/police_player_lifecycle.hpp
     src/runtime/police_world.hpp
 )
 target_include_directories(CopPlayerAlly PRIVATE src)
@@ -141,6 +143,7 @@ if(CPA_BUILD_LOAD_TEST)
         src/pursuit/police_target_selector.cpp
         src/race/police_race.cpp
         src/race/police_race_controller.cpp
+        src/runtime/police_player_lifecycle.cpp
     )
     target_include_directories(CopPlayerAllyCoreTest PRIVATE src)
     if(MINGW)

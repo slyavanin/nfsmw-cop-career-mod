@@ -41,6 +41,7 @@
 #include "race/police_race.hpp"
 #include "race/police_race_controller.hpp"
 #include "runtime/police_configuration.hpp"
+#include "runtime/police_player_lifecycle.hpp"
 #include "runtime/police_world.hpp"
 #include "plugin.hpp"
 
@@ -74,6 +75,9 @@ using cpa::CPolicePursuitContinuation;
 using cpa::CPoliceRace;
 using cpa::CPoliceSiren;
 using cpa::SPoliceConfiguration;
+using cpa::CPolicePlayerLifecycle;
+using cpa::SPolicePlayerCoreCapabilities;
+using cpa::SPolicePlayerFrameContext;
 using cpa::SPoliceHookState;
 using cpa::SPoliceWorld;
 using cpa::EPolicePursuitTransitionReason;
@@ -195,6 +199,7 @@ private:
     SPoliceConfiguration m_config;
     SPoliceHookState m_hooks;
     SPoliceWorld m_world;
+    CPolicePlayerLifecycle m_lifecycle;
     CPolicePlayer m_player{&LogMessage};
     CPolicePursuit m_pursuit;
     CPolicePursuitContinuation m_pursuitContinuation;
@@ -570,6 +575,7 @@ private:
     bool PoliceRuntimeHooksActive() {
         return InterlockedCompareExchange(
                    &m_world.m_bPoliceRuntimeActive, 0L, 0L) != 0 &&
+            m_lifecycle.IsRuntimeActive() &&
             PolicePlayerDrivingSessionActive();
     }
 
@@ -668,6 +674,7 @@ private:
     bool PolicePlayerMode(void** playerVehicleOut, void** playerSimableOut) {
         int gate = 0;
         if (!m_config.m_bEnabled) gate = 1;
+        if (!gate && !m_lifecycle.IsCoreReady()) gate = 2;
 
         void* playerSimable = gate ? nullptr : PlayerSimable();
         if (!gate && !playerSimable) gate = 4;
@@ -688,6 +695,7 @@ private:
                             : "mode check: active COP player found in FREEROAM");
                     break;
                 case 1: DebugWrite("mode check: plugin disabled"); break;
+                case 2: DebugWrite("mode check: core police hooks unavailable"); break;
                 case 4: DebugWrite("mode check: player simable unavailable"); break;
                 case 5: DebugWrite("mode check: player IVehicle unavailable"); break;
                 case 6: DebugWrite("mode check: player vehicle name is not COP*"); break;
@@ -698,6 +706,26 @@ private:
         if (playerVehicleOut) *playerVehicleOut = playerVehicle;
         if (playerSimableOut) *playerSimableOut = playerSimable;
         return true;
+    }
+
+    SPolicePlayerFrameContext CapturePolicePlayerFrame() {
+        SPolicePlayerFrameContext frame{};
+        frame.m_bPoliceVehicle =
+            PolicePlayerMode(
+                &frame.m_pVehicle,
+                &frame.m_pSimable);
+        const CRaceStatus raceStatus =
+            CRaceStatus::Get();
+        frame.m_bLoading =
+            raceStatus.IsLoading();
+        frame.m_bFreeroam =
+            raceStatus.IsFreeroam();
+        frame.m_bRaceActive =
+            raceStatus.IsRacing();
+        frame.m_bDrivingSessionActive =
+            frame.m_bPoliceVehicle &&
+            raceStatus.IsDrivingSessionActive();
+        return frame;
     }
 
     bool PoliceRaceFeaturesEnabled() {
@@ -1557,6 +1585,43 @@ private:
         return VehicleApi::AiPursuit(playerAi) == nullptr;
     }
 
+    bool ValidatePolicePlayerOwnership(
+        void* playerVehicle) {
+        const bool aiOwned =
+            IsVehicleInCopManagerPoliceRoster(
+                CopManager(),
+                playerVehicle);
+        if (aiOwned) {
+            if (!m_player.GetDiagnostics().
+                    m_bUnsafeAiRosterOwnershipLogged) {
+                DebugWrite(
+                    "ERROR: PlayerCar entered AICopManager AI-owned "
+                    "roster; police runtime suspended");
+                m_player.GetDiagnostics().
+                    m_bUnsafeAiRosterOwnershipLogged = true;
+            }
+            return false;
+        }
+        m_player.GetDiagnostics().
+            m_bUnsafeAiRosterOwnershipLogged = false;
+
+        if (!ClearPlayerLocalOffenderPursuitLink(
+                playerVehicle)) {
+            if (!m_player.GetDiagnostics().
+                    m_bOffenderPursuitIsolationFailureLogged) {
+                DebugWrite(
+                    "ERROR: PlayerCar offender pursuit link could "
+                    "not be isolated; police runtime suspended");
+                m_player.GetDiagnostics().
+                    m_bOffenderPursuitIsolationFailureLogged = true;
+            }
+            return false;
+        }
+        m_player.GetDiagnostics().
+            m_bOffenderPursuitIsolationFailureLogged = false;
+        return true;
+    }
+
     bool PreparePolicePlayerRequest(
         void* playerVehicle, void* playerSimable) {
         void* manager = CopManager();
@@ -2112,7 +2177,7 @@ private:
         ObservePoliceRacePursuitContinuation();
         if (!m_pursuitContinuation.Suspend(
                 reason,
-                m_world.m_nGeneration,
+                m_lifecycle.GetWorldGeneration(),
                 now)) {
             return false;
         }
@@ -2192,12 +2257,8 @@ private:
             // exposing an intermediate loading tick. Treat the first driving
             // Free Roam tick as a new logical world even when PlayerCar kept
             // the same native address.
-            ++m_world.m_nGeneration;
-            if (m_world.m_nGeneration == 0) {
-                ++m_world.m_nGeneration;
-            }
             if (!m_pursuitContinuation.BeginResolve(
-                    m_world.m_nGeneration,
+                    m_lifecycle.GetWorldGeneration(),
                     now)) {
                 return true;
             }
@@ -3101,7 +3162,8 @@ private:
                     RaceCompleted,
                 GetTickCount());
         }
-        m_world.m_bPoliceRaceWasActive = false;
+        m_lifecycle.SetRaceActive(false);
+        m_lifecycle.Suspend();
         StopPolicePursuitMusic();
         if (m_pursuit.GetSession().IsActive() ||
             m_pursuit.GetSession().IsJoining() ||
@@ -3398,14 +3460,18 @@ private:
     }
 
     void UpdateController() {
-        void* playerVehicle = nullptr;
-        void* playerSimable = nullptr;
+        const SPolicePlayerFrameContext frame =
+            CapturePolicePlayerFrame();
+        void* playerVehicle = frame.m_pVehicle;
+        void* playerSimable = frame.m_pSimable;
         const bool policeMode =
-            PolicePlayerMode(&playerVehicle, &playerSimable);
+            frame.m_bPoliceVehicle;
         const bool drivingSessionActive =
-            policeMode && PolicePlayerDrivingSessionActive();
+            m_lifecycle.ShouldRun(frame);
         if (!drivingSessionActive) {
-            if (m_world.m_bPoliceRaceWasActive) {
+            const bool heldPoliceRole =
+                m_lifecycle.HoldsPoliceRole();
+            if (m_lifecycle.WasRaceActive()) {
                 if (!m_pursuitContinuation.IsPending() &&
                     (m_pursuit.GetSession().IsActive() ||
                      m_pursuit.GetSession().IsJoining())) {
@@ -3417,8 +3483,9 @@ private:
                     !m_pursuitContinuation.IsPending()) {
                     m_pursuitContinuation.Reset();
                 }
-                m_world.m_bPoliceRaceWasActive = false;
+                m_lifecycle.SetRaceActive(false);
             }
+            m_lifecycle.Suspend();
             // This flag is consumed by AICopManager and SoundAI hooks that can
             // run at other points in the same frame. Drop it before touching
             // native activity state so neither hook can resurrect the outgoing
@@ -3433,7 +3500,7 @@ private:
             m_pursuit.GetDiagnostics().m_pRadioPromotionFailure = nullptr;
             SynchronizePlayerSoundAiRegistration(
                 nullptr, nullptr, false);
-            if (m_world.m_bWasPoliceMode) {
+            if (heldPoliceRole) {
                 UpdatePlayerPoliceLights(
                     m_player.GetLights().m_pVehicle, false);
                 SetPolicePlayerMinimapClassification(false);
@@ -3466,7 +3533,7 @@ private:
                         ? "police-player runtime detached for world transition"
                         : "police-player mode ended");
             }
-            m_world.m_bWasPoliceMode = false;
+            m_lifecycle.Detach();
             return;
         }
         if (m_player.IsBound() &&
@@ -3495,12 +3562,26 @@ private:
             IsReadable(playerAiComObject)
                 ? playerAiComObject
                 : nullptr);
+        if (!ValidatePolicePlayerOwnership(
+                playerVehicle)) {
+            InterlockedExchange(
+                &m_world.m_bPoliceRuntimeActive,
+                0L);
+            m_lifecycle.Suspend();
+            StopPolicePursuitMusic();
+            SynchronizePlayerSoundAiRegistration(
+                nullptr, nullptr, false);
+            UpdatePlayerPoliceLights(
+                m_player.GetLights().m_pVehicle,
+                false);
+            return;
+        }
         const bool policeArrestRace =
             PoliceArrestRaceActive();
         const bool raceFeatures =
             PoliceRaceFeaturesEnabled() ||
             policeArrestRace;
-        if (m_world.m_bPoliceRaceWasActive &&
+        if (m_lifecycle.WasRaceActive() &&
             !policeArrestRace) {
             const bool suspended =
                 SuspendPoliceRacePursuit(
@@ -3516,13 +3597,13 @@ private:
                     m_player.GetLights().m_pVehicle,
                     false);
             }
-            m_world.m_bPoliceRaceWasActive = false;
+            m_lifecycle.Suspend();
         }
-        if (!m_world.m_bWasPoliceMode) {
-            ++m_world.m_nGeneration;
-            if (m_world.m_nGeneration == 0) {
-                ++m_world.m_nGeneration;
-            }
+        const bool firstBinding =
+            m_lifecycle.BeginBinding(
+                playerSimable,
+                playerVehicle);
+        if (firstBinding) {
             m_pursuit.NextRetargetTime() = 0;
             m_hud.GetState().m_dwNextPanelRefresh = 0;
             m_hud.GetState().m_szPanelText[0] = '\0';
@@ -3543,7 +3624,7 @@ private:
             if (CRaceStatus::Get().IsFreeroam() &&
                 m_pursuitContinuation.IsSuspended()) {
                 m_pursuitContinuation.BeginResolve(
-                    m_world.m_nGeneration,
+                    m_lifecycle.GetWorldGeneration(),
                     GetTickCount());
             }
             DebugWrite("police-player mode active");
@@ -3553,9 +3634,8 @@ private:
         } else {
             RestoreTrackBarriers();
         }
-        m_world.m_bWasPoliceMode = true;
-        m_world.m_bPoliceRaceWasActive =
-            policeArrestRace;
+        m_lifecycle.EnterPatrol();
+        m_lifecycle.SetRaceActive(policeArrestRace);
         InterlockedExchange(
             &m_world.m_bTransitionCleanupComplete, 0L);
         InterlockedExchange(&m_world.m_bPoliceRuntimeActive, 1L);
@@ -3669,6 +3749,13 @@ private:
         SynchronizePoliceBullhorn(
             playerVehicle, now);
         SynchronizeSuspectObservations(now);
+        if (m_pursuit.GetSession().IsActive() ||
+            m_pursuit.GetSession().IsJoining() ||
+            m_pursuitContinuation.IsJoinPending()) {
+            m_lifecycle.EnterPursuit();
+        } else {
+            m_lifecycle.EnterPatrol();
+        }
     }
 
     void LogFocusedTarget(const PursuitTargetContext* target) {
@@ -4466,7 +4553,7 @@ private:
                 return &m_player.GetPursuitAI();
             }
             if (handle == m_player.GetInterfaces().m_pPerpetrator &&
-                m_world.m_bWasPoliceMode) {
+                m_lifecycle.HoldsPoliceRole()) {
                 if (!m_player.GetDiagnostics().m_bPerpetratorSuppressed) {
                     DebugWrite(
                         "player IPerpetrator suppressed in police mode");
@@ -5747,6 +5834,25 @@ private:
         DebugWrite(
             "direct PlayerCar native police-pursuit architecture enabled");
         if (!InstallHudTickHook()) return 0;
+        SPolicePlayerCoreCapabilities coreCapabilities{};
+        coreCapabilities.m_bFindInterface =
+            m_hooks.m_bFindInterfaceInstalled;
+        coreCapabilities.m_bCopManagerUpdate =
+            m_hooks.m_bCopManagerUpdateInstalled;
+        coreCapabilities.m_bCopManagerAddVehicle =
+            m_hooks.m_bCopManagerAddVehicleInstalled;
+        coreCapabilities.m_bHudTick =
+            m_hooks.m_pHudTick != nullptr;
+        m_lifecycle.SetCoreCapabilities(
+            coreCapabilities);
+        if (!m_lifecycle.IsCoreReady()) {
+            DebugWrite(
+                "core police capability gate rejected partial "
+                "PlayerCar integration");
+            return 0;
+        }
+        DebugWrite(
+            "core police capability gate ready");
         InstallMinimapTickHook();
         InstallFinalAudioSnapshotHook();
         InstallSoundControlFlagHook();

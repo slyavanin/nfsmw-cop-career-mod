@@ -1,7 +1,6 @@
 #pragma once
 
 #include <windows.h>
-#include <cstdint>
 
 namespace cpa
 {
@@ -16,9 +15,6 @@ struct SPoliceWorld
     bool m_bAbilityPatchMismatchLogged = false;
     DWORD m_dwNextAbilityPatchAttempt = 0;
     unsigned m_nAbilityPatchAttempts = 0;
-    bool m_bWasPoliceMode = false;
-    bool m_bPoliceRaceWasActive = false;
-    std::uint32_t m_nGeneration = 0;
     volatile LONG m_bPoliceRuntimeActive = 0;
     volatile LONG m_bTransitionCleanupComplete = 1;
     int m_nLastModeGate = -1;

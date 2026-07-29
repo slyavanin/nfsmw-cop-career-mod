@@ -24,6 +24,8 @@ struct SPolicePlayerDiagnostics
     bool m_bNativeAttachablePreserved = false;
     bool m_bPerpetratorSuppressed = false;
     bool m_bPursuitSightSynchronized = false;
+    bool m_bUnsafeAiRosterOwnershipLogged = false;
+    bool m_bOffenderPursuitIsolationFailureLogged = false;
     bool m_bSoundRegistrationFailed = false;
     DWORD m_dwNextSoundRegistrationAttempt = 0;
     void* m_pRejectedSoundActivity = nullptr;

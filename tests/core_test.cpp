@@ -21,6 +21,7 @@
 #include "pursuit/police_target_selector.hpp"
 #include "race/police_race.hpp"
 #include "race/police_race_controller.hpp"
+#include "runtime/police_player_lifecycle.hpp"
 
 namespace {
 
@@ -490,6 +491,56 @@ int main() {
     Require(continuation.IsResolving());
     continuation.Complete();
     Require(!continuation.IsPending());
+
+    cpa::CPolicePlayerLifecycle lifecycle{};
+    cpa::SPolicePlayerFrameContext playerFrame{};
+    playerFrame.m_pSimable = player;
+    playerFrame.m_pVehicle =
+        reinterpret_cast<void*>(0x1100);
+    playerFrame.m_bPoliceVehicle = true;
+    playerFrame.m_bDrivingSessionActive = true;
+    Require(!lifecycle.ShouldRun(playerFrame));
+
+    cpa::SPolicePlayerCoreCapabilities capabilities{};
+    capabilities.m_bFindInterface = true;
+    capabilities.m_bCopManagerUpdate = true;
+    capabilities.m_bCopManagerAddVehicle = true;
+    capabilities.m_bHudTick = true;
+    lifecycle.SetCoreCapabilities(capabilities);
+    Require(lifecycle.IsCoreReady());
+    Require(lifecycle.ShouldRun(playerFrame));
+    Require(lifecycle.BeginBinding(
+        playerFrame.m_pSimable,
+        playerFrame.m_pVehicle));
+    Require(lifecycle.GetWorldGeneration() == 1u);
+    Require(!lifecycle.BeginBinding(
+        playerFrame.m_pSimable,
+        playerFrame.m_pVehicle));
+    lifecycle.EnterPatrol();
+    Require(lifecycle.HoldsPoliceRole());
+    Require(lifecycle.IsRuntimeActive());
+    lifecycle.SetRaceActive(true);
+    Require(lifecycle.WasRaceActive());
+    lifecycle.EnterPursuit();
+    Require(
+        lifecycle.GetPhase() ==
+        cpa::EPolicePlayerLifecyclePhase::Pursuit);
+    lifecycle.Suspend();
+    Require(lifecycle.HoldsPoliceRole());
+    Require(!lifecycle.IsRuntimeActive());
+    Require(!lifecycle.WasRaceActive());
+    Require(lifecycle.BeginBinding(
+        playerFrame.m_pSimable,
+        playerFrame.m_pVehicle));
+    Require(lifecycle.GetWorldGeneration() == 2u);
+    lifecycle.Detach();
+    Require(!lifecycle.HoldsPoliceRole());
+    Require(!lifecycle.IsRuntimeActive());
+
+    capabilities.m_bCopManagerAddVehicle = false;
+    lifecycle.SetCoreCapabilities(capabilities);
+    Require(!lifecycle.IsCoreReady());
+    Require(!lifecycle.ShouldRun(playerFrame));
 
     cpa::PoliceRaceController policeRace{};
     cpa::PoliceRaceRoster roster{};
