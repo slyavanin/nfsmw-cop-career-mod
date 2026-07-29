@@ -32,6 +32,9 @@ constexpr std::uintptr_t kMusicFlowHeapScanBegin =
     0x01000000u;
 constexpr std::uintptr_t kMusicFlowHeapScanEnd =
     0x10000000u;
+constexpr std::size_t kMusicFlowDiscoveryBudget =
+    1024u * 1024u;
+constexpr DWORD kMusicFlowDiscoverySweepIntervalMs = 1000u;
 constexpr std::uint32_t kDefaultPursuitMusicEvent =
     0x016E7282u;
 constexpr DWORD kRaceInteractiveStartupTimeoutMs = 8000;
@@ -285,11 +288,27 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
     }
     m_pMusicFlow = nullptr;
 
+    const DWORD now = GetTickCount();
+    if (m_dwNextMusicFlowDiscoverySweep != 0 &&
+        static_cast<LONG>(
+            m_dwNextMusicFlowDiscoverySweep - now) > 0)
+    {
+        return nullptr;
+    }
+
     const auto expectedVtable =
         GameMemory::Rebase(
             game::address::vtable::MusicFlow);
-    std::uintptr_t cursor = kMusicFlowHeapScanBegin;
-    while (cursor < kMusicFlowHeapScanEnd)
+    std::uintptr_t cursor =
+        m_nMusicFlowDiscoveryCursor >=
+                kMusicFlowHeapScanBegin &&
+            m_nMusicFlowDiscoveryCursor <
+                kMusicFlowHeapScanEnd
+            ? m_nMusicFlowDiscoveryCursor
+            : kMusicFlowHeapScanBegin;
+    std::size_t bytesScanned = 0;
+    while (cursor < kMusicFlowHeapScanEnd &&
+           bytesScanned < kMusicFlowDiscoveryBudget)
     {
         MEMORY_BASIC_INFORMATION region{};
         if (!VirtualQuery(
@@ -320,8 +339,20 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
                 std::min(
                     regionEnd,
                     kMusicFlowHeapScanEnd);
+            const std::uintptr_t budgetEnd =
+                std::min(
+                    scanEnd,
+                    address +
+                        static_cast<std::uintptr_t>(
+                            kMusicFlowDiscoveryBudget -
+                            bytesScanned));
+            const std::uintptr_t alignedBudgetEnd =
+                budgetEnd &
+                ~(static_cast<std::uintptr_t>(
+                    alignof(void*) - 1));
             for (;
-                 address + sizeof(void*) <= scanEnd;
+                 address + sizeof(void*) <=
+                     alignedBudgetEnd;
                  address += alignof(void*))
             {
                 if (*reinterpret_cast<
@@ -336,8 +367,24 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
                 if (IsSupportedMusicFlow(candidate))
                 {
                     m_pMusicFlow = candidate;
+                    m_nMusicFlowDiscoveryCursor = 0;
+                    m_dwNextMusicFlowDiscoverySweep = 0;
                     return m_pMusicFlow;
                 }
+            }
+            bytesScanned += static_cast<std::size_t>(
+                alignedBudgetEnd -
+                ((std::max(
+                      cursor,
+                      regionBegin) +
+                  (alignof(void*) - 1)) &
+                 ~(static_cast<std::uintptr_t>(
+                     alignof(void*) - 1))));
+            if (alignedBudgetEnd < scanEnd)
+            {
+                m_nMusicFlowDiscoveryCursor =
+                    alignedBudgetEnd;
+                return nullptr;
             }
         }
 
@@ -346,6 +393,14 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
             break;
         }
         cursor = regionEnd;
+    }
+    m_nMusicFlowDiscoveryCursor = cursor;
+    if (cursor >= kMusicFlowHeapScanEnd)
+    {
+        m_nMusicFlowDiscoveryCursor =
+            kMusicFlowHeapScanBegin;
+        m_dwNextMusicFlowDiscoverySweep =
+            now + kMusicFlowDiscoverySweepIntervalMs;
     }
     return nullptr;
 }

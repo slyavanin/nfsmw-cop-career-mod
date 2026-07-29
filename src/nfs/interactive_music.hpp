@@ -79,6 +79,8 @@ private:
     bool m_bRaceInteractiveConfirmed = false;
     int* m_pRaceAudioGate = nullptr;
     int m_nRaceAudioGatePrevious = 0;
+    std::uintptr_t m_nMusicFlowDiscoveryCursor = 0;
+    std::uint32_t m_dwNextMusicFlowDiscoverySweep = 0;
 };
 
 } // namespace cpa::nfs
