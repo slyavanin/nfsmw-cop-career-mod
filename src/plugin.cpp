@@ -75,6 +75,7 @@ using cpa::SPoliceWorld;
 using PursuitTargetContext = cpa::PursuitTarget;
 using cpa::Vector3;
 using cpa::nfs::PursuitStatus;
+using cpa::nfs::CAIPursuit;
 using cpa::nfs::CHudMinimap;
 using cpa::nfs::CHudWidgetArray;
 using cpa::nfs::CInteractiveMusicFlow;
@@ -1206,6 +1207,41 @@ private:
                 IsInProgress();
         context.m_bRaceOperation =
             policeArrestRace;
+        if (pursuit && target)
+        {
+            const CAIPursuit nativePursuit(pursuit);
+            PursuitTargetContext* targetContext =
+                FindPursuitTarget(target);
+            const CIVehicle policeVehicle(playerVehicle);
+            const CIVehicle targetVehicle(
+                targetContext
+                    ? targetContext->vehicle
+                    : CSimable(target).
+                        GetVehicle().GetNativeObject());
+            const Vector3* policePosition =
+                policeVehicle.GetPosition();
+            const Vector3* targetPosition =
+                targetVehicle.GetPosition();
+            context.m_fDistanceToTargetSquared =
+                policePosition && targetPosition
+                    ? DistanceSquared(
+                          *policePosition,
+                          *targetPosition)
+                    : targetContext
+                        ? targetContext->
+                            distanceToPlayerSquared
+                        : 0.0f;
+            context.m_fArrestProgress =
+                nativePursuit.GetArrestProgress();
+            context.m_fPoliceSpeed =
+                policeVehicle.GetAbsoluteSpeed();
+            context.m_fTargetSpeed =
+                targetVehicle.GetAbsoluteSpeed();
+            context.m_bTargetInSight =
+                nativePursuit.IsPerpInSight();
+            context.m_bTargetBusted =
+                nativePursuit.IsPerpBusted();
+        }
 
         const auto update =
             m_pursuit.GetMusic().Synchronize(
@@ -1221,14 +1257,15 @@ private:
             (nativeUpdate.m_bMusicStartAttempted &&
              nativeUpdate.m_bMusicStarted) ||
             nativeUpdate.m_bRaceMusicRestored) {
-            char line[448]{};
+            char line[512]{};
             wsprintfA(
                 line,
                 "native police pursuit music %s: "
                 "pursuit=%p target=%p sound=%p state=%ld->%ld "
                 "music=%p mode=%ld->%ld start=%ld/%ld "
                 "slot=%ld audible=%ld raceFallback=%ld "
-                "raceRestored=%ld event=%08lX gate=%ld/%ld",
+                "raceRestored=%ld event=%08lX gate=%ld/%ld "
+                "control=%ld/%ld",
                 update.m_bAcquire
                     ? "acquired"
                     : "retargeted",
@@ -1248,7 +1285,9 @@ private:
                 nativeUpdate.m_bRaceMusicRestored ? 1 : 0,
                 nativeUpdate.m_nRestoredRaceEvent,
                 nativeUpdate.m_bRaceAudioGateAcquired ? 1 : 0,
-                nativeUpdate.m_bRaceAudioGateHeld ? 1 : 0);
+                nativeUpdate.m_bRaceAudioGateHeld ? 1 : 0,
+                nativeUpdate.m_nControl,
+                nativeUpdate.m_bControlPublished ? 1 : 0);
             DebugWrite(line);
         }
     }
@@ -2860,34 +2899,58 @@ private:
 
         m_race.GetRuntime().m_bResolutionInProgress = true;
 
-        // Native race completion waits until every participant has passed
-        // through Game_NotifyRaceFinished.  CommitRacerBust supplies the
-        // correct Busted/DNF state, but the police objective used to notify
-        // only PlayerCar.  Consequently standings appeared while the
-        // post-race frontend kept waiting for the arrested racers forever.
-        int resolvedArrests = 0;
+        // Publish arrested opponents into GRaceStatus without re-entering the
+        // finish-line function with a Simable already transitioned by
+        // CommitRacerBust. The latter queues an invalid asynchronous frontend
+        // operation and crashes after this function returns.
+        int publishedArrests = 0;
+        int publishedFinishers = 0;
+        const CRaceStatus raceStatus =
+            CRaceStatus::Get();
         for (int index = 0;
              index < m_race.GetArrestedOpponentCount();
              ++index) {
             void* arrested =
                 m_race.GetArrestedOpponent(index);
-            if (!IsReadable(arrested) ||
-                !CRaceStatus::Get().
-                    ContainsRacer(arrested)) {
-                continue;
+            const auto racer =
+                raceStatus.FindRacer(arrested);
+            if (racer.PublishBustedDidNotFinish()) {
+                ++publishedArrests;
             }
-            m_hooks.m_pNotifyRaceFinished(arrested);
-            ++resolvedArrests;
+        }
+        for (int index = 0;
+             index < m_race.GetFinishedOpponentCount();
+             ++index) {
+            void* finisher =
+                m_race.GetFinishedOpponent(index);
+            const auto racer =
+                raceStatus.FindRacer(finisher);
+            if (racer.PublishFinished()) {
+                ++publishedFinishers;
+            }
         }
         const int result =
             m_hooks.m_pNotifyRaceFinished(playerSimable);
-        // NotifyRaceFinished records the participant result. Stock
-        // finish-line scripts then publish ShowRaceOverSummary, which is the
-        // event that advances gameplay/frontend out of the active race.
-        // PlayerCar never crosses the finish line for a police objective, so
-        // reproduce that complete native pair here.
-        const bool summaryQueued =
-            CRaceStatus::Get().ShowRaceOverSummary();
+        // PlayerCar never crosses the finish trigger in a police objective,
+        // and the native notifier cannot map its police-side activity back
+        // to the ordinary racer result. Resolve that final participant
+        // explicitly, then close GRaceStatus through its stock setter.
+        const auto playerRacer =
+            raceStatus.FindRacer(playerSimable);
+        const bool playerPublished =
+            victory
+                ? playerRacer.PublishFinished()
+                : playerRacer.PublishDidNotFinish();
+        const bool raceClosed =
+            raceStatus.SetActivelyRacing(false);
+        // The native finish script first publishes the transient placement
+        // message. Its HUD action later constructs EShowResults, but a police
+        // objective has no player finish-line action to perform that second
+        // step. Queue it for the end of this HUD tick, after the final access
+        // to the outgoing HUD object.
+        const bool raceOverMessageQueued =
+            raceStatus.ShowRaceOverMessage();
+        m_world.m_bPostRaceResultsPending = true;
         m_race.GetRuntime().m_bResolutionInProgress = false;
         m_race.GetRules().MarkFinalized();
 
@@ -2895,19 +2958,40 @@ private:
         // event-scoped finish roster until GRaceStatus leaves this world;
         // otherwise the finished racers become valid pursuit targets again
         // during the transition.
-        char line[256]{};
+        char line[352]{};
         wsprintfA(
             line,
             "police %s objective handed to native race finish: "
-            "player=%p result=%ld summary=%ld "
-            "nativeArrests=%ld arrested=%ld/%ld",
+            "player=%p result=%ld raceOverMessage=%ld "
+            "playerPublished=%ld raceClosed=%ld "
+            "publishedArrests=%ld publishedFinishers=%ld "
+            "arrested=%ld/%ld",
             victory ? "victory" : "failure",
             playerSimable, result,
-            summaryQueued ? 1L : 0L,
-            resolvedArrests,
+            raceOverMessageQueued ? 1L : 0L,
+            playerPublished ? 1L : 0L,
+            raceClosed ? 1L : 0L,
+            publishedArrests,
+            publishedFinishers,
             m_race.GetRules().ArrestedCount(),
             m_race.GetRules().OpponentCount());
         DebugWrite(line);
+    }
+
+    void ShowPendingPostRaceResults() {
+        if (!m_world.m_bPostRaceResultsPending) {
+            return;
+        }
+
+        // Clear first: EShowResults changes the frontend package immediately
+        // and may prevent this HUD widget from receiving another tick.
+        m_world.m_bPostRaceResultsPending = false;
+        const bool shown =
+            CRaceStatus::Get().ShowPostRaceResults();
+        DebugWrite(
+            shown
+                ? "native PostRace_Results frontend opened"
+                : "failed to construct native EShowResults event");
     }
 
     bool UpdatePoliceRaceObjective(
@@ -4063,6 +4147,9 @@ private:
         // Apply after the stock tick so a local-player pursuit writer cannot
         // restore BUSTED/EVADE values during this HUD pass.
         ApplyPursuitHud(hud);
+        // This must remain the final operation. EShowResults synchronously
+        // replaces the frontend package, invalidating the current HUD object.
+        ShowPendingPostRaceResults();
     }
 
     void* OnFindInterface(

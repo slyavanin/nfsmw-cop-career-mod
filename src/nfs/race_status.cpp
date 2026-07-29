@@ -2,9 +2,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
+#include "nfs/executable_profile.hpp"
 #include "nfs/game_memory.hpp"
 
 namespace cpa::nfs
@@ -16,7 +18,12 @@ constexpr int MAX_RACERS = 16;
 
 using TGetGameElement = void*(CPA_CDECL*)(int);
 using TGetRaceType = int(CPA_THISCALL*)(void*);
-using TShowRaceOverSummary = void(CPA_CDECL*)();
+using TShowRaceOverMessage = void(CPA_CDECL*)();
+using TAllocateEvent = void*(CPA_CDECL*)(std::size_t);
+using TConstructShowResultsEvent =
+    void*(CPA_THISCALL*)(void*, int, bool);
+using TSetActivelyRacing =
+    void(CPA_THISCALL*)(void*, bool);
 
 void* GetRacerSimable(int nIndex)
 {
@@ -78,6 +85,22 @@ bool CRacerInfo::ReadFlag(std::size_t nOffset) const
     return pInfo[nOffset] != 0;
 }
 
+bool CRacerInfo::WriteFlag(
+    std::size_t nOffset, bool bValue) const
+{
+    if (!IsValid() ||
+        nOffset >= game::layout::RaceInfoStride)
+    {
+        return false;
+    }
+    auto* pInfo =
+        static_cast<std::uint8_t*>(m_pRaceStatus) +
+        game::layout::RaceInfo +
+        m_nIndex * game::layout::RaceInfoStride;
+    pInfo[nOffset] = bValue ? 1u : 0u;
+    return true;
+}
+
 bool CRacerInfo::IsKnockedOut() const
 {
     return ReadFlag(game::layout::RacerKnockedOut);
@@ -135,6 +158,32 @@ bool CRacerInfo::IsAvailablePursuitTarget() const
     return IsValid() &&
         GetSimable() != nullptr &&
         !IsEliminated();
+}
+
+bool CRacerInfo::PublishBustedDidNotFinish() const
+{
+    // CommitRacerBust owns the vehicle/AI transition. GRaceStatus keeps a
+    // separate result record which must be updated for the post-race script,
+    // but calling Game_NotifyRaceFinished with the arrested Simable re-enters
+    // finish-line code that assumes a live racer and corrupts its async UI
+    // work item. Publish only the two result flags consumed by standings.
+    return WriteFlag(game::layout::RacerBusted, true) &&
+        WriteFlag(
+            game::layout::RacerDidNotFinish, true);
+}
+
+bool CRacerInfo::PublishFinished() const
+{
+    return WriteFlag(game::layout::RacerFinished, true) &&
+        WriteFlag(
+            game::layout::RacerDidNotFinish, false);
+}
+
+bool CRacerInfo::PublishDidNotFinish() const
+{
+    return WriteFlag(game::layout::RacerFinished, false) &&
+        WriteFlag(
+            game::layout::RacerDidNotFinish, true);
 }
 
 CRaceStatus::CRaceStatus() = default;
@@ -224,6 +273,32 @@ bool CRaceStatus::IsDrivingSessionActive() const
     return IsRacing();
 }
 
+bool CRaceStatus::SetActivelyRacing(bool bActive) const
+{
+    const auto address = GameMemory::Rebase(
+        game::address::function::
+            RaceStatusSetActivelyRacing);
+    const auto* code =
+        reinterpret_cast<const std::uint8_t*>(address);
+    if (!IsValid() ||
+        !GameMemory::IsReadable(
+            code,
+            sizeof(profile::
+                kExpectedRaceStatusSetActivelyRacingPrologue)) ||
+        std::memcmp(
+            code,
+            profile::
+                kExpectedRaceStatusSetActivelyRacingPrologue,
+            sizeof(profile::
+                kExpectedRaceStatusSetActivelyRacingPrologue)) != 0)
+    {
+        return false;
+    }
+    reinterpret_cast<TSetActivelyRacing>(address)(
+        m_pNativeStatus, bActive);
+    return IsActivelyRacing() == bActive;
+}
+
 void* CRaceStatus::GetParameters() const
 {
     if (!IsValid())
@@ -273,27 +348,94 @@ int CRaceStatus::GetRacerCount() const
         : count;
 }
 
-bool CRaceStatus::ShowRaceOverSummary() const
+bool CRaceStatus::ShowRaceOverMessage() const
 {
     // NotifyRaceFinished may clear mActivelyRacing before returning. The
-    // stock script still raises the summary event afterwards, so validity of
-    // the singleton—not the transient racing flag—is the correct guard.
+    // stock script still raises the race-over message afterwards, so validity
+    // of the singleton—not the transient racing flag—is the correct guard.
     if (!IsValid())
     {
         return false;
     }
 
-    const auto showSummary =
-        reinterpret_cast<TShowRaceOverSummary>(
+    const auto showMessage =
+        reinterpret_cast<TShowRaceOverMessage>(
             GameMemory::Rebase(
-                game::address::function::ShowRaceOverSummary));
+                game::address::function::ShowRaceOverMessage));
     if (!GameMemory::IsExecutableAddress(
-            reinterpret_cast<void*>(showSummary)))
+            reinterpret_cast<void*>(showMessage)))
     {
         return false;
     }
 
-    showSummary();
+    showMessage();
+    return true;
+}
+
+bool CRaceStatus::ShowPostRaceResults() const
+{
+    // EShowRaceOverMessage and EShowResults are distinct native events. The
+    // former displays the position banner; the latter synchronously opens
+    // PostRace_Results.fng. Police objectives do not pass through the stock
+    // HUD action that normally constructs EShowResults, so reproduce that
+    // final event explicitly.
+    const auto allocateAddress = GameMemory::Rebase(
+        game::address::function::AllocateEvent);
+    const auto constructAddress = GameMemory::Rebase(
+        game::address::function::
+            ConstructShowResultsEvent);
+    const auto* allocateCode =
+        reinterpret_cast<const std::uint8_t*>(
+            allocateAddress);
+    const auto* constructCode =
+        reinterpret_cast<const std::uint8_t*>(
+            constructAddress);
+    if (!IsValid() ||
+        !GameMemory::IsReadable(
+            allocateCode,
+            sizeof(profile::
+                kExpectedAllocateEventPrologue)) ||
+        std::memcmp(
+            allocateCode,
+            profile::kExpectedAllocateEventPrologue,
+            sizeof(profile::
+                kExpectedAllocateEventPrologue)) != 0 ||
+        !GameMemory::IsReadable(
+            constructCode,
+            sizeof(profile::
+                kExpectedConstructShowResultsEventPrologue)) ||
+        std::memcmp(
+            constructCode,
+            profile::
+                kExpectedConstructShowResultsEventPrologue,
+            sizeof(profile::
+                kExpectedConstructShowResultsEventPrologue)) != 0)
+    {
+        return false;
+    }
+
+    constexpr std::size_t SHOW_RESULTS_EVENT_SIZE = 0x10u;
+    constexpr int POST_RACE_RESULTS = 0;
+    // The stock constructor's second argument suppresses the transition when
+    // the ordinary frontend gate is closed. That gate is already closed by
+    // SetActivelyRacing(false) in the police finish path, so false selects
+    // the constructor's native forced-transition branch.
+    constexpr bool RESPECT_FRONTEND_GATE = false;
+
+    void* pEvent =
+        reinterpret_cast<TAllocateEvent>(allocateAddress)(
+            SHOW_RESULTS_EVENT_SIZE);
+    if (!GameMemory::IsReadable(
+            pEvent, SHOW_RESULTS_EVENT_SIZE))
+    {
+        return false;
+    }
+
+    reinterpret_cast<TConstructShowResultsEvent>(
+        constructAddress)(
+            pEvent,
+            POST_RACE_RESULTS,
+            RESPECT_FRONTEND_GATE);
     return true;
 }
 

@@ -158,6 +158,14 @@ int CPoliceRace::GetFinishedOpponentCount() const
     return m_nFinishedOpponentCount;
 }
 
+void* CPoliceRace::GetFinishedOpponent(int nIndex) const
+{
+    return nIndex >= 0 &&
+            nIndex < m_nFinishedOpponentCount
+        ? m_pFinishedOpponents[nIndex]
+        : nullptr;
+}
+
 PoliceRacePursuitState CPoliceRace::ClassifyPursuit(
     void* pPursuit) const
 {

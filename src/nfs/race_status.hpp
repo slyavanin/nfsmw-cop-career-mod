@@ -33,9 +33,13 @@ public:
     bool IsDisabled() const;
     bool IsEliminated() const;
     bool IsAvailablePursuitTarget() const;
+    bool PublishBustedDidNotFinish() const;
+    bool PublishFinished() const;
+    bool PublishDidNotFinish() const;
 
 private:
     bool ReadFlag(std::size_t nOffset) const;
+    bool WriteFlag(std::size_t nOffset, bool bValue) const;
 
     void* m_pRaceStatus = nullptr;
     int m_nIndex = -1;
@@ -59,11 +63,13 @@ public:
     bool IsFreeroam() const;
     bool IsRacing() const;
     bool IsDrivingSessionActive() const;
+    bool SetActivelyRacing(bool bActive) const;
 
     void* GetParameters() const;
     int GetRaceType() const;
     int GetRacerCount() const;
-    bool ShowRaceOverSummary() const;
+    bool ShowRaceOverMessage() const;
+    bool ShowPostRaceResults() const;
     CRacerInfo GetRacer(int nIndex) const;
     CRacerInfo FindRacer(void* pSimable) const;
     bool ContainsRacer(void* pSimable) const;

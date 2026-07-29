@@ -28,6 +28,8 @@ struct SInteractiveMusicFlowUpdate
     bool m_bRaceMusicRestored = false;
     bool m_bMusicStarted = false;
     bool m_bMusicStopped = false;
+    bool m_bControlPublished = false;
+    int m_nControl = -1;
     int m_nMusicSlotState = -1;
     std::uint32_t m_nRestoredRaceEvent = 0;
 };
@@ -53,6 +55,9 @@ private:
         SInteractiveMusicFlowUpdate& update);
     void StopInteractiveScore(
         SInteractiveMusicFlowUpdate& update);
+    void PublishPursuitControl(
+        const SPolicePursuitMusicUpdate& source,
+        SInteractiveMusicFlowUpdate& update);
     int GetCurrentSlotState(void* pMusicFlow) const;
     bool IsAudibleSlotState(int nState) const;
     void RestoreRaceScore(
@@ -71,6 +76,7 @@ private:
     std::uint32_t m_nRaceMusicEvent = 0;
     std::uint32_t m_dwRaceFallbackStartedAt = 0;
     bool m_bRaceFallbackUnavailable = false;
+    bool m_bRaceInteractiveConfirmed = false;
     int* m_pRaceAudioGate = nullptr;
     int m_nRaceAudioGatePrevious = 0;
 };

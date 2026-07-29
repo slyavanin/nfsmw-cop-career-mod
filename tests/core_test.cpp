@@ -48,8 +48,22 @@ int main() {
         game::address::function::NotifyRaceFinished ==
         0x006119F0u);
     Require(
-        game::address::function::ShowRaceOverSummary ==
+        game::address::function::ShowRaceOverMessage ==
         0x006120C0u);
+    Require(
+        game::address::function::AllocateEvent ==
+        0x00627400u);
+    Require(
+        game::address::function::
+            ConstructShowResultsEvent ==
+        0x00642140u);
+    Require(
+        game::address::function::
+            RaceStatusSetActivelyRacing ==
+        0x00604050u);
+    Require(
+        game::address::function::MusicFlowSetControl ==
+        0x004DFB80u);
     Require(
         game::layout::PursuitIsPerpBusted == 0xE8u);
     Require(
@@ -591,6 +605,10 @@ int main() {
     Require(
         raceEntity.GetFinishedOpponentCount() == 1);
     Require(
+        raceEntity.GetFinishedOpponent(0) == racer);
+    Require(
+        raceEntity.GetFinishedOpponent(1) == nullptr);
+    Require(
         raceEntity.AddFinishedOpponent(
             secondEvent, otherRacer));
     Require(
@@ -627,6 +645,9 @@ int main() {
 
     musicContext.m_bJoinPending = false;
     musicContext.m_bPursuitConfirmed = true;
+    musicContext.m_bTargetInSight = true;
+    musicContext.m_fDistanceToTargetSquared =
+        160.0f * 160.0f;
     musicUpdate =
         pursuitMusic.Synchronize(musicContext);
     Require(musicUpdate.m_bAcquire);
@@ -634,7 +655,23 @@ int main() {
     Require(musicUpdate.m_bPublish);
     Require(!musicUpdate.m_bRelease);
     Require(musicUpdate.m_bRaceOperation);
+    Require(musicUpdate.m_bControlValid);
+    Require(
+        musicUpdate.m_nControl >= 0 &&
+        musicUpdate.m_nControl <= 127);
     Require(pursuitMusic.IsAcquired());
+    const int distantControl =
+        musicUpdate.m_nControl;
+
+    musicContext.m_fDistanceToTargetSquared =
+        20.0f * 20.0f;
+    musicContext.m_fArrestProgress = 0.8f;
+    musicContext.m_fPoliceSpeed = 45.0f;
+    musicContext.m_fTargetSpeed = 20.0f;
+    musicUpdate =
+        pursuitMusic.Synchronize(musicContext);
+    Require(
+        musicUpdate.m_nControl > distantControl);
 
     // A completed target inside a police race retains the MusicFlow lease but
     // must not re-publish the terminal pursuit as active.

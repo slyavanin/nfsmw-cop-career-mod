@@ -33,10 +33,17 @@ inline constexpr std::uintptr_t GetRaceType = 0x005FAA20u;
 // until the arrest objective has resolved, then re-enters this exact path so
 // timing, results, rewards and post-race flow remain native.
 inline constexpr std::uintptr_t NotifyRaceFinished = 0x006119F0u;
-// Script-native companion to NotifyRaceFinished. The stock finish-line
-// script raises this event after publishing the participant result so the
-// gameplay/frontend flow can leave the active race and show standings.
-inline constexpr std::uintptr_t ShowRaceOverSummary = 0x006120C0u;
+// Queues EShowRaceOverMessage for the first local player. This is only the
+// transient placement message; it does not open the post-race frontend.
+inline constexpr std::uintptr_t ShowRaceOverMessage = 0x006120C0u;
+// The game's frame-event arena allocator. Native event producers allocate
+// their variable-sized E* messages here before invoking the event
+// constructor.
+inline constexpr std::uintptr_t AllocateEvent = 0x00627400u;
+// EShowResults constructor. Result type zero selects PostRace_Results.fng;
+// type one selects PostRace_Pursuit.fng.
+inline constexpr std::uintptr_t ConstructShowResultsEvent =
+    0x00642140u;
 inline constexpr std::uintptr_t HudWidgetArrayTick = 0x0058CA30u;
 inline constexpr std::uintptr_t HudMinimapTick = 0x0059DB50u;
 inline constexpr std::uintptr_t SetUiObjectColor = 0x005157E0u;
@@ -121,6 +128,17 @@ inline constexpr std::uintptr_t MusicFlowStartLicensed =
     0x004DF110u;
 inline constexpr std::uintptr_t MusicFlowStartInteractive =
     0x004DF1C0u;
+// MusicFlow's native "Control" message receiver. The stock SoundAI pursuit
+// activity publishes a normalized 0..127 value through this receiver every
+// frame. Police-player mode supplies the same signal with the AI racer as
+// the perpetrator and PlayerCar as the pursuing unit.
+inline constexpr std::uintptr_t MusicFlowSetControl =
+    0x004DFB80u;
+// GRaceStatus::SetActivelyRacing. Completing a police objective does not
+// pass PlayerCar through the normal finish-line trigger, so the objective
+// controller invokes this stock setter after publishing every racer result.
+inline constexpr std::uintptr_t RaceStatusSetActivelyRacing =
+    0x00604050u;
 // IPursuit::ShouldTerminate. AICopManager calls this before pursuit
 // maintenance and destroys the pursuit when it returns true.
 inline constexpr std::uintptr_t ShouldTerminatePursuit = 0x0040ADC0u;

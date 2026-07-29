@@ -20,6 +20,10 @@ struct SPoliceWorld
     volatile LONG m_bTransitionCleanupComplete = 1;
     int m_nLastModeGate = -1;
     bool m_bInsideMinimapTick = false;
+    // EShowResults changes frontend packages synchronously. FinalizePoliceRace
+    // runs before the native HUD tick, so the transition must be deferred
+    // until no code will touch that HUD instance again.
+    bool m_bPostRaceResultsPending = false;
 };
 
 } // namespace cpa

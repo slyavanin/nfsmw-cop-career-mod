@@ -33,6 +33,7 @@ public:
     bool AddFinishedOpponent(void* pEvent, void* pRacer);
     bool IsFinishedOpponent(void* pEvent, void* pRacer) const;
     int GetFinishedOpponentCount() const;
+    void* GetFinishedOpponent(int nIndex) const;
     PoliceRacePursuitState ClassifyPursuit(void* pPursuit) const;
 
     PoliceRaceController& GetRules();

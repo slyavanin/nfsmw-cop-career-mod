@@ -25,6 +25,8 @@ using StartLicensedMusicFn =
     void(CPA_THISCALL*)(void*, std::uint32_t);
 using StopInteractiveMusicFn =
     void(CPA_THISCALL*)(void*);
+using SetInteractiveControlFn =
+    void(CPA_THISCALL*)(void*, const void*);
 
 constexpr std::uintptr_t kMusicFlowHeapScanBegin =
     0x01000000u;
@@ -147,6 +149,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     result.m_bRaceOperation =
         update.m_bRaceOperation;
     StartInteractiveScore(result);
+    PublishPursuitControl(update, result);
     return result;
 }
 
@@ -202,6 +205,42 @@ void CInteractiveMusicFlow::ResetRaceFallback()
     m_nRaceMusicEvent = 0;
     m_dwRaceFallbackStartedAt = 0;
     m_bRaceFallbackUnavailable = false;
+    m_bRaceInteractiveConfirmed = false;
+}
+
+void CInteractiveMusicFlow::PublishPursuitControl(
+    const SPolicePursuitMusicUpdate& source,
+    SInteractiveMusicFlowUpdate& update)
+{
+    if (!source.m_bControlValid ||
+        !update.m_pMusicFlow ||
+        update.m_nMusicMode !=
+            game::layout::MusicFlowModeInteractive ||
+        IsAudioPaused() ||
+        !MatchesNativeCode(
+            game::address::function::MusicFlowSetControl,
+            profile::kExpectedMusicFlowSetControlPrologue))
+    {
+        return;
+    }
+
+    // The native Control subscriber reads the signed dword at +0x18 from
+    // MNotifyMusicFlow. Supplying that exact message shape preserves the
+    // game's own interactive bank, state transitions and stem mixer.
+    std::uint8_t message[0x1Cu]{};
+    const int control =
+        std::clamp(source.m_nControl, 0, 127);
+    std::memcpy(
+        message + 0x18u,
+        &control,
+        sizeof(control));
+    reinterpret_cast<SetInteractiveControlFn>(
+        GameMemory::Rebase(
+            game::address::function::MusicFlowSetControl))(
+                update.m_pMusicFlow,
+                message);
+    update.m_bControlPublished = true;
+    update.m_nControl = control;
 }
 
 bool CInteractiveMusicFlow::IsSupportedMusicFlow(
@@ -360,6 +399,16 @@ void CInteractiveMusicFlow::StartInteractiveScore(
     if (mode == game::layout::MusicFlowModeInteractive)
     {
         if (update.m_bRaceOperation &&
+            update.m_bMusicAudible)
+        {
+            // A pursuit bank which has produced one audible slot is valid.
+            // Interactive music legitimately exposes a non-playing slot for
+            // a frame while changing stems; that transition must not be
+            // mistaken for a failed race-bank load after the startup timer.
+            m_bRaceInteractiveConfirmed = true;
+        }
+        if (update.m_bRaceOperation &&
+            !m_bRaceInteractiveConfirmed &&
             m_pRaceFallbackPursuit ==
                 update.m_pPursuit &&
             !update.m_bMusicAudible &&
