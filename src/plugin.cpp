@@ -29,6 +29,7 @@
 #include "player/police_player.hpp"
 #include "pursuit/police_bullhorn_controller.hpp"
 #include "pursuit/police_player_session.hpp"
+#include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/police_radio_controller.hpp"
 #include "pursuit/police_suspect_observation_controller.hpp"
 #include "pursuit/police_pursuit_request_target.hpp"
@@ -59,6 +60,8 @@ constexpr DWORD kPursuitJoinFailureHudMs = 2500;
 constexpr DWORD kPursuitTelemetryRefreshMs = 2000;
 constexpr DWORD kBustedAiStopGoalRefreshMs = 500;
 constexpr DWORD kTargetSwitchRequestTimeoutMs = 3000;
+constexpr DWORD kPursuitContinuationResolveTimeoutMs = 12000;
+constexpr float kPursuitContinuationResolveRangeMeters = 350.0f;
 
 using cpa::PoliceRaceController;
 using cpa::PoliceRaceOutcome;
@@ -67,11 +70,13 @@ using cpa::PoliceRaceRoster;
 using cpa::CPoliceHUD;
 using cpa::CPolicePlayer;
 using cpa::CPolicePursuit;
+using cpa::CPolicePursuitContinuation;
 using cpa::CPoliceRace;
 using cpa::CPoliceSiren;
 using cpa::SPoliceConfiguration;
 using cpa::SPoliceHookState;
 using cpa::SPoliceWorld;
+using cpa::EPolicePursuitTransitionReason;
 using PursuitTargetContext = cpa::PursuitTarget;
 using cpa::Vector3;
 using cpa::nfs::PursuitStatus;
@@ -192,6 +197,7 @@ private:
     SPoliceWorld m_world;
     CPolicePlayer m_player{&LogMessage};
     CPolicePursuit m_pursuit;
+    CPolicePursuitContinuation m_pursuitContinuation;
     CPoliceRace m_race;
     CPoliceHUD m_hud;
     CPoliceSiren m_siren;
@@ -2068,6 +2074,208 @@ private:
         return m_pursuit.FindTarget(simable);
     }
 
+    void ObservePoliceRacePursuitContinuation() {
+        if (!PoliceArrestRaceActive() ||
+            (!m_pursuit.GetSession().IsActive() &&
+             !m_pursuit.GetSession().IsJoining())) {
+            return;
+        }
+
+        void* targetSimable =
+            m_pursuit.GetSession().IsActive()
+                ? m_pursuit.GetSession().activeTarget
+                : m_pursuit.GetSession().candidateTarget;
+        if (!IsReadable(targetSimable)) {
+            return;
+        }
+        const CIVehicle vehicle =
+            CSimable(targetSimable).GetVehicle();
+        if (!vehicle.IsValid()) {
+            return;
+        }
+        const PursuitTargetContext* target =
+            FindPursuitTarget(targetSimable);
+        const Vector3* position = vehicle.GetPosition();
+        m_pursuitContinuation.Observe(
+            targetSimable,
+            vehicle.GetName(),
+            target ? target->raceIndex : -1,
+            position ? &position->x : nullptr,
+            m_player.GetPursuitAI().canSeeTarget,
+            m_player.GetPursuitAI().
+                withinEngagementRadius);
+    }
+
+    bool SuspendPoliceRacePursuit(
+        EPolicePursuitTransitionReason reason,
+        DWORD now) {
+        ObservePoliceRacePursuitContinuation();
+        if (!m_pursuitContinuation.Suspend(
+                reason,
+                m_world.m_nGeneration,
+                now)) {
+            return false;
+        }
+
+        DebugWrite(
+            reason ==
+                    EPolicePursuitTransitionReason::
+                        RaceCompleted
+                ? "police pursuit suspended across race results"
+                : "police pursuit suspended across race exit");
+        return true;
+    }
+
+    PursuitTargetContext*
+    ResolveContinuedPursuitTarget() {
+        if (!m_pursuitContinuation.IsResolving()) {
+            return nullptr;
+        }
+
+        const auto& snapshot =
+            m_pursuitContinuation.GetSnapshot();
+        PursuitTargetContext* best = nullptr;
+        float bestDistanceSquared =
+            3.402823466e+38F;
+        const Vector3 previousPosition{
+            snapshot.m_fPositionX,
+            snapshot.m_fPositionY,
+            snapshot.m_fPositionZ};
+        for (int index = 0;
+             index < m_pursuit.TargetCount();
+             ++index) {
+            auto& target =
+                m_pursuit.GetTargets()[index];
+            const CIVehicle vehicle(target.vehicle);
+            const Vector3* position =
+                vehicle.GetPosition();
+            if (!m_pursuitContinuation.Matches(
+                    target.simable,
+                    vehicle.GetName(),
+                    position ? &position->x : nullptr,
+                    kPursuitContinuationResolveRangeMeters *
+                        kPursuitContinuationResolveRangeMeters)) {
+                continue;
+            }
+            if (target.simable ==
+                snapshot.m_pTransientSimable) {
+                return &target;
+            }
+            const float distanceSquared =
+                snapshot.m_bHasPosition && position
+                    ? DistanceSquared(
+                          previousPosition,
+                          *position)
+                    : target.distanceToPlayerSquared;
+            if (!best ||
+                distanceSquared < bestDistanceSquared) {
+                best = &target;
+                bestDistanceSquared = distanceSquared;
+            }
+        }
+        return best;
+    }
+
+    bool UpdateContinuedPursuit(
+        void* playerVehicle,
+        void* playerSimable,
+        DWORD now) {
+        const CRaceStatus raceStatus =
+            CRaceStatus::Get();
+        if (!raceStatus.IsFreeroam() ||
+            !m_pursuitContinuation.IsPending()) {
+            return false;
+        }
+
+        if (m_pursuitContinuation.IsSuspended()) {
+            // A post-race frontend can replace the gameplay HUD without
+            // exposing an intermediate loading tick. Treat the first driving
+            // Free Roam tick as a new logical world even when PlayerCar kept
+            // the same native address.
+            ++m_world.m_nGeneration;
+            if (m_world.m_nGeneration == 0) {
+                ++m_world.m_nGeneration;
+            }
+            if (!m_pursuitContinuation.BeginResolve(
+                    m_world.m_nGeneration,
+                    now)) {
+                return true;
+            }
+            SetPolicePlayerMinimapClassification(true);
+            DebugWrite(
+                "resolving suspended police pursuit in Free Roam");
+        }
+
+        if (m_pursuitContinuation.IsJoinPending()) {
+            void* continuedTarget =
+                m_pursuitContinuation.GetSnapshot().
+                    m_pResolvedSimable;
+            if (m_pursuit.GetSession().IsActive() &&
+                m_pursuitContinuation.IsJoinedTarget(
+                    m_pursuit.GetSession().activeTarget)) {
+                m_pursuitContinuation.Complete();
+                DebugWrite(
+                    "police pursuit continued after race transition");
+                return false;
+            }
+            if (m_pursuit.GetSession().HasJoinFailed() ||
+                m_pursuit.NativeJoinFailed()) {
+                if (static_cast<LONG>(
+                        m_pursuit.JoinFailureUntil() -
+                        now) > 0) {
+                    return true;
+                }
+                m_pursuit.GetSession().Reset();
+                m_pursuit.NativeJoinFailed() = false;
+                m_pursuit.JoinFailureUntil() = 0;
+                m_pursuitContinuation.ReturnToResolve();
+                DebugWrite(
+                    "retrying continued police pursuit join");
+            } else if (
+                !m_pursuit.GetSession().IsJoining() &&
+                (!m_pursuit.GetSession().IsActive() ||
+                 m_pursuit.GetSession().activeTarget !=
+                     continuedTarget)) {
+                m_pursuitContinuation.ReturnToResolve();
+            } else {
+                return true;
+            }
+        }
+
+        if (m_pursuitContinuation.HasResolveTimedOut(
+                now,
+                kPursuitContinuationResolveTimeoutMs)) {
+            m_pursuitContinuation.Reset();
+            DebugWrite(
+                "continued police pursuit cancelled: "
+                "suspect did not enter Free Roam world");
+            return false;
+        }
+
+        PursuitTargetContext* target =
+            ResolveContinuedPursuitTarget();
+        if (!target) {
+            return true;
+        }
+
+        m_pursuit.FocusTarget() = target->simable;
+        m_pursuit.GetDetection().
+            m_pAcceptedOffender = nullptr;
+        if (!DispatchNativeCopToSpeedingRacer(
+                playerVehicle,
+                playerSimable,
+                *target)) {
+            return true;
+        }
+        m_pursuitContinuation.MarkJoinPending(
+            target->simable);
+        m_hud.GetState().m_dwNextPanelRefresh = 0;
+        DebugWrite(
+            "continued suspect dispatched to PlayerCar "
+            "without a new ENTER request");
+        return true;
+    }
+
     bool IsSelectablePursuitTarget(
         const PursuitTargetContext& target,
         bool policeRace) {
@@ -2885,6 +3093,15 @@ private:
             return;
         }
 
+        if (victory) {
+            m_pursuitContinuation.Reset();
+        } else {
+            SuspendPoliceRacePursuit(
+                EPolicePursuitTransitionReason::
+                    RaceCompleted,
+                GetTickCount());
+        }
+        m_world.m_bPoliceRaceWasActive = false;
         StopPolicePursuitMusic();
         if (m_pursuit.GetSession().IsActive() ||
             m_pursuit.GetSession().IsJoining() ||
@@ -3174,6 +3391,7 @@ private:
 
     bool PolicePlayerEmergencyEquipmentActive() {
         return PlayerPursuitPresentationActive() ||
+            m_pursuitContinuation.IsJoinPending() ||
             (m_pursuit.GetTargetSelector().
                  IsInProgress() &&
              m_pursuit.GetSession().IsJoining());
@@ -3187,6 +3405,20 @@ private:
         const bool drivingSessionActive =
             policeMode && PolicePlayerDrivingSessionActive();
         if (!drivingSessionActive) {
+            if (m_world.m_bPoliceRaceWasActive) {
+                if (!m_pursuitContinuation.IsPending() &&
+                    (m_pursuit.GetSession().IsActive() ||
+                     m_pursuit.GetSession().IsJoining())) {
+                    SuspendPoliceRacePursuit(
+                        EPolicePursuitTransitionReason::
+                            RaceExited,
+                        GetTickCount());
+                } else if (
+                    !m_pursuitContinuation.IsPending()) {
+                    m_pursuitContinuation.Reset();
+                }
+                m_world.m_bPoliceRaceWasActive = false;
+            }
             // This flag is consumed by AICopManager and SoundAI hooks that can
             // run at other points in the same frame. Drop it before touching
             // native activity state so neither hook can resurrect the outgoing
@@ -3268,7 +3500,29 @@ private:
         const bool raceFeatures =
             PoliceRaceFeaturesEnabled() ||
             policeArrestRace;
+        if (m_world.m_bPoliceRaceWasActive &&
+            !policeArrestRace) {
+            const bool suspended =
+                SuspendPoliceRacePursuit(
+                    EPolicePursuitTransitionReason::
+                        RaceExited,
+                    GetTickCount());
+            if (suspended) {
+                StopPolicePursuitMusic();
+                m_pursuit.GetRadio().Clear();
+                m_pursuit.GetBullhorn().Clear();
+                DetachPlayerFromPursuit();
+                UpdatePlayerPoliceLights(
+                    m_player.GetLights().m_pVehicle,
+                    false);
+            }
+            m_world.m_bPoliceRaceWasActive = false;
+        }
         if (!m_world.m_bWasPoliceMode) {
+            ++m_world.m_nGeneration;
+            if (m_world.m_nGeneration == 0) {
+                ++m_world.m_nGeneration;
+            }
             m_pursuit.NextRetargetTime() = 0;
             m_hud.GetState().m_dwNextPanelRefresh = 0;
             m_hud.GetState().m_szPanelText[0] = '\0';
@@ -3286,6 +3540,12 @@ private:
                 SuppressTrackBarriers();
             }
             SetPolicePlayerMinimapClassification(true);
+            if (CRaceStatus::Get().IsFreeroam() &&
+                m_pursuitContinuation.IsSuspended()) {
+                m_pursuitContinuation.BeginResolve(
+                    m_world.m_nGeneration,
+                    GetTickCount());
+            }
             DebugWrite("police-player mode active");
         }
         if (raceFeatures) {
@@ -3294,6 +3554,8 @@ private:
             RestoreTrackBarriers();
         }
         m_world.m_bWasPoliceMode = true;
+        m_world.m_bPoliceRaceWasActive =
+            policeArrestRace;
         InterlockedExchange(
             &m_world.m_bTransitionCleanupComplete, 0L);
         InterlockedExchange(&m_world.m_bPoliceRuntimeActive, 1L);
@@ -3343,6 +3605,12 @@ private:
             }
         }
 
+        const bool continuingPursuit =
+            !policeArrestRace &&
+            UpdateContinuedPursuit(
+                playerVehicle,
+                playerSimable,
+                now);
         UpdatePursuitTargetSelection(
             playerVehicle,
             playerSimable,
@@ -3350,6 +3618,7 @@ private:
             now);
         UpdateBustedAiRacerControl(now);
         if (policeArrestRace) {
+            ObservePoliceRacePursuitContinuation();
             const bool raceFinalized =
                 UpdatePoliceRaceObjective(
                     playerVehicle, playerSimable, now);
@@ -3366,8 +3635,10 @@ private:
             if (m_race.GetRules().IsActive()) {
                 m_race.Reset();
             }
-            UpdateSpeedingRacerDetection(
-                playerVehicle, playerSimable, now);
+            if (!continuingPursuit) {
+                UpdateSpeedingRacerDetection(
+                    playerVehicle, playerSimable, now);
+            }
         }
         UpdatePlayerPoliceLights(
             playerVehicle,

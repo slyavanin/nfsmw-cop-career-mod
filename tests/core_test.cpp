@@ -17,6 +17,7 @@
 #include "pursuit/player_attachable.hpp"
 #include "pursuit/player_pursuit_ai.hpp"
 #include "pursuit/police_player_session.hpp"
+#include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/police_target_selector.hpp"
 #include "race/police_race.hpp"
 #include "race/police_race_controller.hpp"
@@ -447,6 +448,48 @@ int main() {
         cpa::PolicePursuitPhase::Cooldown);
     pursuit.Finish();
     Require(!pursuit.IsActive());
+
+    cpa::CPolicePursuitContinuation continuation{};
+    const float racePosition[3] = {
+        100.0f, 2.0f, 200.0f};
+    continuation.Observe(
+        racer, "is300", 2,
+        racePosition, true, true);
+    Require(continuation.HasObservedTarget());
+    Require(continuation.Suspend(
+        cpa::EPolicePursuitTransitionReason::
+            RaceCompleted,
+        4u, 1000u));
+    Require(continuation.IsSuspended());
+    Require(!continuation.BeginResolve(4u, 1100u));
+    Require(continuation.BeginResolve(5u, 1200u));
+    Require(continuation.IsResolving());
+    const float nearbyPosition[3] = {
+        120.0f, 2.0f, 220.0f};
+    const float distantPosition[3] = {
+        900.0f, 2.0f, 900.0f};
+    Require(continuation.Matches(
+        racer, "different", distantPosition, 1.0f));
+    Require(continuation.Matches(
+        otherRacer, "is300", nearbyPosition,
+        1000.0f));
+    Require(!continuation.Matches(
+        otherRacer, "is300", distantPosition,
+        1000.0f));
+    Require(!continuation.Matches(
+        otherRacer, "gto", nearbyPosition,
+        1000.0f));
+    Require(!continuation.HasResolveTimedOut(
+        1300u, 500u));
+    Require(continuation.HasResolveTimedOut(
+        1800u, 500u));
+    Require(continuation.MarkJoinPending(otherRacer));
+    Require(continuation.IsJoinPending());
+    Require(continuation.IsJoinedTarget(otherRacer));
+    continuation.ReturnToResolve();
+    Require(continuation.IsResolving());
+    continuation.Complete();
+    Require(!continuation.IsPending());
 
     cpa::PoliceRaceController policeRace{};
     cpa::PoliceRaceRoster roster{};

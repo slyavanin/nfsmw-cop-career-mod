@@ -267,8 +267,13 @@ bool CRaceStatus::IsDrivingSessionActive() const
     }
     if (IsFreeroam())
     {
-        return GetRacerCount() == 0 &&
-            GetParameters() == nullptr;
+        // GRaceStatus keeps the previous event parameters and racer roster
+        // alive while the post-race frontend consumes its standings. Those
+        // stale fields are not proof that Free Roam is inactive and previously
+        // prevented a COP* PlayerCar from being rebound after leaving a race.
+        // The loading flag and native play mode are the authoritative world
+        // lifetime signals here.
+        return true;
     }
     return IsRacing();
 }
