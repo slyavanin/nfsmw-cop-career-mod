@@ -131,7 +131,11 @@ bool PoliceUnitSoundRegistration::IsRegisteredFor(
     return IsRegistered() &&
         activity_ == activity &&
         vehicle_ == vehicle &&
-        simable_ == simable;
+        simable_ == simable &&
+        voiceActorId_ != 0 &&
+        soundAi_.HasVoiceActor(
+            activity_, voiceActorId_,
+            voiceActor_);
 }
 
 void* PoliceUnitSoundRegistration::Activity() const {

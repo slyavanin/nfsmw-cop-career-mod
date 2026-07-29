@@ -19,6 +19,10 @@ namespace
 
 using TryStartPursuitMusicFn =
     bool(CPA_THISCALL*)(void*);
+using StartInteractiveMusicFn =
+    void(CPA_THISCALL*)(void*, std::uint32_t);
+using StartLicensedMusicFn =
+    void(CPA_THISCALL*)(void*, std::uint32_t);
 using StopInteractiveMusicFn =
     void(CPA_THISCALL*)(void*);
 
@@ -26,6 +30,9 @@ constexpr std::uintptr_t kMusicFlowHeapScanBegin =
     0x01000000u;
 constexpr std::uintptr_t kMusicFlowHeapScanEnd =
     0x10000000u;
+constexpr std::uint32_t kDefaultPursuitMusicEvent =
+    0x016E7282u;
+constexpr DWORD kRaceInteractiveStartupTimeoutMs = 8000;
 bool IsReadableRegion(const MEMORY_BASIC_INFORMATION& region)
 {
     if (region.State != MEM_COMMIT ||
@@ -137,6 +144,8 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     m_pPublishedPursuit = update.m_pPursuit;
     result.m_nState = nState;
     result.m_bPublished = true;
+    result.m_bRaceOperation =
+        update.m_bRaceOperation;
     StartInteractiveScore(result);
     return result;
 }
@@ -183,6 +192,16 @@ void CInteractiveMusicFlow::Reset()
 {
     m_pPublishedSoundAi = nullptr;
     m_pPublishedPursuit = nullptr;
+    ResetRaceFallback();
+    ReleaseRaceAudioGate();
+}
+
+void CInteractiveMusicFlow::ResetRaceFallback()
+{
+    m_pRaceFallbackPursuit = nullptr;
+    m_nRaceMusicEvent = 0;
+    m_dwRaceFallbackStartedAt = 0;
+    m_bRaceFallbackUnavailable = false;
 }
 
 bool CInteractiveMusicFlow::IsSupportedMusicFlow(
@@ -306,14 +325,56 @@ void CInteractiveMusicFlow::StartInteractiveScore(
     {
         return;
     }
+    if (update.m_bRaceOperation &&
+        !AcquireRaceAudioGate(update))
+    {
+        return;
+    }
 
     auto& mode = game::Field<int>(
         musicFlow, game::layout::MusicFlowMode);
     update.m_nPreviousMusicMode = mode;
+    update.m_nMusicSlotState =
+        GetCurrentSlotState(musicFlow);
+    update.m_bMusicAudible =
+        IsAudibleSlotState(
+            update.m_nMusicSlotState);
+
+    // Once the race build has proved that its interactive bank is not
+    // available, do not enter the mode-1 timeout path again.  The licensed
+    // race flow may briefly publish mode 1 while changing slots; previously
+    // that transient value caused RestoreRaceScore to run every frame and
+    // continuously restarted (or silenced) the soundtrack.
+    if (update.m_bRaceOperation &&
+        m_bRaceFallbackUnavailable &&
+        m_pRaceFallbackPursuit ==
+            update.m_pPursuit)
+    {
+        ReleaseRaceAudioGate(&update);
+        update.m_nMusicMode = mode;
+        update.m_nRestoredRaceEvent =
+            m_nRaceMusicEvent;
+        return;
+    }
+
     if (mode == game::layout::MusicFlowModeInteractive)
     {
+        if (update.m_bRaceOperation &&
+            m_pRaceFallbackPursuit ==
+                update.m_pPursuit &&
+            !update.m_bMusicAudible &&
+            m_dwRaceFallbackStartedAt != 0 &&
+            static_cast<std::int32_t>(
+                GetTickCount() -
+                (m_dwRaceFallbackStartedAt +
+                 kRaceInteractiveStartupTimeoutMs)) >= 0)
+        {
+            RestoreRaceScore(update);
+            return;
+        }
         update.m_nMusicMode = mode;
-        update.m_bMusicStarted = true;
+        update.m_bMusicStarted =
+            update.m_bMusicAudible;
         return;
     }
 
@@ -326,18 +387,85 @@ void CInteractiveMusicFlow::StartInteractiveScore(
         return;
     }
 
+    if (update.m_bRaceOperation &&
+        m_pRaceFallbackPursuit != update.m_pPursuit)
+    {
+        ResetRaceFallback();
+        m_pRaceFallbackPursuit = update.m_pPursuit;
+        const auto currentEvent =
+            game::Field<std::uint32_t>(
+                musicFlow,
+                game::layout::MusicFlowCurrentEvent);
+        const auto previousEvent =
+            game::Field<std::uint32_t>(
+                musicFlow,
+                game::layout::MusicFlowPreviousEvent);
+        m_nRaceMusicEvent =
+            currentEvent != 0 &&
+            currentEvent !=
+                static_cast<std::uint32_t>(-1)
+                ? currentEvent
+                : previousEvent;
+    }
+
     update.m_bMusicStartAttempted = true;
     const auto tryStartPursuitMusic =
         reinterpret_cast<TryStartPursuitMusicFn>(
             GameMemory::Rebase(
                 game::address::function::
                     MusicFlowTryStartPursuitMusic));
-    const bool accepted =
+    bool accepted =
         tryStartPursuitMusic(musicFlow);
+
+    // The stock helper intentionally refuses while a closed race owns its
+    // normal soundtrack. Police arrest races are the one supported exception:
+    // clear the old race event exactly as the helper does, then enter the same
+    // MusicFlow virtual used by free-roam pursuits. This preserves the stock
+    // interactive stems instead of layering another audio channel.
+    if (!accepted &&
+        update.m_bRaceOperation &&
+        MatchesNativeCode(
+            game::address::function::
+                MusicFlowStartInteractive,
+            profile::
+                kExpectedMusicFlowStartInteractivePrologue))
+    {
+        update.m_bRaceMusicFallback = true;
+        game::Field<std::uint32_t>(
+            musicFlow,
+            game::layout::MusicFlowCurrentEvent) = 0;
+        const auto startInteractive =
+            reinterpret_cast<StartInteractiveMusicFn>(
+                GameMemory::Rebase(
+                    game::address::function::
+                        MusicFlowStartInteractive));
+        startInteractive(
+            musicFlow,
+            kDefaultPursuitMusicEvent);
+        m_dwRaceFallbackStartedAt =
+            GetTickCount();
+        accepted =
+            mode ==
+            game::layout::MusicFlowModeInteractive;
+    }
+    if (accepted &&
+        update.m_bRaceOperation &&
+        mode == game::layout::MusicFlowModeInteractive &&
+        m_dwRaceFallbackStartedAt == 0)
+    {
+        m_dwRaceFallbackStartedAt =
+            GetTickCount();
+    }
     update.m_nMusicMode = mode;
+    update.m_nMusicSlotState =
+        GetCurrentSlotState(musicFlow);
+    update.m_bMusicAudible =
+        IsAudibleSlotState(
+            update.m_nMusicSlotState);
     update.m_bMusicStarted =
         accepted &&
-        mode == game::layout::MusicFlowModeInteractive;
+        mode == game::layout::MusicFlowModeInteractive &&
+        update.m_bMusicAudible;
 }
 
 void CInteractiveMusicFlow::StopInteractiveScore(
@@ -361,6 +489,7 @@ void CInteractiveMusicFlow::StopInteractiveScore(
                 kExpectedMusicFlowStopInteractivePrologue))
     {
         update.m_nMusicMode = mode;
+        ReleaseRaceAudioGate(&update);
         return;
     }
 
@@ -373,6 +502,193 @@ void CInteractiveMusicFlow::StopInteractiveScore(
     update.m_nMusicMode = mode;
     update.m_bMusicStopped =
         mode == game::layout::MusicFlowModeStopped;
+    ReleaseRaceAudioGate(&update);
+}
+
+int CInteractiveMusicFlow::GetCurrentSlotState(
+    void* pMusicFlow) const
+{
+    if (!IsSupportedMusicFlow(pMusicFlow))
+    {
+        return -1;
+    }
+
+    const int slot = game::Field<int>(
+        pMusicFlow,
+        game::layout::MusicFlowCurrentSlot);
+    if (slot < 0 || slot >= 4)
+    {
+        return -1;
+    }
+    return game::Field<int>(
+        pMusicFlow,
+        static_cast<std::size_t>(slot) *
+                game::layout::MusicFlowSlotStride +
+            game::layout::MusicFlowSlotState);
+}
+
+bool CInteractiveMusicFlow::IsAudibleSlotState(
+    int nState) const
+{
+    return nState ==
+            game::layout::MusicFlowSlotPlaying ||
+        nState ==
+            game::layout::MusicFlowSlotFading ||
+        nState ==
+            game::layout::MusicFlowSlotCrossfading;
+}
+
+void CInteractiveMusicFlow::RestoreRaceScore(
+    SInteractiveMusicFlowUpdate& update)
+{
+    void* musicFlow = update.m_pMusicFlow;
+    if (!musicFlow)
+    {
+        return;
+    }
+
+    if (MatchesNativeCode(
+            game::address::function::
+                MusicFlowStopInteractive,
+            profile::
+                kExpectedMusicFlowStopInteractivePrologue))
+    {
+        const auto stopInteractive =
+            reinterpret_cast<StopInteractiveMusicFn>(
+                GameMemory::Rebase(
+                    game::address::function::
+                        MusicFlowStopInteractive));
+        stopInteractive(musicFlow);
+    }
+
+    const bool hasRaceEvent =
+        m_nRaceMusicEvent != 0 &&
+        m_nRaceMusicEvent !=
+            static_cast<std::uint32_t>(-1);
+    if (hasRaceEvent &&
+        MatchesNativeCode(
+            game::address::function::
+                MusicFlowStartLicensed,
+            profile::
+                kExpectedMusicFlowStartLicensedPrologue))
+    {
+        const auto startLicensed =
+            reinterpret_cast<StartLicensedMusicFn>(
+                GameMemory::Rebase(
+                    game::address::function::
+                        MusicFlowStartLicensed));
+        startLicensed(
+            musicFlow,
+            m_nRaceMusicEvent);
+        update.m_bRaceMusicRestored = true;
+        update.m_nRestoredRaceEvent =
+            m_nRaceMusicEvent;
+    }
+
+    m_bRaceFallbackUnavailable = true;
+    ReleaseRaceAudioGate(&update);
+    update.m_nMusicMode = game::Field<int>(
+        musicFlow, game::layout::MusicFlowMode);
+    update.m_nMusicSlotState =
+        GetCurrentSlotState(musicFlow);
+    update.m_bMusicAudible =
+        IsAudibleSlotState(
+            update.m_nMusicSlotState);
+    update.m_bMusicStarted = false;
+}
+
+bool CInteractiveMusicFlow::AcquireRaceAudioGate(
+    SInteractiveMusicFlowUpdate& update)
+{
+    if (m_pRaceAudioGate)
+    {
+        if (!GameMemory::IsReadable(
+                m_pRaceAudioGate,
+                sizeof(*m_pRaceAudioGate)))
+        {
+            m_pRaceAudioGate = nullptr;
+            m_nRaceAudioGatePrevious = 0;
+            return false;
+        }
+
+        if (*m_pRaceAudioGate == 0)
+        {
+            *m_pRaceAudioGate = 1;
+        }
+        update.m_bRaceAudioGateHeld =
+            *m_pRaceAudioGate > 0;
+        return update.m_bRaceAudioGateHeld;
+    }
+
+    auto** ppAudioManager = reinterpret_cast<void**>(
+        GameMemory::Rebase(
+            game::address::global::AudioManager));
+    if (!GameMemory::IsReadable(
+            ppAudioManager, sizeof(*ppAudioManager)) ||
+        !GameMemory::IsReadable(
+            *ppAudioManager,
+            game::layout::AudioManagerMusicContext +
+                sizeof(void*)))
+    {
+        return false;
+    }
+
+    void* pMusicContext = game::Field<void*>(
+        *ppAudioManager,
+        game::layout::AudioManagerMusicContext);
+    if (!GameMemory::IsReadable(
+            pMusicContext,
+            game::layout::
+                    AudioManagerPursuitScoreReferences +
+                sizeof(int)))
+    {
+        return false;
+    }
+
+    auto* pReferences = reinterpret_cast<int*>(
+        static_cast<std::uint8_t*>(pMusicContext) +
+        game::layout::
+            AudioManagerPursuitScoreReferences);
+    if (*pReferences > 0)
+    {
+        update.m_bRaceAudioGateHeld = true;
+        return true;
+    }
+    if (*pReferences != 0)
+    {
+        return false;
+    }
+
+    m_pRaceAudioGate = pReferences;
+    m_nRaceAudioGatePrevious = *pReferences;
+    *m_pRaceAudioGate = 1;
+    update.m_bRaceAudioGateAcquired = true;
+    update.m_bRaceAudioGateHeld = true;
+    return true;
+}
+
+void CInteractiveMusicFlow::ReleaseRaceAudioGate(
+    SInteractiveMusicFlowUpdate* pUpdate)
+{
+    if (!m_pRaceAudioGate)
+    {
+        return;
+    }
+
+    if (GameMemory::IsReadable(
+            m_pRaceAudioGate,
+            sizeof(*m_pRaceAudioGate)) &&
+        *m_pRaceAudioGate == 1)
+    {
+        *m_pRaceAudioGate =
+            m_nRaceAudioGatePrevious;
+        if (pUpdate)
+        {
+            pUpdate->m_bRaceAudioGateReleased = true;
+        }
+    }
+    m_pRaceAudioGate = nullptr;
+    m_nRaceAudioGatePrevious = 0;
 }
 
 } // namespace cpa::nfs

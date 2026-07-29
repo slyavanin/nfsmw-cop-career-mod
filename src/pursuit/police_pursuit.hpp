@@ -7,6 +7,7 @@
 #include "pursuit/police_player_session.hpp"
 #include "pursuit/police_pursuit_request_target.hpp"
 #include "pursuit/police_radio_controller.hpp"
+#include "pursuit/police_suspect_observation_controller.hpp"
 #include "pursuit/police_target_selector.hpp"
 #include "pursuit/pursuit_target.hpp"
 
@@ -58,6 +59,8 @@ public:
     PolicePursuitRequestTarget& GetRequestTarget();
     PoliceRadioController& GetRadio();
     PoliceBullhornController& GetBullhorn();
+    CPoliceSuspectObservationController&
+    GetSuspectObservations();
     CPolicePursuitMusic& GetMusic();
     PoliceTargetSelector& GetTargetSelector();
 
@@ -86,6 +89,8 @@ private:
     PolicePursuitRequestTarget m_requestTarget;
     PoliceRadioController m_radio;
     PoliceBullhornController m_bullhorn;
+    CPoliceSuspectObservationController
+        m_suspectObservations;
     CPolicePursuitMusic m_music;
     PoliceTargetSelector m_targetSelector;
     PursuitTarget m_targets[MAX_TARGETS]{};

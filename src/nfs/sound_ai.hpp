@@ -63,7 +63,26 @@ struct SoundAiBullhornUpdate {
     bool leaderAttempted = false;
     bool leaderAccepted = false;
     void* actor = nullptr;
+    void* event = nullptr;
     int actorState = -1;
+    int voiceActorCount = -1;
+};
+
+enum class EPoliceSuspectManeuver {
+    Brake,
+    Behaviour,
+    UTurn,
+};
+
+struct SoundAiSuspectManeuverUpdate {
+    EPoliceSuspectManeuver maneuver =
+        EPoliceSuspectManeuver::Behaviour;
+    bool attempted = false;
+    bool invoked = false;
+    bool pursuitContextMatched = false;
+    void* actor = nullptr;
+    void* event = nullptr;
+    int focus = -1;
     int voiceActorCount = -1;
 };
 
@@ -84,7 +103,8 @@ public:
 
     int VoiceActorCount(void* activity) const;
     bool HasVoiceActor(
-        void* activity, std::uint32_t actorId) const;
+        void* activity, std::uint32_t actorId,
+        void* expectedActor = nullptr) const;
     SoundAiVoiceActorUpdate AddPoliceVoiceActor(
         void* activity, void* vehicle) const;
     bool RemovePoliceVoiceActor(
@@ -96,6 +116,11 @@ public:
     SoundAiBullhornUpdate DispatchBullhorn(
         void* activity, void* actor,
         void* pursuit) const;
+    SoundAiSuspectManeuverUpdate
+    DispatchSuspectManeuver(
+        void* activity, void* actor,
+        void* pursuit,
+        EPoliceSuspectManeuver maneuver) const;
     SoundAiPursuitContextUpdate PreparePursuitStartContext(
         void* activity) const;
     SoundAiCooldownRecoveryUpdate RestorePursuitAfterCooldown(
@@ -119,6 +144,7 @@ private:
         std::uintptr_t preferredAddress,
         const std::uint8_t* expected,
         std::size_t expectedSize);
+    static bool IsActivePursuitFocus(int focus);
 };
 
 }  // namespace cpa::nfs

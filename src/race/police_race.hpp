@@ -26,6 +26,10 @@ public:
 
     void Reset();
     void ClearFinishedOpponents();
+    bool AddArrestedOpponent(void* pEvent, void* pRacer);
+    bool IsArrestedOpponent(void* pEvent, void* pRacer) const;
+    int GetArrestedOpponentCount() const;
+    void* GetArrestedOpponent(int nIndex) const;
     bool AddFinishedOpponent(void* pEvent, void* pRacer);
     bool IsFinishedOpponent(void* pEvent, void* pRacer) const;
     int GetFinishedOpponentCount() const;
@@ -35,9 +39,17 @@ public:
     SPoliceRaceRuntime& GetRuntime();
 
 private:
+    bool PublishEvent(void* pEvent);
+    bool ContainsResolvedOpponent(
+        void* const* pOpponents,
+        int nOpponentCount,
+        void* pRacer) const;
+
     PoliceRaceController m_rules;
     SPoliceRaceRuntime m_runtime;
-    void* volatile m_pFinishedEvent = nullptr;
+    void* volatile m_pResolvedEvent = nullptr;
+    void* m_pArrestedOpponents[MAX_RACERS]{};
+    int m_nArrestedOpponentCount = 0;
     void* m_pFinishedOpponents[MAX_RACERS]{};
     int m_nFinishedOpponentCount = 0;
 };

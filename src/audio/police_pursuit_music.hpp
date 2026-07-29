@@ -14,6 +14,7 @@ struct SPolicePursuitMusicContext
     bool m_bPursuitConfirmed = false;
     bool m_bJoinPending = false;
     bool m_bKeepBetweenTargets = false;
+    bool m_bRaceOperation = false;
 };
 
 struct SPolicePursuitMusicUpdate
@@ -25,6 +26,7 @@ struct SPolicePursuitMusicUpdate
     bool m_bMaintain = false;
     bool m_bPublish = false;
     bool m_bRelease = false;
+    bool m_bRaceOperation = false;
 };
 
 // Owns the police-side lifetime of the interactive pursuit score. It never

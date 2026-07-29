@@ -109,6 +109,18 @@ int main() {
             EaxCopSetupBullhorn ==
         0x00718DF0u);
     Require(
+        game::address::function::
+            EaxCopReportSuspectUTurn ==
+        0x00718FF0u);
+    Require(
+        game::address::function::
+            EaxCopReportSuspectBehaviour ==
+        0x00719060u);
+    Require(
+        game::address::function::
+            EaxCopReportSuspectBrake ==
+        0x007199D0u);
+    Require(
         game::address::function::SoundAiMakeLeader ==
         0x00713310u);
     Require(
@@ -141,6 +153,8 @@ int main() {
     Require(
         game::layout::SoundAiFlagBusted == 0x80u);
     Require(game::layout::SoundAiFocusPursuit == 1);
+    Require(game::layout::SoundAiFocusStrategy == 2);
+    Require(game::layout::SoundAiFocusAnytime == 5);
     Require(game::layout::SoundAiFocusLost == 666);
     Require(game::layout::SoundAiFocusTerminal == 999);
     Require(game::layout::EaxCopState == 0x0Cu);
@@ -148,6 +162,12 @@ int main() {
         game::layout::SoundAiStrategyFlow == 0x200u);
     Require(
         game::layout::StrategyFlowStage == 0x0Cu);
+    Require(
+        game::layout::AudioManagerMusicContext == 0x24u);
+    Require(
+        game::layout::
+            AudioManagerPursuitScoreReferences ==
+        0x28u);
     Require(
         game::address::vtable::EaxDispatch ==
         0x008B1E18u);
@@ -162,6 +182,12 @@ int main() {
         game::slot::EaxCopReportPursuitStart == 32u);
     Require(
         game::slot::EaxCopSetupBullhorn == 75u);
+    Require(
+        game::slot::EaxCopReportSuspectUTurn == 51u);
+    Require(
+        game::slot::EaxCopReportSuspectBehaviour == 79u);
+    Require(
+        game::slot::EaxCopReportSuspectBrake == 80u);
     Require(
         game::layout::HudPursuitBoardArrestProgress == 0x40u);
     Require(
@@ -540,6 +566,20 @@ int main() {
     void* const secondEvent =
         reinterpret_cast<void*>(0x9100);
     Require(
+        raceEntity.AddArrestedOpponent(
+            event, otherRacer));
+    Require(
+        !raceEntity.AddArrestedOpponent(
+            event, otherRacer));
+    Require(
+        raceEntity.IsArrestedOpponent(
+            event, otherRacer));
+    Require(
+        raceEntity.GetArrestedOpponentCount() == 1);
+    Require(
+        !raceEntity.AddFinishedOpponent(
+            event, otherRacer));
+    Require(
         raceEntity.AddFinishedOpponent(
             event, racer));
     Require(
@@ -553,6 +593,11 @@ int main() {
     Require(
         raceEntity.AddFinishedOpponent(
             secondEvent, otherRacer));
+    Require(
+        !raceEntity.IsArrestedOpponent(
+            secondEvent, otherRacer));
+    Require(
+        raceEntity.GetArrestedOpponentCount() == 0);
     Require(
         !raceEntity.IsFinishedOpponent(
             secondEvent, racer));
@@ -574,6 +619,7 @@ int main() {
     musicContext.m_pTarget = racer;
     musicContext.m_bRuntimeActive = true;
     musicContext.m_bJoinPending = true;
+    musicContext.m_bRaceOperation = true;
     auto musicUpdate =
         pursuitMusic.Synchronize(musicContext);
     Require(!musicUpdate.m_bAcquire);
@@ -587,6 +633,7 @@ int main() {
     Require(musicUpdate.m_bMaintain);
     Require(musicUpdate.m_bPublish);
     Require(!musicUpdate.m_bRelease);
+    Require(musicUpdate.m_bRaceOperation);
     Require(pursuitMusic.IsAcquired());
 
     // A completed target inside a police race retains the MusicFlow lease but

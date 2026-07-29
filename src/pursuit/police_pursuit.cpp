@@ -16,6 +16,7 @@ void CPolicePursuit::Reset()
     m_arrest = {};
     m_radio.Clear();
     m_bullhorn.Clear();
+    m_suspectObservations.Reset();
     m_music.Reset();
     m_targetSelector.Reset();
 }
@@ -64,6 +65,12 @@ PoliceRadioController& CPolicePursuit::GetRadio()
 PoliceBullhornController& CPolicePursuit::GetBullhorn()
 {
     return m_bullhorn;
+}
+
+CPoliceSuspectObservationController&
+CPolicePursuit::GetSuspectObservations()
+{
+    return m_suspectObservations;
 }
 
 CPolicePursuitMusic& CPolicePursuit::GetMusic()

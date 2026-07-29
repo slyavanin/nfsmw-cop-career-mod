@@ -27,7 +27,9 @@ using MakeLeaderFn =
 using UpdateStrategyFlowFn =
     void(CPA_THISCALL*)(void*);
 using AttemptVehicleStopFn =
-    void(CPA_THISCALL*)(void*, int);
+    void*(CPA_THISCALL*)(void*, int);
+using ReportSuspectManeuverFn =
+    void*(CPA_THISCALL*)(void*);
 
 constexpr int kMaximumVoiceActors = 64;
 constexpr int kMaximumActivityObjects = 256;
@@ -70,6 +72,12 @@ void* ResolveObjectAttachable(void* object) {
 }
 
 }  // namespace
+
+bool SoundAiFacade::IsActivePursuitFocus(int focus) {
+    return focus == game::layout::SoundAiFocusPursuit ||
+        focus == game::layout::SoundAiFocusStrategy ||
+        focus == game::layout::SoundAiFocusAnytime;
+}
 
 bool SoundAiFacade::IsUsableInterface(void* object) {
     if (!GameMemory::IsReadable(object, sizeof(void*) * 2)) {
@@ -275,7 +283,8 @@ int SoundAiFacade::VoiceActorCount(void* activity) const {
 }
 
 bool SoundAiFacade::HasVoiceActor(
-    void* activity, std::uint32_t actorId) const {
+    void* activity, std::uint32_t actorId,
+    void* expectedActor) const {
     VoiceActorPair* begin = nullptr;
     VoiceActorPair* end = nullptr;
     if (!ReadVoiceActors(activity, &begin, &end)) {
@@ -283,6 +292,8 @@ bool SoundAiFacade::HasVoiceActor(
     }
     for (auto* pair = begin; pair && pair != end; ++pair) {
         if (pair->unitId == actorId &&
+            (!expectedActor ||
+             pair->actor == expectedActor) &&
             GameMemory::IsReadable(pair->actor)) {
             return true;
         }
@@ -626,10 +637,10 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
             soundAi,
             game::layout::SoundAiPursuitState) ==
             game::layout::SoundAiPursuitStateInactive ||
-        game::Field<int>(
-            soundAi,
-            game::layout::SoundAiFocus) !=
-            game::layout::SoundAiFocusPursuit) {
+        !IsActivePursuitFocus(
+            game::Field<int>(
+                soundAi,
+                game::layout::SoundAiFocus))) {
         return update;
     }
     update.pursuitContextMatched = true;
@@ -694,14 +705,163 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
     }
 
     update.attempted = true;
+    // These requests are normally emitted by SoundAI's AnytimeEvents flow.
+    // A PlayerCar voice actor has no AICopCar observation task to promote
+    // that flow, so publish the same focus before queuing the native event.
+    // Leaving Strategy focus active creates a valid EAX event which the
+    // dispatcher never selects for playback.
+    game::Field<int>(
+        soundAi,
+        game::layout::SoundAiFocus) =
+        game::layout::SoundAiFocusAnytime;
     const auto attemptVehicleStop =
         reinterpret_cast<AttemptVehicleStopFn>(
             virtualFunction);
     // Native observation routing selects one of two urgency variants. The
     // regular stop request is variant 1; tactical escalation remains owned by
     // SoundAI's normal suspect-behaviour observations.
-    attemptVehicleStop(actor, 1);
-    update.invoked = true;
+    update.event =
+        attemptVehicleStop(actor, 1);
+    update.invoked =
+        GameMemory::IsReadable(update.event);
+    return update;
+}
+
+SoundAiSuspectManeuverUpdate
+SoundAiFacade::DispatchSuspectManeuver(
+    void* activity, void* actor,
+    void* pursuit,
+    EPoliceSuspectManeuver maneuver) const {
+    SoundAiSuspectManeuverUpdate update{};
+    update.actor = actor;
+    update.maneuver = maneuver;
+
+    void* soundAi = ResolvePrimary(activity);
+    if (!soundAi ||
+        !GameMemory::IsReadable(actor, sizeof(void*))) {
+        return update;
+    }
+
+    update.voiceActorCount = VoiceActorCount(activity);
+    if (update.voiceActorCount <= 0) {
+        return update;
+    }
+
+    auto** primarySlot = reinterpret_cast<void**>(
+        GameMemory::Rebase(
+            game::address::global::SoundAi));
+    if (!GameMemory::IsReadable(primarySlot) ||
+        *primarySlot != soundAi) {
+        return update;
+    }
+
+    VoiceActorPair* begin = nullptr;
+    VoiceActorPair* end = nullptr;
+    if (!ReadVoiceActors(activity, &begin, &end)) {
+        return update;
+    }
+    bool registeredActor = false;
+    for (auto* pair = begin; pair && pair != end; ++pair) {
+        if (pair->actor == actor) {
+            registeredActor = true;
+            break;
+        }
+    }
+    if (!registeredActor) {
+        return update;
+    }
+
+    update.focus = game::Field<int>(
+        soundAi, game::layout::SoundAiFocus);
+    if (!CAIPursuit(pursuit).IsValid() ||
+        game::Field<void*>(
+            soundAi,
+            game::layout::SoundAiPursuit) != pursuit ||
+        game::Field<void*>(
+            soundAi,
+            game::layout::SoundAiAiPursuit) != pursuit ||
+        game::Field<int>(
+            soundAi,
+            game::layout::SoundAiPursuitState) ==
+            game::layout::SoundAiPursuitStateInactive ||
+        !IsActivePursuitFocus(update.focus)) {
+        return update;
+    }
+    update.pursuitContextMatched = true;
+
+    auto** table = *reinterpret_cast<void***>(actor);
+    if (table != reinterpret_cast<void**>(
+                     GameMemory::Rebase(
+                         game::address::vtable::EaxCop))) {
+        return update;
+    }
+
+    std::size_t slot = 0;
+    std::uintptr_t preferredAddress = 0;
+    const std::uint8_t* expected = nullptr;
+    std::size_t expectedSize = 0;
+    switch (maneuver) {
+    case EPoliceSuspectManeuver::Brake:
+        slot = game::slot::EaxCopReportSuspectBrake;
+        preferredAddress =
+            game::address::function::
+                EaxCopReportSuspectBrake;
+        expected =
+            profile::
+                kExpectedEaxCopReportSuspectBrakePrologue;
+        expectedSize = sizeof(
+            profile::
+                kExpectedEaxCopReportSuspectBrakePrologue);
+        break;
+    case EPoliceSuspectManeuver::UTurn:
+        slot = game::slot::EaxCopReportSuspectUTurn;
+        preferredAddress =
+            game::address::function::
+                EaxCopReportSuspectUTurn;
+        expected =
+            profile::
+                kExpectedEaxCopReportSuspectUTurnPrologue;
+        expectedSize = sizeof(
+            profile::
+                kExpectedEaxCopReportSuspectUTurnPrologue);
+        break;
+    case EPoliceSuspectManeuver::Behaviour:
+        slot =
+            game::slot::
+                EaxCopReportSuspectBehaviour;
+        preferredAddress =
+            game::address::function::
+                EaxCopReportSuspectBehaviour;
+        expected =
+            profile::
+                kExpectedEaxCopReportSuspectBehaviourPrologue;
+        expectedSize = sizeof(
+            profile::
+                kExpectedEaxCopReportSuspectBehaviourPrologue);
+        break;
+    }
+
+    if (!GameMemory::IsReadable(
+            table + slot, sizeof(void*)) ||
+        table[slot] != reinterpret_cast<void*>(
+            GameMemory::Rebase(preferredAddress)) ||
+        !IsSupportedNativeFunction(
+            preferredAddress,
+            expected, expectedSize)) {
+        return update;
+    }
+
+    update.attempted = true;
+    game::Field<int>(
+        soundAi,
+        game::layout::SoundAiFocus) =
+        game::layout::SoundAiFocusAnytime;
+    const auto report =
+        reinterpret_cast<ReportSuspectManeuverFn>(
+            table[slot]);
+    update.event = report(actor);
+    update.invoked =
+        GameMemory::IsReadable(update.event);
     return update;
 }
 

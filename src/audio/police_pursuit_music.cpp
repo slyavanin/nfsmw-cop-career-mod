@@ -29,6 +29,8 @@ SPolicePursuitMusicUpdate CPolicePursuitMusic::Synchronize(
              m_pTarget != context.m_pTarget);
         update.m_bMaintain = true;
         update.m_bPublish = true;
+        update.m_bRaceOperation =
+            context.m_bRaceOperation;
 
         m_pOperation = context.m_pOperation;
         m_pPursuit = context.m_pPursuit;

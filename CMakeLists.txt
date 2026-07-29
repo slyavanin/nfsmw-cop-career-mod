@@ -42,6 +42,8 @@ add_library(CopPlayerAlly SHARED
     src/pursuit/police_player_session.hpp
     src/pursuit/police_bullhorn_controller.cpp
     src/pursuit/police_bullhorn_controller.hpp
+    src/pursuit/police_suspect_observation_controller.cpp
+    src/pursuit/police_suspect_observation_controller.hpp
     src/pursuit/police_radio_controller.cpp
     src/pursuit/police_radio_controller.hpp
     src/pursuit/police_target_selector.cpp

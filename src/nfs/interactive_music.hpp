@@ -19,8 +19,17 @@ struct SInteractiveMusicFlowUpdate
     bool m_bPublished = false;
     bool m_bReleased = false;
     bool m_bMusicStartAttempted = false;
+    bool m_bRaceOperation = false;
+    bool m_bRaceMusicFallback = false;
+    bool m_bRaceAudioGateAcquired = false;
+    bool m_bRaceAudioGateHeld = false;
+    bool m_bRaceAudioGateReleased = false;
+    bool m_bMusicAudible = false;
+    bool m_bRaceMusicRestored = false;
     bool m_bMusicStarted = false;
     bool m_bMusicStopped = false;
+    int m_nMusicSlotState = -1;
+    std::uint32_t m_nRestoredRaceEvent = 0;
 };
 
 // Adapter to the stock interactive score. MusicFlow polls the global
@@ -44,11 +53,26 @@ private:
         SInteractiveMusicFlowUpdate& update);
     void StopInteractiveScore(
         SInteractiveMusicFlowUpdate& update);
+    int GetCurrentSlotState(void* pMusicFlow) const;
+    bool IsAudibleSlotState(int nState) const;
+    void RestoreRaceScore(
+        SInteractiveMusicFlowUpdate& update);
+    void ResetRaceFallback();
+    bool AcquireRaceAudioGate(
+        SInteractiveMusicFlowUpdate& update);
+    void ReleaseRaceAudioGate(
+        SInteractiveMusicFlowUpdate* pUpdate = nullptr);
 
     SoundAiFacade m_soundAi;
     void* m_pPublishedSoundAi = nullptr;
     void* m_pPublishedPursuit = nullptr;
     void* m_pMusicFlow = nullptr;
+    void* m_pRaceFallbackPursuit = nullptr;
+    std::uint32_t m_nRaceMusicEvent = 0;
+    std::uint32_t m_dwRaceFallbackStartedAt = 0;
+    bool m_bRaceFallbackUnavailable = false;
+    int* m_pRaceAudioGate = nullptr;
+    int m_nRaceAudioGatePrevious = 0;
 };
 
 } // namespace cpa::nfs

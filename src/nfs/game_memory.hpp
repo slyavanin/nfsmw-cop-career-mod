@@ -85,6 +85,16 @@ inline constexpr std::uintptr_t EaxCopSetupBullhorn =
 // virtual queues the actual "pull over/stop the vehicle" loudspeaker line.
 inline constexpr std::uintptr_t EaxCopAttemptVehicleStop =
     0x00719360u;
+// Stock EAXCop responses to observations produced by the pursued vehicle.
+// PlayerCar's sound-only police actor is not driven by AICopCar's observation
+// task, so the police-player bridge invokes these exact virtuals after its
+// own target-kinematics classifier recognizes the corresponding maneuver.
+inline constexpr std::uintptr_t EaxCopReportSuspectUTurn =
+    0x00718FF0u;
+inline constexpr std::uintptr_t EaxCopReportSuspectBehaviour =
+    0x00719060u;
+inline constexpr std::uintptr_t EaxCopReportSuspectBrake =
+    0x007199D0u;
 // Activates the selected EAXCop and assigns it as the primary pursuit unit.
 // The stock StrategyFlow requires this before asking an inactive unit to
 // submit its initial pursuit report.
@@ -107,6 +117,8 @@ inline constexpr std::uintptr_t MusicFlowTryStartPursuitMusic =
 // choose the next appropriate mode.
 inline constexpr std::uintptr_t MusicFlowStopInteractive =
     0x004DF0B0u;
+inline constexpr std::uintptr_t MusicFlowStartLicensed =
+    0x004DF110u;
 inline constexpr std::uintptr_t MusicFlowStartInteractive =
     0x004DF1C0u;
 // IPursuit::ShouldTerminate. AICopManager calls this before pursuit
@@ -231,6 +243,12 @@ inline constexpr std::size_t EaxCopSetupBullhorn =
     0x12Cu / sizeof(void*);
 inline constexpr std::size_t EaxCopAttemptVehicleStop =
     0x204u / sizeof(void*);
+inline constexpr std::size_t EaxCopReportSuspectUTurn =
+    0xCCu / sizeof(void*);
+inline constexpr std::size_t EaxCopReportSuspectBehaviour =
+    0x13Cu / sizeof(void*);
+inline constexpr std::size_t EaxCopReportSuspectBrake =
+    0x140u / sizeof(void*);
 }  // namespace slot
 
 namespace layout {
@@ -304,6 +322,8 @@ inline constexpr std::size_t SoundAiFocus = 0x138u;
 inline constexpr std::size_t SoundAiPursuitState = 0x1D4u;
 inline constexpr std::uint32_t SoundAiFlagBusted = 0x80u;
 inline constexpr int SoundAiFocusPursuit = 1;
+inline constexpr int SoundAiFocusStrategy = 2;
+inline constexpr int SoundAiFocusAnytime = 5;
 inline constexpr int SoundAiFocusLost = 666;
 inline constexpr int SoundAiFocusTerminal = 999;
 inline constexpr int SoundAiPursuitStateActive = 0;
@@ -311,12 +331,25 @@ inline constexpr int SoundAiPursuitStateInactive = 2;
 inline constexpr std::size_t SoundAiStrategyFlow = 0x200u;
 inline constexpr std::size_t StrategyFlowStage = 0x0Cu;
 inline constexpr std::size_t MusicFlowFlags = 0x114u;
+inline constexpr std::size_t MusicFlowCurrentSlot = 0x13Cu;
+inline constexpr std::size_t MusicFlowCurrentEvent = 0x128u;
 inline constexpr std::size_t MusicFlowPreviousEvent = 0x12Cu;
 inline constexpr std::size_t MusicFlowTrack = 0x144u;
 inline constexpr std::size_t MusicFlowMode = 0x148u;
+inline constexpr std::size_t MusicFlowSlotStride = 0x74u;
+inline constexpr std::size_t MusicFlowSlotState = 0x60u;
+// AudioManager owns a secondary gameplay-music context at +0x24. Its +0x28
+// counter gates both TryStartPursuitMusic and the mode-1 MusicFlow update.
+// Closed races normally publish zero because their EA Trax operation owns
+// the score; a police race leases one reference while its pursuit is active.
+inline constexpr std::size_t AudioManagerMusicContext = 0x24u;
+inline constexpr std::size_t AudioManagerPursuitScoreReferences = 0x28u;
 inline constexpr int MusicFlowModeStopped = 0;
 inline constexpr int MusicFlowModeInteractive = 1;
 inline constexpr int MusicFlowModeLicensed = 2;
+inline constexpr int MusicFlowSlotPlaying = 2;
+inline constexpr int MusicFlowSlotFading = 5;
+inline constexpr int MusicFlowSlotCrossfading = 6;
 // Shared EAX voice-actor base stores its current tactical speech state here.
 inline constexpr std::size_t EaxCopState = 0x0Cu;
 // VehicleAI() returns AICopCar's secondary AIVehicle interface at primary
