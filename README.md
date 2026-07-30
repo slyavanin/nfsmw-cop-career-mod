@@ -41,6 +41,15 @@ player and enters its racer-only busted/input-lock path. The plugin keeps the
 police-side task in a separate session while `AIPursuit` retains PlayerCar in
 its native police participant bookkeeping.
 
+`[RacerHeat]` assigns a minimum Heat independently to every tracked AI racer
+through that racer's native `IPerpetrator::SetHeat(float)`. Existing higher
+Heat is preserved. The setter also refreshes the native pursuit-level and
+support profiles, so reinforcement, roadblock, and helicopter policy consume
+the same target-specific level. Race mode reads the event's `MaxHeatLevel`;
+FREEROAM uses the configured fallback ceiling only for the minimum introduced
+by this plugin. The controller calls the setter only for a new target, a
+required increase, or a race/FREEROAM transition.
+
 The nearest active racer is selected as a stable HUD focus. The focus changes
 only after that racer is busted, destroyed, eliminated, finished, or removed.
 The stock local-player BUSTED/EVADE widgets are hidden in police-player mode

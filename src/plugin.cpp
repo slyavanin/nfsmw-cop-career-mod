@@ -37,6 +37,7 @@
 #include "pursuit/player_attachable.hpp"
 #include "pursuit/player_pursuit_ai.hpp"
 #include "pursuit/police_pursuit.hpp"
+#include "pursuit/racer_heat_controller.hpp"
 #include "pursuit/pursuit_target.hpp"
 #include "race/police_race.hpp"
 #include "race/police_race_controller.hpp"
@@ -73,6 +74,7 @@ using cpa::CPolicePlayer;
 using cpa::CPolicePursuit;
 using cpa::CPolicePursuitContinuation;
 using cpa::CPoliceRace;
+using cpa::CRacerHeatController;
 using cpa::CPoliceSiren;
 using cpa::SPoliceConfiguration;
 using cpa::CPolicePlayerLifecycle;
@@ -203,6 +205,7 @@ private:
     CPolicePlayer m_player{&LogMessage};
     CPolicePursuit m_pursuit;
     CPolicePursuitContinuation m_pursuitContinuation;
+    CRacerHeatController m_racerHeat;
     CPoliceRace m_race;
     CPoliceHUD m_hud;
     CPoliceSiren m_siren;
@@ -2764,6 +2767,37 @@ private:
         }
     }
 
+    void SynchronizeRacerHeat()
+    {
+        const CRaceStatus race =
+            CRaceStatus::Get();
+        const bool raceContext =
+            race.IsRacing();
+        const auto update =
+            m_racerHeat.Synchronize(
+                m_pursuit.GetTargets(),
+                m_pursuit.TargetCount(),
+                raceContext,
+                raceContext
+                    ? race.GetMaximumHeatLevel()
+                    : 0.0f);
+        if (update.m_nAssigned > 0)
+        {
+            char line[224]{};
+            wsprintfA(
+                line,
+                "AI racer Heat synchronized: "
+                "assigned=%ld unchanged=%ld unavailable=%ld "
+                "failed=%ld context=%s",
+                update.m_nAssigned,
+                update.m_nUnchanged,
+                update.m_nUnavailable,
+                update.m_nFailed,
+                raceContext ? "race" : "freeroam");
+            DebugWrite(line);
+        }
+    }
+
     bool IsPoliceVehicle(void* vehicle, void* ai) {
         return ai &&
             (VehicleApi::IsPoliceAi(ai) ||
@@ -3495,6 +3529,7 @@ private:
             m_pursuit.GetRadio().Clear();
             m_pursuit.GetBullhorn().Clear();
             m_race.Reset();
+            m_racerHeat.Reset();
             m_pursuit.GetDiagnostics().m_pBullhornFailure = nullptr;
             m_pursuit.GetDiagnostics().m_pRadioPromotedPursuit = nullptr;
             m_pursuit.GetDiagnostics().m_pRadioPromotionFailure = nullptr;
@@ -3548,6 +3583,7 @@ private:
             m_pursuit.GetRadio().Clear();
             m_pursuit.GetBullhorn().Clear();
             m_pursuit.GetDiagnostics().m_pBullhornFailure = nullptr;
+            m_racerHeat.Reset();
             ReleasePolicePlayerRequestState();
             m_player.GetAttachable().Reset();
             m_player.SetAIObject(nullptr);
@@ -3604,6 +3640,7 @@ private:
                 playerSimable,
                 playerVehicle);
         if (firstBinding) {
+            m_racerHeat.Reset();
             m_pursuit.NextRetargetTime() = 0;
             m_hud.GetState().m_dwNextPanelRefresh = 0;
             m_hud.GetState().m_szPanelText[0] = '\0';
@@ -3683,6 +3720,7 @@ private:
                 RefreshFreeRoamTargets(
                     playerVehicle, playerSimable);
             }
+            SynchronizeRacerHeat();
         }
 
         const bool continuingPursuit =
@@ -5774,6 +5812,27 @@ private:
             settings.speedDetection.requestCooldownMs;
         m_config.m_nNextTargetKey =
             settings.targetSelection.nextTargetKey;
+        m_config.m_bRacerHeatEnabled =
+            settings.racerHeat.enabled;
+        m_config.m_nFreeroamMinimumHeat =
+            settings.racerHeat.freeroamMinimumLevel;
+        m_config.m_nRaceMinimumHeat =
+            settings.racerHeat.raceMinimumLevel;
+        m_config.m_nFallbackMaximumHeat =
+            settings.racerHeat.fallbackMaximumLevel;
+        cpa::SRacerHeatConfiguration heatConfiguration{};
+        heatConfiguration.m_bEnabled =
+            m_config.m_bRacerHeatEnabled;
+        heatConfiguration.m_fFreeroamMinimum =
+            static_cast<float>(
+                m_config.m_nFreeroamMinimumHeat);
+        heatConfiguration.m_fRaceMinimum =
+            static_cast<float>(
+                m_config.m_nRaceMinimumHeat);
+        heatConfiguration.m_fFallbackMaximum =
+            static_cast<float>(
+                m_config.m_nFallbackMaximumHeat);
+        m_racerHeat.Configure(heatConfiguration);
 
         m_config.m_bSirenEnabled = settings.siren.enabled;
         m_config.m_nSirenOnState = settings.siren.activeState;
@@ -5800,9 +5859,43 @@ private:
         }
     }
 
+    bool ValidateRacerHeatCapability()
+    {
+        if (!m_config.m_bRacerHeatEnabled)
+        {
+            return true;
+        }
+        const auto* setter =
+            reinterpret_cast<const std::uint8_t*>(
+                Rebase(
+                    game::address::function::
+                        SetPerpetratorHeat));
+        if (!IsReadable(
+                setter,
+                sizeof(
+                    kExpectedSetPerpetratorHeatPrologue)) ||
+            std::memcmp(
+                setter,
+                kExpectedSetPerpetratorHeatPrologue,
+                sizeof(
+                    kExpectedSetPerpetratorHeatPrologue)) != 0)
+        {
+            m_config.m_bRacerHeatEnabled = false;
+            cpa::SRacerHeatConfiguration configuration{};
+            configuration.m_bEnabled = false;
+            m_racerHeat.Configure(configuration);
+            DebugWrite(
+                "unsupported speed.exe: IPerpetrator::SetHeat "
+                "signature mismatch; AI racer Heat disabled");
+            return false;
+        }
+        return true;
+    }
+
     DWORD InitializeRuntime() {
         cpa::GameMemory::Initialize(GetModuleHandleA(nullptr));
         LoadConfiguration();
+        ValidateRacerHeatCapability();
         DebugWrite(kBuildId);
         if (!m_config.m_bEnabled) {
             DebugWrite("disabled in CopPlayerAlly.ini");
@@ -5820,6 +5913,7 @@ private:
         // Wine can establish the process working directory shortly after ASI
         // loading. Reload here so relative INI/log paths use the final game CWD.
         LoadConfiguration();
+        ValidateRacerHeatCapability();
         DebugWrite("initialization delay complete; configuration reloaded");
         if (!m_config.m_bEnabled) {
             DebugWrite("disabled in CopPlayerAlly.ini");

@@ -19,6 +19,7 @@ struct SPoliceConfiguration
     bool m_bDebugTargetOverlay = true;
     bool m_bSpeedDetectionEnabled = true;
     bool m_bBullhornEnabled = true;
+    bool m_bRacerHeatEnabled = true;
 
     DWORD m_dwRetargetInterval = 250;
     float m_fSpeedLimit = 80.0f / 3.6f;
@@ -33,6 +34,9 @@ struct SPoliceConfiguration
     DWORD m_dwBullhornInitialDelay = 6000;
     DWORD m_dwBullhornRepeatInterval = 15000;
     int m_nNextTargetKey = VK_TAB;
+    int m_nFreeroamMinimumHeat = 3;
+    int m_nRaceMinimumHeat = 3;
+    int m_nFallbackMaximumHeat = 5;
 
     PoliceAbilityBinding m_abilityKeys[4] = {
         {'1', VK_NUMPAD8, nullptr},

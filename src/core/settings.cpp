@@ -187,6 +187,35 @@ Settings SettingsLoader::Load() {
             "NextTargetKey",
             "TAB");
 
+    settings.racerHeat.enabled = GetPrivateProfileIntA(
+        "RacerHeat", "Enabled", 1, kPluginIni) != 0;
+    const auto clampHeatLevel =
+        [](int value, int fallback) {
+            if (value < 1) return fallback;
+            return value > 10 ? 10 : value;
+        };
+    settings.racerHeat.freeroamMinimumLevel =
+        clampHeatLevel(
+            GetPrivateProfileIntA(
+                "RacerHeat",
+                "FreeroamMinimumLevel",
+                3, kPluginIni),
+            3);
+    settings.racerHeat.raceMinimumLevel =
+        clampHeatLevel(
+            GetPrivateProfileIntA(
+                "RacerHeat",
+                "RaceMinimumLevel",
+                3, kPluginIni),
+            3);
+    settings.racerHeat.fallbackMaximumLevel =
+        clampHeatLevel(
+            GetPrivateProfileIntA(
+                "RacerHeat",
+                "FallbackMaximumLevel",
+                5, kPluginIni),
+            5);
+
     settings.reworkPursuitRacesEnabled = GetPrivateProfileIntA(
         "ReworkExtras", "EnablePursuitRaces", 0, kReworkExtrasIni) != 0;
     settings.abilityKeys = {{

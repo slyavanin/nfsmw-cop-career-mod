@@ -18,6 +18,8 @@ constexpr int MAX_RACERS = 16;
 
 using TGetGameElement = void*(CPA_CDECL*)(int);
 using TGetRaceType = int(CPA_THISCALL*)(void*);
+using TGetMaximumHeatLevel =
+    float(CPA_THISCALL*)(void*);
 using TShowRaceOverMessage = void(CPA_CDECL*)();
 using TAllocateEvent = void*(CPA_CDECL*)(std::size_t);
 using TConstructShowResultsEvent =
@@ -333,6 +335,39 @@ int CRaceStatus::GetRaceType() const
                reinterpret_cast<void*>(getRaceType))
         ? getRaceType(pParameters)
         : -1;
+}
+
+float CRaceStatus::GetMaximumHeatLevel() const
+{
+    void* pParameters = GetParameters();
+    const auto address = GameMemory::Rebase(
+        game::address::function::
+            GetRaceMaximumHeatLevel);
+    const auto* code =
+        reinterpret_cast<const std::uint8_t*>(
+            address);
+    if (!IsRacing() ||
+        !pParameters ||
+        !GameMemory::IsReadable(
+            code,
+            sizeof(profile::
+                kExpectedGetRaceMaximumHeatLevelPrologue)) ||
+        std::memcmp(
+            code,
+            profile::
+                kExpectedGetRaceMaximumHeatLevelPrologue,
+            sizeof(profile::
+                kExpectedGetRaceMaximumHeatLevelPrologue)) != 0)
+    {
+        return 0.0f;
+    }
+
+    const float maximum =
+        reinterpret_cast<TGetMaximumHeatLevel>(
+            address)(pParameters);
+    return maximum >= 1.0f
+        ? maximum
+        : 0.0f;
 }
 
 int CRaceStatus::GetRacerCount() const

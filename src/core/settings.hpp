@@ -42,12 +42,20 @@ struct TargetSelectionSettings {
     int nextTargetKey = VK_TAB;
 };
 
+struct RacerHeatSettings {
+    bool enabled = true;
+    int freeroamMinimumLevel = 3;
+    int raceMinimumLevel = 3;
+    int fallbackMaximumLevel = 5;
+};
+
 struct Settings {
     GeneralSettings general;
     SpeedDetectionSettings speedDetection;
     SirenSettings siren;
     BullhornSettings bullhorn;
     TargetSelectionSettings targetSelection;
+    RacerHeatSettings racerHeat;
     std::array<int, 4> abilityKeys{{'1', '2', '3', '4'}};
     bool reworkPursuitRacesEnabled = false;
 };

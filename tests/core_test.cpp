@@ -19,6 +19,7 @@
 #include "pursuit/police_player_session.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/police_target_selector.hpp"
+#include "pursuit/racer_heat_controller.hpp"
 #include "race/police_race.hpp"
 #include "race/police_race_controller.hpp"
 #include "runtime/police_player_lifecycle.hpp"
@@ -63,6 +64,22 @@ int main() {
         game::address::function::
             RaceStatusSetActivelyRacing ==
         0x00604050u);
+    Require(
+        game::address::function::
+            SetPerpetratorHeat ==
+        0x00409060u);
+    Require(
+        game::address::function::
+            GetRaceMaximumHeatLevel ==
+        0x005FC2C0u);
+    Require(
+        game::slot::PerpetratorGetHeat == 1u);
+    Require(
+        game::slot::PerpetratorSetHeat == 2u);
+    Require(
+        game::slot::PerpetratorLevelProfile == 4u);
+    Require(
+        game::slot::PerpetratorSupportProfile == 5u);
     Require(
         game::address::function::MusicFlowSetControl ==
         0x004DFB80u);
@@ -215,6 +232,19 @@ int main() {
     Require(!emptyRaceStatus.IsValid());
     Require(emptyRaceStatus.GetRacerCount() == 0);
     Require(!emptyRaceStatus.GetRacer(0).IsValid());
+    Require(
+        emptyRaceStatus.GetMaximumHeatLevel() ==
+        0.0f);
+
+    Require(
+        cpa::CRacerHeatController::ClampMinimum(
+            3.0f, 5.0f) == 3.0f);
+    Require(
+        cpa::CRacerHeatController::ClampMinimum(
+            8.0f, 5.0f) == 5.0f);
+    Require(
+        cpa::CRacerHeatController::ClampMinimum(
+            0.0f, 5.0f) == 1.0f);
 
     cpa::nfs::CAIPursuit emptyPursuit{};
     Require(!emptyPursuit.IsValid());

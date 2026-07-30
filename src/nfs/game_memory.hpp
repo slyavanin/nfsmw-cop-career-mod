@@ -19,6 +19,12 @@ inline constexpr std::uintptr_t GetAttachableInterfaceHandle = 0x00402820u;
 inline constexpr std::uintptr_t GetPursuitAiInterfaceHandle = 0x004038E0u;
 inline constexpr std::uintptr_t GetPerpetratorInterfaceHandle = 0x004037E0u;
 inline constexpr std::uintptr_t GetVehicleInterfaceHandle = 0x004040E0u;
+// AIPerpVehicle's target-specific heat setter. Prefer invoking it through
+// IPerpetrator slot 2; the address is retained for executable-profile
+// verification and SDK documentation.
+inline constexpr std::uintptr_t SetPerpetratorHeat = 0x00409060u;
+// Reads the MaxHeatLevel attribute from a RaceParameters object.
+inline constexpr std::uintptr_t GetRaceMaximumHeatLevel = 0x005FC2C0u;
 // IRacerBustState. ReworkExtras uses this interface to query whether an AI
 // racer is ready to be arrested and to commit the arrest.
 inline constexpr std::uintptr_t GetRacerBustStateInterfaceHandle =
@@ -224,6 +230,11 @@ inline constexpr std::size_t VehicleComputeHeading = 46;
 // GetAIVehiclePtr returns the secondary IVehicleAI interface. Its vtable
 // begins at AIVehicle + 0x4C, where GetPursuit is interface slot 40.
 inline constexpr std::size_t VehiclePursuit = 40;
+inline constexpr std::size_t PerpetratorGetHeat = 1;
+inline constexpr std::size_t PerpetratorSetHeat = 2;
+inline constexpr std::size_t PerpetratorEscalationProfile = 3;
+inline constexpr std::size_t PerpetratorLevelProfile = 4;
+inline constexpr std::size_t PerpetratorSupportProfile = 5;
 inline constexpr std::size_t PursuitTarget = 2;
 inline constexpr std::size_t PursuitCopCount = 3;
 inline constexpr std::size_t PursuitCooldownSecondsRemaining = 7;

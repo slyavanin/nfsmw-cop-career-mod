@@ -5,7 +5,7 @@
 namespace cpa::profile {
 
 inline constexpr char kBuildId[] =
-    "build 2026-07-29 native-post-race-results-v67";
+    "build 2026-07-30 per-racer-native-heat-v68";
 
 inline constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
     0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF};
@@ -29,6 +29,12 @@ inline constexpr std::uint8_t
 inline constexpr std::uint8_t kExpectedGetRaceTypePrologue[] = {
     0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x04,
     0x85, 0xC0, 0x74, 0x06};
+inline constexpr std::uint8_t kExpectedSetPerpetratorHeatPrologue[] = {
+    0x6A, 0xFF, 0x68, 0xBC, 0x79, 0x86, 0x00,
+    0x64, 0xA1, 0x00, 0x00, 0x00, 0x00};
+inline constexpr std::uint8_t kExpectedGetRaceMaximumHeatLevelPrologue[] = {
+    0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x0C,
+    0x85, 0xC0, 0x74, 0x11};
 inline constexpr std::uint8_t kExpectedFindInterfacePrologue[] = {
     0x83, 0xEC, 0x08, 0x56, 0x8B, 0x71, 0x08};
 inline constexpr std::uint8_t kExpectedCopManagerUpdatePrologue[] = {

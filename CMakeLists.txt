@@ -51,6 +51,8 @@ add_library(CopPlayerAlly SHARED
     src/pursuit/police_target_selector.cpp
     src/pursuit/police_target_selector.hpp
     src/pursuit/pursuit_target.hpp
+    src/pursuit/racer_heat_controller.cpp
+    src/pursuit/racer_heat_controller.hpp
     src/plugin.cpp
     src/plugin.hpp
     src/nfs/executable_profile.hpp
@@ -63,6 +65,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/hud_widgets.hpp
     src/nfs/interactive_music.cpp
     src/nfs/interactive_music.hpp
+    src/nfs/perpetrator.cpp
+    src/nfs/perpetrator.hpp
     src/nfs/pursuit.cpp
     src/nfs/pursuit.hpp
     src/nfs/race_status.cpp
@@ -133,6 +137,7 @@ if(CPA_BUILD_LOAD_TEST)
         src/nfs/cop_manager.cpp
         src/nfs/hud_minimap.cpp
         src/nfs/hud_widgets.cpp
+        src/nfs/perpetrator.cpp
         src/nfs/pursuit.cpp
         src/nfs/race_status.cpp
         src/nfs/vehicle.cpp
@@ -141,6 +146,7 @@ if(CPA_BUILD_LOAD_TEST)
         src/pursuit/police_player_session.cpp
         src/pursuit/police_pursuit_continuation.cpp
         src/pursuit/police_target_selector.cpp
+        src/pursuit/racer_heat_controller.cpp
         src/race/police_race.cpp
         src/race/police_race_controller.cpp
         src/runtime/police_player_lifecycle.cpp

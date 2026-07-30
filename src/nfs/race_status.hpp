@@ -67,6 +67,7 @@ public:
 
     void* GetParameters() const;
     int GetRaceType() const;
+    float GetMaximumHeatLevel() const;
     int GetRacerCount() const;
     bool ShowRaceOverMessage() const;
     bool ShowPostRaceResults() const;

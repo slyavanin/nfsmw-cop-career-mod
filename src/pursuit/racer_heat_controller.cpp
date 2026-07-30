@@ -1,0 +1,240 @@
+#include "pursuit/racer_heat_controller.hpp"
+
+#include <cmath>
+
+#include "nfs/perpetrator.hpp"
+#include "nfs/vehicle.hpp"
+
+namespace cpa
+{
+namespace
+{
+
+bool ContainsTarget(
+    const PursuitTarget* pTargets,
+    int nTargetCount,
+    void* pSimable)
+{
+    for (int index = 0;
+         pTargets && index < nTargetCount;
+         ++index)
+    {
+        if (pTargets[index].simable == pSimable)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+void CRacerHeatController::Configure(
+    const SRacerHeatConfiguration& configuration)
+{
+    m_configuration = configuration;
+}
+
+void CRacerHeatController::Reset()
+{
+    for (auto& entry : m_entries)
+    {
+        entry = SEntry{};
+    }
+}
+
+float CRacerHeatController::ClampMinimum(
+    float fConfiguredMinimum,
+    float fMaximum)
+{
+    if (!std::isfinite(fConfiguredMinimum) ||
+        fConfiguredMinimum < 1.0f)
+    {
+        return 1.0f;
+    }
+    if (!std::isfinite(fMaximum) ||
+        fMaximum < 1.0f)
+    {
+        return fConfiguredMinimum;
+    }
+    return fConfiguredMinimum > fMaximum
+        ? fMaximum
+        : fConfiguredMinimum;
+}
+
+CRacerHeatController::SEntry*
+CRacerHeatController::FindEntry(void* pSimable)
+{
+    for (auto& entry : m_entries)
+    {
+        if (entry.m_pSimable == pSimable)
+        {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+CRacerHeatController::SEntry*
+CRacerHeatController::AllocateEntry(void* pSimable)
+{
+    if (SEntry* entry = FindEntry(pSimable))
+    {
+        return entry;
+    }
+    for (auto& entry : m_entries)
+    {
+        if (!entry.m_pSimable)
+        {
+            entry.m_pSimable = pSimable;
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+void CRacerHeatController::Prune(
+    const PursuitTarget* pTargets,
+    int nTargetCount)
+{
+    for (auto& entry : m_entries)
+    {
+        if (entry.m_pSimable &&
+            !ContainsTarget(
+                pTargets, nTargetCount,
+                entry.m_pSimable))
+        {
+            entry = SEntry{};
+        }
+    }
+}
+
+SRacerHeatUpdate CRacerHeatController::Synchronize(
+    PursuitTarget* pTargets,
+    int nTargetCount,
+    bool bRaceContext,
+    float fAuthoritativeMaximum)
+{
+    SRacerHeatUpdate update{};
+    if (!pTargets || nTargetCount <= 0)
+    {
+        Prune(nullptr, 0);
+        return update;
+    }
+
+    if (nTargetCount > MaxTrackedRacers)
+    {
+        nTargetCount = MaxTrackedRacers;
+    }
+    Prune(pTargets, nTargetCount);
+    if (!m_configuration.m_bEnabled)
+    {
+        return update;
+    }
+
+    const float fallbackMaximum =
+        ClampMinimum(
+            m_configuration.m_fFallbackMaximum,
+            m_configuration.m_fFallbackMaximum);
+    const bool authoritativeMaximumValid =
+        bRaceContext &&
+        std::isfinite(fAuthoritativeMaximum) &&
+        fAuthoritativeMaximum >= 1.0f;
+    const float maximum =
+        authoritativeMaximumValid
+            ? fAuthoritativeMaximum
+            : fallbackMaximum;
+    const float minimum =
+        ClampMinimum(
+            bRaceContext
+                ? m_configuration.m_fRaceMinimum
+                : m_configuration.m_fFreeroamMinimum,
+            maximum);
+
+    for (int index = 0;
+         index < nTargetCount;
+         ++index)
+    {
+        PursuitTarget& target = pTargets[index];
+        if (!target.simable || !target.vehicle)
+        {
+            ++update.m_nUnavailable;
+            continue;
+        }
+
+        const nfs::CPerpetrator perpetrator =
+            nfs::CPerpetrator::Find(
+                nfs::CIVehicle(target.vehicle));
+        if (!perpetrator.IsValid())
+        {
+            ++update.m_nUnavailable;
+            continue;
+        }
+
+        SEntry* entry =
+            AllocateEntry(target.simable);
+        if (!entry)
+        {
+            ++update.m_nFailed;
+            continue;
+        }
+
+        const float currentHeat =
+            perpetrator.GetHeat();
+        if (!std::isfinite(currentHeat) ||
+            currentHeat < 1.0f)
+        {
+            ++update.m_nFailed;
+            continue;
+        }
+
+        // The fallback maximum constrains only our configured minimum. It must
+        // never lower a higher valid Rework heat when no authoritative race
+        // maximum is available.
+        float requestedHeat =
+            currentHeat < minimum
+                ? minimum
+                : currentHeat;
+        if (authoritativeMaximumValid &&
+            requestedHeat > maximum)
+        {
+            requestedHeat = maximum;
+        }
+
+        const bool identityChanged =
+            entry->m_pPerpetrator !=
+                perpetrator.GetNativeObject();
+        const bool contextChanged =
+            !identityChanged &&
+            entry->m_bRaceContext != bRaceContext;
+        const bool heatChanged =
+            std::fabs(
+                requestedHeat - currentHeat) >= 0.01f;
+        if (!identityChanged &&
+            !contextChanged &&
+            !heatChanged)
+        {
+            entry->m_fAppliedHeat = currentHeat;
+            ++update.m_nUnchanged;
+            continue;
+        }
+
+        // Calling SetHeat again on a race/freeroam transition is intentional:
+        // the native setter notices that context bit and rebuilds the cached
+        // level/support profiles even when the numeric heat is unchanged.
+        if (!perpetrator.SetHeat(requestedHeat))
+        {
+            ++update.m_nFailed;
+            continue;
+        }
+
+        entry->m_pPerpetrator =
+            perpetrator.GetNativeObject();
+        entry->m_fAppliedHeat = requestedHeat;
+        entry->m_bRaceContext = bRaceContext;
+        ++update.m_nAssigned;
+    }
+    return update;
+}
+
+} // namespace cpa
