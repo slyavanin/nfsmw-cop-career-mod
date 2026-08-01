@@ -64,6 +64,16 @@ inline constexpr std::uintptr_t SetSoundControlFlag = 0x004B9080u;
 inline constexpr std::uintptr_t EnableTrackBarriers = 0x005E3020u;
 inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
 inline constexpr std::uintptr_t GenericMessageRequest = 0x00568030u;
+// Persistent FEng text primitives. Unlike GenericMessageRequest these update
+// a text node directly and do not start an animation or assign an expiry.
+inline constexpr std::uintptr_t FEngSetFormattedText = 0x005253B0u;
+inline constexpr std::uintptr_t FEngSetNamedFormattedText = 0x005252D0u;
+inline constexpr std::uintptr_t FEngShowObject = 0x00514CC0u;
+inline constexpr std::uintptr_t FEngHideObject = 0x00514C70u;
+inline constexpr std::uintptr_t FEngSetObjectCenter = 0x00525050u;
+inline constexpr std::uintptr_t FEngLoadPackage = 0x00516990u;
+inline constexpr std::uintptr_t FEngIsPackageLoaded = 0x00516B50u;
+inline constexpr std::uintptr_t FEngFindTextObject = 0x005251E0u;
 inline constexpr std::uintptr_t ScriptSpawnCop = 0x0060A670u;
 // Called by the AICopManager task after its maintenance passes.
 inline constexpr std::uintptr_t UpdateCopManager = 0x0043E8D0u;
@@ -163,6 +173,9 @@ inline constexpr std::uintptr_t SetPursuitBoardUnitCount = 0x00568D60u;
 
 namespace callsite {
 inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x004B166Fu;
+// HudWidgetArray constructor -> FEngLoadPackage. The selected package name is
+// HUD_SingleRace.fng for ordinary Sprint/Circuit gameplay.
+inline constexpr std::uintptr_t HudPackageLoad = 0x005A6754u;
 // SoundAI::UpdateStateMachines -> SoundAI::SyncPursuit.
 inline constexpr std::uintptr_t SoundAiSyncPursuit = 0x00720887u;
 // Internal AICopManager::Update call to AIPursuit::AddVehicle. This is a
@@ -182,6 +195,8 @@ inline constexpr std::uintptr_t SoundControlFlags = 0x00911FE8u;
 inline constexpr std::uintptr_t DefaultCarSfxPrimaryMixer = 0x00914380u;
 inline constexpr std::uintptr_t DefaultCarSfxActiveMixer = 0x009143C0u;
 inline constexpr std::uintptr_t SimulationClock = 0x009885E0u;
+// FEng manager wrapper used by layered gameplay packages.
+inline constexpr std::uintptr_t FEngManager = 0x0091CADCu;
 // Speech::SoundAI* used by EAXCop report methods.
 inline constexpr std::uintptr_t SoundAi = 0x00993CC8u;
 }  // namespace global
@@ -291,6 +306,11 @@ inline constexpr std::size_t RaceIsLoading = 0x195Cu;
 inline constexpr std::size_t RacePlayMode = 0x1960u;
 inline constexpr std::size_t RaceContext = 0x1964u;
 inline constexpr std::size_t RaceParameters = 0x1968u;
+// Set by GRaceStatus::StartRaceTimer (speed.exe 0x5FDFF0) only when the
+// pre-race NIS/countdown has handed control to the live race.  mPlayMode and
+// mActivelyRacing become true earlier, while skipping the NIS can still tear
+// down and recreate vehicle activities.
+inline constexpr std::size_t RaceTimerRunning = 0x1978u;
 inline constexpr std::size_t RaceActivelyRacing = 0x198Au;
 inline constexpr std::size_t RacerSimable = 0x00u;
 inline constexpr std::size_t RacerRanking = 0x10u;
@@ -395,6 +415,19 @@ inline constexpr std::size_t HudGetAwayMeter = 0x324u;
 inline constexpr std::size_t HudWidgetPointerExtent =
     HudGetAwayMeter + sizeof(void*);
 inline constexpr std::size_t HudInterface = 0x30u;
+// CHudGenericMessage owns two FEText nodes. The second line is normally idle
+// unless an event supplies an icon/display-key pair, making it the least
+// invasive stock anchor for the police target panel.
+inline constexpr std::size_t GenericMessageSecondLine = 0x40u;
+inline constexpr std::size_t FEObjectType = 0x18u;
+inline constexpr std::size_t FEObjectFlags = 0x1Cu;
+inline constexpr std::size_t FEObjectRenderState = 0x2Cu;
+inline constexpr std::size_t FERenderStateCenterX = 0x1Cu;
+inline constexpr std::size_t FERenderStateCenterY = 0x20u;
+inline constexpr std::size_t FERenderStateScaleX = 0x38u;
+inline constexpr std::size_t FERenderStateScaleY = 0x3Cu;
+inline constexpr std::uint32_t FEObjectHidden = 0x00000001u;
+inline constexpr int FEObjectTypeText = 2;
 inline constexpr std::size_t HudPursuitBoardVisible = 0x38u;
 // HudPursuitBoard model fields. ArrestProgress is a normalized float and
 // must never receive a unit count; UnitCount is a separate integer field.

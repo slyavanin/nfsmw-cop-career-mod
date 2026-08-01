@@ -62,6 +62,7 @@ public:
     bool IsActivelyRacing() const;
     bool IsFreeroam() const;
     bool IsRacing() const;
+    bool IsRaceTimerRunning() const;
     bool IsDrivingSessionActive() const;
     bool SetActivelyRacing(bool bActive) const;
 

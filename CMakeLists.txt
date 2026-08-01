@@ -58,6 +58,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/executable_profile.hpp
     src/nfs/cop_manager.cpp
     src/nfs/cop_manager.hpp
+    src/nfs/feng_package.cpp
+    src/nfs/feng_package.hpp
     src/nfs/game_memory.hpp
     src/nfs/hud_minimap.cpp
     src/nfs/hud_minimap.hpp
@@ -135,6 +137,7 @@ if(CPA_BUILD_LOAD_TEST)
         src/core/game_memory.cpp
         src/core/settings.cpp
         src/nfs/cop_manager.cpp
+        src/nfs/feng_package.cpp
         src/nfs/hud_minimap.cpp
         src/nfs/hud_widgets.cpp
         src/nfs/perpetrator.cpp

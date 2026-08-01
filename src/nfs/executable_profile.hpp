@@ -5,7 +5,7 @@
 namespace cpa::profile {
 
 inline constexpr char kBuildId[] =
-    "build 2026-07-30 per-racer-native-heat-v68";
+    "build 2026-08-01 live-named-police-hud-v76";
 
 inline constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
     0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF};
@@ -13,6 +13,8 @@ inline constexpr std::uint8_t kExpectedInitializeCarSfxPrologue[] = {
     0x8B, 0x44, 0x24, 0x04, 0x56, 0x8B, 0xF1};
 inline constexpr std::uint8_t kExpectedBuildAudioSnapshotCall[] = {
     0xE8, 0xCC, 0x87, 0x23, 0x00};
+inline constexpr std::uint8_t kExpectedHudPackageLoadCall[] = {
+    0xE8, 0x37, 0x02, 0xF7, 0xFF};
 inline constexpr std::uint8_t kExpectedSetSoundControlFlagPrologue[] = {
     0xA0, 0xBC, 0xE5, 0x8E, 0x00};
 inline constexpr std::uint8_t kExpectedScriptSpawnCopPrologue[] = {

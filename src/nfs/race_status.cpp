@@ -261,6 +261,14 @@ bool CRaceStatus::IsRacing() const
         IsActivelyRacing();
 }
 
+bool CRaceStatus::IsRaceTimerRunning() const
+{
+    return IsRacing() &&
+        game::Field<const std::uint8_t>(
+            m_pNativeStatus,
+            game::layout::RaceTimerRunning) != 0;
+}
+
 bool CRaceStatus::IsDrivingSessionActive() const
 {
     if (!IsValid() || IsLoading())

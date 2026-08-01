@@ -33,10 +33,89 @@ void Require(bool condition) {
 }  // namespace
 
 int main() {
+    Require(
+        game::address::function::FEngSetFormattedText ==
+        0x005253B0u);
+    Require(
+        game::address::function::FEngSetNamedFormattedText ==
+        0x005252D0u);
+    Require(
+        game::address::function::FEngShowObject ==
+        0x00514CC0u);
+    Require(
+        game::address::function::FEngHideObject ==
+        0x00514C70u);
+    Require(
+        game::address::function::FEngSetObjectCenter ==
+        0x00525050u);
+    Require(
+        game::address::function::FEngLoadPackage ==
+        0x00516990u);
+    Require(
+        game::address::callsite::HudPackageLoad ==
+        0x005A6754u);
+    Require(
+        game::address::function::FEngIsPackageLoaded ==
+        0x00516B50u);
+    Require(
+        game::address::function::FEngFindTextObject ==
+        0x005251E0u);
+    Require(
+        game::address::global::FEngManager ==
+        0x0091CADCu);
+    Require(
+        game::layout::GenericMessageSecondLine ==
+        0x40u);
+    Require(game::layout::FEObjectType == 0x18u);
+    Require(
+        game::layout::FEObjectRenderState == 0x2Cu);
+    Require(
+        game::layout::FERenderStateCenterX == 0x1Cu);
+    Require(
+        game::layout::FERenderStateCenterY == 0x20u);
+    Require(
+        game::layout::FERenderStateScaleX == 0x38u);
+    Require(
+        game::layout::FERenderStateScaleY == 0x3Cu);
+    {
+        alignas(void*) std::uint8_t textStorage[0x40]{};
+        alignas(float) std::uint8_t renderStorage[0x40]{};
+        game::Field<int>(
+            textStorage,
+            game::layout::FEObjectType) =
+            game::layout::FEObjectTypeText;
+        game::Field<void*>(
+            textStorage,
+            game::layout::FEObjectRenderState) =
+            renderStorage;
+        game::Field<float>(
+            renderStorage,
+            game::layout::FERenderStateCenterX) =
+            123.0f;
+        game::Field<float>(
+            renderStorage,
+            game::layout::FERenderStateCenterY) =
+            45.0f;
+
+        cpa::nfs::CFEText text(textStorage);
+        float x = 0.0f;
+        float y = 0.0f;
+        Require(text.IsValid());
+        Require(text.IsVisible());
+        Require(text.GetCenter(x, y));
+        Require(x == 123.0f);
+        Require(y == 45.0f);
+        game::Field<std::uint32_t>(
+            textStorage,
+            game::layout::FEObjectFlags) =
+            game::layout::FEObjectHidden;
+        Require(!text.IsVisible());
+    }
     Require(game::layout::RaceCount == 0x1958u);
     Require(game::layout::RaceIsLoading == 0x195Cu);
     Require(game::layout::RacePlayMode == 0x1960u);
     Require(game::layout::RaceParameters == 0x1968u);
+    Require(game::layout::RaceTimerRunning == 0x1978u);
     Require(game::layout::RaceActivelyRacing == 0x198Au);
     Require(game::layout::RacerBusted == 0x1Fu);
     Require(
@@ -230,11 +309,30 @@ int main() {
 
     cpa::nfs::CRaceStatus emptyRaceStatus{};
     Require(!emptyRaceStatus.IsValid());
+    Require(!emptyRaceStatus.IsRaceTimerRunning());
     Require(emptyRaceStatus.GetRacerCount() == 0);
     Require(!emptyRaceStatus.GetRacer(0).IsValid());
     Require(
         emptyRaceStatus.GetMaximumHeatLevel() ==
         0.0f);
+
+    alignas(void*) std::uint8_t raceStatusStorage[
+        game::layout::RaceActivelyRacing + 1]{};
+    cpa::nfs::CRaceStatus raceStatus(
+        raceStatusStorage);
+    game::Field<int>(
+        raceStatusStorage,
+        game::layout::RacePlayMode) =
+        cpa::nfs::eRPM_Racing;
+    game::Field<std::uint8_t>(
+        raceStatusStorage,
+        game::layout::RaceActivelyRacing) = 1u;
+    Require(raceStatus.IsRacing());
+    Require(!raceStatus.IsRaceTimerRunning());
+    game::Field<std::uint8_t>(
+        raceStatusStorage,
+        game::layout::RaceTimerRunning) = 1u;
+    Require(raceStatus.IsRaceTimerRunning());
 
     Require(
         cpa::CRacerHeatController::ClampMinimum(

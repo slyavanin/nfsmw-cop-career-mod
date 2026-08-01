@@ -23,6 +23,7 @@
 #include "nfs/hud_minimap.hpp"
 #include "nfs/hud_widgets.hpp"
 #include "nfs/interactive_music.hpp"
+#include "nfs/perpetrator.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
@@ -57,7 +58,6 @@ constexpr float kCloseRangeDetectionMeters = 20.0f;
 constexpr float kKilometersPerHourPerMeterPerSecond = 3.6f;
 constexpr int kMaxRaceEntries = 16;
 constexpr int kMaxActiveVehicleComponents = 128;
-constexpr DWORD kPoliceHudPanelRefreshMs = 1500;
 constexpr DWORD kPursuitJoinFailureHudMs = 2500;
 constexpr DWORD kPursuitTelemetryRefreshMs = 2000;
 constexpr DWORD kBustedAiStopGoalRefreshMs = 500;
@@ -77,6 +77,7 @@ using cpa::CPoliceRace;
 using cpa::CRacerHeatController;
 using cpa::CPoliceSiren;
 using cpa::SPoliceConfiguration;
+using cpa::SPoliceHUDPanelModel;
 using cpa::CPolicePlayerLifecycle;
 using cpa::SPolicePlayerCoreCapabilities;
 using cpa::SPolicePlayerFrameContext;
@@ -131,6 +132,13 @@ private:
         void* self, std::uint32_t argument1,
         std::uint32_t argument2) {
         Instance().OnHudTick(self, argument1, argument2);
+    }
+
+    static void* CPA_FASTCALL HookHudPackageLoad(
+        void* manager, void*, const char* packageName,
+        std::uint32_t category) {
+        return Instance().OnHudPackageLoad(
+            manager, packageName, category);
     }
 
     static void* CPA_THISCALL HookFindInterface(
@@ -725,9 +733,38 @@ private:
             raceStatus.IsFreeroam();
         frame.m_bRaceActive =
             raceStatus.IsRacing();
+        bool raceGameplayReady = true;
+        if (frame.m_bRaceActive) {
+            void* const event =
+                raceStatus.GetParameters();
+            if (m_world.m_pRaceStartEvent != event) {
+                m_world.m_pRaceStartEvent = event;
+                m_world.m_bRaceGameplayReady = false;
+                m_world.m_bRaceStartDeferredLogged = false;
+            }
+            if (!m_world.m_bRaceGameplayReady &&
+                raceStatus.IsRaceTimerRunning()) {
+                m_world.m_bRaceGameplayReady = true;
+                DebugWrite(
+                    "native race timer started; police runtime enabled after pre-race NIS");
+            }
+            raceGameplayReady =
+                m_world.m_bRaceGameplayReady;
+            if (!raceGameplayReady &&
+                !m_world.m_bRaceStartDeferredLogged) {
+                DebugWrite(
+                    "police runtime deferred until pre-race NIS and countdown complete");
+                m_world.m_bRaceStartDeferredLogged = true;
+            }
+        } else {
+            m_world.m_pRaceStartEvent = nullptr;
+            m_world.m_bRaceGameplayReady = false;
+            m_world.m_bRaceStartDeferredLogged = false;
+        }
         frame.m_bDrivingSessionActive =
             frame.m_bPoliceVehicle &&
-            raceStatus.IsDrivingSessionActive();
+            raceStatus.IsDrivingSessionActive() &&
+            raceGameplayReady;
         return frame;
     }
 
@@ -1883,7 +1920,7 @@ private:
                 "PlayerCar joined native AI-racer pursuit as police");
         }
         if (targetSwitchCompleted) {
-            m_hud.GetState().m_dwNextPanelRefresh = 0;
+            m_hud.GetState().m_szStatusText[0] = '\0';
             DebugWrite(
                 "police-player pursuit target switch completed");
         }
@@ -2333,7 +2370,7 @@ private:
         }
         m_pursuitContinuation.MarkJoinPending(
             target->simable);
-        m_hud.GetState().m_dwNextPanelRefresh = 0;
+        m_hud.GetState().m_szStatusText[0] = '\0';
         DebugWrite(
             "continued suspect dispatched to PlayerCar "
             "without a new ENTER request");
@@ -2570,7 +2607,7 @@ private:
         selector.MarkDispatched();
         m_pursuit.FocusTarget() =
             requested->simable;
-        m_hud.GetState().m_dwNextPanelRefresh = 0;
+        m_hud.GetState().m_szStatusText[0] = '\0';
         if (policeRace) {
             m_player.GetPursuitAI().
                 SetRacePursuitLock(true);
@@ -3549,8 +3586,7 @@ private:
                 m_pursuit.GetDetection().m_pAcceptedOffender = nullptr;
                 m_pursuit.GetDetection().m_bEnterWasDown = false;
                 m_pursuit.GetDetection().m_dwNextRequest = 0;
-                m_hud.GetState().m_dwNextPanelRefresh = 0;
-                m_hud.GetState().m_szPanelText[0] = '\0';
+                m_hud.GetState().m_szStatusText[0] = '\0';
                 ResetBustedAiStopState();
                 InterlockedExchangePointer(
                     &m_pursuit.PendingVehicle(), nullptr);
@@ -3642,8 +3678,7 @@ private:
         if (firstBinding) {
             m_racerHeat.Reset();
             m_pursuit.NextRetargetTime() = 0;
-            m_hud.GetState().m_dwNextPanelRefresh = 0;
-            m_hud.GetState().m_szPanelText[0] = '\0';
+            m_hud.GetState().m_szStatusText[0] = '\0';
             m_hud.GetState().m_dwNextTelemetry = 0;
             m_hud.GetState().m_pLastDebugTarget = nullptr;
             m_pursuit.GetDetection().m_pSpeedingCandidate = nullptr;
@@ -4043,36 +4078,71 @@ private:
 
     void UpdatePoliceHudPanel(
         CHudWidgetArray& hud) {
-        char text[64]{};
+        SPoliceHUDPanelModel model{};
         PursuitTargetContext* target = nullptr;
         const bool hasMessage =
             BuildPoliceHudPanelText(
-                text, static_cast<int>(sizeof(text)),
+                model.m_szStatus,
+                static_cast<int>(
+                    sizeof(model.m_szStatus)),
                 &target);
         LogFocusedTarget(target);
 
         if (!hasMessage) {
-            m_hud.GetState().m_szPanelText[0] = '\0';
-            m_hud.GetState().m_dwNextPanelRefresh = 0;
+            m_hud.HideTargetPanel(hud);
             return;
         }
 
-        const DWORD now = GetTickCount();
-        const bool changed =
-            lstrcmpA(text, m_hud.GetState().m_szPanelText) != 0;
-        if (!changed &&
-            static_cast<LONG>(
-                m_hud.GetState().m_dwNextPanelRefresh - now) > 0) {
-            return;
-        }
-        if (m_hud.RequestMessage(hud, text)) {
+        if (target && target->vehicle) {
+            const char* vehicleName =
+                VehicleApi::Name(
+                    target->vehicle);
+            if (!vehicleName ||
+                !*vehicleName) {
+                vehicleName = "RACER";
+            }
+            wsprintfA(
+                model.m_szTarget,
+                "TARGET: %.36s",
+                vehicleName);
+
+            const cpa::nfs::CPerpetrator perpetrator =
+                cpa::nfs::CPerpetrator::Find(
+                    CIVehicle(
+                        target->vehicle));
+            const float heat =
+                perpetrator.IsValid()
+                    ? perpetrator.GetHeat()
+                    : 0.0f;
+            if (std::isfinite(heat) &&
+                heat >= 1.0f) {
+                const int heatTenths =
+                    static_cast<int>(
+                        heat * 10.0f + 0.5f);
+                wsprintfA(
+                    model.m_szHeat,
+                    "HEAT: %ld.%ld",
+                    heatTenths / 10,
+                    heatTenths % 10);
+            } else {
+                lstrcpynA(
+                    model.m_szHeat,
+                    "HEAT: --",
+                    static_cast<int>(
+                        sizeof(model.m_szHeat)));
+            }
+        } else {
             lstrcpynA(
-                m_hud.GetState().m_szPanelText, text,
+                model.m_szTarget,
+                m_race.GetRules().IsActive()
+                    ? "POLICE RACE"
+                    : "POLICE PATROL",
                 static_cast<int>(
-                    sizeof(m_hud.GetState().m_szPanelText)));
-            m_hud.GetState().m_dwNextPanelRefresh =
-                now + kPoliceHudPanelRefreshMs;
+                    sizeof(model.m_szTarget)));
         }
+        m_hud.UpdateTargetPanel(
+            hud,
+            model);
     }
 
     void UpdateNativePolicePursuitBoardModel(
@@ -4115,7 +4185,12 @@ private:
 
     void ApplyPursuitHud(
         CHudWidgetArray& hud) {
-        if (!PolicePlayerMode(nullptr, nullptr)) return;
+        if (!PolicePlayerMode(nullptr, nullptr) ||
+            !PolicePlayerDrivingSessionActive() ||
+            IsGameAudioPaused()) {
+            m_hud.HideTargetPanel(hud);
+            return;
+        }
         m_hud.HidePlayerPursuitMeters(hud);
         UpdatePoliceHudPanel(hud);
     }
@@ -4546,6 +4621,59 @@ private:
         // This must remain the final operation. EShowResults synchronously
         // replaces the frontend package, invalidating the current HUD object.
         ShowPendingPostRaceResults();
+    }
+
+    void* OnHudPackageLoad(
+        void* manager, const char* packageName,
+        std::uint32_t category) {
+        using cpa::hooks::FEngLoadPackageFn;
+        const auto loadPackage =
+            reinterpret_cast<FEngLoadPackageFn>(
+                Rebase(
+                    game::address::function::
+                        FEngLoadPackage));
+        const bool singleRaceHud =
+            packageName &&
+            lstrcmpiA(
+                packageName,
+                "HUD_SingleRace.fng") == 0;
+        if (singleRaceHud) {
+            DebugWrite(
+                "loading stock HUD_SingleRace.fng at native constructor callsite");
+        }
+        void* const stockPackage =
+            loadPackage(
+                manager, packageName, category);
+        if (!singleRaceHud) {
+            return stockPackage;
+        }
+        if (!stockPackage) {
+            DebugWrite(
+                "stock HUD_SingleRace.fng load returned null; "
+                "custom panel skipped");
+            return nullptr;
+        }
+        DebugWrite(
+            "stock HUD_SingleRace.fng loaded; loading custom overlay");
+
+        cpa::nfs::CFEngPackage policeHud(
+            "CopPlayerHUD.fng");
+        if (policeHud.IsLoaded()) {
+            DebugWrite(
+                "CopPlayerHUD.fng already active beside HUD_SingleRace");
+            return stockPackage;
+        }
+
+        void* const policePackage =
+            loadPackage(
+                manager,
+                policeHud.GetName(),
+                0x68u);
+        DebugWrite(
+            policePackage
+                ? "CopPlayerHUD.fng loaded beside HUD_SingleRace.fng"
+                : "failed to load CopPlayerHUD.fng beside HUD_SingleRace.fng");
+        return stockPackage;
     }
 
     void* OnFindInterface(
@@ -5238,6 +5366,63 @@ private:
         return true;
     }
 
+    bool InstallHudPackageLoadHook() {
+        if (m_hooks.m_bHudPackageLoadInstalled) {
+            return true;
+        }
+        auto* call =
+            reinterpret_cast<std::uint8_t*>(
+                Rebase(
+                    game::address::callsite::
+                        HudPackageLoad));
+        if (!IsReadable(
+                call,
+                sizeof(kExpectedHudPackageLoadCall)) ||
+            std::memcmp(
+                call,
+                kExpectedHudPackageLoadCall,
+                sizeof(kExpectedHudPackageLoadCall)) != 0) {
+            DebugWrite(
+                "HUD package-load callsite mismatch; "
+                "custom police panel disabled");
+            return false;
+        }
+
+        DWORD oldProtect = 0;
+        if (!VirtualProtect(
+                call,
+                sizeof(kExpectedHudPackageLoadCall),
+                PAGE_EXECUTE_READWRITE,
+                &oldProtect)) {
+            return false;
+        }
+        call[0] = 0xE8;
+        const std::int32_t displacement =
+            static_cast<std::int32_t>(
+                reinterpret_cast<std::intptr_t>(
+                    &HookHudPackageLoad) -
+                reinterpret_cast<std::intptr_t>(
+                    call + 5));
+        std::memcpy(
+            call + 1,
+            &displacement,
+            sizeof(displacement));
+        DWORD ignored = 0;
+        VirtualProtect(
+            call,
+            sizeof(kExpectedHudPackageLoadCall),
+            oldProtect,
+            &ignored);
+        FlushInstructionCache(
+            GetCurrentProcess(),
+            call,
+            sizeof(kExpectedHudPackageLoadCall));
+        m_hooks.m_bHudPackageLoadInstalled = true;
+        DebugWrite(
+            "HUD package sibling-load hook installed at speed.exe+0x1A6754");
+        return true;
+    }
+
     bool InstallMinimapTickHook() {
         if (m_hooks.m_bMinimapInstalled) return true;
         auto** slot = reinterpret_cast<void**>(
@@ -5927,6 +6112,7 @@ private:
         InstallSoundAiSyncPursuitHook();
         DebugWrite(
             "direct PlayerCar native police-pursuit architecture enabled");
+        InstallHudPackageLoadHook();
         if (!InstallHudTickHook()) return 0;
         SPolicePlayerCoreCapabilities coreCapabilities{};
         coreCapabilities.m_bFindInterface =

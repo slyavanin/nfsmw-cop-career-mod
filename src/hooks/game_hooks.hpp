@@ -19,6 +19,9 @@ using GetRaceTypeFn = int(CPA_THISCALL*)(void*);
 using NotifyRaceFinishedFn = int(CPA_CDECL*)(void*);
 using HudTickFn =
     void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
+using FEngLoadPackageFn =
+    void*(CPA_THISCALL*)(
+        void*, const char*, std::uint32_t);
 using MinimapTickFn = void(CPA_THISCALL*)(void*, void*);
 using BuildVehicleAudioSnapshotFn =
     bool(CPA_THISCALL*)(
