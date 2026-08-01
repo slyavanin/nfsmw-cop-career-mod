@@ -127,9 +127,17 @@ operation between targets in Sprint/Circuit without reactivating a completed
 pursuit; target switching does not create a second music channel.
 
 The actionable speeding prompt has priority over `DebugTargetOverlay`.
-Otherwise the debug overlay displays a short stock message in the form
-`TARGET N: CAR`; it never writes into the leaderboard. Whenever the focus
-changes, `DebugLog = 1` also records the target's simable, pursuit pointer,
+Target identity, Heat, dispatch, pursuit, arrest and police-race state are
+rendered through the three named text nodes in `CopPlayerHUD.fng`. The plugin
+loads that package immediately after the stock `HUD_SingleRace.fng` load in
+the HUD constructor, using the stock overlay category `0x68`. It never loads an FNG
+from inside a HUD tick. The controller updates the nodes directly, without
+starting `GenericMessage` animations or refreshing an expiry timer, and
+reacquires them after every HUD-package transition. If the asset is absent,
+the old persistent
+GenericMessage anchor remains available as a logged fallback. The leaderboard
+is never used. Whenever the focus changes,
+`DebugLog = 1` also records the target's simable, pursuit pointer,
 assigned/native cop counts, remaining cooldown seconds, and line-of-sight
 state in `SCRIPTS/CopPlayerAlly.log`.
 
@@ -198,7 +206,10 @@ cmake --build build
 ```
 
 Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
-`SCRIPTS` directory.
+`SCRIPTS` directory. `CopPlayerHUD.fng` must also be present in the game's
+`GLOBAL/InGameB.lzc` container. The source asset is kept at
+`assets/CopPlayerHUD.fng`; the registry's `append-fng.py` tool produces a
+validated new container without editing its input in place.
 
 ## Source layout
 
@@ -220,9 +231,12 @@ Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
   the stock color cycle, and patrol/pursuit marker states without leaking a
   raw `void*` into gameplay code.
 - `CHudWidgetArray` owns typed access to `CHudPursuitBoard`,
-  `CHudGenericMessage`, `CHudBustedMeter`, and `CHudGetAwayMeter`. Each
-  wrapper validates both the native object and secondary interface vtables
-  before invoking the recovered stock methods.
+  `CHudGenericMessage`, `CHudBustedMeter`, and `CHudGetAwayMeter`.
+  `CFEngPackage` resolves named nodes from the police HUD package loaded next
+  to the stock race HUD, while `CFEText` updates text, placement, and
+  visibility without
+  entering the transient generic-message state machine. Each wrapper
+  validates native objects before invoking recovered stock methods.
 - `CRaceStatus` and `CRacerInfo` contain the native race singleton, play mode,
   racer array, lifecycle flags, and `GetRacerGameElement` handle convention.
   Race gameplay no longer reads `GRaceStatus` offsets directly.
