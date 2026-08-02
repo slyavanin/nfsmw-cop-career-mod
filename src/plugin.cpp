@@ -21,6 +21,7 @@
 #include "hud/police_hud.hpp"
 #include "nfs/cop_manager.hpp"
 #include "nfs/executable_profile.hpp"
+#include "nfs/feng_screen_factory_registry.hpp"
 #include "nfs/frontend_career.hpp"
 #include "nfs/frontend_dialog.hpp"
 #include "nfs/icon_scroller_menu_framework.hpp"
@@ -118,6 +119,7 @@ using cpa::nfs::CHudWidgetArray;
 using cpa::nfs::CInteractiveMusicFlow;
 using cpa::nfs::CFrontendCareer;
 using cpa::nfs::CFrontendDialog;
+using cpa::nfs::CFEngScreenFactoryRegistry;
 using cpa::nfs::CMainMenuFramework;
 using cpa::nfs::CPoliceCareerMenu;
 using cpa::nfs::CPoliceCareerProfile;
@@ -163,15 +165,6 @@ private:
 
     static void OnPoliceCareerIconResourceReady() {
         Instance().m_policeCareerMenu.OnIconResourceReady();
-    }
-
-    static bool PreparePoliceCarSelectResource() {
-        return Instance().m_policeCareerMenu.
-            PrepareMotorPoolResourceRegistration();
-    }
-
-    static void OnPoliceCarSelectResourceReady() {
-        Instance().m_policeCareerMenu.OnMotorPoolResourceReady();
     }
 
     static void CPA_CDECL HookSetSoundControlFlag(
@@ -322,6 +315,7 @@ private:
     SoundAiFacade m_soundAi;
     CInteractiveMusicFlow m_interactiveMusic;
     CFrontendCareer m_frontendCareer;
+    CFEngScreenFactoryRegistry m_fengScreenFactoryRegistry;
     CMainMenuFramework m_mainMenuFramework;
     CPoliceCareerMenu m_policeCareerMenu;
     CPoliceCareerProfile m_policeCareerProfile;
@@ -8541,6 +8535,19 @@ private:
             DebugWrite(
                 "Police Career native profile persistence could not be installed");
         }
+        if (m_config.m_bPoliceCareerMenuEnabled) {
+            const CFEngScreenFactoryRegistry::SControllerAlias
+                policeMotorPoolController{
+                    "Police_Car_Select.fng",
+                    "Car_Select.fng"};
+            if (!m_fengScreenFactoryRegistry.RegisterAlias(
+                    policeMotorPoolController) ||
+                !m_fengScreenFactoryRegistry.Install(
+                    &LogMessage)) {
+                DebugWrite(
+                    "Police Motor Pool native FNG controller registration failed");
+            }
+        }
         // FrontB is scheduled during boot. Install the ResourceFile hook
         // before the general gameplay-hook delay so CopPlayerFrontend.lzc can
         // join that exact native phase. Queuing a compressed frontend archive
@@ -8548,9 +8555,7 @@ private:
         m_lzcResourceLoaderInstalled =
             m_lzcResourceLoader.Install(
                 &LogMessage,
-                &OnPoliceCareerIconResourceReady,
-                &PreparePoliceCarSelectResource,
-                &OnPoliceCarSelectResourceReady);
+                &OnPoliceCareerIconResourceReady);
         // CARSFX controllers can be constructed during the initial world load,
         // before the delayed gameplay hooks are safe to install.
         // The stock CARSFX mixer route table has no player entry for the siren.

@@ -16,11 +16,7 @@ namespace
 {
 
 constexpr char kMainMenuSubPackage[] = "MainMenu_Sub.fng";
-constexpr char kStockMotorPoolPackage[] = "Car_Select.fng";
 constexpr char kPoliceMotorPoolPackage[] = "Police_Car_Select.fng";
-constexpr std::size_t kFactoryRecordSize = 8u;
-constexpr std::size_t kFactoryNameOffset = 0u;
-constexpr std::size_t kFactoryFunctionOffset = 4u;
 // Direct frontend text uses Russian.bin's game-specific character map.
 constexpr char kPoliceCareerLabel[] =
     "\x9A\x81\x8A\x83\xB0\x83\x96"; // "Полиция"
@@ -247,7 +243,6 @@ void CPoliceCareerMenu::OnIconResourceReady()
 
 void CPoliceCareerMenu::OnMainMenuPackageStartup()
 {
-    RestoreMotorPoolFactoryAlias();
     RefreshActiveProfile();
     if (!m_bPoliceCareerIntent && !m_bCareerSwitchPending)
     {
@@ -281,11 +276,6 @@ void CPoliceCareerMenu::OnMotorPoolRefresh()
     {
         return;
     }
-    // The native FEPackage constructor has already hashed the Police package
-    // name and retained the stock Car Select factory record. Restore the
-    // registry immediately so ordinary Car_Select.fng remains fully stock.
-    RestoreMotorPoolFactoryAlias();
-
     const auto state = m_pProfile->State();
     char szArrests[24]{};
     char szServicePoints[24]{};
@@ -326,17 +316,6 @@ void CPoliceCareerMenu::OnMotorPoolRefresh()
         m_bMotorPoolPresentationLogged = true;
         Log("Police Motor Pool racer widgets replaced by service statistics");
     }
-}
-
-bool CPoliceCareerMenu::PrepareMotorPoolResourceRegistration()
-{
-    return PrepareMotorPoolFactoryAlias();
-}
-
-void CPoliceCareerMenu::OnMotorPoolResourceReady()
-{
-    RestoreMotorPoolFactoryAlias();
-    Log("Police_Car_Select.fng retained the native Car Select controller");
 }
 
 void CPoliceCareerMenu::RefreshActiveProfile()
@@ -479,7 +458,6 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(
 void CPoliceCareerMenu::OnPresentSubMenu(
     const CIconScrollerMenuFramework::SPresentation& presentation)
 {
-    RestoreMotorPoolFactoryAlias();
     if (!presentation.szPackageName ||
         lstrcmpiA(
             presentation.szPackageName,
@@ -565,108 +543,8 @@ void CPoliceCareerMenu::OnPresentSubMenu(
     }
 }
 
-bool CPoliceCareerMenu::PrepareMotorPoolFactoryAlias()
-{
-    if (m_pMotorPoolFactoryRecord)
-    {
-        return true;
-    }
-    auto* const pBegin = reinterpret_cast<std::uint8_t*>(
-        GameMemory::Rebase(
-            game::address::global::FEngScreenFactoryTableBegin));
-    auto* const pEnd = reinterpret_cast<std::uint8_t*>(
-        GameMemory::Rebase(
-            game::address::global::FEngScreenFactoryTableEnd));
-    if (!GameMemory::IsReadable(
-            pBegin, static_cast<std::size_t>(pEnd - pBegin)))
-    {
-        return false;
-    }
-    for (auto* pRecord = pBegin;
-         pRecord < pEnd; pRecord += kFactoryRecordSize)
-    {
-        const auto* const szName =
-            *reinterpret_cast<const char* const*>(
-                pRecord + kFactoryNameOffset);
-        if (!GameMemory::IsReadable(
-                szName, sizeof(kStockMotorPoolPackage)) ||
-            lstrcmpiA(szName, kStockMotorPoolPackage) != 0)
-        {
-            continue;
-        }
-        const auto pFactory =
-            *reinterpret_cast<void* const*>(
-                pRecord + kFactoryFunctionOffset);
-        if (!GameMemory::IsExecutableAddress(pFactory))
-        {
-            return false;
-        }
-        DWORD nOldProtection = 0u;
-        if (!VirtualProtect(
-                pRecord + kFactoryNameOffset,
-                sizeof(const char*), PAGE_READWRITE,
-                &nOldProtection))
-        {
-            return false;
-        }
-        m_pMotorPoolFactoryRecord = pRecord;
-        m_szStockMotorPoolFactoryName = szName;
-        *reinterpret_cast<const char**>(
-            pRecord + kFactoryNameOffset) =
-                kPoliceMotorPoolPackage;
-        DWORD nIgnored = 0u;
-        VirtualProtect(
-            pRecord + kFactoryNameOffset,
-            sizeof(const char*), nOldProtection,
-            &nIgnored);
-        FlushInstructionCache(
-            GetCurrentProcess(),
-            pRecord + kFactoryNameOffset,
-            sizeof(const char*));
-        return true;
-    }
-    return false;
-}
-
-void CPoliceCareerMenu::RestoreMotorPoolFactoryAlias()
-{
-    if (!m_pMotorPoolFactoryRecord ||
-        !m_szStockMotorPoolFactoryName)
-    {
-        return;
-    }
-    auto* const pRecord = static_cast<std::uint8_t*>(
-        m_pMotorPoolFactoryRecord);
-    DWORD nOldProtection = 0u;
-    if (VirtualProtect(
-            pRecord + kFactoryNameOffset,
-            sizeof(const char*), PAGE_READWRITE,
-            &nOldProtection))
-    {
-        *reinterpret_cast<const char**>(
-            pRecord + kFactoryNameOffset) =
-                m_szStockMotorPoolFactoryName;
-        DWORD nIgnored = 0u;
-        VirtualProtect(
-            pRecord + kFactoryNameOffset,
-            sizeof(const char*), nOldProtection,
-            &nIgnored);
-        FlushInstructionCache(
-            GetCurrentProcess(),
-            pRecord + kFactoryNameOffset,
-            sizeof(const char*));
-    }
-    m_pMotorPoolFactoryRecord = nullptr;
-    m_szStockMotorPoolFactoryName = nullptr;
-}
-
 bool CPoliceCareerMenu::OpenPoliceMotorPool()
 {
-    if (!PrepareMotorPoolFactoryAlias())
-    {
-        Log("Police Motor Pool blocked: Car Select factory alias unavailable");
-        return true;
-    }
     auto** const pManager = reinterpret_cast<void**>(
         GameMemory::Rebase(
             game::address::global::FEngManager));
@@ -680,7 +558,6 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
         !GameMemory::IsExecutableAddress(
             reinterpret_cast<const void*>(pSwitchScreen)))
     {
-        RestoreMotorPoolFactoryAlias();
         Log("Police Motor Pool blocked: native screen switch unavailable");
         return true;
     }
@@ -728,7 +605,6 @@ bool CPoliceCareerMenu::SwitchToPoliceBranch()
 
 void CPoliceCareerMenu::SwitchToRacerBranch()
 {
-    RestoreMotorPoolFactoryAlias();
     m_bMotorPoolPresentationLogged = false;
     if (!m_pFrontendCareer)
     {

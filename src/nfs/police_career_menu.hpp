@@ -22,8 +22,6 @@ public:
         CFrontendCareer& frontendCareer,
         TLog pLog);
     void OnIconResourceReady();
-    bool PrepareMotorPoolResourceRegistration();
-    void OnMotorPoolResourceReady();
     void OnMainMenuPackageStartup();
     void OnMotorPoolRefresh();
     bool IsRegistered() const
@@ -69,8 +67,6 @@ private:
         const CIconScrollerMenuFramework::SPresentation& presentation);
     void OnNotifySubMenu(std::uint32_t nMessage);
     bool OpenPoliceMotorPool();
-    bool PrepareMotorPoolFactoryAlias();
-    void RestoreMotorPoolFactoryAlias();
     bool SwitchToPoliceBranch();
     void SwitchToRacerBranch();
     void Log(const char* szMessage) const;
@@ -86,8 +82,6 @@ private:
     bool m_bCareerSwitchPending = false;
     bool m_bSubMenuPresentationLogged = false;
     bool m_bMotorPoolPresentationLogged = false;
-    void* m_pMotorPoolFactoryRecord = nullptr;
-    const char* m_szStockMotorPoolFactoryName = nullptr;
 };
 
 } // namespace cpa::nfs

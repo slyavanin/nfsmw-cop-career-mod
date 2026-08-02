@@ -18,6 +18,11 @@ Variants of an existing native carousel screen use the factory-backed API in
 It preserves the stock FNG, option ownership and controller animation while
 allowing declarative titles, items, actions and dynamic statistics.
 
+Standalone FNG variants use `CFEngScreenFactoryRegistry`. It attaches a
+stable custom package record at the game's native FNG resource-parser
+boundary, allowing a new package to reuse a shipping C++ screen controller
+without renaming or replacing the shipping factory entry.
+
 Police Career is designed as a separate profile and campaign presentation, not
 as police-car unlocks added to an ordinary street-racer save. The native
 `CurrentBin` remains a hidden compatibility index, while the frontend presents

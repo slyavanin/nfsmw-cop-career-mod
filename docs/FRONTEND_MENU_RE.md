@@ -412,12 +412,32 @@ The reusable implementation is
 
 The selected-car presentation routine begins at `0x007ADA50`. Police uses a
 separate package whose internal name is `Police_Car_Select.fng`, while the
-racer branch continues to use stock `Car_Select.fng`. The custom package keeps
-the stock Car Select controller: during resource registration and screen
-construction its name temporarily occupies the stock factory record at
-`0x008F4358`; the record is restored as soon as `speed.exe` retains the
-factory. The Motor Pool then calls the native routine first and applies a
-branch-local presentation pass:
+racer branch continues to use stock `Car_Select.fng`.
+
+Disassembly established the complete ownership path:
+
+1. `0x00585400` parses the FNG `PkHd`, hashes the package name and retains a
+   pointer to a `{package name, screen factory}` record at metadata offset
+   `+0x28`.
+2. `0x00571D60` dispatches that retained factory when the package is opened.
+3. The `Car_Select.fng` record points to factory `0x00570C00`, which allocates
+   and constructs `CCarSelect` at `0x007C2BA0`.
+4. The constructor stores the package name at `CCarSelect+0x10`, resolves the
+   FNG objects, builds the native car list and initializes the garage camera.
+5. `0x007ADA50` owns selected-car presentation; `0x007C1770` owns input and
+   carousel notifications.
+
+`CFEngScreenFactoryRegistry` extends step 1. It creates a stable record for
+`Police_Car_Select.fng`; its factory wrapper delegates construction to the
+factory from the native `Car_Select.fng` record. The parser associates the
+custom FNG with this record while processing its `PkHd`. This is the same
+lifetime and pointer contract used by shipping screens. The wrapper leaves
+the original constructor data intact, so `CCarSelect+0x10` remains
+`Police_Car_Select.fng` for the whole controller lifetime. It does not rename
+or borrow the stock record, and ordinary Career remains unchanged.
+
+The Motor Pool calls the native routine first and applies a branch-local
+presentation pass:
 
 | FNG object | Hash | Police presentation |
 | --- | --- | --- |

@@ -96,6 +96,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/cop_manager.hpp
     src/nfs/feng_package.cpp
     src/nfs/feng_package.hpp
+    src/nfs/feng_screen_factory_registry.cpp
+    src/nfs/feng_screen_factory_registry.hpp
     src/nfs/frontend_career.cpp
     src/nfs/frontend_career.hpp
     src/nfs/frontend_dialog.cpp

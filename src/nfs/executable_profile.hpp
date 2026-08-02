@@ -5,7 +5,7 @@
 namespace cpa::profile {
 
 inline constexpr char kBuildId[] =
-    "build 2026-08-02 native-lzc-registry-v178";
+    "build 2026-08-02 native-fng-controller-registry-v179";
 
 inline constexpr std::uint8_t kExpectedUIMainBuildOptionsCall[] = {
     0xE8, 0x3A, 0x51, 0xFF, 0xFF};
@@ -26,6 +26,9 @@ inline constexpr std::uint8_t kExpectedStartResourceFilePrologue[] = {
 
 inline constexpr std::uint8_t kExpectedFEPackageStartupPrologue[] = {
     0x53, 0x56, 0x8B, 0xF1, 0x8B, 0x56, 0x68};
+inline constexpr std::uint8_t
+    kExpectedAssociateFEngScreenFactoryPrologue[] = {
+        0x8B, 0x44, 0x24, 0x04, 0x53, 0x33, 0xDB};
 inline constexpr std::uint8_t kExpectedCarSelectRefreshPrologue[] = {
     0x6A, 0xFF,
     0x64, 0xA1, 0x00, 0x00, 0x00, 0x00};

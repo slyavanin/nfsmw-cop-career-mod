@@ -160,6 +160,10 @@ inline constexpr std::uintptr_t FEPackageBuildMouseObjectStateList =
 // touching career data, then resumes this exact stock method through a
 // trampoline.
 inline constexpr std::uintptr_t FEPackageStartup = 0x005BC4D0u;
+// Associates a parsed FNG PkHd chunk with one of the fixed native
+// {package-name, screen-factory} records. Custom screens extend this exact
+// boundary with stable records owned by the ASI.
+inline constexpr std::uintptr_t AssociateFEngScreenFactory = 0x00585400u;
 // CCarSelect's selected-car presentation pass. It refreshes the two lower
 // career values and the impound/heat groups whenever the carousel changes.
 inline constexpr std::uintptr_t CarSelectRefresh = 0x007ADA50u;

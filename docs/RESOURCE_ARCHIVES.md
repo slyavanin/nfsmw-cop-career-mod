@@ -29,11 +29,14 @@ Current registry:
 | `FRONTEND\\PoliceCareerIcon.bin` | `FRONTEND\\FRONTB.LZC` | fixed raw-TPK context | allowed frontend fallback |
 | `FRONTEND\\CopPlayerFrontend.lzc` | `FRONTEND\\FRONTB.LZC` | inherited | forbidden |
 
-`CopPlayerFrontend.lzc` contains `Police_Car_Select.fng`. Its prepare callback
-temporarily aliases the stock `Car_Select.fng` controller factory; the ready
-callback restores the factory after the game has constructed and registered
-the new package. This gives the custom screen the native car-select controller
-without modifying `FrontB.lzc` or keeping a global alias active.
+`CopPlayerFrontend.lzc` contains `Police_Car_Select.fng`. Before FrontB is
+scheduled, `CFEngScreenFactoryRegistry` registers a stable custom factory
+record whose wrapper delegates to the native `Car_Select.fng` controller.
+The FNG parser at `0x00585400` associates the custom package metadata with
+that record while processing the archive. Constructor data keeps the custom
+package name, while the record remains valid for the complete controller
+lifetime exactly like a shipping FNG factory record. No `FrontB.lzc`
+modification and no temporary renaming of a stock record is required.
 
 To add another archive, define a descriptor and bind it to the shipping parent
 that owns the same resource lifetime. Do not assign phase or memory values by
