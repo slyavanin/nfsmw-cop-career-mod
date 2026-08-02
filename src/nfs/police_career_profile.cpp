@@ -608,6 +608,16 @@ bool CPoliceCareerProfile::DiscoverNativeProfilePath(
 bool CPoliceCareerProfile::ActivateNativeProfile(
     const char* szNativePath)
 {
+    EnterCriticalSection(&m_lock);
+    const bool bAlreadyActive =
+        m_bActivePoliceProfile &&
+        EqualPath(m_szActiveNativePath, szNativePath);
+    LeaveCriticalSection(&m_lock);
+    if (bAlreadyActive)
+    {
+        return true;
+    }
+
     SNativeFingerprint fingerprint{};
     SState state{};
     const bool bFingerprint =
