@@ -31,23 +31,32 @@ public static class BuildPoliceCareerIconLzc
     }
 
     private static bool NormalizeDds(
-        string inputPath, string outputPath, out string error)
+        string inputPath, string outputPath,
+        out int width, out int height, out string error)
     {
+        width = 0;
+        height = 0;
         error = null;
         byte[] dds = File.ReadAllBytes(inputPath);
+        uint ddsWidth = dds.Length >= 128 ? ReadUInt32(dds, 0x10) : 0u;
+        uint ddsHeight = dds.Length >= 128 ? ReadUInt32(dds, 0x0C) : 0u;
         if (dds.Length < 128 ||
             ReadUInt32(dds, 0) != 0x20534444u ||
-            ReadUInt32(dds, 0x0C) != 64u ||
-            ReadUInt32(dds, 0x10) != 64u ||
+            ddsWidth != ddsHeight ||
+            (ddsWidth != 64u && ddsWidth != 128u) ||
             ReadUInt32(dds, 0x54) != 0x33545844u)
         {
-            error = "Police Career DDS must be a 64x64 DXT3 texture";
+            error = "Police Career DDS must be a 64x64 or 128x128 DXT3 texture";
             return false;
         }
+        width = (int)ddsWidth;
+        height = (int)ddsHeight;
         WriteUInt32(
             dds, DdsFlagsOffset,
             ReadUInt32(dds, DdsFlagsOffset) | 0x00020000u);
-        WriteUInt32(dds, DdsLinearSizeOffset, 4096u);
+        WriteUInt32(
+            dds, DdsLinearSizeOffset,
+            ddsWidth * ddsHeight);
         WriteUInt32(dds, DdsMipMapCountOffset, 1u);
         WriteUInt32(
             dds, DdsCapsOffset,
@@ -75,10 +84,14 @@ public static class BuildPoliceCareerIconLzc
         database.TPKBlocks.Collections.Add(texturePack);
 
         string error;
+        int width;
+        int height;
         string normalizedDds = Path.GetTempFileName();
         try
         {
-            if (!NormalizeDds(args[0], normalizedDds, out error) ||
+            if (!NormalizeDds(
+                    args[0], normalizedDds,
+                    out width, out height, out error) ||
                 !texturePack.TryAddTexture(
                     TextureName, normalizedDds, out error))
             {
@@ -115,8 +128,8 @@ public static class BuildPoliceCareerIconLzc
                 eKeyType.BINKEY);
             if (verifyTexture == null ||
                 verifyTexture.CollectionName != TextureName ||
-                verifyTexture.Width != 64 ||
-                verifyTexture.Height != 64 ||
+                verifyTexture.Width != width ||
+                verifyTexture.Height != height ||
                 verifyTexture.Mipmaps != 1)
             {
                 Console.Error.WriteLine(
