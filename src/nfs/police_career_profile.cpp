@@ -251,30 +251,6 @@ bool CPoliceCareerProfile::EnsureActivePoliceProfile()
     return bCreated;
 }
 
-bool CPoliceCareerProfile::ResetActivePoliceProfile()
-{
-    if (!m_bInstalled) return false;
-    RefreshFromActiveUserProfile();
-
-    char szNativePath[MAX_PATH]{};
-    EnterCriticalSection(&m_lock);
-    lstrcpynA(
-        szNativePath, m_szActiveNativePath,
-        static_cast<int>(sizeof(szNativePath)));
-    LeaveCriticalSection(&m_lock);
-    if (szNativePath[0] == '\0')
-    {
-        Log("New Service could not resolve the active native profile");
-        return false;
-    }
-    const bool bReset = CreatePoliceProfile(szNativePath);
-    if (bReset)
-    {
-        Log("New Service reset only the Police branch of the active profile");
-    }
-    return bReset;
-}
-
 void CPoliceCareerProfile::SynchronizeNativeProgress(
     std::uint8_t nCurrentBin,
     std::uint32_t nSelectedServiceCar)

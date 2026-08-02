@@ -33,10 +33,9 @@ public:
     bool RefreshFromActiveUserProfile();
 
     // Continue/Autopark initialize the Police branch beside the current save
-    // when needed. New Service resets only that sidecar; it never invokes the
-    // stock racer CStartNewCareer path or replaces the native profile.
+    // when needed; neither action invokes the stock racer CStartNewCareer path
+    // or replaces the native profile.
     bool EnsureActivePoliceProfile();
-    bool ResetActivePoliceProfile();
 
     void SynchronizeNativeProgress(
         std::uint8_t nCurrentBin,

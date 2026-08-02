@@ -6,7 +6,9 @@
 #include <cstdint>
 #include <cstring>
 
+#include "core/code_patch.hpp"
 #include "core/game_memory.hpp"
+#include "nfs/executable_profile.hpp"
 #include "nfs/game_memory.hpp"
 
 namespace cpa::nfs
@@ -32,6 +34,28 @@ TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
 bool IsExecutableFunction(const void* pFunction)
 {
     return GameMemory::IsExecutableAddress(pFunction);
+}
+
+bool BuildRelativeCall(
+    std::uintptr_t nPreferredAddress,
+    const void* pDestination,
+    std::uint8_t (&call)[5])
+{
+    auto* const pInstruction = reinterpret_cast<std::uint8_t*>(
+        GameMemory::Rebase(nPreferredAddress));
+    const std::intptr_t nDisplacement =
+        reinterpret_cast<std::intptr_t>(pDestination) -
+        reinterpret_cast<std::intptr_t>(pInstruction + 5u);
+    if (!pDestination || nDisplacement < INT32_MIN ||
+        nDisplacement > INT32_MAX)
+    {
+        return false;
+    }
+    call[0] = 0xE8u;
+    const auto nRelative =
+        static_cast<std::int32_t>(nDisplacement);
+    std::memcpy(call + 1u, &nRelative, sizeof(nRelative));
+    return true;
 }
 
 } // namespace
@@ -149,14 +173,45 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     }
 
     m_pPreviousFactory = *pFactoryField;
+    m_pAddOption = RebasedFunction<TAddOption>(
+        game::address::function::IconScrollerAddOption);
+    std::uint8_t replacementCall[5]{};
+    if (!IsExecutableFunction(
+            reinterpret_cast<const void*>(m_pAddOption)) ||
+        !BuildRelativeCall(
+            game::address::callsite::CareerNewAddOption,
+            reinterpret_cast<const void*>(&AddCareerNewOption),
+            replacementCall))
+    {
+        m_pPreviousFactory = nullptr;
+        m_pAddOption = nullptr;
+        Log("IconScroller menu framework unavailable: native AddOption missing");
+        return false;
+    }
     s_pInstance = this;
+    if (!CodePatcher::Patch(
+            game::address::callsite::CareerNewAddOption,
+            profile::kExpectedCareerNewAddOptionCall,
+            replacementCall, sizeof(replacementCall), false))
+    {
+        s_pInstance = nullptr;
+        m_pPreviousFactory = nullptr;
+        m_pAddOption = nullptr;
+        Log("IconScroller menu framework unavailable: Career AddOption call changed");
+        return false;
+    }
     DWORD nOldProtection = 0u;
     if (!VirtualProtect(
             pFactoryField, sizeof(*pFactoryField),
             PAGE_READWRITE, &nOldProtection))
     {
+        CodePatcher::Patch(
+            game::address::callsite::CareerNewAddOption,
+            profile::kExpectedCareerNewAddOptionCall,
+            replacementCall, sizeof(replacementCall), true);
         s_pInstance = nullptr;
         m_pPreviousFactory = nullptr;
+        m_pAddOption = nullptr;
         Log("IconScroller menu framework unavailable: factory field protected");
         return false;
     }
@@ -222,6 +277,79 @@ void CPA_FASTCALL CIconScrollerMenuFramework::RefreshScreen(
     }
 }
 
+void* CPA_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(
+    void* pScreen, void*, void* pOption)
+{
+    return s_pInstance
+        ? s_pInstance->OnAddCareerNewOption(pScreen, pOption)
+        : nullptr;
+}
+
+void* CIconScrollerMenuFramework::OnAddCareerNewOption(
+    void* pScreen, void* pOption)
+{
+    if (!m_pAddOption)
+    {
+        return nullptr;
+    }
+    if (!ShouldSuppressOption(pOption))
+    {
+        return m_pAddOption(pScreen, pOption);
+    }
+
+    using TDeletingDestructor = void(CPA_THISCALL*)(
+        void* pObject, std::uint32_t nFlags);
+    if (!GameMemory::IsReadable(
+            pOption, game::layout::IconOptionSize))
+    {
+        return m_pAddOption(pScreen, pOption);
+    }
+    auto** const pVTable = *reinterpret_cast<void***>(pOption);
+    if (!GameMemory::IsReadable(pVTable, sizeof(void*)) ||
+        !IsExecutableFunction(pVTable[0]))
+    {
+        return m_pAddOption(pScreen, pOption);
+    }
+    reinterpret_cast<TDeletingDestructor>(pVTable[0])(
+        pOption, 1u);
+    Log("IconScroller suppressed a stock item before native carousel finalization");
+    return nullptr;
+}
+
+bool CIconScrollerMenuFramework::ShouldSuppressOption(
+    void* pOption) const
+{
+    if (!GameMemory::IsReadable(
+            pOption, game::layout::IconOptionSize))
+    {
+        return false;
+    }
+    const std::uint32_t nIconHash =
+        game::Field<const std::uint32_t>(
+            pOption, game::layout::IconOptionIconHash);
+    for (std::uint32_t nMenu = 0u;
+         nMenu < m_nMenuCount; ++nMenu)
+    {
+        const auto& menu = m_menus[nMenu];
+        if (!menu.descriptor.pIsActive(
+                menu.descriptor.pContext))
+        {
+            continue;
+        }
+        for (std::uint32_t nItem = 0u;
+             nItem < menu.descriptor.nItemCount; ++nItem)
+        {
+            const auto& item = menu.items[nItem];
+            if (item.bSuppress &&
+                item.nStockIconHash == nIconHash)
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 void* CIconScrollerMenuFramework::OnCreateScreen(
     void* pConstructorData)
 {
@@ -284,6 +412,10 @@ bool CIconScrollerMenuFramework::ApplyMenu(
          nItem < menu.descriptor.nItemCount; ++nItem)
     {
         const auto& descriptor = menu.items[nItem];
+        if (descriptor.bSuppress)
+        {
+            continue;
+        }
         void* const pOption = FindOptionByIconHash(
             pScreen, descriptor.nStockIconHash);
         if (!GameMemory::IsReadable(

@@ -65,6 +65,10 @@ public:
         const char* szSelectedLabel = nullptr;
         void* pContext = nullptr;
         TActivate pActivate = nullptr;
+        // Omits this stock option while the native package factory is still
+        // constructing the carousel. The game then finalizes, positions and
+        // animates the remaining options through its ordinary code path.
+        bool bSuppress = false;
     };
 
     struct SMenuDescriptor
@@ -102,6 +106,8 @@ private:
         void* pOption, const char* szPackageName,
         std::uint32_t nMessage, void* pObject,
         std::uint32_t nParam1, std::uint32_t nParam2);
+    using TAddOption = void*(CPA_THISCALL*)(
+        void* pScreen, void* pOption);
 
     struct SRegisteredMenu
     {
@@ -127,6 +133,8 @@ private:
         std::uint32_t nParam2);
     static void CPA_FASTCALL RefreshScreen(
         void* pScreen, void* pEdx);
+    static void* CPA_FASTCALL AddCareerNewOption(
+        void* pScreen, void* pEdx, void* pOption);
 
     void* OnCreateScreen(void* pConstructorData);
     std::uint32_t OnReactItem(
@@ -138,6 +146,9 @@ private:
         void* pObject, std::uint32_t nParam1,
         std::uint32_t nParam2);
     void OnRefreshScreen(void* pScreen);
+    void* OnAddCareerNewOption(
+        void* pScreen, void* pOption);
+    bool ShouldSuppressOption(void* pOption) const;
     bool ApplyMenu(void* pScreen, SRegisteredMenu& menu);
     bool ReplaceScreenVTable(void* pScreen);
     void RefreshPresentation(void* pScreen);
@@ -153,6 +164,7 @@ private:
     TScreenFactory m_pPreviousFactory = nullptr;
     TScreenNotify m_pPreviousNotify = nullptr;
     TScreenRefresh m_pPreviousRefresh = nullptr;
+    TAddOption m_pAddOption = nullptr;
     SRegisteredMenu* m_pActiveMenu = nullptr;
     void* m_pActiveScreen = nullptr;
     std::array<SRegisteredMenu, MaximumMenus> m_menus{};

@@ -257,6 +257,9 @@ int main() {
         game::address::function::CareerCarSelectOptionReact ==
         0x00532080u);
     Require(
+        game::address::callsite::CareerNewAddOption ==
+        0x005322C6u);
+    Require(
         game::address::global::FEngScreenFactoryTableEnd ==
         0x008F48B0u);
     Require(

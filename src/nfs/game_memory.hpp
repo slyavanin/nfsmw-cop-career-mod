@@ -325,6 +325,10 @@ inline constexpr std::uintptr_t HudPackageLoad = 0x005A6754u;
 // IconOption exists before the stock controller's +0x40 finalization pass.
 inline constexpr std::uintptr_t UIMainBuildOptions = 0x0054FD11u;
 inline constexpr std::uintptr_t UIMainFinalizeOptions = 0x005451F3u;
+// Career screen constructor -> IconScrollerMenu::AddOption for the stock
+// "New Career" item. Police variants suppress this call before the native
+// controller finalizes positions and animation.
+inline constexpr std::uintptr_t CareerNewAddOption = 0x005322C6u;
 // SoundAI::UpdateStateMachines -> SoundAI::SyncPursuit.
 inline constexpr std::uintptr_t SoundAiSyncPursuit = 0x00720887u;
 // Internal AICopManager::Update call to AIPursuit::AddVehicle. This is a

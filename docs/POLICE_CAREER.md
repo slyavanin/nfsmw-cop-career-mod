@@ -139,8 +139,7 @@ animation and the native option objects. The variant is active only
 while Police Career intent is set and changes:
 
 - the two stock title nodes to `меню полиции`;
-- the captions to `Продолжить`, `Новая служба`, `Автопарк` and conditional
-  `Сохранить`;
+- the captions to `Продолжить`, `Автопарк` and conditional `Сохранить`;
 - `CAREER_DATA` to closed cases out of 15;
 - `BOUNTY_DATA` to the Police Career rank tier out of 5;
 - `CASH_DATA` to unlocked department vehicles out of 4.
@@ -155,9 +154,13 @@ handlers recovered from `speed.exe`:
 | Police action | Behaviour |
 | --- | --- |
 | **Продолжить** | Ensures the active profile has a Police sidecar, then delegates to stock Resume (`0x0051FF10`). |
-| **Новая служба** | Resets only Police sidecar state and opens the native Motor Pool (`0x00532080`); neither racer `CStartNewCareer` (`0x00532150`) nor Resume-to-Free-Roam is called. |
 | **Автопарк** | Ensures the Police branch exists and delegates to the stock third handler (`0x00532080`), whose real destination is `Car_Select.fng`. |
 | **Сохранить** | Retains the conditional stock save action; the native save and Police sidecar are flushed together. |
+
+The stock **Новая карьера** option is suppressed at its constructor callsite
+before the native carousel finalization pass. Therefore it is absent only from
+the Police variant, while spacing, navigation and animation are recalculated by
+`speed.exe`; the ordinary Career screen keeps the option unchanged.
 
 Back clears Police route intent and returns to the ordinary main menu. No
 Police submenu action opens Profile Manager, so profile creation/loading can no

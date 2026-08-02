@@ -25,10 +25,6 @@ constexpr char kPoliceMenuTitle[] =
 constexpr char kContinuePoliceLabel[] =
     "\x9A\x87\x81\x8E\x81\x8A\x98\x83\x85\x91";
     // "Продолжить"
-constexpr char kNewPoliceLabel[] =
-    "\x9D\x81\x89\x84\x96 "
-    "\x88\x8A\x8F\x98\x95\x84";
-    // "Новая служба"
 constexpr char kMotorPoolLabel[] =
     "\xA6\x89\x85\x81\x8C\x84\x87\x8B";
     // "Автопарк"
@@ -121,9 +117,10 @@ bool CPoliceCareerMenu::Register(
             0u,
             0u,
             0u,
-            kNewPoliceLabel,
-            this,
-            &ActivateSubMenuItem,
+            nullptr,
+            nullptr,
+            nullptr,
+            true,
         },
         {
             "load_police_career",
@@ -325,17 +322,6 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(
     }
     if (action.nItem == 1u)
     {
-        if (!m_pProfile->ResetActivePoliceProfile())
-        {
-            Log("New Service stayed in the Police menu because its sidecar could not be reset");
-            return true;
-        }
-        Log("New Service bypassed the racer new-career pipeline");
-        OpenPoliceMotorPool(action);
-        return true;
-    }
-    if (action.nItem == 2u)
-    {
         if (!m_pProfile->EnsureActivePoliceProfile())
         {
             Log("Police Motor Pool blocked: Police branch could not be initialized");
@@ -479,28 +465,6 @@ void CPoliceCareerMenu::OnNotifySubMenu(
         m_bSubMenuPresentationLogged = false;
         Log("Police menu returned to MainMenu; Police Career intent cleared");
     }
-}
-
-bool CPoliceCareerMenu::OpenPoliceMotorPool(
-    const CIconScrollerMenuFramework::SAction& action)
-{
-    using TStockCarSelectReact = std::uint32_t(CPA_THISCALL*)(
-        void*, const char*, std::uint32_t, void*,
-        std::uint32_t, std::uint32_t);
-    const auto pCarSelect = RebasedFunction<TStockCarSelectReact>(
-        game::address::function::CareerCarSelectOptionReact);
-    if (!GameMemory::IsExecutableAddress(
-            reinterpret_cast<const void*>(pCarSelect)))
-    {
-        Log("New Service transition failed: native Car_Select handler unavailable");
-        return false;
-    }
-    pCarSelect(
-        action.pOption, action.szPackageName,
-        game::feng_message::ButtonPressed,
-        action.pObject, action.nParam1, action.nParam2);
-    Log("New Service opened the Police Motor Pool instead of Free Roam");
-    return true;
 }
 
 void CPoliceCareerMenu::Log(const char* szMessage) const
