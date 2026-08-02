@@ -5,7 +5,7 @@
 namespace cpa::profile {
 
 inline constexpr char kBuildId[] =
-    "build 2026-08-02 main-menu-anchor-order-v160";
+    "build 2026-08-02 declarative-police-submenu-v161";
 
 inline constexpr std::uint8_t kExpectedUIMainBuildOptionsCall[] = {
     0xE8, 0x3A, 0x51, 0xFF, 0xFF};

@@ -111,3 +111,22 @@ The first playable milestone is complete when a new Police Career profile can
 start with `COPMIDSIZE`, open a re-themed first case, arrest every racer in its
 first operation, save, reload and resume without touching an ordinary Career
 profile.
+
+## Police menu shell
+
+Selecting **Полиция** now enters a declarative variant of the stock
+`MainMenu_Sub.fng` Career screen. The game still owns the FNG, carousel,
+animation and the native Continue/New/Load actions. The variant is active only
+while Police Career intent is set and changes:
+
+- the two stock title nodes to `меню полиции`;
+- the Continue caption to the neutral `Продолжить`;
+- `CAREER_DATA` to closed cases out of 15;
+- `BOUNTY_DATA` to the Police Career rank tier out of 5;
+- `CASH_DATA` to unlocked department vehicles out of 4.
+
+The values are derived from the active profile's native `CurrentBin`, through
+`PoliceCareerProgression` and `PoliceFleetProgression`. Pressing Back clears
+Police Career intent before returning to the ordinary main menu. The native
+New and Load handlers retain the intent while their profile and memory-card
+flows run, so an ordinary Career entry is never restyled globally.

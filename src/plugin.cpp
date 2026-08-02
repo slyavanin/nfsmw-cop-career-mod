@@ -21,6 +21,7 @@
 #include "nfs/cop_manager.hpp"
 #include "nfs/executable_profile.hpp"
 #include "nfs/frontend_career.hpp"
+#include "nfs/icon_scroller_menu_framework.hpp"
 #include "nfs/game_memory.hpp"
 #include "nfs/hud_minimap.hpp"
 #include "nfs/hud_widgets.hpp"
@@ -107,6 +108,7 @@ using cpa::nfs::CInteractiveMusicFlow;
 using cpa::nfs::CFrontendCareer;
 using cpa::nfs::CMainMenuFramework;
 using cpa::nfs::CPoliceCareerMenu;
+using cpa::nfs::CIconScrollerMenuFramework;
 using cpa::nfs::SoundAiFacade;
 using cpa::nfs::CAICopManager;
 using cpa::nfs::CAIVehicle;
@@ -286,6 +288,7 @@ private:
     CFrontendCareer m_frontendCareer;
     CMainMenuFramework m_mainMenuFramework;
     CPoliceCareerMenu m_policeCareerMenu;
+    CIconScrollerMenuFramework m_iconScrollerMenuFramework;
     CLzcResourceLoader m_lzcResourceLoader;
     void* m_pendingPoliceHudManager = nullptr;
     std::uint32_t m_pendingPoliceHudCategory = 0x68u;
@@ -8196,10 +8199,14 @@ private:
                 &OnPoliceCareerIconResourceReady);
         if (m_config.m_bPoliceCareerMenuEnabled) {
             if (!m_policeCareerMenu.Register(
-                    m_mainMenuFramework, &LogMessage) ||
+                    m_mainMenuFramework,
+                    m_iconScrollerMenuFramework,
+                    &LogMessage) ||
                 !m_mainMenuFramework.Install(
                     &LogMessage,
-                    &EnsurePoliceCareerIconResource)) {
+                    &EnsurePoliceCareerIconResource) ||
+                !m_iconScrollerMenuFramework.Install(
+                    &LogMessage)) {
                 DebugWrite(
                     "Police Career main-menu entry could not be installed");
             }
