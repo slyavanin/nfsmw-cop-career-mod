@@ -35,6 +35,10 @@ struct SSidecarFile final
 };
 #pragma pack(pop)
 
+static_assert(
+    sizeof(SSidecarFile) == 36u,
+    "Police sidecar ABI changed; bump its version and migration logic");
+
 bool EqualPath(const char* pLeft, const char* pRight)
 {
     return pLeft && pRight && lstrcmpiA(pLeft, pRight) == 0;
@@ -719,6 +723,7 @@ bool CPoliceCareerProfile::WriteSidecar(
     lstrcatA(szTemporaryPath, ".new");
 
     SSidecarFile file{};
+    file.nSize = static_cast<std::uint16_t>(sizeof(file));
     file.nNativeIdentity = fingerprint.nIdentity;
     file.nNativeFileSize = fingerprint.nFileSize;
     file.nCurrentBin = state.nCurrentBin;
