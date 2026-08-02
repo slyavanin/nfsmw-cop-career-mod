@@ -20,6 +20,7 @@ constexpr std::size_t kNativeFactoryRecordSize = 8u;
 constexpr std::size_t kNativeFactoryNameOffset = 0u;
 constexpr std::size_t kNativeFactoryFunctionOffset = 4u;
 constexpr std::size_t kMetadataFactoryRecordOffset = 0x28u;
+constexpr std::size_t kMetadataScreenOffset = 0x1Cu;
 
 constexpr std::uint32_t kUncompressedResourceChunk = 0x00030203u;
 constexpr std::uint32_t kFEngChunkSignature = 0xE76E4546u;
@@ -102,7 +103,7 @@ bool CFEngScreenFactoryRegistry::ResolveNativeFactories()
                 return false;
             }
             alias.pNativeFactory = pFactory;
-            alias.record.pFactory = &CreateAliasedScreen;
+            alias.record.pFactory = pFactory;
             break;
         }
         if (!alias.pNativeFactory)
@@ -135,11 +136,22 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
             game::address::function::AssociateFEngScreenFactory));
     constexpr std::size_t nStolenSize =
         sizeof(profile::kExpectedAssociateFEngScreenFactoryPrologue);
+    auto* const pInstantiateTarget = reinterpret_cast<std::uint8_t*>(
+        GameMemory::Rebase(
+            game::address::function::InstantiateFEngScreen));
+    constexpr std::size_t nInstantiateStolenSize =
+        sizeof(profile::kExpectedInstantiateFEngScreenPrologue);
     if (!GameMemory::IsReadable(pTarget, nStolenSize) ||
         std::memcmp(
             pTarget,
             profile::kExpectedAssociateFEngScreenFactoryPrologue,
-            nStolenSize) != 0)
+            nStolenSize) != 0 ||
+        !GameMemory::IsReadable(
+            pInstantiateTarget, nInstantiateStolenSize) ||
+        std::memcmp(
+            pInstantiateTarget,
+            profile::kExpectedInstantiateFEngScreenPrologue,
+            nInstantiateStolenSize) != 0)
     {
         Log("custom FNG registry signature mismatch");
         return false;
@@ -153,10 +165,27 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     {
         return false;
     }
+    auto* const pInstantiateTrampoline =
+        static_cast<std::uint8_t*>(VirtualAlloc(
+            nullptr, nInstantiateStolenSize + 5u,
+            MEM_COMMIT | MEM_RESERVE,
+            PAGE_EXECUTE_READWRITE));
+    if (!pInstantiateTrampoline)
+    {
+        VirtualFree(pTrampoline, 0, MEM_RELEASE);
+        return false;
+    }
     std::memcpy(pTrampoline, pTarget, nStolenSize);
     CodePatcher::WriteRelativeJump(
         pTrampoline + nStolenSize,
         pTarget + nStolenSize);
+    std::memcpy(
+        pInstantiateTrampoline,
+        pInstantiateTarget,
+        nInstantiateStolenSize);
+    CodePatcher::WriteRelativeJump(
+        pInstantiateTrampoline + nInstantiateStolenSize,
+        pInstantiateTarget + nInstantiateStolenSize);
 
     DWORD nOldProtection = 0u;
     if (!VirtualProtect(
@@ -165,12 +194,31 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
             &nOldProtection))
     {
         VirtualFree(pTrampoline, 0, MEM_RELEASE);
+        VirtualFree(pInstantiateTrampoline, 0, MEM_RELEASE);
+        return false;
+    }
+    DWORD nInstantiateOldProtection = 0u;
+    if (!VirtualProtect(
+            pInstantiateTarget, nInstantiateStolenSize,
+            PAGE_EXECUTE_READWRITE,
+            &nInstantiateOldProtection))
+    {
+        DWORD nIgnored = 0u;
+        VirtualProtect(
+            pTarget, nStolenSize,
+            nOldProtection, &nIgnored);
+        VirtualFree(pTrampoline, 0, MEM_RELEASE);
+        VirtualFree(pInstantiateTrampoline, 0, MEM_RELEASE);
         return false;
     }
 
-    m_pTrampoline = pTrampoline;
+    m_pAssociateTrampoline = pTrampoline;
+    m_pInstantiateTrampoline = pInstantiateTrampoline;
     m_pAssociateFactory =
         reinterpret_cast<TAssociateFactory>(pTrampoline);
+    m_pInstantiateScreen =
+        reinterpret_cast<TInstantiateScreen>(
+            pInstantiateTrampoline);
     s_pInstance = this;
     CodePatcher::WriteRelativeJump(
         pTarget,
@@ -180,15 +228,30 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     {
         pTarget[nByte] = 0x90u;
     }
+    CodePatcher::WriteRelativeJump(
+        pInstantiateTarget,
+        reinterpret_cast<const void*>(&InstantiateScreen));
+    for (std::size_t nByte = 5u;
+         nByte < nInstantiateStolenSize; ++nByte)
+    {
+        pInstantiateTarget[nByte] = 0x90u;
+    }
     DWORD nIgnored = 0u;
     VirtualProtect(
         pTarget, nStolenSize,
         nOldProtection, &nIgnored);
+    VirtualProtect(
+        pInstantiateTarget, nInstantiateStolenSize,
+        nInstantiateOldProtection, &nIgnored);
     FlushInstructionCache(
         GetCurrentProcess(), pTarget, nStolenSize);
+    FlushInstructionCache(
+        GetCurrentProcess(),
+        pInstantiateTarget,
+        nInstantiateStolenSize);
 
     m_bInstalled = true;
-    Log("custom FNG controller registry installed at the native resource parser");
+    Log("custom FNG controller registry installed at native parse and construct boundaries");
     return true;
 }
 
@@ -201,38 +264,61 @@ void* CPA_FASTCALL CFEngScreenFactoryRegistry::AssociateFactory(
         : pMetadata;
 }
 
-void* CPA_CDECL CFEngScreenFactoryRegistry::CreateAliasedScreen(
-    void* pConstructorData)
+void CPA_FASTCALL CFEngScreenFactoryRegistry::InstantiateScreen(
+    void* pMetadata, void*,
+    void* pFrontendOwner, void* pContext)
 {
-    return s_pInstance
-        ? s_pInstance->OnCreateAliasedScreen(
-              pConstructorData)
-        : nullptr;
+    if (s_pInstance)
+    {
+        s_pInstance->OnInstantiateScreen(
+            pMetadata, pFrontendOwner, pContext);
+    }
 }
 
-void* CFEngScreenFactoryRegistry::OnCreateAliasedScreen(
-    void* pConstructorData)
+void CFEngScreenFactoryRegistry::OnInstantiateScreen(
+    void* pMetadata, void* pFrontendOwner, void* pContext)
 {
-    if (!GameMemory::IsReadable(
-            pConstructorData, sizeof(const char*)))
+    if (m_pInstantiateScreen)
     {
-        return nullptr;
+        m_pInstantiateScreen(
+            pMetadata, pFrontendOwner, pContext);
     }
-    const char* const szPackageName =
-        *static_cast<const char* const*>(pConstructorData);
+    if (!GameMemory::IsReadable(
+            pMetadata,
+            kMetadataFactoryRecordOffset + sizeof(void*)))
+    {
+        return;
+    }
+    auto*& pScreen = *reinterpret_cast<void**>(
+        static_cast<std::uint8_t*>(pMetadata) +
+            kMetadataScreenOffset);
+    if (pScreen)
+    {
+        return;
+    }
+    const auto* const pRecord =
+        *reinterpret_cast<SFactoryRecord* const*>(
+            static_cast<std::uint8_t*>(pMetadata) +
+                kMetadataFactoryRecordOffset);
     for (std::uint32_t nAlias = 0u;
          nAlias < m_nAliasCount; ++nAlias)
     {
         auto& alias = m_aliases[nAlias];
-        if (!GameMemory::IsReadable(szPackageName, 1u) ||
-            lstrcmpiA(
-                szPackageName,
-                alias.descriptor.szPackageName) != 0)
+        if (pRecord != &alias.record)
         {
             continue;
         }
-        void* const pScreen = alias.pNativeFactory
-            ? alias.pNativeFactory(pConstructorData)
+        struct SConstructorData
+        {
+            const char* szPackageName;
+            void* pFrontendOwner;
+            void* pContext;
+        } constructorData{
+            alias.descriptor.szPackageName,
+            pFrontendOwner,
+            pContext};
+        pScreen = alias.pNativeFactory
+            ? alias.pNativeFactory(&constructorData)
             : nullptr;
         if (!alias.bConstructed)
         {
@@ -246,9 +332,8 @@ void* CFEngScreenFactoryRegistry::OnCreateAliasedScreen(
                 pScreen ? "ok" : "failed");
             Log(szLine);
         }
-        return pScreen;
+        return;
     }
-    return nullptr;
 }
 
 const char* CFEngScreenFactoryRegistry::ResourcePackageName(

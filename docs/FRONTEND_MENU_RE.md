@@ -419,7 +419,9 @@ Disassembly established the complete ownership path:
 1. `0x00585400` parses the FNG `PkHd`, hashes the package name and retains a
    pointer to a `{package name, screen factory}` record at metadata offset
    `+0x28`.
-2. `0x00571D60` dispatches that retained factory when the package is opened.
+2. When the package is attached, `0x00585520` hashes its name again and calls
+   the fixed-table dispatcher at `0x00571D60`. The dispatcher constructs the
+   three-field factory argument `{record name, frontend owner, context}`.
 3. The `Car_Select.fng` record points to factory `0x00570C00`, which allocates
    and constructs `CCarSelect` at `0x007C2BA0`.
 4. The constructor stores the package name at `CCarSelect+0x10`, resolves the
@@ -427,14 +429,18 @@ Disassembly established the complete ownership path:
 5. `0x007ADA50` owns selected-car presentation; `0x007C1770` owns input and
    carousel notifications.
 
-`CFEngScreenFactoryRegistry` extends step 1. It creates a stable record for
-`Police_Car_Select.fng`; its factory wrapper delegates construction to the
-factory from the native `Car_Select.fng` record. The parser associates the
-custom FNG with this record while processing its `PkHd`. This is the same
-lifetime and pointer contract used by shipping screens. The wrapper leaves
-the original constructor data intact, so `CCarSelect+0x10` remains
-`Police_Car_Select.fng` for the whole controller lifetime. It does not rename
-or borrow the stock record, and ordinary Career remains unchanged.
+`CFEngScreenFactoryRegistry` extends both native boundaries. It creates a
+stable record for `Police_Car_Select.fng`, and the parser associates the
+custom FNG with that record while processing its `PkHd`. At `0x00585520`, the
+stock dispatcher is allowed to run first. Since its fixed 178-entry table has
+no custom name, the registry then builds the identical three-field argument
+and delegates to the factory from the native `Car_Select.fng` record. This
+preserves the native construction order and ownership contract.
+
+The custom package name is deliberately placed in the factory argument, so
+`CCarSelect+0x10` remains `Police_Car_Select.fng` for the whole controller
+lifetime. The implementation neither renames nor borrows a stock record, and
+ordinary Career remains unchanged.
 
 The Motor Pool calls the native routine first and applies a branch-local
 presentation pass:

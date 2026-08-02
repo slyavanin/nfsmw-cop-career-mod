@@ -164,6 +164,9 @@ inline constexpr std::uintptr_t FEPackageStartup = 0x005BC4D0u;
 // {package-name, screen-factory} records. Custom screens extend this exact
 // boundary with stable records owned by the ASI.
 inline constexpr std::uintptr_t AssociateFEngScreenFactory = 0x00585400u;
+// Attaches a parsed FNG package to its frontend owner and dispatches the
+// package-name hash through the fixed screen-factory table at 0x00571D60.
+inline constexpr std::uintptr_t InstantiateFEngScreen = 0x00585520u;
 // CCarSelect's selected-car presentation pass. It refreshes the two lower
 // career values and the impound/heat groups whenever the carousel changes.
 inline constexpr std::uintptr_t CarSelectRefresh = 0x007ADA50u;

@@ -33,10 +33,13 @@ Current registry:
 scheduled, `CFEngScreenFactoryRegistry` registers a stable custom factory
 record whose wrapper delegates to the native `Car_Select.fng` controller.
 The FNG parser at `0x00585400` associates the custom package metadata with
-that record while processing the archive. Constructor data keeps the custom
-package name, while the record remains valid for the complete controller
-lifetime exactly like a shipping FNG factory record. No `FrontB.lzc`
-modification and no temporary renaming of a stock record is required.
+that record while processing the archive. The attach routine at `0x00585520`
+then lets the fixed native dispatcher run before supplying the custom record
+with the same three-field constructor data that the game builds for stock
+screens. Constructor data keeps the custom package name, while the record
+remains valid for the complete controller lifetime exactly like a shipping
+FNG factory record. No `FrontB.lzc` modification and no temporary renaming of
+a stock record is required.
 
 To add another archive, define a descriptor and bind it to the shipping parent
 that owns the same resource lifetime. Do not assign phase or memory values by

@@ -31,6 +31,9 @@ private:
     using TScreenFactory = void*(CPA_CDECL*)(void* pConstructorData);
     using TAssociateFactory =
         void*(CPA_THISCALL*)(void* pMetadata, void* pResourceChunk);
+    using TInstantiateScreen =
+        void(CPA_THISCALL*)(
+            void* pMetadata, void* pFrontendOwner, void* pContext);
 
     // This layout is the native {name, factory} pair consumed by
     // CFrontendScreen's constructor data.
@@ -49,13 +52,15 @@ private:
         bool bConstructed = false;
     };
 
-    static void* CPA_CDECL CreateAliasedScreen(
-        void* pConstructorData);
     static void* CPA_FASTCALL AssociateFactory(
         void* pMetadata, void* pEdx, void* pResourceChunk);
+    static void CPA_FASTCALL InstantiateScreen(
+        void* pMetadata, void* pEdx,
+        void* pFrontendOwner, void* pContext);
     void* OnAssociateFactory(
         void* pMetadata, void* pResourceChunk);
-    void* OnCreateAliasedScreen(void* pConstructorData);
+    void OnInstantiateScreen(
+        void* pMetadata, void* pFrontendOwner, void* pContext);
     bool ResolveNativeFactories();
     const char* ResourcePackageName(void* pResourceChunk) const;
     void Log(const char* szMessage) const;
@@ -64,7 +69,9 @@ private:
 
     TLog m_pLog = nullptr;
     TAssociateFactory m_pAssociateFactory = nullptr;
-    void* m_pTrampoline = nullptr;
+    TInstantiateScreen m_pInstantiateScreen = nullptr;
+    void* m_pAssociateTrampoline = nullptr;
+    void* m_pInstantiateTrampoline = nullptr;
     std::array<SRegisteredAlias, MaximumAliases> m_aliases{};
     std::uint32_t m_nAliasCount = 0u;
     bool m_bInstalled = false;
