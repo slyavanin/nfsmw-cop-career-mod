@@ -16,6 +16,11 @@ namespace
 {
 
 constexpr char kMainMenuSubPackage[] = "MainMenu_Sub.fng";
+constexpr char kStockMotorPoolPackage[] = "Car_Select.fng";
+constexpr char kPoliceMotorPoolPackage[] = "Police_Car_Select.fng";
+constexpr std::size_t kFactoryRecordSize = 8u;
+constexpr std::size_t kFactoryNameOffset = 0u;
+constexpr std::size_t kFactoryFunctionOffset = 4u;
 // Direct frontend text uses Russian.bin's game-specific character map.
 constexpr char kPoliceCareerLabel[] =
     "\x9A\x81\x8A\x83\xB0\x83\x96"; // "Полиция"
@@ -49,6 +54,20 @@ constexpr std::uint32_t kCareerLabelObjectHash = 0x176B2D99u;
 constexpr std::uint32_t kBountyLabelObjectHash = 0x72E7EA88u;
 constexpr std::uint32_t kCashLabelObjectHash = 0x31B0D166u;
 
+// Recovered from the stock CCarSelect refresh routine (0x007ADA50) and
+// Car_Select.fng's ObjD hierarchy. The heat meter and impound state are
+// independent root groups, so Police can suppress the racer-only widgets
+// without touching the three performance bars above them.
+constexpr std::uint32_t kHeatMeterObjectHash = 0xF2492598u;
+constexpr std::uint32_t kImpoundStateObjectHash = 0x75721326u;
+constexpr std::uint32_t kSellControlsObjectHash = 0xD42F677Bu;
+constexpr std::uint32_t kSellButtonObjectHash = 0xD6463100u;
+constexpr std::uint32_t kSellLabelObjectHash = 0x03C8F64Fu;
+constexpr std::uint32_t kMotorPoolPrimaryLabelHash = 0x19398802u;
+constexpr std::uint32_t kMotorPoolPrimaryValueHash = 0x1930B057u;
+constexpr std::uint32_t kMotorPoolSecondaryLabelHash = 0x20D113DCu;
+constexpr std::uint32_t kMotorPoolSecondaryValueHash = 0x20C83C31u;
+
 // These labels use Russian.bin's byte map but are assigned directly to the
 // Police variant, so ordinary Career remains untouched.
 constexpr char kCaseLabel[] =
@@ -57,6 +76,10 @@ constexpr char kRankLabel[] =
     "\x87\x84\x86\x93:"; // "ранг:"
 constexpr char kVehicleLabel[] =
     "\x84\x89\x85\x81:"; // "авто:"
+constexpr char kArrestsLabel[] =
+    "\xA6\x87\x82\x88\x85\x90:"; // "Аресты:"
+constexpr char kServicePointsLabel[] =
+    "\x9E\x97\x8B\x83:"; // "Очки:"
 
 template <typename TFunction>
 TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
@@ -224,6 +247,7 @@ void CPoliceCareerMenu::OnIconResourceReady()
 
 void CPoliceCareerMenu::OnMainMenuPackageStartup()
 {
+    RestoreMotorPoolFactoryAlias();
     RefreshActiveProfile();
     if (!m_bPoliceCareerIntent && !m_bCareerSwitchPending)
     {
@@ -241,7 +265,78 @@ void CPoliceCareerMenu::OnMainMenuPackageStartup()
     m_bPoliceCareerIntent = false;
     m_bCareerSwitchPending = false;
     m_bSubMenuPresentationLogged = false;
+    m_bMotorPoolPresentationLogged = false;
     Log("Police menu return finalized at MainMenu package startup");
+}
+
+void CPoliceCareerMenu::OnMotorPoolRefresh()
+{
+    if (!HasActivePoliceCareer())
+    {
+        return;
+    }
+
+    CFEngPackage package(kPoliceMotorPoolPackage);
+    if (!package.IsLoaded())
+    {
+        return;
+    }
+    // The native FEPackage constructor has already hashed the Police package
+    // name and retained the stock Car Select factory record. Restore the
+    // registry immediately so ordinary Car_Select.fng remains fully stock.
+    RestoreMotorPoolFactoryAlias();
+
+    const auto state = m_pProfile->State();
+    char szArrests[24]{};
+    char szServicePoints[24]{};
+    wsprintfA(
+        szArrests, "%lu",
+        static_cast<unsigned long>(
+            state.nTotalArrests));
+    wsprintfA(
+        szServicePoints, "%lu",
+        static_cast<unsigned long>(
+            state.nServicePoints));
+
+    const bool bHeatHidden = package.SetObjectVisible(
+        kHeatMeterObjectHash, false);
+    const bool bImpoundHidden = package.SetObjectVisible(
+        kImpoundStateObjectHash, false);
+    const bool bSellControlsHidden = package.SetObjectVisible(
+        kSellControlsObjectHash, false);
+    const bool bSellButtonHidden = package.SetObjectVisible(
+        kSellButtonObjectHash, false);
+    const bool bSellLabelHidden = package.SetObjectVisible(
+        kSellLabelObjectHash, false);
+    const bool bArrestsLabel = package.SetLiteralTextNode(
+        kMotorPoolPrimaryLabelHash, kArrestsLabel);
+    const bool bArrestsValue = package.SetLiteralTextNode(
+        kMotorPoolPrimaryValueHash, szArrests);
+    const bool bPointsLabel = package.SetLiteralTextNode(
+        kMotorPoolSecondaryLabelHash, kServicePointsLabel);
+    const bool bPointsValue = package.SetLiteralTextNode(
+        kMotorPoolSecondaryValueHash, szServicePoints);
+    if (!m_bMotorPoolPresentationLogged &&
+        bHeatHidden && bImpoundHidden &&
+        bSellControlsHidden && bSellButtonHidden &&
+        bSellLabelHidden &&
+        bArrestsLabel && bArrestsValue &&
+        bPointsLabel && bPointsValue)
+    {
+        m_bMotorPoolPresentationLogged = true;
+        Log("Police Motor Pool racer widgets replaced by service statistics");
+    }
+}
+
+bool CPoliceCareerMenu::PrepareMotorPoolResourceRegistration()
+{
+    return PrepareMotorPoolFactoryAlias();
+}
+
+void CPoliceCareerMenu::OnMotorPoolResourceReady()
+{
+    RestoreMotorPoolFactoryAlias();
+    Log("Police_Car_Select.fng retained the native Car Select controller");
 }
 
 void CPoliceCareerMenu::RefreshActiveProfile()
@@ -376,8 +471,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(
             Log("Police Motor Pool blocked: service car could not be selected");
             return true;
         }
-        Log("Police Motor Pool delegated to native Car_Select.fng");
-        return false;
+        return OpenPoliceMotorPool();
     }
     return true;
 }
@@ -385,6 +479,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(
 void CPoliceCareerMenu::OnPresentSubMenu(
     const CIconScrollerMenuFramework::SPresentation& presentation)
 {
+    RestoreMotorPoolFactoryAlias();
     if (!presentation.szPackageName ||
         lstrcmpiA(
             presentation.szPackageName,
@@ -470,6 +565,132 @@ void CPoliceCareerMenu::OnPresentSubMenu(
     }
 }
 
+bool CPoliceCareerMenu::PrepareMotorPoolFactoryAlias()
+{
+    if (m_pMotorPoolFactoryRecord)
+    {
+        return true;
+    }
+    auto* const pBegin = reinterpret_cast<std::uint8_t*>(
+        GameMemory::Rebase(
+            game::address::global::FEngScreenFactoryTableBegin));
+    auto* const pEnd = reinterpret_cast<std::uint8_t*>(
+        GameMemory::Rebase(
+            game::address::global::FEngScreenFactoryTableEnd));
+    if (!GameMemory::IsReadable(
+            pBegin, static_cast<std::size_t>(pEnd - pBegin)))
+    {
+        return false;
+    }
+    for (auto* pRecord = pBegin;
+         pRecord < pEnd; pRecord += kFactoryRecordSize)
+    {
+        const auto* const szName =
+            *reinterpret_cast<const char* const*>(
+                pRecord + kFactoryNameOffset);
+        if (!GameMemory::IsReadable(
+                szName, sizeof(kStockMotorPoolPackage)) ||
+            lstrcmpiA(szName, kStockMotorPoolPackage) != 0)
+        {
+            continue;
+        }
+        const auto pFactory =
+            *reinterpret_cast<void* const*>(
+                pRecord + kFactoryFunctionOffset);
+        if (!GameMemory::IsExecutableAddress(pFactory))
+        {
+            return false;
+        }
+        DWORD nOldProtection = 0u;
+        if (!VirtualProtect(
+                pRecord + kFactoryNameOffset,
+                sizeof(const char*), PAGE_READWRITE,
+                &nOldProtection))
+        {
+            return false;
+        }
+        m_pMotorPoolFactoryRecord = pRecord;
+        m_szStockMotorPoolFactoryName = szName;
+        *reinterpret_cast<const char**>(
+            pRecord + kFactoryNameOffset) =
+                kPoliceMotorPoolPackage;
+        DWORD nIgnored = 0u;
+        VirtualProtect(
+            pRecord + kFactoryNameOffset,
+            sizeof(const char*), nOldProtection,
+            &nIgnored);
+        FlushInstructionCache(
+            GetCurrentProcess(),
+            pRecord + kFactoryNameOffset,
+            sizeof(const char*));
+        return true;
+    }
+    return false;
+}
+
+void CPoliceCareerMenu::RestoreMotorPoolFactoryAlias()
+{
+    if (!m_pMotorPoolFactoryRecord ||
+        !m_szStockMotorPoolFactoryName)
+    {
+        return;
+    }
+    auto* const pRecord = static_cast<std::uint8_t*>(
+        m_pMotorPoolFactoryRecord);
+    DWORD nOldProtection = 0u;
+    if (VirtualProtect(
+            pRecord + kFactoryNameOffset,
+            sizeof(const char*), PAGE_READWRITE,
+            &nOldProtection))
+    {
+        *reinterpret_cast<const char**>(
+            pRecord + kFactoryNameOffset) =
+                m_szStockMotorPoolFactoryName;
+        DWORD nIgnored = 0u;
+        VirtualProtect(
+            pRecord + kFactoryNameOffset,
+            sizeof(const char*), nOldProtection,
+            &nIgnored);
+        FlushInstructionCache(
+            GetCurrentProcess(),
+            pRecord + kFactoryNameOffset,
+            sizeof(const char*));
+    }
+    m_pMotorPoolFactoryRecord = nullptr;
+    m_szStockMotorPoolFactoryName = nullptr;
+}
+
+bool CPoliceCareerMenu::OpenPoliceMotorPool()
+{
+    if (!PrepareMotorPoolFactoryAlias())
+    {
+        Log("Police Motor Pool blocked: Car Select factory alias unavailable");
+        return true;
+    }
+    auto** const pManager = reinterpret_cast<void**>(
+        GameMemory::Rebase(
+            game::address::global::FEngManager));
+    using TSwitchScreen = void(CPA_THISCALL*)(
+        void* pManager, const char* szPackageName,
+        std::uint32_t nParam1, std::uint32_t nParam2,
+        std::uint32_t nParam3);
+    const auto pSwitchScreen = RebasedFunction<TSwitchScreen>(
+        game::address::function::FEngSwitchScreen);
+    if (!GameMemory::IsReadable(pManager) || !*pManager ||
+        !GameMemory::IsExecutableAddress(
+            reinterpret_cast<const void*>(pSwitchScreen)))
+    {
+        RestoreMotorPoolFactoryAlias();
+        Log("Police Motor Pool blocked: native screen switch unavailable");
+        return true;
+    }
+    pSwitchScreen(
+        *pManager, kPoliceMotorPoolPackage,
+        0u, 0u, 0u);
+    Log("Police Motor Pool switched to Police_Car_Select.fng");
+    return true;
+}
+
 void CPoliceCareerMenu::OnNotifySubMenu(
     std::uint32_t nMessage)
 {
@@ -507,6 +728,8 @@ bool CPoliceCareerMenu::SwitchToPoliceBranch()
 
 void CPoliceCareerMenu::SwitchToRacerBranch()
 {
+    RestoreMotorPoolFactoryAlias();
+    m_bMotorPoolPresentationLogged = false;
     if (!m_pFrontendCareer)
     {
         return;

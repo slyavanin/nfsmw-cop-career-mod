@@ -5,7 +5,7 @@
 namespace cpa::profile {
 
 inline constexpr char kBuildId[] =
-    "build 2026-08-02 police-menu-return-focus-v173";
+    "build 2026-08-02 native-lzc-registry-v178";
 
 inline constexpr std::uint8_t kExpectedUIMainBuildOptionsCall[] = {
     0xE8, 0x3A, 0x51, 0xFF, 0xFF};
@@ -26,6 +26,16 @@ inline constexpr std::uint8_t kExpectedStartResourceFilePrologue[] = {
 
 inline constexpr std::uint8_t kExpectedFEPackageStartupPrologue[] = {
     0x53, 0x56, 0x8B, 0xF1, 0x8B, 0x56, 0x68};
+inline constexpr std::uint8_t kExpectedCarSelectRefreshPrologue[] = {
+    0x6A, 0xFF,
+    0x64, 0xA1, 0x00, 0x00, 0x00, 0x00};
+inline constexpr std::uint8_t kExpectedCarSelectNotifyPrologue[] = {
+    0x81, 0xEC, 0x24, 0x03, 0x00, 0x00};
+inline constexpr std::uint8_t kExpectedDirectGenericDialogPrologue[] = {
+    0x8B, 0x4C, 0x24, 0x28,
+    0x8B, 0x54, 0x24, 0x24,
+    0x8D, 0x44, 0x24, 0x2C,
+    0x50};
 
 inline constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {
     0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF};

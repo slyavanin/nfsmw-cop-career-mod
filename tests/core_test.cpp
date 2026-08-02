@@ -5,11 +5,13 @@
 #include "audio/police_pursuit_music.hpp"
 #include "audio/police_siren.hpp"
 #include "audio/siren_math.hpp"
+#include "campaign/police_campaign.hpp"
 #include "campaign/police_fleet.hpp"
 #include "campaign/police_career.hpp"
 #include "core/calling_conventions.hpp"
 #include "core/settings.hpp"
 #include "nfs/cop_manager.hpp"
+#include "nfs/executable_profile.hpp"
 #include "nfs/game_memory.hpp"
 #include "nfs/hud_minimap.hpp"
 #include "nfs/hud_widgets.hpp"
@@ -94,6 +96,9 @@ int main() {
         game::address::function::FEPackageStartup ==
         0x005BC4D0u);
     Require(
+        game::address::function::CreateDirectGenericDialog ==
+        0x00598BB0u);
+    Require(
         game::address::function::CreateNewPresetCar ==
         0x00590A20u);
     Require(
@@ -133,6 +138,26 @@ int main() {
     Require(
         cpa::PoliceFleetProgression::UnlockedVehicleCount(1) == 4);
     Require(
+        cpa::PoliceFleetProgression::UnlockedVehicleMask(16) == 0x01u);
+    Require(
+        cpa::PoliceFleetProgression::UnlockedVehicleMask(12) == 0x03u);
+    Require(
+        cpa::PoliceFleetProgression::UnlockedVehicleMask(8) == 0x07u);
+    Require(
+        cpa::PoliceFleetProgression::UnlockedVehicleMask(4) == 0x0Fu);
+    Require(
+        cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(13, 12) ==
+        0x02u);
+    Require(
+        cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(9, 8) ==
+        0x04u);
+    Require(
+        cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(5, 4) ==
+        0x08u);
+    Require(
+        cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(12, 11) ==
+        0u);
+    Require(
         cpa::PoliceCareerProgression::ClosedCaseCount(16) == 0);
     Require(
         cpa::PoliceCareerProgression::ClosedCaseCount(12) == 4);
@@ -157,6 +182,89 @@ int main() {
     Require(
         cpa::PoliceCareerProgression::RankForBin(1)->rank ==
         cpa::PoliceCareerRank::SergeantMajorCrimes);
+    {
+        using cpa::PoliceCampaignDirector;
+        cpa::PoliceCampaignState state{};
+        Require(PoliceCampaignDirector::Cases().size() == 15u);
+        Require(PoliceCampaignDirector::ActiveCase(state) != nullptr);
+        Require(lstrcmpA(
+            PoliceCampaignDirector::ActiveCase(state)->szSuspectId,
+            "SONNY") == 0);
+        Require(!PoliceCampaignDirector::IsWarrantUnlocked(state));
+
+        const auto failure = PoliceCampaignDirector::RecordRaceResult(
+            state, false, 0u, 1u);
+        Require(failure.bChanged);
+        Require(!failure.bRegularOperationCompleted);
+        Require(state.nCompletedOperations == 0u);
+        Require(state.nEscapedSuspects == 1u);
+
+        for (std::uint8_t operation = 0u; operation < 3u; ++operation)
+        {
+            const auto result = PoliceCampaignDirector::RecordRaceResult(
+                state, true, static_cast<std::uint8_t>(operation + 1u), 0u);
+            Require(result.bRegularOperationCompleted);
+            Require(result.nOperationIndex == operation);
+            Require(!result.bCaseClosed);
+        }
+        Require(PoliceCampaignDirector::IsWarrantUnlocked(state));
+        Require(state.nServicePoints == 3000u);
+
+        const auto warrant = PoliceCampaignDirector::RecordRaceResult(
+            state, true, 1u, 0u);
+        Require(warrant.bWarrantCompleted);
+        Require(warrant.bCaseClosed);
+        Require(!warrant.bCampaignCompleted);
+        Require(state.nCurrentBin == 15u);
+        Require(state.nClosedCases == 1u);
+        Require(state.nCompletedOperations == 4u);
+        Require(state.nServicePoints == 6000u);
+        Require(lstrcmpA(
+            PoliceCampaignDirector::ActiveCase(state)->szSuspectId,
+            "TAZ") == 0);
+    }
+    {
+        cpa::PoliceCampaignState migrated{};
+        migrated.nCurrentBin = 12u;
+        cpa::PoliceCampaignDirector::Normalize(migrated);
+        Require(migrated.nClosedCases == 4u);
+        Require((migrated.nCompletedWarrantMask & 0x000Fu) == 0x000Fu);
+        Require(migrated.nCompletedOperationMasks[0] == 0x07u);
+        Require(migrated.nCompletedOperationMasks[4] == 0u);
+        Require(migrated.nCompletedOperations == 16u);
+
+        migrated.nCompletedOperations = 18u;
+        cpa::PoliceCampaignDirector::Normalize(migrated);
+        Require(migrated.nCompletedOperationMasks[4] == 0x03u);
+        Require(migrated.nCompletedOperations == 18u);
+    }
+    {
+        cpa::PoliceCampaignState campaign{};
+        while (campaign.nCurrentBin > cpa::PoliceCampaignCompletedBin)
+        {
+            const auto* active =
+                cpa::PoliceCampaignDirector::ActiveCase(campaign);
+            Require(active != nullptr);
+            for (std::uint8_t operation = 0u;
+                 operation < active->nRequiredOperations;
+                 ++operation)
+            {
+                const auto result =
+                    cpa::PoliceCampaignDirector::RecordRaceResult(
+                        campaign, true, 1u, 0u);
+                Require(result.bRegularOperationCompleted);
+            }
+            const auto warrant =
+                cpa::PoliceCampaignDirector::RecordRaceResult(
+                    campaign, true, 1u, 0u);
+            Require(warrant.bWarrantCompleted);
+        }
+        Require(campaign.nCurrentBin == 1u);
+        Require(campaign.nClosedCases == 15u);
+        Require(campaign.nCampaignCompleted == 1u);
+        Require(campaign.nCompletedOperations == 78u);
+        Require(cpa::PoliceCampaignDirector::ActiveCase(campaign) == nullptr);
+    }
     const auto& fleet =
         cpa::PoliceFleetProgression::Vehicles();
     Require(lstrcmpiA(fleet[0].presetName, "CS_CAR_22") == 0);
@@ -175,6 +283,28 @@ int main() {
     Require(
         game::address::function::FEngHideObject ==
         0x00514C70u);
+    Require(
+        game::address::function::CarSelectRefresh ==
+        0x007ADA50u);
+    Require(
+        game::address::function::CarSelectNotify ==
+        0x007C1770u);
+    Require(
+        sizeof(
+            cpa::profile::
+                kExpectedCarSelectRefreshPrologue) ==
+        8u);
+    Require(
+        sizeof(
+            cpa::profile::
+                kExpectedCarSelectNotifyPrologue) ==
+        6u);
+    Require(
+        game::address::function::FEngSetLanguageHash ==
+        0x00525220u);
+    Require(
+        game::feng_message::PadButton0 ==
+        0xC519BFBFu);
     Require(
         game::address::function::FEngSetObjectCenter ==
         0x00525050u);

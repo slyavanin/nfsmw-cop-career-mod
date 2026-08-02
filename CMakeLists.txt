@@ -6,8 +6,40 @@ if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
 endif()
 
 option(CPA_BUILD_LOAD_TEST "Build the standalone DLL loading smoke test" OFF)
+option(CPA_BUILD_FNG_EDITOR "Build the native Win32 FNG editor" ON)
+
+if(CPA_BUILD_FNG_EDITOR)
+    add_executable(CopPlayerFngEditor WIN32
+        tools/fng_editor/main.cpp
+        tools/fng_editor/fng_document.cpp
+        tools/fng_editor/fng_document.hpp
+        tools/fng_editor/texture_cache.cpp
+        tools/fng_editor/texture_cache.hpp
+    )
+    target_include_directories(CopPlayerFngEditor PRIVATE tools/fng_editor)
+    set_target_properties(CopPlayerFngEditor PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED YES
+    )
+    target_link_libraries(CopPlayerFngEditor PRIVATE
+        comctl32 comdlg32 shell32 gdi32 msimg32
+    )
+    if(MINGW)
+        target_compile_options(CopPlayerFngEditor PRIVATE
+            -Wall -Wextra -Wpedantic
+        )
+        target_link_options(CopPlayerFngEditor PRIVATE
+            -municode
+            -static
+            -static-libgcc
+            -static-libstdc++
+        )
+    endif()
+endif()
 
 add_library(CopPlayerAlly SHARED
+    src/campaign/police_campaign.cpp
+    src/campaign/police_campaign.hpp
     src/campaign/police_career.cpp
     src/campaign/police_career.hpp
     src/campaign/police_fleet.cpp
@@ -66,6 +98,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/feng_package.hpp
     src/nfs/frontend_career.cpp
     src/nfs/frontend_career.hpp
+    src/nfs/frontend_dialog.cpp
+    src/nfs/frontend_dialog.hpp
     src/nfs/game_memory.hpp
     src/nfs/hud_minimap.cpp
     src/nfs/hud_minimap.hpp
@@ -147,6 +181,7 @@ if(CPA_BUILD_LOAD_TEST)
     add_executable(CopPlayerAllyLoadTest tests/load_test.cpp)
     add_executable(CopPlayerAllyCoreTest
         tests/core_test.cpp
+        src/campaign/police_campaign.cpp
         src/campaign/police_career.cpp
         src/campaign/police_fleet.cpp
         src/audio/police_pursuit_music.cpp
@@ -156,6 +191,7 @@ if(CPA_BUILD_LOAD_TEST)
         src/core/settings.cpp
         src/nfs/cop_manager.cpp
         src/nfs/feng_package.cpp
+        src/nfs/frontend_dialog.cpp
         src/nfs/hud_minimap.cpp
         src/nfs/hud_widgets.cpp
         src/nfs/main_menu_framework.cpp
@@ -174,6 +210,17 @@ if(CPA_BUILD_LOAD_TEST)
         src/race/police_race_controller.cpp
         src/runtime/police_player_lifecycle.cpp
     )
+    add_executable(CopPlayerFngDocumentTest
+        tools/fng_editor/fng_document_test.cpp
+        tools/fng_editor/fng_document.cpp
+        tools/fng_editor/fng_document.hpp
+    )
+    target_include_directories(
+        CopPlayerFngDocumentTest PRIVATE tools/fng_editor)
+    set_target_properties(CopPlayerFngDocumentTest PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED YES
+    )
     target_include_directories(CopPlayerAllyCoreTest PRIVATE src)
     if(MINGW)
         target_link_options(CopPlayerAllyLoadTest PRIVATE
@@ -188,6 +235,14 @@ if(CPA_BUILD_LOAD_TEST)
             -Wno-attributes
         )
         target_link_options(CopPlayerAllyCoreTest PRIVATE
+            -static
+            -static-libgcc
+            -static-libstdc++
+        )
+        target_compile_options(CopPlayerFngDocumentTest PRIVATE
+            -Wall -Wextra -Wpedantic
+        )
+        target_link_options(CopPlayerFngDocumentTest PRIVATE
             -static
             -static-libgcc
             -static-libstdc++

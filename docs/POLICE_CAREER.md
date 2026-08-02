@@ -24,6 +24,27 @@ Crossing the finish line never completes a police operation. An operation is
 won only when all mandatory suspects are arrested; it is lost when a mandatory
 suspect escapes, finishes or becomes impossible to arrest.
 
+## Campaign director
+
+`PoliceCampaignDirector` is the authoritative, frontend-independent campaign
+state machine. Its declaration contains all 15 cases from Sonny through Razor.
+The first four cases require three operations, the next four require four and
+the final seven require five. Once those operations are complete, the next
+successful police objective is the case's warrant operation. A warrant victory
+closes exactly one case, advances the service bin and makes the next fleet tier
+eligible for native assignment.
+
+Until stable native event hashes are assigned to the declarations, Police
+Career consumes successful stock race objectives in declaration order. This is
+the playable vertical slice: every result is persistent and deterministic, but
+the frontend dispatcher still needs to bind individual Race Events to their
+declared operation IDs before arbitrary replay is exposed.
+
+Failed operations never advance the case. Arrest and escape totals are still
+recorded. Service Points are awarded once for each newly completed operation
+and warrant, so re-presenting the native results screen cannot duplicate a
+reward.
+
 ## Progression presentation
 
 | Native bin | Player-facing assignment | Fleet tier |
@@ -85,23 +106,41 @@ save path. Police-specific progression is authoritative in the sidecar so the
 racer's native `CurrentBin` is never mistaken for a service rank.
 
 CopPlayerAlly places a small versioned
-`NAME.CopPlayerAllyPolice` sidecar beside that native file. It contains only:
+`NAME.CopPlayerAllyPolice` sidecar beside that native file. Version 4 contains:
 
 - the Police branch identity marker;
 - a stable native profile-name/file-size fingerprint;
 - police-only counters that have no proven checksum-covered slot in the stock
   format;
+- per-case operation masks, warrant completion and best operation ratings;
+- service points, total arrests, escaped suspects and a monotonic progress
+  generation;
 - a cached service-car key used for recovery, never the car record itself.
 - a cached racer-car key which shadows the shared native `CurrentCar` only
   while the Police branch owns that field.
+- pending and acknowledged fleet-unlock notification masks.
 
 `UserProfile::CurrentCar` is not branch-aware. Before a Police garage is
 built, the current civilian key is captured and the cached service key is
 selected; before an ordinary Career garage is built, the service key is
 captured and the exact cached civilian key is restored. Both keys are validated
 against their actual `FEPlayerCarDB` records before use, so an obsolete or
-cross-branch key is never selected. Version-1 sidecars migrate in place to the
-two-key version-2 layout after the next successful branch synchronization.
+cross-branch key is never selected.
+
+Version-1, version-2 and version-3 sidecars are accepted. Closed cases are reconstructed
+from the service bin, their operations and warrants are marked complete, and
+any representable aggregate operation progress is migrated into the active
+case. Fleet tiers already unlocked by an older sidecar are acknowledged during
+migration, so an update does not replay historical notices. The next Police
+result or native save writes the state back as version 4.
+
+When service progress crosses bins 12, 8 or 4, the newly available fleet tier
+is queued in that sidecar. On the next successful `GarageMain.fng` startup in
+the Police branch, CopPlayerAlly opens the stock `GenericDialog_MED.fng` with
+the message `Автопарк полиции пополнен!`. Only after the native dialog has
+been constructed is the tier marked as shown and flushed. The game therefore
+owns input capture, the `ОК` action and dismissal animation, while the
+notification remains one-shot across restarts.
 
 The native selector does not use `UserProfile::CurrentCar` alone. The stock
 path at `speed.exe` `0x0057F617-0x0057F636` writes the same key to the active
@@ -168,13 +207,29 @@ The values are derived from the Police sidecar's service bin, through
 `PoliceCareerProgression` and `PoliceFleetProgression`. Pressing Back clears
 Police Career intent before returning to the ordinary main menu.
 
+Ordinary Career keeps the stock `Car_Select.fng`. Police opens the separate
+`Police_Car_Select.fng`, derived from the stock package so its native
+controller, model, carousel, performance bars and transitions remain intact.
+Its authored scene removes the racer heat (`0xF2492598`), impound/tow-truck
+(`0x75721326`) and Sell Car (`0xD42F677B`) branches. A Police-only post-pass
+also keeps those groups hidden and reuses the two lower text rows for the
+Police sidecar's **Аресты** and **Очки** values.
+Running the post-pass after every native refresh prevents those racer widgets
+from reappearing when the player scrolls through the Motor Pool. The ordinary
+racer garage is never modified. The row nodes' stock localization hashes are
+cleared before literal Police labels are assigned, otherwise the later FNG
+localization pass restores `Рейтинг` and `Штраф`. The complete Sell Car control
+group is hidden, and `CCarSelect::Notify` at `0x007AE680` consumes
+`PAD_BUTTON0` in the Police branch so keyboard `1` cannot invoke an invisible
+sale action.
+
 The action contract is intentionally different from the three stock Career
 handlers recovered from `speed.exe`:
 
 | Police action | Behaviour |
 | --- | --- |
 | **Продолжить** | Ensures the active profile has a Police sidecar, then delegates to stock Resume (`0x0051FF10`). |
-| **Автопарк** | Ensures the Police branch exists and delegates to the stock third handler (`0x00532080`), whose real destination is `Car_Select.fng`. |
+| **Автопарк** | Ensures the Police branch exists and switches to `Police_Car_Select.fng` through native `FEngSwitchScreen` (`0x00525940`). |
 | **Сохранить** | Retains the conditional stock save action; the native save and Police sidecar are flushed together. |
 
 The stock **Новая карьера** option is suppressed at its constructor callsite

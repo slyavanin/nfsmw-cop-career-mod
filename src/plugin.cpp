@@ -9,6 +9,7 @@
 #include "audio/police_siren.hpp"
 #include "audio/police_pursuit_music.hpp"
 #include "audio/siren_math.hpp"
+#include "campaign/police_fleet.hpp"
 #include "core/code_patch.hpp"
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
@@ -21,6 +22,7 @@
 #include "nfs/cop_manager.hpp"
 #include "nfs/executable_profile.hpp"
 #include "nfs/frontend_career.hpp"
+#include "nfs/frontend_dialog.hpp"
 #include "nfs/icon_scroller_menu_framework.hpp"
 #include "nfs/game_memory.hpp"
 #include "nfs/hud_minimap.hpp"
@@ -76,8 +78,16 @@ constexpr DWORD kPursuitContinuationResolveTimeoutMs = 12000;
 constexpr float kPursuitContinuationResolveRangeMeters = 350.0f;
 constexpr std::uint32_t kStableFreeRoamTargetRefreshes = 2;
 constexpr int kMaximumAutomaticallyAssignedCopsPerTarget = 2;
+constexpr char kPoliceGaragePackage[] = "GarageMain.fng";
+// "Автопарк полиции пополнен!" in Russian.bin's direct-text byte map.
+constexpr char kPoliceFleetUnlockedMessage[] =
+    "\xA6\x89\x85\x81\x8C\x84\x87\x8B "
+    "\x8C\x81\x8A\x83\xB0\x83\x96 "
+    "\x8C\x81\x8C\x81\x8A\x86\x82\x86!";
 
 using cpa::PoliceRaceController;
+using cpa::PoliceCampaignResult;
+using cpa::PoliceFleetProgression;
 using cpa::PoliceRaceMode;
 using cpa::PoliceRaceOutcome;
 using cpa::PoliceRacePursuitState;
@@ -107,6 +117,7 @@ using cpa::nfs::CHudMinimap;
 using cpa::nfs::CHudWidgetArray;
 using cpa::nfs::CInteractiveMusicFlow;
 using cpa::nfs::CFrontendCareer;
+using cpa::nfs::CFrontendDialog;
 using cpa::nfs::CMainMenuFramework;
 using cpa::nfs::CPoliceCareerMenu;
 using cpa::nfs::CPoliceCareerProfile;
@@ -154,6 +165,15 @@ private:
         Instance().m_policeCareerMenu.OnIconResourceReady();
     }
 
+    static bool PreparePoliceCarSelectResource() {
+        return Instance().m_policeCareerMenu.
+            PrepareMotorPoolResourceRegistration();
+    }
+
+    static void OnPoliceCarSelectResourceReady() {
+        Instance().m_policeCareerMenu.OnMotorPoolResourceReady();
+    }
+
     static void CPA_CDECL HookSetSoundControlFlag(
         int enabled, int flagIndex, int source) {
         Instance().OnSetSoundControlFlag(enabled, flagIndex, source);
@@ -176,6 +196,20 @@ private:
         void* package, void*, void* gameInterface) {
         return Instance().OnFEPackageStartup(
             package, gameInterface);
+    }
+
+    static void CPA_THISCALL HookCarSelectRefresh(
+        void* self) {
+        Instance().OnCarSelectRefresh(self);
+    }
+
+    static void CPA_FASTCALL HookCarSelectNotify(
+        void* self, void*, std::uint32_t message,
+        void* object, std::uint32_t param1,
+        std::uint32_t param2) {
+        Instance().OnCarSelectNotify(
+            self, message, object,
+            param1, param2);
     }
 
     static void* CPA_THISCALL HookFindInterface(
@@ -4641,6 +4675,42 @@ private:
         // to the outgoing HUD object.
         const bool raceOverMessageQueued =
             raceStatus.ShowRaceOverMessage();
+
+        PoliceCampaignResult campaignResult{};
+        if (m_policeCareerMenu.HasActivePoliceCareer()) {
+            const int arrestedCount =
+                m_race.GetRules().ArrestedCount();
+            const int escapedCount =
+                m_race.GetFinishedOpponentCount();
+            campaignResult =
+                m_policeCareerProfile.RecordRaceResult(
+                    victory,
+                    static_cast<std::uint8_t>(std::min(
+                        std::max(arrestedCount, 0), 255)),
+                    static_cast<std::uint8_t>(std::min(
+                        std::max(escapedCount, 0), 255)));
+            if (campaignResult.bChanged) {
+                char campaignLine[320]{};
+                wsprintfA(
+                    campaignLine,
+                    "Police Career result committed: victory=%ld "
+                    "case=%u operation=%u regular=%ld warrant=%ld "
+                    "caseClosed=%ld campaignComplete=%ld "
+                    "servicePointsAwarded=%lu nextBin=%u",
+                    victory ? 1L : 0L,
+                    static_cast<unsigned>(campaignResult.nCaseIndex),
+                    static_cast<unsigned>(campaignResult.nOperationIndex),
+                    campaignResult.bRegularOperationCompleted ? 1L : 0L,
+                    campaignResult.bWarrantCompleted ? 1L : 0L,
+                    campaignResult.bCaseClosed ? 1L : 0L,
+                    campaignResult.bCampaignCompleted ? 1L : 0L,
+                    static_cast<unsigned long>(
+                        campaignResult.nAwardedServicePoints),
+                    static_cast<unsigned>(
+                        campaignResult.nNewCurrentBin));
+                DebugWrite(campaignLine);
+            }
+        }
         m_world.m_bPostRaceResultsPending = true;
         m_race.GetRuntime().m_bResolutionInProgress = false;
         m_race.GetRules().MarkFinalized();
@@ -6260,7 +6330,102 @@ private:
             ? m_hooks.m_pFEPackageStartup(
                   package, gameInterface)
             : false;
+        if (started &&
+            m_policeCareerMenu.HasActivePoliceCareer() &&
+            IsReadable(
+                package,
+                game::layout::FEPackageName +
+                    sizeof(const char*))) {
+            const char* const packageName =
+                game::Field<const char*>(
+                    package,
+                    game::layout::FEPackageName);
+            if (IsReadable(
+                    packageName,
+                    sizeof(kPoliceGaragePackage)) &&
+                lstrcmpiA(
+                    packageName,
+                    kPoliceGaragePackage) == 0) {
+                std::size_t fleetIndex = 0u;
+                if (m_policeCareerProfile.
+                        PendingFleetNotification(fleetIndex)) {
+                    if (CFrontendDialog::ShowOk(
+                            packageName,
+                            kPoliceFleetUnlockedMessage)) {
+                        m_policeCareerProfile.
+                            MarkFleetNotificationShown(
+                                fleetIndex);
+                        char line[192]{};
+                        wsprintfA(
+                            line,
+                            "police fleet unlock notification shown once: index=%u preset=%s",
+                            static_cast<unsigned>(fleetIndex),
+                            PoliceFleetProgression::Vehicles()[
+                                fleetIndex].presetName);
+                        DebugWrite(line);
+                    } else {
+                        DebugWrite(
+                            "police fleet unlock notification deferred: native GenericDialog_MED factory unavailable");
+                    }
+                }
+            } else if ((IsReadable(
+                            packageName,
+                            sizeof("Car_Select.fng")) &&
+                        lstrcmpiA(
+                            packageName,
+                            "Car_Select.fng") == 0) ||
+                       (IsReadable(
+                            packageName,
+                            sizeof("Police_Car_Select.fng")) &&
+                        lstrcmpiA(
+                            packageName,
+                            "Police_Car_Select.fng") == 0)) {
+                // Startup can perform its initial selected-car refresh before
+                // the detoured refresh pass sees a fully registered package.
+                // Reapply once at the common package boundary as well.
+                m_policeCareerMenu.OnMotorPoolRefresh();
+            }
+        }
         return started;
+    }
+
+    void OnCarSelectRefresh(void* self) {
+        if (m_hooks.m_pCarSelectRefresh) {
+            m_hooks.m_pCarSelectRefresh(self);
+        }
+        // The stock pass above rewrites the lower values and may show the
+        // impound group for every newly selected car. Police presentation is
+        // deliberately a post-pass so the original carousel remains owner of
+        // all animation, model and performance-bar state.
+        m_policeCareerMenu.OnMotorPoolRefresh();
+    }
+
+    void OnCarSelectNotify(
+        void* self, std::uint32_t message,
+        void* object, std::uint32_t param1,
+        std::uint32_t param2) {
+        if (message == game::feng_message::PadButton0 &&
+            m_policeCareerMenu.HasActivePoliceCareer()) {
+            // The concrete Car_Select controller opens Sell Car on
+            // PAD_BUTTON0 (keyboard 1) at 0x007C2041. Consume it before the
+            // stock method can queue the 0x89D0649C confirmation dialog.
+            // Police vehicles are service inventory, so the Motor Pool owns
+            // neither a visible sell prompt nor a reachable sell command.
+            m_policeCareerMenu.OnMotorPoolRefresh();
+            DebugWrite(
+                "Police Motor Pool blocked the stock Sell Car command");
+            return;
+        }
+        if (m_hooks.m_pCarSelectNotify) {
+            m_hooks.m_pCarSelectNotify(
+                self, message, object,
+                param1, param2);
+        }
+        // The concrete handler refreshes localization and visibility for
+        // several messages, not only carousel changes. Apply the Police
+        // variant after that stock work so Rating/Fine and Sell cannot be
+        // restored by a later Car_Select update.
+        m_policeCareerMenu.OnMotorPoolRefresh();
     }
 
     void* OnFindInterface(
@@ -7329,6 +7494,173 @@ private:
         return true;
     }
 
+    bool InstallCarSelectRefreshHook() {
+        if (m_hooks.m_bCarSelectRefreshInstalled ||
+            !m_config.m_bPoliceCareerMenuEnabled) {
+            return true;
+        }
+        auto* target = reinterpret_cast<std::uint8_t*>(
+            Rebase(
+                game::address::function::
+                    CarSelectRefresh));
+        constexpr std::size_t stolenSize =
+            sizeof(kExpectedCarSelectRefreshPrologue);
+        if (!IsReadable(target, stolenSize) ||
+            std::memcmp(
+                target,
+                kExpectedCarSelectRefreshPrologue,
+                stolenSize) != 0) {
+            DebugWrite(
+                "Car Select refresh signature mismatch; Police Motor Pool presentation disabled");
+            return false;
+        }
+
+        auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
+            nullptr, stolenSize + 5u,
+            MEM_COMMIT | MEM_RESERVE,
+            PAGE_EXECUTE_READWRITE));
+        if (!trampoline) return false;
+        std::memcpy(trampoline, target, stolenSize);
+        trampoline[stolenSize] = 0xE9;
+        const std::int32_t jumpBack =
+            static_cast<std::int32_t>(
+                reinterpret_cast<std::intptr_t>(
+                    target + stolenSize) -
+                reinterpret_cast<std::intptr_t>(
+                    trampoline + stolenSize + 5u));
+        std::memcpy(
+            trampoline + stolenSize + 1u,
+            &jumpBack,
+            sizeof(jumpBack));
+        m_hooks.m_pCarSelectRefreshTrampoline = trampoline;
+        m_hooks.m_pCarSelectRefresh =
+            reinterpret_cast<CarSelectRefreshFn>(trampoline);
+
+        DWORD oldProtect = 0;
+        if (!VirtualProtect(
+                target,
+                stolenSize,
+                PAGE_EXECUTE_READWRITE,
+                &oldProtect)) {
+            m_hooks.m_pCarSelectRefresh = nullptr;
+            m_hooks.m_pCarSelectRefreshTrampoline = nullptr;
+            VirtualFree(trampoline, 0, MEM_RELEASE);
+            return false;
+        }
+        target[0] = 0xE9;
+        const std::int32_t jumpToHook =
+            static_cast<std::int32_t>(
+                reinterpret_cast<std::intptr_t>(
+                    &HookCarSelectRefresh) -
+                reinterpret_cast<std::intptr_t>(
+                    target + 5u));
+        std::memcpy(
+            target + 1u,
+            &jumpToHook,
+            sizeof(jumpToHook));
+        for (std::size_t index = 5u;
+             index < stolenSize;
+             ++index) {
+            target[index] = 0x90;
+        }
+        DWORD ignored = 0;
+        VirtualProtect(
+            target,
+            stolenSize,
+            oldProtect,
+            &ignored);
+        FlushInstructionCache(
+            GetCurrentProcess(),
+            target,
+            stolenSize);
+
+        m_hooks.m_bCarSelectRefreshInstalled = true;
+        DebugWrite(
+            "Police Motor Pool Car Select refresh hook installed");
+        return true;
+    }
+
+    bool InstallCarSelectNotifyHook() {
+        if (m_hooks.m_bCarSelectNotifyInstalled ||
+            !m_config.m_bPoliceCareerMenuEnabled) {
+            return true;
+        }
+        auto* target = reinterpret_cast<std::uint8_t*>(
+            Rebase(
+                game::address::function::
+                    CarSelectNotify));
+        constexpr std::size_t stolenSize =
+            sizeof(kExpectedCarSelectNotifyPrologue);
+        if (!IsReadable(target, stolenSize) ||
+            std::memcmp(
+                target,
+                kExpectedCarSelectNotifyPrologue,
+                stolenSize) != 0) {
+            DebugWrite(
+                "Car Select Notify signature mismatch; Police Motor Pool Sell guard disabled");
+            return false;
+        }
+
+        auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
+            nullptr, stolenSize + 5u,
+            MEM_COMMIT | MEM_RESERVE,
+            PAGE_EXECUTE_READWRITE));
+        if (!trampoline) return false;
+        std::memcpy(trampoline, target, stolenSize);
+        trampoline[stolenSize] = 0xE9;
+        const std::int32_t jumpBack =
+            static_cast<std::int32_t>(
+                reinterpret_cast<std::intptr_t>(
+                    target + stolenSize) -
+                reinterpret_cast<std::intptr_t>(
+                    trampoline + stolenSize + 5u));
+        std::memcpy(
+            trampoline + stolenSize + 1u,
+            &jumpBack,
+            sizeof(jumpBack));
+        m_hooks.m_pCarSelectNotifyTrampoline = trampoline;
+        m_hooks.m_pCarSelectNotify =
+            reinterpret_cast<CarSelectNotifyFn>(trampoline);
+
+        DWORD oldProtect = 0;
+        if (!VirtualProtect(
+                target,
+                stolenSize,
+                PAGE_EXECUTE_READWRITE,
+                &oldProtect)) {
+            m_hooks.m_pCarSelectNotify = nullptr;
+            m_hooks.m_pCarSelectNotifyTrampoline = nullptr;
+            VirtualFree(trampoline, 0, MEM_RELEASE);
+            return false;
+        }
+        target[0] = 0xE9;
+        const std::int32_t jumpToHook =
+            static_cast<std::int32_t>(
+                reinterpret_cast<std::intptr_t>(
+                    &HookCarSelectNotify) -
+                reinterpret_cast<std::intptr_t>(
+                    target + 5u));
+        std::memcpy(
+            target + 1u,
+            &jumpToHook,
+            sizeof(jumpToHook));
+        DWORD ignored = 0;
+        VirtualProtect(
+            target,
+            stolenSize,
+            oldProtect,
+            &ignored);
+        FlushInstructionCache(
+            GetCurrentProcess(),
+            target,
+            stolenSize);
+
+        m_hooks.m_bCarSelectNotifyInstalled = true;
+        DebugWrite(
+            "Police Motor Pool Car Select Sell guard installed");
+        return true;
+    }
+
     bool InstallHudPackageLoadHook() {
         if (m_hooks.m_bHudPackageLoadInstalled) {
             return true;
@@ -8209,6 +8541,16 @@ private:
             DebugWrite(
                 "Police Career native profile persistence could not be installed");
         }
+        // FrontB is scheduled during boot. Install the ResourceFile hook
+        // before the general gameplay-hook delay so CopPlayerFrontend.lzc can
+        // join that exact native phase. Queuing a compressed frontend archive
+        // after FrontB has completed leaves it pending in a retired allocator.
+        m_lzcResourceLoaderInstalled =
+            m_lzcResourceLoader.Install(
+                &LogMessage,
+                &OnPoliceCareerIconResourceReady,
+                &PreparePoliceCarSelectResource,
+                &OnPoliceCarSelectResourceReady);
         // CARSFX controllers can be constructed during the initial world load,
         // before the delayed gameplay hooks are safe to install.
         // The stock CARSFX mixer route table has no player entry for the siren.
@@ -8229,10 +8571,6 @@ private:
         }
         InstallCarSfxSirenBindHook();
         InstallCarSfxContainerRecorderHook();
-        m_lzcResourceLoaderInstalled =
-            m_lzcResourceLoader.Install(
-                &LogMessage,
-                &OnPoliceCareerIconResourceReady);
         if (m_config.m_bPoliceCareerMenuEnabled) {
             if (!m_policeCareerMenu.Register(
                     m_mainMenuFramework,
@@ -8250,6 +8588,8 @@ private:
             }
         }
         InstallFEPackageStartupHook();
+        InstallCarSelectRefreshHook();
+        InstallCarSelectNotifyHook();
         if (!InstallFindInterfaceHook()) return 0;
         if (!InstallCopManagerUpdateHook()) return 0;
         if (!InstallPursuitSupportRequestHook()) return 0;

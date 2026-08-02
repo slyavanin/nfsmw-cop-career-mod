@@ -21,6 +21,12 @@ public:
     bool SetTextNode(
         std::uint32_t nObjectHash,
         const char* szText) const;
+    bool SetLiteralTextNode(
+        std::uint32_t nObjectHash,
+        const char* szText) const;
+    bool SetObjectVisible(
+        std::uint32_t nObjectHash,
+        bool bVisible) const;
 
     const char* GetName() const;
 

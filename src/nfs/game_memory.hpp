@@ -109,6 +109,10 @@ inline constexpr std::uintptr_t FEngQueuePackageMessage = 0x00516C90u;
 inline constexpr std::uintptr_t FEngPushScreen = 0x005257F0u;
 inline constexpr std::uintptr_t FEngSwitchScreen = 0x00525940u;
 inline constexpr std::uintptr_t FEngPopScreens = 0x005258B0u;
+// Formats direct text and constructs the stock GenericDialog_MED screen.
+// Unlike the neighboring 0x00598C00 wrapper, this entry does not resolve its
+// last fixed argument as a language hash.
+inline constexpr std::uintptr_t CreateDirectGenericDialog = 0x00598BB0u;
 // Frontend screen registry and stock icon-scroller building blocks.
 inline constexpr std::uintptr_t RegisterFEngScreenFactory = 0x00571F30u;
 inline constexpr std::uintptr_t GetFEngPackageLastButton = 0x00571E80u;
@@ -156,6 +160,15 @@ inline constexpr std::uintptr_t FEPackageBuildMouseObjectStateList =
 // touching career data, then resumes this exact stock method through a
 // trampoline.
 inline constexpr std::uintptr_t FEPackageStartup = 0x005BC4D0u;
+// CCarSelect's selected-car presentation pass. It refreshes the two lower
+// career values and the impound/heat groups whenever the carousel changes.
+inline constexpr std::uintptr_t CarSelectRefresh = 0x007ADA50u;
+// Car_Select.fng's concrete career-car controller Notify method. Its
+// PAD_BUTTON0 branch at 0x007C2041 opens the stock Sell Car confirmation.
+// This is deliberately the derived handler rather than the smaller common
+// controller at 0x007AE680: the latter never receives keyboard `1` on the
+// active Career Car Select screen.
+inline constexpr std::uintptr_t CarSelectNotify = 0x007C1770u;
 inline constexpr std::uintptr_t FEHashUpper = 0x005AF1C0u;
 inline constexpr std::uintptr_t FindFEPresetCar = 0x00748130u;
 inline constexpr std::uintptr_t CreateNewPresetCar = 0x00590A20u;
@@ -425,6 +438,8 @@ inline constexpr std::uint32_t PadBack = 0x911AB364u;
 inline constexpr std::uint32_t PadUp = 0x72619778u;
 inline constexpr std::uint32_t PadLeft = 0x9120409Eu;
 inline constexpr std::uint32_t PadRight = 0xB5971BF1u;
+inline constexpr std::uint32_t PadButton0 = 0xC519BFBFu;
+inline constexpr std::uint32_t PadButton4 = 0xC519BFC3u;
 inline constexpr std::uint32_t PadButton5 = 0xC519BFC4u;
 inline constexpr std::uint32_t ExitComplete = 0xE1FDE1D1u;
 }  // namespace feng_message

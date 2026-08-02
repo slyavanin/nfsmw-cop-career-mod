@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "campaign/police_campaign.hpp"
+
 namespace cpa::nfs
 {
 
@@ -17,17 +19,18 @@ class CPoliceCareerProfile final
 public:
     using TLog = void(*)(const char* szMessage);
 
-    struct SState final
+    struct SState final : PoliceCampaignState
     {
-        std::uint8_t nCurrentBin = 16u;
-        std::uint8_t nClosedCases = 0u;
-        std::uint16_t nCompletedOperations = 0u;
-        std::uint32_t nServicePoints = 0u;
         std::uint32_t nSelectedServiceCar = 0xFFFFFFFFu;
         // UserProfile::CurrentCar is shared by both branches. Keep the last
         // racer key here while Police Career temporarily owns that native
         // field, so returning to Career restores the exact purchased car.
         std::uint32_t nSelectedRacerCar = 0xFFFFFFFFu;
+        // Bit zero is the starter cruiser and is considered acknowledged.
+        // Later bits are queued exactly when their career threshold is
+        // crossed and survive until the native OK dialog is constructed.
+        std::uint8_t nPendingFleetNotificationMask = 0u;
+        std::uint8_t nShownFleetNotificationMask = 0x01u;
     };
 
     bool Install(TLog pLog);
@@ -45,6 +48,14 @@ public:
     void SynchronizeSelectedCars(
         std::uint32_t nSelectedRacerCar,
         std::uint32_t nSelectedServiceCar);
+    PoliceCampaignResult RecordRaceResult(
+        bool bVictory,
+        std::uint8_t nArrests,
+        std::uint8_t nEscapedSuspects);
+    bool PendingFleetNotification(
+        std::size_t& nFleetIndex) const;
+    bool MarkFleetNotificationShown(
+        std::size_t nFleetIndex);
     bool FlushActive();
 
     // Public for deterministic core tests and executable-profile validation.

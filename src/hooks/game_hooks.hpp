@@ -26,6 +26,12 @@ using FEngLoadPackageFn =
         void*, const char*, std::uint32_t);
 using FEPackageStartupFn =
     bool(CPA_THISCALL*)(void*, void*);
+using CarSelectRefreshFn =
+    void(CPA_THISCALL*)(void*);
+using CarSelectNotifyFn =
+    void(CPA_THISCALL*)(
+        void*, std::uint32_t, void*,
+        std::uint32_t, std::uint32_t);
 using MinimapTickFn = void(CPA_THISCALL*)(void*, void*);
 using BuildVehicleAudioSnapshotFn =
     bool(CPA_THISCALL*)(

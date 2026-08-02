@@ -144,6 +144,91 @@ bool CFEngPackage::SetTextNode(
                szText) == 0;
 }
 
+bool CFEngPackage::SetLiteralTextNode(
+    std::uint32_t nObjectHash,
+    const char* szText) const
+{
+    if (!GetManager() ||
+        !m_szPackageName ||
+        !*m_szPackageName ||
+        !szText)
+    {
+        return false;
+    }
+
+    // A non-zero language hash lets the FNG localization pass overwrite a
+    // value previously written with SetNamedFormattedText. Clear the binding
+    // first for branch-local literal text such as the Police Motor Pool rows.
+    using TSetLanguageHash =
+        void(CPA_CDECL*)(
+            const char*, std::uint32_t,
+            std::uint32_t);
+    const auto setLanguageHash =
+        reinterpret_cast<TSetLanguageHash>(
+            GameMemory::Rebase(
+                game::address::function::
+                    FEngSetLanguageHash));
+    if (!GameMemory::IsExecutableAddress(
+            reinterpret_cast<const void*>(
+                setLanguageHash)))
+    {
+        return false;
+    }
+    setLanguageHash(
+        m_szPackageName,
+        nObjectHash,
+        0u);
+    return SetTextNode(nObjectHash, szText);
+}
+
+bool CFEngPackage::SetObjectVisible(
+    std::uint32_t nObjectHash,
+    bool bVisible) const
+{
+    if (!GetManager() ||
+        !m_szPackageName ||
+        !*m_szPackageName)
+    {
+        return false;
+    }
+
+    using TFindObject =
+        void*(CPA_CDECL*)(
+            const char*, std::uint32_t);
+    using TSetVisible =
+        void(CPA_CDECL*)(void*);
+    const auto findObject =
+        reinterpret_cast<TFindObject>(
+            GameMemory::Rebase(
+                game::address::function::
+                    FEngFindObject));
+    const auto setVisible =
+        reinterpret_cast<TSetVisible>(
+            GameMemory::Rebase(
+                bVisible
+                    ? game::address::function::FEngShowObject
+                    : game::address::function::FEngHideObject));
+    if (!GameMemory::IsExecutableAddress(
+            reinterpret_cast<const void*>(findObject)) ||
+        !GameMemory::IsExecutableAddress(
+            reinterpret_cast<const void*>(setVisible)))
+    {
+        return false;
+    }
+
+    void* const pObject = findObject(
+        m_szPackageName,
+        nObjectHash);
+    if (!GameMemory::IsReadable(
+            pObject,
+            sizeof(void*)))
+    {
+        return false;
+    }
+    setVisible(pObject);
+    return true;
+}
+
 const char* CFEngPackage::GetName() const
 {
     return m_szPackageName;

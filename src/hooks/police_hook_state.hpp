@@ -27,6 +27,8 @@ struct SPoliceHookState
     hooks::MusicFlowStartLicensedFn m_pMusicFlowStartLicensed = nullptr;
     hooks::EaxCopLostVisualFn m_pEaxCopLostVisual = nullptr;
     hooks::FEPackageStartupFn m_pFEPackageStartup = nullptr;
+    hooks::CarSelectRefreshFn m_pCarSelectRefresh = nullptr;
+    hooks::CarSelectNotifyFn m_pCarSelectNotify = nullptr;
 
     void* m_pSetCopGoalTrampoline = nullptr;
     void* m_pCarSfxContainerTrampoline = nullptr;
@@ -41,6 +43,8 @@ struct SPoliceHookState
     void* m_pMusicFlowStopInteractiveTrampoline = nullptr;
     void* m_pMusicFlowStartLicensedTrampoline = nullptr;
     void* m_pFEPackageStartupTrampoline = nullptr;
+    void* m_pCarSelectRefreshTrampoline = nullptr;
+    void* m_pCarSelectNotifyTrampoline = nullptr;
 
     bool m_bCarSfxBindInstalled = false;
     bool m_bCarSfxContainerInstalled = false;
@@ -61,6 +65,8 @@ struct SPoliceHookState
     bool m_bMusicFlowStartLicensedInstalled = false;
     bool m_bEaxCopLostVisualInstalled = false;
     bool m_bFEPackageStartupInstalled = false;
+    bool m_bCarSelectRefreshInstalled = false;
+    bool m_bCarSelectNotifyInstalled = false;
 };
 
 } // namespace cpa

@@ -41,4 +41,25 @@ std::size_t PoliceFleetProgression::UnlockedVehicleCount(
     return count;
 }
 
+std::uint8_t PoliceFleetProgression::UnlockedVehicleMask(
+    std::uint8_t currentBin) {
+    std::uint8_t mask = 0u;
+    for (std::size_t index = 0u;
+         index < Vehicles().size();
+         ++index) {
+        if (IsUnlocked(currentBin, Vehicles()[index])) {
+            mask |= static_cast<std::uint8_t>(1u << index);
+        }
+    }
+    return mask;
+}
+
+std::uint8_t PoliceFleetProgression::NewlyUnlockedVehicleMask(
+    std::uint8_t previousBin,
+    std::uint8_t currentBin) {
+    return static_cast<std::uint8_t>(
+        UnlockedVehicleMask(currentBin) &
+        ~UnlockedVehicleMask(previousBin));
+}
+
 }  // namespace cpa

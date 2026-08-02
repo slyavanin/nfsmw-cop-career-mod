@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 #include "core/game_memory.hpp"
 #include "nfs/executable_profile.hpp"
@@ -18,15 +19,13 @@ constexpr char kFrontEndArchive[] = "FRONTEND\\FRONTB.LZC";
 constexpr char kPoliceHudArchive[] = "GLOBAL\\CopPlayerHUD.lzc";
 constexpr char kPoliceCareerIconPack[] =
     "FRONTEND\\PoliceCareerIcon.bin";
-// Texture-only packs use the same global loading class as the game's stock
-// global TPK path (also used by TexWizard), not FrontB's compressed phase.
-constexpr std::uint32_t kGlobalTexturePhase = 1u;
-// Raw standalone TPKs use the normal global texture memory class. This makes
-// the native loader publish their pixel payload, rather than merely exposing
-// an unloaded descriptor from a compressed ResourceFile.
-constexpr std::uint32_t kGlobalTextureMemoryClass = 0u;
+constexpr char kPoliceFrontendArchive[] =
+    "FRONTEND\\CopPlayerFrontend.lzc";
+
+constexpr std::uint32_t kGlobalPhase = 1u;
+constexpr std::uint32_t kGlobalMemoryClass = 0u;
 constexpr std::uint32_t kInGamePhase = 3u;
-constexpr std::uint32_t kCompressedResourceMemoryClass = 9u;
+constexpr std::uint32_t kCompressedMemoryClass = 9u;
 constexpr std::size_t kJdlzHeaderSize = 0x10u;
 
 std::uint32_t ReadU32(const std::uint8_t* bytes) {
@@ -39,12 +38,63 @@ std::uint32_t ReadU32(const std::uint8_t* bytes) {
 
 CLzcResourceLoader* CLzcResourceLoader::s_instance = nullptr;
 
+void CLzcResourceLoader::ConfigureResources(
+    ResourceReadyFn policeCareerIconReady,
+    ResourcePrepareFn policeFrontendPrepare,
+    ResourceReadyFn policeFrontendReady) {
+    m_descriptors[static_cast<std::size_t>(EResource::PoliceHud)] = {
+        "police_hud",
+        kPoliceHudArchive,
+        kInGameArchive,
+        EFormat::Jdlz,
+        true,
+        true,
+        kInGamePhase,
+        kCompressedMemoryClass,
+        nullptr,
+        nullptr,
+    };
+    m_descriptors[static_cast<std::size_t>(EResource::PoliceCareerIcon)] = {
+        "police_career_icon",
+        kPoliceCareerIconPack,
+        kFrontEndArchive,
+        EFormat::TexturePack,
+        false,
+        true,
+        kGlobalPhase,
+        kGlobalMemoryClass,
+        nullptr,
+        policeCareerIconReady,
+    };
+    m_descriptors[static_cast<std::size_t>(EResource::PoliceFrontend)] = {
+        "police_frontend",
+        kPoliceFrontendArchive,
+        kFrontEndArchive,
+        EFormat::Jdlz,
+        true,
+        false,
+        0u,
+        0u,
+        policeFrontendPrepare,
+        policeFrontendReady,
+    };
+    for (std::size_t index = 0; index < kResourceCount; ++index) {
+        m_runtime[index].owner = this;
+        m_runtime[index].index = index;
+    }
+}
+
 bool CLzcResourceLoader::Install(
     LogFn log,
-    PoliceCareerIconReadyFn policeCareerIconReady) {
-    m_policeCareerIconReady = policeCareerIconReady;
-    if (m_installed) return true;
+    ResourceReadyFn policeCareerIconReady,
+    ResourcePrepareFn policeFrontendPrepare,
+    ResourceReadyFn policeFrontendReady) {
+    if (m_installed) return s_instance == this;
     m_log = log;
+    ConfigureResources(
+        policeCareerIconReady,
+        policeFrontendPrepare,
+        policeFrontendReady);
 
     auto* target = reinterpret_cast<std::uint8_t*>(
         GameMemory::Rebase(game::address::function::CreateResourceFile));
@@ -55,9 +105,7 @@ bool CLzcResourceLoader::Install(
             target,
             profile::kExpectedCreateResourceFilePrologue,
             stolenSize) != 0) {
-        Log(
-            "ResourceFile factory signature mismatch; "
-            "standalone CopPlayerHUD.lzc loading disabled");
+        Log("ResourceFile factory signature mismatch; custom resources disabled");
         return false;
     }
 
@@ -111,7 +159,6 @@ bool CLzcResourceLoader::Install(
     m_createOriginal = reinterpret_cast<CreateResourceFileFn>(trampoline);
     m_startResourceFile = start;
     s_instance = this;
-
     target[0] = 0xE9;
     const auto jumpToHook = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(&HookCreateResourceFile) -
@@ -120,14 +167,12 @@ bool CLzcResourceLoader::Install(
     for (std::size_t index = 5u; index < stolenSize; ++index) {
         target[index] = 0x90;
     }
-
     DWORD ignored = 0;
     VirtualProtect(target, stolenSize, oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
     m_installed = true;
     Log(
-        "native ResourceFile factory hook installed; "
-        "CopPlayerHUD.lzc will join the InGameB load phase");
+        "declarative ResourceFile registry installed before native archive phases");
     return true;
 }
 
@@ -143,34 +188,92 @@ bool CLzcResourceLoader::ValidateArchive(const char* path) const {
         attributes.nFileSizeLow < kJdlzHeaderSize) {
         return false;
     }
-
     HANDLE file = CreateFileA(
-        path,
-        GENERIC_READ,
-        FILE_SHARE_READ,
-        nullptr,
-        OPEN_EXISTING,
-        FILE_ATTRIBUTE_NORMAL,
-        nullptr);
+        path, GENERIC_READ, FILE_SHARE_READ,
+        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return false;
-
-    std::uint8_t header[kJdlzHeaderSize]{};
+    std::vector<std::uint8_t> bytes(attributes.nFileSizeLow);
     DWORD bytesRead = 0;
-    const bool read =
-        ReadFile(
-            file,
-            header,
-            static_cast<DWORD>(sizeof(header)),
-            &bytesRead,
-            nullptr) != FALSE;
+    const bool read = ReadFile(
+        file, bytes.data(), static_cast<DWORD>(bytes.size()),
+        &bytesRead, nullptr) != FALSE;
     CloseHandle(file);
-    if (!read || bytesRead != sizeof(header)) return false;
+    if (!read || bytesRead != bytes.size() ||
+        std::memcmp(bytes.data(), "JDLZ", 4u) != 0 ||
+        bytes[4] != 2u || bytes[5] != kJdlzHeaderSize ||
+        ReadU32(bytes.data() + 8u) < 8u ||
+        ReadU32(bytes.data() + 12u) != bytes.size() ||
+        bytes.size() < kJdlzHeaderSize + 2u) {
+        return false;
+    }
 
-    return std::memcmp(header, "JDLZ", 4u) == 0 &&
-        header[4] == 2u &&
-        header[5] == kJdlzHeaderSize &&
-        ReadU32(header + 8u) >= 8u &&
-        ReadU32(header + 12u) == attributes.nFileSizeLow;
+    // Mirror speed.exe's 0x0064DB40 termination rule. Common JDLZ library
+    // decoders stop when the declared output size is reached; the game keeps
+    // consuming until the compressed byte count reaches zero and refreshes
+    // an exhausted flag register after the final token. Rejecting a missing
+    // tail flag here prevents the native decoder from reading arbitrary bytes
+    // and interpreting them as an output-overrunning match.
+    const std::size_t outputSize = ReadU32(bytes.data() + 8u);
+    std::size_t outputPosition = 0u;
+    std::size_t readPosition = kJdlzHeaderSize + 2u;
+    std::size_t remaining =
+        bytes.size() - (kJdlzHeaderSize + 2u);
+    std::uint32_t primaryFlags =
+        static_cast<std::uint32_t>(bytes[kJdlzHeaderSize]) + 0x100u;
+    std::uint32_t secondaryFlags =
+        static_cast<std::uint32_t>(bytes[kJdlzHeaderSize + 1u]) + 0x100u;
+    while (remaining != 0u) {
+        if ((primaryFlags & 1u) != 0u) {
+            if (remaining < 2u || readPosition + 2u > bytes.size()) {
+                return false;
+            }
+            const std::uint32_t first = bytes[readPosition];
+            const std::uint32_t second = bytes[readPosition + 1u];
+            readPosition += 2u;
+            remaining -= 2u;
+            std::size_t length = 0u;
+            std::size_t distance = 0u;
+            if ((secondaryFlags & 1u) != 0u) {
+                length = second | ((first & 0xF0u) << 4u);
+                length += 3u;
+                distance = (first & 0x0Fu) + 1u;
+            } else {
+                distance = second | ((first & 0xE0u) << 3u);
+                distance += 17u;
+                length = (first & 0x1Fu) + 3u;
+            }
+            if (distance > outputPosition ||
+                outputPosition > outputSize ||
+                length > outputSize - outputPosition) {
+                return false;
+            }
+            outputPosition += length;
+            secondaryFlags >>= 1u;
+        } else {
+            if (readPosition >= bytes.size()) return false;
+            ++readPosition;
+            --remaining;
+            if (outputPosition < outputSize) ++outputPosition;
+        }
+        primaryFlags >>= 1u;
+        if (primaryFlags == 1u) {
+            if (remaining == 0u || readPosition >= bytes.size()) {
+                return false;
+            }
+            primaryFlags =
+                static_cast<std::uint32_t>(bytes[readPosition++]) + 0x100u;
+            --remaining;
+        }
+        if (secondaryFlags == 1u) {
+            if (remaining == 0u || readPosition >= bytes.size()) {
+                return false;
+            }
+            secondaryFlags =
+                static_cast<std::uint32_t>(bytes[readPosition++]) + 0x100u;
+            --remaining;
+        }
+    }
+    return outputPosition == outputSize && readPosition == bytes.size();
 }
 
 bool CLzcResourceLoader::ValidateTexturePack(const char* path) const {
@@ -185,32 +288,26 @@ bool CLzcResourceLoader::ValidateTexturePack(const char* path) const {
         attributes.nFileSizeLow < 8u) {
         return false;
     }
-
     HANDLE file = CreateFileA(
-        path,
-        GENERIC_READ,
-        FILE_SHARE_READ,
-        nullptr,
-        OPEN_EXISTING,
-        FILE_ATTRIBUTE_NORMAL,
-        nullptr);
+        path, GENERIC_READ, FILE_SHARE_READ,
+        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return false;
-
     std::uint8_t header[8]{};
     DWORD bytesRead = 0;
     const bool read = ReadFile(
-        file,
-        header,
-        static_cast<DWORD>(sizeof(header)),
-        &bytesRead,
-        nullptr) != FALSE;
+        file, header, static_cast<DWORD>(sizeof(header)),
+        &bytesRead, nullptr) != FALSE;
     CloseHandle(file);
     if (!read || bytesRead != sizeof(header)) return false;
-
-    // EA bChunk 0xB3300000 is the root of a Most Wanted texture pack. The
-    // stored payload length excludes the eight-byte bChunk header.
     return ReadU32(header) == 0xB3300000u &&
         ReadU32(header + 4u) + 8u == attributes.nFileSizeLow;
+}
+
+bool CLzcResourceLoader::ValidateResource(
+    const SDescriptor& descriptor) const {
+    return descriptor.format == EFormat::Jdlz
+        ? ValidateArchive(descriptor.path)
+        : ValidateTexturePack(descriptor.path);
 }
 
 void* CLzcResourceLoader::CreateOriginal(
@@ -221,137 +318,111 @@ void* CLzcResourceLoader::CreateOriginal(
     std::uint32_t sizeOverride) const {
     return m_createOriginal
         ? m_createOriginal(
-              path,
-              phase,
-              memoryClass,
-              fileOffset,
-              sizeOverride)
+              path, phase, memoryClass,
+              fileOffset, sizeOverride)
         : nullptr;
 }
 
-bool CLzcResourceLoader::QueuePoliceHud(
-    std::uint32_t phase,
-    std::uint32_t memoryClass) {
-    if (!m_installed || !m_createOriginal || !m_startResourceFile) {
+bool CLzcResourceLoader::QueueResource(
+    std::size_t index,
+    std::uint32_t inheritedPhase,
+    std::uint32_t inheritedMemoryClass,
+    bool explicitRequest) {
+    if (!m_installed || index >= kResourceCount ||
+        !m_createOriginal || !m_startResourceFile) {
+        return false;
+    }
+    SDescriptor& descriptor = m_descriptors[index];
+    SRuntime& runtime = m_runtime[index];
+    if (explicitRequest && !descriptor.allowExplicitQueue) {
+        char line[192]{};
+        wsprintfA(
+            line,
+            "resource '%s' rejected late queue; native parent phase is required",
+            descriptor.id);
+        Log(line);
         return false;
     }
     if (InterlockedCompareExchange(
-            &m_state,
-            static_cast<long>(State::Queueing),
-            static_cast<long>(State::Idle)) !=
-        static_cast<long>(State::Idle)) {
-        return m_state == static_cast<long>(State::Queued) ||
-            m_state == static_cast<long>(State::Ready);
+            &runtime.state,
+            static_cast<long>(EState::Queueing),
+            static_cast<long>(EState::Idle)) !=
+        static_cast<long>(EState::Idle)) {
+        return runtime.state == static_cast<long>(EState::Queued) ||
+            runtime.state == static_cast<long>(EState::Ready);
     }
-
-    if (!ValidateArchive(kPoliceHudArchive)) {
-        InterlockedExchange(&m_state, static_cast<long>(State::Idle));
-        if (!m_missingArchiveLogged) {
-            Log(
-                "GLOBAL\\CopPlayerHUD.lzc is missing or invalid; "
-                "custom police HUD resource not queued");
-            m_missingArchiveLogged = true;
+    if (!ValidateResource(descriptor)) {
+        InterlockedExchange(
+            &runtime.state, static_cast<long>(EState::Idle));
+        if (!runtime.missingLogged) {
+            char line[256]{};
+            wsprintfA(
+                line,
+                "resource '%s' missing or invalid at %s",
+                descriptor.id, descriptor.path);
+            Log(line);
+            runtime.missingLogged = true;
         }
         return false;
     }
-
-    void* resource = CreateOriginal(
-        kPoliceHudArchive,
-        phase,
-        memoryClass,
-        0u,
-        0u);
-    if (!resource) {
-        InterlockedExchange(&m_state, static_cast<long>(State::Failed));
-        Log("native ResourceFile allocation failed for CopPlayerHUD.lzc");
-        return false;
-    }
-
-    m_policeHudResource = resource;
-    InterlockedExchange(&m_state, static_cast<long>(State::Queued));
-    m_startResourceFile(
-        resource,
-        &OnPoliceHudResourceReady,
-        this);
-    Log("GLOBAL\\CopPlayerHUD.lzc queued with native ResourceFile scheduler");
-    return true;
-}
-
-bool CLzcResourceLoader::QueuePoliceCareerIcon(
-    std::uint32_t phase,
-    std::uint32_t memoryClass) {
-    if (!m_installed || !m_createOriginal || !m_startResourceFile) {
-        return false;
-    }
-    if (InterlockedCompareExchange(
-            &m_policeCareerIconState,
-            static_cast<long>(State::Queueing),
-            static_cast<long>(State::Idle)) !=
-        static_cast<long>(State::Idle)) {
-        return m_policeCareerIconState ==
-                static_cast<long>(State::Queued) ||
-            m_policeCareerIconState == static_cast<long>(State::Ready);
-    }
-
-    if (!ValidateTexturePack(kPoliceCareerIconPack)) {
+    if (descriptor.prepare && !descriptor.prepare()) {
         InterlockedExchange(
-            &m_policeCareerIconState,
-            static_cast<long>(State::Idle));
-        if (!m_missingPoliceCareerIconLogged) {
-            Log(
-                "FRONTEND\\PoliceCareerIcon.bin is missing or invalid; "
-                "Police Career menu texture not queued");
-            m_missingPoliceCareerIconLogged = true;
-        }
+            &runtime.state, static_cast<long>(EState::Idle));
+        char line[192]{};
+        wsprintfA(
+            line, "resource '%s' prepare callback failed", descriptor.id);
+        Log(line);
         return false;
     }
 
+    const std::uint32_t phase =
+        descriptor.inheritParentContext && !explicitRequest
+            ? inheritedPhase
+            : descriptor.explicitPhase;
+    const std::uint32_t memoryClass =
+        descriptor.inheritParentContext && !explicitRequest
+            ? inheritedMemoryClass
+            : descriptor.explicitMemoryClass;
     void* resource = CreateOriginal(
-        kPoliceCareerIconPack,
-        phase,
-        memoryClass,
-        0u,
-        0u);
+        descriptor.path, phase, memoryClass, 0u, 0u);
     if (!resource) {
         InterlockedExchange(
-            &m_policeCareerIconState,
-            static_cast<long>(State::Failed));
-        Log("native ResourceFile allocation failed for PoliceCareerIcon.bin");
+            &runtime.state, static_cast<long>(EState::Failed));
+        if (descriptor.ready) descriptor.ready();
+        char line[192]{};
+        wsprintfA(
+            line, "resource '%s' native allocation failed", descriptor.id);
+        Log(line);
         return false;
     }
-
-    m_policeCareerIconResource = resource;
+    runtime.resource = resource;
     InterlockedExchange(
-        &m_policeCareerIconState,
-        static_cast<long>(State::Queued));
-    m_startResourceFile(
-        resource,
-        &OnPoliceCareerIconResourceReady,
-        this);
-    Log(
-        "FRONTEND\\PoliceCareerIcon.bin queued with native "
-        "ResourceFile scheduler");
+        &runtime.state, static_cast<long>(EState::Queued));
+    m_startResourceFile(resource, &OnResourceReady, &runtime);
+    char line[256]{};
+    wsprintfA(
+        line,
+        "resource '%s' queued after %s (phase=%lu memory=%lu)",
+        descriptor.id,
+        explicitRequest ? "explicit safe point" : descriptor.nativeParent,
+        static_cast<unsigned long>(phase),
+        static_cast<unsigned long>(memoryClass));
+    Log(line);
     return true;
 }
 
-bool CLzcResourceLoader::EnsurePoliceHudQueued() {
-    return QueuePoliceHud(
-        kInGamePhase,
-        kCompressedResourceMemoryClass);
-}
-
-bool CLzcResourceLoader::EnsurePoliceCareerIconQueued() {
-    return QueuePoliceCareerIcon(
-        kGlobalTexturePhase,
-        kGlobalTextureMemoryClass);
-}
-
-bool CLzcResourceLoader::IsPoliceHudReady() const {
-    return m_state == static_cast<long>(State::Ready);
-}
-
-bool CLzcResourceLoader::IsPoliceCareerIconReady() const {
-    return m_policeCareerIconState == static_cast<long>(State::Ready);
+void CLzcResourceLoader::QueueFollowers(
+    const char* nativePath,
+    std::uint32_t phase,
+    std::uint32_t memoryClass) {
+    if (!nativePath) return;
+    for (std::size_t index = 0; index < kResourceCount; ++index) {
+        const SDescriptor& descriptor = m_descriptors[index];
+        if (descriptor.nativeParent &&
+            lstrcmpiA(nativePath, descriptor.nativeParent) == 0) {
+            QueueResource(index, phase, memoryClass, false);
+        }
+    }
 }
 
 void* CPA_CDECL CLzcResourceLoader::HookCreateResourceFile(
@@ -362,48 +433,59 @@ void* CPA_CDECL CLzcResourceLoader::HookCreateResourceFile(
     std::uint32_t sizeOverride) {
     CLzcResourceLoader* loader = s_instance;
     if (!loader) return nullptr;
-
     void* resource = loader->CreateOriginal(
-        path,
-        phase,
-        memoryClass,
-        fileOffset,
-        sizeOverride);
-    if (resource && path && lstrcmpiA(path, kInGameArchive) == 0) {
-        loader->QueuePoliceHud(phase, memoryClass);
-    }
-    if (resource && path && lstrcmpiA(path, kFrontEndArchive) == 0) {
-        // FrontB itself is compressed and therefore uses memory class 9.
-        // The standalone icon is a raw TPK and must never inherit that class.
-        loader->QueuePoliceCareerIcon(
-            kGlobalTexturePhase,
-            kGlobalTextureMemoryClass);
+        path, phase, memoryClass, fileOffset, sizeOverride);
+    if (resource) {
+        loader->QueueFollowers(path, phase, memoryClass);
     }
     return resource;
 }
 
-void CPA_CDECL CLzcResourceLoader::OnPoliceCareerIconResourceReady(
-    void* context) {
-    auto* loader = static_cast<CLzcResourceLoader*>(context);
-    if (!loader) return;
-    InterlockedExchange(
-        &loader->m_policeCareerIconState,
-        static_cast<long>(State::Ready));
-    loader->Log(
-        "PoliceCareerIcon.bin ResourceFile completion received");
-    if (loader->m_policeCareerIconReady) {
-        loader->m_policeCareerIconReady();
+void CPA_CDECL CLzcResourceLoader::OnResourceReady(void* context) {
+    auto* runtime = static_cast<SRuntime*>(context);
+    if (!runtime || !runtime->owner ||
+        runtime->index >= kResourceCount) {
+        return;
     }
+    CLzcResourceLoader* loader = runtime->owner;
+    const SDescriptor& descriptor =
+        loader->m_descriptors[runtime->index];
+    InterlockedExchange(
+        &runtime->state, static_cast<long>(EState::Ready));
+    char line[192]{};
+    wsprintfA(
+        line, "resource '%s' completed native registration", descriptor.id);
+    loader->Log(line);
+    if (descriptor.ready) descriptor.ready();
 }
 
-void CPA_CDECL CLzcResourceLoader::OnPoliceHudResourceReady(void* context) {
-    auto* loader = static_cast<CLzcResourceLoader*>(context);
-    if (!loader) return;
-    InterlockedExchange(
-        &loader->m_state,
-        static_cast<long>(State::Ready));
-    loader->Log(
-        "CopPlayerHUD.lzc decompressed; FNG bChunk registered by speed.exe");
+bool CLzcResourceLoader::EnsurePoliceHudQueued() {
+    return QueueResource(
+        static_cast<std::size_t>(EResource::PoliceHud),
+        0u, 0u, true);
+}
+
+bool CLzcResourceLoader::EnsurePoliceCareerIconQueued() {
+    return QueueResource(
+        static_cast<std::size_t>(EResource::PoliceCareerIcon),
+        0u, 0u, true);
+}
+
+bool CLzcResourceLoader::IsReady(EResource resource) const {
+    return m_runtime[static_cast<std::size_t>(resource)].state ==
+        static_cast<long>(EState::Ready);
+}
+
+bool CLzcResourceLoader::IsPoliceHudReady() const {
+    return IsReady(EResource::PoliceHud);
+}
+
+bool CLzcResourceLoader::IsPoliceCareerIconReady() const {
+    return IsReady(EResource::PoliceCareerIcon);
+}
+
+bool CLzcResourceLoader::IsPoliceFrontendReady() const {
+    return IsReady(EResource::PoliceFrontend);
 }
 
 void CLzcResourceLoader::Log(const char* message) const {

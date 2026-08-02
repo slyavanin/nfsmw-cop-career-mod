@@ -24,6 +24,11 @@ public:
         const PoliceFleetVehicle& vehicle);
     static std::size_t UnlockedVehicleCount(
         std::uint8_t currentBin);
+    static std::uint8_t UnlockedVehicleMask(
+        std::uint8_t currentBin);
+    static std::uint8_t NewlyUnlockedVehicleMask(
+        std::uint8_t previousBin,
+        std::uint8_t currentBin);
 };
 
 }  // namespace cpa

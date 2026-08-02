@@ -311,6 +311,12 @@ cmake -S . -B build \
 cmake --build build
 ```
 
+The build also produces the native graphical
+`CopPlayerFngEditor.exe`. On Linux/Wine, open an extracted frontend package
+with `./tools/fng_editor/run.sh /path/to/package.fng`; see
+[`tools/fng_editor/README.md`](tools/fng_editor/README.md) for the supported
+object properties and the lossless-save guarantees.
+
 Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
 `SCRIPTS` directory, then copy `assets/CopPlayerHUD.lzc` into `GLOBAL`.
 Copy `assets/PoliceCareerIcon.bin` into `FRONTEND`; it contains the dedicated
@@ -318,9 +324,15 @@ native-size 64x64 DXT3 `MAIN_ICON_POLICE_CAREER` texture used by the Police
 Career menu option. Its vehicle pixels and 48x48 placement match the shipping
 `MAIN_ICON_CAREER`; only the crown is replaced by the police lightbar. Stock
 `FrontB.lzc` remains untouched.
-The plugin intercepts the native `ResourceFile` factory and submits this
-standalone archive with `InGameB.lzc` in gameplay phase 3. The stock archive
-must not be modified.
+Also copy `assets/CopPlayerFrontend.lzc` into `FRONTEND`. It currently
+registers the separate `Police_Car_Select.fng` Motor Pool screen; ordinary
+Career continues to load the untouched `Car_Select.fng` from `FrontB.lzc`.
+The plugin installs its declarative `ResourceFile` registry before the normal
+frontend load begins. `CopPlayerFrontend.lzc` is a phase-bound child of
+`FrontB.lzc`: it is queued only when the game creates that native archive and
+inherits its exact phase and memory class. A late standalone load is rejected,
+because entering a retired frontend allocator was the cause of the previous
+startup crash. The stock archive remains untouched.
 
 `assets/CopPlayerHUD.fng` is the source package. Rebuild its deterministic
 JDLZ v2 wrapper with:
@@ -330,9 +342,22 @@ python3 tools/build-police-hud-lzc.py \
   assets/CopPlayerHUD.fng assets/CopPlayerHUD.lzc
 ```
 
-The loader validates the archive header before entering native code. The game
-then performs its normal JDLZ decompression and bChunk dispatch; the built-in
-FNG handler registers `CopPlayerHUD.fng` before the HUD overlay is activated.
+The Police Motor Pool source is derived from an extracted stock package and
+then wrapped in the same deterministic way:
+
+```sh
+python3 tools/build-police-car-select.py \
+  /tmp/Car_Select.fng assets/Police_Car_Select.fng
+python3 tools/build-police-hud-lzc.py \
+  assets/Police_Car_Select.fng assets/CopPlayerFrontend.lzc
+```
+
+The loader validates every registered archive before entering native code.
+The game then performs its normal JDLZ decompression and bChunk dispatch; its
+built-in FNG handler registers both `CopPlayerHUD.fng` and
+`Police_Car_Select.fng`. See
+[`docs/RESOURCE_ARCHIVES.md`](docs/RESOURCE_ARCHIVES.md) for the scheduler
+lifecycle and the rules for adding further archives.
 
 ## Source layout
 
@@ -342,6 +367,9 @@ FNG handler registers `CopPlayerHUD.fng` before the HUD overlay is activated.
 - `PoliceFleetProgression` owns the Blacklist-to-service-vehicle ladder;
   `CFrontendCareer` is the main-thread adapter that issues those vehicles
   through the native frontend car database without requiring a new save.
+- `PoliceCampaignDirector` owns the declarative Sonny-to-Razor case table and
+  converts a finalized police race into an operation, warrant, case closure,
+  promotion bin and idempotent Service Point reward.
 - `CPolicePlayer` owns PlayerCar identity, native sidecar interfaces, police
   lights, and SoundAI registration state without taking ownership of game
   objects.
