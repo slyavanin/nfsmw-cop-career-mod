@@ -9,9 +9,9 @@
 namespace cpa::nfs
 {
 
-// Binds Police Career identity to the native NFSMW profile file. The stock
-// save remains authoritative for CurrentBin, FEPlayerCarDB and customization;
-// this versioned sidecar stores only mode identity and police-only counters.
+// Binds Police Career state to the currently loaded native NFSMW profile.
+// Racer and Police are two branches of one player profile; the versioned
+// sidecar stores the Police branch identity and police-only counters.
 class CPoliceCareerProfile final
 {
 public:
@@ -32,13 +32,11 @@ public:
     SState State() const;
     bool RefreshFromActiveUserProfile();
 
-    // New Service never calls CStartNewCareer for the currently loaded
-    // racer. It arms the next different native profile selected or created in
-    // MC_ProfileManager as a dedicated Police Career profile.
-    bool BeginNewProfileSelection();
-    void BeginLoadProfileSelection();
-    void CancelProfileSelection();
-    bool IsProfileSelectionPending() const;
+    // Continue/Autopark initialize the Police branch beside the current save
+    // when needed. New Service resets only that sidecar; it never invokes the
+    // stock racer CStartNewCareer path or replaces the native profile.
+    bool EnsureActivePoliceProfile();
+    bool ResetActivePoliceProfile();
 
     void SynchronizeNativeProgress(
         std::uint8_t nCurrentBin,
@@ -100,9 +98,6 @@ private:
         const char* szProfileName,
         char* szNativePath,
         std::size_t nNativePathSize);
-    bool SnapshotExistingProfiles();
-    bool WasProfilePresentBeforeNewService(
-        const char* szNativePath) const;
     bool ActivateNativeProfile(const char* szNativePath);
     bool CreatePoliceProfile(const char* szNativePath);
     bool ReadSidecar(
@@ -126,18 +121,13 @@ private:
     std::array<STrackedFile, 16u> m_trackedFiles{};
     std::array<std::array<char, MAX_PATH>, 16u>
         m_observedProfilePaths{};
-    std::array<std::array<char, MAX_PATH>, 16u>
-        m_existingProfilesAtNewService{};
     TCreateFileA m_pCreateFileA = nullptr;
     TCloseHandle m_pCloseHandle = nullptr;
     TLog m_pLog = nullptr;
     SState m_state{};
     char m_szActiveNativePath[MAX_PATH]{};
-    char m_szNewSelectionBaselineName[32]{};
     bool m_bInstalled = false;
     bool m_bActivePoliceProfile = false;
-    bool m_bNewProfileSelectionPending = false;
-    bool m_bLoadProfileSelectionPending = false;
 };
 
 } // namespace cpa::nfs

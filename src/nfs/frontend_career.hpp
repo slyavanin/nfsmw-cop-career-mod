@@ -45,7 +45,9 @@ struct PoliceFleetHideResult final {
 class CFrontendCareer final {
 public:
     static bool IsCareerCarListPackage(const void* package);
-    PoliceFleetIssueResult IssueUnlockedPoliceFleet();
+    PoliceFleetIssueResult IssueUnlockedPoliceFleet(
+        std::uint8_t nPoliceCareerBin,
+        std::uint32_t nPreferredServiceCar);
     PoliceFleetHideResult HidePoliceFleetFromCareer();
 
 private:

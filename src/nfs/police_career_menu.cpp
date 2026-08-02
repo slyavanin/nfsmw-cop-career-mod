@@ -29,10 +29,12 @@ constexpr char kNewPoliceLabel[] =
     "\x9D\x81\x89\x84\x96 "
     "\x88\x8A\x8F\x98\x95\x84";
     // "Новая служба"
-constexpr char kLoadPoliceLabel[] =
-    "\xB7\x84\x93\x87\x8F\x92\x83\x85\x91";
-    // "Загрузить"
-constexpr char kProfileManagerPackage[] = "MC_ProfileManager.fng";
+constexpr char kMotorPoolLabel[] =
+    "\xA6\x89\x85\x81\x8C\x84\x87\x8B";
+    // "Автопарк"
+constexpr char kSavePoliceLabel[] =
+    "\xA0\x81\x94\x87\x84\x86\x83\x85\x91";
+    // "Сохранить"
 constexpr std::uint32_t kPoliceCareerIconHash = 0x508D9F58u;
 constexpr std::uint32_t kCareerLanguageHash = 0x5815A2B5u;
 constexpr std::uint32_t kStockCareerIconHash = 0x03704F3Du;
@@ -40,6 +42,7 @@ constexpr std::uint32_t kStockCareerIconHash = 0x03704F3Du;
 constexpr std::uint32_t kContinueCareerIconHash = 0x12BB5EA2u;
 constexpr std::uint32_t kNewCareerIconHash = 0x2C14AC23u;
 constexpr std::uint32_t kLoadCareerIconHash = 0xC6A1A6E0u;
+constexpr std::uint32_t kSaveCareerIconHash = 0x228B7E32u;
 constexpr std::uint32_t kContinueLanguageHash = 0x8098A54Cu;
 constexpr std::uint32_t kTitleObjectHash1 = 0x03C458C1u;
 constexpr std::uint32_t kTitleObjectHash2 = 0xB5C74226u;
@@ -131,9 +134,19 @@ bool CPoliceCareerMenu::Register(
             0u,
             0u,
             0u,
-            kLoadPoliceLabel,
+            kMotorPoolLabel,
             this,
             &ActivateSubMenuItem,
+        },
+        {
+            "save_police_career",
+            kSaveCareerIconHash,
+            0u,
+            0u,
+            0u,
+            kSavePoliceLabel,
+            this,
+            nullptr,
         },
     };
     CIconScrollerMenuFramework::SMenuDescriptor subMenu{};
@@ -260,12 +273,16 @@ bool CPoliceCareerMenu::OnActivate(
         Log("Police Career transition failed: stock Career handler unavailable");
         return false;
     }
+    // UIMain performs the real ExitComplete route after this handler sets
+    // mode 0x001/0x100. Intent must already be visible when the native
+    // MainMenu_Sub factory runs; a second manual screen switch creates the
+    // observed Career -> Police double transition.
+    m_bPoliceCareerIntent = true;
+    m_bCareerSwitchPending = true;
     pStockCareerReact(
         action.pOption, action.szPackageName,
         game::feng_message::ButtonPressed,
         action.pObject, action.nParam1, action.nParam2);
-    m_bPoliceCareerIntent = true;
-    m_bCareerSwitchPending = true;
     Log("Police Career selected through the MainMenu framework");
     return true;
 }
@@ -287,11 +304,6 @@ void CPoliceCareerMenu::OnNotify(
         }
         return;
     }
-    if (m_bCareerSwitchPending)
-    {
-        m_bCareerSwitchPending = false;
-        SwitchToCareerSubMenu();
-    }
 }
 
 bool CPoliceCareerMenu::OnActivateSubMenuItem(
@@ -306,43 +318,34 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(
 
     if (action.nItem == 0u)
     {
-        m_pProfile->RefreshFromActiveUserProfile();
-        if (m_pProfile->HasActivePoliceProfile())
+        if (!m_pProfile->EnsureActivePoliceProfile())
         {
-            Log("Police Continue delegated to the stock career resume event");
-            return false;
+            Log("Police Continue blocked: Police branch could not be initialized");
+            return true;
         }
-        m_pProfile->BeginLoadProfileSelection();
-        if (!SwitchToProfileManager())
-        {
-            m_pProfile->CancelProfileSelection();
-        }
-        Log("Police Continue requested a dedicated Police profile");
-        return true;
+        Log("Police Continue delegated to the stock resume event");
+        return false;
     }
     if (action.nItem == 1u)
     {
-        if (!m_pProfile->BeginNewProfileSelection())
+        if (!m_pProfile->ResetActivePoliceProfile())
         {
-            Log("New Service stayed in the Police menu because a safe profile snapshot was unavailable");
+            Log("New Service stayed in the Police menu because its sidecar could not be reset");
             return true;
         }
-        if (!SwitchToProfileManager())
-        {
-            m_pProfile->CancelProfileSelection();
-        }
-        Log("New Service opened the stock Profile Manager without starting racer Career");
+        Log("New Service bypassed the racer new-career pipeline");
+        ResumePoliceService(action);
         return true;
     }
     if (action.nItem == 2u)
     {
-        m_pProfile->BeginLoadProfileSelection();
-        if (!SwitchToProfileManager())
+        if (!m_pProfile->EnsureActivePoliceProfile())
         {
-            m_pProfile->CancelProfileSelection();
+            Log("Police Motor Pool blocked: Police branch could not be initialized");
+            return true;
         }
-        Log("Load Service opened the stock Profile Manager");
-        return true;
+        Log("Police Motor Pool delegated to native Car_Select.fng");
+        return false;
     }
     return true;
 }
@@ -357,6 +360,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(
     {
         return;
     }
+    m_bCareerSwitchPending = false;
     if (m_pProfile)
     {
         m_pProfile->RefreshFromActiveUserProfile();
@@ -386,21 +390,22 @@ void CPoliceCareerMenu::OnPresentSubMenu(
         return;
     }
 
+    const bool bPoliceProfile =
+        m_pProfile && m_pProfile->HasActivePoliceProfile();
+    const auto policeState = bPoliceProfile
+        ? m_pProfile->State()
+        : CPoliceCareerProfile::SState{};
     const std::uint8_t nCurrentBin =
-        game::Field<const std::uint8_t>(
-            pUserProfile,
-            game::layout::UserProfileCurrentBin);
+        policeState.nCurrentBin;
     const std::uint32_t nCurrentCar =
         game::Field<const std::uint32_t>(
             pUserProfile,
             game::layout::UserProfileCurrentCar);
-    if (m_pProfile && m_pProfile->HasActivePoliceProfile())
+    if (bPoliceProfile)
     {
         m_pProfile->SynchronizeNativeProgress(
             nCurrentBin, nCurrentCar);
     }
-    const bool bPoliceProfile =
-        m_pProfile && m_pProfile->HasActivePoliceProfile();
     const auto* const pRank =
         PoliceCareerProgression::RankForBin(nCurrentBin);
     if (bPoliceProfile && !pRank)
@@ -479,74 +484,24 @@ void CPoliceCareerMenu::OnNotifySubMenu(
     }
 }
 
-bool CPoliceCareerMenu::SwitchToCareerSubMenu()
+bool CPoliceCareerMenu::ResumePoliceService(
+    const CIconScrollerMenuFramework::SAction& action)
 {
-    auto** const pManager = reinterpret_cast<void**>(
-        GameMemory::Rebase(
-            game::address::global::FEngManager));
-    if (!GameMemory::IsReadable(pManager) || !*pManager)
-    {
-        Log("Police Career transition failed: FEng manager unavailable");
-        return false;
-    }
-    using TSwitchScreen = void(CPA_THISCALL*)(
-        void* pManager, const char* szPackageName,
-        std::uint32_t nArgument1,
-        std::uint32_t nArgument2, bool bInGame);
-    const auto pSwitchScreen = RebasedFunction<TSwitchScreen>(
-        game::address::function::FEngSwitchScreen);
+    using TStockContinueReact = std::uint32_t(CPA_THISCALL*)(
+        void*, const char*, std::uint32_t, void*,
+        std::uint32_t, std::uint32_t);
+    const auto pContinue = RebasedFunction<TStockContinueReact>(
+        game::address::function::CareerContinueOptionReact);
     if (!GameMemory::IsExecutableAddress(
-            reinterpret_cast<const void*>(pSwitchScreen)))
+            reinterpret_cast<const void*>(pContinue)))
     {
-        Log("Police Career transition failed: screen switch unavailable");
+        Log("New Service transition failed: native resume handler unavailable");
         return false;
     }
-    pSwitchScreen(
-        *pManager, kMainMenuSubPackage,
-        0u, 0u, false);
-    Log("Police Career switched to the declarative Police submenu");
-    return true;
-}
-
-bool CPoliceCareerMenu::SwitchToProfileManager()
-{
-    auto** const ppFrontendDatabase =
-        reinterpret_cast<std::uint8_t**>(
-            GameMemory::Rebase(
-                game::address::global::FrontendDatabase));
-    auto** const ppManager = reinterpret_cast<void**>(
-        GameMemory::Rebase(
-            game::address::global::FEngManager));
-    if (!GameMemory::IsReadable(
-            ppFrontendDatabase, sizeof(*ppFrontendDatabase)) ||
-        !GameMemory::IsReadable(
-            *ppFrontendDatabase,
-            game::layout::FrontendDatabaseMainMenuMode +
-                sizeof(std::uint32_t)) ||
-        !GameMemory::IsReadable(ppManager, sizeof(*ppManager)) ||
-        !*ppManager)
-    {
-        Log("Police profile transition failed: frontend state unavailable");
-        return false;
-    }
-    using TSwitchScreen = void(CPA_THISCALL*)(
-        void*, const char*, std::uint32_t,
-        std::uint32_t, bool);
-    const auto pSwitchScreen = RebasedFunction<TSwitchScreen>(
-        game::address::function::FEngSwitchScreen);
-    if (!GameMemory::IsExecutableAddress(
-            reinterpret_cast<const void*>(pSwitchScreen)))
-    {
-        Log("Police profile transition failed: screen switch unavailable");
-        return false;
-    }
-    auto& nMode = game::Field<std::uint32_t>(
-        *ppFrontendDatabase,
-        game::layout::FrontendDatabaseMainMenuMode);
-    nMode |= game::frontend_mode::ProfileManager;
-    pSwitchScreen(
-        *ppManager, kProfileManagerPackage,
-        0u, 0u, false);
+    pContinue(
+        action.pOption, action.szPackageName,
+        game::feng_message::ButtonPressed,
+        action.pObject, action.nParam1, action.nParam2);
     return true;
 }
 

@@ -263,7 +263,9 @@ bool CFrontendCareer::IsCareerCarListPackage(
 }
 
 PoliceFleetIssueResult
-CFrontendCareer::IssueUnlockedPoliceFleet() {
+CFrontendCareer::IssueUnlockedPoliceFleet(
+    std::uint8_t nPoliceCareerBin,
+    std::uint32_t nPreferredServiceCar) {
     PoliceFleetIssueResult result{};
 
     auto** frontendDatabaseSlot =
@@ -296,10 +298,10 @@ CFrontendCareer::IssueUnlockedPoliceFleet() {
         return result;
     }
 
-    result.currentBin =
-        game::Field<const std::uint8_t>(
-            userProfile,
-            game::layout::UserProfileCurrentBin);
+    // Police progression belongs to the sidecar branch. Reading the native
+    // CurrentBin here would silently mirror (and later overwrite) the racer's
+    // Blacklist progress when both branches share one loaded player profile.
+    result.currentBin = nPoliceCareerBin;
     if (!PoliceFleetProgression::IsValidCareerBin(
             result.currentBin)) {
         result.profileUnavailable = true;
@@ -318,7 +320,7 @@ CFrontendCareer::IssueUnlockedPoliceFleet() {
     if (m_pScopedUserProfile != userProfile) {
         m_pScopedUserProfile = userProfile;
         m_lastCivilianCar = kUnusedCarRecord;
-        m_lastPoliceCar = kUnusedCarRecord;
+        m_lastPoliceCar = nPreferredServiceCar;
     }
 
     using HashUpperFn =

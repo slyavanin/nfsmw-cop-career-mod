@@ -135,6 +135,12 @@ inline constexpr std::uintptr_t UIMainNotify = 0x00559FC0u;
 // React method used by the stock Career icon option. It selects either
 // frontend mode 0x001 or 0x100 according to the active main-menu variant.
 inline constexpr std::uintptr_t UIMainCareerOptionReact = 0x0051AC80u;
+// React methods of the stock MainMenu_Sub Career options. Their visible
+// labels are misleading: the third handler opens Car_Select.fng, while the
+// second enters the racer-only new-career pipeline.
+inline constexpr std::uintptr_t CareerContinueOptionReact = 0x0051FF10u;
+inline constexpr std::uintptr_t CareerNewOptionReact = 0x00532150u;
+inline constexpr std::uintptr_t CareerCarSelectOptionReact = 0x00532080u;
 // FEPackage object lookup and the two post-clone rebuild passes used by the
 // stock package loader. Police Career clones option_8 into option_9 before
 // UIMain asks its IconScroller controller to bind the ninth visual slot.

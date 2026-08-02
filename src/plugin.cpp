@@ -6174,8 +6174,12 @@ private:
             char line[512]{};
             m_policeCareerMenu.RefreshActiveProfile();
             if (m_policeCareerMenu.HasActivePoliceCareer()) {
+                const auto policeState =
+                    m_policeCareerProfile.State();
                 const auto result =
-                    m_frontendCareer.IssueUnlockedPoliceFleet();
+                    m_frontendCareer.IssueUnlockedPoliceFleet(
+                        policeState.nCurrentBin,
+                        policeState.nSelectedServiceCar);
                 if (!result.profileUnavailable) {
                     m_policeCareerProfile.SynchronizeNativeProgress(
                         result.currentBin, result.selectedCar);

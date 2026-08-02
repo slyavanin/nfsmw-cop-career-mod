@@ -386,9 +386,17 @@ The names are misleading when reused for Police Career. Direct disassembly
 shows that `0x00532150` stores `UserProfile+0xB0` and switches to
 `SafehouseReputationOverview.fng`, entering the racer new-career pipeline.
 `0x00532080` directly switches to `Car_Select.fng`; it is not a general native
-profile loader. Police New/Load must therefore route through the stock Profile
-Manager mode (`cFrontendDatabase+0x12C |= 0x080`) and
-`MC_ProfileManager.fng`, matching the main-menu handler at `0x0051AEA0`.
+profile loader. The Police variant therefore consumes New before that racer
+handler, resets only its sidecar branch, and invokes the stock Resume handler
+at `0x0051FF10`. The third option keeps its native handler and is presented as
+**Motor Pool**, matching its real `Car_Select.fng` destination. None of these
+service actions enters `MC_ProfileManager.fng`.
+
+The main-menu Career React at `0x0051AC80` only sets mode `0x001/0x100`.
+`UIMain::Notify` at `0x00559FC0` performs the actual screen change after the
+native exit transition. Police intent must be armed before calling Career
+React; directly switching `MainMenu_Sub.fng` afterwards creates two screens
+and explains the observed Career menu followed by a delayed Police menu.
 
 `0x00532220` then calls the controller's `+0x40` finalizer, assigns the two
 title nodes (`0x03C458C1`, `0xB5C74226`) and writes the stock profile summary

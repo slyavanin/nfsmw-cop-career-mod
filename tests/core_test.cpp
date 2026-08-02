@@ -248,6 +248,15 @@ int main() {
         game::address::function::UIMainCareerOptionReact ==
         0x0051AC80u);
     Require(
+        game::address::function::CareerContinueOptionReact ==
+        0x0051FF10u);
+    Require(
+        game::address::function::CareerNewOptionReact ==
+        0x00532150u);
+    Require(
+        game::address::function::CareerCarSelectOptionReact ==
+        0x00532080u);
+    Require(
         game::address::global::FEngScreenFactoryTableEnd ==
         0x008F48B0u);
     Require(
