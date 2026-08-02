@@ -6,12 +6,49 @@ speed-enforcement pursuits. Sprint and Circuit events use a dedicated police
 objective: arrest every AI racer through the native pursuit system before an
 uncaptured racer completes the event.
 
+## Police Career direction
+
+Police Career is designed as a separate profile and campaign presentation, not
+as police-car unlocks added to an ordinary street-racer save. The native
+`CurrentBin` remains a hidden compatibility index, while the frontend presents
+police ranks, active cases, warrant operations, commendations and a department
+motor pool. The complete mode design is in
+[`docs/POLICE_CAREER.md`](docs/POLICE_CAREER.md).
+
+The low-level fleet assignment prototype is retained behind
+`[PoliceFleet] Enabled = 0` while profile identity and the separate career
+entry are implemented. It must not touch an ordinary Career profile. Once a
+Police Career profile is confirmed, its motor-pool progression is:
+
+| Career stage | Service assignment |
+| --- | --- |
+| Blacklist #15-#12 | `COPMIDSIZE` patrol cruiser |
+| Blacklist #11-#8 | `COPGTO` state interceptor |
+| Blacklist #7-#4 | `COPSPORT` undercover Corvette |
+| Blacklist #3-Razor | `COPSPORTHENCH` federal Corvette |
+
+Previously earned vehicles remain in the motor pool, so the progression feels
+like an expanding department motor pool rather than four replacement rewards.
+The cars are not exposed in the car lot, do not cost career cash, and are not
+granted ahead of campaign progress. Existing records are detected by preset
+hash, making repeated safehouse visits idempotent.
+
+Before the first assignment, the plugin asks `cFrontendDatabase` to capture
+its normal car-stable baseline. It then uses the game's own preset and career
+record constructors before the stock garage screen builds its list. The new
+cars are therefore visible immediately and participate in the ordinary garage
+dirty/save path. If the 25-car career garage or its native record pools cannot
+fit the complete pending assignment, the plugin leaves the profile untouched
+and records the reason in `SCRIPTS/CopPlayerAlly.log`.
+
 The plugin maintains a registry of every active AI racer. Police units keep
 their native personal pursuit target when it is valid; units aimed at the
 police player are reassigned to the least-covered racer, with distance used as
 a tie-breaker. This distributes roadblocks and reinforcements across several
-racers instead of making them follow the player. An idle patrol with no target
-is left idle, so merely seeing the police player does not activate its lights.
+racers instead of making them follow the player. In FREEROAM an idle patrol
+accepts only a current-world racer that has exceeded the configured speed for
+the confirmation interval and is within detection range; merely seeing the
+police player or ordinary traffic does not activate its lights.
 Scripted `SpawnCop` requests that use the police player as their origin are
 redirected to the focused racer before the game calculates the road-valid
 spawn position.
@@ -62,18 +99,22 @@ standings layout produced by the earlier implementation.
 
 With `[SpeedDetection] Enabled = 1`, an AI racer that remains inside the
 configured view cone and exceeds `SpeedLimitKph` produces the stock HUD
-message `SPEEDING ... - PRESS ENTER`. Pressing ENTER accepts that exact
-offender; pursuit creation is never automatic.
+message `SPEEDING ... - H: PURSUE`. Pressing `H` accepts that exact
+offender for PlayerCar. AI patrols independently enforce the same confirmed
+speed limit without consuming PlayerCar's request slot.
 
-Sprint and Circuit are explicit police operations, so they do not use the
-FREEROAM speeding prompt. Once the event is actively racing, PlayerCar joins
+With Rework pursuit races enabled, every active native race event is an
+explicit police operation and does not use the FREEROAM speeding prompt. Once
+the event timer is running, PlayerCar joins
 the nearest remaining offender's native `AIPursuit` automatically. After a
-bust and its terminal radio exchange, PlayerCar detaches and joins the next
-offender. Crossing the finish line in the police car does not end the event.
-While the event remains active, an unfinished racer is held in native
-`InitialChase` even outside line of sight: the pursuit cannot enter
-cooldown/search or complete as evaded. Only crossing the finish line removes
-that racer as escaped. FREEROAM retains the stock cooldown/search behavior.
+bust and the native participant teardown, PlayerCar joins the next offender.
+Crossing the finish line in the police car does not end the event. PlayerCar's
+`IPursuitAI` accepts every native `StartPursuit`, `SetInPursuit`, `EndPursuit`,
+and `StartPatrol` transition. Actual distance and field-of-view determine
+visibility in both races and FREEROAM, so `AIPursuit` remains solely
+responsible for backup, cooldown/search, reacquisition, busted, evaded, and
+termination. An evaded but unfinished race opponent may be acquired again by
+the next stock pursuit instead of being rewritten to `InitialChase`.
 When every opponent has `GRacerInfo::mBusted`, the plugin calls the stock
 `Game_NotifyRaceFinished` path for PlayerCar, preserving native timers,
 standings, rewards, and the post-race flow. An opponent that finishes or
@@ -92,7 +133,7 @@ old pursuit and any remaining AI units continue independently, while
 PlayerCar's lights, siren, minimap presentation, HUD focus, and radio context
 move to the new target.
 
-After ENTER, a dedicated native `AITarget` owned for the current PlayerCar
+After `H` in FREEROAM, a dedicated native `AITarget` owned for the current PlayerCar
 session is armed and PlayerCar itself is placed in
 `AICopManager::mPursuitRequestVehicle`. This target cannot be rewritten by the
 stock player AI between HUD and manager updates. The plugin accepts a new
@@ -124,7 +165,18 @@ machine. Ordinary race music is therefore left untouched during
 `JoinPending`, then the game performs its own pursuit stem transition,
 ducking, pause, and volume handling. `CPolicePursuitMusic` retains the
 operation between targets in Sprint/Circuit without reactivating a completed
-pursuit; target switching does not create a second music channel.
+pursuit; target switching does not create a second music channel. Because a
+PlayerCar police unit never receives the stock local-perpetrator music
+reference, the adapter leases `AudioManager`'s pursuit-score gate for the
+confirmed pursuit in both race and FREE ROAM and releases only its own lease.
+Intensity is driven by the police player's FOV/range observation and is
+published through the native `MusicFlow::Control` receiver; the written
+`MusicFlow + 0x138` value is read back for diagnostics.
+
+Bullhorn and suspect-maneuver speech uses the registered PlayerCar `EAXCop`.
+The bullhorn bridge follows the recovered native order (`Setup_Bullhorn`, then
+`AttemptVehicleStop`), while maneuver reports call their stock EAXCop slots
+without replacing the current SoundAI pursuit focus.
 
 The actionable speeding prompt has priority over `DebugTargetOverlay`.
 Target identity, Heat, dispatch, pursuit, arrest and police-race state are
@@ -141,6 +193,46 @@ is never used. Whenever the focus changes,
 assigned/native cop counts, remaining cooldown seconds, and line-of-sight
 state in `SCRIPTS/CopPlayerAlly.log`.
 
+Every selected offender is tagged with the police-player world generation and
+must remain present in two consecutive FREEROAM component snapshots before a
+native pursuit request is allowed. Race and FREEROAM arrests use separate
+completion paths, so a post-race bust never writes through stale race
+parameters or Rework's race-owned `IRacerBustState`. A FREEROAM arrest uses
+the offender branch recovered from `speed.exe`: `IVehicle::ForceStopOn` slot
+27 with `ForceStop=1`. The arrested marker survives target-list refreshes and
+reasserts the native flag every 500 ms until the vehicle leaves the world;
+arrested vehicles are excluded from speeding detection, target switching and
+new police assignments.
+
+The stock pursuit board receives a real countdown for the focused manager
+support request. In this executable `IPursuit` slot 6 is total elapsed pursuit
+time; stock board slot 5 instead receives the current pursuit-state timer from
+`IPursuit` slot 70. The plugin overrides board slot 5 after the stock dispatcher
+with its manager-request deadline. `[PoliceBackup] ArrivalSeconds` defines the
+visible deadline (eight seconds by default). Accepted roadblock spawns
+queue one validated update of SoundAI's native `RoadblockFlow`, with an
+eight-second per-pursuit deduplication window.
+
+The `UNITS` field uses `IPursuit::GetCopCount`, so it reports police vehicles
+that are actually attached to the chase instead of the cumulative dispatch
+budget. Before a police-race pursuit is created, the plugin temporarily raises
+`AICopManager`'s AI-unit ceiling to three. It never writes the `AIPursuit`
+state or its timers. Because a police-player pursuit begins without the AI
+units that an ordinary racer pursuit already has, the plugin returns one
+initial support value from the stock `IPursuit::GetSupportRequest` virtual
+instead of waiting for the offender profile's 25-second first-wave delay.
+`AICopManager` itself publishes and retries its request queue, then spawns,
+attaches, and removes those units; later waves and all pursuit transitions
+remain native. If its road query still has no valid spawn after the displayed
+deadline, the plugin submits one stock `ScriptSpawnCop` for the focused racer
+with `inPursuit=true`. The fallback vehicle therefore enters the same manager,
+pursuit, SoundAI and despawn lifecycle; the pending manager request is cleared
+only after a larger live pursuit count confirms arrival. A plugin-driven target switch or race exit cancels only a
+still-pending request that belongs to the pursuit being detached, preventing
+that pointer from surviving into FREEROAM. The same one-shot bridge remains
+available when the pursuit continues there. The original race-only manager
+ceiling is restored once the spawned units have detached.
+
 With `IgnoreTrackBarriers = 1`, the game's loaded race barriers are suppressed
 when police-player mode begins and restored when it ends. This does not enable
 general no-collision: vehicles, traffic, scenery, and ordinary world geometry
@@ -156,15 +248,17 @@ volume, spatialization, update, and destruction handling. Early insertion
 into the component mask remains disabled because this executable has no
 corresponding player-specific mixer route.
 
-`Volume` in `[PoliceSiren]` controls only the player's siren from `0` to
-`100` percent. The game's native sound-control pause flag mutes the existing
-voice in the pause menu and restores the configured volume after gameplay
-resumes. Volume is applied to the primary CARSFX voice control supplied by the
-player vehicle's fallback mixer route. The secondary and auxiliary voice
-controls remain zero. `SIREN` and `SIREN_BED` are inputs of the native event;
-the plugin does not assume that they correspond to particular packed control
-fields. The siren pitch follows the native simulation time scale, including
-the smooth transitions into and out of Speedbreaker.
+`FollowGameCarVolume = 1` leaves the siren event at full pre-gain and lets the
+stock `SFXCTL_MasterVol` car/SFX stage own its final volume. Moving the native
+vehicle/sound-effects slider therefore changes the player's siren through the
+same path as the rest of the car audio. `Volume` is only an optional isolated
+pre-gain when `FollowGameCarVolume = 0`. The game's native sound-control pause
+flag mutes the existing voice in the pause menu and restores its pre-gain after
+gameplay resumes. The secondary and auxiliary voice controls remain zero.
+`SIREN` and `SIREN_BED` are inputs of the native event; the plugin does not
+assume that they correspond to particular packed control fields. The siren
+pitch follows the native simulation time scale, including smooth transitions
+into and out of Speedbreaker.
 
 Police ability keys are configurable in `CopPlayerAlly.ini`. Defaults:
 
@@ -187,12 +281,14 @@ hexadecimal code such as `0x31`.
 
 ```text
 speed.exe
-size   = 6025216 bytes
-sha256 = ac17d1977c4f3bf08b816dec7feb1cad8da4ea28c4f48fe774eccf106ab5528c
+size   = 6029312 bytes
+sha256 = 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968
 ```
 
-The plugin validates the HUD, player-audio, and SoundAI activity vtables as
-well as the fallback cop-goal function signature before using them.
+This is the installed Rework IV executable in the target game directory. The
+plugin validates the GarageMain package entry, HUD, player-audio, and SoundAI
+activity vtables as well as the fallback cop-goal function signature before
+using them.
 
 ## Build
 
@@ -206,16 +302,34 @@ cmake --build build
 ```
 
 Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
-`SCRIPTS` directory. `CopPlayerHUD.fng` must also be present in the game's
-`GLOBAL/InGameB.lzc` container. The source asset is kept at
-`assets/CopPlayerHUD.fng`; the registry's `append-fng.py` tool produces a
-validated new container without editing its input in place.
+`SCRIPTS` directory, then copy `assets/CopPlayerHUD.lzc` into `GLOBAL`.
+Copy `assets/PoliceCareerIcon.bin` into `FRONTEND`; it contains the dedicated
+`MAIN_ICON_POLICE_CAREER` texture used by the Police Career menu option. Stock
+`FrontB.lzc` remains untouched.
+The plugin intercepts the native `ResourceFile` factory and submits this
+standalone archive with `InGameB.lzc` in gameplay phase 3. The stock archive
+must not be modified.
+
+`assets/CopPlayerHUD.fng` is the source package. Rebuild its deterministic
+JDLZ v2 wrapper with:
+
+```sh
+python3 tools/build-police-hud-lzc.py \
+  assets/CopPlayerHUD.fng assets/CopPlayerHUD.lzc
+```
+
+The loader validates the archive header before entering native code. The game
+then performs its normal JDLZ decompression and bChunk dispatch; the built-in
+FNG handler registers `CopPlayerHUD.fng` before the HUD overlay is activated.
 
 ## Source layout
 
 - `CCopPlayerAlly` is the high-level game-framework coordinator. Its native
   ABI hooks are static adapters containing no gameplay decisions; they only
   establish update order between the systems below.
+- `PoliceFleetProgression` owns the Blacklist-to-service-vehicle ladder;
+  `CFrontendCareer` is the main-thread adapter that issues those vehicles
+  through the native frontend car database without requiring a new save.
 - `CPolicePlayer` owns PlayerCar identity, native sidecar interfaces, police
   lights, and SoundAI registration state without taking ownership of game
   objects.

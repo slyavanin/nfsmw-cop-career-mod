@@ -1,0 +1,363 @@
+# Frontend / menu reverse-engineering map
+
+This map is specific to the `speed.exe` shipped with the installed game:
+
+- SHA-256: `325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968`
+- PE32/i386 preferred image base: `0x00400000`
+- entry point: `0x007C4040`
+- `.text`: `0x00401000`, `.rdata`: `0x00890000`, `.data`: `0x008EA000`
+- live Wine mapping observed on 2026-08-01: `speed.exe` begins at
+  `0x00400000` (no runtime delta)
+
+Addresses below are preferred-image addresses. The plugin must still pass them
+through `GameMemory::Rebase()` and verify executable bytes before installing a
+hook. The current Wine process also loads NFSMWUnlimiter and NFSMWExtraOptions,
+so a live entry point may already be detoured even when the on-disk EXE matches.
+
+## Confidence notation
+
+- **Verified**: instruction bytes and local cross-references were checked in
+  this exact executable.
+- **Inferred**: ABI/name follows local callers and callees, but some argument
+  semantics remain unnamed.
+- **Corroborated**: an open-source MW mod uses the same address/ABI; this is
+  supporting evidence, not a substitute for local byte checks.
+
+## Complete control surface
+
+The following layers are sufficient to control a frontend without replacing
+the renderer:
+
+1. Resolve an active `.fng` package and its `FEObject` nodes.
+2. Change node visibility, text/language hash, position, size, colour, texture
+   and Z rotation through native FEng functions.
+3. Receive or queue FEng messages.
+4. Push, switch and pop screens through the native screen stack.
+5. Add native `IconOption` models to an `IconScrollerMenu`.
+6. Replace a package's screen factory through the stock 178-record factory
+   registry.
+
+The first Police Career menu implementation should use layers 3-5. Replacing
+the complete `MainMenu.fng` package or polling keyboard state is unnecessary.
+
+## Hash algorithm and messages
+
+`bStringHash` at `0x00460BF0` is case-sensitive and starts with
+`0xFFFFFFFF`:
+
+```text
+hash = 0xFFFFFFFF
+for byte in string:
+    hash = (hash * 33 + unsigned(byte)) & 0xFFFFFFFF
+```
+
+Verified message hashes used by menu controls:
+
+| Hash | Meaning |
+| --- | --- |
+| `0x0C407210` | `BUTTON_PRESSED` |
+| `0x406415E3` | `PAD_ACCEPT` |
+| `0x911AB364` | `PAD_BACK` |
+| `0x72619778` | `PAD_UP` |
+| `0x9120409E` | `PAD_LEFT` |
+| `0xB5971BF1` | `PAD_RIGHT` |
+| `0xC519BFC4` | `PAD_BUTTON5` |
+| `0xE1FDE1D1` | `EXIT_COMPLETE` (the literal string is present in the EXE) |
+
+## Globals and registries
+
+| Address | Type / meaning | Confidence |
+| --- | --- | --- |
+| `0x0091CADC` | `cFEng*` wrapper; its first field is the native UI root | Verified |
+| `0x0091CAE0` | frontend transition context; package at `+0x0C`, payload at `+0x10/+0x14` | Verified |
+| `0x0091CF90` | `cFrontendDatabase*` | Verified |
+| `*0x0091CF90 + 0x10` | player-zero `UserProfile*` | Verified |
+| `*0x0091CF90 + 0x12C` | stock main-menu mode bit mask | Verified |
+| `*0x0091CF90 + 0x19C` | active frontend screen count | Verified |
+| `0x0091CFC0..0x0091D218` | 12-byte per-package input-state records | Verified |
+| `0x008F4320..0x008F48B0` | 178 `{name, factory}` records, stride 8 | Verified |
+
+An input-state record is `{uint32 packageHash; uint8 lastButton; pad[3];
+uint32 modeSnapshot;}`. `0x00571E80` reads `lastButton` and `0x00571EB0`
+writes/creates the record. In particular, `0x00571EB0` is **not** an asset or
+screen loader.
+
+`0x00571F30` has the effective cdecl ABI:
+
+```cpp
+using ScreenFactory = void* (__cdecl*)(void* screenConstructorData);
+void __cdecl RegisterFEngScreenFactory(
+    const char* packageName, ScreenFactory factory);
+```
+
+It compares the package name case-insensitively and replaces the factory field
+of every matching record.
+
+## FEObject
+
+`FEObject` construction at `0x005BC050` and traversal/visibility functions
+give this verified 32-bit base layout (`sizeof(FEObject) == 0x5C`):
+
+| Offset | Field |
+| --- | --- |
+| `+0x00` | vtable (`0x008A2DF0` for the base object) |
+| `+0x04` | intrusive next pointer |
+| `+0x08` | intrusive previous pointer |
+| `+0x0C` | monotonically assigned GUID |
+| `+0x10` | name hash |
+| `+0x14` | allocated name string |
+| `+0x18` | object type (`2` text, `5` group) |
+| `+0x1C` | flags; bit 0 means hidden |
+| `+0x20` | resource/render-context index (16-bit value used here) |
+| `+0x24` | resource handle |
+| `+0x28` | user parameter |
+| `+0x2C` | instantiated render-state/data pointer |
+| `+0x30` | data size / resource discriminator |
+| `+0x34` | response-list header (16 bytes) |
+| `+0x44` | script-list header (16 bytes) |
+| `+0x54` | current script pointer |
+| `+0x58` | cached state/pointer |
+
+For a type-5 group, `+0x60` is the child count and `+0x64` the first child;
+siblings advance through child `+0x04`. `Show` and `Hide` recurse through this
+tree, so they are preferable to writing flag bit 0 by hand.
+
+### Object primitives
+
+| Address | Effective operation | Confidence |
+| --- | --- | --- |
+| `0x00524850` | `FEngFindObject(packageName, objectHash)` | Verified |
+| `0x005251A0` | find image object | Verified |
+| `0x005251E0` | find text object | Verified |
+| `0x00514C70` | hide object subtree | Verified |
+| `0x00514CC0` | show object subtree | Verified |
+| `0x00514E20` | set Z rotation | Verified |
+| `0x00514FD0` | get top-left | Verified |
+| `0x00524CC0` | set top-left | Verified |
+| `0x00524EE0` | get centre | Verified |
+| `0x00525050` | set centre | Verified |
+| `0x00515520` | get size | Verified |
+| `0x005155E0` | set size | Verified |
+| `0x005157E0` | set colour | Verified |
+| `0x00515B90` | set texture hash | Verified |
+| `0x00515BB0` | set button texture | Verified |
+| `0x00515C00` | set language hash on an object | Verified |
+| `0x00525220` | set language hash by package/object hash | Verified |
+| `0x005252D0` | formatted text by package/object hash | Verified |
+| `0x005253B0` | formatted text on a resolved text object | Verified |
+| `0x005B8550` | `FEPackage::FindObjectByHash` | Verified |
+| `0x005BC4D0` | `FEPackage::Startup` | Verified |
+
+The render-state pointer at `FEObject+0x2C` contains centre X/Y at
+`+0x1C/+0x20` and scale X/Y at `+0x38/+0x3C`. Those offsets are useful for
+inspection; mutations should use the native primitives so group transforms
+and dirty flags remain coherent.
+
+## Message and screen-stack ABI
+
+All functions in this section are `__thiscall` on the object stored at
+`*0x0091CADC`:
+
+```cpp
+void QueuePackageMessage(
+    uint32_t message, const char* packageName, uint32_t objectOrParam);
+// 0x00516C90
+
+void PushScreen(
+    const char* packageName, uint32_t arg1, uint32_t arg2, bool inGame);
+// 0x005257F0
+
+void SwitchScreen(
+    const char* packageName, uint32_t arg1, uint32_t arg2, bool inGame);
+// 0x00525940
+
+void PopScreens(int count);
+// 0x005258B0
+```
+
+`0x00516990`, historically called `FEngLoadPackage` in this project, is more
+precisely `PushNoControlPackage(packageName, priority)`. It calls the native
+package push with its third argument fixed to zero. `0x005169B0` removes a
+named package.
+
+## Screen classes
+
+The common screen constructor at `0x00586290` produces this base prefix:
+
+| Offset | Field |
+| --- | --- |
+| `+0x00` | screen vtable |
+| `+0x04` | active byte (initially 1) |
+| `+0x0C` | screen mode byte |
+| `+0x10` | package-name pointer |
+| `+0x14..+0x1C` | three constructor payload words |
+| `+0x20` | state byte |
+| `+0x24` | state dword |
+| `+0x28` | state byte |
+
+The common notification ABI is:
+
+```cpp
+void __thiscall Notify(
+    uint32_t message, FEObject* object, uint32_t param1, uint32_t param2);
+```
+
+The five-entry vtable shared by simple icon-scroller screens is:
+
+| Slot | Meaning |
+| --- | --- |
+| 0 | deleting destructor |
+| 1 | `Notify` / message handler |
+| 2 | common filter/translation (`0x00573810`) |
+| 3 | refresh/current-selection (`0x00573870`) |
+| 4 | screen-specific setup/refresh |
+
+`IconScrollerMenu` is built by `0x0059BC40`, uses vtable `0x0089E4AC`, and
+owns its scroller/controller subobject at `+0x2C`. Deferred notification data
+is stored at `+0x138/+0x13C/+0x140/+0x144`.
+
+## IconOption
+
+Stock `IconOption` objects are allocated at `0x4C` bytes and constructed by:
+
+```cpp
+IconOption* __thiscall ConstructIconOption(
+    uint32_t iconTextureHash,
+    uint32_t labelLanguageHash,
+    uint32_t auxiliaryHash);
+// 0x00586FA0
+```
+
+Key fields:
+
+| Offset | Field |
+| --- | --- |
+| `+0x00` | two-entry vtable |
+| `+0x0C` | icon texture hash |
+| `+0x10` | bound FE image/button object |
+| `+0x18` | package-name pointer once bound |
+| `+0x2C` | label language hash |
+| `+0x30` | auxiliary hash |
+| `+0x34..+0x40` | four float presentation values, initially 1.0 |
+| `+0x44` | enabled byte, initially 1 |
+| `+0x45` | locked/special byte |
+| `+0x46` | special icon byte |
+| `+0x48` | auxiliary pointer/value |
+
+The vtable is `{deletingDestructor, React}`. `React` has this effective ABI
+and returns after popping 20 bytes:
+
+```cpp
+uint32_t __thiscall React(
+    const char* packageName,
+    uint32_t message,
+    FEObject* object,
+    uint32_t param1,
+    uint32_t param2);
+```
+
+`IconScrollerMenu::AddOption` is `0x00573960`; `SetInitialOption` is
+`0x0050E7F0`; `IconOption::BindObject` is `0x00573270`.
+
+## UIMain
+
+The registry record for `MainMenu.fng` is the first record at `0x008F4320`.
+
+| Item | Address / value |
+| --- | --- |
+| factory | `0x00570600` |
+| allocation size | `0x14C` |
+| constructor | `0x0054FC90` |
+| vtable | `0x0089EAD4` |
+| `Notify` | `0x00559FC0` |
+| build-options method | `0x00544E50` |
+| final class byte | `+0x148` |
+
+The `UIMain` vtable is:
+
+```text
+[0] 0x0054FD30  deleting destructor
+[1] 0x00559FC0  Notify
+[2] 0x00573810  common filter
+[3] 0x00573870  selection refresh
+[4] 0x00544E50  BuildOptions
+```
+
+`BuildOptions` clears `cFrontendDatabase+0x12C`, allocates each option, calls
+`ConstructIconOption`, replaces the option vtable with a small derived class,
+and calls `IconScrollerMenu::AddOption`. The eight option subclasses are:
+
+| Option vtable | Destructor | React | Mode action on `BUTTON_PRESSED` | Native destination |
+| --- | --- | --- | --- | --- |
+| `0x0089C1EC` | `0x005289A0` | `0x0051AC80` | `0x001` or `0x100` | `MainMenu_Sub.fng` |
+| `0x0089C1F4` | `0x00528A70` | `0x005289D0` | `0x002` | `ChallengeSeries.fng` |
+| `0x0089C1FC` | `0x00528AA0` | `0x0051AD20` | `0x004` | `MainMenu_Sub.fng` |
+| `0x0089C204` | `0x00528AD0` | `0x0051AD70` | `0x040` | `UI_PC_LAN_ServerSelect.fng` |
+| `0x0089C20C` | `0x00528B00` | `0x0051ADE0` | `0x008` | memory-card flow |
+| `0x0089C214` | `0x00528B30` | `0x0051AE50` | `0x020` | `MyCarsManager.fng` |
+| `0x0089C21C` | `0x00528B60` | `0x0051AEA0` | `0x080` | `MC_ProfileManager.fng` |
+| `0x0089C224` | `0x00528B90` | `0x0051AEF0` | `0x010` | `MainMenu_Sub.fng` |
+
+All bits through `0x100` are therefore stock-owned. Police Career must not
+claim an apparently unused bit inside `cFrontendDatabase+0x12C`.
+
+## Factory records relevant to Police Career
+
+| Registry record | Package | Factory | Allocation / constructor |
+| --- | --- | --- | --- |
+| `0x008F4320` | `MainMenu.fng` | `0x00570600` | `0x14C / 0x0054FC90` |
+| `0x008F4328` | `MainMenu_Sub.fng` | `0x00570660` | branch-selected |
+| `0x008F43D8` | Engage-event dialog | `0x0059AB20` | not yet named |
+| `0x008F43E0` | `SafehouseRaceSheet.fng` | `0x00570F00` | `0x1BC / 0x0055A760` |
+| `0x008F43E8` | race-sheet OPM variant | `0x00570F00` | same class |
+| `0x008F43F0` | Safehouse reputation overview | `0x00571320` | `0x190 / 0x00561130` |
+| `0x008F4450` | Safehouse rival challenge | `0x00571380` | `0x80 / 0x00561260` |
+| `0x008F4458` | Safehouse rival biography | `0x005713E0` | `0x74 / 0x00561320` |
+| `0x008F4460` | Safehouse milestones | `0x00571440` | `0xEC / 0x0055A9A0` |
+| `0x008F4468` | Safehouse region unlock | `0x005714A0` | `0x70 / 0x0055B020` |
+| `0x008F4470` | Safehouse bounty | `0x00571500` | `0x170 / 0x0055ACA0` |
+| `0x008F4478` | Safehouse markers | `0x00571560` | `0xBC / 0x007B9A80` |
+| `0x008F45C8` | `GarageMain.fng` | `0x007BF180` | `0x8C / 0x007BEED0` |
+
+## Recommended Police Career entry
+
+Use a small derived `UIMain` factory registered for `MainMenu.fng` before the
+screen is created:
+
+1. Save the original factory `0x00570600` and call it to obtain the fully
+   initialized stock `UIMain`.
+2. Allocate a derived `IconOption` (at least `0x4C`; use `0x50` if a private
+   mode token is stored after the stock object).
+3. Construct it with a Police Career icon hash and language hash.
+4. Replace only that option's two-entry vtable with an ASI-owned destructor and
+   `React` method.
+5. Add it through `0x00573960` so keyboard, mouse and controller navigation
+   remain native.
+6. On `BUTTON_PRESSED`, write the Police Career sidecar/profile intent and call
+   `FEngSwitchScreen` directly. Do not set `FrontendDatabase+0x12C`.
+7. The first destination should be a dedicated Police Career profile/briefing
+   screen. Until its `.fng` exists, a factory-adapted native profile manager is
+   safer than masquerading as ordinary Career.
+
+Because Extra Options is loaded in the current installation, the eventual
+installer must detect an existing detour at `UIMain::BuildOptions` or the
+factory record and chain it. Registry replacement alone is last-writer-wins;
+blindly overwriting another mod's replacement would remove its menu changes.
+
+## Boundaries still requiring a dynamic validation pass
+
+This analysis deliberately did not attach a debugger to or mutate the running
+game. Before enabling the new entry by default, validate in a disposable test
+session:
+
+- the live factory after Unlimiter/Extra Options initialization;
+- ownership/destruction order for a custom `IconOption` vtable in every exit
+  path;
+- exact mouse-region binding for a ninth/extra main-menu option;
+- controller wrap-around and remembered-button behaviour;
+- transition arguments for the chosen Police Career landing screen;
+- save/profile cancellation and memory-card error paths.
+
+Those checks are integration validation, not missing static addresses. The
+object, message, option, screen-stack and factory surfaces needed to implement
+the menu entry are now mapped.
