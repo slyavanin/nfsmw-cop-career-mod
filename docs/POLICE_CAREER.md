@@ -120,7 +120,8 @@ animation and the native Continue/New/Load actions. The variant is active only
 while Police Career intent is set and changes:
 
 - the two stock title nodes to `меню полиции`;
-- the Continue caption to the neutral `Продолжить`;
+- the captions to `Продолжить службу`, `Новая служба` and
+  `Загрузить службу`;
 - `CAREER_DATA` to closed cases out of 15;
 - `BOUNTY_DATA` to the Police Career rank tier out of 5;
 - `CASH_DATA` to unlocked department vehicles out of 4.

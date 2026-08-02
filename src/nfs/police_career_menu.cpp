@@ -23,8 +23,17 @@ constexpr char kPoliceMenuTitle[] =
     "\x8D\x82\x86\xAC \x8C\x81\x8A\x83\xB0\x83\x83";
     // "меню полиции"
 constexpr char kContinuePoliceLabel[] =
-    "\x9A\x87\x81\x8E\x81\x8A\x98\x83\x85\x91";
-    // "Продолжить"
+    "\x9A\x87\x81\x8E\x81\x8A\x98\x83\x85\x91 "
+    "\x88\x8A\x8F\x98\x95\x8F";
+    // "Продолжить службу"
+constexpr char kNewPoliceLabel[] =
+    "\x9D\x81\x89\x84\x96 "
+    "\x88\x8A\x8F\x98\x95\x84";
+    // "Новая служба"
+constexpr char kLoadPoliceLabel[] =
+    "\xB7\x84\x93\x87\x8F\x92\x83\x85\x91 "
+    "\x88\x8A\x8F\x98\x95\x8F";
+    // "Загрузить службу"
 constexpr std::uint32_t kPoliceCareerIconHash = 0x508D9F58u;
 constexpr std::uint32_t kCareerLanguageHash = 0x5815A2B5u;
 constexpr std::uint32_t kStockCareerIconHash = 0x03704F3Du;
@@ -107,7 +116,7 @@ bool CPoliceCareerMenu::Register(
             0u,
             0u,
             0u,
-            nullptr,
+            kNewPoliceLabel,
             this,
             &ActivateSubMenuItem,
         },
@@ -117,7 +126,7 @@ bool CPoliceCareerMenu::Register(
             0u,
             0u,
             0u,
-            nullptr,
+            kLoadPoliceLabel,
             this,
             &ActivateSubMenuItem,
         },
