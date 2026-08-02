@@ -71,6 +71,7 @@ bool CPoliceCareerMenu::Register(
     CMainMenuFramework& framework,
     CIconScrollerMenuFramework& subMenuFramework,
     CPoliceCareerProfile& profile,
+    CFrontendCareer& frontendCareer,
     TLog pLog)
 {
     if (IsRegistered())
@@ -80,6 +81,7 @@ bool CPoliceCareerMenu::Register(
     m_pFramework = &framework;
     m_pSubMenuFramework = &subMenuFramework;
     m_pProfile = &profile;
+    m_pFrontendCareer = &frontendCareer;
     m_pLog = pLog;
     CMainMenuFramework::SItemDescriptor descriptor{};
     descriptor.szId = "police_career";
@@ -95,6 +97,7 @@ bool CPoliceCareerMenu::Register(
         m_pFramework = nullptr;
         m_pSubMenuFramework = nullptr;
         m_pProfile = nullptr;
+        m_pFrontendCareer = nullptr;
         m_nItem = CMainMenuFramework::InvalidItem;
         Log("Police Career could not register its MainMenu item");
         return false;
@@ -162,6 +165,7 @@ bool CPoliceCareerMenu::Register(
         m_pFramework = nullptr;
         m_pSubMenuFramework = nullptr;
         m_pProfile = nullptr;
+        m_pFrontendCareer = nullptr;
         Log("Police Career could not register its MainMenu_Sub variant");
         return false;
     }
@@ -267,6 +271,13 @@ bool CPoliceCareerMenu::OnActivate(
         Log("Police Career transition failed: stock Career handler unavailable");
         return false;
     }
+    if (!SwitchToPoliceBranch())
+    {
+        m_bPoliceCareerIntent = false;
+        m_bCareerSwitchPending = false;
+        Log("Police Career transition failed: service car could not be selected");
+        return true;
+    }
     // UIMain performs the real ExitComplete route after this handler sets
     // mode 0x001/0x100. Intent must already be visible when the native
     // MainMenu_Sub factory runs; a second manual screen switch creates the
@@ -293,6 +304,7 @@ void CPoliceCareerMenu::OnNotify(
         if ((bAccept && !notification.bThisItemSelected) ||
             notification.nMessage == game::feng_message::PadBack)
         {
+            SwitchToRacerBranch();
             m_bPoliceCareerIntent = false;
             m_bCareerSwitchPending = false;
         }
@@ -317,6 +329,11 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(
             Log("Police Continue blocked: Police branch could not be initialized");
             return true;
         }
+        if (!SwitchToPoliceBranch())
+        {
+            Log("Police Continue blocked: service car could not be selected");
+            return true;
+        }
         Log("Police Continue delegated to the stock resume event");
         return false;
     }
@@ -325,6 +342,11 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(
         if (!m_pProfile->EnsureActivePoliceProfile())
         {
             Log("Police Motor Pool blocked: Police branch could not be initialized");
+            return true;
+        }
+        if (!SwitchToPoliceBranch())
+        {
+            Log("Police Motor Pool blocked: service car could not be selected");
             return true;
         }
         Log("Police Motor Pool delegated to native Car_Select.fng");
@@ -348,31 +370,6 @@ void CPoliceCareerMenu::OnPresentSubMenu(
     {
         m_pProfile->RefreshFromActiveUserProfile();
     }
-    auto** const ppFrontendDatabase =
-        reinterpret_cast<std::uint8_t**>(
-            GameMemory::Rebase(
-                game::address::global::FrontendDatabase));
-    if (!GameMemory::IsReadable(
-            ppFrontendDatabase,
-            sizeof(*ppFrontendDatabase)) ||
-        !GameMemory::IsReadable(
-            *ppFrontendDatabase,
-            game::layout::FrontendDatabaseUserProfile +
-                sizeof(void*)))
-    {
-        return;
-    }
-    auto* const pUserProfile = game::Field<std::uint8_t*>(
-        *ppFrontendDatabase,
-        game::layout::FrontendDatabaseUserProfile);
-    if (!GameMemory::IsReadable(
-            pUserProfile,
-            game::layout::UserProfileCurrentBin +
-                sizeof(std::uint8_t)))
-    {
-        return;
-    }
-
     const bool bPoliceProfile =
         m_pProfile && m_pProfile->HasActivePoliceProfile();
     const auto policeState = bPoliceProfile
@@ -380,15 +377,6 @@ void CPoliceCareerMenu::OnPresentSubMenu(
         : CPoliceCareerProfile::SState{};
     const std::uint8_t nCurrentBin =
         policeState.nCurrentBin;
-    const std::uint32_t nCurrentCar =
-        game::Field<const std::uint32_t>(
-            pUserProfile,
-            game::layout::UserProfileCurrentCar);
-    if (bPoliceProfile)
-    {
-        m_pProfile->SynchronizeNativeProgress(
-            nCurrentBin, nCurrentCar);
-    }
     const auto* const pRank =
         PoliceCareerProgression::RankForBin(nCurrentBin);
     if (bPoliceProfile && !pRank)
@@ -460,10 +448,54 @@ void CPoliceCareerMenu::OnNotifySubMenu(
 {
     if (nMessage == game::feng_message::PadBack)
     {
+        SwitchToRacerBranch();
         m_bPoliceCareerIntent = false;
         m_bCareerSwitchPending = false;
         m_bSubMenuPresentationLogged = false;
         Log("Police menu returned to MainMenu; Police Career intent cleared");
+    }
+}
+
+bool CPoliceCareerMenu::SwitchToPoliceBranch()
+{
+    if (!m_pProfile || !m_pFrontendCareer ||
+        !m_pProfile->EnsureActivePoliceProfile())
+    {
+        return false;
+    }
+    const auto state = m_pProfile->State();
+    const auto result = m_pFrontendCareer->IssueUnlockedPoliceFleet(
+        state.nCurrentBin,
+        state.nSelectedServiceCar,
+        state.nSelectedRacerCar);
+    if (result.profileUnavailable)
+    {
+        return false;
+    }
+    m_pProfile->SynchronizeNativeProgress(result.currentBin);
+    m_pProfile->SynchronizeSelectedCars(
+        result.racerCar, result.serviceCar);
+    return result.selectedCar != 0xFFFFFFFFu;
+}
+
+void CPoliceCareerMenu::SwitchToRacerBranch()
+{
+    if (!m_pFrontendCareer)
+    {
+        return;
+    }
+    const bool hasProfile =
+        m_pProfile && m_pProfile->HasActivePoliceProfile();
+    const auto state = hasProfile
+        ? m_pProfile->State()
+        : CPoliceCareerProfile::SState{};
+    const auto result = m_pFrontendCareer->HidePoliceFleetFromCareer(
+        state.nSelectedRacerCar,
+        state.nSelectedServiceCar);
+    if (!result.profileUnavailable && hasProfile)
+    {
+        m_pProfile->SynchronizeSelectedCars(
+            result.racerCar, result.serviceCar);
     }
 }
 

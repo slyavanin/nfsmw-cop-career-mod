@@ -636,6 +636,16 @@ inline constexpr std::size_t CopSpawnServiceReset = 11u;
 namespace layout {
 inline constexpr std::size_t FEPackageName = 0x0Cu;
 inline constexpr std::size_t FrontendDatabaseUserProfile = 0x10u;
+// speed.exe 0x57F617-0x57F636 updates both UserProfile::CurrentCar and the
+// active frontend-player slot whenever the stock career flow selects a car.
+// Several frontend consumers (including 0x57C000) read the latter outside a
+// career race, so changing only UserProfile::CurrentCar leaves the rendered
+// and spawned car stale.
+inline constexpr std::size_t FrontendDatabaseActivePlayer = 0x18u;
+inline constexpr std::size_t FrontendDatabasePlayerState = 0x1Cu;
+inline constexpr std::size_t FrontendDatabasePlayerStateStride = 0x18u;
+inline constexpr std::size_t FrontendDatabasePlayerStateCurrentCar = 0x10u;
+inline constexpr std::size_t FrontendDatabasePlayerCount = 2u;
 inline constexpr std::size_t FrontendDatabaseMinimumReadableSize = 0x128u;
 // The current career-car key.  GarageMain and the stock car-selection flow
 // write the first DWORD of the selected FEPlayerCar record here.

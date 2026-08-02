@@ -20,6 +20,8 @@ struct PoliceFleetIssueResult final {
     std::uint32_t failedVehicleMask = 0;
     std::uint32_t previousCar = 0xFFFFFFFFu;
     std::uint32_t selectedCar = 0xFFFFFFFFu;
+    std::uint32_t racerCar = 0xFFFFFFFFu;
+    std::uint32_t serviceCar = 0xFFFFFFFFu;
     bool profileUnavailable = false;
     bool garageCapacityBlocked = false;
     bool serviceVehicleSelected = false;
@@ -35,20 +37,26 @@ struct PoliceFleetHideResult final {
     std::uint32_t unsupportedVehicleMask = 0;
     std::uint32_t previousCar = 0xFFFFFFFFu;
     std::uint32_t selectedCar = 0xFFFFFFFFu;
+    std::uint32_t racerCar = 0xFFFFFFFFu;
+    std::uint32_t serviceCar = 0xFFFFFFFFu;
     bool profileUnavailable = false;
     bool civilianSelected = false;
 };
 
-// Narrow adapter over the career frontend database.  It only runs from a
-// main-thread career car-list package startup hook; native FE functions must
+// Narrow adapter over the career frontend database. It runs only on the
+// frontend/main thread, either immediately before a native menu transition or
+// from the career car-list package startup hook. Native FE functions must
 // never be invoked from the ASI initialization worker.
 class CFrontendCareer final {
 public:
     static bool IsCareerCarListPackage(const void* package);
     PoliceFleetIssueResult IssueUnlockedPoliceFleet(
         std::uint8_t nPoliceCareerBin,
+        std::uint32_t nPreferredServiceCar,
+        std::uint32_t nPreferredRacerCar);
+    PoliceFleetHideResult HidePoliceFleetFromCareer(
+        std::uint32_t nPreferredRacerCar,
         std::uint32_t nPreferredServiceCar);
-    PoliceFleetHideResult HidePoliceFleetFromCareer();
 
 private:
     void* m_pScopedUserProfile = nullptr;

@@ -15,10 +15,26 @@ namespace
 {
 
 constexpr std::uint32_t kSidecarMagic = 0x43504150u; // "PAPC"
-constexpr std::uint16_t kSidecarVersion = 1u;
+constexpr std::uint16_t kLegacySidecarVersion = 1u;
+constexpr std::uint16_t kSidecarVersion = 2u;
 constexpr char kSidecarSuffix[] = ".CopPlayerAllyPolice";
 
 #pragma pack(push, 1)
+struct SLegacySidecarFile final
+{
+    std::uint32_t nMagic = kSidecarMagic;
+    std::uint16_t nVersion = kLegacySidecarVersion;
+    std::uint16_t nSize = 0u;
+    std::uint64_t nNativeIdentity = 0u;
+    std::uint32_t nNativeFileSize = 0u;
+    std::uint8_t nCurrentBin = 16u;
+    std::uint8_t nClosedCases = 0u;
+    std::uint16_t nCompletedOperations = 0u;
+    std::uint32_t nServicePoints = 0u;
+    std::uint32_t nSelectedServiceCar = 0xFFFFFFFFu;
+    std::uint32_t nChecksum = 0u;
+};
+
 struct SSidecarFile final
 {
     std::uint32_t nMagic = kSidecarMagic;
@@ -31,13 +47,15 @@ struct SSidecarFile final
     std::uint16_t nCompletedOperations = 0u;
     std::uint32_t nServicePoints = 0u;
     std::uint32_t nSelectedServiceCar = 0xFFFFFFFFu;
+    std::uint32_t nSelectedRacerCar = 0xFFFFFFFFu;
     std::uint32_t nChecksum = 0u;
 };
 #pragma pack(pop)
 
 static_assert(
-    sizeof(SSidecarFile) == 36u,
-    "Police sidecar ABI changed; bump its version and migration logic");
+    sizeof(SLegacySidecarFile) == 36u &&
+    sizeof(SSidecarFile) == 40u,
+    "Police sidecar ABI changed without matching migration logic");
 
 bool EqualPath(const char* pLeft, const char* pRight)
 {
@@ -252,8 +270,7 @@ bool CPoliceCareerProfile::EnsureActivePoliceProfile()
 }
 
 void CPoliceCareerProfile::SynchronizeNativeProgress(
-    std::uint8_t nCurrentBin,
-    std::uint32_t nSelectedServiceCar)
+    std::uint8_t nCurrentBin)
 {
     if (!m_bInstalled) return;
     bool bChanged = false;
@@ -267,6 +284,26 @@ void CPoliceCareerProfile::SynchronizeNativeProgress(
                 nCurrentBin >= 1u && nCurrentBin <= 16u
                     ? static_cast<std::uint8_t>(16u - nCurrentBin)
                     : 0u;
+            bChanged = true;
+        }
+    }
+    LeaveCriticalSection(&m_lock);
+    if (bChanged) FlushActive();
+}
+
+void CPoliceCareerProfile::SynchronizeSelectedCars(
+    std::uint32_t nSelectedRacerCar,
+    std::uint32_t nSelectedServiceCar)
+{
+    if (!m_bInstalled) return;
+    bool bChanged = false;
+    EnterCriticalSection(&m_lock);
+    if (m_bActivePoliceProfile)
+    {
+        if (nSelectedRacerCar != 0xFFFFFFFFu &&
+            m_state.nSelectedRacerCar != nSelectedRacerCar)
+        {
+            m_state.nSelectedRacerCar = nSelectedRacerCar;
             bChanged = true;
         }
         if (nSelectedServiceCar != 0xFFFFFFFFu &&
@@ -660,32 +697,66 @@ bool CPoliceCareerProfile::ReadSidecar(
         nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
         nullptr);
     if (hFile == INVALID_HANDLE_VALUE) return false;
-    SSidecarFile file{};
-    file.nSize = static_cast<std::uint16_t>(sizeof(file));
+    union SFileBuffer
+    {
+        SLegacySidecarFile legacy;
+        SSidecarFile current;
+    } file{};
+    const DWORD nFileSize = GetFileSize(hFile, nullptr);
     DWORD nRead = 0u;
-    const bool bRead = ReadFile(
-        hFile, &file, sizeof(file), &nRead, nullptr) != FALSE;
+    const bool bKnownSize =
+        nFileSize == sizeof(SLegacySidecarFile) ||
+        nFileSize == sizeof(SSidecarFile);
+    const bool bRead = bKnownSize && ReadFile(
+        hFile, &file, nFileSize, &nRead, nullptr) != FALSE;
     CloseHandle(hFile);
-    if (!bRead || nRead != sizeof(file) ||
-        file.nMagic != kSidecarMagic ||
-        file.nVersion != kSidecarVersion ||
-        file.nSize != sizeof(file) ||
-        file.nNativeIdentity != fingerprint.nIdentity ||
-        file.nNativeFileSize != fingerprint.nFileSize)
+    if (!bRead || nRead != nFileSize)
     {
         return false;
     }
-    const std::uint32_t nChecksum = file.nChecksum;
-    file.nChecksum = 0u;
-    if (nChecksum != StateChecksum(&file, sizeof(file)))
+
+    if (nFileSize == sizeof(SLegacySidecarFile))
+    {
+        auto& legacy = file.legacy;
+        const std::uint32_t nChecksum = legacy.nChecksum;
+        legacy.nChecksum = 0u;
+        if (legacy.nMagic != kSidecarMagic ||
+            legacy.nVersion != kLegacySidecarVersion ||
+            legacy.nSize != sizeof(legacy) ||
+            legacy.nNativeIdentity != fingerprint.nIdentity ||
+            legacy.nNativeFileSize != fingerprint.nFileSize ||
+            nChecksum != StateChecksum(&legacy, sizeof(legacy)))
+        {
+            return false;
+        }
+        state.nCurrentBin = legacy.nCurrentBin;
+        state.nClosedCases = legacy.nClosedCases;
+        state.nCompletedOperations = legacy.nCompletedOperations;
+        state.nServicePoints = legacy.nServicePoints;
+        state.nSelectedServiceCar = legacy.nSelectedServiceCar;
+        state.nSelectedRacerCar = 0xFFFFFFFFu;
+        Log("Police Career loaded a v1 sidecar; racer-car migration is pending");
+        return true;
+    }
+
+    auto& current = file.current;
+    const std::uint32_t nChecksum = current.nChecksum;
+    current.nChecksum = 0u;
+    if (current.nMagic != kSidecarMagic ||
+        current.nVersion != kSidecarVersion ||
+        current.nSize != sizeof(current) ||
+        current.nNativeIdentity != fingerprint.nIdentity ||
+        current.nNativeFileSize != fingerprint.nFileSize ||
+        nChecksum != StateChecksum(&current, sizeof(current)))
     {
         return false;
     }
-    state.nCurrentBin = file.nCurrentBin;
-    state.nClosedCases = file.nClosedCases;
-    state.nCompletedOperations = file.nCompletedOperations;
-    state.nServicePoints = file.nServicePoints;
-    state.nSelectedServiceCar = file.nSelectedServiceCar;
+    state.nCurrentBin = current.nCurrentBin;
+    state.nClosedCases = current.nClosedCases;
+    state.nCompletedOperations = current.nCompletedOperations;
+    state.nServicePoints = current.nServicePoints;
+    state.nSelectedServiceCar = current.nSelectedServiceCar;
+    state.nSelectedRacerCar = current.nSelectedRacerCar;
     return true;
 }
 
@@ -717,6 +788,7 @@ bool CPoliceCareerProfile::WriteSidecar(
     file.nCompletedOperations = state.nCompletedOperations;
     file.nServicePoints = state.nServicePoints;
     file.nSelectedServiceCar = state.nSelectedServiceCar;
+    file.nSelectedRacerCar = state.nSelectedRacerCar;
     file.nChecksum = 0u;
     file.nChecksum = StateChecksum(&file, sizeof(file));
 

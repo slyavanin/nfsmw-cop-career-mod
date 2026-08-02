@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nfs/icon_scroller_menu_framework.hpp"
+#include "nfs/frontend_career.hpp"
 #include "nfs/main_menu_framework.hpp"
 #include "nfs/police_career_profile.hpp"
 
@@ -18,6 +19,7 @@ public:
         CMainMenuFramework& framework,
         CIconScrollerMenuFramework& subMenuFramework,
         CPoliceCareerProfile& profile,
+        CFrontendCareer& frontendCareer,
         TLog pLog);
     void OnIconResourceReady();
     bool IsRegistered() const
@@ -62,11 +64,14 @@ private:
     void OnPresentSubMenu(
         const CIconScrollerMenuFramework::SPresentation& presentation);
     void OnNotifySubMenu(std::uint32_t nMessage);
+    bool SwitchToPoliceBranch();
+    void SwitchToRacerBranch();
     void Log(const char* szMessage) const;
 
     CMainMenuFramework* m_pFramework = nullptr;
     CIconScrollerMenuFramework* m_pSubMenuFramework = nullptr;
     CPoliceCareerProfile* m_pProfile = nullptr;
+    CFrontendCareer* m_pFrontendCareer = nullptr;
     TLog m_pLog = nullptr;
     CMainMenuFramework::TItemHandle m_nItem =
         CMainMenuFramework::InvalidItem;

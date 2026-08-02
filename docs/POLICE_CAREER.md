@@ -92,6 +92,26 @@ CopPlayerAlly places a small versioned
 - police-only counters that have no proven checksum-covered slot in the stock
   format;
 - a cached service-car key used for recovery, never the car record itself.
+- a cached racer-car key which shadows the shared native `CurrentCar` only
+  while the Police branch owns that field.
+
+`UserProfile::CurrentCar` is not branch-aware. Before a Police garage is
+built, the current civilian key is captured and the cached service key is
+selected; before an ordinary Career garage is built, the service key is
+captured and the exact cached civilian key is restored. Both keys are validated
+against their actual `FEPlayerCarDB` records before use, so an obsolete or
+cross-branch key is never selected. Version-1 sidecars migrate in place to the
+two-key version-2 layout after the next successful branch synchronization.
+
+The native selector does not use `UserProfile::CurrentCar` alone. The stock
+path at `speed.exe` `0x0057F617-0x0057F636` writes the same key to the active
+player state at `FrontendDatabase + 0x1C + activePlayer * 0x18 + 0x10`.
+Branch switching mirrors both writes before the stock screen transition starts;
+otherwise garage construction can retain the previous branch's rendered and
+spawned vehicle even though `UserProfile::CurrentCar` and the diagnostic log
+already show the new key. The package-startup path repeats the idempotent
+selection as a guard, after validating the key against the branch's visible
+career records.
 
 The sidecar is written through `.new` plus `MoveFileEx(REPLACE_EXISTING |
 WRITE_THROUGH)`. Its checksum and version are validated before the profile is

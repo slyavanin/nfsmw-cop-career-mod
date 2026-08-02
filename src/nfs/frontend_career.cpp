@@ -18,6 +18,52 @@ constexpr std::uint32_t kRecordCategoryMask = 0x000F0000u;
 constexpr std::uint32_t kCareerRecordBit = 0x00000002u;
 constexpr std::uint32_t kRecordSubtypeMask = 0x0000FFFFu;
 
+bool SelectCurrentCar(
+    std::uint8_t* frontendDatabase,
+    std::uint8_t* userProfile,
+    std::uint32_t carKey) {
+    if (carKey == kUnusedCarRecord ||
+        !GameMemory::IsReadable(
+            frontendDatabase,
+            game::layout::FrontendDatabaseMinimumReadableSize) ||
+        !GameMemory::IsReadable(
+            userProfile,
+            game::layout::UserProfileCurrentCar +
+                sizeof(std::uint32_t))) {
+        return false;
+    }
+
+    const std::uint32_t activePlayer =
+        game::Field<const std::uint32_t>(
+            frontendDatabase,
+            game::layout::FrontendDatabaseActivePlayer);
+    if (activePlayer >=
+        game::layout::FrontendDatabasePlayerCount) {
+        return false;
+    }
+    const std::size_t activeCarOffset =
+        game::layout::FrontendDatabasePlayerState +
+        activePlayer *
+            game::layout::FrontendDatabasePlayerStateStride +
+        game::layout::FrontendDatabasePlayerStateCurrentCar;
+    if (!GameMemory::IsReadable(
+            frontendDatabase,
+            activeCarOffset + sizeof(std::uint32_t))) {
+        return false;
+    }
+
+    // Match the two writes made by the stock selector at speed.exe 0x57F620
+    // and 0x57F632. The second location is the source used by frontend car
+    // construction while no career race context is active.
+    game::Field<std::uint32_t>(
+        userProfile,
+        game::layout::UserProfileCurrentCar) = carKey;
+    game::Field<std::uint32_t>(
+        frontendDatabase,
+        activeCarOffset) = carKey;
+    return true;
+}
+
 constexpr std::uint32_t VehicleBit(std::size_t index) {
     return 1u << index;
 }
@@ -265,7 +311,8 @@ bool CFrontendCareer::IsCareerCarListPackage(
 PoliceFleetIssueResult
 CFrontendCareer::IssueUnlockedPoliceFleet(
     std::uint8_t nPoliceCareerBin,
-    std::uint32_t nPreferredServiceCar) {
+    std::uint32_t nPreferredServiceCar,
+    std::uint32_t nPreferredRacerCar) {
     PoliceFleetIssueResult result{};
 
     auto** frontendDatabaseSlot =
@@ -319,7 +366,7 @@ CFrontendCareer::IssueUnlockedPoliceFleet(
     result.selectedCar = currentCar;
     if (m_pScopedUserProfile != userProfile) {
         m_pScopedUserProfile = userProfile;
-        m_lastCivilianCar = kUnusedCarRecord;
+        m_lastCivilianCar = nPreferredRacerCar;
         m_lastPoliceCar = nPreferredServiceCar;
     }
 
@@ -480,6 +527,14 @@ CFrontendCareer::IssueUnlockedPoliceFleet(
             }
         }
     }
+    auto* const rememberedCivilian =
+        records.FindCarRecordByKey(m_lastCivilianCar);
+    if (!records.IsCareerVehicleRecord(rememberedCivilian) ||
+        ContainsRecord(allPoliceRecords, rememberedCivilian)) {
+        m_lastCivilianCar = kUnusedCarRecord;
+    }
+    result.racerCar = m_lastCivilianCar;
+    result.serviceCar = m_lastPoliceCar;
 
     if (candidateCount > 0 &&
         (records.FreeCareerRecordCount() < candidateCount ||
@@ -521,6 +576,11 @@ CFrontendCareer::IssueUnlockedPoliceFleet(
     if (candidateCount == 0 && !needsVisibilityRestore &&
         !needsCivilianHide &&
         !needsPoliceSelection) {
+        SelectCurrentCar(
+            frontendDatabase, userProfile,
+            result.selectedCar);
+        result.racerCar = m_lastCivilianCar;
+        result.serviceCar = m_lastPoliceCar;
         return result;
     }
 
@@ -603,23 +663,29 @@ CFrontendCareer::IssueUnlockedPoliceFleet(
     if (!currentCarIsUnlockedPolice &&
         hasPreferredPoliceCar &&
         preferredPoliceCarKey != kUnusedCarRecord) {
-        game::Field<std::uint32_t>(
-            userProfile,
-            game::layout::UserProfileCurrentCar) =
-            preferredPoliceCarKey;
+        SelectCurrentCar(
+            frontendDatabase, userProfile,
+            preferredPoliceCarKey);
         result.selectedCar = preferredPoliceCarKey;
         result.serviceVehicleSelected = true;
     }
+    SelectCurrentCar(
+        frontendDatabase, userProfile,
+        result.selectedCar);
     if (result.selectedCar != kUnusedCarRecord &&
         (result.serviceVehicleSelected ||
          currentCarIsUnlockedPolice)) {
         m_lastPoliceCar = result.selectedCar;
     }
+    result.racerCar = m_lastCivilianCar;
+    result.serviceCar = m_lastPoliceCar;
     return result;
 }
 
 PoliceFleetHideResult
-CFrontendCareer::HidePoliceFleetFromCareer() {
+CFrontendCareer::HidePoliceFleetFromCareer(
+    std::uint32_t nPreferredRacerCar,
+    std::uint32_t nPreferredServiceCar) {
     PoliceFleetHideResult result{};
 
     auto** frontendDatabaseSlot =
@@ -684,8 +750,8 @@ CFrontendCareer::HidePoliceFleetFromCareer() {
     const PlayerCarDatabaseView records(playerCarDatabase);
     if (m_pScopedUserProfile != userProfile) {
         m_pScopedUserProfile = userProfile;
-        m_lastCivilianCar = kUnusedCarRecord;
-        m_lastPoliceCar = kUnusedCarRecord;
+        m_lastCivilianCar = nPreferredRacerCar;
+        m_lastPoliceCar = nPreferredServiceCar;
     }
     std::array<std::uint8_t*, 4> policeRecords{};
     const auto& fleet = PoliceFleetProgression::Vehicles();
@@ -732,6 +798,11 @@ CFrontendCareer::HidePoliceFleetFromCareer() {
     } else if (records.IsCareerVehicleRecord(currentRecord)) {
         m_lastCivilianCar = currentCar;
     }
+    auto* rememberedPolice =
+        records.FindCarRecordByKey(m_lastPoliceCar);
+    if (!ContainsRecord(policeRecords, rememberedPolice)) {
+        m_lastPoliceCar = kUnusedCarRecord;
+    }
     for (std::size_t fleetIndex = 0;
          fleetIndex < policeRecords.size();
          ++fleetIndex) {
@@ -769,6 +840,8 @@ CFrontendCareer::HidePoliceFleetFromCareer() {
     if (records.IsCareerVehicleRecord(rememberedCivilian) &&
         !ContainsRecord(policeRecords, rememberedCivilian)) {
         civilianKey = m_lastCivilianCar;
+    } else {
+        m_lastCivilianCar = kUnusedCarRecord;
     }
     const bool needsCivilianSelection =
         currentCarIsPolice ||
@@ -776,7 +849,14 @@ CFrontendCareer::HidePoliceFleetFromCareer() {
         !records.IsCareerVehicleVisible(currentRecord);
     requiresMutation =
         requiresMutation || needsCivilianSelection;
-    if (!requiresMutation) return result;
+    if (!requiresMutation) {
+        SelectCurrentCar(
+            frontendDatabase, userProfile,
+            result.selectedCar);
+        result.racerCar = m_lastCivilianCar;
+        result.serviceCar = m_lastPoliceCar;
+        return result;
+    }
 
     captureCarStable(frontendDatabase);
     // Restore all owned racer cars before the ordinary Career package builds
@@ -817,15 +897,19 @@ CFrontendCareer::HidePoliceFleetFromCareer() {
                     policeRecords);
         }
         if (civilianKey != kUnusedCarRecord) {
-            game::Field<std::uint32_t>(
-                userProfile,
-                game::layout::UserProfileCurrentCar) =
-                civilianKey;
+            SelectCurrentCar(
+                frontendDatabase, userProfile,
+                civilianKey);
             m_lastCivilianCar = civilianKey;
             result.selectedCar = civilianKey;
             result.civilianSelected = true;
         }
     }
+    SelectCurrentCar(
+        frontendDatabase, userProfile,
+        result.selectedCar);
+    result.racerCar = m_lastCivilianCar;
+    result.serviceCar = m_lastPoliceCar;
     return result;
 }
 

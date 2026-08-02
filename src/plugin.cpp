@@ -6179,10 +6179,13 @@ private:
                 const auto result =
                     m_frontendCareer.IssueUnlockedPoliceFleet(
                         policeState.nCurrentBin,
-                        policeState.nSelectedServiceCar);
+                        policeState.nSelectedServiceCar,
+                        policeState.nSelectedRacerCar);
                 if (!result.profileUnavailable) {
                     m_policeCareerProfile.SynchronizeNativeProgress(
-                        result.currentBin, result.selectedCar);
+                        result.currentBin);
+                    m_policeCareerProfile.SynchronizeSelectedCars(
+                        result.racerCar, result.serviceCar);
                 }
                 if (result.profileUnavailable) {
                     DebugWrite(
@@ -6196,7 +6199,7 @@ private:
                 } else {
                     wsprintfA(
                         line,
-                        "police garage isolated: bin=%u unlocked=%u issued=%u existing=%u civilianHidden=%u existingHidden=%u unsupported=%u failed=%u selected=%u car=%X->%X masks(i/e/u/f)=%X/%X/%X/%X",
+                        "police garage isolated: bin=%u unlocked=%u issued=%u existing=%u civilianHidden=%u existingHidden=%u unsupported=%u failed=%u selected=%u car=%X->%X branch(racer/service)=%X/%X masks(i/e/u/f)=%X/%X/%X/%X",
                         static_cast<unsigned>(result.currentBin),
                         static_cast<unsigned>(result.unlocked),
                         static_cast<unsigned>(result.issued),
@@ -6208,6 +6211,8 @@ private:
                         result.serviceVehicleSelected ? 1u : 0u,
                         result.previousCar,
                         result.selectedCar,
+                        result.racerCar,
+                        result.serviceCar,
                         result.issuedVehicleMask,
                         result.existingVehicleMask,
                         result.unsupportedVehicleMask,
@@ -6215,15 +6220,26 @@ private:
                     DebugWrite(line);
                 }
             } else {
+                const bool hasPoliceProfile =
+                    m_policeCareerProfile.HasActivePoliceProfile();
+                const auto policeState = hasPoliceProfile
+                    ? m_policeCareerProfile.State()
+                    : CPoliceCareerProfile::SState{};
                 const auto result =
-                    m_frontendCareer.HidePoliceFleetFromCareer();
+                    m_frontendCareer.HidePoliceFleetFromCareer(
+                        policeState.nSelectedRacerCar,
+                        policeState.nSelectedServiceCar);
+                if (!result.profileUnavailable && hasPoliceProfile) {
+                    m_policeCareerProfile.SynchronizeSelectedCars(
+                        result.racerCar, result.serviceCar);
+                }
                 if (result.profileUnavailable) {
                     DebugWrite(
                         "police fleet isolation: career profile unavailable at car-list startup");
                 } else {
                     wsprintfA(
                         line,
-                        "ordinary garage restored: policeHidden=%u existingPoliceHidden=%u civilianRestored=%u existingCivilian=%u unsupported=%u civilianSelected=%u car=%X->%X masks(h/u)=%X/%X",
+                        "ordinary garage restored: policeHidden=%u existingPoliceHidden=%u civilianRestored=%u existingCivilian=%u unsupported=%u civilianSelected=%u car=%X->%X branch(racer/service)=%X/%X masks(h/u)=%X/%X",
                         static_cast<unsigned>(result.hidden),
                         static_cast<unsigned>(result.alreadyHidden),
                         static_cast<unsigned>(result.civilianRestored),
@@ -6232,6 +6248,8 @@ private:
                         result.civilianSelected ? 1u : 0u,
                         result.previousCar,
                         result.selectedCar,
+                        result.racerCar,
+                        result.serviceCar,
                         result.hiddenVehicleMask,
                         result.unsupportedVehicleMask);
                     DebugWrite(line);
@@ -8220,6 +8238,7 @@ private:
                     m_mainMenuFramework,
                     m_iconScrollerMenuFramework,
                     m_policeCareerProfile,
+                    m_frontendCareer,
                     &LogMessage) ||
                 !m_mainMenuFramework.Install(
                     &LogMessage,

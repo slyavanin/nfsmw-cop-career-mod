@@ -24,6 +24,10 @@ public:
         std::uint16_t nCompletedOperations = 0u;
         std::uint32_t nServicePoints = 0u;
         std::uint32_t nSelectedServiceCar = 0xFFFFFFFFu;
+        // UserProfile::CurrentCar is shared by both branches. Keep the last
+        // racer key here while Police Career temporarily owns that native
+        // field, so returning to Career restores the exact purchased car.
+        std::uint32_t nSelectedRacerCar = 0xFFFFFFFFu;
     };
 
     bool Install(TLog pLog);
@@ -37,8 +41,9 @@ public:
     // or replaces the native profile.
     bool EnsureActivePoliceProfile();
 
-    void SynchronizeNativeProgress(
-        std::uint8_t nCurrentBin,
+    void SynchronizeNativeProgress(std::uint8_t nCurrentBin);
+    void SynchronizeSelectedCars(
+        std::uint32_t nSelectedRacerCar,
         std::uint32_t nSelectedServiceCar);
     bool FlushActive();
 
