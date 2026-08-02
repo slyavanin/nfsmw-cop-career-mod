@@ -55,6 +55,7 @@ item.szId = "my_feature";              // unique stable diagnostic id
 item.nIconHash = 0x12345678u;          // TPK BINKEY
 item.nLanguageHash = 0x87654321u;      // stock caption fallback
 item.nAuxiliaryHash = 0u;
+item.nInsertAfterIconHash = stockIconHash; // optional ordering anchor
 item.szSelectedLabel = gameEncodedText; // optional; nullptr uses language hash
 item.pContext = &feature;
 item.pActivate = &OpenFeature;
@@ -65,6 +66,13 @@ if (!mainMenu.RegisterItem(item, &handle)) {
     // duplicate id, invalid descriptor, installed framework, or capacity
 }
 ```
+
+`nInsertAfterIconHash` is the BINKEY of an existing stock or custom icon. The
+framework moves the new option immediately after that anchor before
+`speed.exe` finalizes the native `IconScroller`. Zero preserves append order.
+Several items using the same anchor retain registration order. Link order and
+the corresponding native logical-slot coordinates move together; animation,
+distance styles and clipping remain owned by the game.
 
 `pActivate` can be reached first through `PAD_ACCEPT` and then through the
 option's native `BUTTON_PRESSED`. A client that starts a deferred transition

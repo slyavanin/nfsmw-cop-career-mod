@@ -61,6 +61,10 @@ public:
         std::uint32_t nIconHash = 0u;
         std::uint32_t nLanguageHash = 0u;
         std::uint32_t nAuxiliaryHash = 0u;
+        // Optional stock/custom icon BINKEY used as an ordering anchor. The
+        // new item is moved immediately after it before native finalization.
+        // Zero preserves append order.
+        std::uint32_t nInsertAfterIconHash = 0u;
         // Optional direct FEng string in the active game's character map.
         // nullptr keeps the ordinary language-hash caption.
         const char* szSelectedLabel = nullptr;
@@ -131,6 +135,7 @@ private:
     bool AddItem(
         void* pScreen, TItemHandle nItem,
         std::uint32_t nOptionIndex);
+    bool PlaceItemAfterAnchor(TItemHandle nItem);
     bool ReplaceMainMenuVTable(void* pScreen);
     void* OnCreateMainMenu(void* pConstructorData);
     void OnBuildMainMenuOptions(void* pScreen);

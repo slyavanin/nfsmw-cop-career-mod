@@ -18,6 +18,7 @@ constexpr char kPoliceCareerLabel[] =
     "\x9A\x81\x8A\x83\xB0\x83\x96"; // "Полиция"
 constexpr std::uint32_t kPoliceCareerIconHash = 0x508D9F58u;
 constexpr std::uint32_t kCareerLanguageHash = 0x5815A2B5u;
+constexpr std::uint32_t kStockCareerIconHash = 0x03704F3Du;
 
 template <typename TFunction>
 TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
@@ -42,6 +43,7 @@ bool CPoliceCareerMenu::Register(
     descriptor.szId = "police_career";
     descriptor.nIconHash = kPoliceCareerIconHash;
     descriptor.nLanguageHash = kCareerLanguageHash;
+    descriptor.nInsertAfterIconHash = kStockCareerIconHash;
     descriptor.szSelectedLabel = kPoliceCareerLabel;
     descriptor.pContext = this;
     descriptor.pActivate = &Activate;

@@ -743,6 +743,202 @@ bool CMainMenuFramework::AddItem(
     }
     pSetTexture(pBoundObject, descriptor.nIconHash);
     m_items[nItem].pOption = pOption;
+    if (descriptor.nInsertAfterIconHash != 0u &&
+        !PlaceItemAfterAnchor(nItem))
+    {
+        char szLine[160]{};
+        wsprintfA(
+            szLine,
+            "MainMenu item '%s' could not find ordering anchor %08X; keeping append order",
+            descriptor.szId,
+            static_cast<unsigned>(
+                descriptor.nInsertAfterIconHash));
+        Log(szLine);
+    }
+    return true;
+}
+
+bool CMainMenuFramework::PlaceItemAfterAnchor(
+    TItemHandle nItem)
+{
+    if (nItem >= m_nItemCount ||
+        !GameMemory::IsReadable(
+            m_items[nItem].pOption,
+            game::layout::IconOptionSize))
+    {
+        return false;
+    }
+    const std::uint32_t nAnchorHash =
+        m_items[nItem].descriptor.nInsertAfterIconHash;
+    if (nAnchorHash == 0u)
+    {
+        return true;
+    }
+
+    // Items sharing an anchor retain registration order: each later item is
+    // placed after the last earlier item already attached to that anchor.
+    void* pAnchorOption = nullptr;
+    for (std::uint32_t nPreviousItem = 0u;
+         nPreviousItem < nItem; ++nPreviousItem)
+    {
+        const auto& previous = m_items[nPreviousItem];
+        if (previous.descriptor.nInsertAfterIconHash == nAnchorHash &&
+            GameMemory::IsReadable(
+                previous.pOption,
+                game::layout::IconOptionSize))
+        {
+            pAnchorOption = previous.pOption;
+        }
+    }
+
+    auto* const pItemLink =
+        reinterpret_cast<std::uint8_t*>(
+            m_items[nItem].pOption) +
+        game::layout::IconOptionNextLink;
+    if (!pAnchorOption)
+    {
+        void* pProbeLink = pItemLink;
+        for (std::uint32_t nProbe = 0u;
+             nProbe < kMaximumMainMenuOptionIndex;
+             ++nProbe)
+        {
+            pProbeLink = game::Field<void*>(pProbeLink, 0u);
+            if (pProbeLink == pItemLink ||
+                !GameMemory::IsReadable(
+                    pProbeLink, 2u * sizeof(void*)))
+            {
+                break;
+            }
+            auto* const pProbeOption =
+                static_cast<std::uint8_t*>(pProbeLink) -
+                game::layout::IconOptionNextLink;
+            if (GameMemory::IsReadable(
+                    pProbeOption,
+                    game::layout::IconOptionSize) &&
+                game::Field<std::uint32_t>(
+                    pProbeOption,
+                    game::layout::IconOptionIconHash) ==
+                    nAnchorHash)
+            {
+                pAnchorOption = pProbeOption;
+                break;
+            }
+        }
+    }
+    if (!pAnchorOption)
+    {
+        return false;
+    }
+
+    auto* const pAnchorLink =
+        reinterpret_cast<std::uint8_t*>(pAnchorOption) +
+        game::layout::IconOptionNextLink;
+    void* const pFirstAfterAnchor =
+        game::Field<void*>(pAnchorLink, 0u);
+    if (pFirstAfterAnchor == pItemLink)
+    {
+        return true;
+    }
+    if (!GameMemory::IsReadable(
+            pFirstAfterAnchor, 2u * sizeof(void*)))
+    {
+        return false;
+    }
+
+    // Verify that the appended item is reachable after the anchor and rotate
+    // the already-assigned carousel coordinates over the same segment. This
+    // preserves one coordinate per logical slot even on controllers which
+    // do not recompute +0x14 during their finalization pass.
+    bool bItemReachable = false;
+    void* pProbeLink = pFirstAfterAnchor;
+    for (std::uint32_t nProbe = 0u;
+         nProbe < kMaximumMainMenuOptionIndex;
+         ++nProbe)
+    {
+        if (pProbeLink == pItemLink)
+        {
+            bItemReachable = true;
+            break;
+        }
+        if (!GameMemory::IsReadable(
+                pProbeLink, 2u * sizeof(void*)))
+        {
+            break;
+        }
+        pProbeLink = game::Field<void*>(pProbeLink, 0u);
+    }
+    if (!bItemReachable)
+    {
+        return false;
+    }
+
+    auto* const pFirstOption =
+        static_cast<std::uint8_t*>(pFirstAfterAnchor) -
+        game::layout::IconOptionNextLink;
+    if (!GameMemory::IsReadable(
+            pFirstOption, game::layout::IconOptionSize))
+    {
+        return false;
+    }
+    const float fItemPosition = game::Field<float>(
+        pFirstOption,
+        game::layout::IconOptionCarouselPosition);
+    pProbeLink = pFirstAfterAnchor;
+    while (pProbeLink != pItemLink)
+    {
+        void* const pNextLink =
+            game::Field<void*>(pProbeLink, 0u);
+        auto* const pProbeOption =
+            static_cast<std::uint8_t*>(pProbeLink) -
+            game::layout::IconOptionNextLink;
+        auto* const pNextOption =
+            static_cast<std::uint8_t*>(pNextLink) -
+            game::layout::IconOptionNextLink;
+        if (!GameMemory::IsReadable(
+                pProbeOption, game::layout::IconOptionSize) ||
+            !GameMemory::IsReadable(
+                pNextOption, game::layout::IconOptionSize))
+        {
+            return false;
+        }
+        game::Field<float>(
+            pProbeOption,
+            game::layout::IconOptionCarouselPosition) =
+            game::Field<float>(
+                pNextOption,
+                game::layout::IconOptionCarouselPosition);
+        pProbeLink = pNextLink;
+    }
+    game::Field<float>(
+        m_items[nItem].pOption,
+        game::layout::IconOptionCarouselPosition) =
+        fItemPosition;
+
+    void* const pItemPrevious =
+        game::Field<void*>(pItemLink, sizeof(void*));
+    void* const pItemNext =
+        game::Field<void*>(pItemLink, 0u);
+    if (!GameMemory::IsReadable(
+            pItemPrevious, 2u * sizeof(void*)) ||
+        !GameMemory::IsReadable(
+            pItemNext, 2u * sizeof(void*)))
+    {
+        return false;
+    }
+    game::Field<void*>(pItemPrevious, 0u) = pItemNext;
+    game::Field<void*>(pItemNext, sizeof(void*)) = pItemPrevious;
+    game::Field<void*>(pAnchorLink, 0u) = pItemLink;
+    game::Field<void*>(pItemLink, sizeof(void*)) = pAnchorLink;
+    game::Field<void*>(pItemLink, 0u) = pFirstAfterAnchor;
+    game::Field<void*>(pFirstAfterAnchor, sizeof(void*)) = pItemLink;
+
+    char szLine[160]{};
+    wsprintfA(
+        szLine,
+        "MainMenu item '%s' placed after icon %08X before finalization",
+        m_items[nItem].descriptor.szId,
+        static_cast<unsigned>(nAnchorHash));
+    Log(szLine);
     return true;
 }
 
