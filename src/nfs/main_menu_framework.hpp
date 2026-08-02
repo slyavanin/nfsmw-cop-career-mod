@@ -80,6 +80,7 @@ public:
         TLog pLog,
         TEnsureResources pEnsureResources = nullptr);
     bool PreparePackageSlots(void* pPackage);
+    bool RememberItemFocusForNextStartup(TItemHandle nItem);
     void OnTextureResourceReady(std::uint32_t nTextureHash);
 
     bool IsInstalled() const { return m_bInstalled; }
@@ -182,6 +183,7 @@ private:
     std::array<void*, 5> m_mainMenuVTable{};
     std::array<void*, 17> m_controllerVTable{};
     std::uint32_t m_nItemCount = 0u;
+    std::uint32_t m_nPendingInitialButton = 0u;
     bool m_bInstalled = false;
 };
 

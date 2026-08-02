@@ -118,6 +118,8 @@ inline constexpr std::uintptr_t ConstructIconOption = 0x00586FA0u;
 inline constexpr std::uintptr_t ConstructIconScrollerMenu = 0x0059BC40u;
 inline constexpr std::uintptr_t IconOptionBindObject = 0x00573270u;
 inline constexpr std::uintptr_t IconScrollerAddOption = 0x00573960u;
+inline constexpr std::uintptr_t IconScrollerGetCurrentOptionIndex =
+    0x0050E780u;
 inline constexpr std::uintptr_t IconScrollerSetInitialOption = 0x0050E7F0u;
 inline constexpr std::uintptr_t IconScrollerNotify = 0x00587D30u;
 inline constexpr std::uintptr_t IconScrollerRefresh = 0x00573870u;

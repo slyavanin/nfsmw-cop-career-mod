@@ -194,3 +194,12 @@ cannot yet receive the framework's `PAD_BACK` notification. The pending route,
 Police intent and branch car are finalized there, allowing the sequence
 Police -> Back -> Police to rebuild the submenu normally instead of consuming
 the second activation as a duplicate transition.
+
+The stock Career handler is still used to enter the submenu, so its Back path
+normally restores the Career icon as `MainMenu.fng`'s last button. At Police
+activation the framework records the custom option's real one-based controller
+index through `speed.exe` `0x0050E780`. On the next MainMenu package startup it
+publishes that index through the stock `SetFEngPackageLastButton` function
+(`0x00571EB0`) before UIMain builds its carousel. Consequently Back returns
+with **Police** focused, including the native distance styles and transition,
+without writing `IconScrollerCurrentOption` directly.

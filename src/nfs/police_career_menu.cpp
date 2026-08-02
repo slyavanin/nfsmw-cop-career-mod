@@ -300,6 +300,11 @@ bool CPoliceCareerMenu::OnActivate(
         Log("Police Career transition failed: service car could not be selected");
         return true;
     }
+    if (m_pFramework)
+    {
+        m_pFramework->RememberItemFocusForNextStartup(
+            m_nItem);
+    }
     // UIMain performs the real ExitComplete route after this handler sets
     // mode 0x001/0x100. Intent must already be visible when the native
     // MainMenu_Sub factory runs; a second manual screen switch creates the

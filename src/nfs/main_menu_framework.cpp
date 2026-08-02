@@ -300,6 +300,38 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
     {
         return false;
     }
+    if (m_nPendingInitialButton != 0u)
+    {
+        using TSetLastButton = void(CPA_CDECL*)(
+            const char* szPackageName,
+            std::uint32_t nButton);
+        const auto pSetLastButton =
+            RebasedFunction<TSetLastButton>(
+                game::address::function::
+                    SetFEngPackageLastButton);
+        const auto* const szPackageName =
+            GameMemory::IsReadable(
+                pPackage,
+                game::layout::FEPackageName +
+                    sizeof(const char*))
+                ? game::Field<const char*>(
+                      pPackage,
+                      game::layout::FEPackageName)
+                : nullptr;
+        if (GameMemory::IsReadable(
+                szPackageName,
+                sizeof(kMainMenuPackage)) &&
+            IsExecutableFunction(
+                reinterpret_cast<const void*>(
+                    pSetLastButton)))
+        {
+            pSetLastButton(
+                szPackageName,
+                m_nPendingInitialButton);
+            m_nPendingInitialButton = 0u;
+            Log("MainMenu framework restored custom-item focus through native last-button state");
+        }
+    }
     for (std::uint32_t nItem = 0u;
          nItem < m_nItemCount; ++nItem)
     {
@@ -314,6 +346,46 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
             return false;
         }
     }
+    return true;
+}
+
+bool CMainMenuFramework::RememberItemFocusForNextStartup(
+    TItemHandle nItem)
+{
+    if (nItem >= m_nItemCount ||
+        !GameMemory::IsReadable(
+            m_pActiveMainMenuScreen,
+            game::layout::UIMainSize) ||
+        game::Field<void*>(
+            m_pActiveMainMenuScreen,
+            game::layout::IconScrollerCurrentOption) !=
+            m_items[nItem].pOption)
+    {
+        return false;
+    }
+    using TGetCurrentOptionIndex =
+        std::uint32_t(CPA_THISCALL*)(void* pController);
+    const auto pGetCurrentOptionIndex =
+        RebasedFunction<TGetCurrentOptionIndex>(
+            game::address::function::
+                IconScrollerGetCurrentOptionIndex);
+    if (!IsExecutableFunction(
+            reinterpret_cast<const void*>(
+                pGetCurrentOptionIndex)))
+    {
+        return false;
+    }
+    auto* const pController =
+        static_cast<std::uint8_t*>(
+            m_pActiveMainMenuScreen) +
+        game::layout::IconScrollerController;
+    const std::uint32_t nButton =
+        pGetCurrentOptionIndex(pController);
+    if (nButton == 0u || nButton > 0xFFu)
+    {
+        return false;
+    }
+    m_nPendingInitialButton = nButton;
     return true;
 }
 
