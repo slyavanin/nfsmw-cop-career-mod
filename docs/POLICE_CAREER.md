@@ -186,3 +186,11 @@ Back clears Police route intent and returns to the ordinary main menu. No
 Police submenu action opens Profile Manager, so profile creation/loading can no
 longer leak into this flow. The Motor Pool receives the Police sidecar's rank
 and cached service car instead of the racer's native Blacklist bin.
+
+`MainMenu.fng` startup is also treated as the authoritative completion of a
+return from the Police submenu. This covers the native early-construction pass
+where `MainMenu_Sub.fng` exists before its option ring is linked and therefore
+cannot yet receive the framework's `PAD_BACK` notification. The pending route,
+Police intent and branch car are finalized there, allowing the sequence
+Police -> Back -> Police to rebuild the submenu normally instead of consuming
+the second activation as a duplicate transition.

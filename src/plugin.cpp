@@ -6149,7 +6149,7 @@ private:
                     game::layout::FEPackageName);
             if (IsReadable(packageName, sizeof("MainMenu.fng")) &&
                 lstrcmpiA(packageName, "MainMenu.fng") == 0) {
-                m_policeCareerMenu.RefreshActiveProfile();
+                m_policeCareerMenu.OnMainMenuPackageStartup();
                 // Create the next option_N before FEPackage::Startup builds
                 // renderer state. UIMain later binds this real package object
                 // during BuildOptions, so the stock IconScroller owns all

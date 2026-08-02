@@ -22,6 +22,7 @@ public:
         CFrontendCareer& frontendCareer,
         TLog pLog);
     void OnIconResourceReady();
+    void OnMainMenuPackageStartup();
     bool IsRegistered() const
     {
         return m_nItem != CMainMenuFramework::InvalidItem;

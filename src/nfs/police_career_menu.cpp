@@ -222,6 +222,28 @@ void CPoliceCareerMenu::OnIconResourceReady()
     }
 }
 
+void CPoliceCareerMenu::OnMainMenuPackageStartup()
+{
+    RefreshActiveProfile();
+    if (!m_bPoliceCareerIntent && !m_bCareerSwitchPending)
+    {
+        return;
+    }
+
+    // MainMenu_Sub can be constructed once before its native options are
+    // linked. In that early pass the variant deliberately remains untouched,
+    // so its notification hook cannot observe the following PAD_BACK. A new
+    // MainMenu.fng startup is the authoritative native signal that the route
+    // has returned. Finalize the branch and pending-transition state here so
+    // selecting Police again invokes the stock Career handler instead of
+    // consuming the input as a duplicate activation.
+    SwitchToRacerBranch();
+    m_bPoliceCareerIntent = false;
+    m_bCareerSwitchPending = false;
+    m_bSubMenuPresentationLogged = false;
+    Log("Police menu return finalized at MainMenu package startup");
+}
+
 void CPoliceCareerMenu::RefreshActiveProfile()
 {
     if (m_pProfile) m_pProfile->RefreshFromActiveUserProfile();
