@@ -49,7 +49,10 @@ constexpr TMainMenuCarouselStyle kMainMenuCarouselStyles[] = {
     {0x1.536202p+5f, 0xA9u}, // bits 0x4229B101 = 42.422855
     {0x1.4D880Cp+4f, 0x53u}, // bits 0x41A6C406 = 20.845715
 };
-constexpr std::uint32_t kMaximumVisiblePoliceDistance = 3u;
+constexpr std::uint32_t kMaximumVisiblePoliceDistance = 2u;
+constexpr std::uint32_t kMaximumTrackedPoliceDistance = 3u;
+constexpr std::uint32_t kPoliceSelectionAnimationDurationMs = 320u;
+constexpr std::uint32_t kHiddenPolicePresentationMode = 3u;
 
 constexpr std::size_t kFactoryRecordSize = 8u;
 constexpr std::size_t kFactoryNameOffset = 0u;
@@ -390,6 +393,11 @@ void* CPoliceCareerMenu::OnCreateMainMenu(
     m_pActiveMainMenuScreen = nullptr;
     m_bCareerSwitchPending = false;
     m_bPolicePresentationLogged = false;
+    m_bPolicePresentationInitialized = false;
+    m_nPolicePresentationMode = 0xFFFFFFFFu;
+    m_nPoliceSelectionAnimationStart = 0u;
+    m_fPoliceAnimationStartSize = 0.0f;
+    m_nPoliceAnimationStartAlpha = 0u;
     if (!GameMemory::IsReadable(
             pScreen, game::layout::UIMainSize))
     {
@@ -659,36 +667,37 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
     }
     const bool bPoliceSelected = IsPoliceCareerOption(pCurrentOption);
     std::uint32_t nPoliceDistance = 0u;
+    bool bPoliceToNext = false;
+
+    const auto pOptionFromLink = [](void* pLink) -> void*
+    {
+        return static_cast<std::uint8_t*>(pLink) -
+            game::layout::IconOptionNextLink;
+    };
+    const auto pStepOption = [pOptionFromLink](
+        void* pOption, bool bNext) -> void*
+    {
+        if (!GameMemory::IsReadable(
+                pOption, game::layout::IconOptionSize))
+        {
+            return nullptr;
+        }
+        void* const pLink = game::Field<void*>(
+            pOption,
+            bNext
+                ? game::layout::IconOptionNextLink
+                : game::layout::IconOptionPreviousLink);
+        if (!GameMemory::IsReadable(pLink, 2u * sizeof(void*)))
+        {
+            return nullptr;
+        }
+        return pOptionFromLink(pLink);
+    };
 
     if (!bPoliceSelected)
     {
-        const auto pOptionFromLink = [](void* pLink) -> void*
-        {
-            return static_cast<std::uint8_t*>(pLink) -
-                game::layout::IconOptionNextLink;
-        };
-        const auto pStepOption = [pOptionFromLink](
-            void* pOption, bool bNext) -> void*
-        {
-            if (!GameMemory::IsReadable(
-                    pOption, game::layout::IconOptionSize))
-            {
-                return nullptr;
-            }
-            void* const pLink = game::Field<void*>(
-                pOption,
-                bNext
-                    ? game::layout::IconOptionNextLink
-                    : game::layout::IconOptionPreviousLink);
-            if (!GameMemory::IsReadable(pLink, 2u * sizeof(void*)))
-            {
-                return nullptr;
-            }
-            return pOptionFromLink(pLink);
-        };
-
-        // The added item can remain on screen for up to three list steps near
-        // the right arrow. Locate Police Career only inside that range.
+        // Track one step past the stock visible range so the renderer-owned
+        // padding image can be hidden explicitly beyond the right arrow.
         for (int nDirection = 0;
              nDirection < 2 && nPoliceDistance == 0u;
              ++nDirection)
@@ -696,7 +705,7 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
             const bool bNext = nDirection != 0;
             void* pProbeOption = pCurrentOption;
             for (std::uint32_t nDistance = 1u;
-                 nDistance <= kMaximumVisiblePoliceDistance;
+                 nDistance <= kMaximumTrackedPoliceDistance;
                  ++nDistance)
             {
                 pProbeOption = pStepOption(pProbeOption, bNext);
@@ -708,28 +717,200 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
                 if (IsPoliceCareerOption(pProbeOption))
                 {
                     nPoliceDistance = nDistance;
+                    bPoliceToNext = bNext;
                     break;
                 }
             }
         }
     }
 
-    if (!bPoliceSelected && nPoliceDistance == 0u)
+    if (!GameMemory::IsReadable(
+            pBoundObject, game::layout::FEObjectSize))
+    {
+        return;
+    }
+    void* const pBoundState = game::Field<void*>(
+        pBoundObject, game::layout::FEObjectRenderState);
+    if (!GameMemory::IsReadable(
+            pBoundState,
+            game::layout::FERenderStateScaleY + sizeof(float)))
     {
         return;
     }
 
-    // Stock has three visual modes: selected, near and far. Police Career
-    // can be a third list step from Internet because it was inserted before
-    // the right boundary; clamp that extra step to the stock far style.
+    const bool bPoliceVisible = bPoliceSelected ||
+        (nPoliceDistance != 0u &&
+         nPoliceDistance <= kMaximumVisiblePoliceDistance);
+    if (!bPoliceVisible)
+    {
+        m_bPolicePresentationInitialized = true;
+        m_nPolicePresentationMode = kHiddenPolicePresentationMode;
+        m_nPoliceSelectionAnimationStart = 0u;
+        using THideObject = void(CPA_CDECL*)(void* pObject);
+        const auto pHideObject = RebasedFunction<THideObject>(
+            game::address::function::FEngHideObject);
+        if (IsExecutableFunction(
+                reinterpret_cast<const void*>(pHideObject)))
+        {
+            pHideObject(pBoundObject);
+        }
+        return;
+    }
+
+    // Stock has three visual modes: selected, near and far.
     const std::uint32_t nStyleIndex = bPoliceSelected
         ? 0u
         : (nPoliceDistance == 1u ? 1u : 2u);
     const auto& style = kMainMenuCarouselStyles[nStyleIndex];
-    const float fTargetWidth = style.fSize;
-    const float fTargetHeight = style.fSize;
+    float fTargetWidth = style.fSize;
+    float fTargetHeight = style.fSize;
+    std::uint8_t nTargetAlpha = style.nAlpha;
+
+    const float fCurrentWidth = game::Field<float>(
+        pBoundState, game::layout::FERenderStateScaleX);
+    const float fCurrentHeight = game::Field<float>(
+        pBoundState, game::layout::FERenderStateScaleY);
+    constexpr std::size_t kRenderStateAlpha = 0x0Cu;
+    const std::uint8_t nCurrentAlpha = static_cast<std::uint8_t>(
+        game::Field<std::uint32_t>(
+            pBoundState, kRenderStateAlpha) & 0xFFu);
+
+    const std::uint32_t nPresentationMode = bPoliceSelected
+        ? 0u
+        : nPoliceDistance;
+    if (!m_bPolicePresentationInitialized)
+    {
+        m_bPolicePresentationInitialized = true;
+        m_nPolicePresentationMode = nPresentationMode;
+    }
+    else if (m_nPolicePresentationMode != nPresentationMode)
+    {
+        const bool bEnteringSelected = bPoliceSelected;
+        m_nPolicePresentationMode = nPresentationMode;
+        if (bEnteringSelected)
+        {
+            m_nPoliceSelectionAnimationStart = GetTickCount();
+            m_fPoliceAnimationStartSize =
+                (fCurrentWidth + fCurrentHeight) * 0.5f;
+            m_nPoliceAnimationStartAlpha = nCurrentAlpha;
+        }
+        else
+        {
+            m_nPoliceSelectionAnimationStart = 0u;
+        }
+    }
+
+    // The police option owns the renderer's former padding image, whose
+    // original centre is slightly outside the normal option track. Mirror a
+    // stock option at the same distance across the selected item to recover
+    // the exact native slot centre for both visible distance modes.
+    bool bHasTargetCenter = false;
+    float fTargetCenterX = 0.0f;
+    float fTargetCenterY = 0.0f;
+    if (!bPoliceSelected)
+    {
+        void* pOppositeOption = pCurrentOption;
+        for (std::uint32_t nStep = 0u;
+             nStep < nPoliceDistance;
+             ++nStep)
+        {
+            pOppositeOption = pStepOption(
+                pOppositeOption, !bPoliceToNext);
+        }
+        if (GameMemory::IsReadable(
+                pOppositeOption, game::layout::IconOptionSize))
+        {
+            void* const pCurrentObject = game::Field<void*>(
+                pCurrentOption, game::layout::IconOptionBoundObject);
+            void* const pOppositeObject = game::Field<void*>(
+                pOppositeOption, game::layout::IconOptionBoundObject);
+            if (GameMemory::IsReadable(
+                    pCurrentObject, game::layout::FEObjectSize) &&
+                GameMemory::IsReadable(
+                    pOppositeObject, game::layout::FEObjectSize))
+            {
+                void* const pCurrentState = game::Field<void*>(
+                    pCurrentObject, game::layout::FEObjectRenderState);
+                void* const pOppositeState = game::Field<void*>(
+                    pOppositeObject, game::layout::FEObjectRenderState);
+                if (GameMemory::IsReadable(
+                        pCurrentState,
+                        game::layout::FERenderStateScaleY + sizeof(float)) &&
+                    GameMemory::IsReadable(
+                        pOppositeState,
+                        game::layout::FERenderStateScaleY + sizeof(float)))
+                {
+                    // Copy the stock option's live render state rather than
+                    // its stationary endpoint. Its native controller already
+                    // interpolates size and alpha at the correct speed.
+                    const float fAnimatedWidth = game::Field<float>(
+                        pOppositeState,
+                        game::layout::FERenderStateScaleX);
+                    const float fAnimatedHeight = game::Field<float>(
+                        pOppositeState,
+                        game::layout::FERenderStateScaleY);
+                    if (fAnimatedWidth > 1.0f &&
+                        fAnimatedWidth < 256.0f &&
+                        fAnimatedHeight > 1.0f &&
+                        fAnimatedHeight < 256.0f)
+                    {
+                        fTargetWidth = fAnimatedWidth;
+                        fTargetHeight = fAnimatedHeight;
+                    }
+                    nTargetAlpha = static_cast<std::uint8_t>(
+                        game::Field<std::uint32_t>(
+                            pOppositeState,
+                            kRenderStateAlpha) & 0xFFu);
+                    fTargetCenterX = 2.0f * game::Field<float>(
+                        pCurrentState,
+                        game::layout::FERenderStateCenterX) -
+                        game::Field<float>(
+                            pOppositeState,
+                            game::layout::FERenderStateCenterX);
+                    fTargetCenterY = 2.0f * game::Field<float>(
+                        pCurrentState,
+                        game::layout::FERenderStateCenterY) -
+                        game::Field<float>(
+                            pOppositeState,
+                            game::layout::FERenderStateCenterY);
+                    bHasTargetCenter = true;
+                }
+            }
+        }
+    }
+
+    if (bPoliceSelected &&
+        m_nPoliceSelectionAnimationStart != 0u)
+    {
+        const std::uint32_t nElapsed =
+            GetTickCount() - m_nPoliceSelectionAnimationStart;
+        float fProgress = static_cast<float>(nElapsed) /
+            static_cast<float>(kPoliceSelectionAnimationDurationMs);
+        if (fProgress >= 1.0f)
+        {
+            fProgress = 1.0f;
+            m_nPoliceSelectionAnimationStart = 0u;
+        }
+        else if (fProgress < 0.0f)
+        {
+            fProgress = 0.0f;
+        }
+        const float fSmoothProgress =
+            fProgress * fProgress * (3.0f - 2.0f * fProgress);
+        fTargetWidth = m_fPoliceAnimationStartSize +
+            (style.fSize - m_fPoliceAnimationStartSize) *
+                fSmoothProgress;
+        fTargetHeight = fTargetWidth;
+        const float fAnimatedAlpha =
+            static_cast<float>(m_nPoliceAnimationStartAlpha) +
+            (static_cast<float>(style.nAlpha) -
+             static_cast<float>(m_nPoliceAnimationStartAlpha)) *
+                fSmoothProgress;
+        nTargetAlpha = static_cast<std::uint8_t>(
+            fAnimatedAlpha + 0.5f);
+    }
     const std::uint32_t nTargetColor =
-        (static_cast<std::uint32_t>(style.nAlpha) << 24u) |
+        (static_cast<std::uint32_t>(nTargetAlpha) << 24u) |
         0x00FFFFFFu;
 
     // The visual borrowed from the carousel's former right padding slot may
@@ -754,18 +935,29 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
     {
         pSetObjectColor(pBoundObject, nTargetColor);
     }
+    if (bHasTargetCenter)
+    {
+        using TSetObjectCenter = void(CPA_CDECL*)(
+            void* pObject, float fCenterX, float fCenterY);
+        const auto pSetObjectCenter = RebasedFunction<TSetObjectCenter>(
+            game::address::function::FEngSetObjectCenter);
+        if (IsExecutableFunction(
+                reinterpret_cast<const void*>(pSetObjectCenter)))
+        {
+            pSetObjectCenter(
+                pBoundObject, fTargetCenterX, fTargetCenterY);
+        }
+    }
     if (fTargetWidth > 1.0f && fTargetHeight > 1.0f)
     {
-        void* const pRenderState = game::Field<void*>(
-            pBoundObject, game::layout::FEObjectRenderState);
         if (GameMemory::IsReadable(
-                pRenderState,
+                pBoundState,
                 game::layout::FERenderStateScaleY + sizeof(float)))
         {
             const float fWidth = game::Field<float>(
-                pRenderState, game::layout::FERenderStateScaleX);
+                pBoundState, game::layout::FERenderStateScaleX);
             const float fHeight = game::Field<float>(
-                pRenderState, game::layout::FERenderStateScaleY);
+                pBoundState, game::layout::FERenderStateScaleY);
             const float fWidthDelta = fWidth - fTargetWidth;
             const float fHeightDelta = fHeight - fTargetHeight;
             if (fWidthDelta < -0.01f || fWidthDelta > 0.01f ||

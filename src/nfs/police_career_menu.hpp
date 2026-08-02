@@ -94,9 +94,14 @@ private:
     bool m_bPoliceCareerIntent = false;
     bool m_bCareerSwitchPending = false;
     bool m_bPolicePresentationLogged = false;
+    bool m_bPolicePresentationInitialized = false;
     bool m_bPoliceTextureResolved = false;
     bool m_bPoliceTextureUnavailableLogged = false;
     std::uint32_t m_nPoliceTextureResolvePolls = 0u;
+    std::uint32_t m_nPolicePresentationMode = 0xFFFFFFFFu;
+    std::uint32_t m_nPoliceSelectionAnimationStart = 0u;
+    float m_fPoliceAnimationStartSize = 0.0f;
+    std::uint8_t m_nPoliceAnimationStartAlpha = 0u;
     float m_fPoliceIconWidth = 0.0f;
     float m_fPoliceIconHeight = 0.0f;
 };

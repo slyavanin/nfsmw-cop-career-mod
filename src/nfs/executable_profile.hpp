@@ -5,7 +5,7 @@
 namespace cpa::profile {
 
 inline constexpr char kBuildId[] =
-    "build 2026-08-02 police-menu-fixed-distance-styles-v124";
+    "build 2026-08-02 police-menu-native-transition-v126";
 
 inline constexpr std::uint8_t kExpectedCreateResourceFilePrologue[] = {
     0x6A, 0xFF,

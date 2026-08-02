@@ -282,11 +282,20 @@ states, produced these exact styles:
 The stock menu has no fourth visual scale beyond `far`: after the two stock
 neighbours the intrusive option list reaches its boundary model. Police
 Career is inserted immediately before that boundary and can therefore be
-three list steps away from the selected Internet item. Its third-step
-presentation must clamp to the stock `far` style. Mirroring an option at the
-same distance across the selection is invalid at this edge and falls back to
-the selected `64x64` size, which caused the oversized icon beyond the right
-arrow.
+three list steps away from the selected Internet item. That third step is
+outside the stock viewport and must be hidden, not assigned another scale.
+Because Police Career borrows the boundary's renderer-owned image, its two
+visible centres are derived by mirroring the stock option at the same
+distance across the selected option. This removes the boundary image's
+positional offset without hard-coding screen coordinates.
+
+During a selection change the values in those stock render states are the
+native interpolation output. Police Career copies the live size, alpha and
+mirrored centre for its near/far states instead of repeatedly writing the
+stationary endpoints. The only state without a distinct stock template is
+Police Career itself while selected; its final transition uses a 320 ms
+time-based smoothstep, so duplicate refresh/tick callbacks cannot accelerate
+the animation.
 
 ## UIMain
 
