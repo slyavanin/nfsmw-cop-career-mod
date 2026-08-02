@@ -34,6 +34,23 @@ constexpr std::uint32_t kPoliceCareerIconHash = 0x508D9F58u;
 // is applied after every native scroller refresh.
 constexpr std::uint32_t kCareerLanguageHash = 0x5815A2B5u;
 
+struct TMainMenuCarouselStyle
+{
+    float fSize;
+    std::uint8_t nAlpha;
+};
+
+// Stationary MainMenu values captured from the stock option render states.
+// speed.exe's carousel path calls FEngSetObjectSize at 0x005155E0 from
+// 0x005737E5.  The exact IEEE-754 values below are what that path leaves on
+// the selected, near, and far stock images after animation settles.
+constexpr TMainMenuCarouselStyle kMainMenuCarouselStyles[] = {
+    {64.0f, 0xFFu},
+    {0x1.536202p+5f, 0xA9u}, // bits 0x4229B101 = 42.422855
+    {0x1.4D880Cp+4f, 0x53u}, // bits 0x41A6C406 = 20.845715
+};
+constexpr std::uint32_t kMaximumVisiblePoliceDistance = 3u;
+
 constexpr std::size_t kFactoryRecordSize = 8u;
 constexpr std::size_t kFactoryNameOffset = 0u;
 constexpr std::size_t kFactoryFunctionOffset = 4u;
@@ -628,15 +645,92 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
 
     if (!GameMemory::IsReadable(
             pScreen,
-            game::layout::IconScrollerPrimaryText +
-                sizeof(void*)) ||
-        !IsPoliceCareerOption(
-            game::Field<void*>(
-                pScreen,
-                game::layout::IconScrollerCurrentOption)))
+            game::layout::IconScrollerPrimaryText + sizeof(void*)))
     {
         return;
     }
+
+    void* const pCurrentOption = game::Field<void*>(
+        pScreen, game::layout::IconScrollerCurrentOption);
+    if (!GameMemory::IsReadable(
+            pCurrentOption, game::layout::IconOptionSize))
+    {
+        return;
+    }
+    const bool bPoliceSelected = IsPoliceCareerOption(pCurrentOption);
+    std::uint32_t nPoliceDistance = 0u;
+
+    if (!bPoliceSelected)
+    {
+        const auto pOptionFromLink = [](void* pLink) -> void*
+        {
+            return static_cast<std::uint8_t*>(pLink) -
+                game::layout::IconOptionNextLink;
+        };
+        const auto pStepOption = [pOptionFromLink](
+            void* pOption, bool bNext) -> void*
+        {
+            if (!GameMemory::IsReadable(
+                    pOption, game::layout::IconOptionSize))
+            {
+                return nullptr;
+            }
+            void* const pLink = game::Field<void*>(
+                pOption,
+                bNext
+                    ? game::layout::IconOptionNextLink
+                    : game::layout::IconOptionPreviousLink);
+            if (!GameMemory::IsReadable(pLink, 2u * sizeof(void*)))
+            {
+                return nullptr;
+            }
+            return pOptionFromLink(pLink);
+        };
+
+        // The added item can remain on screen for up to three list steps near
+        // the right arrow. Locate Police Career only inside that range.
+        for (int nDirection = 0;
+             nDirection < 2 && nPoliceDistance == 0u;
+             ++nDirection)
+        {
+            const bool bNext = nDirection != 0;
+            void* pProbeOption = pCurrentOption;
+            for (std::uint32_t nDistance = 1u;
+                 nDistance <= kMaximumVisiblePoliceDistance;
+                 ++nDistance)
+            {
+                pProbeOption = pStepOption(pProbeOption, bNext);
+                if (!GameMemory::IsReadable(
+                        pProbeOption, game::layout::IconOptionSize))
+                {
+                    break;
+                }
+                if (IsPoliceCareerOption(pProbeOption))
+                {
+                    nPoliceDistance = nDistance;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!bPoliceSelected && nPoliceDistance == 0u)
+    {
+        return;
+    }
+
+    // Stock has three visual modes: selected, near and far. Police Career
+    // can be a third list step from Internet because it was inserted before
+    // the right boundary; clamp that extra step to the stock far style.
+    const std::uint32_t nStyleIndex = bPoliceSelected
+        ? 0u
+        : (nPoliceDistance == 1u ? 1u : 2u);
+    const auto& style = kMainMenuCarouselStyles[nStyleIndex];
+    const float fTargetWidth = style.fSize;
+    const float fTargetHeight = style.fSize;
+    const std::uint32_t nTargetColor =
+        (static_cast<std::uint32_t>(style.nAlpha) << 24u) |
+        0x00FFFFFFu;
 
     // The visual borrowed from the carousel's former right padding slot may
     // still carry that slot's hidden bit. Native selection updates run before
@@ -658,12 +752,9 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
     if (IsExecutableFunction(
             reinterpret_cast<const void*>(pSetObjectColor)))
     {
-        // The right padding image is renderer-owned but its animated colour
-        // starts with zero alpha. Selected stock icons are opaque white.
-        pSetObjectColor(pBoundObject, 0xFFFFFFFFu);
+        pSetObjectColor(pBoundObject, nTargetColor);
     }
-    if (m_fPoliceIconWidth > 1.0f &&
-        m_fPoliceIconHeight > 1.0f)
+    if (fTargetWidth > 1.0f && fTargetHeight > 1.0f)
     {
         void* const pRenderState = game::Field<void*>(
             pBoundObject, game::layout::FEObjectRenderState);
@@ -675,7 +766,10 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
                 pRenderState, game::layout::FERenderStateScaleX);
             const float fHeight = game::Field<float>(
                 pRenderState, game::layout::FERenderStateScaleY);
-            if (fWidth <= 1.0f || fHeight <= 1.0f)
+            const float fWidthDelta = fWidth - fTargetWidth;
+            const float fHeightDelta = fHeight - fTargetHeight;
+            if (fWidthDelta < -0.01f || fWidthDelta > 0.01f ||
+                fHeightDelta < -0.01f || fHeightDelta > 0.01f)
             {
                 using TSetObjectSize = void(CPA_CDECL*)(
                     void* pObject, float fWidth, float fHeight);
@@ -687,11 +781,16 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
                 {
                     pSetObjectSize(
                         pBoundObject,
-                        m_fPoliceIconWidth,
-                        m_fPoliceIconHeight);
+                        fTargetWidth,
+                        fTargetHeight);
                 }
             }
         }
+    }
+
+    if (!bPoliceSelected)
+    {
+        return;
     }
 
     void* pText = game::Field<void*>(

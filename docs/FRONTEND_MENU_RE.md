@@ -235,7 +235,9 @@ Key fields:
 | `+0x00` | two-entry vtable |
 | `+0x0C` | icon texture hash |
 | `+0x10` | bound FE image/button object |
+| `+0x14` | carousel position |
 | `+0x18` | package-name pointer once bound |
+| `+0x24/+0x28` | source width / height consumed by the carousel animator |
 | `+0x2C` | label language hash |
 | `+0x30` | auxiliary hash |
 | `+0x34..+0x40` | four float presentation values, initially 1.0 |
@@ -258,6 +260,33 @@ uint32_t __thiscall React(
 
 `IconScrollerMenu::AddOption` is `0x00573960`; `SetInitialOption` is
 `0x0050E7F0`; `IconOption::BindObject` is `0x00573270`.
+
+### Stationary carousel styles
+
+The item animation routine is `0x005736D0..0x00573807`. Its final size path
+loads the source width/height from `IconOption+0x24/+0x28` and calls
+`FEngSetObjectSize` at `0x005155E0` from `0x005737E5`. Values sampled while
+the selection is moving are interpolation results and must not be reused as
+distance styles.
+
+WineDbg inspection of the call path, followed by 120 stationary frontend
+refreshes and direct reads of the stock neighbours' `FEObject+0x2C` render
+states, produced these exact styles:
+
+| Mode | IEEE-754 size bits | Size | Alpha |
+| --- | --- | --- | --- |
+| selected | `0x42800000` | `64.0` | `0xFF` |
+| near | `0x4229B101` | `42.422855377197266` | `0xA9` |
+| far | `0x41A6C406` | `20.845714569091797` | `0x53` |
+
+The stock menu has no fourth visual scale beyond `far`: after the two stock
+neighbours the intrusive option list reaches its boundary model. Police
+Career is inserted immediately before that boundary and can therefore be
+three list steps away from the selected Internet item. Its third-step
+presentation must clamp to the stock `far` style. Mirroring an option at the
+same distance across the selection is invalid at this edge and falls back to
+the selected `64x64` size, which caused the oversized icon beyond the right
+arrow.
 
 ## UIMain
 
