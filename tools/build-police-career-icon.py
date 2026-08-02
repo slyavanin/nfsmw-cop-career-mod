@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a sharp 128x128 monochrome Police Career PNG and DXT3 DDS."""
+"""Build a native 64x64 monochrome Police Career PNG and DXT3 DDS."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import subprocess
 import sys
 
 
-SIZE = 128
-CONTENT_SIZE = 112
+SIZE = 64
+CONTENT_SIZE = 48
 
 
 def png_dimensions(data: bytes) -> tuple[int, int]:
@@ -93,21 +93,6 @@ def write_png(path: pathlib.Path, rgba: bytes) -> None:
     ], input=rgba, check=True)
 
 
-def thicken_alpha(rgba: bytes) -> bytes:
-    """Apply one texel of alpha dilation, matching the bold stock glyphs."""
-    output = bytearray(rgba)
-    for y in range(SIZE):
-        for x in range(SIZE):
-            alpha = 0
-            for sample_y in range(max(0, y - 1), min(SIZE, y + 2)):
-                for sample_x in range(max(0, x - 1), min(SIZE, x + 2)):
-                    offset = (sample_y * SIZE + sample_x) * 4
-                    alpha = max(alpha, rgba[offset + 3])
-            offset = (y * SIZE + x) * 4
-            output[offset:offset + 4] = bytes((255, 255, 255, alpha))
-    return bytes(output)
-
-
 def dxt3_data(rgba: bytes) -> bytes:
     output = bytearray()
     for block_y in range(0, SIZE, 4):
@@ -148,7 +133,7 @@ def main() -> int:
         return 2
     source, output_png, output_dds = map(pathlib.Path, sys.argv[1:])
     rgba, width, height, bounds = normalize_source(source)
-    icon = thicken_alpha(resize_icon(rgba, width, height, bounds))
+    icon = resize_icon(rgba, width, height, bounds)
     write_png(output_png, icon)
     output_dds.write_bytes(dds_header() + dxt3_data(icon))
     print(f"built {output_png} and {output_dds}: {SIZE}x{SIZE} DXT3")

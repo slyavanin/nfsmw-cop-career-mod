@@ -309,7 +309,9 @@ cmake --build build
 Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
 `SCRIPTS` directory, then copy `assets/CopPlayerHUD.lzc` into `GLOBAL`.
 Copy `assets/PoliceCareerIcon.bin` into `FRONTEND`; it contains the dedicated
-`MAIN_ICON_POLICE_CAREER` texture used by the Police Career menu option. Stock
+native-size 64x64 DXT3 `MAIN_ICON_POLICE_CAREER` texture used by the Police
+Career menu option. Its vehicle pixels and 48x48 placement match the shipping
+`MAIN_ICON_CAREER`; only the crown is replaced by the police lightbar. Stock
 `FrontB.lzc` remains untouched.
 The plugin intercepts the native `ResourceFile` factory and submits this
 standalone archive with `InGameB.lzc` in gameplay phase 3. The stock archive
