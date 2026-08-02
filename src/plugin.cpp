@@ -105,6 +105,7 @@ using cpa::nfs::CHudMinimap;
 using cpa::nfs::CHudWidgetArray;
 using cpa::nfs::CInteractiveMusicFlow;
 using cpa::nfs::CFrontendCareer;
+using cpa::nfs::CMainMenuFramework;
 using cpa::nfs::CPoliceCareerMenu;
 using cpa::nfs::SoundAiFacade;
 using cpa::nfs::CAICopManager;
@@ -283,6 +284,7 @@ private:
     SoundAiFacade m_soundAi;
     CInteractiveMusicFlow m_interactiveMusic;
     CFrontendCareer m_frontendCareer;
+    CMainMenuFramework m_mainMenuFramework;
     CPoliceCareerMenu m_policeCareerMenu;
     CLzcResourceLoader m_lzcResourceLoader;
     void* m_pendingPoliceHudManager = nullptr;
@@ -6145,12 +6147,11 @@ private:
                 // renderer state. UIMain later binds this real package object
                 // during BuildOptions, so the stock IconScroller owns all
                 // position, scale, alpha and transition animation.
-                if (m_config.m_bPoliceCareerMenuEnabled &&
-                    m_policeCareerMenu.IsInstalled() &&
-                    !m_policeCareerMenu.
-                        PrepareNextMainMenuPackageSlot(package)) {
+                if (m_mainMenuFramework.IsInstalled() &&
+                    !m_mainMenuFramework.
+                        PreparePackageSlots(package)) {
                     DebugWrite(
-                        "Police Career could not reserve a pre-Startup MainMenu slot");
+                        "MainMenu framework could not reserve pre-Startup slots");
                 }
                 // FEPackage::Startup runs on the frontend/main thread. Queue
                 // the custom texture resource here instead of mutating the
@@ -7225,7 +7226,7 @@ private:
                 kExpectedFEPackageStartupPrologue,
                 stolenSize) != 0) {
             DebugWrite(
-                "FEPackage Startup signature mismatch; career police fleet disabled");
+                "FEPackage Startup signature mismatch; frontend extensions disabled");
             return false;
         }
 
@@ -7290,7 +7291,7 @@ private:
 
         m_hooks.m_bFEPackageStartupInstalled = true;
         DebugWrite(
-            "career police fleet car-list hook installed");
+            "frontend package Startup hook installed");
         return true;
     }
 
@@ -8193,12 +8194,15 @@ private:
             m_lzcResourceLoader.Install(
                 &LogMessage,
                 &OnPoliceCareerIconResourceReady);
-        if (m_config.m_bPoliceCareerMenuEnabled &&
-            !m_policeCareerMenu.Install(
-                &LogMessage,
-                &EnsurePoliceCareerIconResource)) {
-            DebugWrite(
-                "Police Career main-menu entry could not be installed");
+        if (m_config.m_bPoliceCareerMenuEnabled) {
+            if (!m_policeCareerMenu.Register(
+                    m_mainMenuFramework, &LogMessage) ||
+                !m_mainMenuFramework.Install(
+                    &LogMessage,
+                    &EnsurePoliceCareerIconResource)) {
+                DebugWrite(
+                    "Police Career main-menu entry could not be installed");
+            }
         }
         InstallFEPackageStartupHook();
         if (!InstallFindInterfaceHook()) return 0;

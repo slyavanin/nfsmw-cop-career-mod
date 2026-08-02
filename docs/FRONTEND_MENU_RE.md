@@ -368,6 +368,10 @@ alpha states, timing and transition direction.
 
 ## Recommended Police Career entry
 
+The reusable implementation of this path is documented in
+[`MAIN_MENU_FRAMEWORK.md`](MAIN_MENU_FRAMEWORK.md); Police Career now registers
+as a client instead of owning these hooks.
+
 Use the stock `UIMain` construction pipeline rather than extending the
 already-finalized carousel:
 

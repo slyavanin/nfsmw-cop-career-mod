@@ -13,6 +13,7 @@
 #include "nfs/game_memory.hpp"
 #include "nfs/hud_minimap.hpp"
 #include "nfs/hud_widgets.hpp"
+#include "nfs/main_menu_framework.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
@@ -41,9 +42,31 @@ void Require(bool condition) {
     if (!condition) std::abort();
 }
 
+bool ActivateTestMainMenuItem(
+    void*, const cpa::nfs::CMainMenuFramework::SAction&) {
+    return true;
+}
+
 }  // namespace
 
 int main() {
+    {
+        cpa::nfs::CMainMenuFramework framework{};
+        cpa::nfs::CMainMenuFramework::SItemDescriptor item{};
+        item.szId = "test_item";
+        item.nIconHash = 0x12345678u;
+        item.nLanguageHash = 0x87654321u;
+        item.pActivate = &ActivateTestMainMenuItem;
+        cpa::nfs::CMainMenuFramework::TItemHandle handle =
+            cpa::nfs::CMainMenuFramework::InvalidItem;
+        Require(framework.RegisterItem(item, &handle));
+        Require(handle == 0u);
+        Require(framework.ItemCount() == 1u);
+        Require(!framework.RegisterItem(item));
+        item.szId = "invalid_item";
+        item.nIconHash = 0u;
+        Require(!framework.RegisterItem(item));
+    }
     Require(
         game::address::function::FEPackageStartup ==
         0x005BC4D0u);

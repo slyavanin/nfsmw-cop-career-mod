@@ -73,6 +73,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/hud_widgets.hpp
     src/nfs/interactive_music.cpp
     src/nfs/interactive_music.hpp
+    src/nfs/main_menu_framework.cpp
+    src/nfs/main_menu_framework.hpp
     src/nfs/perpetrator.cpp
     src/nfs/perpetrator.hpp
     src/nfs/police_career_menu.cpp
@@ -152,6 +154,7 @@ if(CPA_BUILD_LOAD_TEST)
         src/nfs/feng_package.cpp
         src/nfs/hud_minimap.cpp
         src/nfs/hud_widgets.cpp
+        src/nfs/main_menu_framework.cpp
         src/nfs/perpetrator.cpp
         src/nfs/pursuit.cpp
         src/nfs/race_status.cpp

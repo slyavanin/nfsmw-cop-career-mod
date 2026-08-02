@@ -8,6 +8,11 @@ uncaptured racer completes the event.
 
 ## Police Career direction
 
+Custom main-menu entries use the reusable native-carousel API documented in
+[`docs/MAIN_MENU_FRAMEWORK.md`](docs/MAIN_MENU_FRAMEWORK.md). Police Career is
+the first client; additional features register descriptors and callbacks with
+the same process-wide framework instead of installing another menu hook.
+
 Police Career is designed as a separate profile and campaign presentation, not
 as police-car unlocks added to an ordinary street-racer save. The native
 `CurrentBin` remains a hidden compatibility index, while the frontend presents
