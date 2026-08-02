@@ -1,6 +1,7 @@
 # CMake output
 /build/
 /build-v*/
+/build-*/
 /cmake-build-*/
 /CMakeFiles/
 /CMakeCache.txt
@@ -18,6 +19,8 @@
 *.obj
 *.pdb
 *.ilk
+__pycache__/
+*.pyc
 
 # Runtime diagnostics
 *.log
