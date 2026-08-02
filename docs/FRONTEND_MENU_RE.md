@@ -387,8 +387,8 @@ shows that `0x00532150` stores `UserProfile+0xB0` and switches to
 `SafehouseReputationOverview.fng`, entering the racer new-career pipeline.
 `0x00532080` directly switches to `Car_Select.fng`; it is not a general native
 profile loader. The Police variant therefore consumes New before that racer
-handler, resets only its sidecar branch, and invokes the stock Resume handler
-at `0x0051FF10`. The third option keeps its native handler and is presented as
+handler, resets only its sidecar branch, and invokes the native Car Select
+handler at `0x00532080`. The third option keeps that same native handler and is presented as
 **Motor Pool**, matching its real `Car_Select.fng` destination. None of these
 service actions enters `MC_ProfileManager.fng`.
 

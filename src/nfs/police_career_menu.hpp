@@ -62,7 +62,7 @@ private:
     void OnPresentSubMenu(
         const CIconScrollerMenuFramework::SPresentation& presentation);
     void OnNotifySubMenu(std::uint32_t nMessage);
-    bool ResumePoliceService(
+    bool OpenPoliceMotorPool(
         const CIconScrollerMenuFramework::SAction& action);
     void Log(const char* szMessage) const;
 

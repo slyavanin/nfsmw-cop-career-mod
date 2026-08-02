@@ -32,9 +32,6 @@ constexpr char kNewPoliceLabel[] =
 constexpr char kMotorPoolLabel[] =
     "\xA6\x89\x85\x81\x8C\x84\x87\x8B";
     // "Автопарк"
-constexpr char kSavePoliceLabel[] =
-    "\xA0\x81\x94\x87\x84\x86\x83\x85\x91";
-    // "Сохранить"
 constexpr std::uint32_t kPoliceCareerIconHash = 0x508D9F58u;
 constexpr std::uint32_t kCareerLanguageHash = 0x5815A2B5u;
 constexpr std::uint32_t kStockCareerIconHash = 0x03704F3Du;
@@ -59,11 +56,11 @@ constexpr std::uint32_t kCashLabelObjectHash = 0x31B0D166u;
 // These labels use Russian.bin's byte map but are assigned directly to the
 // Police variant, so ordinary Career remains untouched.
 constexpr char kCaseLabel[] =
-    "\xAD\xA5\xB1\x9E:"; // "ДЕЛО:"
+    "\x8E\x82\x8A\x81:"; // "дело:"
 constexpr char kRankLabel[] =
     "\x87\x84\x86\x93:"; // "ранг:"
 constexpr char kVehicleLabel[] =
-    "\xA6\x9F\xA3\x9E:"; // "АВТО:"
+    "\x84\x89\x85\x81:"; // "авто:"
 
 template <typename TFunction>
 TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
@@ -144,7 +141,7 @@ bool CPoliceCareerMenu::Register(
             0u,
             0u,
             0u,
-            kSavePoliceLabel,
+            nullptr,
             this,
             nullptr,
         },
@@ -334,7 +331,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(
             return true;
         }
         Log("New Service bypassed the racer new-career pipeline");
-        ResumePoliceService(action);
+        OpenPoliceMotorPool(action);
         return true;
     }
     if (action.nItem == 2u)
@@ -484,24 +481,25 @@ void CPoliceCareerMenu::OnNotifySubMenu(
     }
 }
 
-bool CPoliceCareerMenu::ResumePoliceService(
+bool CPoliceCareerMenu::OpenPoliceMotorPool(
     const CIconScrollerMenuFramework::SAction& action)
 {
-    using TStockContinueReact = std::uint32_t(CPA_THISCALL*)(
+    using TStockCarSelectReact = std::uint32_t(CPA_THISCALL*)(
         void*, const char*, std::uint32_t, void*,
         std::uint32_t, std::uint32_t);
-    const auto pContinue = RebasedFunction<TStockContinueReact>(
-        game::address::function::CareerContinueOptionReact);
+    const auto pCarSelect = RebasedFunction<TStockCarSelectReact>(
+        game::address::function::CareerCarSelectOptionReact);
     if (!GameMemory::IsExecutableAddress(
-            reinterpret_cast<const void*>(pContinue)))
+            reinterpret_cast<const void*>(pCarSelect)))
     {
-        Log("New Service transition failed: native resume handler unavailable");
+        Log("New Service transition failed: native Car_Select handler unavailable");
         return false;
     }
-    pContinue(
+    pCarSelect(
         action.pOption, action.szPackageName,
         game::feng_message::ButtonPressed,
         action.pObject, action.nParam1, action.nParam2);
+    Log("New Service opened the Police Motor Pool instead of Free Roam");
     return true;
 }
 
