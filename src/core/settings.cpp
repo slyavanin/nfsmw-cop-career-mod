@@ -126,6 +126,9 @@ Settings SettingsLoader::Load() {
 
     settings.speedDetection.enabled = GetPrivateProfileIntA(
         "SpeedDetection", "Enabled", 1, kPluginIni) != 0;
+    settings.speedDetection.pursuitKey =
+        ReadVirtualKey(
+            "SpeedDetection", "PursuitKey", "H");
     const int speedLimitKph = GetPrivateProfileIntA(
         "SpeedDetection", "SpeedLimitKph", 80, kPluginIni);
     settings.speedDetection.speedLimitMetersPerSecond =
@@ -159,6 +162,8 @@ Settings SettingsLoader::Load() {
         "PoliceSiren", "ActiveState", 1, kPluginIni);
     settings.siren.activeState =
         sirenState < 0 || sirenState > 3 ? 1 : sirenState;
+    settings.siren.followGameCarVolume = GetPrivateProfileIntA(
+        "PoliceSiren", "FollowGameCarVolume", 1, kPluginIni) != 0;
     const int sirenVolume = GetPrivateProfileIntA(
         "PoliceSiren", "Volume", 100, kPluginIni);
     settings.siren.volumePercent =
@@ -215,6 +220,32 @@ Settings SettingsLoader::Load() {
                 "FallbackMaximumLevel",
                 5, kPluginIni),
             5);
+
+    int backupArrivalSeconds = GetPrivateProfileIntA(
+        "PoliceBackup", "ArrivalSeconds", 8, kPluginIni);
+    if (backupArrivalSeconds < 3) backupArrivalSeconds = 3;
+    if (backupArrivalSeconds > 60) backupArrivalSeconds = 60;
+    settings.policeBackup.arrivalMs =
+        static_cast<DWORD>(backupArrivalSeconds * 1000);
+    GetPrivateProfileStringA(
+        "PoliceBackup", "FallbackVehicle", "copmidsize",
+        settings.policeBackup.fallbackVehicle,
+        static_cast<DWORD>(
+            sizeof(settings.policeBackup.fallbackVehicle)),
+        kPluginIni);
+    if (!settings.policeBackup.fallbackVehicle[0]) {
+        lstrcpynA(
+            settings.policeBackup.fallbackVehicle,
+            "copmidsize",
+            static_cast<int>(
+                sizeof(settings.policeBackup.fallbackVehicle)));
+    }
+
+    settings.policeFleet.enabled = GetPrivateProfileIntA(
+        "PoliceFleet", "Enabled", 0, kPluginIni) != 0;
+
+    settings.policeCareer.menuEnabled = GetPrivateProfileIntA(
+        "PoliceCareer", "MenuEnabled", 1, kPluginIni) != 0;
 
     settings.reworkPursuitRacesEnabled = GetPrivateProfileIntA(
         "ReworkExtras", "EnablePursuitRaces", 0, kReworkExtrasIni) != 0;

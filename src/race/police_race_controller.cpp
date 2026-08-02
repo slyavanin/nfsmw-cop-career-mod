@@ -1,25 +1,12 @@
 #include "race/police_race_controller.hpp"
 
 namespace cpa {
-namespace {
-
-bool DeadlineReached(
-    std::uint32_t startedAt,
-    std::uint32_t duration,
-    std::uint32_t now) {
-    return startedAt != 0 &&
-        static_cast<std::int32_t>(
-            now - startedAt) >=
-            static_cast<std::int32_t>(duration);
-}
-
-}  // namespace
-
 bool PoliceRaceController::SupportsMode(int raceMode) {
-    return raceMode ==
-            static_cast<int>(PoliceRaceMode::Sprint) ||
-        raceMode ==
-            static_cast<int>(PoliceRaceMode::Circuit);
+    // Rework's pursuit-race switch applies to every native race event. The
+    // previous Sprint/Circuit-only filter incorrectly routed Drag, Knockout,
+    // Speedtrap and custom events through the FREEROAM manual prompt even while
+    // GRaceStatus was actively racing.
+    return raceMode >= 0;
 }
 
 PoliceRaceUpdate PoliceRaceController::Synchronize(
@@ -28,7 +15,7 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
     bool raceActive,
     const PoliceRaceRoster& roster,
     PoliceRacePursuitState pursuitState,
-    std::uint32_t now) {
+    std::uint32_t) {
     PoliceRaceUpdate update{};
     if (!raceActive || !eventIdentity ||
         !SupportsMode(raceMode)) {
@@ -37,11 +24,11 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
     }
 
     if (eventIdentity_ != eventIdentity ||
-        mode_ != static_cast<PoliceRaceMode>(raceMode) ||
+        mode_ != raceMode ||
         outcome_ == PoliceRaceOutcome::Inactive) {
         Reset();
         eventIdentity_ = eventIdentity;
-        mode_ = static_cast<PoliceRaceMode>(raceMode);
+        mode_ = raceMode;
         outcome_ = PoliceRaceOutcome::Running;
         update.started = true;
     }
@@ -62,43 +49,12 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
         previousEscaped != escapedCount_ ||
         previousDisabled != disabledCount_;
 
-    // Search is not a valid terminal state for the police objective. During
-    // Sprint and Circuit the pursuit layer keeps an unfinished racer in
-    // InitialChase; normalize a late native Cooldown/Evaded observation as a
-    // second line of defence. Only a finish-line roster transition may count
-    // that racer as escaped.
-    if (pursuitState == PoliceRacePursuitState::Cooldown ||
-        pursuitState == PoliceRacePursuitState::Evaded) {
-        pursuitState = PoliceRacePursuitState::Active;
-    }
-
-    const bool observedTerminal =
+    // AIPursuit owns InitialChase, BackupRequested, Cooldown, Busted and
+    // Evaded. The race objective observes those states but never normalizes,
+    // delays or terminates them. In particular, final results wait until the
+    // native busted pursuit has completed its own participant teardown.
+    const bool nativePursuitStillTerminating =
         pursuitState == PoliceRacePursuitState::Busted;
-    if (observedTerminal) {
-        pursuitState_ = pursuitState;
-        if (terminalPursuitSince_ == 0) {
-            terminalPursuitSince_ = now ? now : 1u;
-        }
-    } else if (
-        terminalPursuitSince_ == 0 ||
-        DeadlineReached(
-            terminalPursuitSince_,
-            kTerminalRadioHoldMs, now)) {
-        pursuitState_ = pursuitState;
-    }
-
-    const bool terminalOutcomePending =
-        terminalPursuitSince_ != 0;
-    if (terminalOutcomePending) {
-        update.detachCompletedPursuit =
-            DeadlineReached(
-                terminalPursuitSince_,
-                kTerminalRadioHoldMs, now);
-    }
-    if (update.detachCompletedPursuit &&
-        !observedTerminal) {
-        terminalPursuitSince_ = 0;
-    }
 
     if (outcome_ == PoliceRaceOutcome::Running) {
         if (opponentCount_ > 0 &&
@@ -120,14 +76,11 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
         }
     }
 
-    const bool terminalSpeechComplete =
-        !terminalOutcomePending ||
-        update.detachCompletedPursuit;
-    if (terminalSpeechComplete &&
+    if (!nativePursuitStillTerminating &&
         outcome_ == PoliceRaceOutcome::VictoryPending) {
         update.finalizeVictory = true;
     } else if (
-        terminalSpeechComplete &&
+        !nativePursuitStillTerminating &&
         outcome_ == PoliceRaceOutcome::FailurePending) {
         update.finalizeFailure = true;
     }
@@ -136,14 +89,12 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
 
 void PoliceRaceController::Reset() {
     eventIdentity_ = nullptr;
-    mode_ = PoliceRaceMode::None;
+    mode_ = static_cast<int>(PoliceRaceMode::None);
     outcome_ = PoliceRaceOutcome::Inactive;
     opponentCount_ = 0;
     arrestedCount_ = 0;
     escapedCount_ = 0;
     disabledCount_ = 0;
-    terminalPursuitSince_ = 0;
-    pursuitState_ = PoliceRacePursuitState::None;
 }
 
 void PoliceRaceController::MarkFinalized() {
@@ -162,7 +113,7 @@ bool PoliceRaceController::IsRunning() const {
         outcome_ == PoliceRaceOutcome::FailurePending;
 }
 
-PoliceRaceMode PoliceRaceController::Mode() const {
+int PoliceRaceController::Mode() const {
     return mode_;
 }
 

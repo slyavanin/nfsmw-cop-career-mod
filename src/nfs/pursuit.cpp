@@ -1,6 +1,7 @@
 #include "nfs/pursuit.hpp"
 
 #include <cstdint>
+#include <cstring>
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
@@ -88,6 +89,19 @@ void* CAIPursuit::GetNativeObject() const {
     return IsValid() ? m_pNativePursuit : nullptr;
 }
 
+void* CAIPursuit::GetMethodAddress(PursuitMethod method) const {
+    const auto slot = static_cast<std::size_t>(method);
+    if (!IsValid() ||
+        slot >= static_cast<std::size_t>(PursuitMethod::Count)) {
+        return nullptr;
+    }
+    const auto function = GameMemory::VirtualFunction<void*>(
+        m_pNativePursuit, slot);
+    return GameMemory::IsExecutableAddress(function)
+        ? function
+        : nullptr;
+}
+
 CAITarget CAIPursuit::GetTarget() const {
     using Function = void*(CPA_THISCALL*)(void*);
     const auto function = GameMemory::VirtualFunction<Function>(
@@ -121,6 +135,24 @@ int CAIPursuit::GetHudUnitCount() const {
         : 0;
 }
 
+float CAIPursuit::GetElapsedSeconds() const {
+    using Function = float(CPA_THISCALL*)(void*);
+    const auto function = GameMemory::VirtualFunction<Function>(
+        m_pNativePursuit,
+        game::slot::PursuitElapsedSeconds);
+    return function &&
+           GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function))
+        ? function(m_pNativePursuit)
+        : 0.0f;
+}
+
+float CAIPursuit::GetEvadeLevel() const {
+    using Function = float(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(PursuitMethod::GetEvadeLevel));
+    return function ? function(m_pNativePursuit) : 0.0f;
+}
+
 float CAIPursuit::GetCooldownSecondsRemaining() const {
     using Function = float(CPA_THISCALL*)(void*);
     const auto function = GameMemory::VirtualFunction<Function>(
@@ -130,6 +162,22 @@ float CAIPursuit::GetCooldownSecondsRemaining() const {
            GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function))
         ? function(m_pNativePursuit)
         : 0.0f;
+}
+
+float CAIPursuit::GetCooldownSecondsRequired() const {
+    using Function = float(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(
+            PursuitMethod::GetCoolDownTimeRequired));
+    return function ? function(m_pNativePursuit) : 0.0f;
+}
+
+float CAIPursuit::GetBackupCountdownSeconds() const {
+    using Function = float(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(
+            PursuitMethod::GetTimeToBackupSpawned));
+    return function ? function(m_pNativePursuit) : 0.0f;
 }
 
 bool CAIPursuit::IsPerpInSight() const {
@@ -189,69 +237,19 @@ bool CAIPursuit::IsInCooldown() const {
         PursuitStatus::Cooldown;
 }
 
-PursuitChaseLockUpdate
-CAIPursuit::KeepRaceTargetActive() const {
-    PursuitChaseLockUpdate update{};
-    if (!IsValid() ||
-        !GameMemory::IsReadable(
-            m_pNativePursuit,
-            game::layout::PursuitStateTimer +
-                sizeof(float)) ||
-        IsPerpBusted()) {
-        return update;
-    }
+bool CAIPursuit::ShouldEnd() const {
+    using Function = bool(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(PursuitMethod::ShouldEnd));
+    return function && function(m_pNativePursuit);
+}
 
-    const CAITarget target = GetTarget();
-    if (!target.IsValid() ||
-        !target.GetSimable()) {
-        return update;
-    }
-
-    update.applied = true;
-    update.previousStatus = GetStatus();
-
-    auto& inSight = game::Field<std::uint8_t>(
-        m_pNativePursuit,
-        game::layout::PursuitPerpInSight);
-    update.sightRestored = inSight == 0;
-    inSight = 1u;
-
-    game::Field<std::uint8_t>(
-        m_pNativePursuit,
-        game::layout::PursuitIsBailed) = 0u;
-
-    if (GameMemory::IsReadable(
-            target.GetNativeObject(),
-            game::layout::PursuitTargetActive +
-                sizeof(std::uint8_t))) {
-        auto& active = game::Field<std::uint8_t>(
-            target.GetNativeObject(),
-            game::layout::PursuitTargetActive);
-        update.targetReactivated = active == 0;
-        active = 1u;
-    }
-
-    if (update.previousStatus ==
-            PursuitStatus::Cooldown ||
-        update.previousStatus ==
-            PursuitStatus::Evaded) {
-        game::Field<int>(
-            m_pNativePursuit,
-            game::layout::PursuitState) =
-                static_cast<int>(
-                    PursuitStatus::InitialChase);
-        game::Field<float>(
-            m_pNativePursuit,
-            game::layout::
-                PursuitCooldownSecondsRemaining) =
-                    0.0f;
-        game::Field<float>(
-            m_pNativePursuit,
-            game::layout::PursuitStateTimer) =
-                0.0f;
-        update.stateRestored = true;
-    }
-    return update;
+bool CAIPursuit::AddVehicle(void* pVehicle) const {
+    using Function = bool(CPA_THISCALL*)(void*, void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(PursuitMethod::AddVehicle));
+    return function && pVehicle &&
+        function(m_pNativePursuit, pVehicle);
 }
 
 bool CAIPursuit::RemoveVehicle(void* pVehicle) const {
@@ -260,6 +258,198 @@ bool CAIPursuit::RemoveVehicle(void* pVehicle) const {
         m_pNativePursuit, game::slot::PursuitRemoveVehicle);
     return function && pVehicle &&
         function(m_pNativePursuit, pVehicle);
+}
+
+bool CAIPursuit::AddRoadBlock(void* pRoadBlock) const {
+    using Function = void(CPA_THISCALL*)(void*, void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(PursuitMethod::AddRoadBlock));
+    if (!function || !pRoadBlock) return false;
+    function(m_pNativePursuit, pRoadBlock);
+    return true;
+}
+
+int CAIPursuit::RequestRoadBlock() const {
+    using Function = int(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(PursuitMethod::RequestRoadBlock));
+    return function ? function(m_pNativePursuit) : 0;
+}
+
+void* CAIPursuit::RequestGroundSupport() const {
+    using Function = void*(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(PursuitMethod::RequestGroundSupport));
+    return function ? function(m_pNativePursuit) : nullptr;
+}
+
+void CAIPursuit::ClearGroundSupportRequest() const {
+    using Function = void(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(
+            PursuitMethod::ClearGroundSupportRequest));
+    if (function) function(m_pNativePursuit);
+}
+
+void CAIPursuit::EndCurrentFormation() const {
+    using Function = void(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(PursuitMethod::EndCurrentFormation));
+    if (function) function(m_pNativePursuit);
+}
+
+void CAIPursuit::BailPursuit() const {
+    using Function = void(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(PursuitMethod::BailPursuit));
+    if (function) function(m_pNativePursuit);
+}
+
+void CAIPursuit::EndPursuitEnteringSafehouse() const {
+    using Function = void(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(
+            PursuitMethod::EndPursuitEnteringSafehouse));
+    if (function) function(m_pNativePursuit);
+}
+
+void CAIPursuit::LockInPursuitAttributes() const {
+    using Function = void(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(PursuitMethod::LockInPursuitAttribs));
+    if (function) function(m_pNativePursuit);
+}
+
+void CAIPursuit::SetBustedTimerToZero() const {
+    using Function = void(CPA_THISCALL*)(void*);
+    const auto function = reinterpret_cast<Function>(
+        GetMethodAddress(PursuitMethod::SetBustedTimerToZero));
+    if (function) function(m_pNativePursuit);
+}
+
+bool CAIPursuit::ReportPerpSighted() const {
+    if (!IsValid() ||
+        !GameMemory::IsReadable(
+            m_pNativePursuit,
+            game::layout::PursuitTimeSinceAnyCopSawPerp +
+                sizeof(float))) {
+        return false;
+    }
+
+    game::Field<std::uint8_t>(
+        m_pNativePursuit,
+        game::layout::PursuitPerpInSight) = 1u;
+    game::Field<float>(
+        m_pNativePursuit,
+        game::layout::PursuitHiddenZoneTime) = 0.0f;
+    game::Field<float>(
+        m_pNativePursuit,
+        game::layout::PursuitTimeSinceAnyCopSawPerp) = 0.0f;
+
+    void* target = GetTarget().GetNativeObject();
+    if (GameMemory::IsReadable(
+            target,
+            game::layout::PursuitTargetPosition +
+                3u * sizeof(float))) {
+        std::memcpy(
+            static_cast<std::uint8_t*>(m_pNativePursuit) +
+                game::layout::PursuitLastKnownLocation,
+            static_cast<const std::uint8_t*>(target) +
+                game::layout::PursuitTargetPosition,
+            3u * sizeof(float));
+    }
+    return true;
+}
+
+bool CAIPursuit::RestoreActiveChaseFromPlayerSight() const {
+    if (!IsValid() || GetStatus() != PursuitStatus::Cooldown ||
+        !GameMemory::IsReadable(
+            m_pNativePursuit,
+            game::layout::PursuitState + sizeof(int))) {
+        return false;
+    }
+
+    // These are the three pursuit-interface writes made by the supported
+    // build's native active transition at 0x444C47..0x444C59. Keeping the
+    // transaction together is
+    // important: SoundAI reads PursuitState, while the HUD consumes the two
+    // cooldown presentation fields.
+    game::Field<float>(
+        m_pNativePursuit,
+        game::layout::PursuitMeterModeTimer) = 0.0f;
+    game::Field<std::uint8_t>(
+        m_pNativePursuit,
+        game::layout::PursuitCooldownMeterDisplayed) = 0u;
+    game::Field<int>(
+        m_pNativePursuit,
+        game::layout::PursuitState) =
+            static_cast<int>(PursuitStatus::InitialChase);
+    return true;
+}
+
+bool CAIPursuit::ReadRuntimeState(
+    PursuitRuntimeState& state) const {
+    if (!IsValid() ||
+        !GameMemory::IsReadable(
+            m_pNativePursuit,
+            game::layout::PursuitEnterSafehouseOnDone + 1u)) {
+        return false;
+    }
+
+    state = {};
+    state.status = GetStatus();
+    state.target = GetTarget().GetNativeObject();
+    state.targetSimable = GetTargetSimable();
+    state.currentLevel = game::Field<int>(
+        m_pNativePursuit, game::layout::PursuitCurrentLevel);
+    state.copCount = GetCopCount();
+    state.fullyEngagedCopCount = game::Field<int>(
+        m_pNativePursuit,
+        game::layout::PursuitFullyEngagedCopCount);
+    state.helicopterSpawnCount = game::Field<int>(
+        m_pNativePursuit,
+        game::layout::PursuitHelicopterSpawns);
+    state.baseHeat = game::Field<float>(
+        m_pNativePursuit, game::layout::PursuitBaseHeat);
+    state.maximumHeat = game::Field<float>(
+        m_pNativePursuit, game::layout::PursuitMaximumHeat);
+    state.heatScale = game::Field<float>(
+        m_pNativePursuit, game::layout::PursuitHeatScale);
+    state.pursuitDuration = GetElapsedSeconds();
+    state.evadeLevel = GetEvadeLevel();
+    state.cooldownRemaining = GetCooldownSecondsRemaining();
+    state.cooldownRequired = GetCooldownSecondsRequired();
+    state.pursuitMeter = game::Field<float>(
+        m_pNativePursuit, game::layout::PursuitMeter);
+    state.bustedTimer = game::Field<float>(
+        m_pNativePursuit, game::layout::PursuitBustedTimer);
+    state.bustedIncrement = game::Field<float>(
+        m_pNativePursuit, game::layout::PursuitBustedIncrement);
+    state.backupCountdown = GetBackupCountdownSeconds();
+    state.minimumDistanceToTarget = game::Field<float>(
+        m_pNativePursuit,
+        game::layout::PursuitMinimumDistanceToTarget);
+    state.hiddenZoneTime = game::Field<float>(
+        m_pNativePursuit, game::layout::PursuitHiddenZoneTime);
+    state.timeSinceAnyCopSawPerp = game::Field<float>(
+        m_pNativePursuit,
+        game::layout::PursuitTimeSinceAnyCopSawPerp);
+    std::memcpy(
+        state.lastKnownLocation,
+        static_cast<const std::uint8_t*>(m_pNativePursuit) +
+            game::layout::PursuitLastKnownLocation,
+        sizeof(state.lastKnownLocation));
+    state.perpInSight = IsPerpInSight();
+    state.perpBusted = IsPerpBusted();
+    state.bailed = game::Field<std::uint8_t>(
+        m_pNativePursuit, game::layout::PursuitIsBailed) != 0;
+    state.collapseActive = game::Field<std::uint8_t>(
+        m_pNativePursuit,
+        game::layout::PursuitCollapseActive) != 0;
+    state.enterSafehouseOnDone = game::Field<std::uint8_t>(
+        m_pNativePursuit,
+        game::layout::PursuitEnterSafehouseOnDone) != 0;
+    return true;
 }
 
 void* PursuitFacade::Target(void* pursuit) {
@@ -273,6 +463,10 @@ int PursuitFacade::CopCount(void* pursuit) {
 
 int PursuitFacade::HudUnitCount(void* pursuit) {
     return CAIPursuit(pursuit).GetHudUnitCount();
+}
+
+float PursuitFacade::ElapsedSeconds(void* pursuit) {
+    return CAIPursuit(pursuit).GetElapsedSeconds();
 }
 
 float PursuitFacade::CooldownSecondsRemaining(void* pursuit) {
@@ -306,11 +500,6 @@ PursuitStatus PursuitFacade::Status(void* pursuit) {
 
 bool PursuitFacade::InCooldown(void* pursuit) {
     return CAIPursuit(pursuit).IsInCooldown();
-}
-
-PursuitChaseLockUpdate
-PursuitFacade::KeepRaceTargetActive(void* pursuit) {
-    return CAIPursuit(pursuit).KeepRaceTargetActive();
 }
 
 void* PursuitFacade::TargetSimable(void* target) {

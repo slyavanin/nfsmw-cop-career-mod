@@ -38,6 +38,12 @@ public:
     bool IsValid() const;
     void* GetNativeObject() const;
     bool AllowsNewPursuits() const;
+    int GetActivePoliceCount() const;
+    int GetMaximumPoliceCount() const;
+    bool SetMaximumPoliceCount(int nMaximum) const;
+    int GetSupportRequestCount() const;
+    void* GetSupportRequestPursuit() const;
+    bool ClearSupportRequestIf(void* pPursuit) const;
     void* GetPursuitRequestVehicle() const;
     bool SetPursuitRequestVehicle(void* pVehicle) const;
     bool ClearPursuitRequestVehicleIf(void* pVehicle) const;

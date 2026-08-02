@@ -36,7 +36,7 @@ struct SPolicePlayerDiagnostics
 struct SPolicePlayerLights
 {
     void* m_pVehicle = nullptr;
-    bool m_bActive = false;
+    std::uint32_t m_nActiveChannels = 0u;
 };
 
 // Owns the native identity and sidecar interfaces of the local PlayerCar.

@@ -24,7 +24,9 @@ struct PoliceRadioPromotion {
 
 struct PoliceRadioStateUpdate {
     bool targetSwitchCompleted = false;
+    bool targetSwitchReacquired = false;
     bool targetSwitchExpired = false;
+    bool targetReacquired = false;
     bool outcomeHoldStarted = false;
     bool outcomeHoldFinished = false;
     bool outcomeWasDispatched = false;
@@ -33,6 +35,7 @@ struct PoliceRadioStateUpdate {
     nfs::SoundAiPursuitContextUpdate startContext{};
     nfs::SoundAiPursuitStartReportUpdate startReport{};
     nfs::SoundAiBustedOutcomeUpdate bustedOutcome{};
+    nfs::SoundAiRoadblockUpdate roadblock{};
 };
 
 // Bridges the player's AI-racer pursuit into the stock police speech state
@@ -45,6 +48,8 @@ public:
     void SetPursuit(void* pursuit, bool active);
     void BeginTargetSwitch(
         void* currentPursuit, std::uint32_t now);
+    void QueueRoadblockReport(
+        void* pursuit, std::uint32_t now);
     void Clear();
     PoliceRadioStateUpdate Synchronize(
         void* soundAiActivity, void* voiceActor,
@@ -55,6 +60,7 @@ public:
 
     void* Pursuit() const;
     bool IsActive() const;
+    bool ShouldSuppressLostVisual(std::uint32_t now) const;
 
     PoliceRadioPromotion PromoteAfterNativeSync(
         void* soundAi);
@@ -76,10 +82,15 @@ private:
     void* targetSwitchSourcePursuit_ = nullptr;
     std::uint32_t targetSwitchDeadline_ = 0;
     bool targetSwitchPending_ = false;
+    void* pendingRoadblockPursuit_ = nullptr;
+    std::uint32_t pendingRoadblockUntil_ = 0;
+    void* lastRoadblockPursuit_ = nullptr;
+    std::uint32_t lastRoadblockReportAt_ = 0;
 
     void DeactivatePursuit();
     void ForgetOutcomeState();
     void ForgetTargetSwitch();
+    void ForgetRoadblockReport();
     void QueuePursuitStartReport(
         void* pursuit, void* voiceActor);
 };

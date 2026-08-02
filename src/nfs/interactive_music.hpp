@@ -13,6 +13,8 @@ struct SInteractiveMusicFlowUpdate
     void* m_pMusicFlow = nullptr;
     int m_nPreviousState = -1;
     int m_nState = -1;
+    int m_nPreviousFocus = -1;
+    int m_nFocus = -1;
     int m_nPreviousMusicMode = -1;
     int m_nMusicMode = -1;
     bool m_bAttempted = false;
@@ -21,16 +23,21 @@ struct SInteractiveMusicFlowUpdate
     bool m_bMusicStartAttempted = false;
     bool m_bRaceOperation = false;
     bool m_bRaceMusicFallback = false;
-    bool m_bRaceAudioGateAcquired = false;
-    bool m_bRaceAudioGateHeld = false;
-    bool m_bRaceAudioGateReleased = false;
+    bool m_bAudioGateAcquired = false;
+    bool m_bAudioGateHeld = false;
+    bool m_bAudioGateReleased = false;
     bool m_bMusicAudible = false;
     bool m_bRaceMusicRestored = false;
     bool m_bMusicStarted = false;
     bool m_bMusicStopped = false;
     bool m_bControlPublished = false;
+    bool m_bControlWasOverridden = false;
+    bool m_bPursuitContextRestored = false;
     int m_nControl = -1;
+    int m_nPreviousControl = -1;
+    int m_nAppliedControl = -1;
     int m_nMusicSlotState = -1;
+    std::uint32_t m_nCurrentMusicEvent = 0;
     std::uint32_t m_nRestoredRaceEvent = 0;
 };
 
@@ -46,6 +53,10 @@ public:
         const SPolicePursuitMusicUpdate& update);
     SInteractiveMusicFlowUpdate Release(
         void* pSoundAiActivity);
+    bool OverridePursuitControl(
+        void* pMusicFlow, const void* pMessage,
+        void* pOutputMessage, std::size_t nOutputSize) const;
+    bool ShouldHoldInteractiveScore(void* pMusicFlow) const;
     void Reset();
 
 private:
@@ -63,9 +74,9 @@ private:
     void RestoreRaceScore(
         SInteractiveMusicFlowUpdate& update);
     void ResetRaceFallback();
-    bool AcquireRaceAudioGate(
+    bool AcquirePursuitAudioGate(
         SInteractiveMusicFlowUpdate& update);
-    void ReleaseRaceAudioGate(
+    void ReleasePursuitAudioGate(
         SInteractiveMusicFlowUpdate* pUpdate = nullptr);
 
     SoundAiFacade m_soundAi;
@@ -77,8 +88,10 @@ private:
     std::uint32_t m_dwRaceFallbackStartedAt = 0;
     bool m_bRaceFallbackUnavailable = false;
     bool m_bRaceInteractiveConfirmed = false;
-    int* m_pRaceAudioGate = nullptr;
-    int m_nRaceAudioGatePrevious = 0;
+    bool m_bPursuitScoreOwned = false;
+    int* m_pPursuitAudioGate = nullptr;
+    int m_nPursuitAudioGatePrevious = 0;
+    int m_nLastRequestedControl = -1;
     std::uintptr_t m_nMusicFlowDiscoveryCursor = 0;
     std::uint32_t m_dwNextMusicFlowDiscoverySweep = 0;
 };

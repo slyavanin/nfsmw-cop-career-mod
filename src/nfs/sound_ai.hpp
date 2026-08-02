@@ -56,14 +56,55 @@ struct SoundAiCooldownRecoveryUpdate {
     int focus = -1;
 };
 
+struct SoundAiVisualContactUpdate {
+    bool attempted = false;
+    bool invoked = false;
+    bool pursuitContextMatched = false;
+    void* actor = nullptr;
+    int focus = -1;
+    int voiceActorCount = -1;
+};
+
+struct SoundAiRoadblockUpdate {
+    bool attempted = false;
+    bool invoked = false;
+    bool pursuitContextMatched = false;
+    void* flow = nullptr;
+    std::uint32_t flagsBefore = 0;
+    std::uint32_t flagsAfter = 0;
+};
+
+// Stable snapshot of the native police speech controller. These are the
+// fields that select which pursuit, voice actor and conversation flow own the
+// radio at the instant of the read.
+struct SoundAiRuntimeState {
+    bool readable = false;
+    void* primary = nullptr;
+    void* activity = nullptr;
+    void* dispatcher = nullptr;
+    void* leader = nullptr;
+    void* latestCop = nullptr;
+    void* pursuit = nullptr;
+    void* aiPursuit = nullptr;
+    void* strategyFlow = nullptr;
+    void* roadblockFlow = nullptr;
+    std::uint32_t flags = 0;
+    int focus = -1;
+    int pursuitState = -1;
+    int voiceActorCount = -1;
+    int strategyStage = -1;
+    std::uint32_t roadblockFlags = 0;
+};
+
 struct SoundAiBullhornUpdate {
     bool attempted = false;
     bool invoked = false;
     bool pursuitContextMatched = false;
     bool leaderAttempted = false;
     bool leaderAccepted = false;
+    bool setupInvoked = false;
+    bool stopRequestInvoked = false;
     void* actor = nullptr;
-    void* event = nullptr;
     int actorState = -1;
     int voiceActorCount = -1;
 };
@@ -81,7 +122,6 @@ struct SoundAiSuspectManeuverUpdate {
     bool invoked = false;
     bool pursuitContextMatched = false;
     void* actor = nullptr;
-    void* event = nullptr;
     int focus = -1;
     int voiceActorCount = -1;
 };
@@ -95,6 +135,15 @@ public:
     void* ResolvePrimary(void* activity) const;
     bool IsSupportedActivity(void* activity) const;
     bool IsSupportedPrimary(void* soundAi) const;
+    bool IsSupportedVoiceActor(void* actor) const;
+
+    // EAXCop has exactly 130 virtual methods in this executable. The bounded
+    // resolver exposes every recovered slot without allowing callers to walk
+    // into the adjacent ReqHeliJoin string/table at vtable +0x208.
+    std::uintptr_t GetVoiceMethodAddress(
+        void* actor, std::size_t slot) const;
+    SoundAiRuntimeState ReadRuntimeState(
+        void* activity) const;
 
     bool IsObjectAttached(
         void* activity, void* object) const;
@@ -125,8 +174,13 @@ public:
         void* activity) const;
     SoundAiCooldownRecoveryUpdate RestorePursuitAfterCooldown(
         void* activity, void* pursuit) const;
+    SoundAiVisualContactUpdate DispatchRegainVisual(
+        void* activity, void* actor,
+        void* pursuit) const;
     SoundAiBustedOutcomeUpdate DispatchAiPerpBustedOutcome(
         void* activity) const;
+    SoundAiRoadblockUpdate DispatchRoadblockReport(
+        void* activity, void* pursuit) const;
     bool ReferencesPursuit(
         void* activity, void* pursuit) const;
 

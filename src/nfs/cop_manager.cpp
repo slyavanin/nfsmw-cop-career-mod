@@ -12,6 +12,11 @@ namespace
 {
 
 constexpr int MAX_POLICE_VEHICLES = 128;
+// NFSMWLimitAdjuster replaces the stock roster allocation and can expose a
+// capacity matching its global vehicle pool (2048 in Rework IV). The logical
+// pursuit/manager limits remain small, but rejecting that expanded capacity
+// made a populated, otherwise valid roster appear as -1 in telemetry.
+constexpr int MAX_POLICE_ROSTER_CAPACITY = 4096;
 
 }
 
@@ -23,7 +28,7 @@ CPoliceVehicleRoster::CPoliceVehicleRoster(
 {
     m_bValid =
         nCapacity >= 0 &&
-        nCapacity <= MAX_POLICE_VEHICLES &&
+        nCapacity <= MAX_POLICE_ROSTER_CAPACITY &&
         nCount >= 0 &&
         nCount <= nCapacity &&
         (nCount == 0 ||
@@ -119,6 +124,100 @@ bool CAICopManager::AllowsNewPursuits() const
             m_pNativeManager,
             game::layout::
                 CopManagerNoNewPursuitsOrCops) == 0;
+}
+
+int CAICopManager::GetActivePoliceCount() const
+{
+    if (!IsValid())
+    {
+        return -1;
+    }
+    const int count = game::Field<int>(
+        m_pNativeManager,
+        game::layout::CopManagerActivePoliceCount);
+    return count >= 0 && count <= MAX_POLICE_VEHICLES
+        ? count
+        : -1;
+}
+
+int CAICopManager::GetMaximumPoliceCount() const
+{
+    if (!IsValid())
+    {
+        return -1;
+    }
+    const int count = game::Field<int>(
+        m_pNativeManager,
+        game::layout::CopManagerMaximumPoliceCount);
+    return count >= 0 && count <= MAX_POLICE_VEHICLES
+        ? count
+        : -1;
+}
+
+bool CAICopManager::SetMaximumPoliceCount(
+    int nMaximum) const
+{
+    const int active = GetActivePoliceCount();
+    if (active < 0 ||
+        nMaximum < active ||
+        nMaximum > MAX_POLICE_VEHICLES)
+    {
+        return false;
+    }
+    game::Field<int>(
+        m_pNativeManager,
+        game::layout::CopManagerMaximumPoliceCount) =
+            nMaximum;
+    return true;
+}
+
+int CAICopManager::GetSupportRequestCount() const
+{
+    if (!IsValid())
+    {
+        return -1;
+    }
+    const int request = game::Field<int>(
+        m_pNativeManager,
+        game::layout::CopManagerSupportRequestCount);
+    return request >= 0 && request <= MAX_POLICE_VEHICLES
+        ? request
+        : -1;
+}
+
+void* CAICopManager::GetSupportRequestPursuit() const
+{
+    return IsValid()
+        ? game::Field<void*>(
+              m_pNativeManager,
+              game::layout::CopManagerSupportRequestPursuit)
+        : nullptr;
+}
+
+bool CAICopManager::ClearSupportRequestIf(
+    void* pPursuit) const
+{
+    if (!IsValid() || !pPursuit)
+    {
+        return false;
+    }
+
+    void*& pursuit = game::Field<void*>(
+        m_pNativeManager,
+        game::layout::CopManagerSupportRequestPursuit);
+    if (pursuit != pPursuit)
+    {
+        return false;
+    }
+
+    // Match the manager's native clear order at 0x43EC80..0x43EC86. This is
+    // cancellation at a plugin-driven detach boundary, never publication of
+    // new work into the queue.
+    pursuit = nullptr;
+    game::Field<int>(
+        m_pNativeManager,
+        game::layout::CopManagerSupportRequestCount) = 0;
+    return true;
 }
 
 void* CAICopManager::GetPursuitRequestVehicle() const

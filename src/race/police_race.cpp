@@ -29,7 +29,6 @@ void CPoliceRace::ClearFinishedOpponents()
         pOpponent = nullptr;
     }
     m_nFinishedOpponentCount = 0;
-    m_runtime.m_pSearchSuppressionLoggedPursuit = nullptr;
 }
 
 bool CPoliceRace::PublishEvent(void* pEvent)

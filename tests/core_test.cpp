@@ -5,6 +5,8 @@
 #include "audio/police_pursuit_music.hpp"
 #include "audio/police_siren.hpp"
 #include "audio/siren_math.hpp"
+#include "campaign/police_fleet.hpp"
+#include "campaign/police_career.hpp"
 #include "core/calling_conventions.hpp"
 #include "core/settings.hpp"
 #include "nfs/cop_manager.hpp"
@@ -26,6 +28,15 @@
 
 namespace {
 
+std::uint32_t g_forceStopArgument = 0;
+void* g_forceStopVehicle = nullptr;
+
+void CPA_THISCALL RecordForceStop(
+    void* vehicle, std::uint32_t argument) {
+    g_forceStopVehicle = vehicle;
+    g_forceStopArgument = argument;
+}
+
 void Require(bool condition) {
     if (!condition) std::abort();
 }
@@ -33,6 +44,73 @@ void Require(bool condition) {
 }  // namespace
 
 int main() {
+    Require(
+        game::address::function::FEPackageStartup ==
+        0x005BC4D0u);
+    Require(
+        game::address::function::CreateNewPresetCar ==
+        0x00590A20u);
+    Require(
+        game::address::function::CreateNewCareerCar ==
+        0x00599D20u);
+    Require(
+        game::address::global::FrontendDatabase ==
+        0x0091CF90u);
+    Require(
+        game::layout::UserProfileCurrentBin == 0xB0u);
+    Require(
+        game::layout::UserProfilePlayerCarDatabase ==
+        0x414u);
+    Require(
+        game::layout::FEPlayerCarDatabaseSize ==
+        0x8CC8u);
+    Require(
+        !cpa::PoliceFleetProgression::IsValidCareerBin(0));
+    Require(
+        !cpa::PoliceFleetProgression::IsValidCareerBin(17));
+    Require(
+        cpa::PoliceFleetProgression::UnlockedVehicleCount(16) == 1);
+    Require(
+        cpa::PoliceFleetProgression::UnlockedVehicleCount(13) == 1);
+    Require(
+        cpa::PoliceFleetProgression::UnlockedVehicleCount(12) == 2);
+    Require(
+        cpa::PoliceFleetProgression::UnlockedVehicleCount(8) == 3);
+    Require(
+        cpa::PoliceFleetProgression::UnlockedVehicleCount(4) == 4);
+    Require(
+        cpa::PoliceFleetProgression::UnlockedVehicleCount(1) == 4);
+    Require(
+        cpa::PoliceCareerProgression::ClosedCaseCount(16) == 0);
+    Require(
+        cpa::PoliceCareerProgression::ClosedCaseCount(12) == 4);
+    Require(
+        cpa::PoliceCareerProgression::ClosedCaseCount(1) == 15);
+    Require(
+        cpa::PoliceCareerProgression::RankForBin(0) == nullptr);
+    Require(
+        cpa::PoliceCareerProgression::RankForBin(17) == nullptr);
+    Require(
+        cpa::PoliceCareerProgression::RankForBin(16)->rank ==
+        cpa::PoliceCareerRank::PatrolOfficer);
+    Require(
+        cpa::PoliceCareerProgression::RankForBin(12)->rank ==
+        cpa::PoliceCareerRank::SeniorPatrolOfficer);
+    Require(
+        cpa::PoliceCareerProgression::RankForBin(8)->rank ==
+        cpa::PoliceCareerRank::PursuitSpecialist);
+    Require(
+        cpa::PoliceCareerProgression::RankForBin(4)->rank ==
+        cpa::PoliceCareerRank::FederalTaskForce);
+    Require(
+        cpa::PoliceCareerProgression::RankForBin(1)->rank ==
+        cpa::PoliceCareerRank::SergeantMajorCrimes);
+    const auto& fleet =
+        cpa::PoliceFleetProgression::Vehicles();
+    Require(lstrcmpiA(fleet[0].presetName, "CS_CAR_22") == 0);
+    Require(lstrcmpiA(fleet[1].presetName, "CS_CAR_COPGTO") == 0);
+    Require(lstrcmpiA(fleet[2].presetName, "COP_CROSS") == 0);
+    Require(lstrcmpiA(fleet[3].presetName, "CS_CAR_HENCH") == 0);
     Require(
         game::address::function::FEngSetFormattedText ==
         0x005253B0u);
@@ -58,15 +136,88 @@ int main() {
         game::address::function::FEngIsPackageLoaded ==
         0x00516B50u);
     Require(
+        game::address::function::FEngFindPackage ==
+        0x00516AF0u);
+    Require(
         game::address::function::FEngFindTextObject ==
         0x005251E0u);
+    Require(
+        game::address::function::FEngHashString ==
+        0x00460BF0u);
+    Require(
+        game::address::function::FEngFindObject ==
+        0x00524850u);
+    Require(
+        game::address::function::FEngQueuePackageMessage ==
+        0x00516C90u);
+    Require(
+        game::address::function::FEngSwitchScreen ==
+        0x00525940u);
+    Require(
+        game::address::function::RegisterFEngScreenFactory ==
+        0x00571F30u);
+    Require(
+        game::address::function::UIMainBuildOptions ==
+        0x00544E50u);
+    Require(
+        game::address::function::UIMainNotify ==
+        0x00559FC0u);
+    Require(
+        game::address::function::IconScrollerRefresh ==
+        0x00573870u);
+    Require(
+        game::address::function::GameAllocate ==
+        0x00652AD0u);
+    Require(
+        game::address::function::DestroyMainMenuIconOption ==
+        0x00528AA0u);
+    Require(
+        game::address::function::FEPackageFindObjectByHash ==
+        0x005B8550u);
+    Require(
+        game::address::function::FEPackageConnectObjectResources ==
+        0x005B87E0u);
+    Require(
+        game::address::function::FEPackageBuildMouseObjectStateList ==
+        0x005B88F0u);
     Require(
         game::address::global::FEngManager ==
         0x0091CADCu);
     Require(
+        game::address::global::FEngScreenFactoryTableBegin ==
+        0x008F4320u);
+    Require(
+        game::address::function::UIMainCareerOptionReact ==
+        0x0051AC80u);
+    Require(
+        game::address::global::FEngScreenFactoryTableEnd ==
+        0x008F48B0u);
+    Require(
+        (game::address::global::FEngScreenFactoryTableEnd -
+         game::address::global::FEngScreenFactoryTableBegin) /
+            8u ==
+        178u);
+    Require(
+        game::address::vtable::UIMain ==
+        0x0089EAD4u);
+    Require(
+        game::feng_message::ButtonPressed ==
+        0x0C407210u);
+    Require(
+        game::frontend_mode::StockMask ==
+        0x1FFu);
+    Require(
         game::layout::GenericMessageSecondLine ==
         0x40u);
     Require(game::layout::FEObjectType == 0x18u);
+    Require(game::layout::FEObjectNameHash == 0x10u);
+    Require(game::layout::FEObjectSize == 0x5Cu);
+    Require(game::layout::FEPackageObjectList == 0x44u);
+    Require(game::layout::FEPackageObjectCount == 0x48u);
+    Require(game::layout::FEPackageObjectHead == 0x4Cu);
+    Require(game::layout::FEPackageObjectTail == 0x50u);
+    Require(game::layout::FEGroupChildCount == 0x60u);
+    Require(game::layout::FEGroupFirstChild == 0x64u);
     Require(
         game::layout::FEObjectRenderState == 0x2Cu);
     Require(
@@ -77,6 +228,23 @@ int main() {
         game::layout::FERenderStateScaleX == 0x38u);
     Require(
         game::layout::FERenderStateScaleY == 0x3Cu);
+    Require(game::layout::IconOptionSize == 0x4Cu);
+    Require(game::layout::UIMainSize == 0x14Cu);
+    Require(
+        game::layout::IconScrollerCurrentOption ==
+        0x38u);
+    Require(
+        game::layout::IconScrollerNextOptionIndex ==
+        0x50u);
+    Require(
+        game::layout::IconScrollerRightBoundaryOption ==
+        0x5Cu);
+    Require(
+        game::layout::IconScrollerPrimaryText ==
+        0x12Cu);
+    Require(
+        game::layout::FrontendDatabaseMainMenuMode ==
+        0x12Cu);
     {
         alignas(void*) std::uint8_t textStorage[0x40]{};
         alignas(float) std::uint8_t renderStorage[0x40]{};
@@ -163,6 +331,12 @@ int main() {
         game::address::function::MusicFlowSetControl ==
         0x004DFB80u);
     Require(
+        game::address::function::CopSpawnServiceEnqueue ==
+        0x00439DD0u);
+    Require(
+        game::address::function::CopSpawnServiceReset ==
+        0x00411410u);
+    Require(
         game::layout::PursuitIsPerpBusted == 0xE8u);
     Require(
         game::layout::PursuitPerpInSight == 0x114u);
@@ -170,13 +344,46 @@ int main() {
         game::layout::PursuitState == 0x218u);
     Require(
         game::layout::PursuitStateTimer == 0x21Cu);
+    Require(
+        game::layout::PursuitTimeSinceAnyCopSawPerp ==
+        0x128u);
+    Require(
+        game::layout::PursuitLastKnownLocation ==
+        0x118u);
+    Require(
+        game::layout::PursuitObjectSize == 0x28Cu);
+    Require(
+        game::layout::CopManagerActivePoliceCount == 0x94u);
+    Require(
+        game::layout::CopManagerMaximumPoliceCount == 0x98u);
+    Require(
+        game::layout::CopManagerSupportRequestCount == 0xB8u);
+    Require(
+        game::layout::CopManagerSupportRequestPursuit == 0xBCu);
+    Require(
+        game::address::function::GetPursuitSupportRequest ==
+        0x004194B0u);
+    Require(game::slot::PursuitSupportRequest == 33u);
     Require(game::slot::PursuitStatus == 69u);
     Require(game::slot::PursuitHudUnitCount == 52u);
     Require(
-        game::slot::PursuitCooldownSecondsRemaining == 7u);
+        game::slot::PursuitElapsedSeconds == 6u);
+    Require(
+        game::slot::PursuitBoardBackupSeconds == 5u);
+    Require(game::slot::PursuitBoardTargetInSight == 6u);
+    Require(game::slot::PursuitBoardElapsedSeconds == 7u);
+    Require(game::slot::PursuitBoardTakedownCount == 11u);
+    Require(game::slot::PursuitBoardBounty == 15u);
+    Require(
+        game::slot::PursuitCooldownSecondsRemaining == 8u);
+    Require(game::slot::PursuitEvadeLevel == 7u);
+    Require(game::slot::PursuitMethodCount == 81u);
     Require(game::slot::PursuitArrestProgress == 24u);
     Require(
-        game::layout::PursuitCooldownSecondsRemaining == 0xFCu);
+        game::layout::PursuitCooldownSecondsRemaining == 0x100u);
+    Require(game::layout::PursuitEvadeLevel == 0xFCu);
+    Require(
+        game::layout::PursuitElapsedSeconds == 0xB4u);
     Require(
         cpa::nfs::CHudMinimap::ResolvePolicePlayerColor(
             cpa::nfs::ePPMS_Patrol, 0u) ==
@@ -196,6 +403,10 @@ int main() {
     Require(
         game::address::function::GetVehicleInterfaceHandle ==
         0x004040E0u);
+    Require(game::slot::VehicleForceStopOn == 27u);
+    Require(game::vehicle_stop::ForceStop == 1u);
+    Require(game::vehicle_stop::InstantStop == 2u);
+    Require(game::vehicle_stop::ArrestedFreeRoam == 3u);
     Require(
         game::address::callsite::CopManagerAddVehicle ==
         0x0043EE8Fu);
@@ -210,16 +421,20 @@ int main() {
         0x00704E70u);
     Require(
         game::address::function::
+            SoundAiUpdatePoliceVehicles ==
+        0x00720DC0u);
+    Require(
+        game::address::function::
             SoundAiMessageAiPerpBusted ==
         0x0070AD10u);
     Require(
         game::address::function::
-            EaxCopReportPursuitStart ==
-        0x00717DC0u);
-    Require(
-        game::address::function::
             EaxCopSetupBullhorn ==
         0x00718DF0u);
+    Require(
+        game::address::function::
+            EaxCopAttemptVehicleStop ==
+        0x00717DC0u);
     Require(
         game::address::function::
             EaxCopReportSuspectUTurn ==
@@ -227,11 +442,21 @@ int main() {
     Require(
         game::address::function::
             EaxCopReportSuspectBehaviour ==
-        0x00719060u);
+        0x00718EE0u);
     Require(
         game::address::function::
             EaxCopReportSuspectBrake ==
-        0x007199D0u);
+        0x00719420u);
+    Require(
+        game::address::function::
+            EaxCopReportCollisionCivilian ==
+        0x00719360u);
+    Require(
+        game::address::function::EaxCopLostVisual ==
+        0x00718BE0u);
+    Require(
+        game::address::function::EaxCopRegainVisual ==
+        0x00718C50u);
     Require(
         game::address::function::SoundAiMakeLeader ==
         0x00713310u);
@@ -240,10 +465,19 @@ int main() {
             SoundAiStrategyFlowUpdate ==
         0x00719CC0u);
     Require(
+        game::address::function::
+            SoundAiRoadblockFlowUpdate ==
+        0x00720090u);
+    Require(
+        game::address::function::
+            SetPursuitBoardBackupSeconds ==
+        0x00568CC0u);
+    Require(
         game::address::callsite::SoundAiSyncPursuit ==
         0x00720887u);
     Require(
         game::layout::SoundAiActivityInterface == 0x2Cu);
+    Require(game::layout::SoundAiObjectSize == 0x258u);
     Require(
         game::layout::SoundAiActorMapBegin == 0x5Cu);
     Require(
@@ -253,11 +487,17 @@ int main() {
     Require(
         game::layout::SoundAiLeader == 0xDCu);
     Require(
+        game::layout::SoundAiPerpSpeedMph == 0x108u);
+    Require(
         game::layout::SoundAiPursuit == 0x130u);
     Require(
         game::layout::SoundAiAiPursuit == 0x134u);
     Require(
         game::layout::SoundAiFocus == 0x138u);
+    Require(
+        game::layout::SoundAiNearestCopDistance == 0x13Cu);
+    Require(
+        game::layout::SoundAiCopObservationCount == 0x148u);
     Require(
         game::layout::SoundAiPursuitState == 0x1D4u);
     Require(
@@ -270,8 +510,14 @@ int main() {
     Require(game::layout::SoundAiFocusLost == 666);
     Require(game::layout::SoundAiFocusTerminal == 999);
     Require(game::layout::EaxCopState == 0x0Cu);
+    Require(game::layout::EaxCopObjectSize == 0x74u);
     Require(
         game::layout::SoundAiStrategyFlow == 0x200u);
+    Require(
+        game::layout::SoundAiRoadblockFlow == 0x204u);
+    Require(game::slot::RoadblockFlowUpdate == 10u);
+    Require(
+        game::layout::RoadblockFlowFlags == 0x24u);
     Require(
         game::layout::StrategyFlowStage == 0x0Cu);
     Require(
@@ -280,6 +526,9 @@ int main() {
         game::layout::
             AudioManagerPursuitScoreReferences ==
         0x28u);
+    Require(game::layout::MusicFlowControl == 0x138u);
+    Require(
+        game::layout::MusicFlowPreviousControl == 0x139u);
     Require(
         game::address::vtable::EaxDispatch ==
         0x008B1E18u);
@@ -287,21 +536,44 @@ int main() {
         game::address::vtable::StrategyFlow ==
         0x008B1EE0u);
     Require(
+        game::address::vtable::RoadblockFlow ==
+        0x008B259Cu);
+    Require(
         game::address::global::SoundAi == 0x00993CC8u);
+    Require(
+        game::address::global::CopSpawnService ==
+        0x0092C67Cu);
+    Require(
+        game::address::vtable::CopSpawnService ==
+        0x00891900u);
     Require(
         game::address::vtable::EaxCop == 0x008B1FA0u);
     Require(
-        game::slot::EaxCopReportPursuitStart == 32u);
+        game::slot::EaxCopMethodCount == 130u);
+    Require(
+        game::slot::SoundAiMethodCount == 22u);
     Require(
         game::slot::EaxCopSetupBullhorn == 75u);
     Require(
+        game::slot::EaxCopAttemptVehicleStop == 32u);
+    Require(
         game::slot::EaxCopReportSuspectUTurn == 51u);
     Require(
-        game::slot::EaxCopReportSuspectBehaviour == 79u);
+        game::slot::EaxCopReportSuspectBehaviour == 49u);
     Require(
-        game::slot::EaxCopReportSuspectBrake == 80u);
+        game::slot::EaxCopReportSuspectBrake == 101u);
+    Require(
+        game::slot::EaxCopReportCollisionCivilian == 129u);
+    Require(game::slot::EaxCopLostVisual == 53u);
+    Require(game::slot::EaxCopRegainVisual == 54u);
+    Require(game::slot::CopSpawnServiceEnqueue == 7u);
+    Require(game::slot::CopSpawnServiceReset == 11u);
     Require(
         game::layout::HudPursuitBoardArrestProgress == 0x40u);
+    Require(
+        game::layout::HudPursuitBoardBackupSeconds == 0x44u);
+    Require(
+        game::layout::HudPursuitBoardElapsedSeconds == 0x4Cu);
     Require(
         game::layout::HudPursuitBoardUnitCount == 0x58u);
     Require(
@@ -364,6 +636,10 @@ int main() {
     Require(policeRoster.Contains(policeVehicles[1]));
     Require(!policeRoster.Contains(
         reinterpret_cast<void*>(0x3030)));
+    cpa::nfs::CPoliceVehicleRoster expandedPoliceRoster(
+        policeVehicles, 2048, 2);
+    Require(expandedPoliceRoster.IsValid());
+    Require(expandedPoliceRoster.GetCount() == 2);
 
     cpa::nfs::CHudWidgetArray emptyHud{};
     Require(!emptyHud.IsValid());
@@ -375,6 +651,26 @@ int main() {
     cpa::nfs::CIVehicle emptyVehicle{};
     Require(!emptyVehicle.IsValid());
     Require(!emptyVehicle.GetAI().IsValid());
+    {
+        void* vehicleVtable[54]{};
+        vehicleVtable[game::slot::VehicleForceStopOn] =
+            reinterpret_cast<void*>(&RecordForceStop);
+        void* vehicleStorage[2]{vehicleVtable, nullptr};
+        cpa::nfs::CIVehicle vehicle(vehicleStorage);
+        g_forceStopVehicle = nullptr;
+        g_forceStopArgument = 0;
+        Require(vehicle.ForceStopOn());
+        Require(g_forceStopVehicle == vehicleStorage);
+        Require(
+            g_forceStopArgument ==
+            game::vehicle_stop::ForceStop);
+        g_forceStopArgument = 0;
+        Require(vehicle.ForceStopOn(
+            game::vehicle_stop::ArrestedFreeRoam));
+        Require(
+            g_forceStopArgument ==
+            game::vehicle_stop::ArrestedFreeRoam);
+    }
 
     Require(!cpa::nfs::IsTerminalPursuitStatus(
         cpa::nfs::PursuitStatus::InitialChase));
@@ -393,6 +689,8 @@ int main() {
 
     Require(
         cpa::SettingsLoader::ParseVirtualKey("1", 0) == '1');
+    Require(
+        cpa::SettingsLoader::ParseVirtualKey("h", 0) == 'H');
     Require(
         cpa::SettingsLoader::ParseVirtualKey("f12", 0) == VK_F12);
     Require(
@@ -421,6 +719,29 @@ int main() {
     Require(
         cpa::SirenMath::CalculatePitchCents(
             100, 2.0f) == 1300);
+
+    Require(
+        game::address::function::BindCarSfxSiren ==
+        0x004DEE80u);
+    Require(
+        game::address::function::UpdateCarSfxSiren ==
+        0x004F03A0u);
+    Require(
+        game::address::function::CreateCarSfxSiren ==
+        0x004F8750u);
+    Require(
+        game::address::function::AssignDefaultCarSfxMixers ==
+        0x004D9010u);
+    Require(
+        game::address::vtable::CarSfxSiren == 0x00899954u);
+    Require(game::slot::CarSfxSirenMethodCount == 13u);
+    Require(game::slot::CarSfxBind == 5u);
+    Require(game::slot::CarSfxInitialize == 7u);
+    Require(game::slot::CarSfxUpdateSound == 10u);
+    Require(game::vehicle_light::PoliceRed == 0x1000u);
+    Require(game::vehicle_light::PoliceBlue == 0x2000u);
+    Require(game::vehicle_light::PoliceCentre == 0x4000u);
+    Require(game::vehicle_light::PoliceAll == 0x7000u);
 
     game::SirenMixerControls sirenMixer{};
     sirenMixer.PackedVoiceControls() = 0xA5A55A5Au;
@@ -536,18 +857,34 @@ int main() {
             pursuitAi.vtable[
                 static_cast<std::size_t>(
                     cpa::PursuitAiSlot::EndPursuit)]);
-    void* const lockedTarget =
+    void* const adapterTarget =
         reinterpret_cast<void*>(0xA000);
     pursuitAiStart(
-        &pursuitAi, lockedTarget, nullptr);
-    pursuitAi.SetRacePursuitLock(true);
+        &pursuitAi, adapterTarget, nullptr);
     pursuitAiPatrol(&pursuitAi);
+    Require(!pursuitAi.inPursuit);
+    pursuitAiStart(
+        &pursuitAi, adapterTarget, nullptr);
     pursuitAiSetActive(&pursuitAi, false);
+    Require(!pursuitAi.inPursuit);
+    pursuitAiStart(
+        &pursuitAi, adapterTarget, nullptr);
+    pursuitAiEnd(&pursuitAi);
+    Require(!pursuitAi.inPursuit);
+    Require(pursuitAi.pursuitTarget == adapterTarget);
+    pursuitAiStart(
+        &pursuitAi, adapterTarget, nullptr);
+    pursuitAi.SetNativePursuitRetention(true);
     pursuitAiEnd(&pursuitAi);
     Require(pursuitAi.inPursuit);
-    Require(pursuitAi.canSeeTarget);
-    Require(pursuitAi.pursuitTarget == lockedTarget);
-    pursuitAi.SetRacePursuitLock(false);
+    Require(pursuitAi.NativePursuitEndDeferred());
+    pursuitAiSetActive(&pursuitAi, false);
+    Require(pursuitAi.inPursuit);
+    pursuitAiPatrol(&pursuitAi);
+    Require(pursuitAi.inPursuit);
+    pursuitAi.ClearDeferredNativePursuitEnd();
+    Require(!pursuitAi.NativePursuitEndDeferred());
+    pursuitAi.SetNativePursuitRetention(false);
     pursuitAiEnd(&pursuitAi);
     Require(!pursuitAi.inPursuit);
 
@@ -556,19 +893,23 @@ int main() {
     void* const racer = reinterpret_cast<void*>(0x2000);
     void* const otherRacer = reinterpret_cast<void*>(0x3000);
     void* const nativePursuit = reinterpret_cast<void*>(0x4000);
-    pursuit.SelectCandidate(racer);
+    pursuit.SelectCandidate(racer, 7u);
     Require(
         pursuit.phase ==
         cpa::PolicePursuitPhase::Candidate);
-    pursuit.BeginJoin(player, racer, 1234);
+    pursuit.BeginJoin(player, racer, 1234, 7u);
     Require(pursuit.IsJoining());
     Require(!pursuit.Activate(nativePursuit, otherRacer));
     pursuit.FailJoin();
     Require(pursuit.HasJoinFailed());
     pursuit.Reset();
-    pursuit.SelectCandidate(racer);
-    pursuit.BeginJoin(player, racer, 1234);
-    Require(pursuit.Activate(nativePursuit, racer));
+    pursuit.SelectCandidate(racer, 7u);
+    pursuit.BeginJoin(player, racer, 1234, 7u);
+    Require(!pursuit.Activate(
+        nativePursuit, racer, 8u));
+    Require(pursuit.Activate(
+        nativePursuit, racer, 7u));
+    Require(pursuit.activeWorldGeneration == 7u);
     Require(pursuit.IsActive());
     Require(pursuit.OwnsPursuit(nativePursuit));
     pursuit.SetCooldown(true);
@@ -597,8 +938,10 @@ int main() {
         120.0f, 2.0f, 220.0f};
     const float distantPosition[3] = {
         900.0f, 2.0f, 900.0f};
-    Require(continuation.Matches(
+    Require(!continuation.Matches(
         racer, "different", distantPosition, 1.0f));
+    Require(continuation.Matches(
+        racer, "is300", nearbyPosition, 1000.0f));
     Require(continuation.Matches(
         otherRacer, "is300", nearbyPosition,
         1000.0f));
@@ -691,14 +1034,12 @@ int main() {
         true, roster,
         cpa::PoliceRacePursuitState::Busted,
         100u);
-    Require(!raceUpdate.detachCompletedPursuit);
     raceUpdate = policeRace.Synchronize(
         event,
         static_cast<int>(cpa::PoliceRaceMode::Sprint),
         true, roster,
         cpa::PoliceRacePursuitState::Busted,
         3850u);
-    Require(raceUpdate.detachCompletedPursuit);
     raceUpdate = policeRace.Synchronize(
         event,
         static_cast<int>(cpa::PoliceRaceMode::Sprint),
@@ -720,7 +1061,13 @@ int main() {
         true, roster,
         cpa::PoliceRacePursuitState::Busted,
         8750u);
-    Require(raceUpdate.detachCompletedPursuit);
+    Require(!raceUpdate.finalizeVictory);
+    raceUpdate = policeRace.Synchronize(
+        event,
+        static_cast<int>(cpa::PoliceRaceMode::Sprint),
+        true, roster,
+        cpa::PoliceRacePursuitState::None,
+        8800u);
     Require(raceUpdate.finalizeVictory);
     policeRace.MarkFinalized();
     Require(
@@ -743,7 +1090,6 @@ int main() {
         cpa::PoliceRacePursuitState::Cooldown,
         10100u);
     Require(!raceUpdate.finalizeFailure);
-    Require(!raceUpdate.detachCompletedPursuit);
     raceUpdate = policeRace.Synchronize(
         event,
         static_cast<int>(cpa::PoliceRaceMode::Circuit),
@@ -758,14 +1104,12 @@ int main() {
         cpa::PoliceRacePursuitState::Evaded,
         10300u);
     Require(!raceUpdate.finalizeFailure);
-    Require(!raceUpdate.detachCompletedPursuit);
     raceUpdate = policeRace.Synchronize(
         event,
         static_cast<int>(cpa::PoliceRaceMode::Circuit),
         true, roster,
         cpa::PoliceRacePursuitState::None,
         14050u);
-    Require(!raceUpdate.detachCompletedPursuit);
     Require(!raceUpdate.finalizeFailure);
 
     policeRace.Reset();
@@ -796,7 +1140,9 @@ int main() {
         cpa::PoliceRacePursuitState::None,
         15200u);
     Require(raceUpdate.finalizeFailure);
-    Require(!cpa::PoliceRaceController::SupportsMode(2));
+    Require(cpa::PoliceRaceController::SupportsMode(2));
+    Require(cpa::PoliceRaceController::SupportsMode(5));
+    Require(!cpa::PoliceRaceController::SupportsMode(-1));
 
     cpa::CPoliceRace raceEntity{};
     void* const secondEvent =
@@ -881,6 +1227,7 @@ int main() {
     Require(
         musicUpdate.m_nControl >= 0 &&
         musicUpdate.m_nControl <= 127);
+    Require(musicUpdate.m_nControl >= 104);
     Require(pursuitMusic.IsAcquired());
     const int distantControl =
         musicUpdate.m_nControl;
@@ -894,6 +1241,42 @@ int main() {
         pursuitMusic.Synchronize(musicContext);
     Require(
         musicUpdate.m_nControl > distantControl);
+    const int closeControl = musicUpdate.m_nControl;
+
+    // Losing sight moves the control towards the quiet pursuit stems.  The
+    // same native pursuit must then produce an explicit reacquisition edge
+    // and recover promptly instead of remaining in the lost-target mix.
+    musicContext.m_bTargetInSight = false;
+    musicContext.m_bPursuitInCooldown = true;
+    musicContext.m_fDistanceToTargetSquared =
+        120.0f * 120.0f;
+    musicContext.m_fArrestProgress = 0.0f;
+    musicContext.m_fPoliceSpeed = 25.0f;
+    musicContext.m_fTargetSpeed = 25.0f;
+    for (int i = 0; i < 12; ++i) {
+        musicUpdate =
+            pursuitMusic.Synchronize(musicContext);
+        Require(!musicUpdate.m_bReacquired);
+    }
+    const int lostControl = musicUpdate.m_nControl;
+    Require(lostControl < closeControl);
+
+    musicContext.m_bTargetInSight = true;
+    musicContext.m_bPursuitInCooldown = false;
+    musicContext.m_fDistanceToTargetSquared =
+        50.0f * 50.0f;
+    musicContext.m_fArrestProgress = 0.4f;
+    musicContext.m_fPoliceSpeed = 40.0f;
+    musicContext.m_fTargetSpeed = 20.0f;
+    musicUpdate =
+        pursuitMusic.Synchronize(musicContext);
+    Require(musicUpdate.m_bReacquired);
+    Require(musicUpdate.m_bTargetInSight);
+    Require(!musicUpdate.m_bPursuitInCooldown);
+    Require(musicUpdate.m_nControl > lostControl + 20);
+    musicUpdate =
+        pursuitMusic.Synchronize(musicContext);
+    Require(!musicUpdate.m_bReacquired);
 
     // A completed target inside a police race retains the MusicFlow lease but
     // must not re-publish the terminal pursuit as active.
@@ -913,6 +1296,7 @@ int main() {
     Require(!musicUpdate.m_bAcquire);
     Require(musicUpdate.m_bRebind);
     Require(musicUpdate.m_bPublish);
+    Require(musicUpdate.m_nControl >= 104);
     Require(
         pursuitMusic.GetPursuit() ==
         secondNativePursuit);

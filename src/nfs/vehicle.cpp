@@ -37,13 +37,6 @@ CIVehicle CSimable::GetVehicle() const
             GetNativeObject()));
 }
 
-bool CSimable::SetRacerBustedGoal(
-    void* pPursuitAI) const
-{
-    return VehicleFacade::SetRacerBustedGoal(
-        GetNativeObject(), pPursuitAI);
-}
-
 CAIVehicle::CAIVehicle(void* pNativeAI)
     : m_pNativeAI(pNativeAI)
 {
@@ -182,11 +175,32 @@ bool CIVehicle::SetGlare(
         GetNativeObject(), nLight, bEnabled);
 }
 
+bool CIVehicle::SetPoliceLightChannels(
+    std::uint32_t nChannels,
+    bool bEnabled) const
+{
+    return VehicleFacade::SetPoliceLightChannels(
+        GetNativeObject(), nChannels, bEnabled);
+}
+
 void CIVehicle::SetPoliceLights(
     bool bEnabled) const
 {
     VehicleFacade::SetPoliceLights(
         GetNativeObject(), bEnabled);
+}
+
+bool CIVehicle::ForceStopOn() const
+{
+    return VehicleFacade::ForceStopOn(
+        GetNativeObject());
+}
+
+bool CIVehicle::ForceStopOn(
+    std::uint32_t nStopType) const
+{
+    return VehicleFacade::ForceStopOn(
+        GetNativeObject(), nStopType);
 }
 
 bool CIVehicle::CommitRacerBust() const
@@ -285,17 +299,18 @@ bool VehicleFacade::SetGlare(
 }
 
 void VehicleFacade::SetPoliceLights(void* vehicle, bool enabled) {
-    // These are VehicleFX::LightID bits used by the stock renderer for the
-    // red, blue and centre police-light channels. Rework Extras consumes the
-    // same native glare state, so no renderer-specific ownership is needed.
-    constexpr std::uint32_t kPoliceLightChannels[] = {
-        0x1000u,
-        0x2000u,
-        0x4000u,
-    };
-    for (const auto channel : kPoliceLightChannels) {
-        SetGlare(vehicle, channel, enabled);
-    }
+    SetPoliceLightChannels(
+        vehicle, game::vehicle_light::PoliceAll, enabled);
+}
+
+bool VehicleFacade::SetPoliceLightChannels(
+    void* vehicle, std::uint32_t channels, bool enabled) {
+    channels &= game::vehicle_light::PoliceAll;
+    if (channels == 0u) return true;
+
+    // Stock cop paths submit the combined mask in one virtual call. This is
+    // significant for renderers that observe the glare transition atomically.
+    return SetGlare(vehicle, channels, enabled);
 }
 
 const char* VehicleFacade::Name(void* vehicle) {
@@ -374,52 +389,31 @@ bool VehicleFacade::IsPoliceName(const char* szVehicleName) {
     return false;
 }
 
-bool VehicleFacade::SetRacerBustedGoal(void* simable, void* pursuitAi) {
-    if (!GameMemory::IsReadable(simable) || !GameMemory::IsReadable(pursuitAi)) {
-        return false;
-    }
+bool VehicleFacade::ForceStopOn(void* vehicle) {
+    return ForceStopOn(
+        vehicle, game::vehicle_stop::ForceStop);
+}
 
-    using SetAiFlagsFn =
+bool VehicleFacade::ForceStopOn(
+    void* vehicle,
+    std::uint32_t stopType) {
+    if (!GameMemory::IsReadable(vehicle)) return false;
+
+    using Function =
         void(CPA_THISCALL*)(void*, std::uint32_t);
-    using SetGoalFn =
-        void(CPA_THISCALL*)(void*, const std::uint32_t*);
-    using CommitGoalFn = void(CPA_THISCALL*)(void*);
-    using BuildStringHashFn =
-        std::uint32_t(CPA_CDECL*)(const char*);
-
-    const auto setAiFlags = GameMemory::VirtualFunction<SetAiFlagsFn>(
-        simable, game::slot::SimableSetAiFlags);
-    const auto setGoal = GameMemory::VirtualFunction<SetGoalFn>(
-        pursuitAi,
-        game::slot::PursuitAiSetInPositionGoal);
-    const auto commitGoal = GameMemory::VirtualFunction<CommitGoalFn>(
-        pursuitAi, game::slot::PursuitAiCommitGoal);
-    if (!setAiFlags || !setGoal || !commitGoal ||
+    const auto function = GameMemory::VirtualFunction<Function>(
+        vehicle, game::slot::VehicleForceStopOn);
+    if (!function ||
         !GameMemory::IsExecutableAddress(
-            reinterpret_cast<void*>(setAiFlags)) ||
-        !GameMemory::IsExecutableAddress(
-            reinterpret_cast<void*>(setGoal)) ||
-        !GameMemory::IsExecutableAddress(
-            reinterpret_cast<void*>(commitGoal))) {
+            reinterpret_cast<void*>(function))) {
         return false;
     }
 
-    const auto buildStringHash =
-        reinterpret_cast<BuildStringHashFn>(
-            GameMemory::Rebase(game::address::function::BuildStringHash));
-    if (!GameMemory::IsExecutableAddress(
-            reinterpret_cast<void*>(buildStringHash))) {
-        return false;
-    }
-
-    // This mirrors speed.exe:0x44463B..0x44466F. It transfers control of the
-    // caught vehicle to AIActionStopShort instead of touching its physics or
-    // the local player's input state.
-    setAiFlags(simable, 0x7000u);
-    const std::uint32_t stopGoal =
-        buildStringHash("AIGoalStopShort");
-    setGoal(pursuitAi, &stopGoal);
-    commitGoal(pursuitAi);
+    // Stock AI-racer arrest reaches this slot through speed.exe:0x005E9240.
+    // The caller chooses native ForceStopType flags. InstantStop is required
+    // for a FREE ROAM AI whose ordinary driving goal remains active after the
+    // pursuit object has entered the terminal Busted state.
+    function(vehicle, stopType);
     return true;
 }
 

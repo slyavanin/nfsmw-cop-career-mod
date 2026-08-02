@@ -15,6 +15,7 @@ struct SPolicePursuitMusicContext
     bool m_bJoinPending = false;
     bool m_bKeepBetweenTargets = false;
     bool m_bRaceOperation = false;
+    bool m_bPursuitInCooldown = false;
     bool m_bTargetInSight = false;
     bool m_bTargetBusted = false;
     float m_fDistanceToTargetSquared = 0.0f;
@@ -34,6 +35,10 @@ struct SPolicePursuitMusicUpdate
     bool m_bRelease = false;
     bool m_bRaceOperation = false;
     bool m_bControlValid = false;
+    bool m_bPursuitInCooldown = false;
+    bool m_bTargetInSight = false;
+    bool m_bTargetBusted = false;
+    bool m_bReacquired = false;
     int m_nControl = 0;
 };
 
@@ -55,12 +60,16 @@ public:
 private:
     int CalculateControl(
         const SPolicePursuitMusicContext& context,
-        bool bResetSmoothing);
+        bool bResetSmoothing,
+        bool bReacquired);
 
     void* m_pOperation = nullptr;
     void* m_pPursuit = nullptr;
     void* m_pTarget = nullptr;
     bool m_bAcquired = false;
+    bool m_bObservationInitialized = false;
+    bool m_bPreviousPursuitInCooldown = false;
+    bool m_bPreviousTargetInSight = false;
     float m_fPreviousDistance = -1.0f;
     float m_fSmoothedControl = 0.0f;
 };

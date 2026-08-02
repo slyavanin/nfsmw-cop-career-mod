@@ -18,7 +18,15 @@ struct SPoliceHookState
     hooks::ScriptSpawnCopFn m_pScriptSpawnCop = nullptr;
     hooks::NotifyRaceFinishedFn m_pNotifyRaceFinished = nullptr;
     hooks::CopManagerUpdateFn m_pCopManagerUpdate = nullptr;
+    hooks::PursuitSupportRequestFn m_pPursuitSupportRequest = nullptr;
     hooks::SoundAiSyncPursuitFn m_pSoundAiSyncPursuit = nullptr;
+    hooks::SoundAiUpdatePoliceVehiclesFn
+        m_pSoundAiUpdatePoliceVehicles = nullptr;
+    hooks::MusicFlowSetControlFn m_pMusicFlowSetControl = nullptr;
+    hooks::MusicFlowStopInteractiveFn m_pMusicFlowStopInteractive = nullptr;
+    hooks::MusicFlowStartLicensedFn m_pMusicFlowStartLicensed = nullptr;
+    hooks::EaxCopLostVisualFn m_pEaxCopLostVisual = nullptr;
+    hooks::FEPackageStartupFn m_pFEPackageStartup = nullptr;
 
     void* m_pSetCopGoalTrampoline = nullptr;
     void* m_pCarSfxContainerTrampoline = nullptr;
@@ -28,6 +36,11 @@ struct SPoliceHookState
     void* m_pFindInterfaceTrampoline = nullptr;
     void* m_pCopManagerUpdateTrampoline = nullptr;
     void* m_pCopManagerAddVehicleStub = nullptr;
+    void* m_pMusicFlowSetControlTrampoline = nullptr;
+    void* m_pSoundAiUpdatePoliceVehiclesTrampoline = nullptr;
+    void* m_pMusicFlowStopInteractiveTrampoline = nullptr;
+    void* m_pMusicFlowStartLicensedTrampoline = nullptr;
+    void* m_pFEPackageStartupTrampoline = nullptr;
 
     bool m_bCarSfxBindInstalled = false;
     bool m_bCarSfxContainerInstalled = false;
@@ -40,7 +53,14 @@ struct SPoliceHookState
     bool m_bHudPackageLoadInstalled = false;
     bool m_bCopManagerUpdateInstalled = false;
     bool m_bCopManagerAddVehicleInstalled = false;
+    bool m_bPursuitSupportRequestInstalled = false;
     bool m_bSoundAiSyncPursuitInstalled = false;
+    bool m_bSoundAiUpdatePoliceVehiclesInstalled = false;
+    bool m_bMusicFlowSetControlInstalled = false;
+    bool m_bMusicFlowStopInteractiveInstalled = false;
+    bool m_bMusicFlowStartLicensedInstalled = false;
+    bool m_bEaxCopLostVisualInstalled = false;
+    bool m_bFEPackageStartupInstalled = false;
 };
 
 } // namespace cpa

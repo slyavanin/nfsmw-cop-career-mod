@@ -22,13 +22,7 @@ private:
     }
 
     static void CPA_THISCALL StartPatrol(PlayerPursuitAiAdapter* self) {
-        if (self->racePursuitLocked) {
-            if (!self->raceEndSuppressedLogged) {
-                self->Log(
-                    "ignored native patrol transition while police race "
-                    "target remains unfinished");
-                self->raceEndSuppressedLogged = true;
-            }
+        if (self->DeferNativePursuitEnd()) {
             return;
         }
         if (self->inPursuit) {
@@ -41,14 +35,7 @@ private:
 
     static void CPA_THISCALL SetInPursuit(
         PlayerPursuitAiAdapter* self, bool value) {
-        if (!value &&
-            self->racePursuitLocked) {
-            if (!self->raceEndSuppressedLogged) {
-                self->Log(
-                    "ignored native pursuit disable while police race "
-                    "target remains unfinished");
-                self->raceEndSuppressedLogged = true;
-            }
+        if (!value && self->DeferNativePursuitEnd()) {
             return;
         }
         if (self->inPursuit != value) {
@@ -80,13 +67,7 @@ private:
     }
 
     static void CPA_THISCALL EndPursuit(PlayerPursuitAiAdapter* self) {
-        if (self->racePursuitLocked) {
-            if (!self->raceEndSuppressedLogged) {
-                self->Log(
-                    "ignored native pursuit end while police race "
-                    "target remains unfinished");
-                self->raceEndSuppressedLogged = true;
-            }
+        if (self->DeferNativePursuitEnd()) {
             return;
         }
         self->Log("native IPursuitAI ended police-player pursuit");
@@ -286,8 +267,9 @@ PlayerPursuitAiAdapter::PlayerPursuitAiAdapter(LogSink logSink)
       logSink(logSink) {}
 
 void PlayerPursuitAiAdapter::StartPatrol() {
-    racePursuitLocked = false;
-    raceEndSuppressedLogged = false;
+    retainNativePursuit = false;
+    nativePursuitEndDeferred = false;
+    nativePursuitEndDeferredLogged = false;
     inPursuit = false;
     canSeeTarget = false;
     withinEngagementRadius = false;
@@ -298,14 +280,17 @@ void PlayerPursuitAiAdapter::StartPatrol() {
 
 void PlayerPursuitAiAdapter::StartPursuit(void* target) {
     if (target) pursuitTarget = target;
+    nativePursuitEndDeferred = false;
+    nativePursuitEndDeferredLogged = false;
     inPursuit = true;
     withinEngagementRadius = false;
     targetSeenAt = GetTickCount();
 }
 
 void PlayerPursuitAiAdapter::EndPursuit() {
-    racePursuitLocked = false;
-    raceEndSuppressedLogged = false;
+    retainNativePursuit = false;
+    nativePursuitEndDeferred = false;
+    nativePursuitEndDeferredLogged = false;
     inPursuit = false;
     inFormation = false;
     inPosition = false;
@@ -313,15 +298,30 @@ void PlayerPursuitAiAdapter::EndPursuit() {
     withinEngagementRadius = false;
 }
 
-void PlayerPursuitAiAdapter::SetRacePursuitLock(
-    bool enabled) {
-    racePursuitLocked = enabled;
-    if (enabled) {
-        canSeeTarget = true;
-        targetSeenAt = GetTickCount();
-    } else {
-        raceEndSuppressedLogged = false;
+void PlayerPursuitAiAdapter::SetNativePursuitRetention(bool enabled) {
+    retainNativePursuit = enabled;
+}
+
+bool PlayerPursuitAiAdapter::DeferNativePursuitEnd() {
+    if (!retainNativePursuit) {
+        return false;
     }
+    nativePursuitEndDeferred = true;
+    if (!nativePursuitEndDeferredLogged) {
+        Log(
+            "deferred transient native IPursuitAI end for active police-player pursuit");
+        nativePursuitEndDeferredLogged = true;
+    }
+    return true;
+}
+
+bool PlayerPursuitAiAdapter::NativePursuitEndDeferred() const {
+    return nativePursuitEndDeferred;
+}
+
+void PlayerPursuitAiAdapter::ClearDeferredNativePursuitEnd() {
+    nativePursuitEndDeferred = false;
+    nativePursuitEndDeferredLogged = false;
 }
 
 void PlayerPursuitAiAdapter::Log(const char* message) const {

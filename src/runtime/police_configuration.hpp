@@ -15,13 +15,17 @@ struct SPoliceConfiguration
     bool m_bDebugLog = false;
     bool m_bIgnoreTrackBarriers = true;
     bool m_bSirenEnabled = true;
+    bool m_bSirenFollowsGameCarVolume = true;
     bool m_bShowTargetInfo = false;
     bool m_bDebugTargetOverlay = true;
     bool m_bSpeedDetectionEnabled = true;
     bool m_bBullhornEnabled = true;
     bool m_bRacerHeatEnabled = true;
+    bool m_bPoliceFleetEnabled = false;
+    bool m_bPoliceCareerMenuEnabled = true;
 
     DWORD m_dwRetargetInterval = 250;
+    int m_nPursuitKey = 'H';
     float m_fSpeedLimit = 80.0f / 3.6f;
     float m_fDetectionRange = 140.0f;
     float m_fDetectionFOVCosine = 0.5f;
@@ -37,6 +41,8 @@ struct SPoliceConfiguration
     int m_nFreeroamMinimumHeat = 3;
     int m_nRaceMinimumHeat = 3;
     int m_nFallbackMaximumHeat = 5;
+    DWORD m_dwBackupArrivalMs = 8000;
+    char m_szBackupFallbackVehicle[32] = "copmidsize";
 
     PoliceAbilityBinding m_abilityKeys[4] = {
         {'1', VK_NUMPAD8, nullptr},

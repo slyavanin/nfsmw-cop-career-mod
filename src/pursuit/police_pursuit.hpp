@@ -17,10 +17,12 @@ namespace cpa
 struct SPolicePursuitDetection
 {
     void* m_pSpeedingCandidate = nullptr;
+    std::uint32_t m_nCandidateWorldGeneration = 0;
     DWORD m_dwCandidateSince = 0;
     DWORD m_dwCandidateLastSeen = 0;
     void* m_pAcceptedOffender = nullptr;
-    bool m_bEnterWasDown = false;
+    std::uint32_t m_nAcceptedWorldGeneration = 0;
+    bool m_bPursuitKeyWasDown = false;
     DWORD m_dwNextRequest = 0;
 };
 
@@ -38,6 +40,7 @@ struct SPolicePursuitDiagnostics
 struct SPolicePursuitArrest
 {
     void* m_pTarget = nullptr;
+    std::uint32_t m_nTargetWorldGeneration = 0;
     DWORD m_dwNextStopGoal = 0;
     bool m_bStopGoalAssigned = false;
 };

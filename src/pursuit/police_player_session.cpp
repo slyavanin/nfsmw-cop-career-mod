@@ -8,13 +8,19 @@ void PolicePlayerPursuitSession::Reset() {
     candidateTarget = nullptr;
     activeTarget = nullptr;
     activePursuit = nullptr;
+    candidateWorldGeneration = 0;
+    activeWorldGeneration = 0;
     joinStartedAt = 0;
 }
 
 void PolicePlayerPursuitSession::SelectCandidate(
-    void* targetSimable) {
+    void* targetSimable,
+    std::uint32_t targetWorldGeneration) {
     if (IsActive() || IsJoining() || HasJoinFailed()) return;
     candidateTarget = targetSimable;
+    candidateWorldGeneration = targetSimable
+        ? targetWorldGeneration
+        : 0;
     phase = targetSimable
         ? PolicePursuitPhase::Candidate
         : PolicePursuitPhase::Patrol;
@@ -22,24 +28,34 @@ void PolicePlayerPursuitSession::SelectCandidate(
 
 void PolicePlayerPursuitSession::BeginJoin(
     void* vehicle, void* targetSimable,
-    std::uint32_t timestamp) {
+    std::uint32_t timestamp,
+    std::uint32_t targetWorldGeneration) {
     playerVehicle = vehicle;
     candidateTarget = targetSimable;
+    candidateWorldGeneration = targetWorldGeneration;
     activeTarget = nullptr;
     activePursuit = nullptr;
+    activeWorldGeneration = 0;
     joinStartedAt = timestamp;
     phase = PolicePursuitPhase::JoinPending;
 }
 
 bool PolicePlayerPursuitSession::Activate(
-    void* pursuit, void* targetSimable) {
+    void* pursuit, void* targetSimable,
+    std::uint32_t targetWorldGeneration) {
     if (!pursuit || !targetSimable) return false;
     if (candidateTarget && candidateTarget != targetSimable) {
+        return false;
+    }
+    if (candidateWorldGeneration &&
+        candidateWorldGeneration != targetWorldGeneration) {
         return false;
     }
     activePursuit = pursuit;
     activeTarget = targetSimable;
     candidateTarget = targetSimable;
+    candidateWorldGeneration = targetWorldGeneration;
+    activeWorldGeneration = targetWorldGeneration;
     phase = PolicePursuitPhase::Active;
     return true;
 }
@@ -48,6 +64,7 @@ void PolicePlayerPursuitSession::FailJoin() {
     phase = PolicePursuitPhase::JoinFailed;
     activeTarget = nullptr;
     activePursuit = nullptr;
+    activeWorldGeneration = 0;
 }
 
 void PolicePlayerPursuitSession::SetCooldown(bool cooldown) {
@@ -61,6 +78,7 @@ void PolicePlayerPursuitSession::Finish() {
     phase = PolicePursuitPhase::Finished;
     activePursuit = nullptr;
     activeTarget = nullptr;
+    activeWorldGeneration = 0;
 }
 
 bool PolicePlayerPursuitSession::IsJoining() const {

@@ -17,7 +17,6 @@ public:
     bool IsValid() const;
     void* GetNativeObject() const;
     CIVehicle GetVehicle() const;
-    bool SetRacerBustedGoal(void* pPursuitAI) const;
 
 private:
     void* m_pNativeSimable = nullptr;
@@ -62,7 +61,11 @@ public:
     void* FindInterface(std::uintptr_t nHandleFunction) const;
     bool SetGlare(
         std::uint32_t nLight, bool bEnabled) const;
+    bool SetPoliceLightChannels(
+        std::uint32_t nChannels, bool bEnabled) const;
     void SetPoliceLights(bool bEnabled) const;
+    bool ForceStopOn() const;
+    bool ForceStopOn(std::uint32_t nStopType) const;
     bool CommitRacerBust() const;
 
 private:
@@ -81,6 +84,8 @@ public:
     static bool Heading(void* vehicle, Vector3* heading);
     static bool SetGlare(
         void* vehicle, std::uint32_t light, bool enabled);
+    static bool SetPoliceLightChannels(
+        void* vehicle, std::uint32_t channels, bool enabled);
     static void SetPoliceLights(void* vehicle, bool enabled);
     static const char* Name(void* vehicle);
     static bool IsDestroyed(void* vehicle);
@@ -91,8 +96,9 @@ public:
     static void* AiVehicle(void* ai);
     static bool IsPoliceAi(void* ai);
     static bool IsPoliceName(const char* szVehicleName);
-    static bool SetRacerBustedGoal(
-        void* simable, void* pursuitAi);
+    static bool ForceStopOn(void* vehicle);
+    static bool ForceStopOn(
+        void* vehicle, std::uint32_t stopType);
     static bool CommitRacerBust(void* vehicle);
 };
 

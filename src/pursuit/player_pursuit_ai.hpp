@@ -63,7 +63,10 @@ public:
     void StartPatrol();
     void StartPursuit(void* target);
     void EndPursuit();
-    void SetRacePursuitLock(bool enabled);
+    void SetNativePursuitRetention(bool enabled);
+    bool DeferNativePursuitEnd();
+    bool NativePursuitEndDeferred() const;
+    void ClearDeferredNativePursuitEnd();
     void Log(const char* message) const;
 
     // This layout is consumed through the native IPursuitAI vtable. Keep the
@@ -89,8 +92,9 @@ public:
     bool requestReturnedLogged = false;
     bool startPursuitLogged = false;
     bool setInPursuitLogged = false;
-    bool racePursuitLocked = false;
-    bool raceEndSuppressedLogged = false;
+    bool retainNativePursuit = false;
+    bool nativePursuitEndDeferred = false;
+    bool nativePursuitEndDeferredLogged = false;
     LogSink logSink = nullptr;
 };
 

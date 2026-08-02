@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 namespace cpa::nfs
 {
@@ -47,9 +48,29 @@ public:
     explicit CHudPursuitBoard(void* pNativeWidget);
 
     bool IsValid() const;
+    void* GetNativeObject() const;
+    bool SetVisible(bool bVisible) const;
+    bool SetSecondaryVisible(bool bVisible) const;
+    bool SetAuxiliaryProgress(float fProgress) const;
+    bool SetArrestEvadeProgress(
+        float fProgress, bool bBusted) const;
+    bool SetBackupSeconds(float fSeconds) const;
+    bool SetTargetInSight(bool bInSight) const;
+    bool SetElapsedSeconds(float fSeconds) const;
+    bool SetGaugeCurrent(float fValue) const;
+    bool SetGaugeMaximum(float fValue) const;
+    bool SetUnitCount(int nCount) const;
+    bool SetTakedownCount(
+        int nCount, std::uint32_t nVehicleClassHash,
+        int nScoreMultiplier, int nReserved) const;
+    bool SetInfractionCount(int nCount) const;
+    bool SetScore(std::uint32_t nScore) const;
+    bool SetSpecialUnitPresent(bool bPresent) const;
+    bool SetBounty(std::uint32_t nBounty) const;
     bool SetModel(
         bool bVisible, float fArrestProgress,
-        bool bBusted, int nUnitCount) const;
+        bool bBusted, float fBackupSeconds,
+        int nUnitCount) const;
 
 private:
     void* GetInterface() const;
@@ -63,9 +84,14 @@ public:
     explicit CHudBustedMeter(void* pNativeWidget);
 
     bool IsValid() const;
+    bool SetVisible(bool bVisible) const;
+    bool SetReady(bool bReady) const;
+    bool SetProgress(float fProgress) const;
+    bool SetBusted(bool bBusted) const;
     void HideAndReset() const;
 
 private:
+    void* GetInterface() const;
     void* m_pNativeWidget = nullptr;
 };
 
@@ -76,9 +102,11 @@ public:
     explicit CHudGetAwayMeter(void* pNativeWidget);
 
     bool IsValid() const;
+    bool SetVisible(bool bVisible) const;
     void Hide() const;
 
 private:
+    void* GetInterface() const;
     void* m_pNativeWidget = nullptr;
 };
 

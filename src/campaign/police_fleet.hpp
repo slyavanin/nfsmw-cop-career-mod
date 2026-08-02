@@ -1,0 +1,29 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace cpa {
+
+// A service vehicle is assigned when CurrentBin reaches unlockAtBin.  Most
+// Wanted counts down from Blacklist #15 (bin 16) to Razor (bin 1), so smaller
+// values represent later campaign progress.
+struct PoliceFleetVehicle final {
+    const char* presetName = nullptr;
+    const char* assignmentName = nullptr;
+    std::uint8_t unlockAtBin = 16;
+};
+
+class PoliceFleetProgression final {
+public:
+    static const std::array<PoliceFleetVehicle, 4>& Vehicles();
+    static bool IsValidCareerBin(std::uint8_t currentBin);
+    static bool IsUnlocked(
+        std::uint8_t currentBin,
+        const PoliceFleetVehicle& vehicle);
+    static std::size_t UnlockedVehicleCount(
+        std::uint8_t currentBin);
+};
+
+}  // namespace cpa

@@ -121,10 +121,8 @@ bool CPolicePursuitContinuation::Matches(
     {
         return false;
     }
-    if (pSimable == m_snapshot.m_pTransientSimable)
-    {
-        return true;
-    }
+    // Native addresses are recyclable during the race -> Free Roam world
+    // transition. Pointer equality is therefore not an identity check here.
     if (!HasText(m_snapshot.m_szVehicleName) ||
         !HasText(szVehicleName) ||
         std::strcmp(
@@ -133,7 +131,11 @@ bool CPolicePursuitContinuation::Matches(
     {
         return false;
     }
-    if (!m_snapshot.m_bHasPosition || !pPosition)
+    if (m_snapshot.m_bHasPosition && !pPosition)
+    {
+        return false;
+    }
+    if (!m_snapshot.m_bHasPosition)
     {
         return true;
     }

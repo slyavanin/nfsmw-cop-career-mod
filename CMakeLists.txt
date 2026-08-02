@@ -8,6 +8,10 @@ endif()
 option(CPA_BUILD_LOAD_TEST "Build the standalone DLL loading smoke test" OFF)
 
 add_library(CopPlayerAlly SHARED
+    src/campaign/police_career.cpp
+    src/campaign/police_career.hpp
+    src/campaign/police_fleet.cpp
+    src/campaign/police_fleet.hpp
     src/audio/police_pursuit_music.cpp
     src/audio/police_pursuit_music.hpp
     src/audio/police_siren.cpp
@@ -60,6 +64,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/cop_manager.hpp
     src/nfs/feng_package.cpp
     src/nfs/feng_package.hpp
+    src/nfs/frontend_career.cpp
+    src/nfs/frontend_career.hpp
     src/nfs/game_memory.hpp
     src/nfs/hud_minimap.cpp
     src/nfs/hud_minimap.hpp
@@ -69,6 +75,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/interactive_music.hpp
     src/nfs/perpetrator.cpp
     src/nfs/perpetrator.hpp
+    src/nfs/police_career_menu.cpp
+    src/nfs/police_career_menu.hpp
     src/nfs/pursuit.cpp
     src/nfs/pursuit.hpp
     src/nfs/race_status.cpp
@@ -83,6 +91,8 @@ add_library(CopPlayerAlly SHARED
     src/race/police_race_controller.hpp
     src/race/police_race.cpp
     src/race/police_race.hpp
+    src/resources/lzc_resource_loader.cpp
+    src/resources/lzc_resource_loader.hpp
     src/runtime/police_configuration.hpp
     src/runtime/police_player_lifecycle.cpp
     src/runtime/police_player_lifecycle.hpp
@@ -131,6 +141,8 @@ if(CPA_BUILD_LOAD_TEST)
     add_executable(CopPlayerAllyLoadTest tests/load_test.cpp)
     add_executable(CopPlayerAllyCoreTest
         tests/core_test.cpp
+        src/campaign/police_career.cpp
+        src/campaign/police_fleet.cpp
         src/audio/police_pursuit_music.cpp
         src/audio/police_siren.cpp
         src/audio/siren_math.cpp

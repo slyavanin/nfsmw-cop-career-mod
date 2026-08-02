@@ -17,11 +17,16 @@ enum class PolicePursuitPhase : std::uint8_t {
 class PolicePlayerPursuitSession {
 public:
     void Reset();
-    void SelectCandidate(void* targetSimable);
+    void SelectCandidate(
+        void* targetSimable,
+        std::uint32_t targetWorldGeneration = 0);
     void BeginJoin(
         void* playerVehicle, void* targetSimable,
-        std::uint32_t timestamp);
-    bool Activate(void* pursuit, void* targetSimable);
+        std::uint32_t timestamp,
+        std::uint32_t targetWorldGeneration = 0);
+    bool Activate(
+        void* pursuit, void* targetSimable,
+        std::uint32_t targetWorldGeneration = 0);
     void FailJoin();
     void SetCooldown(bool cooldown);
     void Finish();
@@ -36,6 +41,8 @@ public:
     void* candidateTarget = nullptr;
     void* activeTarget = nullptr;
     void* activePursuit = nullptr;
+    std::uint32_t candidateWorldGeneration = 0;
+    std::uint32_t activeWorldGeneration = 0;
     std::uint32_t joinStartedAt = 0;
 };
 

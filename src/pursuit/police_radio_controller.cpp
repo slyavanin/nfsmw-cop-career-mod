@@ -13,6 +13,10 @@ constexpr std::uint32_t kBustedOutcomeHoldMilliseconds =
     3500u;
 constexpr std::uint32_t kTargetSwitchHoldMilliseconds =
     5000u;
+constexpr std::uint32_t kRoadblockReportTimeoutMilliseconds =
+    2500u;
+constexpr std::uint32_t kRoadblockReportDedupeMilliseconds =
+    8000u;
 
 bool DeadlinePending(
     std::uint32_t deadline, std::uint32_t now) {
@@ -51,9 +55,29 @@ void PoliceRadioController::BeginTargetSwitch(
     startContextPrepared_ = false;
 }
 
+void PoliceRadioController::QueueRoadblockReport(
+    void* pursuit, std::uint32_t now) {
+    if (!nfs::CAIPursuit(pursuit).IsValid()) {
+        return;
+    }
+    if (lastRoadblockPursuit_ == pursuit &&
+        static_cast<std::int32_t>(
+            now - lastRoadblockReportAt_) <
+            static_cast<std::int32_t>(
+                kRoadblockReportDedupeMilliseconds)) {
+        return;
+    }
+    pendingRoadblockPursuit_ = pursuit;
+    pendingRoadblockUntil_ =
+        now + kRoadblockReportTimeoutMilliseconds;
+}
+
 void PoliceRadioController::Clear() {
     ForgetOutcomeState();
     ForgetTargetSwitch();
+    ForgetRoadblockReport();
+    lastRoadblockPursuit_ = nullptr;
+    lastRoadblockReportAt_ = 0;
     DeactivatePursuit();
 }
 
@@ -71,6 +95,11 @@ void PoliceRadioController::ForgetTargetSwitch() {
     targetSwitchSourcePursuit_ = nullptr;
     targetSwitchDeadline_ = 0;
     targetSwitchPending_ = false;
+}
+
+void PoliceRadioController::ForgetRoadblockReport() {
+    pendingRoadblockPursuit_ = nullptr;
+    pendingRoadblockUntil_ = 0;
 }
 
 void PoliceRadioController::ForgetOutcomeState() {
@@ -117,6 +146,8 @@ PoliceRadioController::Synchronize(
             // pursuit-start exchange.
             if (pursuitChanged ||
                 pursuit == targetSwitchSourcePursuit_) {
+                update.targetSwitchReacquired =
+                    pursuitChanged;
                 ForgetTargetSwitch();
                 update.targetSwitchCompleted = true;
                 startReportPursuit_ = nullptr;
@@ -140,12 +171,30 @@ PoliceRadioController::Synchronize(
         if (!pursuitChanged &&
             pursuitInCooldown_ &&
             !pursuitInCooldown) {
+            update.targetReacquired = true;
             update.cooldownRecovery =
                 soundAi_.RestorePursuitAfterCooldown(
                     soundAiActivity, pursuit);
         }
         pursuitInCooldown_ = pursuitInCooldown;
         SetPursuit(pursuit, true);
+
+        if (pendingRoadblockPursuit_) {
+            if (pendingRoadblockPursuit_ != pursuit ||
+                !DeadlinePending(
+                    pendingRoadblockUntil_, now)) {
+                ForgetRoadblockReport();
+            } else {
+                update.roadblock =
+                    soundAi_.DispatchRoadblockReport(
+                        soundAiActivity, pursuit);
+                if (update.roadblock.invoked) {
+                    lastRoadblockPursuit_ = pursuit;
+                    lastRoadblockReportAt_ = now;
+                    ForgetRoadblockReport();
+                }
+            }
+        }
 
         if (startReportPending_ &&
             startReportPursuit_ == pursuit) {
@@ -263,6 +312,15 @@ bool PoliceRadioController::IsActive() const {
     return InterlockedCompareExchange(
                const_cast<volatile long*>(&active_),
                0L, 0L) != 0;
+}
+
+bool PoliceRadioController::ShouldSuppressLostVisual(
+    std::uint32_t now) const {
+    return (targetSwitchPending_ &&
+            DeadlinePending(targetSwitchDeadline_, now)) ||
+        (outcomePursuit_ != nullptr &&
+         (!outcomeHoldFinished_ ||
+          DeadlinePending(outcomeHoldUntil_, now)));
 }
 
 PoliceRadioPromotion

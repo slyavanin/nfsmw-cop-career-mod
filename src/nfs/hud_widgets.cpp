@@ -39,6 +39,30 @@ void* ValidateInterface(
         : nullptr;
 }
 
+template <typename... TArgs>
+bool CallInterfaceSlot(
+    void* pInterface, std::size_t nSlot,
+    TArgs... args)
+{
+    if (!pInterface)
+    {
+        return false;
+    }
+    using TFunction =
+        void(CPA_THISCALL*)(void*, TArgs...);
+    const auto function =
+        GameMemory::VirtualFunction<TFunction>(
+            pInterface, nSlot);
+    if (!function ||
+        !GameMemory::IsExecutableAddress(
+            reinterpret_cast<void*>(function)))
+    {
+        return false;
+    }
+    function(pInterface, args...);
+    return true;
+}
+
 }
 
 CFEText::CFEText(void* pNativeText)
@@ -266,9 +290,152 @@ bool CHudPursuitBoard::IsValid() const
     return GetInterface() != nullptr;
 }
 
+void* CHudPursuitBoard::GetNativeObject() const
+{
+    return IsValid() ? m_pNativeWidget : nullptr;
+}
+
+bool CHudPursuitBoard::SetVisible(bool bVisible) const
+{
+    return CallInterfaceSlot(
+        GetInterface(), game::slot::PursuitBoardVisible,
+        bVisible);
+}
+
+bool CHudPursuitBoard::SetSecondaryVisible(
+    bool bVisible) const
+{
+    return CallInterfaceSlot(
+        GetInterface(),
+        game::slot::PursuitBoardSecondaryVisible,
+        bVisible);
+}
+
+bool CHudPursuitBoard::SetAuxiliaryProgress(
+    float fProgress) const
+{
+    return std::isfinite(fProgress) &&
+        CallInterfaceSlot(
+            GetInterface(),
+            game::slot::PursuitBoardAuxiliaryProgress,
+            fProgress);
+}
+
+bool CHudPursuitBoard::SetArrestEvadeProgress(
+    float fProgress, bool bBusted) const
+{
+    return std::isfinite(fProgress) &&
+        CallInterfaceSlot(
+            GetInterface(),
+            game::slot::PursuitBoardArrestProgress,
+            fProgress, bBusted);
+}
+
+bool CHudPursuitBoard::SetBackupSeconds(
+    float fSeconds) const
+{
+    return std::isfinite(fSeconds) &&
+        CallInterfaceSlot(
+            GetInterface(),
+            game::slot::PursuitBoardBackupSeconds,
+            fSeconds);
+}
+
+bool CHudPursuitBoard::SetTargetInSight(
+    bool bInSight) const
+{
+    return CallInterfaceSlot(
+        GetInterface(),
+        game::slot::PursuitBoardTargetInSight,
+        bInSight);
+}
+
+bool CHudPursuitBoard::SetElapsedSeconds(
+    float fSeconds) const
+{
+    return std::isfinite(fSeconds) &&
+        CallInterfaceSlot(
+            GetInterface(),
+            game::slot::PursuitBoardElapsedSeconds,
+            fSeconds);
+}
+
+bool CHudPursuitBoard::SetGaugeCurrent(
+    float fValue) const
+{
+    return std::isfinite(fValue) &&
+        CallInterfaceSlot(
+            GetInterface(),
+            game::slot::PursuitBoardGaugeCurrent,
+            fValue);
+}
+
+bool CHudPursuitBoard::SetGaugeMaximum(
+    float fValue) const
+{
+    return std::isfinite(fValue) &&
+        CallInterfaceSlot(
+            GetInterface(),
+            game::slot::PursuitBoardGaugeMaximum,
+            fValue);
+}
+
+bool CHudPursuitBoard::SetUnitCount(int nCount) const
+{
+    return CallInterfaceSlot(
+        GetInterface(), game::slot::PursuitBoardUnitCount,
+        nCount);
+}
+
+bool CHudPursuitBoard::SetTakedownCount(
+    int nCount, std::uint32_t nVehicleClassHash,
+    int nScoreMultiplier, int nReserved) const
+{
+    return CallInterfaceSlot(
+        GetInterface(),
+        game::slot::PursuitBoardTakedownCount,
+        nCount, nVehicleClassHash,
+        nScoreMultiplier, nReserved);
+}
+
+bool CHudPursuitBoard::SetInfractionCount(
+    int nCount) const
+{
+    return CallInterfaceSlot(
+        GetInterface(),
+        game::slot::PursuitBoardInfractionCount,
+        nCount);
+}
+
+bool CHudPursuitBoard::SetScore(
+    std::uint32_t nScore) const
+{
+    return CallInterfaceSlot(
+        GetInterface(), game::slot::PursuitBoardScore,
+        nScore);
+}
+
+bool CHudPursuitBoard::SetSpecialUnitPresent(
+    bool bPresent) const
+{
+    return CallInterfaceSlot(
+        GetInterface(),
+        game::slot::PursuitBoardSpecialUnitPresent,
+        bPresent);
+}
+
+bool CHudPursuitBoard::SetBounty(
+    std::uint32_t nBounty) const
+{
+    return CallInterfaceSlot(
+        GetInterface(), game::slot::PursuitBoardBounty,
+        nBounty);
+}
+
 bool CHudPursuitBoard::SetModel(
     bool bVisible, float fArrestProgress,
-    bool bBusted, int nUnitCount) const
+    bool bBusted, float fBackupSeconds,
+    int nUnitCount) const
 {
     void* pInterface = GetInterface();
     if (!pInterface)
@@ -282,6 +449,8 @@ bool CHudPursuitBoard::SetModel(
         void(CPA_THISCALL*)(void*, float, bool);
     using TSetUnitCount =
         void(CPA_THISCALL*)(void*, int);
+    using TSetBackupSeconds =
+        void(CPA_THISCALL*)(void*, float);
     const auto setVisible =
         GameMemory::VirtualFunction<TSetVisible>(
             pInterface,
@@ -294,6 +463,10 @@ bool CHudPursuitBoard::SetModel(
         GameMemory::VirtualFunction<TSetUnitCount>(
             pInterface,
             game::slot::PursuitBoardUnitCount);
+    const auto setBackupSeconds =
+        GameMemory::VirtualFunction<TSetBackupSeconds>(
+            pInterface,
+            game::slot::PursuitBoardBackupSeconds);
     if (setVisible !=
             reinterpret_cast<TSetVisible>(
                 GameMemory::Rebase(
@@ -304,6 +477,11 @@ bool CHudPursuitBoard::SetModel(
                 GameMemory::Rebase(
                     game::address::function::
                         SetPursuitBoardArrestProgress)) ||
+        setBackupSeconds !=
+            reinterpret_cast<TSetBackupSeconds>(
+                GameMemory::Rebase(
+                    game::address::function::
+                        SetPursuitBoardBackupSeconds)) ||
         setUnitCount !=
             reinterpret_cast<TSetUnitCount>(
                 GameMemory::Rebase(
@@ -326,10 +504,16 @@ bool CHudPursuitBoard::SetModel(
     {
         nUnitCount = 0;
     }
+    if (!std::isfinite(fBackupSeconds) ||
+        fBackupSeconds < 0.0f)
+    {
+        fBackupSeconds = 0.0f;
+    }
 
     setVisible(pInterface, bVisible);
     setArrestProgress(
         pInterface, fArrestProgress, bBusted);
+    setBackupSeconds(pInterface, fBackupSeconds);
     setUnitCount(pInterface, nUnitCount);
     return true;
 }
@@ -342,12 +526,45 @@ CHudBustedMeter::CHudBustedMeter(
 
 bool CHudBustedMeter::IsValid() const
 {
+    return GetInterface() != nullptr;
+}
+
+void* CHudBustedMeter::GetInterface() const
+{
     return ValidateInterface(
-               m_pNativeWidget,
-               game::address::vtable::BustedMeter,
-               game::address::vtable::
-                   BustedMeterInterface,
-               0x52u) != nullptr;
+        m_pNativeWidget,
+        game::address::vtable::BustedMeter,
+        game::address::vtable::BustedMeterInterface,
+        0x58u);
+}
+
+bool CHudBustedMeter::SetVisible(bool bVisible) const
+{
+    return CallInterfaceSlot(
+        GetInterface(), game::slot::BustedMeterVisible,
+        bVisible);
+}
+
+bool CHudBustedMeter::SetReady(bool bReady) const
+{
+    return CallInterfaceSlot(
+        GetInterface(), game::slot::BustedMeterReady,
+        bReady);
+}
+
+bool CHudBustedMeter::SetProgress(float fProgress) const
+{
+    return std::isfinite(fProgress) &&
+        CallInterfaceSlot(
+            GetInterface(), game::slot::BustedMeterProgress,
+            fProgress);
+}
+
+bool CHudBustedMeter::SetBusted(bool bBusted) const
+{
+    return CallInterfaceSlot(
+        GetInterface(), game::slot::BustedMeterBusted,
+        bBusted);
 }
 
 void CHudBustedMeter::HideAndReset() const
@@ -376,12 +593,23 @@ CHudGetAwayMeter::CHudGetAwayMeter(
 
 bool CHudGetAwayMeter::IsValid() const
 {
+    return GetInterface() != nullptr;
+}
+
+void* CHudGetAwayMeter::GetInterface() const
+{
     return ValidateInterface(
-               m_pNativeWidget,
-               game::address::vtable::GetAwayMeter,
-               game::address::vtable::
-                   GetAwayMeterInterface,
-               0x44u) != nullptr;
+        m_pNativeWidget,
+        game::address::vtable::GetAwayMeter,
+        game::address::vtable::GetAwayMeterInterface,
+        0x48u);
+}
+
+bool CHudGetAwayMeter::SetVisible(bool bVisible) const
+{
+    return CallInterfaceSlot(
+        GetInterface(), game::slot::GetAwayMeterVisible,
+        static_cast<std::uint32_t>(bVisible));
 }
 
 void CHudGetAwayMeter::Hide() const

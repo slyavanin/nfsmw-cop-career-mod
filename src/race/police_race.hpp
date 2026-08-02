@@ -12,7 +12,6 @@ struct SPoliceRaceRuntime
     DWORD m_dwNextPursuit = 0;
     bool m_bResolutionInProgress = false;
     bool m_bFinishSuppressionLogged = false;
-    void* m_pSearchSuppressionLoggedPursuit = nullptr;
 };
 
 // Event-scoped police objective and finish-line roster. The event pointer is
