@@ -165,3 +165,9 @@ than silently converting it. Selecting an ordinary racer profile from
 **Загрузить** leaves Police Career inactive. Back/cancel never creates a
 sidecar. This closes the two stock-menu gaps without replacing the game's
 profile UI, serializer or car database.
+
+Before **Новая служба** opens Profile Manager, all existing native profiles
+are snapshotted and the active profile name is retained as a second guard. If
+that snapshot cannot be proven complete, the action is blocked. A sidecar is
+created only when the selected active profile has a different name and did not
+exist in the snapshot; file enumeration alone can never convert a racer save.

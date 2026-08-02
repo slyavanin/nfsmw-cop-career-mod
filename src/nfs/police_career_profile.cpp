@@ -223,10 +223,16 @@ bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
     EnterCriticalSection(&m_lock);
     if (m_bNewProfileSelectionPending)
     {
-        bRejectExisting =
+        const bool bSameAsBaseline =
+            m_szNewSelectionBaselineName[0] != '\0' &&
+            lstrcmpiA(
+                szProfileName,
+                m_szNewSelectionBaselineName) == 0;
+        bRejectExisting = bSameAsBaseline ||
             WasProfilePresentBeforeNewService(szNativePath);
         bCreateNew = !bRejectExisting;
         m_bNewProfileSelectionPending = false;
+        m_szNewSelectionBaselineName[0] = '\0';
     }
     LeaveCriticalSection(&m_lock);
     if (bCreateNew)
@@ -240,16 +246,37 @@ bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
     return ActivateNativeProfile(szNativePath);
 }
 
-void CPoliceCareerProfile::BeginNewProfileSelection()
+bool CPoliceCareerProfile::BeginNewProfileSelection()
 {
-    if (!m_bInstalled) return;
+    if (!m_bInstalled) return false;
     RefreshFromActiveUserProfile();
-    SnapshotExistingProfiles();
+    EnterCriticalSection(&m_lock);
+    const char* const szActiveName =
+        LastPathPart(m_szActiveNativePath);
+    if (!szActiveName || szActiveName[0] == '\0')
+    {
+        LeaveCriticalSection(&m_lock);
+        Log("New Service blocked: active native profile path is unknown");
+        return false;
+    }
+    lstrcpynA(
+        m_szNewSelectionBaselineName, szActiveName,
+        static_cast<int>(sizeof(m_szNewSelectionBaselineName)));
+    LeaveCriticalSection(&m_lock);
+    if (!SnapshotExistingProfiles())
+    {
+        EnterCriticalSection(&m_lock);
+        m_szNewSelectionBaselineName[0] = '\0';
+        LeaveCriticalSection(&m_lock);
+        Log("New Service blocked: existing native profiles could not be snapshotted safely");
+        return false;
+    }
     EnterCriticalSection(&m_lock);
     m_bNewProfileSelectionPending = true;
     m_bLoadProfileSelectionPending = false;
     LeaveCriticalSection(&m_lock);
     Log("Police Career armed the next different native profile as a new service");
+    return true;
 }
 
 void CPoliceCareerProfile::BeginLoadProfileSelection()
@@ -258,6 +285,7 @@ void CPoliceCareerProfile::BeginLoadProfileSelection()
     EnterCriticalSection(&m_lock);
     m_bNewProfileSelectionPending = false;
     m_bLoadProfileSelectionPending = true;
+    m_szNewSelectionBaselineName[0] = '\0';
     LeaveCriticalSection(&m_lock);
     Log("Police Career is waiting for a native police profile selection");
 }
@@ -268,6 +296,7 @@ void CPoliceCareerProfile::CancelProfileSelection()
     EnterCriticalSection(&m_lock);
     m_bNewProfileSelectionPending = false;
     m_bLoadProfileSelectionPending = false;
+    m_szNewSelectionBaselineName[0] = '\0';
     LeaveCriticalSection(&m_lock);
 }
 
@@ -612,9 +641,10 @@ bool CPoliceCareerProfile::DiscoverNativeProfilePath(
     return false;
 }
 
-void CPoliceCareerProfile::SnapshotExistingProfiles()
+bool CPoliceCareerProfile::SnapshotExistingProfiles()
 {
     char szRoot[MAX_PATH]{};
+    char szBaselinePath[MAX_PATH]{};
     EnterCriticalSection(&m_lock);
     m_existingProfilesAtNewService = {};
     const char* szSeed = m_szActiveNativePath;
@@ -631,6 +661,9 @@ void CPoliceCareerProfile::SnapshotExistingProfiles()
     }
     if (szSeed[0] != '\0')
     {
+        lstrcpynA(
+            szBaselinePath, szSeed,
+            static_cast<int>(sizeof(szBaselinePath)));
         char szParent[MAX_PATH]{};
         if (CopyParentPath(szSeed, szParent, sizeof(szParent)))
         {
@@ -640,7 +673,7 @@ void CPoliceCareerProfile::SnapshotExistingProfiles()
     LeaveCriticalSection(&m_lock);
     if (szRoot[0] == '\0' || lstrlenA(szRoot) + 3 >= MAX_PATH)
     {
-        return;
+        return false;
     }
 
     char szPattern[MAX_PATH]{};
@@ -648,14 +681,15 @@ void CPoliceCareerProfile::SnapshotExistingProfiles()
     lstrcatA(szPattern, "\\*");
     WIN32_FIND_DATAA found{};
     HANDLE hFind = FindFirstFileA(szPattern, &found);
-    if (hFind == INVALID_HANDLE_VALUE) return;
+    if (hFind == INVALID_HANDLE_VALUE) return false;
     std::size_t nSlot = 0u;
+    bool bOverflow = false;
+    bool bBaselineFound = false;
     do
     {
         if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0u ||
             lstrcmpA(found.cFileName, ".") == 0 ||
-            lstrcmpA(found.cFileName, "..") == 0 ||
-            nSlot >= m_existingProfilesAtNewService.size())
+            lstrcmpA(found.cFileName, "..") == 0)
         {
             continue;
         }
@@ -674,12 +708,22 @@ void CPoliceCareerProfile::SnapshotExistingProfiles()
         if (nAttributes != INVALID_FILE_ATTRIBUTES &&
             (nAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0u)
         {
+            if (EqualPath(szCandidate, szBaselinePath))
+            {
+                bBaselineFound = true;
+            }
+            if (nSlot >= m_existingProfilesAtNewService.size())
+            {
+                bOverflow = true;
+                continue;
+            }
             lstrcpynA(
                 m_existingProfilesAtNewService[nSlot++].data(),
                 szCandidate, MAX_PATH);
         }
     } while (FindNextFileA(hFind, &found));
     FindClose(hFind);
+    return bBaselineFound && !bOverflow;
 }
 
 bool CPoliceCareerProfile::WasProfilePresentBeforeNewService(

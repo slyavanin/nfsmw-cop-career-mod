@@ -35,7 +35,7 @@ public:
     // New Service never calls CStartNewCareer for the currently loaded
     // racer. It arms the next different native profile selected or created in
     // MC_ProfileManager as a dedicated Police Career profile.
-    void BeginNewProfileSelection();
+    bool BeginNewProfileSelection();
     void BeginLoadProfileSelection();
     void CancelProfileSelection();
     bool IsProfileSelectionPending() const;
@@ -100,7 +100,7 @@ private:
         const char* szProfileName,
         char* szNativePath,
         std::size_t nNativePathSize);
-    void SnapshotExistingProfiles();
+    bool SnapshotExistingProfiles();
     bool WasProfilePresentBeforeNewService(
         const char* szNativePath) const;
     bool ActivateNativeProfile(const char* szNativePath);
@@ -133,6 +133,7 @@ private:
     TLog m_pLog = nullptr;
     SState m_state{};
     char m_szActiveNativePath[MAX_PATH]{};
+    char m_szNewSelectionBaselineName[32]{};
     bool m_bInstalled = false;
     bool m_bActivePoliceProfile = false;
     bool m_bNewProfileSelectionPending = false;

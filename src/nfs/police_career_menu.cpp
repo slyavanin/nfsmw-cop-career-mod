@@ -322,7 +322,11 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(
     }
     if (action.nItem == 1u)
     {
-        m_pProfile->BeginNewProfileSelection();
+        if (!m_pProfile->BeginNewProfileSelection())
+        {
+            Log("New Service stayed in the Police menu because a safe profile snapshot was unavailable");
+            return true;
+        }
         if (!SwitchToProfileManager())
         {
             m_pProfile->CancelProfileSelection();
