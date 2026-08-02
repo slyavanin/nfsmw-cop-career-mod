@@ -96,6 +96,10 @@ private:
         const char* szProfileName,
         char* szNativePath,
         std::size_t nNativePathSize) const;
+    static bool DiscoverNativeProfilePath(
+        const char* szProfileName,
+        char* szNativePath,
+        std::size_t nNativePathSize);
     void SnapshotExistingProfiles();
     bool WasProfilePresentBeforeNewService(
         const char* szNativePath) const;

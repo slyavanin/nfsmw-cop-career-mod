@@ -382,6 +382,14 @@ The three unconditional Career options constructed there are:
 | 1 | `0x2C14AC23` | `0x80B9FF9B` | `0x0089C440` | `0x00532150` | New Career |
 | 2 | `0xC6A1A6E0` | `0x00D5F627` | `0x0089C430` | `0x00532080` | Load Career |
 
+The names are misleading when reused for Police Career. Direct disassembly
+shows that `0x00532150` stores `UserProfile+0xB0` and switches to
+`SafehouseReputationOverview.fng`, entering the racer new-career pipeline.
+`0x00532080` directly switches to `Car_Select.fng`; it is not a general native
+profile loader. Police New/Load must therefore route through the stock Profile
+Manager mode (`cFrontendDatabase+0x12C |= 0x080`) and
+`MC_ProfileManager.fng`, matching the main-menu handler at `0x0051AEA0`.
+
 `0x00532220` then calls the controller's `+0x40` finalizer, assigns the two
 title nodes (`0x03C458C1`, `0xB5C74226`) and writes the stock profile summary
 to `CAREER_DATA`, `BOUNTY_DATA` and `CASH_DATA`. This makes the completed

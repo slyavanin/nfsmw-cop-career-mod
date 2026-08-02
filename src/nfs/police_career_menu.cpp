@@ -23,17 +23,16 @@ constexpr char kPoliceMenuTitle[] =
     "\x8D\x82\x86\xAC \x8C\x81\x8A\x83\xB0\x83\x83";
     // "меню полиции"
 constexpr char kContinuePoliceLabel[] =
-    "\x9A\x87\x81\x8E\x81\x8A\x98\x83\x85\x91 "
-    "\x88\x8A\x8F\x98\x95\x8F";
-    // "Продолжить службу"
+    "\x9A\x87\x81\x8E\x81\x8A\x98\x83\x85\x91";
+    // "Продолжить"
 constexpr char kNewPoliceLabel[] =
     "\x9D\x81\x89\x84\x96 "
     "\x88\x8A\x8F\x98\x95\x84";
     // "Новая служба"
 constexpr char kLoadPoliceLabel[] =
-    "\xB7\x84\x93\x87\x8F\x92\x83\x85\x91 "
-    "\x88\x8A\x8F\x98\x95\x8F";
-    // "Загрузить службу"
+    "\xB7\x84\x93\x87\x8F\x92\x83\x85\x91";
+    // "Загрузить"
+constexpr char kProfileManagerPackage[] = "MC_ProfileManager.fng";
 constexpr std::uint32_t kPoliceCareerIconHash = 0x508D9F58u;
 constexpr std::uint32_t kCareerLanguageHash = 0x5815A2B5u;
 constexpr std::uint32_t kStockCareerIconHash = 0x03704F3Du;
@@ -47,18 +46,21 @@ constexpr std::uint32_t kTitleObjectHash2 = 0xB5C74226u;
 constexpr std::uint32_t kCareerDataObjectHash = 0x403063CAu;
 constexpr std::uint32_t kBountyDataObjectHash = 0x322B18F9u;
 constexpr std::uint32_t kCashDataObjectHash = 0x1930B057u;
+// Recovered from the MainMenu_Sub.fng ObjD records adjacent to the three
+// stock value nodes. Replacing these direct text nodes keeps the change local
+// to the Police variant instead of altering Russian.bin globally.
+constexpr std::uint32_t kCareerLabelObjectHash = 0x176B2D99u;
+constexpr std::uint32_t kBountyLabelObjectHash = 0x72E7EA88u;
+constexpr std::uint32_t kCashLabelObjectHash = 0x31B0D166u;
 
-// These prefixes are copied from the installed Russian.bin character map.
-// The values are written as direct FEng strings so the stock language file is
-// not modified globally for an ordinary Career screen.
-constexpr char kCasesPrefix[] =
-    "\xAD\xA5\xB1\x9E"; // stock RAP_CASE_FILE prefix
-constexpr char kRankPrefix[] =
-    "\xA3\x82\x8B\x8F\xB3\x83\x94 \x87\x84\x86\x93";
-    // stock ON_RANK_CurrentRank text
-constexpr char kVehiclesPrefix[] =
-    "\xA6\x9F\xA3\x9E\xB2\x9E\xB6\xA2\xB1\xC1";
-    // stock EG_CAR "CURRENT VEHICLE" prefix
+// These labels use Russian.bin's byte map but are assigned directly to the
+// Police variant, so ordinary Career remains untouched.
+constexpr char kCaseLabel[] =
+    "\xAD\xA5\xB1\x9E:"; // "ДЕЛО:"
+constexpr char kRankLabel[] =
+    "\x87\x84\x86\x93:"; // "ранг:"
+constexpr char kVehicleLabel[] =
+    "\xA6\x9F\xA3\x9E:"; // "АВТО:"
 
 template <typename TFunction>
 TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
@@ -72,6 +74,7 @@ TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
 bool CPoliceCareerMenu::Register(
     CMainMenuFramework& framework,
     CIconScrollerMenuFramework& subMenuFramework,
+    CPoliceCareerProfile& profile,
     TLog pLog)
 {
     if (IsRegistered())
@@ -80,6 +83,7 @@ bool CPoliceCareerMenu::Register(
     }
     m_pFramework = &framework;
     m_pSubMenuFramework = &subMenuFramework;
+    m_pProfile = &profile;
     m_pLog = pLog;
     CMainMenuFramework::SItemDescriptor descriptor{};
     descriptor.szId = "police_career";
@@ -94,6 +98,7 @@ bool CPoliceCareerMenu::Register(
     {
         m_pFramework = nullptr;
         m_pSubMenuFramework = nullptr;
+        m_pProfile = nullptr;
         m_nItem = CMainMenuFramework::InvalidItem;
         Log("Police Career could not register its MainMenu item");
         return false;
@@ -149,6 +154,7 @@ bool CPoliceCareerMenu::Register(
     {
         m_pFramework = nullptr;
         m_pSubMenuFramework = nullptr;
+        m_pProfile = nullptr;
         Log("Police Career could not register its MainMenu_Sub variant");
         return false;
     }
@@ -203,6 +209,11 @@ void CPoliceCareerMenu::OnIconResourceReady()
         m_pFramework->OnTextureResourceReady(
             kPoliceCareerIconHash);
     }
+}
+
+void CPoliceCareerMenu::RefreshActiveProfile()
+{
+    if (m_pProfile) m_pProfile->RefreshFromActiveUserProfile();
 }
 
 bool CPoliceCareerMenu::Activate(
@@ -286,17 +297,50 @@ void CPoliceCareerMenu::OnNotify(
 bool CPoliceCareerMenu::OnActivateSubMenuItem(
     const CIconScrollerMenuFramework::SAction& action)
 {
-    // Intent is feature state, not a stolen cFrontendDatabase mode bit. Keep
-    // it active while the exact stock Continue/New/Load React method performs
-    // its save, profile or screen transition.
     m_bPoliceCareerIntent = true;
-    char szLine[128]{};
-    wsprintfA(
-        szLine,
-        "Police menu delegated item %u to its native Career action",
-        static_cast<unsigned>(action.nItem));
-    Log(szLine);
-    return false;
+    if (!m_pProfile || !m_pProfile->IsInstalled())
+    {
+        Log("Police menu action blocked: native profile persistence is unavailable");
+        return true;
+    }
+
+    if (action.nItem == 0u)
+    {
+        m_pProfile->RefreshFromActiveUserProfile();
+        if (m_pProfile->HasActivePoliceProfile())
+        {
+            Log("Police Continue delegated to the stock career resume event");
+            return false;
+        }
+        m_pProfile->BeginLoadProfileSelection();
+        if (!SwitchToProfileManager())
+        {
+            m_pProfile->CancelProfileSelection();
+        }
+        Log("Police Continue requested a dedicated Police profile");
+        return true;
+    }
+    if (action.nItem == 1u)
+    {
+        m_pProfile->BeginNewProfileSelection();
+        if (!SwitchToProfileManager())
+        {
+            m_pProfile->CancelProfileSelection();
+        }
+        Log("New Service opened the stock Profile Manager without starting racer Career");
+        return true;
+    }
+    if (action.nItem == 2u)
+    {
+        m_pProfile->BeginLoadProfileSelection();
+        if (!SwitchToProfileManager())
+        {
+            m_pProfile->CancelProfileSelection();
+        }
+        Log("Load Service opened the stock Profile Manager");
+        return true;
+    }
+    return true;
 }
 
 void CPoliceCareerMenu::OnPresentSubMenu(
@@ -308,6 +352,10 @@ void CPoliceCareerMenu::OnPresentSubMenu(
             kMainMenuSubPackage) != 0)
     {
         return;
+    }
+    if (m_pProfile)
+    {
+        m_pProfile->RefreshFromActiveUserProfile();
     }
     auto** const ppFrontendDatabase =
         reinterpret_cast<std::uint8_t**>(
@@ -338,9 +386,20 @@ void CPoliceCareerMenu::OnPresentSubMenu(
         game::Field<const std::uint8_t>(
             pUserProfile,
             game::layout::UserProfileCurrentBin);
+    const std::uint32_t nCurrentCar =
+        game::Field<const std::uint32_t>(
+            pUserProfile,
+            game::layout::UserProfileCurrentCar);
+    if (m_pProfile && m_pProfile->HasActivePoliceProfile())
+    {
+        m_pProfile->SynchronizeNativeProgress(
+            nCurrentBin, nCurrentCar);
+    }
+    const bool bPoliceProfile =
+        m_pProfile && m_pProfile->HasActivePoliceProfile();
     const auto* const pRank =
         PoliceCareerProgression::RankForBin(nCurrentBin);
-    if (!pRank)
+    if (bPoliceProfile && !pRank)
     {
         return;
     }
@@ -359,21 +418,36 @@ void CPoliceCareerMenu::OnPresentSubMenu(
     char szCases[64]{};
     char szRank[64]{};
     char szVehicles[64]{};
-    wsprintfA(
-        szCases, "%s: %u/15", kCasesPrefix,
-        static_cast<unsigned>(
-            PoliceCareerProgression::ClosedCaseCount(
-                nCurrentBin)));
-    wsprintfA(
-        szRank, "%s: %u/5", kRankPrefix,
-        static_cast<unsigned>(nRank));
-    wsprintfA(
-        szVehicles, "%s: %u/4", kVehiclesPrefix,
-        static_cast<unsigned>(
-            PoliceFleetProgression::UnlockedVehicleCount(
-                nCurrentBin)));
+    if (bPoliceProfile)
+    {
+        wsprintfA(
+            szCases, "%u/15",
+            static_cast<unsigned>(
+                PoliceCareerProgression::ClosedCaseCount(
+                    nCurrentBin)));
+        wsprintfA(
+            szRank, "%u/5",
+            static_cast<unsigned>(nRank));
+        wsprintfA(
+            szVehicles, "%u/4",
+            static_cast<unsigned>(
+                PoliceFleetProgression::UnlockedVehicleCount(
+                    nCurrentBin)));
+    }
+    else
+    {
+        lstrcpynA(szCases, "--", sizeof(szCases));
+        lstrcpynA(szRank, "--", sizeof(szRank));
+        lstrcpynA(szVehicles, "--", sizeof(szVehicles));
+    }
 
     CFEngPackage package(kMainMenuSubPackage);
+    const bool bCaseLabel = package.SetTextNode(
+        kCareerLabelObjectHash, kCaseLabel);
+    const bool bRankLabel = package.SetTextNode(
+        kBountyLabelObjectHash, kRankLabel);
+    const bool bVehicleLabel = package.SetTextNode(
+        kCashLabelObjectHash, kVehicleLabel);
     const bool bCases = package.SetTextNode(
         kCareerDataObjectHash, szCases);
     const bool bRank = package.SetTextNode(
@@ -381,6 +455,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(
     const bool bVehicles = package.SetTextNode(
         kCashDataObjectHash, szVehicles);
     if (!m_bSubMenuPresentationLogged &&
+        bCaseLabel && bRankLabel && bVehicleLabel &&
         bCases && bRank && bVehicles)
     {
         m_bSubMenuPresentationLogged = true;
@@ -426,6 +501,48 @@ bool CPoliceCareerMenu::SwitchToCareerSubMenu()
         *pManager, kMainMenuSubPackage,
         0u, 0u, false);
     Log("Police Career switched to the declarative Police submenu");
+    return true;
+}
+
+bool CPoliceCareerMenu::SwitchToProfileManager()
+{
+    auto** const ppFrontendDatabase =
+        reinterpret_cast<std::uint8_t**>(
+            GameMemory::Rebase(
+                game::address::global::FrontendDatabase));
+    auto** const ppManager = reinterpret_cast<void**>(
+        GameMemory::Rebase(
+            game::address::global::FEngManager));
+    if (!GameMemory::IsReadable(
+            ppFrontendDatabase, sizeof(*ppFrontendDatabase)) ||
+        !GameMemory::IsReadable(
+            *ppFrontendDatabase,
+            game::layout::FrontendDatabaseMainMenuMode +
+                sizeof(std::uint32_t)) ||
+        !GameMemory::IsReadable(ppManager, sizeof(*ppManager)) ||
+        !*ppManager)
+    {
+        Log("Police profile transition failed: frontend state unavailable");
+        return false;
+    }
+    using TSwitchScreen = void(CPA_THISCALL*)(
+        void*, const char*, std::uint32_t,
+        std::uint32_t, bool);
+    const auto pSwitchScreen = RebasedFunction<TSwitchScreen>(
+        game::address::function::FEngSwitchScreen);
+    if (!GameMemory::IsExecutableAddress(
+            reinterpret_cast<const void*>(pSwitchScreen)))
+    {
+        Log("Police profile transition failed: screen switch unavailable");
+        return false;
+    }
+    auto& nMode = game::Field<std::uint32_t>(
+        *ppFrontendDatabase,
+        game::layout::FrontendDatabaseMainMenuMode);
+    nMode |= game::frontend_mode::ProfileManager;
+    pSwitchScreen(
+        *ppManager, kProfileManagerPackage,
+        0u, 0u, false);
     return true;
 }
 

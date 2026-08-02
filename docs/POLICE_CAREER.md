@@ -80,11 +80,33 @@ active profile has been positively identified as Police Career.
 
 ## Profile identity and persistence
 
-The first vertical slice uses a versioned sidecar keyed by the native profile
-name. It stores only mode identity and police-specific counters; native bin,
-event completion and cars remain in the normal save. The sidecar must include
-the native save fingerprint and reject stale mismatches instead of silently
-attaching police state to the wrong save.
+Police Career uses one dedicated native NFSMW profile. The game remains the
+only owner of the profile serializer: `CurrentBin`, completed events,
+`FEPlayerCarDB`, the selected car, installed performance parts and visual
+customization all stay in the ordinary `NAME\\NAME` save and pass through the
+stock dirty/save path.
+
+CopPlayerAlly places a small versioned
+`NAME.CopPlayerAllyPolice` sidecar beside that native file. It contains only:
+
+- the Police Career identity marker;
+- a stable native profile-name/file-size fingerprint;
+- police-only counters that have no proven checksum-covered slot in the stock
+  format;
+- a cached service-car key used for recovery, never the car record itself.
+
+The sidecar is written through `.new` plus `MoveFileEx(REPLACE_EXISTING |
+WRITE_THROUGH)`. Its checksum and version are validated before the profile is
+accepted. Mutable native header/checksum bytes are deliberately excluded from
+the fingerprint, otherwise every normal game save would invalidate the
+identity marker.
+
+The persistence bridge chains the supported executable's `CreateFileA` and
+`CloseHandle` IAT slots (`0x008902AC` and `0x00890078`). File observation is
+restricted to the native `...\\NFS Most Wanted\\NAME\\NAME` shape. Merely
+enumerating a save never marks it as Police Career: after Profile Manager
+returns, the bridge matches the active `UserProfile` name (the native getter at
+`0x0056DB00` is `return this`) to an observed path.
 
 A future in-save marker is acceptable only after an unused, checksum-covered
 field has been proven stable across new, midgame and completed saves. Police
@@ -120,14 +142,26 @@ animation and the native Continue/New/Load actions. The variant is active only
 while Police Career intent is set and changes:
 
 - the two stock title nodes to `меню полиции`;
-- the captions to `Продолжить службу`, `Новая служба` and
-  `Загрузить службу`;
+- the captions to `Продолжить`, `Новая служба` and `Загрузить`;
 - `CAREER_DATA` to closed cases out of 15;
 - `BOUNTY_DATA` to the Police Career rank tier out of 5;
 - `CASH_DATA` to unlocked department vehicles out of 4.
 
 The values are derived from the active profile's native `CurrentBin`, through
 `PoliceCareerProgression` and `PoliceFleetProgression`. Pressing Back clears
-Police Career intent before returning to the ordinary main menu. The native
-New and Load handlers retain the intent while their profile and memory-card
-flows run, so an ordinary Career entry is never restyled globally.
+Police Career intent before returning to the ordinary main menu.
+
+The action contract is intentionally different from the three stock Career
+handlers recovered from `speed.exe`:
+
+| Police action | Behaviour |
+| --- | --- |
+| **Продолжить** | Delegates to stock Resume (`0x0051FF10`) only when the active native profile has a valid Police sidecar. Otherwise it requests a Police profile. |
+| **Новая служба** | Opens stock `MC_ProfileManager.fng`; it never invokes racer `CStartNewCareer` (`0x00532150`) on the current save. Only a profile that did not exist when the action began receives a new Police sidecar. |
+| **Загрузить** | Opens stock `MC_ProfileManager.fng` and accepts only a profile with a valid Police sidecar. It no longer delegates to the stock Career action at `0x00532080`, whose real destination is `Car_Select.fng`. |
+
+Selecting an existing racer profile from **Новая служба** is rejected rather
+than silently converting it. Selecting an ordinary racer profile from
+**Загрузить** leaves Police Career inactive. Back/cancel never creates a
+sidecar. This closes the two stock-menu gaps without replacing the game's
+profile UI, serializer or car database.

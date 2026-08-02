@@ -28,6 +28,7 @@
 #include "nfs/interactive_music.hpp"
 #include "nfs/perpetrator.hpp"
 #include "nfs/police_career_menu.hpp"
+#include "nfs/police_career_profile.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
@@ -108,6 +109,7 @@ using cpa::nfs::CInteractiveMusicFlow;
 using cpa::nfs::CFrontendCareer;
 using cpa::nfs::CMainMenuFramework;
 using cpa::nfs::CPoliceCareerMenu;
+using cpa::nfs::CPoliceCareerProfile;
 using cpa::nfs::CIconScrollerMenuFramework;
 using cpa::nfs::SoundAiFacade;
 using cpa::nfs::CAICopManager;
@@ -288,6 +290,7 @@ private:
     CFrontendCareer m_frontendCareer;
     CMainMenuFramework m_mainMenuFramework;
     CPoliceCareerMenu m_policeCareerMenu;
+    CPoliceCareerProfile m_policeCareerProfile;
     CIconScrollerMenuFramework m_iconScrollerMenuFramework;
     CLzcResourceLoader m_lzcResourceLoader;
     void* m_pendingPoliceHudManager = nullptr;
@@ -6146,6 +6149,7 @@ private:
                     game::layout::FEPackageName);
             if (IsReadable(packageName, sizeof("MainMenu.fng")) &&
                 lstrcmpiA(packageName, "MainMenu.fng") == 0) {
+                m_policeCareerMenu.RefreshActiveProfile();
                 // Create the next option_N before FEPackage::Startup builds
                 // renderer state. UIMain later binds this real package object
                 // during BuildOptions, so the stock IconScroller owns all
@@ -6168,9 +6172,14 @@ private:
             CFrontendCareer::IsCareerCarListPackage(
                 package)) {
             char line[512]{};
-            if (m_policeCareerMenu.HasPoliceCareerIntent()) {
+            m_policeCareerMenu.RefreshActiveProfile();
+            if (m_policeCareerMenu.HasActivePoliceCareer()) {
                 const auto result =
                     m_frontendCareer.IssueUnlockedPoliceFleet();
+                if (!result.profileUnavailable) {
+                    m_policeCareerProfile.SynchronizeNativeProgress(
+                        result.currentBin, result.selectedCar);
+                }
                 if (result.profileUnavailable) {
                     DebugWrite(
                         "police fleet: career profile unavailable at car-list startup");
@@ -8173,6 +8182,11 @@ private:
             DebugWrite("disabled in CopPlayerAlly.ini");
             return 0;
         }
+        if (m_config.m_bPoliceCareerMenuEnabled &&
+            !m_policeCareerProfile.Install(&LogMessage)) {
+            DebugWrite(
+                "Police Career native profile persistence could not be installed");
+        }
         // CARSFX controllers can be constructed during the initial world load,
         // before the delayed gameplay hooks are safe to install.
         // The stock CARSFX mixer route table has no player entry for the siren.
@@ -8201,6 +8215,7 @@ private:
             if (!m_policeCareerMenu.Register(
                     m_mainMenuFramework,
                     m_iconScrollerMenuFramework,
+                    m_policeCareerProfile,
                     &LogMessage) ||
                 !m_mainMenuFramework.Install(
                     &LogMessage,

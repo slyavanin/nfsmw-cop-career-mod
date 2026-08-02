@@ -209,10 +209,14 @@ bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
     char szNativePath[MAX_PATH]{};
     if (!FindObservedProfilePath(
             szProfileName, szNativePath,
+            sizeof(szNativePath)) &&
+        !DiscoverNativeProfilePath(
+            szProfileName, szNativePath,
             sizeof(szNativePath)))
     {
         return false;
     }
+    RememberNativeProfilePath(szNativePath);
 
     bool bCreateNew = false;
     bool bRejectExisting = false;
@@ -556,6 +560,56 @@ bool CPoliceCareerProfile::FindObservedProfilePath(
     }
     LeaveCriticalSection(&m_lock);
     return bFound;
+}
+
+bool CPoliceCareerProfile::DiscoverNativeProfilePath(
+    const char* szProfileName, char* szNativePath,
+    std::size_t nNativePathSize)
+{
+    if (!szProfileName || szProfileName[0] == '\0' ||
+        !szNativePath || nNativePathSize == 0u)
+    {
+        return false;
+    }
+    char szUserProfile[MAX_PATH]{};
+    const DWORD nUserProfileLength = GetEnvironmentVariableA(
+        "USERPROFILE", szUserProfile,
+        static_cast<DWORD>(sizeof(szUserProfile)));
+    if (nUserProfileLength == 0u ||
+        nUserProfileLength >= sizeof(szUserProfile))
+    {
+        return false;
+    }
+    constexpr const char* kDocumentDirectories[] = {
+        "Documents", "My Documents"
+    };
+    for (const char* szDocuments : kDocumentDirectories)
+    {
+        const std::size_t nRequired =
+            std::strlen(szUserProfile) +
+            std::strlen(szDocuments) +
+            (2u * std::strlen(szProfileName)) +
+            sizeof("\\\\NFS Most Wanted\\\\");
+        if (nRequired > nNativePathSize) continue;
+        lstrcpynA(
+            szNativePath, szUserProfile,
+            static_cast<int>(nNativePathSize));
+        lstrcatA(szNativePath, "\\");
+        lstrcatA(szNativePath, szDocuments);
+        lstrcatA(szNativePath, "\\NFS Most Wanted\\");
+        lstrcatA(szNativePath, szProfileName);
+        lstrcatA(szNativePath, "\\");
+        lstrcatA(szNativePath, szProfileName);
+        const DWORD nAttributes = GetFileAttributesA(szNativePath);
+        if (nAttributes != INVALID_FILE_ATTRIBUTES &&
+            (nAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0u &&
+            IsNativeProfilePath(szNativePath))
+        {
+            return true;
+        }
+    }
+    szNativePath[0] = '\0';
+    return false;
 }
 
 void CPoliceCareerProfile::SnapshotExistingProfiles()

@@ -2,6 +2,7 @@
 
 #include "nfs/icon_scroller_menu_framework.hpp"
 #include "nfs/main_menu_framework.hpp"
+#include "nfs/police_career_profile.hpp"
 
 namespace cpa::nfs
 {
@@ -16,6 +17,7 @@ public:
     bool Register(
         CMainMenuFramework& framework,
         CIconScrollerMenuFramework& subMenuFramework,
+        CPoliceCareerProfile& profile,
         TLog pLog);
     void OnIconResourceReady();
     bool IsRegistered() const
@@ -26,6 +28,12 @@ public:
     {
         return m_bPoliceCareerIntent;
     }
+    bool HasActivePoliceCareer() const
+    {
+        return m_bPoliceCareerIntent && m_pProfile &&
+            m_pProfile->HasActivePoliceProfile();
+    }
+    void RefreshActiveProfile();
 
 private:
     static bool Activate(
@@ -55,10 +63,12 @@ private:
         const CIconScrollerMenuFramework::SPresentation& presentation);
     void OnNotifySubMenu(std::uint32_t nMessage);
     bool SwitchToCareerSubMenu();
+    bool SwitchToProfileManager();
     void Log(const char* szMessage) const;
 
     CMainMenuFramework* m_pFramework = nullptr;
     CIconScrollerMenuFramework* m_pSubMenuFramework = nullptr;
+    CPoliceCareerProfile* m_pProfile = nullptr;
     TLog m_pLog = nullptr;
     CMainMenuFramework::TItemHandle m_nItem =
         CMainMenuFramework::InvalidItem;
