@@ -366,6 +366,32 @@ alpha states, timing and transition direction.
 | `0x008F4478` | Safehouse markers | `0x00571560` | `0xBC / 0x007B9A80` |
 | `0x008F45C8` | `GarageMain.fng` | `0x007BF180` | `0x8C / 0x007BEED0` |
 
+## Career submenu construction
+
+`MainMenu_Sub.fng` is not one fixed class. Its factory at `0x00570660` reads
+`cFrontendDatabase+0x12C` and selects a constructor for the active main-menu
+mode. Mode `0x001` allocates `0x148` bytes and calls `0x00549280`; that
+constructor builds the ordinary Career `IconScrollerMenu` through
+`0x00532220`.
+
+The three unconditional Career options constructed there are:
+
+| Order | Icon BINKEY | Label BINKEY | Option vtable | React | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `0x12BB5EA2` | `0x01BD185C` | `0x0089C428` | `0x0051FF10` | Continue Career |
+| 1 | `0x2C14AC23` | `0x80B9FF9B` | `0x0089C440` | `0x00532150` | New Career |
+| 2 | `0xC6A1A6E0` | `0x00D5F627` | `0x0089C430` | `0x00532080` | Load Career |
+
+`0x00532220` then calls the controller's `+0x40` finalizer, assigns the two
+title nodes (`0x03C458C1`, `0xB5C74226`) and writes the stock profile summary
+to `CAREER_DATA`, `BOUNTY_DATA` and `CASH_DATA`. This makes the completed
+native screen the correct interception boundary for a Police menu variant:
+the option identities and data nodes can be replaced after construction while
+the native controller, actions and save/profile transitions remain intact.
+
+The reusable implementation is
+[`ICON_SCROLLER_MENU_FRAMEWORK.md`](ICON_SCROLLER_MENU_FRAMEWORK.md).
+
 ## Recommended Police Career entry
 
 The reusable implementation of this path is documented in

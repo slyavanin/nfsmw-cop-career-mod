@@ -71,6 +71,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/hud_minimap.hpp
     src/nfs/hud_widgets.cpp
     src/nfs/hud_widgets.hpp
+    src/nfs/icon_scroller_menu_framework.cpp
+    src/nfs/icon_scroller_menu_framework.hpp
     src/nfs/interactive_music.cpp
     src/nfs/interactive_music.hpp
     src/nfs/main_menu_framework.cpp
