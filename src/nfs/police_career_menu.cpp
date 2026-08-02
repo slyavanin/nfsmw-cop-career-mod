@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "core/game_memory.hpp"
+#include "nfs/executable_profile.hpp"
 #include "nfs/game_memory.hpp"
 
 namespace cpa::nfs
@@ -34,26 +35,6 @@ constexpr std::uint32_t kPoliceCareerIconHash = 0x508D9F58u;
 // is applied after every native scroller refresh.
 constexpr std::uint32_t kCareerLanguageHash = 0x5815A2B5u;
 
-struct TMainMenuCarouselStyle
-{
-    float fSize;
-    std::uint8_t nAlpha;
-};
-
-// Stationary MainMenu values captured from the stock option render states.
-// speed.exe's carousel path calls FEngSetObjectSize at 0x005155E0 from
-// 0x005737E5.  The exact IEEE-754 values below are what that path leaves on
-// the selected, near, and far stock images after animation settles.
-constexpr TMainMenuCarouselStyle kMainMenuCarouselStyles[] = {
-    {64.0f, 0xFFu},
-    {0x1.536202p+5f, 0xA9u}, // bits 0x4229B101 = 42.422855
-    {0x1.4D880Cp+4f, 0x53u}, // bits 0x41A6C406 = 20.845715
-};
-constexpr std::uint32_t kMaximumVisiblePoliceDistance = 2u;
-constexpr std::uint32_t kMaximumTrackedPoliceDistance = 3u;
-constexpr std::uint32_t kPoliceSelectionAnimationDurationMs = 320u;
-constexpr std::uint32_t kHiddenPolicePresentationMode = 3u;
-
 constexpr std::size_t kFactoryRecordSize = 8u;
 constexpr std::size_t kFactoryNameOffset = 0u;
 constexpr std::size_t kFactoryFunctionOffset = 4u;
@@ -74,6 +55,57 @@ TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
 bool IsExecutableFunction(const void* pFunction)
 {
     return GameMemory::IsExecutableAddress(pFunction);
+}
+
+bool PatchRelativeCall(
+    std::uintptr_t nPreferredAddress,
+    const void* pReplacement,
+    void** ppPreviousTarget)
+{
+    auto* const pCall = reinterpret_cast<std::uint8_t*>(
+        GameMemory::Rebase(nPreferredAddress));
+    if (!GameMemory::IsReadable(pCall, 5u) ||
+        pCall[0] != 0xE8u || !pReplacement || !ppPreviousTarget)
+    {
+        return false;
+    }
+    std::int32_t nCurrentDisplacement = 0;
+    std::memcpy(
+        &nCurrentDisplacement, pCall + 1u,
+        sizeof(nCurrentDisplacement));
+    void* const pPreviousTarget =
+        pCall + 5u + nCurrentDisplacement;
+    if (!IsExecutableFunction(pPreviousTarget))
+    {
+        return false;
+    }
+    const std::intptr_t nReplacementDisplacement =
+        reinterpret_cast<std::intptr_t>(pReplacement) -
+        reinterpret_cast<std::intptr_t>(pCall + 5u);
+    if (nReplacementDisplacement < INT32_MIN ||
+        nReplacementDisplacement > INT32_MAX)
+    {
+        return false;
+    }
+    const auto nNewDisplacement =
+        static_cast<std::int32_t>(nReplacementDisplacement);
+    DWORD nOldProtection = 0;
+    if (!VirtualProtect(
+            pCall, 5u, PAGE_EXECUTE_READWRITE,
+            &nOldProtection))
+    {
+        return false;
+    }
+    std::memcpy(
+        pCall + 1u, &nNewDisplacement,
+        sizeof(nNewDisplacement));
+    DWORD nIgnoredProtection = 0;
+    VirtualProtect(
+        pCall, 5u, nOldProtection,
+        &nIgnoredProtection);
+    FlushInstructionCache(GetCurrentProcess(), pCall, 5u);
+    *ppPreviousTarget = pPreviousTarget;
+    return true;
 }
 
 } // namespace
@@ -158,8 +190,88 @@ bool CPoliceCareerMenu::Install(
         GetCurrentProcess(), pFactoryField,
         sizeof(*pFactoryField));
 
+    if (!InstallNativeBuildHooks())
+    {
+        DWORD nRollbackProtection = 0;
+        if (VirtualProtect(
+                pFactoryField, sizeof(*pFactoryField),
+                PAGE_READWRITE, &nRollbackProtection))
+        {
+            *pFactoryField = pCurrentFactory;
+            DWORD nIgnored = 0;
+            VirtualProtect(
+                pFactoryField, sizeof(*pFactoryField),
+                nRollbackProtection, &nIgnored);
+        }
+        s_pInstance = nullptr;
+        m_pPreviousFactory = nullptr;
+        Log("Police Career menu unavailable: native UIMain build hooks failed");
+        return false;
+    }
+
     m_bInstalled = true;
-    Log("Police Career MainMenu factory wrapper installed");
+    Log("Police Career installed in the native UIMain build/finalization path");
+    return true;
+}
+
+bool CPoliceCareerMenu::InstallNativeBuildHooks()
+{
+    auto* const pBuildCall = reinterpret_cast<std::uint8_t*>(
+        GameMemory::Rebase(
+            game::address::callsite::UIMainBuildOptions));
+    auto* const pFinalizeCall = reinterpret_cast<std::uint8_t*>(
+        GameMemory::Rebase(
+            game::address::callsite::UIMainFinalizeOptions));
+    if (!GameMemory::IsReadable(pBuildCall, 5u) ||
+        !GameMemory::IsReadable(pFinalizeCall, 5u) ||
+        pBuildCall[0] != profile::kExpectedUIMainBuildOptionsCall[0] ||
+        pFinalizeCall[0] !=
+            profile::kExpectedUIMainFinalizeOptionsCall[0])
+    {
+        return false;
+    }
+    const bool bStockBuildCall =
+        std::memcmp(
+            pBuildCall,
+            profile::kExpectedUIMainBuildOptionsCall,
+            sizeof(profile::kExpectedUIMainBuildOptionsCall)) == 0;
+    const bool bStockFinalizeCall =
+        std::memcmp(
+            pFinalizeCall,
+            profile::kExpectedUIMainFinalizeOptionsCall,
+            sizeof(profile::kExpectedUIMainFinalizeOptionsCall)) == 0;
+
+    void* pPreviousBuild = nullptr;
+    if (!PatchRelativeCall(
+            game::address::callsite::UIMainBuildOptions,
+            reinterpret_cast<const void*>(&BuildMainMenuOptions),
+            &pPreviousBuild))
+    {
+        return false;
+    }
+    m_pPreviousBuildOptions =
+        reinterpret_cast<TBuildOptions>(pPreviousBuild);
+
+    void* pPreviousFinalize = nullptr;
+    if (!PatchRelativeCall(
+            game::address::callsite::UIMainFinalizeOptions,
+            reinterpret_cast<const void*>(&FinalizeMainMenuOptions),
+            &pPreviousFinalize))
+    {
+        void* pIgnored = nullptr;
+        PatchRelativeCall(
+            game::address::callsite::UIMainBuildOptions,
+            pPreviousBuild, &pIgnored);
+        m_pPreviousBuildOptions = nullptr;
+        return false;
+    }
+    m_pPreviousGetLastButton =
+        reinterpret_cast<TGetLastButton>(pPreviousFinalize);
+
+    if (!bStockBuildCall || !bStockFinalizeCall)
+    {
+        Log("Police Career chained an existing MainMenu build hook");
+    }
     return true;
 }
 
@@ -323,6 +435,48 @@ bool CPoliceCareerMenu::PrepareMainMenuPackage(
     return true;
 }
 
+bool CPoliceCareerMenu::PrepareNextMainMenuPackageSlot(
+    void* pPackage)
+{
+    if (!GameMemory::IsReadable(
+            pPackage,
+            game::layout::FEPackageObjectTail + sizeof(void*)))
+    {
+        return false;
+    }
+    using THash = std::uint32_t(CPA_CDECL*)(const char* szText);
+    using TFindObject = void*(CPA_THISCALL*)(
+        void* pPackage, std::uint32_t nHash);
+    const auto pHash = RebasedFunction<THash>(
+        game::address::function::FEHashUpper);
+    const auto pFindObject = RebasedFunction<TFindObject>(
+        game::address::function::FEPackageFindObjectByHash);
+    if (!IsExecutableFunction(
+            reinterpret_cast<const void*>(pHash)) ||
+        !IsExecutableFunction(
+            reinterpret_cast<const void*>(pFindObject)))
+    {
+        return false;
+    }
+
+    for (std::uint32_t nOptionIndex = 1u;
+         nOptionIndex <= kMaximumMainMenuOptionIndex;
+         ++nOptionIndex)
+    {
+        char szObjectName[32]{};
+        wsprintfA(
+            szObjectName, kMainMenuObjectFormat,
+            static_cast<unsigned>(nOptionIndex));
+        if (!pFindObject(pPackage, pHash(szObjectName)))
+        {
+            return PrepareMainMenuPackage(
+                pPackage, nOptionIndex);
+        }
+    }
+    Log("Police Career visual slot unavailable: MainMenu option range exhausted");
+    return false;
+}
+
 void* CPA_CDECL CPoliceCareerMenu::CreateMainMenu(
     void* pConstructorData)
 {
@@ -365,6 +519,29 @@ void CPA_FASTCALL CPoliceCareerMenu::RefreshMainMenu(
     }
 }
 
+void CPA_FASTCALL CPoliceCareerMenu::BuildMainMenuOptions(
+    void* pScreen, void*)
+{
+    if (s_pInstance)
+    {
+        s_pInstance->OnBuildMainMenuOptions(pScreen);
+    }
+}
+
+bool CPA_CDECL CPoliceCareerMenu::FinalizeMainMenuOptions(
+    void* pPackage)
+{
+    if (!s_pInstance ||
+        !s_pInstance->m_pPreviousGetLastButton)
+    {
+        return false;
+    }
+    s_pInstance->OnBeforeMainMenuFinalize(
+        s_pInstance->m_pBuildingMainMenuScreen,
+        static_cast<const char*>(pPackage));
+    return s_pInstance->m_pPreviousGetLastButton(pPackage);
+}
+
 void CPA_FASTCALL CPoliceCareerMenu::TickMainMenuController(
     void* pController, void*)
 {
@@ -388,16 +565,12 @@ void* CPoliceCareerMenu::OnCreateMainMenu(
     {
         m_pEnsureIconResource();
     }
-    void* pScreen = m_pPreviousFactory(pConstructorData);
     m_pPoliceCareerOption = nullptr;
     m_pActiveMainMenuScreen = nullptr;
+    m_pBuildingMainMenuScreen = nullptr;
     m_bCareerSwitchPending = false;
     m_bPolicePresentationLogged = false;
-    m_bPolicePresentationInitialized = false;
-    m_nPolicePresentationMode = 0xFFFFFFFFu;
-    m_nPoliceSelectionAnimationStart = 0u;
-    m_fPoliceAnimationStartSize = 0.0f;
-    m_nPoliceAnimationStartAlpha = 0u;
+    void* pScreen = m_pPreviousFactory(pConstructorData);
     if (!GameMemory::IsReadable(
             pScreen, game::layout::UIMainSize))
     {
@@ -405,30 +578,96 @@ void* CPoliceCareerMenu::OnCreateMainMenu(
         return pScreen;
     }
     m_pActiveMainMenuScreen = pScreen;
-    const std::uint32_t nOptionIndex =
-        game::Field<std::uint32_t>(
-            pScreen,
-            game::layout::IconScrollerNextOptionIndex);
-    if (!PrepareActiveMainMenuPackage(nOptionIndex))
+    if (!GameMemory::IsReadable(
+            m_pPoliceCareerOption,
+            game::layout::IconOptionSize))
     {
-        Log("Police Career option skipped: required visual slot could not be prepared");
+        Log("Police Career option skipped: native BuildOptions injection did not complete");
         return pScreen;
     }
-    // Validate and wrap the screen before handing a new actionable option to
-    // its controller. If allocation/binding then fails, the wrapper remains a
-    // transparent pass-through; the inverse order could leave a dead button.
-    if (!ReplaceMainMenuVTable(pScreen) ||
-        !AddPoliceCareerOption(pScreen, nOptionIndex))
+    if (!ReplaceMainMenuVTable(pScreen))
     {
-        Log("Police Career option skipped: native MainMenu extension failed");
+        Log("Police Career option added, but MainMenu callbacks could not be wrapped");
         return pScreen;
     }
     // The screen is commonly constructed before the asynchronous standalone
     // TPK has completed. Apply the label now, and apply the texture as well
     // when the resource was already available.
     RefreshPoliceCareerPresentation(pScreen);
-    Log("Police Career option added to MainMenu.fng");
+    Log("Police Career option finalized by the stock MainMenu controller");
     return pScreen;
+}
+
+void CPoliceCareerMenu::OnBuildMainMenuOptions(
+    void* pScreen)
+{
+    if (!m_pPreviousBuildOptions)
+    {
+        return;
+    }
+    void* const pPreviousBuildingScreen =
+        m_pBuildingMainMenuScreen;
+    m_pBuildingMainMenuScreen = pScreen;
+    m_pPreviousBuildOptions(pScreen);
+    m_pBuildingMainMenuScreen = pPreviousBuildingScreen;
+}
+
+bool CPoliceCareerMenu::OnBeforeMainMenuFinalize(
+    void* pScreen, const char* szPackageName)
+{
+    if (!GameMemory::IsReadable(
+            pScreen, game::layout::UIMainSize))
+    {
+        return false;
+    }
+    const std::uint32_t nOptionIndex =
+        game::Field<std::uint32_t>(
+            pScreen,
+            game::layout::IconScrollerNextOptionIndex);
+    if (!GameMemory::IsReadable(
+            szPackageName, sizeof(kMainMenuPackage)) ||
+        lstrcmpiA(szPackageName, kMainMenuPackage) != 0 ||
+        // The FEPackage startup hook normally creates this slot before the
+        // renderer builds its object graph. Resolve the live package here so
+        // AddOption sees the exact option index chosen by preceding mods.
+        !PrepareActiveMainMenuPackage(nOptionIndex) ||
+        !AddPoliceCareerOption(pScreen, nOptionIndex))
+    {
+        Log("Police Career option skipped before native MainMenu finalization");
+        return false;
+    }
+    m_pActiveMainMenuScreen = pScreen;
+    char szLine[160]{};
+    wsprintfA(
+        szLine,
+        "Police Career option_%u inserted before stock controller finalization",
+        static_cast<unsigned>(nOptionIndex));
+    Log(szLine);
+    return true;
+}
+
+bool CPoliceCareerMenu::PrepareActiveMainMenuPackage(
+    std::uint32_t nOptionIndex)
+{
+    auto** const pManager = reinterpret_cast<void**>(
+        GameMemory::Rebase(
+            game::address::global::FEngManager));
+    if (!GameMemory::IsReadable(pManager) || !*pManager)
+    {
+        return false;
+    }
+    using TFindPackage = void*(CPA_THISCALL*)(
+        void* pManager, const char* szPackageName);
+    const auto pFindPackage = RebasedFunction<TFindPackage>(
+        game::address::function::FEngFindPackage);
+    if (!IsExecutableFunction(
+            reinterpret_cast<const void*>(pFindPackage)))
+    {
+        return false;
+    }
+    return PrepareMainMenuPackage(
+        pFindPackage(*pManager, kMainMenuPackage),
+        nOptionIndex);
 }
 
 void CPoliceCareerMenu::OnIconResourceReady()
@@ -450,30 +689,6 @@ void CPoliceCareerMenu::OnIconResourceReady()
     m_nPoliceTextureResolvePolls = 600u;
     RefreshPoliceCareerPresentation(m_pActiveMainMenuScreen);
     Log("Police Career icon archive complete; waiting for native TPK publication");
-}
-
-bool CPoliceCareerMenu::PrepareActiveMainMenuPackage(
-    std::uint32_t nOptionIndex)
-{
-    auto** pManager = reinterpret_cast<void**>(
-        GameMemory::Rebase(
-            game::address::global::FEngManager));
-    if (!GameMemory::IsReadable(pManager) || !*pManager)
-    {
-        return false;
-    }
-    using TFindPackage = void*(CPA_THISCALL*)(
-        void* pManager, const char* szPackageName);
-    const auto pFindPackage = RebasedFunction<TFindPackage>(
-        game::address::function::FEngFindPackage);
-    if (!IsExecutableFunction(
-            reinterpret_cast<const void*>(pFindPackage)))
-    {
-        return false;
-    }
-    return PrepareMainMenuPackage(
-        pFindPackage(*pManager, kMainMenuPackage),
-        nOptionIndex);
 }
 
 bool CPoliceCareerMenu::AddPoliceCareerOption(
@@ -507,12 +722,14 @@ bool CPoliceCareerMenu::AddPoliceCareerOption(
         !IsExecutableFunction(
             reinterpret_cast<const void*>(pSetTexture)))
     {
+        Log("Police Career early AddOption failed: native helper address invalid");
         return false;
     }
 
     void* pOption = pAllocate(game::layout::IconOptionSize);
     if (!pOption)
     {
+        Log("Police Career early AddOption failed: GameAllocate returned null");
         return false;
     }
     pOption = pConstruct(
@@ -521,6 +738,7 @@ bool CPoliceCareerMenu::AddPoliceCareerOption(
     if (!GameMemory::IsReadable(
             pOption, game::layout::IconOptionSize))
     {
+        Log("Police Career early AddOption failed: ConstructIconOption returned invalid object");
         return false;
     }
     *reinterpret_cast<void***>(pOption) =
@@ -544,13 +762,6 @@ bool CPoliceCareerMenu::AddPoliceCareerOption(
     // after IconOption::AddOption binds it. Assign the dedicated texture to
     // the actual bound object so the police glyph is visible immediately.
     pSetTexture(pBoundObject, kPoliceCareerIconHash);
-    if (!MovePoliceCareerInsideCarousel(
-            pScreen, pOption, pBoundObject))
-    {
-        Log("Police Career option rejected: carousel boundary adjustment failed");
-        m_pPoliceCareerOption = nullptr;
-        return false;
-    }
     m_pPoliceCareerOption = pOption;
     return true;
 }
@@ -592,12 +803,11 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
         game::address::function::FEngSetObjectTexture);
     const auto pGetTextureInfo = RebasedFunction<TGetTextureInfo>(
         game::address::function::GetTextureInfo);
-    void* pBoundObject = game::Field<void*>(
+    void* const pBoundObject = game::Field<void*>(
         m_pPoliceCareerOption,
         game::layout::IconOptionBoundObject);
     if (GameMemory::IsReadable(
-            pBoundObject,
-            game::layout::FEObjectSize) &&
+            pBoundObject, game::layout::FEObjectSize) &&
         IsExecutableFunction(
             reinterpret_cast<const void*>(pSetTexture)))
     {
@@ -609,19 +819,18 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
             --m_nPoliceTextureResolvePolls;
             void* const pPoliceTexture = pGetTextureInfo(
                 kPoliceCareerIconHash, 0, 0);
-            const bool bPoliceTextureLoaded =
-                GameMemory::IsReadable(pPoliceTexture, 0x28u) &&
-                game::Field<std::uint32_t>(pPoliceTexture, 0x24u) ==
-                    kPoliceCareerIconHash;
-            if (bPoliceTextureLoaded)
+            if (GameMemory::IsReadable(pPoliceTexture, 0x28u) &&
+                game::Field<std::uint32_t>(
+                    pPoliceTexture, 0x24u) ==
+                    kPoliceCareerIconHash)
             {
                 m_bPoliceTextureResolved = true;
                 m_bPoliceTextureUnavailableLogged = false;
-                // The pre-publication assignment already left this hash at
-                // FEObject+0x24. Transition through zero so 0x515B90 sets the
-                // renderer dirty flags for a real post-publication lookup.
+                // Force the renderer to resolve the newly published TPK
+                // without touching the controller-owned visual state.
                 pSetTexture(pBoundObject, 0u);
-                pSetTexture(pBoundObject, kPoliceCareerIconHash);
+                pSetTexture(
+                    pBoundObject, kPoliceCareerIconHash);
                 char szLine[128]{};
                 wsprintfA(
                     szLine,
@@ -632,366 +841,27 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
             else if (m_nPoliceTextureResolvePolls == 0u &&
                      !m_bPoliceTextureUnavailableLogged)
             {
-                void* const pUnloadedPoliceTexture = pGetTextureInfo(
-                    kPoliceCareerIconHash, 0, 1);
-                void* const pStockTexture = pGetTextureInfo(
-                    0x03704F3Du, 0, 0);
-                char szLine[192]{};
-                wsprintfA(
-                    szLine,
-                    "Police Career texture did not reach loaded TPK registry; unloaded=%p stock=%p",
-                    pUnloadedPoliceTexture,
-                    pStockTexture);
-                Log(szLine);
+                Log("Police Career texture did not reach the loaded TPK registry");
                 m_bPoliceTextureUnavailableLogged = true;
             }
         }
-        // Stock refreshes can restore the resource inherited from the cloned
-        // option_N object. Reassert the dedicated texture on the FE image.
         pSetTexture(pBoundObject, kPoliceCareerIconHash);
     }
 
     if (!GameMemory::IsReadable(
             pScreen,
-            game::layout::IconScrollerPrimaryText + sizeof(void*)))
+            game::layout::IconScrollerPrimaryText + sizeof(void*)) ||
+        !IsPoliceCareerOption(game::Field<void*>(
+            pScreen,
+            game::layout::IconScrollerCurrentOption)))
     {
         return;
     }
-
-    void* const pCurrentOption = game::Field<void*>(
-        pScreen, game::layout::IconScrollerCurrentOption);
-    if (!GameMemory::IsReadable(
-            pCurrentOption, game::layout::IconOptionSize))
-    {
-        return;
-    }
-    const bool bPoliceSelected = IsPoliceCareerOption(pCurrentOption);
-    std::uint32_t nPoliceDistance = 0u;
-    bool bPoliceToNext = false;
-
-    const auto pOptionFromLink = [](void* pLink) -> void*
-    {
-        return static_cast<std::uint8_t*>(pLink) -
-            game::layout::IconOptionNextLink;
-    };
-    const auto pStepOption = [pOptionFromLink](
-        void* pOption, bool bNext) -> void*
-    {
-        if (!GameMemory::IsReadable(
-                pOption, game::layout::IconOptionSize))
-        {
-            return nullptr;
-        }
-        void* const pLink = game::Field<void*>(
-            pOption,
-            bNext
-                ? game::layout::IconOptionNextLink
-                : game::layout::IconOptionPreviousLink);
-        if (!GameMemory::IsReadable(pLink, 2u * sizeof(void*)))
-        {
-            return nullptr;
-        }
-        return pOptionFromLink(pLink);
-    };
-
-    if (!bPoliceSelected)
-    {
-        // Track one step past the stock visible range so the renderer-owned
-        // padding image can be hidden explicitly beyond the right arrow.
-        for (int nDirection = 0;
-             nDirection < 2 && nPoliceDistance == 0u;
-             ++nDirection)
-        {
-            const bool bNext = nDirection != 0;
-            void* pProbeOption = pCurrentOption;
-            for (std::uint32_t nDistance = 1u;
-                 nDistance <= kMaximumTrackedPoliceDistance;
-                 ++nDistance)
-            {
-                pProbeOption = pStepOption(pProbeOption, bNext);
-                if (!GameMemory::IsReadable(
-                        pProbeOption, game::layout::IconOptionSize))
-                {
-                    break;
-                }
-                if (IsPoliceCareerOption(pProbeOption))
-                {
-                    nPoliceDistance = nDistance;
-                    bPoliceToNext = bNext;
-                    break;
-                }
-            }
-        }
-    }
-
-    if (!GameMemory::IsReadable(
-            pBoundObject, game::layout::FEObjectSize))
-    {
-        return;
-    }
-    void* const pBoundState = game::Field<void*>(
-        pBoundObject, game::layout::FEObjectRenderState);
-    if (!GameMemory::IsReadable(
-            pBoundState,
-            game::layout::FERenderStateScaleY + sizeof(float)))
-    {
-        return;
-    }
-
-    const bool bPoliceVisible = bPoliceSelected ||
-        (nPoliceDistance != 0u &&
-         nPoliceDistance <= kMaximumVisiblePoliceDistance);
-    if (!bPoliceVisible)
-    {
-        m_bPolicePresentationInitialized = true;
-        m_nPolicePresentationMode = kHiddenPolicePresentationMode;
-        m_nPoliceSelectionAnimationStart = 0u;
-        using THideObject = void(CPA_CDECL*)(void* pObject);
-        const auto pHideObject = RebasedFunction<THideObject>(
-            game::address::function::FEngHideObject);
-        if (IsExecutableFunction(
-                reinterpret_cast<const void*>(pHideObject)))
-        {
-            pHideObject(pBoundObject);
-        }
-        return;
-    }
-
-    // Stock has three visual modes: selected, near and far.
-    const std::uint32_t nStyleIndex = bPoliceSelected
-        ? 0u
-        : (nPoliceDistance == 1u ? 1u : 2u);
-    const auto& style = kMainMenuCarouselStyles[nStyleIndex];
-    float fTargetWidth = style.fSize;
-    float fTargetHeight = style.fSize;
-    std::uint8_t nTargetAlpha = style.nAlpha;
-
-    const float fCurrentWidth = game::Field<float>(
-        pBoundState, game::layout::FERenderStateScaleX);
-    const float fCurrentHeight = game::Field<float>(
-        pBoundState, game::layout::FERenderStateScaleY);
-    constexpr std::size_t kRenderStateAlpha = 0x0Cu;
-    const std::uint8_t nCurrentAlpha = static_cast<std::uint8_t>(
-        game::Field<std::uint32_t>(
-            pBoundState, kRenderStateAlpha) & 0xFFu);
-
-    const std::uint32_t nPresentationMode = bPoliceSelected
-        ? 0u
-        : nPoliceDistance;
-    if (!m_bPolicePresentationInitialized)
-    {
-        m_bPolicePresentationInitialized = true;
-        m_nPolicePresentationMode = nPresentationMode;
-    }
-    else if (m_nPolicePresentationMode != nPresentationMode)
-    {
-        const bool bEnteringSelected = bPoliceSelected;
-        m_nPolicePresentationMode = nPresentationMode;
-        if (bEnteringSelected)
-        {
-            m_nPoliceSelectionAnimationStart = GetTickCount();
-            m_fPoliceAnimationStartSize =
-                (fCurrentWidth + fCurrentHeight) * 0.5f;
-            m_nPoliceAnimationStartAlpha = nCurrentAlpha;
-        }
-        else
-        {
-            m_nPoliceSelectionAnimationStart = 0u;
-        }
-    }
-
-    // The police option owns the renderer's former padding image, whose
-    // original centre is slightly outside the normal option track. Mirror a
-    // stock option at the same distance across the selected item to recover
-    // the exact native slot centre for both visible distance modes.
-    bool bHasTargetCenter = false;
-    float fTargetCenterX = 0.0f;
-    float fTargetCenterY = 0.0f;
-    if (!bPoliceSelected)
-    {
-        void* pOppositeOption = pCurrentOption;
-        for (std::uint32_t nStep = 0u;
-             nStep < nPoliceDistance;
-             ++nStep)
-        {
-            pOppositeOption = pStepOption(
-                pOppositeOption, !bPoliceToNext);
-        }
-        if (GameMemory::IsReadable(
-                pOppositeOption, game::layout::IconOptionSize))
-        {
-            void* const pCurrentObject = game::Field<void*>(
-                pCurrentOption, game::layout::IconOptionBoundObject);
-            void* const pOppositeObject = game::Field<void*>(
-                pOppositeOption, game::layout::IconOptionBoundObject);
-            if (GameMemory::IsReadable(
-                    pCurrentObject, game::layout::FEObjectSize) &&
-                GameMemory::IsReadable(
-                    pOppositeObject, game::layout::FEObjectSize))
-            {
-                void* const pCurrentState = game::Field<void*>(
-                    pCurrentObject, game::layout::FEObjectRenderState);
-                void* const pOppositeState = game::Field<void*>(
-                    pOppositeObject, game::layout::FEObjectRenderState);
-                if (GameMemory::IsReadable(
-                        pCurrentState,
-                        game::layout::FERenderStateScaleY + sizeof(float)) &&
-                    GameMemory::IsReadable(
-                        pOppositeState,
-                        game::layout::FERenderStateScaleY + sizeof(float)))
-                {
-                    // Copy the stock option's live render state rather than
-                    // its stationary endpoint. Its native controller already
-                    // interpolates size and alpha at the correct speed.
-                    const float fAnimatedWidth = game::Field<float>(
-                        pOppositeState,
-                        game::layout::FERenderStateScaleX);
-                    const float fAnimatedHeight = game::Field<float>(
-                        pOppositeState,
-                        game::layout::FERenderStateScaleY);
-                    if (fAnimatedWidth > 1.0f &&
-                        fAnimatedWidth < 256.0f &&
-                        fAnimatedHeight > 1.0f &&
-                        fAnimatedHeight < 256.0f)
-                    {
-                        fTargetWidth = fAnimatedWidth;
-                        fTargetHeight = fAnimatedHeight;
-                    }
-                    nTargetAlpha = static_cast<std::uint8_t>(
-                        game::Field<std::uint32_t>(
-                            pOppositeState,
-                            kRenderStateAlpha) & 0xFFu);
-                    fTargetCenterX = 2.0f * game::Field<float>(
-                        pCurrentState,
-                        game::layout::FERenderStateCenterX) -
-                        game::Field<float>(
-                            pOppositeState,
-                            game::layout::FERenderStateCenterX);
-                    fTargetCenterY = 2.0f * game::Field<float>(
-                        pCurrentState,
-                        game::layout::FERenderStateCenterY) -
-                        game::Field<float>(
-                            pOppositeState,
-                            game::layout::FERenderStateCenterY);
-                    bHasTargetCenter = true;
-                }
-            }
-        }
-    }
-
-    if (bPoliceSelected &&
-        m_nPoliceSelectionAnimationStart != 0u)
-    {
-        const std::uint32_t nElapsed =
-            GetTickCount() - m_nPoliceSelectionAnimationStart;
-        float fProgress = static_cast<float>(nElapsed) /
-            static_cast<float>(kPoliceSelectionAnimationDurationMs);
-        if (fProgress >= 1.0f)
-        {
-            fProgress = 1.0f;
-            m_nPoliceSelectionAnimationStart = 0u;
-        }
-        else if (fProgress < 0.0f)
-        {
-            fProgress = 0.0f;
-        }
-        const float fSmoothProgress =
-            fProgress * fProgress * (3.0f - 2.0f * fProgress);
-        fTargetWidth = m_fPoliceAnimationStartSize +
-            (style.fSize - m_fPoliceAnimationStartSize) *
-                fSmoothProgress;
-        fTargetHeight = fTargetWidth;
-        const float fAnimatedAlpha =
-            static_cast<float>(m_nPoliceAnimationStartAlpha) +
-            (static_cast<float>(style.nAlpha) -
-             static_cast<float>(m_nPoliceAnimationStartAlpha)) *
-                fSmoothProgress;
-        nTargetAlpha = static_cast<std::uint8_t>(
-            fAnimatedAlpha + 0.5f);
-    }
-    const std::uint32_t nTargetColor =
-        (static_cast<std::uint32_t>(nTargetAlpha) << 24u) |
-        0x00FFFFFFu;
-
-    // The visual borrowed from the carousel's former right padding slot may
-    // still carry that slot's hidden bit. Native selection updates run before
-    // our post-refresh binding, so explicitly expose the renderer-owned image
-    // while Police Career is the current option. FEngShowObject also dirties
-    // the render state exactly as the stock frontend scripts do.
-    using TShowObject = void(CPA_CDECL*)(void* pObject);
-    const auto pShowObject = RebasedFunction<TShowObject>(
-        game::address::function::FEngShowObject);
-    if (IsExecutableFunction(
-            reinterpret_cast<const void*>(pShowObject)))
-    {
-        pShowObject(pBoundObject);
-    }
-    using TSetObjectColor = void(CPA_CDECL*)(
-        void* pObject, std::uint32_t nColor);
-    const auto pSetObjectColor = RebasedFunction<TSetObjectColor>(
-        game::address::function::SetUiObjectColor);
-    if (IsExecutableFunction(
-            reinterpret_cast<const void*>(pSetObjectColor)))
-    {
-        pSetObjectColor(pBoundObject, nTargetColor);
-    }
-    if (bHasTargetCenter)
-    {
-        using TSetObjectCenter = void(CPA_CDECL*)(
-            void* pObject, float fCenterX, float fCenterY);
-        const auto pSetObjectCenter = RebasedFunction<TSetObjectCenter>(
-            game::address::function::FEngSetObjectCenter);
-        if (IsExecutableFunction(
-                reinterpret_cast<const void*>(pSetObjectCenter)))
-        {
-            pSetObjectCenter(
-                pBoundObject, fTargetCenterX, fTargetCenterY);
-        }
-    }
-    if (fTargetWidth > 1.0f && fTargetHeight > 1.0f)
-    {
-        if (GameMemory::IsReadable(
-                pBoundState,
-                game::layout::FERenderStateScaleY + sizeof(float)))
-        {
-            const float fWidth = game::Field<float>(
-                pBoundState, game::layout::FERenderStateScaleX);
-            const float fHeight = game::Field<float>(
-                pBoundState, game::layout::FERenderStateScaleY);
-            const float fWidthDelta = fWidth - fTargetWidth;
-            const float fHeightDelta = fHeight - fTargetHeight;
-            if (fWidthDelta < -0.01f || fWidthDelta > 0.01f ||
-                fHeightDelta < -0.01f || fHeightDelta > 0.01f)
-            {
-                using TSetObjectSize = void(CPA_CDECL*)(
-                    void* pObject, float fWidth, float fHeight);
-                const auto pSetObjectSize =
-                    RebasedFunction<TSetObjectSize>(
-                        game::address::function::FEngSetObjectSize);
-                if (IsExecutableFunction(
-                        reinterpret_cast<const void*>(pSetObjectSize)))
-                {
-                    pSetObjectSize(
-                        pBoundObject,
-                        fTargetWidth,
-                        fTargetHeight);
-                }
-            }
-        }
-    }
-
-    if (!bPoliceSelected)
-    {
-        return;
-    }
-
-    void* pText = game::Field<void*>(
-        pScreen,
-        game::layout::IconScrollerPrimaryText);
+    void* const pText = game::Field<void*>(
+        pScreen, game::layout::IconScrollerPrimaryText);
     if (!GameMemory::IsReadable(
             pText,
-            game::layout::FEObjectRenderState +
-                sizeof(void*)))
+            game::layout::FEObjectRenderState + sizeof(void*)))
     {
         return;
     }
@@ -1000,236 +870,30 @@ void CPoliceCareerMenu::RefreshPoliceCareerPresentation(
         const char* szFormat, ...);
     const auto pSetText = RebasedFunction<TSetText>(
         game::address::function::FEngSetFormattedText);
-    if (IsExecutableFunction(
-            reinterpret_cast<const void*>(pSetText)))
-    {
-        const char* const szPackageName =
-            game::Field<const char*>(
-                pScreen,
-                game::layout::FrontendScreenPackageName);
-        if (GameMemory::IsReadable(
-                szPackageName, sizeof(kMainMenuPackage)))
-        {
-            pSetText(
-                szPackageName, pText,
-                "%s", kPoliceCareerLabel);
-            if (!m_bPolicePresentationLogged)
-            {
-                char szLine[192]{};
-                wsprintfA(
-                    szLine,
-                    "Police Career icon shown on FE object %p type=%u flags=%08X texture=%08X size=%ux%u",
-                    pBoundObject,
-                    static_cast<unsigned>(game::Field<std::uint32_t>(
-                        pBoundObject, game::layout::FEObjectType)),
-                    static_cast<unsigned>(game::Field<std::uint32_t>(
-                        pBoundObject, game::layout::FEObjectFlags)),
-                    static_cast<unsigned>(game::Field<std::uint32_t>(
-                        pBoundObject, game::layout::FEObjectHandle)),
-                    static_cast<unsigned>(m_fPoliceIconWidth),
-                    static_cast<unsigned>(m_fPoliceIconHeight));
-                Log(szLine);
-                m_bPolicePresentationLogged = true;
-            }
-        }
-    }
-}
-
-bool CPoliceCareerMenu::MovePoliceCareerInsideCarousel(
-    void* pScreen, void* pOption, void* pBoundObject)
-{
-    if (!GameMemory::IsReadable(
-            pScreen,
-            game::layout::IconScrollerRightBoundaryOption +
-                sizeof(void*)) ||
-        !GameMemory::IsReadable(
-            pOption, game::layout::IconOptionSize) ||
-        !GameMemory::IsReadable(
-            pBoundObject, game::layout::FEObjectSize))
-    {
-        return false;
-    }
-
-    void* const pRightBoundary = game::Field<void*>(
+    const char* const szPackageName = game::Field<const char*>(
         pScreen,
-        game::layout::IconScrollerRightBoundaryOption);
-    if (!GameMemory::IsReadable(
-            pRightBoundary, game::layout::IconOptionSize) ||
-        pRightBoundary == pOption)
-    {
-        return false;
-    }
-    void* const pRightObject = game::Field<void*>(
-        pRightBoundary,
-        game::layout::IconOptionBoundObject);
-    if (!GameMemory::IsReadable(
-            pRightObject, game::layout::FEObjectSize))
-    {
-        return false;
-    }
-
-    // option_N at the carousel boundary is a real renderer node, but the
-    // boundary script collapses its image size to zero. Find the nearest
-    // sibling image with stock non-zero dimensions and use those exact
-    // dimensions for the Police Career icon.
-    m_fPoliceIconWidth = 0.0f;
-    m_fPoliceIconHeight = 0.0f;
-    void* pSizeTemplate = game::Field<void*>(
-        pRightObject, game::layout::FEObjectNext);
-    for (std::uint32_t nProbe = 0u;
-         nProbe < 32u && GameMemory::IsReadable(
-             pSizeTemplate, game::layout::FEObjectSize);
-         ++nProbe)
-    {
-        if (pSizeTemplate == pRightObject)
-        {
-            break;
-        }
-        void* const pTemplateState = game::Field<void*>(
-            pSizeTemplate, game::layout::FEObjectRenderState);
-        if (game::Field<std::uint32_t>(
-                pSizeTemplate, game::layout::FEObjectType) == 1u &&
-            GameMemory::IsReadable(
-                pTemplateState,
-                game::layout::FERenderStateScaleY + sizeof(float)))
-        {
-            const float fWidth = game::Field<float>(
-                pTemplateState, game::layout::FERenderStateScaleX);
-            const float fHeight = game::Field<float>(
-                pTemplateState, game::layout::FERenderStateScaleY);
-            if (fWidth > 1.0f && fWidth < 256.0f &&
-                fHeight > 1.0f && fHeight < 256.0f)
-            {
-                m_fPoliceIconWidth = fWidth;
-                m_fPoliceIconHeight = fHeight;
-                break;
-            }
-        }
-        void* const pNext = game::Field<void*>(
-            pSizeTemplate, game::layout::FEObjectNext);
-        if (pNext == pSizeTemplate)
-        {
-            break;
-        }
-        pSizeTemplate = pNext;
-    }
-    auto* const pPoliceLink = reinterpret_cast<std::uint8_t*>(
-        pOption) + game::layout::IconOptionNextLink;
-    auto* const pRightLink = reinterpret_cast<std::uint8_t*>(
-        pRightBoundary) + game::layout::IconOptionNextLink;
-    void* const pBeforeRightLink = game::Field<void*>(
-        pRightBoundary,
-        game::layout::IconOptionPreviousLink);
-    void* const pAfterPoliceLink = game::Field<void*>(
-        pOption,
-        game::layout::IconOptionNextLink);
-    if (!GameMemory::IsReadable(
-            pBeforeRightLink, 2u * sizeof(void*)) ||
-        !GameMemory::IsReadable(
-            pAfterPoliceLink, 2u * sizeof(void*)) ||
-        game::Field<void*>(
-            pRightBoundary,
-            game::layout::IconOptionNextLink) !=
-            pPoliceLink ||
-        game::Field<void*>(
-            pOption,
-            game::layout::IconOptionPreviousLink) !=
-            pRightLink)
-    {
-        return false;
-    }
-
-    // AddOption appends after the right padding option because the previous
-    // factory has already finalized the carousel. Move the new link before
-    // that padding node while preserving the circular intrusive list.
-    game::Field<void*>(pBeforeRightLink, 0u) = pPoliceLink;
-    game::Field<void*>(
-        pOption,
-        game::layout::IconOptionPreviousLink) =
-        pBeforeRightLink;
-    game::Field<void*>(
-        pOption,
-        game::layout::IconOptionNextLink) =
-        pRightLink;
-    game::Field<void*>(
-        pRightBoundary,
-        game::layout::IconOptionPreviousLink) =
-        pPoliceLink;
-    game::Field<void*>(
-        pRightBoundary,
-        game::layout::IconOptionNextLink) =
-        pAfterPoliceLink;
-    game::Field<void*>(pAfterPoliceLink, sizeof(void*)) =
-        pRightLink;
-
-    const float fPolicePosition = game::Field<float>(
-        pOption,
-        game::layout::IconOptionCarouselPosition);
-    game::Field<float>(
-        pOption,
-        game::layout::IconOptionCarouselPosition) =
-        game::Field<float>(
-            pRightBoundary,
-            game::layout::IconOptionCarouselPosition);
-    game::Field<float>(
-        pRightBoundary,
-        game::layout::IconOptionCarouselPosition) =
-        fPolicePosition;
-
-    // FEObject::Clone performed after MainMenu.fng Startup creates an object
-    // which is searchable and bindable but is not present in the package's
-    // already-built render graph.  Keep that invisible clone as the new
-    // right-padding visual and give Police Career the original padding image,
-    // which is guaranteed to be registered with the renderer.  Both images
-    // came from the same option_N template, so their captured geometry is
-    // equivalent; the native controller continues to own all positioning.
-    game::Field<void*>(
-        pOption,
-        game::layout::IconOptionBoundObject) =
-        pRightObject;
-    game::Field<void*>(
-        pRightBoundary,
-        game::layout::IconOptionBoundObject) =
-        pBoundObject;
-
-    using TSetTexture = void(CPA_CDECL*)(
-        void* pObject, std::uint32_t nTextureHash);
-    const auto pSetTexture = RebasedFunction<TSetTexture>(
-        game::address::function::FEngSetObjectTexture);
+        game::layout::FrontendScreenPackageName);
     if (!IsExecutableFunction(
-            reinterpret_cast<const void*>(pSetTexture)))
+            reinterpret_cast<const void*>(pSetText)) ||
+        !GameMemory::IsReadable(
+            szPackageName, sizeof(kMainMenuPackage)))
     {
-        return false;
+        return;
     }
-    pSetTexture(pRightObject, kPoliceCareerIconHash);
-    using TSetObjectSize = void(CPA_CDECL*)(
-        void* pObject, float fWidth, float fHeight);
-    const auto pSetObjectSize = RebasedFunction<TSetObjectSize>(
-        game::address::function::FEngSetObjectSize);
-    if (m_fPoliceIconWidth > 1.0f &&
-        m_fPoliceIconHeight > 1.0f &&
-        IsExecutableFunction(
-            reinterpret_cast<const void*>(pSetObjectSize)))
+    pSetText(
+        szPackageName, pText,
+        "%s", kPoliceCareerLabel);
+    if (!m_bPolicePresentationLogged)
     {
-        pSetObjectSize(
-            pRightObject,
-            m_fPoliceIconWidth,
-            m_fPoliceIconHeight);
+        char szLine[160]{};
+        wsprintfA(
+            szLine,
+            "Police Career native icon active: object=%p texture=%08X",
+            pBoundObject,
+            static_cast<unsigned>(kPoliceCareerIconHash));
+        Log(szLine);
+        m_bPolicePresentationLogged = true;
     }
-    pSetTexture(
-        pBoundObject,
-        game::Field<std::uint32_t>(
-            pRightBoundary,
-            game::layout::IconOptionIconHash));
-
-    char szLine[160]{};
-    wsprintfA(
-        szLine,
-        "Police Career option inserted using renderer-owned image size %ux%u",
-        static_cast<unsigned>(m_fPoliceIconWidth),
-        static_cast<unsigned>(m_fPoliceIconHeight));
-    Log(szLine);
-    return true;
 }
 
 bool CPoliceCareerMenu::ReplaceMainMenuVTable(

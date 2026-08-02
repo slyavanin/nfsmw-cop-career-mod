@@ -6131,8 +6131,7 @@ private:
 
     bool OnFEPackageStartup(
         void* package, void* gameInterface) {
-        if (m_lzcResourceLoaderInstalled &&
-            IsReadable(
+        if (IsReadable(
                 package,
                 game::layout::FEPackageName +
                     sizeof(const char*))) {
@@ -6142,10 +6141,23 @@ private:
                     game::layout::FEPackageName);
             if (IsReadable(packageName, sizeof("MainMenu.fng")) &&
                 lstrcmpiA(packageName, "MainMenu.fng") == 0) {
+                // Create the next option_N before FEPackage::Startup builds
+                // renderer state. UIMain later binds this real package object
+                // during BuildOptions, so the stock IconScroller owns all
+                // position, scale, alpha and transition animation.
+                if (m_config.m_bPoliceCareerMenuEnabled &&
+                    m_policeCareerMenu.IsInstalled() &&
+                    !m_policeCareerMenu.
+                        PrepareNextMainMenuPackageSlot(package)) {
+                    DebugWrite(
+                        "Police Career could not reserve a pre-Startup MainMenu slot");
+                }
                 // FEPackage::Startup runs on the frontend/main thread. Queue
                 // the custom texture resource here instead of mutating the
                 // ResourceFile list from the ASI initialization thread.
-                m_lzcResourceLoader.EnsurePoliceCareerIconQueued();
+                if (m_lzcResourceLoaderInstalled) {
+                    m_lzcResourceLoader.EnsurePoliceCareerIconQueued();
+                }
             }
         }
         if (m_config.m_bPoliceFleetEnabled &&
@@ -7197,7 +7209,8 @@ private:
 
     bool InstallFEPackageStartupHook() {
         if (m_hooks.m_bFEPackageStartupInstalled ||
-            !m_config.m_bPoliceFleetEnabled) {
+            (!m_config.m_bPoliceFleetEnabled &&
+             !m_config.m_bPoliceCareerMenuEnabled)) {
             return true;
         }
         auto* target = reinterpret_cast<std::uint8_t*>(

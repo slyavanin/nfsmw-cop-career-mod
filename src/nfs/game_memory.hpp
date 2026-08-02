@@ -314,6 +314,11 @@ inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x004B166Fu;
 // HudWidgetArray constructor -> FEngLoadPackage. The selected package name is
 // HUD_SingleRace.fng for ordinary Sprint/Circuit gameplay.
 inline constexpr std::uintptr_t HudPackageLoad = 0x005A6754u;
+// Direct constructor call to UIMain::BuildOptions and its final
+// GetFEngPackageLastButton call. Police Career chains both calls so its
+// IconOption exists before the stock controller's +0x40 finalization pass.
+inline constexpr std::uintptr_t UIMainBuildOptions = 0x0054FD11u;
+inline constexpr std::uintptr_t UIMainFinalizeOptions = 0x005451F3u;
 // SoundAI::UpdateStateMachines -> SoundAI::SyncPursuit.
 inline constexpr std::uintptr_t SoundAiSyncPursuit = 0x00720887u;
 // Internal AICopManager::Update call to AIPursuit::AddVehicle. This is a
@@ -909,9 +914,8 @@ inline constexpr std::size_t IconScrollerCurrentOption = 0x38u;
 // Controller +0x24 is the one-based number used to format the next option_N
 // image name. Extra Options may consume option_9 before Police Career runs.
 inline constexpr std::size_t IconScrollerNextOptionIndex = 0x50u;
-// The carousel builder caches its right padding/boundary option after all
-// stock options are constructed. Options appended later must be moved before
-// this model or controller navigation stops before reaching them.
+// The carousel builder caches its right padding/boundary option during the
+// controller finalization pass.
 inline constexpr std::size_t IconScrollerRightBoundaryOption = 0x5Cu;
 inline constexpr std::size_t IconScrollerPrimaryText = 0x12Cu;
 inline constexpr std::size_t IconScrollerDeferredMessage = 0x138u;

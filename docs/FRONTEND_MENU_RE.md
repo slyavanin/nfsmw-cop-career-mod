@@ -339,6 +339,15 @@ and calls `IconScrollerMenu::AddOption`. The eight option subclasses are:
 All bits through `0x100` are therefore stock-owned. Police Career must not
 claim an apparently unused bit inside `cFrontendDatabase+0x12C`.
 
+The constructor calls `BuildOptions` directly at `0x0054FD11`; this is not a
+virtual dispatch through vtable slot 4. After the last stock `AddOption`, both
+branches converge at `0x005451DC`. `BuildOptions` then calls
+`GetFEngPackageLastButton` at `0x005451F3`, passes its result to controller
+vtable slot `+0x40` at `0x00545228`, refreshes the screen, and returns. The
+controller call is the native carousel finalization boundary: options present
+before it receive the stock link order, positions, three distance styles,
+alpha states, timing and transition direction.
+
 ## Factory records relevant to Police Career
 
 | Registry record | Package | Factory | Allocation / constructor |
@@ -359,28 +368,29 @@ claim an apparently unused bit inside `cFrontendDatabase+0x12C`.
 
 ## Recommended Police Career entry
 
-Use a small derived `UIMain` factory registered for `MainMenu.fng` before the
-screen is created:
+Use the stock `UIMain` construction pipeline rather than extending the
+already-finalized carousel:
 
-1. Save the original factory `0x00570600` and call it to obtain the fully
-   initialized stock `UIMain`.
-2. Allocate a derived `IconOption` (at least `0x4C`; use `0x50` if a private
-   mode token is stored after the stock object).
-3. Construct it with a Police Career icon hash and language hash.
-4. Replace only that option's two-entry vtable with an ASI-owned destructor and
-   `React` method.
-5. Add it through `0x00573960` so keyboard, mouse and controller navigation
-   remain native.
-6. On `BUTTON_PRESSED`, write the Police Career sidecar/profile intent and call
-   `FEngSwitchScreen` directly. Do not set `FrontendDatabase+0x12C`.
-7. The first destination should be a dedicated Police Career profile/briefing
-   screen. Until its `.fng` exists, a factory-adapted native profile manager is
-   safer than masquerading as ordinary Career.
+1. Before `FEPackage::Startup`, clone the next contiguous `option_N` object so
+   Startup connects its resources and includes it in the renderer graph.
+2. Chain the direct `BuildOptions` call at `0x0054FD11` to retain the active
+   `UIMain` pointer without replacing the method body.
+3. Chain the final `GetFEngPackageLastButton` call at `0x005451F3`. Immediately
+   before forwarding that call, allocate and construct the Police Career
+   `IconOption`, give only it the custom two-entry vtable, and add it through
+   `0x00573960`.
+4. Let the untouched controller `+0x40` finalization pass consume the complete
+   list. Do not move links, borrow a padding image, set positions, set object
+   size/alpha, or run a parallel animation timer.
+5. Keep post-refresh work limited to the dedicated texture and selected label;
+   neither operation changes controller-owned geometry or transition state.
+6. On `BUTTON_PRESSED`, write the Police Career sidecar/profile intent and use
+   the stock Career route. Do not set `FrontendDatabase+0x12C`.
 
-Because Extra Options is loaded in the current installation, the eventual
-installer must detect an existing detour at `UIMain::BuildOptions` or the
-factory record and chain it. Registry replacement alone is last-writer-wins;
-blindly overwriting another mod's replacement would remove its menu changes.
+Because Extra Options is loaded in the current installation, both relative
+call hooks resolve and retain the active target before replacing the operand.
+The factory wrapper is chained as well. This preserves earlier menu extensions
+instead of assuming the call still points directly at stock code.
 
 ## Boundaries still requiring a dynamic validation pass
 

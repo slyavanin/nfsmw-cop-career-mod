@@ -160,6 +160,12 @@ int main() {
         game::address::function::UIMainBuildOptions ==
         0x00544E50u);
     Require(
+        game::address::callsite::UIMainBuildOptions ==
+        0x0054FD11u);
+    Require(
+        game::address::callsite::UIMainFinalizeOptions ==
+        0x005451F3u);
+    Require(
         game::address::function::UIMainNotify ==
         0x00559FC0u);
     Require(
