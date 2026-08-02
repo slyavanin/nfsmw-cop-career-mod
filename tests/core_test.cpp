@@ -14,6 +14,7 @@
 #include "nfs/hud_minimap.hpp"
 #include "nfs/hud_widgets.hpp"
 #include "nfs/main_menu_framework.hpp"
+#include "nfs/police_career_profile.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
@@ -51,6 +52,28 @@ bool ActivateTestMainMenuItem(
 
 int main() {
     {
+        using cpa::nfs::CPoliceCareerProfile;
+        Require(CPoliceCareerProfile::IsNativeProfilePath(
+            "C:\\users\\dan\\Documents\\NFS Most Wanted\\POLICE\\POLICE"));
+        Require(CPoliceCareerProfile::IsNativeProfilePath(
+            "Z:/home/dan/NFS Most Wanted/SERVICE/SERVICE"));
+        Require(!CPoliceCareerProfile::IsNativeProfilePath(
+            "C:\\users\\dan\\Documents\\NFS Most Wanted\\POLICE\\Presets\\00.bin"));
+        Require(!CPoliceCareerProfile::IsNativeProfilePath(
+            "C:\\users\\dan\\Documents\\NFS Most Wanted\\RACER\\OTHER"));
+        char sidecar[MAX_PATH]{};
+        Require(CPoliceCareerProfile::BuildSidecarPath(
+            "C:\\NFS Most Wanted\\POLICE\\POLICE",
+            sidecar, sizeof(sidecar)));
+        Require(lstrcmpA(
+            sidecar,
+            "C:\\NFS Most Wanted\\POLICE\\POLICE.CopPlayerAllyPolice") == 0);
+        char tooSmall[8]{};
+        Require(!CPoliceCareerProfile::BuildSidecarPath(
+            "C:\\NFS Most Wanted\\POLICE\\POLICE",
+            tooSmall, sizeof(tooSmall)));
+    }
+    {
         cpa::nfs::CMainMenuFramework framework{};
         cpa::nfs::CMainMenuFramework::SItemDescriptor item{};
         item.szId = "test_item";
@@ -79,6 +102,12 @@ int main() {
     Require(
         game::address::global::FrontendDatabase ==
         0x0091CF90u);
+    Require(
+        game::address::global::Kernel32CreateFileAIat ==
+        0x008902ACu);
+    Require(
+        game::address::global::Kernel32CloseHandleIat ==
+        0x00890078u);
     Require(
         game::layout::UserProfileCurrentBin == 0xB0u);
     Require(

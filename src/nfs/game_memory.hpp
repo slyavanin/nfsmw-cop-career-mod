@@ -348,6 +348,11 @@ inline constexpr std::uintptr_t FrontendDatabase = 0x0091CF90u;
 // Fixed records used to remember the selected button for each FEng package.
 inline constexpr std::uintptr_t FEngPackageInputStateBegin = 0x0091CFC0u;
 inline constexpr std::uintptr_t FEngPackageInputStateEnd = 0x0091D218u;
+// Imported kernel32 functions used by the native memory-card/save backend.
+// Hooking these IAT slots lets Police Career bind its small identity sidecar
+// to the exact profile file without replacing the game's serializer.
+inline constexpr std::uintptr_t Kernel32CloseHandleIat = 0x00890078u;
+inline constexpr std::uintptr_t Kernel32CreateFileAIat = 0x008902ACu;
 // 178 {const char*, factory} records, end-exclusive.
 inline constexpr std::uintptr_t FEngScreenFactoryTableBegin = 0x008F4320u;
 inline constexpr std::uintptr_t FEngScreenFactoryTableEnd = 0x008F48B0u;

@@ -81,6 +81,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/perpetrator.hpp
     src/nfs/police_career_menu.cpp
     src/nfs/police_career_menu.hpp
+    src/nfs/police_career_profile.cpp
+    src/nfs/police_career_profile.hpp
     src/nfs/pursuit.cpp
     src/nfs/pursuit.hpp
     src/nfs/race_status.cpp
@@ -157,6 +159,7 @@ if(CPA_BUILD_LOAD_TEST)
         src/nfs/hud_minimap.cpp
         src/nfs/hud_widgets.cpp
         src/nfs/main_menu_framework.cpp
+        src/nfs/police_career_profile.cpp
         src/nfs/perpetrator.cpp
         src/nfs/pursuit.cpp
         src/nfs/race_status.cpp
