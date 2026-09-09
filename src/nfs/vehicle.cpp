@@ -1,6 +1,7 @@
 #include "nfs/vehicle.hpp"
 
 #include <cmath>
+#include <cstring>
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
@@ -317,6 +318,68 @@ const char* VehicleFacade::Name(void* vehicle) {
     using Function = const char*(CPA_THISCALL*)(void*);
     const auto function = GameMemory::VirtualFunction<Function>(vehicle, 19);
     return function ? function(vehicle) : nullptr;
+}
+
+const char* VehicleFacade::DisplayName(void* vehicle) {
+    const char* name = Name(vehicle);
+    if (!name || !*name) return nullptr;
+
+    // Labels.bin uses manufacturer/model keys, not IVehicle's type name.
+    // Keep the displayed text in the language resource (also used by car mods).
+    static constexpr struct { const char* type; const char* key; } names[] = {
+        {"DB9", "ASTONMARTIN_DB9"}, {"A3", "AUDI_A3_20T"},
+        {"A4", "AUDI_A4_32"}, {"TT", "AUDI_TT"},
+        {"BMWM3", "BMW_M3_CSL"}, {"BMWM3GTR", "BMW_M3_GTR"},
+        {"BMWM3GTRE46", "BMW_M3_GTRE46"}, {"CTS", "CADILLAC_CTS"},
+        {"CAMARO", "CHEVROLET_CAMARO"}, {"COBALTSS", "CHEVROLET_COBALTSS"},
+        {"CORVETTE", "CORVETTE_CORVETTE_CAR"},
+        {"CORVETTEC6R", "CORVETTE_CORVETTEC6R"}, {"VIPER", "DODGE_VIPER"},
+        {"PUNTO", "FIAT_PUNTO"}, {"FORDGT", "FORD_FORDGT"},
+        {"MUSTANGGT", "FORD_MUSTANGGT"}, {"GALLARDO", "LAMBORGHINI_GALLARDO"},
+        {"MURCIELAGO", "LAMBORGHINI_MURCIELAGO"}, {"IS300", "LEXUS_IS300"},
+        {"ELISE", "LOTUS_ELISE"}, {"RX7", "MAZDA_RX7"}, {"RX8", "MAZDA_RX8"},
+        {"RX8SPEEDT", "MAZDA_RX8SPEED"}, {"SLR", "MCLAREN_SLR"},
+        {"CLK500", "MERCEDES_CLK500"}, {"SL500", "MERCEDES_SL500"},
+        {"SL65", "MERCEDES_SL65"}, {"ECLIPSEGT", "MITSUBISHI_ECLIPSEGT"},
+        {"LANCEREVO8", "MITSUBISHI_LANCEREVO8"}, {"GTO", "PONTIAC_GTO"},
+        {"911GT2", "PORSCHE_911GT2"}, {"911TURBO", "PORSCHE_911TURBO"},
+        {"997S", "PORSCHE_997S"}, {"CARRERAGT", "PORSCHE_CARRERA_GT"},
+        {"CAYMANS", "PORSCHE_CAYMANS"}, {"CLIO", "RENAULT_CLIO"},
+        {"IMPREZAWRX", "SUBARU_IMPREZZAWRX"}, {"SUPRA", "TOYOTA_SUPRA"},
+        {"MONARO", "VAUXHALL_MONARO"}, {"GTI", "VOLKSWAGEN_GTI"},
+    };
+    char key[96]{};
+    for (const auto& entry : names) {
+        if (lstrcmpiA(name, entry.type) == 0) {
+            lstrcpyA(key, "CARNAME_");
+            lstrcatA(key, entry.key);
+            break;
+        }
+    }
+    if (!key[0]) {
+        // Alternate key used by the stock frontend at 0x007A9454.
+        lstrcpyA(key, "CAR_NAME_");
+        lstrcpynA(key + 9, name, static_cast<int>(sizeof(key) - 9));
+    }
+    std::uint32_t hash = 0xFFFFFFFFu;
+    for (const char* p = key; *p; ++p) {
+        unsigned char c = static_cast<unsigned char>(*p);
+        if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+        hash = hash * 33u + c;
+    }
+
+    // Native optional lookup: hash in EDX, ECX unused, char* result in EAX.
+    // 0x0056BC10 is a different wrapper that substitutes a missing-string key.
+    const auto address = reinterpret_cast<const void*>(GameMemory::Rebase(0x0056BB80u));
+    static constexpr unsigned char signature[] = {0x53, 0x8B, 0x1D, 0x80, 0xCF, 0x91, 0x00};
+    const auto count = reinterpret_cast<const unsigned*>(GameMemory::Rebase(0x0091CF78u));
+    if (!GameMemory::IsReadable(address, sizeof(signature)) ||
+        !GameMemory::IsExecutableAddress(address) ||
+        std::memcmp(address, signature, sizeof(signature)) != 0 ||
+        !GameMemory::IsReadable(count, sizeof(*count)) || !*count) return name;
+    using Lookup = const char*(CPA_FASTCALL*)(void*, std::uint32_t);
+    const char* localized = reinterpret_cast<Lookup>(const_cast<void*>(address))(nullptr, hash);
+    return GameMemory::IsReadable(localized, 1) && *localized ? localized : name;
 }
 
 bool VehicleFacade::IsDestroyed(void* vehicle) {

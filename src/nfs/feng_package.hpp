@@ -27,11 +27,18 @@ public:
     bool SetObjectVisible(
         std::uint32_t nObjectHash,
         bool bVisible) const;
+    bool GetObjectTransform(std::uint32_t hash,
+        float& x, float& y, float& scaleX, float& scaleY) const;
+    bool SetObjectTransform(std::uint32_t hash,
+        float x, float y, float scaleX, float scaleY) const;
+    bool FitTextWidth(std::uint32_t hash, float maximumWidth,
+        float baseScale) const;
 
     const char* GetName() const;
 
 private:
     void* GetManager() const;
+    void* ResolveObject(std::uint32_t hash) const;
 
     const char* m_szPackageName = nullptr;
 };

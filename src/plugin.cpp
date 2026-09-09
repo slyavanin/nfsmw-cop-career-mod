@@ -5511,71 +5511,30 @@ private:
 
     void UpdatePoliceHudPanel(
         CHudWidgetArray& hud) {
-        SPoliceHUDPanelModel model{};
-        PursuitTargetContext* target = nullptr;
-        const bool hasMessage =
-            BuildPoliceHudPanelText(
-                model.m_szStatus,
-                static_cast<int>(
-                    sizeof(model.m_szStatus)),
-                &target);
-        LogFocusedTarget(target);
-
-        if (!hasMessage) {
+        // This overlay describes only the committed pursuit assignment.
+        // Patrol detections and join candidates must never make it visible.
+        if (!PlayerPursuitPresentationActive()) {
             m_hud.HideTargetPanel(hud);
             return;
         }
-
-        if (target && target->vehicle) {
-            const char* vehicleName =
-                VehicleApi::Name(
-                    target->vehicle);
-            if (!vehicleName ||
-                !*vehicleName) {
-                vehicleName = "RACER";
-            }
-            wsprintfA(
-                model.m_szTarget,
-                "TARGET: %.36s",
-                vehicleName);
-
-            const cpa::nfs::CPerpetrator perpetrator =
-                cpa::nfs::CPerpetrator::Find(
-                    CIVehicle(
-                        target->vehicle));
-            const float heat =
-                perpetrator.IsValid()
-                    ? perpetrator.GetHeat()
-                    : 0.0f;
-            if (std::isfinite(heat) &&
-                heat >= 1.0f) {
-                const int heatTenths =
-                    static_cast<int>(
-                        heat * 10.0f + 0.5f);
-                wsprintfA(
-                    model.m_szHeat,
-                    "HEAT: %ld.%ld",
-                    heatTenths / 10,
-                    heatTenths % 10);
-            } else {
-                lstrcpynA(
-                    model.m_szHeat,
-                    "HEAT: --",
-                    static_cast<int>(
-                        sizeof(model.m_szHeat)));
-            }
-        } else {
-            lstrcpynA(
-                model.m_szTarget,
-                m_race.GetRules().IsActive()
-                    ? "POLICE RACE"
-                    : "POLICE PATROL",
-                static_cast<int>(
-                    sizeof(model.m_szTarget)));
+        auto* target = FindPursuitTarget(m_pursuit.GetSession().activeTarget);
+        if (!target || !target->vehicle ||
+            !VehicleApi::IsActive(target->vehicle) ||
+            VehicleApi::IsDestroyed(target->vehicle)) {
+            m_hud.HideTargetPanel(hud);
+            return;
         }
-        m_hud.UpdateTargetPanel(
-            hud,
-            model);
+        const char* name = VehicleApi::DisplayName(target->vehicle);
+        if (!name || !*name) {
+            m_hud.HideTargetPanel(hud);
+            return;
+        }
+        LogFocusedTarget(target);
+        SPoliceHUDPanelModel model{};
+        model.m_bAssignedPursuitTarget = true;
+        lstrcpynA(model.m_szTarget, name,
+            static_cast<int>(sizeof(model.m_szTarget)));
+        m_hud.UpdateTargetPanel(hud, model);
     }
 
     void UpdateNativePolicePursuitBoardModel(
@@ -5921,14 +5880,17 @@ private:
         // existing voice first so the gain reaches the audio backend while the
         // normal CARSFX update path is still running.
         if (pauseTransition && enabled != 0) {
-            SetPlayerSirenMixerMuted(true);
+            // No further HUD tick is guaranteed until resume. Re-resolve the
+            // overlay here instead of keeping a HudWidgetArray pointer alive.
+            m_hud.HideCustomTargetPanel();
+            if (m_config.m_bSirenEnabled) SetPlayerSirenMixerMuted(true);
         }
 
         m_hooks.m_pSetSoundControlFlag(enabled, flagIndex, source);
 
         // Restore only after the game has cleared its native pause state. The
         // regular detector remains authoritative if the clear was rejected.
-        if (pauseTransition && enabled == 0) {
+        if (pauseTransition && enabled == 0 && m_config.m_bSirenEnabled) {
             UpdatePlayerSirenMixer();
         }
     }
@@ -8254,7 +8216,7 @@ private:
 
     bool InstallSoundControlFlagHook() {
         if (m_hooks.m_bSoundControlFlagInstalled) return true;
-        if (!m_config.m_bSirenEnabled) return true;
+        // Also owns HUD visibility on pause, including with sirens disabled.
 
         auto* target = reinterpret_cast<std::uint8_t*>(
             Rebase(game::address::function::SetSoundControlFlag));
@@ -8266,7 +8228,7 @@ private:
                 sizeof(kExpectedSetSoundControlFlagPrologue)) != 0) {
             DebugWrite(
                 "unsupported speed.exe: sound-control flag signature mismatch; "
-                "pause-transition siren hook disabled");
+                "pause-transition HUD/siren hook disabled");
             return false;
         }
 

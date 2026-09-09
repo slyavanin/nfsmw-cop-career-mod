@@ -193,20 +193,16 @@ The bullhorn bridge follows the recovered native order (`Setup_Bullhorn`, then
 `AttemptVehicleStop`), while maneuver reports call their stock EAXCop slots
 without replacing the current SoundAI pursuit focus.
 
-The actionable speeding prompt has priority over `DebugTargetOverlay`.
-Target identity, Heat, dispatch, pursuit, arrest and police-race state are
-rendered through the three named text nodes in `CopPlayerHUD.fng`. The plugin
-loads that package immediately after the stock `HUD_SingleRace.fng` load in
-the HUD constructor, using the stock overlay category `0x68`. It never loads an FNG
-from inside a HUD tick. The controller updates the nodes directly, without
-starting `GenericMessage` animations or refreshing an expiry timer, and
-reacquires them after every HUD-package transition. If the asset is absent,
-the old persistent
-GenericMessage anchor remains available as a logged fallback. The leaderboard
-is never used. Whenever the focus changes,
-`DebugLog = 1` also records the target's simable, pursuit pointer,
-assigned/native cop counts, remaining cooldown seconds, and line-of-sight
-state in `SCRIPTS/CopPlayerAlly.log`.
+`CopPlayerHUD.fng` contains a graphical pursuit-target widget: a root group,
+local layout group, centered vehicle-name text and a textured separator.
+The root follows the live `HUD_SingleRace.fng` pursuit group (`0xAB9C1D4D`);
+local offsets, color and scale are authored in the asset. Long localized names
+are fitted to the separator width using the native font measurement routine.
+The widget is hidden by default, outside an assigned pursuit and on pause entry.
+There is no GenericMessage fallback. All object lookups are package-owned and
+repeated across updates, without retaining native child pointers.
+`DebugLog = 1` records the selected target's pursuit diagnostics.
+
 
 Every selected offender is tagged with the police-player world generation and
 must remain present in two consecutive FREEROAM component snapshots before a
@@ -341,6 +337,19 @@ frontend load begins. `CopPlayerFrontend.lzc` is a phase-bound child of
 inherits its exact phase and memory class. A late standalone load is rejected,
 because entering a retired frontend allocator was the cause of the previous
 startup crash. The stock archive remains untouched.
+
+Author the graphical target widget and its archive from the stock HUD:
+
+```sh
+python3 tools/build-police-target-hud.py /path/to/GLOBAL/InGameB.lzc --output-dir assets
+```
+
+This uses the sibling `nfsmw-speed-exe-disassebly/tools/fngtool.py` parser.
+It copies only the required font/white-texture resource declarations and removes
+stock scripts. Use this generator instead of the legacy three-text-node builder.
+The source and ASI must be deployed together with the generated HUD archive;
+asset generation does not install anything. Geometry and pause behavior still
+require in-game verification, including 4:3, 16:9 and ultrawide viewports.
 
 `assets/CopPlayerHUD.fng` is the source package. Rebuild its deterministic
 JDLZ v2 wrapper with:

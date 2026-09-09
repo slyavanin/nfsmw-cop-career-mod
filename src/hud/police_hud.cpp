@@ -9,65 +9,12 @@ namespace cpa
 namespace
 {
 
-constexpr char kPoliceHudPackageName[] =
-    "CopPlayerHUD.fng";
-constexpr std::uint32_t kTargetTextHash =
-    0x8C8A00B4u;
-constexpr std::uint32_t kHeatTextHash =
-    0xC519570Fu;
-constexpr std::uint32_t kStatusTextHash =
-    0x8B839091u;
-// FEng gameplay coordinates are centered: X=0 is the horizontal center and
-// negative Y moves toward the top edge of the 640x480 reference viewport.
-constexpr float kPoliceTargetPanelX = 0.0f;
-constexpr float kPoliceTargetPanelTargetY = -210.0f;
-constexpr float kPoliceTargetPanelHeatY = -190.0f;
-constexpr float kPoliceTargetPanelStatusY = -170.0f;
-
-template <std::size_t Size>
-bool UpdateTextNode(
-    const nfs::CFEngPackage& package,
-    std::uint32_t nObjectHash,
-    const nfs::CFEText& text,
-    const char* szValue,
-    char (&szCurrent)[Size],
-    float fX,
-    float fY)
-{
-    if (!text.IsValid())
-    {
-        return false;
-    }
-
-    const bool bVisible =
-        szValue && *szValue;
-    if (!bVisible)
-    {
-        szCurrent[0] = '\0';
-        return text.SetVisible(false);
-    }
-
-    // Package property evaluation can restore St after its widget pass.  This
-    // controller runs after the stock HUD tick, so publish the live model on
-    // every pass instead of trusting a cache of the last value we submitted.
-    if (!package.SetTextNode(
-            nObjectHash,
-            szValue))
-    {
-        return false;
-    }
-    if (lstrcmpA(
-            szCurrent,
-            szValue) != 0)
-    {
-        lstrcpynA(
-            szCurrent,
-            szValue,
-            static_cast<int>(Size));
-    }
-    return text.SetCenter(fX, fY) &&
-        text.SetVisible(true);
-}
+constexpr char kPoliceHudPackageName[] = "CopPlayerHUD.fng";
+constexpr std::uint32_t kTargetTextHash = 0x8C8A00B4u;
+constexpr std::uint32_t kPanelHash = 0x68D3011Du;
+constexpr std::uint32_t kLineHash = 0xC51B9B35u;
+// Top-level group of the native pursuit board, with no parent transform.
+constexpr std::uint32_t kStockPursuitRootHash = 0xAB9C1D4Du;
 
 }
 
@@ -131,253 +78,53 @@ void CPoliceHUD::HidePlayerPursuitMeters(
     hud.GetGetAwayMeter().Hide();
 }
 
-bool CPoliceHUD::ResolveCustomTextNodes(
-    nfs::CFEText& target,
-    nfs::CFEText& heat,
-    nfs::CFEText& status)
-{
-    if (!m_package.IsLoaded())
-    {
-        return false;
-    }
-
-    target = m_package.ResolveTextNode(
-        kTargetTextHash);
-    heat = m_package.ResolveTextNode(
-        kHeatTextHash);
-    status = m_package.ResolveTextNode(
-        kStatusTextHash);
-    if (!target.IsValid() ||
-        !heat.IsValid() ||
-        !status.IsValid())
-    {
-        return false;
-    }
-
-    const bool bUiGenerationChanged =
-        m_state.m_pTargetText !=
-            target.GetNativeObject() ||
-        m_state.m_pHeatText !=
-            heat.GetNativeObject() ||
-        m_state.m_pStatusText !=
-            status.GetNativeObject();
-    if (bUiGenerationChanged)
-    {
-        m_state.m_pTargetText =
-            target.GetNativeObject();
-        m_state.m_pHeatText =
-            heat.GetNativeObject();
-        m_state.m_pStatusText =
-            status.GetNativeObject();
-        m_state.m_szTargetText[0] = '\0';
-        m_state.m_szHeatText[0] = '\0';
-        m_state.m_szStatusText[0] = '\0';
-    }
-
-    if (!m_state.m_bCustomPackageLogged)
-    {
-        Logger::Write(
-            "CopPlayerHUD.fng loaded with HUD_SingleRace; "
-            "custom police HUD nodes connected",
-            true);
-        m_state.m_bCustomPackageLogged = true;
-    }
-    return true;
-}
-
-bool CPoliceHUD::UpdateCustomTargetPanel(
-    const SPoliceHUDPanelModel& model)
-{
-    nfs::CFEText target;
-    nfs::CFEText heat;
-    nfs::CFEText status;
-    if (!ResolveCustomTextNodes(
-            target,
-            heat,
-            status))
-    {
-        return false;
-    }
-
-    const bool bTargetUpdated =
-        UpdateTextNode(
-            m_package,
-            kTargetTextHash,
-            target,
-            model.m_szTarget,
-            m_state.m_szTargetText,
-            kPoliceTargetPanelX,
-            kPoliceTargetPanelTargetY);
-    const bool bHeatUpdated =
-        UpdateTextNode(
-            m_package,
-            kHeatTextHash,
-            heat,
-            model.m_szHeat,
-            m_state.m_szHeatText,
-            kPoliceTargetPanelX,
-            kPoliceTargetPanelHeatY);
-    const bool bStatusUpdated =
-        UpdateTextNode(
-            m_package,
-            kStatusTextHash,
-            status,
-            model.m_szStatus,
-            m_state.m_szStatusText,
-            kPoliceTargetPanelX,
-            kPoliceTargetPanelStatusY);
-    if (!bTargetUpdated ||
-        !bHeatUpdated ||
-        !bStatusUpdated)
-    {
-        return false;
-    }
-    m_state.m_bTargetPanelVisible = true;
-    return true;
-}
-
-bool CPoliceHUD::UpdateFallbackTargetPanel(
-    nfs::CHudWidgetArray& hud,
-    const char* szText)
-{
-    if (!szText || !*szText)
-    {
-        return false;
-    }
-
-    nfs::CFEText text =
-        hud.GetGenericMessage().
-            GetPersistentTextAnchor();
-    void* pNativeText =
-        text.GetNativeObject();
-    if (!pNativeText)
-    {
-        return false;
-    }
-    if (m_state.m_pFallbackText !=
-        pNativeText)
-    {
-        m_state.m_pFallbackText =
-            pNativeText;
-        m_state.m_bFallbackPositionCaptured =
-            text.GetCenter(
-                m_state.m_fFallbackOriginalX,
-                m_state.m_fFallbackOriginalY);
-        m_state.m_szStatusText[0] = '\0';
-    }
-
-    if (lstrcmpA(
-            m_state.m_szStatusText,
-            szText) != 0)
-    {
-        if (!text.SetText(szText))
-        {
-            return false;
-        }
-        lstrcpynA(
-            m_state.m_szStatusText,
-            szText,
-            static_cast<int>(
-                sizeof(m_state.m_szStatusText)));
-    }
-    if (!text.SetCenter(
-            kPoliceTargetPanelX,
-            kPoliceTargetPanelTargetY) ||
-        !text.SetVisible(true))
-    {
-        return false;
-    }
-    if (!m_state.m_bFallbackLogged)
-    {
-        Logger::Write(
-            "CopPlayerHUD.fng nodes not ready; "
-            "using GenericMessage text anchor until it becomes available",
-            true);
-        m_state.m_bFallbackLogged = true;
-    }
-    m_state.m_bTargetPanelVisible = true;
-    return true;
-}
-
 bool CPoliceHUD::UpdateTargetPanel(
     nfs::CHudWidgetArray& hud,
     const SPoliceHUDPanelModel& model)
 {
-    if (!model.m_szTarget[0] &&
-        !model.m_szHeat[0] &&
-        !model.m_szStatus[0])
-    {
-        HideTargetPanel(hud);
+    if (!hud.GetPursuitBoard().IsValid() ||
+        !model.m_bAssignedPursuitTarget || !model.m_szTarget[0]) {
+        HideCustomTargetPanel();
         return false;
     }
-
-    if (UpdateCustomTargetPanel(model))
-    {
-        HideFallbackTargetPanel(hud);
-        m_state.m_bTargetPanelVisible = true;
-        return true;
+    // Both root groups share FEng's viewport space. Copy the live stock
+    // transform; local offsets and visual scale belong to the FNG layout.
+    const nfs::CFEngPackage stock("HUD_SingleRace.fng");
+    float x, y, sx, sy;
+    float lineX, lineY, width, height;
+    if (!stock.GetObjectTransform(kStockPursuitRootHash, x, y, sx, sy) ||
+        !m_package.GetObjectTransform(kLineHash, lineX, lineY, width, height) ||
+        !m_package.SetObjectTransform(kPanelHash, x, y, sx, sy) ||
+        !m_package.SetLiteralTextNode(kTargetTextHash, model.m_szTarget) ||
+        !m_package.FitTextWidth(kTargetTextHash, width, 1.0f) ||
+        !m_package.SetObjectVisible(kPanelHash, true)) {
+        HideCustomTargetPanel();
+        return false;
     }
-    return UpdateFallbackTargetPanel(
-        hud,
-        model.m_szStatus[0]
-            ? model.m_szStatus
-            : model.m_szTarget);
+    if (!m_state.m_bCustomPackageLogged) {
+        Logger::Write("CopPlayerHUD graphical target group connected to stock pursuit board", true);
+        m_state.m_bCustomPackageLogged = true;
+    }
+    m_state.m_bTargetPanelVisible = true;
+    return true;
 }
 
-void CPoliceHUD::HideFallbackTargetPanel(
-    nfs::CHudWidgetArray& hud)
+void CPoliceHUD::HideTargetPanel(nfs::CHudWidgetArray&)
 {
-    if (!m_state.m_pFallbackText)
-    {
-        return;
-    }
-    nfs::CFEText text =
-        hud.GetGenericMessage().
-            GetPersistentTextAnchor();
-    if (text.GetNativeObject() !=
-        m_state.m_pFallbackText)
-    {
-        m_state.m_pFallbackText = nullptr;
-        m_state.m_bFallbackPositionCaptured =
-            false;
-        return;
-    }
-    if (m_state.m_bFallbackPositionCaptured)
-    {
-        text.SetCenter(
-            m_state.m_fFallbackOriginalX,
-            m_state.m_fFallbackOriginalY);
-    }
-    text.SetVisible(false);
-    m_state.m_pFallbackText = nullptr;
-    m_state.m_bFallbackPositionCaptured =
-        false;
-}
-
-void CPoliceHUD::HideTargetPanel(
-    nfs::CHudWidgetArray& hud)
-{
-    if (!m_state.m_bTargetPanelVisible &&
-        !m_state.m_pTargetText &&
-        !m_state.m_pFallbackText)
-    {
-        return;
-    }
-
-    if (m_package.IsLoaded())
-    {
-        m_package.ResolveTextNode(
-            kTargetTextHash).
-                SetVisible(false);
-        m_package.ResolveTextNode(
-            kHeatTextHash).
-                SetVisible(false);
-        m_package.ResolveTextNode(
-            kStatusTextHash).
-                SetVisible(false);
-    }
-    HideFallbackTargetPanel(hud);
+    HideCustomTargetPanel();
     ForgetTargetPanel();
+}
+
+void CPoliceHUD::HideCustomTargetPanel()
+{
+    // Native 0x00514C70 recursively hides type-5 children. Resolve afresh even
+    // on pause entry, when HudWidgetArray is no longer ticking.
+    m_package.SetObjectVisible(kPanelHash, false);
+    // Fail closed with an older installed text-only resource as well.
+    m_package.SetObjectVisible(kTargetTextHash, false);
+    m_package.SetObjectVisible(0xC519570Fu, false);
+    m_package.SetObjectVisible(0x8B839091u, false);
+    m_state.m_bTargetPanelVisible = false;
 }
 
 SPoliceHUDState& CPoliceHUD::GetState()

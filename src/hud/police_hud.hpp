@@ -15,6 +15,7 @@ namespace cpa
 
 struct SPoliceHUDPanelModel
 {
+    bool m_bAssignedPursuitTarget = false;
     char m_szTarget[48]{};
     char m_szHeat[24]{};
     char m_szStatus[64]{};
@@ -61,23 +62,13 @@ public:
         const SPoliceHUDPanelModel& model);
     void HideTargetPanel(
         nfs::CHudWidgetArray& hud);
+    // Pause entry can happen after HudWidgetArray has stopped ticking.
+    void HideCustomTargetPanel();
 
     SPoliceHUDState& GetState();
 
 private:
     void ForgetTargetPanel();
-    bool ResolveCustomTextNodes(
-        nfs::CFEText& target,
-        nfs::CFEText& heat,
-        nfs::CFEText& status);
-    bool UpdateCustomTargetPanel(
-        const SPoliceHUDPanelModel& model);
-    bool UpdateFallbackTargetPanel(
-        nfs::CHudWidgetArray& hud,
-        const char* szText);
-    void HideFallbackTargetPanel(
-        nfs::CHudWidgetArray& hud);
-
     nfs::CFEngPackage m_package;
     SPoliceHUDState m_state;
 };

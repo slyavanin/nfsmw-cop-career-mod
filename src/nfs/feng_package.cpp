@@ -1,5 +1,7 @@
 #include "nfs/feng_package.hpp"
 
+#include <cmath>
+
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
 #include "nfs/game_memory.hpp"
@@ -226,6 +228,84 @@ bool CFEngPackage::SetObjectVisible(
         return false;
     }
     setVisible(pObject);
+    return true;
+}
+
+void* CFEngPackage::ResolveObject(std::uint32_t hash) const
+{
+    if (!GetManager() || !m_szPackageName) return nullptr;
+    using Find = void*(CPA_CDECL*)(const char*, std::uint32_t);
+    const auto find = reinterpret_cast<Find>(GameMemory::Rebase(
+        game::address::function::FEngFindObject));
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(find))) return nullptr;
+    void* object = find(m_szPackageName, hash);
+    return GameMemory::IsReadable(object, game::layout::FEObjectSize) ? object : nullptr;
+}
+
+bool CFEngPackage::GetObjectTransform(std::uint32_t hash,
+    float& x, float& y, float& scaleX, float& scaleY) const
+{
+    void* object = ResolveObject(hash);
+    if (!object) return false;
+    void* state = game::Field<void*>(object, game::layout::FEObjectRenderState);
+    if (!GameMemory::IsReadable(state, game::layout::FERenderStateScaleY + sizeof(float)))
+        return false;
+    x = game::Field<float>(state, game::layout::FERenderStateCenterX);
+    y = game::Field<float>(state, game::layout::FERenderStateCenterY);
+    scaleX = game::Field<float>(state, game::layout::FERenderStateScaleX);
+    scaleY = game::Field<float>(state, game::layout::FERenderStateScaleY);
+    return std::isfinite(x) && std::isfinite(y) && std::isfinite(scaleX) &&
+        std::isfinite(scaleY) && scaleX > 0.0f && scaleY > 0.0f;
+}
+
+bool CFEngPackage::SetObjectTransform(std::uint32_t hash,
+    float x, float y, float scaleX, float scaleY) const
+{
+    void* object = ResolveObject(hash);
+    if (!object || !std::isfinite(x) || !std::isfinite(y) ||
+        !std::isfinite(scaleX) || !std::isfinite(scaleY) || scaleX <= 0 || scaleY <= 0)
+        return false;
+    void* state = game::Field<void*>(object, game::layout::FEObjectRenderState);
+    if (!GameMemory::IsReadable(state, game::layout::FERenderStateScaleY + sizeof(float)))
+        return false;
+    using Set = void(CPA_CDECL*)(void*, float, float);
+    const auto size = reinterpret_cast<Set>(GameMemory::Rebase(
+        game::address::function::FEngSetObjectSize));
+    const auto center = reinterpret_cast<Set>(GameMemory::Rebase(
+        game::address::function::FEngSetObjectCenter));
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(size)) ||
+        !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(center))) return false;
+    // For groups/text, +0x38/+0x3C hold scale; for images they hold dimensions.
+    size(object, scaleX, scaleY);
+    center(object, x, y);
+    return true;
+}
+
+bool CFEngPackage::FitTextWidth(std::uint32_t hash, float maximumWidth,
+    float baseScale) const
+{
+    const auto text = ResolveTextNode(hash);
+    void* object = text.GetNativeObject();
+    if (!object || !std::isfinite(maximumWidth) || maximumWidth <= 0 ||
+        !std::isfinite(baseScale) || baseScale <= 0) return false;
+    float x, y, sx, sy;
+    if (!GetObjectTransform(hash, x, y, sx, sy)) return false;
+    using Set = void(CPA_CDECL*)(void*, float, float);
+    using Get = void(CPA_CDECL*)(void*, float*, float*);
+    const auto size = reinterpret_cast<Set>(GameMemory::Rebase(
+        game::address::function::FEngSetObjectSize));
+    const auto measure = reinterpret_cast<Get>(GameMemory::Rebase(
+        game::address::function::FEngGetObjectSize));
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(size)) ||
+        !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(measure))) return false;
+    size(object, baseScale, baseScale);
+    float width = 0, height = 0;
+    measure(object, &width, &height);
+    if (!std::isfinite(width) || width <= 0) return false;
+    if (width > maximumWidth) {
+        const float scale = baseScale * maximumWidth / width;
+        size(object, scale, scale);
+    }
     return true;
 }
 

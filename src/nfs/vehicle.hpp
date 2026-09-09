@@ -88,6 +88,8 @@ public:
         void* vehicle, std::uint32_t channels, bool enabled);
     static void SetPoliceLights(void* vehicle, bool enabled);
     static const char* Name(void* vehicle);
+    // Borrowed string in the current game's language encoding.
+    static const char* DisplayName(void* vehicle);
     static bool IsDestroyed(void* vehicle);
     static bool IsActive(void* vehicle);
     static void* Ai(void* vehicle);
