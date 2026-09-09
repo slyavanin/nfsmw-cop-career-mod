@@ -196,6 +196,10 @@ private:
         Instance().OnCarSelectRefresh(self);
     }
 
+    static void PostConstructPoliceCarSelect(void* screen) {
+        Instance().OnPostConstructPoliceCarSelect(screen);
+    }
+
     static void CPA_FASTCALL HookCarSelectNotify(
         void* self, void*, std::uint32_t message,
         void* object, std::uint32_t param1,
@@ -6324,8 +6328,7 @@ private:
             ? m_hooks.m_pFEPackageStartup(
                   package, gameInterface)
             : false;
-        if (started &&
-            m_policeCareerMenu.HasActivePoliceCareer() &&
+        if (m_policeCareerMenu.HasActivePoliceCareer() &&
             IsReadable(
                 package,
                 game::layout::FEPackageName +
@@ -6334,7 +6337,7 @@ private:
                 game::Field<const char*>(
                     package,
                     game::layout::FEPackageName);
-            if (IsReadable(
+            if (started && IsReadable(
                     packageName,
                     sizeof(kPoliceGaragePackage)) &&
                 lstrcmpiA(
@@ -6383,6 +6386,17 @@ private:
         return started;
     }
 
+    void OnPostConstructPoliceCarSelect(void* screen) {
+        if (!screen || !IsReadable(screen, 0x1B0u)) {
+            return;
+        }
+        m_policeCareerMenu.OnMotorPoolRefresh(screen);
+        // CCarSelect::Setup already owns the initial camera/model sequence.
+        // Do not rebuild the controller or queue a second message here;
+        // either variant races the stock NIS.
+        DebugWrite("Police CCarSelect attached to native Career controller");
+    }
+
     void OnCarSelectRefresh(void* self) {
         if (m_hooks.m_pCarSelectRefresh) {
             m_hooks.m_pCarSelectRefresh(self);
@@ -6391,7 +6405,7 @@ private:
         // impound group for every newly selected car. Police presentation is
         // deliberately a post-pass so the original carousel remains owner of
         // all animation, model and performance-bar state.
-        m_policeCareerMenu.OnMotorPoolRefresh();
+        m_policeCareerMenu.OnMotorPoolRefresh(self);
     }
 
     void OnCarSelectNotify(
@@ -8539,7 +8553,8 @@ private:
             const CFEngScreenFactoryRegistry::SControllerAlias
                 policeMotorPoolController{
                     "Police_Car_Select.fng",
-                    "Car_Select.fng"};
+                    "Car_Select.fng",
+                    &PostConstructPoliceCarSelect};
             if (!m_fengScreenFactoryRegistry.RegisterAlias(
                     policeMotorPoolController) ||
                 !m_fengScreenFactoryRegistry.Install(

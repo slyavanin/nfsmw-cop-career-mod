@@ -109,10 +109,9 @@ inline constexpr std::uintptr_t FEngQueuePackageMessage = 0x00516C90u;
 inline constexpr std::uintptr_t FEngPushScreen = 0x005257F0u;
 inline constexpr std::uintptr_t FEngSwitchScreen = 0x00525940u;
 inline constexpr std::uintptr_t FEngPopScreens = 0x005258B0u;
-// Formats direct text and constructs the stock GenericDialog_MED screen.
-// Unlike the neighboring 0x00598C00 wrapper, this entry does not resolve its
-// last fixed argument as a language hash.
-inline constexpr std::uintptr_t CreateDirectGenericDialog = 0x00598BB0u;
+// Formats direct text and queues the stock context-selected dialog screen.
+// One button, seven fixed arguments; 0x00598BB0 is the two-button wrapper.
+inline constexpr std::uintptr_t CreateDirectGenericDialog = 0x00598970u;
 // Frontend screen registry and stock icon-scroller building blocks.
 inline constexpr std::uintptr_t RegisterFEngScreenFactory = 0x00571F30u;
 inline constexpr std::uintptr_t GetFEngPackageLastButton = 0x00571E80u;
@@ -461,6 +460,10 @@ inline constexpr std::uint32_t MyCars = 0x020u;
 inline constexpr std::uint32_t LanServerSelect = 0x040u;
 inline constexpr std::uint32_t ProfileManager = 0x080u;
 inline constexpr std::uint32_t MainMenuSubOnline = 0x100u;
+// GarageMain's camera-context selector at 0x007A1E70 reuses bit 8 to choose
+// the stock angle_entry/final_career_manager pair.  The bit does not alter
+// CCarSelect's Career list branch when bit 0 is also present.
+inline constexpr std::uint32_t CareerManagerCamera = 0x100u;
 inline constexpr std::uint32_t StockMask = 0x1FFu;
 }  // namespace frontend_mode
 

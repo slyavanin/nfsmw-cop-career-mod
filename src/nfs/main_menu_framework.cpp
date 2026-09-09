@@ -1111,9 +1111,10 @@ void CMainMenuFramework::OnMainMenuNotify(
     const bool bAccept =
         nMessage == game::feng_message::PadAccept ||
         nMessage == game::feng_message::ButtonPressed;
+    bool bConsumed = false;
     if (bAccept && nSelectedItem != InvalidItem)
     {
-        ActivateItem(
+        bConsumed = ActivateItem(
             nSelectedItem, pCurrentOption,
             game::Field<const char*>(
                 pScreen,
@@ -1124,7 +1125,9 @@ void CMainMenuFramework::OnMainMenuNotify(
         ENotifyPhase::BeforeNative,
         pScreen, nMessage, pObject,
         nParam1, nParam2, nSelectedItem);
-    if (m_pPreviousNotify)
+    // A blocked action must not reach IconScrollerMenu::Notify: its native
+    // BUTTON_PRESSED path disables input and starts the menu exit animation.
+    if (!bConsumed && m_pPreviousNotify)
     {
         m_pPreviousNotify(
             pScreen, nMessage, pObject,

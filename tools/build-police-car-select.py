@@ -25,8 +25,17 @@ STOCK_NAME = "Car_Select.fng"
 POLICE_NAME = "Police_Car_Select.fng"
 POLICE_SOURCE = r"Global\FEng_Screens\Stripped\Police_Car_Select.fng"
 
-# Heat level, impound/tow-truck status and Sell Car controls.
-REMOVED_BRANCH_HASHES = {0xF2492598, 0x75721326, 0xD42F677B}
+# Heat level, impound/tow-truck status, Sell Car controls, the authored debug
+# vehicle name and the civilian manufacturer plaque. Challenge-Series police
+# presets do not carry valid retail manufacturer metadata, so leaving the
+# latter branch active displays an unrelated Mitsubishi logo.
+REMOVED_BRANCH_HASHES = {
+    0xF2492598,
+    0x75721326,
+    0xD42F677B,
+    0xE0CB0567,
+    0xB270BCB0,
+}
 
 
 def u16(data: bytes | bytearray, offset: int) -> int:
@@ -68,8 +77,10 @@ def replace_package_header(data: bytearray) -> None:
     if u32(data, package_offset) != PACKAGE_HEADER:
         raise ValueError("PkHd is not the first FEng child")
     package_end = chunk_end(data, package_offset)
-    if data[0x30 : 0x30 + len(STOCK_NAME) + 1] != \
-            STOCK_NAME.encode("ascii") + b"\0":
+    current_name = bytes(data[0x30:]).split(b"\0", 1)[0]
+    if current_name == POLICE_NAME.encode("ascii"):
+        return
+    if current_name != STOCK_NAME.encode("ascii"):
         raise ValueError("input package is not stock Car_Select.fng")
 
     payload_prefix = bytes(data[package_offset + 8 : package_offset + 0x20])

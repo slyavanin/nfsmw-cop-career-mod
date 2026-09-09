@@ -5,7 +5,7 @@
 namespace cpa::profile {
 
 inline constexpr char kBuildId[] =
-    "build 2026-08-02 native-fng-controller-dispatch-v180";
+    "build 2026-08-04 police-motorpool-native-camera-v183";
 
 inline constexpr std::uint8_t kExpectedUIMainBuildOptionsCall[] = {
     0xE8, 0x3A, 0x51, 0xFF, 0xFF};
@@ -38,9 +38,9 @@ inline constexpr std::uint8_t kExpectedCarSelectRefreshPrologue[] = {
 inline constexpr std::uint8_t kExpectedCarSelectNotifyPrologue[] = {
     0x81, 0xEC, 0x24, 0x03, 0x00, 0x00};
 inline constexpr std::uint8_t kExpectedDirectGenericDialogPrologue[] = {
-    0x8B, 0x4C, 0x24, 0x28,
-    0x8B, 0x54, 0x24, 0x24,
-    0x8D, 0x44, 0x24, 0x2C,
+    0x8B, 0x4C, 0x24, 0x1C,
+    0x8B, 0x54, 0x24, 0x18,
+    0x8D, 0x44, 0x24, 0x20,
     0x50};
 
 inline constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {

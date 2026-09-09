@@ -320,6 +320,10 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(
         pScreen = alias.pNativeFactory
             ? alias.pNativeFactory(&constructorData)
             : nullptr;
+        if (pScreen && alias.descriptor.pPostConstruct)
+        {
+            alias.descriptor.pPostConstruct(pScreen);
+        }
         if (!alias.bConstructed)
         {
             alias.bConstructed = true;

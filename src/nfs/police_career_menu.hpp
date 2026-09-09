@@ -23,7 +23,7 @@ public:
         TLog pLog);
     void OnIconResourceReady();
     void OnMainMenuPackageStartup();
-    void OnMotorPoolRefresh();
+    void OnMotorPoolRefresh(void* pCarSelect = nullptr);
     bool IsRegistered() const
     {
         return m_nItem != CMainMenuFramework::InvalidItem;
@@ -67,8 +67,10 @@ private:
         const CIconScrollerMenuFramework::SPresentation& presentation);
     void OnNotifySubMenu(std::uint32_t nMessage);
     bool OpenPoliceMotorPool();
+    bool EnterNativeCareerFrontendMode();
     bool SwitchToPoliceBranch();
     void SwitchToRacerBranch();
+    void RefreshLocalizedText();
     void Log(const char* szMessage) const;
 
     CMainMenuFramework* m_pFramework = nullptr;
@@ -82,6 +84,18 @@ private:
     bool m_bCareerSwitchPending = false;
     bool m_bSubMenuPresentationLogged = false;
     bool m_bMotorPoolPresentationLogged = false;
+    bool m_bPrologueWarningOpen = false;
+    char m_szEntryLabel[32] = "Police";
+    char m_szMenuTitle[64] = "Police menu";
+    char m_szContinueLabel[64] = "Continue";
+    char m_szMotorPoolLabel[64] = "Motor Pool";
+    char m_szCaseLabel[64] = "Cases:";
+    char m_szRankLabel[64] = "Rank:";
+    char m_szVehicleLabel[64] = "Vehicles:";
+    char m_szArrestsLabel[64] = "Arrests:";
+    char m_szServicePointsLabel[64] = "Points:";
+    char m_szPrologueWarning[256] =
+        "Complete the main Career prologue in the current profile first.";
 };
 
 } // namespace cpa::nfs

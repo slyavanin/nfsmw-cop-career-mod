@@ -16,11 +16,13 @@ class CFEngScreenFactoryRegistry final
 public:
     static constexpr std::uint32_t MaximumAliases = 8u;
     using TLog = void(*)(const char* szMessage);
+    using TPostConstruct = void(*)(void* pScreen);
 
     struct SControllerAlias
     {
         const char* szPackageName = nullptr;
         const char* szNativeControllerPackage = nullptr;
+        TPostConstruct pPostConstruct = nullptr;
     };
 
     bool RegisterAlias(const SControllerAlias& descriptor);

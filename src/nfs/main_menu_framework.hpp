@@ -50,6 +50,8 @@ public:
         bool bThisItemSelected = false;
     };
 
+    // true consumes the activation; false allows native menu processing,
+    // including the exit animation of a successfully prepared transition.
     using TActivate = bool(*)(
         void* pContext, const SAction& action);
     using TNotify = void(*)(

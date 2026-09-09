@@ -445,19 +445,49 @@ ordinary Career remains unchanged.
 The Motor Pool calls the native routine first and applies a branch-local
 presentation pass:
 
+Before opening the package, the Police route normalizes
+`cFrontendDatabase+0x12C` to `0x101`. `CCarSelect` tests the low option bit in
+its constructor/update path at `0x007C2780` and `0x007ADA50`; this selects the
+isolated FEPlayerCar list prepared by the police-fleet pass and controller
+flags `0xF0002`. The mode write is performed before screen construction, not
+repaired after the list exists.
+
+The independent bit `0x100` is consumed by the native camera-context selector
+at `0x007A1E70`. It makes `GarageMainScreen` resolve
+`angle_entry_career_manager` and `angle_final_career_manager`; the resulting
+records are passed to `SelectCarCameraMover::SetTarget` at `0x007A95D6` and
+`0x007BA0C7`. Consequently Police uses the same framing and interpolation as
+the stock Career showroom without a timer, manual transform or custom
+animation path. Leaving that bit clear resolves the `main_fe` pair and shows
+the service car from the wrong side.
+
+Bit 15 is deliberately clear. Runtime comparison established that `0x8001`
+selects event `0x5415E304`, flags `0xF0001`, and the loaded Career/dealership
+car source. That path exposes dealership cars instead of the service fleet
+and does not correct the police preset's showroom orientation. Camera/model
+presentation must therefore be fixed independently from the list mode.
+
 | FNG object | Hash | Police presentation |
 | --- | --- | --- |
 | Heat group | `0xF2492598` | Hidden |
 | Impound/tow-truck group | `0x75721326` | Hidden |
 | Sell Car controls | `0xD42F677B` | Hidden |
+| Debug vehicle-name group | `0xE0CB0567` | Hidden |
+| Civilian manufacturer group | `0xB270BCB0` | Hidden |
+| Current/total vehicle | `0x6F25A248` / `0xB2037BDC` | Native list position/count |
 | Primary label/value | `0x19398802` / `0x1930B057` | Arrests |
 | Secondary label/value | `0x20D113DC` / `0x20C83C31` | Service points |
 
 The performance bars are separate objects and remain native. The generated
-FNG authors alpha zero on every object in the three removed branches, while
+FNG authors alpha zero on every object in the removed branches, while
 retaining their root objects for native-controller compatibility. The runtime
 post-pass is retained because the stock routine may show the impound group
-again for a newly selected car.
+again for a newly selected car. Police challenge presets reuse development
+frontend metadata; suppressing the complete debug-name and manufacturer
+branches prevents `Debug: 911 Turbo` and an unrelated Mitsubishi plaque from
+being presented as service-vehicle data. The position and total are counted
+from `CCarSelect+0x2C` and its selected node at `+0x34`, rather than copied
+from the FNG's authored `20/20` placeholders.
 The Funds/Cost label nodes carry language hashes, so Police literals first use
 `FEngSetLanguageHash` (`0x00525220`) with zero and then assign their text.
 the concrete `Car_Select.fng` controller `Notify` at `0x007C1770` handles
@@ -508,35 +538,94 @@ not a placeholder texture.
 
 ## Native one-button notification
 
-The stock one-button callers at `0x00531E2A`, `0x0053A222`, `0x005461A3`
-and `0x0054A4E9` all enter `0x00598C00`. That wrapper resolves its tenth
-argument through the language database and delegates to the common constructor
-at `0x00598AE0`. Its adjacent entry at `0x00598BB0` has the same ten fixed
-arguments but treats argument ten as a direct printf-style format and forwards
-the varargs without language lookup.
+### Public API: modal warning with OK
 
-The recovered direct-text ABI is:
+Use the existing adapter; do not duplicate the native call:
 
 ```cpp
-void* __cdecl CreateDirectGenericDialog(
-    const char* ownerPackage,
-    const char* title,
-    uint32_t buttonCount,
-    uint32_t styleHash,             // 0x70E01038
-    uint32_t layoutHash,            // 0x417B25E4
-    uint32_t ownerAcceptMessage,    // 0xD05FC3A3
-    uint32_t primaryButtonText,     // 0x34DC1BCF (OK)
-    uint32_t secondaryButtonText,   // 0x34DC1BCF for one-button dialogs
-    uint32_t modal,
-    const char* format,
-    ...);                           // 0x00598BB0
+#include "nfs/frontend_dialog.hpp"
+
+using cpa::nfs::CFrontendDialog;
+
+bool queued = CFrontendDialog::ShowOk(
+    "MainMenu.fng",
+    "Complete the main Career prologue first.");
 ```
 
-`0x00598BB0` formats into the native dialog descriptor and calls
-`0x005983C0`, which creates `GenericDialog_MED.fng`. The adapter verifies the
-13-byte function prologue before entering it and is invoked only after the
-owning frontend package has completed `FEPackage::Startup` on the main thread.
-This keeps the stock OK response, controller/mouse handling and animation.
+Contract:
+
+- `ShowOk(const char* ownerPackage, const char* text)` runs on the frontend/main
+  thread while the owning package is active. Both arguments must be nonempty.
+- `text` is literal text in the active game's encoding, not UTF-8 or a language
+  hash. The adapter passes it through `"%s"`, so percent signs are literal.
+  Localize/encode the message before calling; OK uses the native language key.
+- `true` means a native dialog request was queued; it does not independently
+  verify visibility. `false` means invalid arguments, unsupported native factory,
+  or a zero request ID. `IsSupported()` checks the native factory signature,
+  not package readiness.
+- The native screen owns the single OK button, modal input and closing animation.
+  Leave screen selection to the adapter's empty package override.
+- The owner receives `CFrontendDialog::DismissedMessage` (`0x5295F506`). Handle
+  it by clearing the caller's open/pending flag. Do not route it to a stock
+  business action or manually switch screens to close the warning.
+- Prevent duplicate requests while the warning is open. In a MainMenu activation
+  callback, return `true` for a blocked action, including a failed dialog request:
+  `CMainMenuFramework` consumes that input and skips native transition processing.
+  Return `false` for a successfully prepared native transition, including its
+  repeated notifications. Otherwise native BUTTON_PRESSED can hide and disable
+  the menu even though entry was rejected.
+
+Existing callers: `CPoliceCareerMenu::OnActivate` (prologue restriction) and
+`plugin.cpp` (fleet unlock notification). Police clears its pending flag in
+`OnNotify` on `DismissedMessage`.
+
+Gameplay confirmation: on 2026-09-09 the developer confirmed that the warning
+and restoration of the hidden UI after OK work after fixing input consumption.
+This confirmation does not establish a separate test of every input device,
+profile state or the fleet notification caller.
+
+### Native implementation evidence
+
+
+The direct-text one-button wrapper is `0x00598970`, delegating to
+`0x005988B0`. The latter writes `1` to descriptor `+0x22C` at
+`0x00598931`. The seven fixed arguments are:
+
+```cpp
+uint32_t __cdecl CreateDirectGenericDialog(
+    const char* ownerPackage,
+    const char* dialogPackage,      // "": native context-selected screen
+    uint32_t dialogType,            // 1
+    uint32_t buttonText,            // 0x417B2601: OK
+    uint32_t buttonResponse,
+    uint32_t dismissResponse,
+    const char* format,
+    ...);
+```
+
+The stock call at `0x00512C12` supplies these seven arguments, including an
+empty package override. `0x0059842B` then selects `Dialog.fng` in frontend
+or `InGameDialog.fng` when game-flow state is 6. Passing
+`GenericDialog_MED.fng` explicitly was incorrect: the API still allocated a
+request ID but no visible warning appeared. A nonzero return value means
+queued, not visibly constructed. The adapter
+uses `0x5295F506` (`CPA_DIALOG_DISMISSED`) for both response fields, so
+acknowledging a Police notification does not trigger a stock MainMenu route.
+Police entry clears its duplicate-dialog guard on that message.
+
+The earlier interpretation of `0x00598BB0` / `0x00598C00` as one-button
+factories was incorrect. They enter `0x00598AE0`, which writes **2** to the
+button count at `0x00598B8B`. `0x70E01038` and `0x417B25E4` are the localized
+**Yes** and **No** labels, not skin/layout identifiers. `0x34DC1BCF` is not
+the OK caption. These mistakes produced a Yes/No prompt and passed a stock
+response to MainMenu, entering the online-account flow.
+
+Validation: compare the wrapper signature with the installed speed.exe,
+resolve the OK label in English.bin/Russian.bin, and build Release.
+In-game checks: click Police before completing the prologue, confirm there
+is only OK, dismiss using mouse/Enter/Back, and repeat. The main menu must
+remain active; no online menu or Police branch should open. Then load a
+profile past the prologue and verify Police entry still works.
 
 ## Recommended Police Career entry
 

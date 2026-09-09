@@ -13,25 +13,21 @@ namespace cpa::nfs
 namespace
 {
 
-// Recovered from the stock one-button call sites at 0x00531E2A,
-// 0x0053A222, 0x005461A3 and 0x0054A4E9. The hashes describe the MED dialog
-// skin, its single OK option and the STATUS_OK response routed to its owner.
-constexpr std::uint32_t kDialogStyleHash = 0x70E01038u;
-constexpr std::uint32_t kDialogLayoutHash = 0x417B25E4u;
-constexpr std::uint32_t kOwnerAcceptMessageHash = 0xD05FC3A3u;
-constexpr std::uint32_t kOkButtonLanguageHash = 0x34DC1BCFu;
-constexpr char kEmptyTitle[] = "";
+// 0x00598970 is the direct-text ONE-button wrapper (seven fixed args).
+// 0x00598BB0 always builds two buttons; its arguments are not style hashes.
+constexpr std::uint32_t kOkButtonLanguageHash = 0x417B2601u;
+// 0x0059842B selects Dialog.fng in frontend and InGameDialog.fng in-game
+// when the override is empty. A dialog request ID is allocated even when an
+// explicit package cannot be opened, so it does not prove screen visibility.
+constexpr char kDialogPackage[] = "";
 
-using TCreateDirectGenericDialog = void*(CPA_CDECL*)(
+using TCreateDirectGenericDialog = std::uint32_t(CPA_CDECL*)(
     const char* szOwnerPackage,
-    const char* szTitle,
-    std::uint32_t nButtonCount,
-    std::uint32_t nStyleHash,
-    std::uint32_t nLayoutHash,
-    std::uint32_t nOwnerAcceptMessageHash,
-    std::uint32_t nPrimaryButtonLanguageHash,
-    std::uint32_t nSecondaryButtonLanguageHash,
-    std::uint32_t bModal,
+    const char* szDialogPackage,
+    std::uint32_t nDialogType,
+    std::uint32_t nButtonLanguageHash,
+    std::uint32_t nButtonResponse,
+    std::uint32_t nDismissResponse,
     const char* szFormat,
     ...);
 
@@ -76,16 +72,13 @@ bool CFrontendDialog::ShowOk(
 
     return createDialog(
                szOwnerPackage,
-               kEmptyTitle,
+               kDialogPackage,
                1u,
-               kDialogStyleHash,
-               kDialogLayoutHash,
-               kOwnerAcceptMessageHash,
                kOkButtonLanguageHash,
-               kOkButtonLanguageHash,
-               1u,
+               DismissedMessage,
+               DismissedMessage,
                "%s",
-               szText) != nullptr;
+               szText) != 0u;
 }
 
 } // namespace cpa::nfs

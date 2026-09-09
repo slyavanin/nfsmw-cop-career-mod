@@ -3,11 +3,13 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <cstring>
 
 #include "campaign/police_career.hpp"
 #include "campaign/police_fleet.hpp"
 #include "core/game_memory.hpp"
 #include "nfs/feng_package.hpp"
+#include "nfs/frontend_dialog.hpp"
 #include "nfs/game_memory.hpp"
 
 namespace cpa::nfs
@@ -17,18 +19,31 @@ namespace
 
 constexpr char kMainMenuSubPackage[] = "MainMenu_Sub.fng";
 constexpr char kPoliceMotorPoolPackage[] = "Police_Car_Select.fng";
-// Direct frontend text uses Russian.bin's game-specific character map.
-constexpr char kPoliceCareerLabel[] =
-    "\x9A\x81\x8A\x83\xB0\x83\x96"; // "Полиция"
-constexpr char kPoliceMenuTitle[] =
-    "\x8D\x82\x86\xAC \x8C\x81\x8A\x83\xB0\x83\x83";
-    // "меню полиции"
-constexpr char kContinuePoliceLabel[] =
-    "\x9A\x87\x81\x8E\x81\x8A\x98\x83\x85\x91";
-    // "Продолжить"
-constexpr char kMotorPoolLabel[] =
-    "\xA6\x89\x85\x81\x8C\x84\x87\x8B";
-    // "Автопарк"
+// The active language ID is read by 0x0057E6F0. The descriptor table at
+// 0x008F40F8 assigns RUSSIAN ID 13. Never feed Russian bytes to English.bin.
+constexpr std::uintptr_t kActiveLanguage = 0x008F41C0u;
+constexpr std::uintptr_t kActiveCharacterMap = 0x0091CF84u;
+constexpr std::uintptr_t kEncodeFrontendText = 0x0057E8A0u;
+constexpr std::uint32_t kDialogAccepted = CFrontendDialog::DismissedMessage;
+
+bool HasCompletedRacerPrologue()
+{
+    const auto slot = reinterpret_cast<std::uint8_t**>(
+        GameMemory::Rebase(game::address::global::FrontendDatabase));
+    if (!GameMemory::IsReadable(slot, sizeof(*slot)) ||
+        !GameMemory::IsReadable(*slot,
+            game::layout::FrontendDatabaseUserProfile + sizeof(void*)))
+        return false;
+    const auto profile = game::Field<std::uint8_t*>(
+        *slot, game::layout::FrontendDatabaseUserProfile);
+    if (!GameMemory::IsReadable(profile,
+            game::layout::UserProfileCurrentBin + 1u) || !profile[0])
+        return false;
+    // Stock frontend distinguishes introductory bin 16 at 0x005326EA and
+    // 0x00561393. Bins 15..1 are Blacklist progression; 0 is completion.
+    return profile[game::layout::UserProfileCurrentBin] <= 15u;
+}
+
 constexpr std::uint32_t kPoliceCareerIconHash = 0x508D9F58u;
 constexpr std::uint32_t kCareerLanguageHash = 0x5815A2B5u;
 constexpr std::uint32_t kStockCareerIconHash = 0x03704F3Du;
@@ -63,19 +78,14 @@ constexpr std::uint32_t kMotorPoolPrimaryLabelHash = 0x19398802u;
 constexpr std::uint32_t kMotorPoolPrimaryValueHash = 0x1930B057u;
 constexpr std::uint32_t kMotorPoolSecondaryLabelHash = 0x20D113DCu;
 constexpr std::uint32_t kMotorPoolSecondaryValueHash = 0x20C83C31u;
-
-// These labels use Russian.bin's byte map but are assigned directly to the
-// Police variant, so ordinary Career remains untouched.
-constexpr char kCaseLabel[] =
-    "\x8E\x82\x8A\x81:"; // "дело:"
-constexpr char kRankLabel[] =
-    "\x87\x84\x86\x93:"; // "ранг:"
-constexpr char kVehicleLabel[] =
-    "\x84\x89\x85\x81:"; // "авто:"
-constexpr char kArrestsLabel[] =
-    "\xA6\x87\x82\x88\x85\x90:"; // "Аресты:"
-constexpr char kServicePointsLabel[] =
-    "\x9E\x97\x8B\x83:"; // "Очки:"
+constexpr std::uint32_t kMotorPoolCurrentCarHash = 0x6F25A248u;
+constexpr std::uint32_t kMotorPoolTotalCarsHash = 0xB2037BDCu;
+// Challenge-Series police presets intentionally reuse development metadata.
+// Stock Car_Select consequently exposes its authored "Debug: 911 Turbo"
+// group and an unrelated civilian manufacturer logo. Neither describes a
+// service vehicle, so Police_Car_Select suppresses both complete groups.
+constexpr std::uint32_t kDebugVehicleNameGroupHash = 0xE0CB0567u;
+constexpr std::uint32_t kManufacturerGroupHash = 0xB270BCB0u;
 
 template <typename TFunction>
 TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
@@ -107,7 +117,7 @@ bool CPoliceCareerMenu::Register(
     descriptor.nIconHash = kPoliceCareerIconHash;
     descriptor.nLanguageHash = kCareerLanguageHash;
     descriptor.nInsertAfterIconHash = kStockCareerIconHash;
-    descriptor.szSelectedLabel = kPoliceCareerLabel;
+    descriptor.szSelectedLabel = m_szEntryLabel;
     descriptor.pContext = this;
     descriptor.pActivate = &Activate;
     descriptor.pNotify = &Notify;
@@ -129,7 +139,7 @@ bool CPoliceCareerMenu::Register(
             0u,
             kContinueLanguageHash,
             0u,
-            kContinuePoliceLabel,
+            m_szContinueLabel,
             this,
             &ActivateSubMenuItem,
         },
@@ -150,7 +160,7 @@ bool CPoliceCareerMenu::Register(
             0u,
             0u,
             0u,
-            kMotorPoolLabel,
+            m_szMotorPoolLabel,
             this,
             &ActivateSubMenuItem,
         },
@@ -172,7 +182,7 @@ bool CPoliceCareerMenu::Register(
     subMenu.pIsActive = &IsPoliceSubMenuActive;
     subMenu.pPresent = &PresentSubMenu;
     subMenu.pNotify = &NotifySubMenu;
-    subMenu.szTitle = kPoliceMenuTitle;
+    subMenu.szTitle = m_szMenuTitle;
     subMenu.nTitleObjectHash1 = kTitleObjectHash1;
     subMenu.nTitleObjectHash2 = kTitleObjectHash2;
     subMenu.pItems = subItems;
@@ -243,6 +253,8 @@ void CPoliceCareerMenu::OnIconResourceReady()
 
 void CPoliceCareerMenu::OnMainMenuPackageStartup()
 {
+    RefreshLocalizedText();
+    m_bPrologueWarningOpen = false;
     RefreshActiveProfile();
     if (!m_bPoliceCareerIntent && !m_bCareerSwitchPending)
     {
@@ -264,8 +276,9 @@ void CPoliceCareerMenu::OnMainMenuPackageStartup()
     Log("Police menu return finalized at MainMenu package startup");
 }
 
-void CPoliceCareerMenu::OnMotorPoolRefresh()
+void CPoliceCareerMenu::OnMotorPoolRefresh(void* pCarSelect)
 {
+    RefreshLocalizedText();
     if (!HasActivePoliceCareer())
     {
         return;
@@ -276,6 +289,50 @@ void CPoliceCareerMenu::OnMotorPoolRefresh()
     {
         return;
     }
+    unsigned nCurrentCar = 1u;
+    unsigned nTotalCars = static_cast<unsigned>(
+        PoliceFleetProgression::UnlockedVehicleCount(
+            m_pProfile->State().nCurrentBin));
+    if (GameMemory::IsReadable(pCarSelect, 0x38u))
+    {
+        auto* const pScreen = static_cast<std::uint8_t*>(pCarSelect);
+        void* const pSentinel = pScreen + 0x2Cu;
+        void* const pSelected =
+            *reinterpret_cast<void**>(pScreen + 0x34u);
+        void* pNode = *reinterpret_cast<void**>(pSentinel);
+        nCurrentCar = 0u;
+        nTotalCars = 0u;
+        while (pNode && pNode != pSentinel && nTotalCars < 64u &&
+               GameMemory::IsReadable(pNode, sizeof(void*)))
+        {
+            ++nTotalCars;
+            if (!nCurrentCar && pNode == pSelected)
+            {
+                nCurrentCar = nTotalCars;
+            }
+            pNode = *reinterpret_cast<void**>(pNode);
+        }
+        if (!nCurrentCar && nTotalCars)
+        {
+            nCurrentCar = 1u;
+        }
+    }
+    if (!nTotalCars)
+    {
+        nTotalCars = 1u;
+    }
+    char szCurrentCar[12]{};
+    char szTotalCars[12]{};
+    wsprintfA(szCurrentCar, "%u", nCurrentCar);
+    wsprintfA(szTotalCars, "%u", nTotalCars);
+    const bool bCurrentCar = package.SetLiteralTextNode(
+        kMotorPoolCurrentCarHash, szCurrentCar);
+    const bool bTotalCars = package.SetLiteralTextNode(
+        kMotorPoolTotalCarsHash, szTotalCars);
+    const bool bDebugNameHidden = package.SetObjectVisible(
+        kDebugVehicleNameGroupHash, false);
+    const bool bManufacturerHidden = package.SetObjectVisible(
+        kManufacturerGroupHash, false);
     const auto state = m_pProfile->State();
     char szArrests[24]{};
     char szServicePoints[24]{};
@@ -299,17 +356,18 @@ void CPoliceCareerMenu::OnMotorPoolRefresh()
     const bool bSellLabelHidden = package.SetObjectVisible(
         kSellLabelObjectHash, false);
     const bool bArrestsLabel = package.SetLiteralTextNode(
-        kMotorPoolPrimaryLabelHash, kArrestsLabel);
+        kMotorPoolPrimaryLabelHash, m_szArrestsLabel);
     const bool bArrestsValue = package.SetLiteralTextNode(
         kMotorPoolPrimaryValueHash, szArrests);
     const bool bPointsLabel = package.SetLiteralTextNode(
-        kMotorPoolSecondaryLabelHash, kServicePointsLabel);
+        kMotorPoolSecondaryLabelHash, m_szServicePointsLabel);
     const bool bPointsValue = package.SetLiteralTextNode(
         kMotorPoolSecondaryValueHash, szServicePoints);
     if (!m_bMotorPoolPresentationLogged &&
         bHeatHidden && bImpoundHidden &&
         bSellControlsHidden && bSellButtonHidden &&
-        bSellLabelHidden &&
+        bSellLabelHidden && bCurrentCar && bTotalCars &&
+        bDebugNameHidden && bManufacturerHidden &&
         bArrestsLabel && bArrestsValue &&
         bPointsLabel && bPointsValue)
     {
@@ -349,8 +407,24 @@ bool CPoliceCareerMenu::OnActivate(
 {
     // PAD_ACCEPT and the resulting option BUTTON_PRESSED can both reach the
     // framework. One pending route is enough; this keeps activation idempotent.
+    if (m_bPrologueWarningOpen)
+    {
+        return true;
+    }
     if (m_bCareerSwitchPending)
     {
+        // Do not prepare the route twice, but allow native PAD_ACCEPT ->
+        // BUTTON_PRESSED processing to finish the permitted transition.
+        return false;
+    }
+    if (!HasCompletedRacerPrologue())
+    {
+        RefreshLocalizedText();
+        m_bPrologueWarningOpen = CFrontendDialog::ShowOk(
+            action.szPackageName, m_szPrologueWarning);
+        Log(m_bPrologueWarningOpen
+            ? "Police Career blocked: prologue warning queued (native context dialog, OK)"
+            : "Police Career blocked: prologue incomplete; warning dialog unavailable");
         return true;
     }
     using TStockCareerReact = void(CPA_THISCALL*)(
@@ -365,7 +439,7 @@ bool CPoliceCareerMenu::OnActivate(
     {
         m_bPoliceCareerIntent = false;
         Log("Police Career transition failed: stock Career handler unavailable");
-        return false;
+        return true;
     }
     if (!SwitchToPoliceBranch())
     {
@@ -390,12 +464,15 @@ bool CPoliceCareerMenu::OnActivate(
         game::feng_message::ButtonPressed,
         action.pObject, action.nParam1, action.nParam2);
     Log("Police Career selected through the MainMenu framework");
-    return true;
+    return false;
 }
 
 void CPoliceCareerMenu::OnNotify(
     const CMainMenuFramework::SNotification& notification)
 {
+    RefreshLocalizedText();
+    if (notification.nMessage == kDialogAccepted)
+        m_bPrologueWarningOpen = false;
     const bool bAccept =
         notification.nMessage == game::feng_message::PadAccept ||
         notification.nMessage == game::feng_message::ButtonPressed;
@@ -410,6 +487,57 @@ void CPoliceCareerMenu::OnNotify(
             m_bCareerSwitchPending = false;
         }
         return;
+    }
+}
+
+void CPoliceCareerMenu::RefreshLocalizedText()
+{
+    // Descriptors retain pointers to these member buffers. Refresh their
+    // contents using the active language, never fixed Russian.bin bytes.
+    struct SText { char* buffer; int capacity; const char* english; const wchar_t* russian; };
+    const SText texts[] = {
+        {m_szEntryLabel, sizeof(m_szEntryLabel), "Police", L"Полиция"},
+        {m_szPrologueWarning, sizeof(m_szPrologueWarning), "Complete the main Career prologue in the current profile first.", L"Сначала пройдите пролог основной карьеры в текущем профиле."},
+        {m_szMenuTitle, sizeof(m_szMenuTitle), "Police menu", L"Меню полиции"},
+        {m_szContinueLabel, sizeof(m_szContinueLabel), "Continue", L"Продолжить"},
+        {m_szMotorPoolLabel, sizeof(m_szMotorPoolLabel), "Motor Pool", L"Автопарк"},
+        {m_szCaseLabel, sizeof(m_szCaseLabel), "Cases:", L"Дела:"},
+        {m_szRankLabel, sizeof(m_szRankLabel), "Rank:", L"Ранг:"},
+        {m_szVehicleLabel, sizeof(m_szVehicleLabel), "Vehicles:", L"Авто:"},
+        {m_szArrestsLabel, sizeof(m_szArrestsLabel), "Arrests:", L"Аресты:"},
+        {m_szServicePointsLabel, sizeof(m_szServicePointsLabel), "Points:", L"Очки:"},
+    };
+    for (const auto& text : texts)
+        lstrcpynA(text.buffer, text.english, text.capacity);
+    const auto language = reinterpret_cast<const std::uint32_t*>(
+        GameMemory::Rebase(kActiveLanguage));
+    const auto map = reinterpret_cast<const void* const*>(
+        GameMemory::Rebase(kActiveCharacterMap));
+    if (!GameMemory::IsReadable(language, sizeof(*language)) ||
+        *language != 13u || !GameMemory::IsReadable(map, sizeof(*map)) ||
+        !GameMemory::IsReadable(*map, 0x204u))
+        return;
+
+    // Native Unicode -> current language encoding, the inverse of the
+    // conversion performed by FEngSetFormattedText. The wrapper is cdecl;
+    // it delegates to the character-map thiscall method at 0x0056BE80.
+    const auto code = reinterpret_cast<const std::uint8_t*>(
+        GameMemory::Rebase(kEncodeFrontendText));
+    constexpr std::uint8_t signature[] = {
+        0x8B, 0x44, 0x24, 0x0C, 0x8B, 0x4C, 0x24, 0x08,
+        0x8B, 0x54, 0x24, 0x04, 0x50, 0x51};
+    if (!GameMemory::IsExecutableAddress(code) ||
+        !GameMemory::IsReadable(code, sizeof(signature)) ||
+        std::memcmp(code, signature, sizeof(signature)) != 0)
+        return;
+    using TEncode = bool(CPA_CDECL*)(char*, int, const wchar_t*);
+    const auto encode = reinterpret_cast<TEncode>(
+        GameMemory::Rebase(kEncodeFrontendText));
+    for (const auto& text : texts)
+    {
+        char encoded[256]{};
+        if (encode(encoded, text.capacity - 2, text.russian))
+            lstrcpynA(text.buffer, encoded, text.capacity);
     }
 }
 
@@ -465,6 +593,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(
     {
         return;
     }
+    RefreshLocalizedText();
     m_bCareerSwitchPending = false;
     if (m_pProfile)
     {
@@ -523,11 +652,11 @@ void CPoliceCareerMenu::OnPresentSubMenu(
 
     CFEngPackage package(kMainMenuSubPackage);
     const bool bCaseLabel = package.SetTextNode(
-        kCareerLabelObjectHash, kCaseLabel);
+        kCareerLabelObjectHash, m_szCaseLabel);
     const bool bRankLabel = package.SetTextNode(
-        kBountyLabelObjectHash, kRankLabel);
+        kBountyLabelObjectHash, m_szRankLabel);
     const bool bVehicleLabel = package.SetTextNode(
-        kCashLabelObjectHash, kVehicleLabel);
+        kCashLabelObjectHash, m_szVehicleLabel);
     const bool bCases = package.SetTextNode(
         kCareerDataObjectHash, szCases);
     const bool bRank = package.SetTextNode(
@@ -545,6 +674,11 @@ void CPoliceCareerMenu::OnPresentSubMenu(
 
 bool CPoliceCareerMenu::OpenPoliceMotorPool()
 {
+    if (!EnterNativeCareerFrontendMode())
+    {
+        Log("Police Motor Pool blocked: native Career frontend mode unavailable");
+        return true;
+    }
     auto** const pManager = reinterpret_cast<void**>(
         GameMemory::Rebase(
             game::address::global::FEngManager));
@@ -565,6 +699,49 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
         *pManager, kPoliceMotorPoolPackage,
         0u, 0u, 0u);
     Log("Police Motor Pool switched to Police_Car_Select.fng");
+    return true;
+}
+
+bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
+{
+    auto** const pDatabaseSlot = reinterpret_cast<std::uint8_t**>(
+        GameMemory::Rebase(
+            game::address::global::FrontendDatabase));
+    if (!GameMemory::IsReadable(
+            pDatabaseSlot, sizeof(*pDatabaseSlot)) ||
+        !GameMemory::IsReadable(
+            *pDatabaseSlot,
+            game::layout::FrontendDatabaseMainMenuMode +
+                sizeof(std::uint32_t)))
+    {
+        return false;
+    }
+
+    auto& nMode = game::Field<std::uint32_t>(
+        *pDatabaseSlot,
+        game::layout::FrontendDatabaseMainMenuMode);
+    const std::uint32_t nPreviousMode = nMode;
+    // CCarSelect branches on bit 0 throughout 0x007C2780 and 0x007ADA50.
+    // A direct custom-screen transition can retain My Cars/online/profile
+    // bits, which makes the stock controller expose all presets. Preserve
+    // the native MainMenu_Sub car-list branch here.  GarageMain independently
+    // checks bit 8 at 0x007A1E70: with it set, the native camera mover loads
+    // angle_entry/final_career_manager instead of angle_entry/final_main_fe.
+    // This is the stock Career showroom framing and keeps all interpolation
+    // inside SelectCarCameraMover.  Bit 15 must remain clear: 0x8001 switches
+    // CCarSelect to the loaded Career/dealer source instead of the isolated
+    // FEPlayerCar list prepared for Police.
+    nMode = (nMode & ~game::frontend_mode::StockMask) |
+        game::frontend_mode::MainMenuSubA |
+        game::frontend_mode::CareerManagerCamera;
+
+    char szLine[128]{};
+    wsprintfA(
+        szLine,
+        "Police Motor Pool frontend mode normalized: %03X->%03X",
+        nPreviousMode,
+        nMode);
+    Log(szLine);
     return true;
 }
 
