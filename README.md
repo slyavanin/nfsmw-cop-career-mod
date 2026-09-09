@@ -307,6 +307,9 @@ using them.
 
 ## Build
 
+For JetBrains Rider on Linux, see [the Rider setup guide](docs/RIDER.md).
+The shared `CMakePresets.json` provides Windows x86 Debug and Release profiles.
+
 Install an i686 MinGW compiler, then run:
 
 ```sh
