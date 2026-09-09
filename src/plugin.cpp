@@ -264,6 +264,22 @@ private:
         Instance().OnMinimapTick(self, player);
     }
 
+    static void CPA_THISCALL HookRacerBustedUpdateRanks(void* nativeStatus) {
+        // Race -> freeroam can leave racers in GRaceStatus after its parameters
+        // are cleared. Native 0x005FDEB5 dereferences those parameters unchecked.
+        // This tail-jump hook runs AFTER native bust flags and timer updates;
+        // returning still lets AIPursuit execute its native ForceStop call.
+        if (!CRaceStatus(nativeStatus).GetParameters()) {
+            Instance().DebugWrite(
+                "racer busted: skipped race rank update without race parameters");
+            return;
+        }
+        using UpdateRanksFn = void(CPA_THISCALL*)(void*);
+        reinterpret_cast<UpdateRanksFn>(
+            cpa::GameMemory::Rebase(
+                game::address::function::RaceStatusUpdateRanks))(nativeStatus);
+    }
+
     static bool CPA_THISCALL HookBuildVehicleAudioSnapshot(
         game::ActiveVehicleAudioComponent* component,
         game::VehicleAudioSnapshot* snapshot) {
@@ -3979,12 +3995,15 @@ private:
 
             const CIVehicle vehicle =
                 CSimable(simable).GetVehicle();
+            const auto* previous = PreviousTarget(
+                simable, vehicle.GetNativeObject(), worldGeneration);
+            const bool retainedArrest = previous && previous->arrestedInFreeRoam;
             if (!vehicle.IsValid() ||
                 !vehicle.IsActive() ||
                 vehicle.IsDestroyed() ||
                 vehicle.IsPoliceVehicle() ||
-                !VehicleCanBePursued(
-                    vehicle.GetNativeObject())) {
+                (!retainedArrest && !VehicleCanBePursued(
+                    vehicle.GetNativeObject()))) {
                 continue;
             }
             auto& target = refreshed[refreshedCount];
@@ -3992,9 +4011,6 @@ private:
             target.vehicle = vehicle.GetNativeObject();
             target.worldGeneration = worldGeneration;
             target.source = EPursuitTargetSource::FreeRoam;
-            const auto* previous = PreviousTarget(
-                simable, target.vehicle,
-                worldGeneration);
             const bool sameFreeRoamTarget =
                 previous &&
                 previous->source ==
@@ -4008,6 +4024,10 @@ private:
                     previous->arrestedInFreeRoam;
                 target.arrestStopApplied =
                     previous->arrestStopApplied;
+                target.arrestPhysicsApplied =
+                    previous->arrestPhysicsApplied;
+                target.arrestedAt = previous->arrestedAt;
+                target.despawnRequested = previous->despawnRequested;
                 target.nextArrestStopEnforcement =
                     previous->nextArrestStopEnforcement;
             }
@@ -4432,6 +4452,126 @@ private:
         }
     }
 
+    static void CPA_THISCALL HookRacerDriveTaskUpdate(void* task, float dt) {
+        auto& self = Instance();
+        // 0x418DF0 stores IVehicle at task+0x3C; 0x42EEAC stores
+        // Simable::GetRigidBody() at task+0x48. No task pointers are retained.
+        if (cpa::GameMemory::IsReadable(task, 0x4C)) {
+            void* vehicle = game::Field<void*>(task, 0x3C);
+            for (int i = 0; i < self.m_pursuit.TargetCount(); ++i) {
+                auto& target = self.m_pursuit.GetTargets()[i];
+                if (target.vehicle != vehicle || !target.arrestedInFreeRoam ||
+                    !self.IsCurrentWorldTarget(target, false)) continue;
+
+                // ForceStop's InstantStop consumer is InputPlayer, not this AI.
+                // Apply the same native rigid-body operations explicitly and
+                // omit the driving calculation that would accelerate the racer.
+                void* body = game::Field<void*>(task, 0x48);
+                using SetVectorFn = void(CPA_THISCALL*)(void*, const Vector3*);
+                const auto setAngular = cpa::GameMemory::VirtualFunction<SetVectorFn>(body, 25);
+                const auto setLinear = cpa::GameMemory::VirtualFunction<SetVectorFn>(body, 24);
+                if (setAngular && setLinear &&
+                    cpa::GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setAngular)) &&
+                    cpa::GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setLinear))) {
+                    const Vector3 zero{};
+                    // Matches native 0x68D014..0x68D03D, including call order.
+                    setAngular(body, &zero);
+                    setLinear(body, &zero);
+                    if (!target.arrestPhysicsApplied) {
+                        char line[192]{};
+                        wsprintfA(line,
+                            "FREE ROAM arrest physics applied: vehicle=%p task=%p body=%p; driving task suppressed",
+                            vehicle, task, body);
+                        self.DebugWrite(line);
+                        target.arrestPhysicsApplied = true;
+                    }
+                }
+                return;
+            }
+        }
+        using UpdateFn = void(CPA_THISCALL*)(void*, float);
+        reinterpret_cast<UpdateFn>(cpa::GameMemory::Rebase(
+            game::address::function::RacerDriveTaskUpdate))(task, dt);
+    }
+
+    bool InstallRacerDriveTaskArrestHook() {
+        if (m_hooks.m_bRacerDriveTaskArrestInstalled) return true;
+        const auto original = Rebase(game::address::function::RacerDriveTaskUpdate);
+        const auto* code = reinterpret_cast<const std::uint8_t*>(original);
+        if (!cpa::GameMemory::IsExecutableAddress(code) ||
+            !IsReadable(code, sizeof(kExpectedRacerDriveTaskUpdatePrologue)) ||
+            std::memcmp(code, kExpectedRacerDriveTaskUpdatePrologue,
+                sizeof(kExpectedRacerDriveTaskUpdatePrologue)) != 0) {
+            DebugWrite("unsupported racer driving task; physics arrest hook disabled");
+            return false;
+        }
+        const auto replacement = reinterpret_cast<std::uintptr_t>(&HookRacerDriveTaskUpdate);
+        if (!cpa::CodePatcher::Patch(game::address::callsite::RacerDriveTaskUpdateSlot,
+                reinterpret_cast<const std::uint8_t*>(&original),
+                reinterpret_cast<const std::uint8_t*>(&replacement),
+                sizeof(replacement), false)) {
+            DebugWrite("racer driving task vtable mismatch; physics arrest hook disabled");
+            return false;
+        }
+        m_hooks.m_bRacerDriveTaskArrestInstalled = true;
+        DebugWrite("FREE ROAM arrested racer driving task override installed");
+        return true;
+    }
+
+    static void CPA_THISCALL HookVehicleForceStopOff(
+        void* vehicle, std::uint32_t flags) {
+        auto& self = Instance();
+        for (int i = 0; i < self.m_pursuit.TargetCount(); ++i) {
+            const auto& target = self.m_pursuit.GetTargets()[i];
+            if (target.vehicle == vehicle && target.arrestedInFreeRoam &&
+                self.IsCurrentWorldTarget(target, false)) {
+                // Native AI cleanup may release the stop on every update.
+                // Preserve arrest bits, but allow other stop owners to release theirs.
+                flags &= ~game::vehicle_stop::ArrestedFreeRoam;
+                break;
+            }
+        }
+        self.m_hooks.m_pVehicleForceStopOff(vehicle, flags);
+    }
+
+    bool InstallVehicleForceStopOffHook() {
+        if (m_hooks.m_pVehicleForceStopOff) return true;
+        constexpr auto address = game::address::function::VehicleForceStopOff;
+        constexpr auto size = sizeof(kExpectedVehicleForceStopOffPrologue);
+        auto* target = reinterpret_cast<std::uint8_t*>(Rebase(address));
+        if (!cpa::GameMemory::IsExecutableAddress(target) ||
+            !IsReadable(target, size) ||
+            std::memcmp(target, kExpectedVehicleForceStopOffPrologue, size) != 0) {
+            DebugWrite("unsupported ForceStopOff signature; arrest stop guard disabled");
+            return false;
+        }
+        auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
+            nullptr, size + 5, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        if (!trampoline) return false;
+        // Two whole MOV instructions, with no relative operands.
+        std::memcpy(trampoline, target, size);
+        cpa::CodePatcher::WriteRelativeJump(trampoline + size, target + size);
+        FlushInstructionCache(GetCurrentProcess(), trampoline, size + 5);
+        std::uint8_t replacement[size];
+        std::memset(replacement, 0x90, size);
+        replacement[0] = 0xE9;
+        const auto displacement = static_cast<std::int32_t>(
+            reinterpret_cast<std::intptr_t>(&HookVehicleForceStopOff) -
+            reinterpret_cast<std::intptr_t>(target + 5));
+        std::memcpy(replacement + 1, &displacement, sizeof(displacement));
+        m_hooks.m_pVehicleForceStopOff =
+            reinterpret_cast<cpa::hooks::VehicleForceStopOffFn>(trampoline);
+        if (!cpa::CodePatcher::Patch(address,
+                kExpectedVehicleForceStopOffPrologue, replacement, size, false)) {
+            m_hooks.m_pVehicleForceStopOff = nullptr;
+            VirtualFree(trampoline, 0, MEM_RELEASE);
+            DebugWrite("failed to install arrest stop guard");
+            return false;
+        }
+        DebugWrite("FREE ROAM arrest ForceStopOff guard installed");
+        return true;
+    }
+
     void ResetBustedAiStopState() {
         m_pursuit.GetArrest().m_pTarget = nullptr;
         m_pursuit.GetArrest().m_nTargetWorldGeneration = 0;
@@ -4446,6 +4586,7 @@ private:
             auto& target =
                 m_pursuit.GetTargets()[index];
             if (!target.arrestedInFreeRoam ||
+                target.despawnRequested ||
                 target.source !=
                     EPursuitTargetSource::FreeRoam ||
                 !IsCurrentWorldTarget(target, false) ||
@@ -4456,6 +4597,15 @@ private:
 
             target.nextArrestStopEnforcement =
                 now + kBustedVehicleForceStopRefreshMs;
+            if (static_cast<DWORD>(now - target.arrestedAt) >= 60000u &&
+                CRaceStatus::Get().IsFreeroam()) {
+                target.despawnRequested = true;
+                if (CSimable(target.simable).RequestDespawn()) {
+                    DebugWrite("FREE ROAM arrested racer queued for native despawn after 60 seconds");
+                    continue;
+                }
+                target.despawnRequested = false;
+            }
             if (!CIVehicle(target.vehicle).ForceStopOn(
                     game::vehicle_stop::ArrestedFreeRoam)) {
                 continue;
@@ -4531,7 +4681,10 @@ private:
             target->arrestedInFreeRoam = true;
             target->actionableViolation = false;
             if (firstLatch) {
+                target->arrestedAt = now;
+                target->despawnRequested = false;
                 target->arrestStopApplied = false;
+                target->arrestPhysicsApplied = false;
                 target->nextArrestStopEnforcement = 0;
             }
             EnforceFreeRoamArrests(now);
@@ -6645,6 +6798,39 @@ private:
     }
 
 
+    static bool CPA_THISCALL HookMinimapRacerIsActive(void* vehicle) {
+        auto& self = Instance();
+        for (int i = 0; i < self.m_pursuit.TargetCount(); ++i) {
+            const auto& target = self.m_pursuit.GetTargets()[i];
+            if (target.vehicle == vehicle && target.arrestedInFreeRoam &&
+                target.worldGeneration == self.m_lifecycle.GetWorldGeneration()) {
+                return false;
+            }
+        }
+        return CIVehicle(vehicle).IsActive();
+    }
+
+    bool InstallArrestedRacerMinimapHook() {
+        if (m_hooks.m_bArrestedRacerMinimapInstalled) return true;
+        // Only the racer marker list's IsActive call is redirected. Native
+        // code skips this vehicle, packs remaining markers, then hides unused slots.
+        constexpr std::uint8_t expected[] = {0xFF, 0x90, 0x88, 0, 0, 0};
+        std::uint8_t replacement[] = {0xE8, 0, 0, 0, 0, 0x90};
+        constexpr auto address = game::address::callsite::MinimapRacerIsActive;
+        const auto displacement = static_cast<std::int32_t>(
+            reinterpret_cast<std::intptr_t>(&HookMinimapRacerIsActive) -
+            static_cast<std::intptr_t>(Rebase(address) + 5));
+        std::memcpy(replacement + 1, &displacement, sizeof(displacement));
+        if (!cpa::CodePatcher::Patch(address, expected, replacement,
+                sizeof(expected), false)) {
+            DebugWrite("minimap racer filter signature mismatch; arrest marker filter disabled");
+            return false;
+        }
+        m_hooks.m_bArrestedRacerMinimapInstalled = true;
+        DebugWrite("arrested racer native minimap marker filter installed");
+        return true;
+    }
+
     void OnMinimapTick(
         void* self, void* player) {
         m_world.m_bInsideMinimapTick = true;
@@ -8164,6 +8350,38 @@ private:
         return true;
     }
 
+    bool InstallRacerBustedUpdateRanksHook() {
+        if (m_hooks.m_bRacerBustedUpdateRanksInstalled) return true;
+
+        const auto original =
+            Rebase(game::address::function::RaceStatusUpdateRanks);
+        const auto* originalCode = reinterpret_cast<const std::uint8_t*>(original);
+        if (!cpa::GameMemory::IsExecutableAddress(originalCode) ||
+            !IsReadable(originalCode, sizeof(kExpectedRaceStatusUpdateRanksPrologue)) ||
+            std::memcmp(originalCode, kExpectedRaceStatusUpdateRanksPrologue,
+                sizeof(kExpectedRaceStatusUpdateRanksPrologue)) != 0) {
+            DebugWrite("unsupported speed.exe: race rank update mismatch; arrest guard disabled");
+            return false;
+        }
+
+        const auto address = game::address::callsite::RacerBustedUpdateRanks;
+        std::uint8_t replacement[5] = {0xE9};
+        const auto displacement = static_cast<std::int32_t>(
+            reinterpret_cast<std::intptr_t>(&HookRacerBustedUpdateRanks) -
+            static_cast<std::intptr_t>(Rebase(address) + sizeof(replacement)));
+        std::memcpy(replacement + 1, &displacement, sizeof(displacement));
+        if (!cpa::CodePatcher::Patch(address,
+                kExpectedRacerBustedUpdateRanksJump, replacement,
+                sizeof(replacement), false)) {
+            DebugWrite("racer busted rank update jump mismatch or not writable; arrest guard disabled");
+            return false;
+        }
+
+        m_hooks.m_bRacerBustedUpdateRanksInstalled = true;
+        DebugWrite("racer busted race parameters guard installed");
+        return true;
+    }
+
     bool InstallFinalAudioSnapshotHook() {
         if (m_hooks.m_bFinalAudioSnapshotInstalled) return true;
         if (!m_config.m_bSirenEnabled) {
@@ -8602,6 +8820,10 @@ private:
         DebugWrite(
             "core police capability gate ready");
         InstallMinimapTickHook();
+        InstallArrestedRacerMinimapHook();
+        InstallRacerBustedUpdateRanksHook();
+        InstallVehicleForceStopOffHook();
+        InstallRacerDriveTaskArrestHook();
         InstallFinalAudioSnapshotHook();
         InstallSoundControlFlagHook();
         InstallNotifyRaceFinishedDetour();

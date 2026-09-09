@@ -20,6 +20,24 @@ CSimable::CSimable(void* pNativeSimable)
 {
 }
 
+bool CSimable::RequestDespawn() const {
+    using KillFn = void(CPA_THISCALL*)(void*);
+    const auto kill = GameMemory::VirtualFunction<KillFn>(m_pNativeSimable, 2);
+    const auto address = GameMemory::Rebase(game::address::function::SimableKill);
+    static constexpr std::uint8_t signature[] = {
+        0x51, 0x56, 0x8B, 0xF1, 0x57, 0x8D, 0x46, 0xD4};
+    const auto* code = reinterpret_cast<const void*>(address);
+    if (reinterpret_cast<std::uintptr_t>(kill) != address ||
+        !GameMemory::IsExecutableAddress(code) ||
+        !GameMemory::IsReadable(code, sizeof(signature)) ||
+        std::memcmp(code, signature, sizeof(signature)) != 0 ||
+        !GameMemory::IsReadable(m_pNativeSimable, 0x1D)) return false;
+    // Native Kill marks Simable+0x1C, queues its owner with 0x676540,
+    // and unregisters its activities. Destruction is left to the world manager.
+    if (!game::Field<std::uint8_t>(m_pNativeSimable, 0x1C)) kill(m_pNativeSimable);
+    return true;
+}
+
 bool CSimable::IsValid() const
 {
     return GameMemory::IsReadable(
@@ -473,9 +491,8 @@ bool VehicleFacade::ForceStopOn(
     }
 
     // Stock AI-racer arrest reaches this slot through speed.exe:0x005E9240.
-    // The caller chooses native ForceStopType flags. InstantStop is required
-    // for a FREE ROAM AI whose ordinary driving goal remains active after the
-    // pursuit object has entered the terminal Busted state.
+    // The caller chooses native ForceStopType flags. InputPlayer consumes
+    // InstantStop; these flags alone do not immobilize an AI driving task.
     function(vehicle, stopType);
     return true;
 }

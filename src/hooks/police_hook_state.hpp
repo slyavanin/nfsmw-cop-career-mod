@@ -7,6 +7,9 @@ namespace cpa
 
 struct SPoliceHookState
 {
+    bool m_bRacerDriveTaskArrestInstalled = false;
+    bool m_bArrestedRacerMinimapInstalled = false;
+    hooks::VehicleForceStopOffFn m_pVehicleForceStopOff = nullptr;
     hooks::SetCopGoalFn m_pSetCopGoal = nullptr;
     hooks::HudTickFn m_pHudTick = nullptr;
     hooks::MinimapTickFn m_pMinimapTick = nullptr;
@@ -49,6 +52,7 @@ struct SPoliceHookState
     bool m_bCarSfxBindInstalled = false;
     bool m_bCarSfxContainerInstalled = false;
     bool m_bFinalAudioSnapshotInstalled = false;
+    bool m_bRacerBustedUpdateRanksInstalled = false;
     bool m_bSoundControlFlagInstalled = false;
     bool m_bScriptSpawnCopInstalled = false;
     bool m_bNotifyRaceFinishedInstalled = false;

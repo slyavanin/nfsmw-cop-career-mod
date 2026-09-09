@@ -4,8 +4,19 @@
 
 namespace cpa::profile {
 
+inline constexpr std::uint8_t kExpectedRacerDriveTaskUpdatePrologue[] = {
+    0x83, 0xEC, 0x74, 0x53, 0x55, 0x56, 0x8B, 0xF1};
+
+inline constexpr std::uint8_t kExpectedVehicleForceStopOffPrologue[] = {
+    0x8A, 0x44, 0x24, 0x04, 0x8A, 0x91, 0xA8, 0x00, 0x00, 0x00};
+
 inline constexpr char kBuildId[] =
     "build 2026-08-04 police-motorpool-native-camera-v183";
+
+inline constexpr std::uint8_t kExpectedRacerBustedUpdateRanksJump[] = {
+    0xE9, 0x62, 0xDA, 0xFF, 0xFF};
+inline constexpr std::uint8_t kExpectedRaceStatusUpdateRanksPrologue[] = {
+    0x83, 0xEC, 0x4C, 0x53, 0x56, 0x57, 0x8B, 0xF9};
 
 inline constexpr std::uint8_t kExpectedUIMainBuildOptionsCall[] = {
     0xE8, 0x3A, 0x51, 0xFF, 0xFF};

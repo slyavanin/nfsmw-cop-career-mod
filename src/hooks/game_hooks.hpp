@@ -11,6 +11,8 @@ namespace cpa { struct Vector3; }
 
 namespace cpa::hooks {
 
+using VehicleForceStopOffFn = void(CPA_THISCALL*)(void*, std::uint32_t);
+
 using SetCopGoalFn = void(CPA_THISCALL*)(void*, void*, void*);
 using TargetFn = void(CPA_THISCALL*)(void*, void*);
 using ClearTargetFn = void(CPA_THISCALL*)(void*);

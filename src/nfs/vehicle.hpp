@@ -17,6 +17,7 @@ public:
     bool IsValid() const;
     void* GetNativeObject() const;
     CIVehicle GetVehicle() const;
+    bool RequestDespawn() const;
 
 private:
     void* m_pNativeSimable = nullptr;

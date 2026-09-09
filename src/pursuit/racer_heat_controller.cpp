@@ -156,6 +156,11 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
          ++index)
     {
         PursuitTarget& target = pTargets[index];
+        // A completed arrest must not be promoted into a new Heat offence.
+        if (target.arrestedInFreeRoam)
+        {
+            continue;
+        }
         if (!target.simable || !target.vehicle)
         {
             ++update.m_nUnavailable;

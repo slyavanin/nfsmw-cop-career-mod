@@ -11,6 +11,10 @@ namespace address {
 inline constexpr std::uintptr_t PreferredImageBase = 0x00400000u;
 
 namespace function {
+inline constexpr std::uintptr_t SimableKill = 0x006851D0u;
+inline constexpr std::uintptr_t RacerDriveTaskUpdate = 0x00428720u;
+inline constexpr std::uintptr_t VehicleForceStopOff = 0x006694C0u;
+inline constexpr std::uintptr_t RaceStatusUpdateRanks = 0x005FDE80u;
 inline constexpr std::uintptr_t SetAiCopPursuitGoal = 0x0042AB80u;
 inline constexpr std::uintptr_t AcquirePursuitTarget = 0x00423860u;
 inline constexpr std::uintptr_t ClearPursuitTarget = 0x00409E60u;
@@ -337,6 +341,11 @@ inline constexpr std::uintptr_t SetPursuitBoardBounty = 0x00568EA0u;
 }  // namespace function
 
 namespace callsite {
+inline constexpr std::uintptr_t MinimapRacerIsActive = 0x00579E94u;
+// Slot 7 of the driving task vtable observed on the arrested imprezawrx.
+inline constexpr std::uintptr_t RacerDriveTaskUpdateSlot = 0x008910ACu;
+// Tail jump from native racer bust bookkeeping, after flags/timers are updated.
+inline constexpr std::uintptr_t RacerBustedUpdateRanks = 0x00600419u;
 inline constexpr std::uintptr_t BuildVehicleAudioSnapshot = 0x004B166Fu;
 // HudWidgetArray constructor -> FEngLoadPackage. The selected package name is
 // HUD_SingleRace.fng for ordinary Sprint/Circuit gameplay.
@@ -480,8 +489,8 @@ inline constexpr std::uint32_t PoliceAll =
 
 namespace vehicle_stop {
 // IVehicle::ForceStopType flags. The native offender-busted path passes
-// ForceStop. Vehicle control code at speed.exe:0x0068CFE0 tests InstantStop
-// separately and immediately applies the stronger physics stop operation.
+// ForceStop. InputPlayer at 0x0068CFE0 consumes InstantStop; AI driving tasks
+// need a separate physics override and cannot rely on these flags alone.
 inline constexpr std::uint32_t ForceStop = 1u;
 inline constexpr std::uint32_t InstantStop = 2u;
 inline constexpr std::uint32_t ArrestedFreeRoam =

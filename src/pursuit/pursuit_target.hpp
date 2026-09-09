@@ -22,6 +22,8 @@ struct PursuitTarget {
     std::uint32_t speedingSince = 0;
     std::uint32_t violationLastSeen = 0;
     std::uint32_t nextArrestStopEnforcement = 0;
+    std::uint32_t arrestedAt = 0;
+    bool despawnRequested = false;
     int raceIndex = -1;
     int assignedCops = 0;
     float distanceToPlayerSquared = 0.0f;
@@ -34,6 +36,7 @@ struct PursuitTarget {
     bool actionableViolation = false;
     bool arrestedInFreeRoam = false;
     bool arrestStopApplied = false;
+    bool arrestPhysicsApplied = false;
 };
 
 }  // namespace cpa
