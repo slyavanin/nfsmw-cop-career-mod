@@ -12,6 +12,8 @@ inline constexpr std::uintptr_t PreferredImageBase = 0x00400000u;
 
 namespace function {
 inline constexpr std::uintptr_t SimableKill = 0x006851D0u;
+// MSVC runtime _purecall reached by base-interface vtables during teardown.
+inline constexpr std::uintptr_t PureCall = 0x007C5200u;
 inline constexpr std::uintptr_t RacerDriveTaskUpdate = 0x00428720u;
 inline constexpr std::uintptr_t VehicleForceStopOff = 0x006694C0u;
 inline constexpr std::uintptr_t RaceStatusUpdateRanks = 0x005FDE80u;

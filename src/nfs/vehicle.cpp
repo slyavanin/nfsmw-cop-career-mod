@@ -416,7 +416,16 @@ void* VehicleFacade::Ai(void* vehicle) {
     using Function = void*(CPA_THISCALL*)(void*);
     const auto function = GameMemory::VirtualFunction<Function>(
         vehicle, game::slot::VehicleAi);
-    return function ? function(vehicle) : nullptr;
+    // A readable PlayerCar can already be in base-interface destruction:
+    // live menu-exit crash: vtable=0x00890970, slot 43=0x007C5200 (_purecall).
+    // Executability alone does not make that method callable. Report no AI so
+    // pursuit synchronization stops before touching the outgoing native object.
+    const auto address = reinterpret_cast<std::uintptr_t>(function);
+    if (!function || address == GameMemory::Rebase(game::address::function::PureCall) ||
+        !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(function))) {
+        return nullptr;
+    }
+    return function(vehicle);
 }
 
 void* VehicleFacade::AiPursuit(void* ai) {
