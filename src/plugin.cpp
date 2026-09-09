@@ -4494,6 +4494,58 @@ private:
             game::address::function::RacerDriveTaskUpdate))(task, dt);
     }
 
+    bool InstallOffRoadPerpetratorGuard() {
+        if (m_hooks.m_pOffRoadPerpetratorGuard) return true;
+        constexpr auto site = game::address::callsite::OffRoadPerpetratorProfile;
+        auto* code = reinterpret_cast<std::uint8_t*>(Rebase(site));
+        auto* fallback = reinterpret_cast<std::uint8_t*>(
+            Rebase(game::address::callsite::OffRoadProfileDefault));
+        if (!cpa::GameMemory::IsExecutableAddress(code) ||
+            !IsReadable(code, sizeof(kExpectedOffRoadPerpetratorProfile)) ||
+            std::memcmp(code, kExpectedOffRoadPerpetratorProfile,
+                sizeof(kExpectedOffRoadPerpetratorProfile)) != 0 ||
+            !cpa::GameMemory::IsExecutableAddress(fallback) ||
+            !IsReadable(fallback, sizeof(kExpectedOffRoadProfileDefault)) ||
+            std::memcmp(fallback, kExpectedOffRoadProfileDefault,
+                sizeof(kExpectedOffRoadProfileDefault)) != 0) {
+            DebugWrite("unsupported off-road pursuit profile code; null perpetrator guard disabled");
+            return false;
+        }
+        // EBP is the IPerpetrator lookup result from 0x4204F8. A police
+        // target may have no such interface. Use the SAME default attribute
+        // storage as the native missing-attribute branch (0x420740).
+        // test ebp,ebp; jz default; original 8 bytes; jmp lookup continuation.
+        constexpr std::size_t stubSize = 21;
+        auto* stub = static_cast<std::uint8_t*>(VirtualAlloc(
+            nullptr, stubSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        if (!stub) return false;
+        stub[0] = 0x85; stub[1] = 0xED;
+        stub[2] = 0x0F; stub[3] = 0x84;
+        const auto toDefault = static_cast<std::int32_t>(
+            reinterpret_cast<std::intptr_t>(fallback) -
+            reinterpret_cast<std::intptr_t>(stub + 8));
+        std::memcpy(stub + 4, &toDefault, sizeof(toDefault));
+        std::memcpy(stub + 8, kExpectedOffRoadPerpetratorProfile, 8);
+        cpa::CodePatcher::WriteRelativeJump(stub + 16,
+            reinterpret_cast<void*>(Rebase(game::address::callsite::OffRoadProfileLookup)));
+        FlushInstructionCache(GetCurrentProcess(), stub, stubSize);
+
+        std::uint8_t replacement[8] = {0xE9, 0, 0, 0, 0, 0x90, 0x90, 0x90};
+        const auto toStub = static_cast<std::int32_t>(
+            reinterpret_cast<std::intptr_t>(stub) -
+            reinterpret_cast<std::intptr_t>(code + 5));
+        std::memcpy(replacement + 1, &toStub, sizeof(toStub));
+        if (!cpa::CodePatcher::Patch(site, kExpectedOffRoadPerpetratorProfile,
+                replacement, sizeof(replacement), false)) {
+            VirtualFree(stub, 0, MEM_RELEASE);
+            DebugWrite("failed to install off-road null perpetrator guard");
+            return false;
+        }
+        m_hooks.m_pOffRoadPerpetratorGuard = stub;
+        DebugWrite("off-road pursuit null perpetrator native-default guard installed");
+        return true;
+    }
+
     bool InstallRacerDriveTaskArrestHook() {
         if (m_hooks.m_bRacerDriveTaskArrestInstalled) return true;
         const auto original = Rebase(game::address::function::RacerDriveTaskUpdate);
@@ -8824,6 +8876,7 @@ private:
         InstallRacerBustedUpdateRanksHook();
         InstallVehicleForceStopOffHook();
         InstallRacerDriveTaskArrestHook();
+        InstallOffRoadPerpetratorGuard();
         InstallFinalAudioSnapshotHook();
         InstallSoundControlFlagHook();
         InstallNotifyRaceFinishedDetour();

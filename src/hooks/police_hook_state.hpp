@@ -7,6 +7,7 @@ namespace cpa
 
 struct SPoliceHookState
 {
+    void* m_pOffRoadPerpetratorGuard = nullptr;
     bool m_bRacerDriveTaskArrestInstalled = false;
     bool m_bArrestedRacerMinimapInstalled = false;
     hooks::VehicleForceStopOffFn m_pVehicleForceStopOff = nullptr;
