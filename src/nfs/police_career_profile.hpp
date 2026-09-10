@@ -28,6 +28,12 @@ public:
     };
     static_assert(sizeof(SPhoneMessage) == 4u);
 
+    struct SVehicleArrests final {
+        std::uint32_t key = 0xFFFFFFFFu;
+        std::uint32_t count = 0u;
+    };
+    static_assert(sizeof(SVehicleArrests) == 8u);
+
     struct SState final : PoliceCampaignState
     {
         std::uint32_t nSelectedServiceCar = 0xFFFFFFFFu;
@@ -41,6 +47,7 @@ public:
         std::uint8_t nPendingFleetNotificationMask = 0u;
         std::uint8_t nShownFleetNotificationMask = 0x01u;
         std::array<SPhoneMessage, 15> promotionMessages{};
+        std::array<SVehicleArrests, 200> vehicleArrests{};
     };
 
     bool Install(TLog pLog);
@@ -67,6 +74,9 @@ public:
     bool MarkFleetNotificationShown(
         std::size_t nFleetIndex);
     bool FlushActive();
+    std::uint32_t VehicleArrests(std::uint32_t key) const;
+    void RecordVehicleArrest(std::uint32_t key);
+    void ClearVehicleArrests(std::uint32_t key);
     // Frontend-thread only; the native phone updates read/deleted flags in
     // place, exactly as for native SMSDatum records. Pointer remains stable.
     SPhoneMessage* PromotionMessage(std::size_t index);

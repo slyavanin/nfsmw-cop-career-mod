@@ -23,6 +23,7 @@ constexpr std::uint16_t kCarIsolationSidecarVersion = 2u;
 constexpr std::uint16_t kCampaignSidecarVersion = 3u;
 constexpr std::uint16_t kSidecarVersion = 4u;
 constexpr std::uint16_t kPhoneSidecarVersion = 5u;
+constexpr std::uint16_t kVehicleSidecarVersion = 6u;
 constexpr char kSidecarSuffix[] = ".CopPlayerAllyPolice";
 
 #pragma pack(push, 1)
@@ -90,12 +91,18 @@ struct SPhoneSidecarFile final
     CPoliceCareerProfile::SPhoneMessage messages[15]{};
     std::uint32_t nChecksum = 0u;
 };
+struct SVehicleSidecarFile final
+{
+    SPhoneSidecarFile previous{};
+    CPoliceCareerProfile::SVehicleArrests vehicles[200]{};
+    std::uint32_t nChecksum = 0u;
+};
 #pragma pack(pop)
 
 static_assert(
     sizeof(SLegacySidecarFile) == 36u &&
     sizeof(SCarIsolationSidecarFile) == 40u &&
-    sizeof(SSidecarFile) == 148u && sizeof(SPhoneSidecarFile) == 212u,
+    sizeof(SSidecarFile) == 148u && sizeof(SPhoneSidecarFile) == 212u && sizeof(SVehicleSidecarFile) == 1816u,
     "Police sidecar ABI changed without matching migration logic");
 
 bool EqualPath(const char* pLeft, const char* pRight)
@@ -236,6 +243,51 @@ CPoliceCareerProfile::SState CPoliceCareerProfile::State() const
     state = m_state;
     LeaveCriticalSection(&m_lock);
     return state;
+}
+
+std::uint32_t CPoliceCareerProfile::VehicleArrests(std::uint32_t key) const
+{
+    if (!m_bInstalled || key == 0xFFFFFFFFu) return 0u;
+    EnterCriticalSection(&m_lock);
+    std::uint32_t count = 0u;
+    if (m_bActivePoliceProfile)
+        for (const auto& entry : m_state.vehicleArrests)
+            if (entry.key == key) { count = entry.count; break; }
+    LeaveCriticalSection(&m_lock);
+    return count;
+}
+
+void CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key)
+{
+    if (!m_bInstalled || key == 0xFFFFFFFFu) return;
+    bool changed = false;
+    EnterCriticalSection(&m_lock);
+    if (m_bActivePoliceProfile) {
+        SVehicleArrests* slot = nullptr;
+        for (auto& entry : m_state.vehicleArrests) {
+            if (entry.key == key) { slot = &entry; break; }
+            if (!slot && entry.key == 0xFFFFFFFFu) slot = &entry;
+        }
+        if (slot && slot->count != 0xFFFFFFFFu) {
+            slot->key = key;
+            ++slot->count;
+            changed = true;
+        }
+    }
+    LeaveCriticalSection(&m_lock);
+    if (changed) FlushActive();
+}
+
+void CPoliceCareerProfile::ClearVehicleArrests(std::uint32_t key)
+{
+    if (!m_bInstalled || key == 0xFFFFFFFFu) return;
+    bool changed = false;
+    EnterCriticalSection(&m_lock);
+    if (m_bActivePoliceProfile)
+        for (auto& entry : m_state.vehicleArrests)
+            if (entry.key == key) { entry = {}; changed = true; break; }
+    LeaveCriticalSection(&m_lock);
+    if (changed) FlushActive();
 }
 
 CPoliceCareerProfile::SPhoneMessage*
@@ -877,6 +929,7 @@ bool CPoliceCareerProfile::ReadSidecar(
         SCarIsolationSidecarFile carIsolation;
         SSidecarFile current;
         SPhoneSidecarFile phone;
+        SVehicleSidecarFile vehicles;
     } file{};
     const DWORD nFileSize = GetFileSize(hFile, nullptr);
     DWORD nRead = 0u;
@@ -884,7 +937,8 @@ bool CPoliceCareerProfile::ReadSidecar(
         nFileSize == sizeof(SLegacySidecarFile) ||
         nFileSize == sizeof(SCarIsolationSidecarFile) ||
         nFileSize == sizeof(SSidecarFile) ||
-        nFileSize == sizeof(SPhoneSidecarFile);
+        nFileSize == sizeof(SPhoneSidecarFile) ||
+        nFileSize == sizeof(SVehicleSidecarFile);
     const bool bRead = bKnownSize && ReadFile(
         hFile, &file, nFileSize, &nRead, nullptr) != FALSE;
     CloseHandle(hFile);
@@ -952,15 +1006,19 @@ bool CPoliceCareerProfile::ReadSidecar(
     }
 
     auto& current = file.current;
-    const bool phoneVersion = current.nVersion == kPhoneSidecarVersion;
-    const std::uint32_t nChecksum = phoneVersion ? file.phone.nChecksum : current.nChecksum;
+    const bool vehicleVersion = current.nVersion == kVehicleSidecarVersion;
+    const bool phoneVersion = current.nVersion == kPhoneSidecarVersion || vehicleVersion;
+    const std::uint32_t nChecksum = vehicleVersion ? file.vehicles.nChecksum :
+        phoneVersion ? file.phone.nChecksum : current.nChecksum;
     current.nChecksum = 0u;
     if (phoneVersion) file.phone.nChecksum = 0u;
+    if (vehicleVersion) file.vehicles.nChecksum = 0u;
     if (current.nMagic != kSidecarMagic ||
         (current.nVersion != kCampaignSidecarVersion &&
          current.nVersion != kSidecarVersion && !phoneVersion) ||
         current.nSize != nFileSize ||
-        nFileSize != (phoneVersion ? sizeof(SPhoneSidecarFile) : sizeof(current)) ||
+        nFileSize != (vehicleVersion ? sizeof(SVehicleSidecarFile) :
+            phoneVersion ? sizeof(SPhoneSidecarFile) : sizeof(current)) ||
         current.nNativeIdentity != fingerprint.nIdentity ||
         current.nNativeFileSize != fingerprint.nFileSize ||
         nChecksum != StateChecksum(&file, nFileSize))
@@ -993,6 +1051,17 @@ bool CPoliceCareerProfile::ReadSidecar(
             const auto& message = file.phone.messages[i];
             if (message.id != 255u && message.id != 150u + i) return false;
             state.promotionMessages[i] = message;
+        }
+    }
+    if (vehicleVersion)
+    {
+        for (std::size_t i = 0; i < state.vehicleArrests.size(); ++i) {
+            const auto& entry = file.vehicles.vehicles[i];
+            if (entry.key == 0xFFFFFFFFu && entry.count != 0u) return false;
+            for (std::size_t j = 0; j < i; ++j)
+                if (entry.key != 0xFFFFFFFFu && state.vehicleArrests[j].key == entry.key)
+                    return false;
+            state.vehicleArrests[i] = entry;
         }
     }
     PoliceCampaignDirector::Normalize(state);
@@ -1053,10 +1122,11 @@ bool CPoliceCareerProfile::WriteSidecar(
         static_cast<int>(sizeof(szTemporaryPath)));
     lstrcatA(szTemporaryPath, ".new");
 
-    SPhoneSidecarFile phone{};
+    SVehicleSidecarFile vehicles{};
+    auto& phone = vehicles.previous;
     auto& file = phone.previous;
-    file.nVersion = kPhoneSidecarVersion;
-    file.nSize = static_cast<std::uint16_t>(sizeof(phone));
+    file.nVersion = kVehicleSidecarVersion;
+    file.nSize = static_cast<std::uint16_t>(sizeof(vehicles));
     file.nNativeIdentity = fingerprint.nIdentity;
     file.nNativeFileSize = fingerprint.nFileSize;
     file.nCurrentBin = state.nCurrentBin;
@@ -1085,7 +1155,9 @@ bool CPoliceCareerProfile::WriteSidecar(
     file.nChecksum = 0u;
     std::copy(state.promotionMessages.begin(), state.promotionMessages.end(),
         std::begin(phone.messages));
-    phone.nChecksum = StateChecksum(&phone, sizeof(phone));
+    std::copy(state.vehicleArrests.begin(), state.vehicleArrests.end(),
+        std::begin(vehicles.vehicles));
+    vehicles.nChecksum = StateChecksum(&vehicles, sizeof(vehicles));
 
     HANDLE hFile = CreateFileA(
         szTemporaryPath, GENERIC_WRITE, 0u, nullptr,
@@ -1093,8 +1165,8 @@ bool CPoliceCareerProfile::WriteSidecar(
     if (hFile == INVALID_HANDLE_VALUE) return false;
     DWORD nWritten = 0u;
     const bool bWritten = WriteFile(
-        hFile, &phone, sizeof(phone), &nWritten, nullptr) != FALSE &&
-        nWritten == sizeof(phone) &&
+        hFile, &vehicles, sizeof(vehicles), &nWritten, nullptr) != FALSE &&
+        nWritten == sizeof(vehicles) &&
         FlushFileBuffers(hFile) != FALSE;
     CloseHandle(hFile);
     if (!bWritten)

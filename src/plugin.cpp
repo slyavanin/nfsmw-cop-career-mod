@@ -4800,6 +4800,7 @@ private:
             target->arrestedInFreeRoam = true;
             target->actionableViolation = false;
             if (firstLatch) {
+                cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest();
                 target->arrestedAt = now;
                 target->despawnRequested = false;
                 target->arrestStopApplied = false;
@@ -4841,6 +4842,7 @@ private:
                 m_race.AddArrestedOpponent(
                     RaceParameters(),
                     target->simable);
+            if (recorded) cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest();
             char line[256]{};
             wsprintfA(
                 line,
@@ -4865,6 +4867,7 @@ private:
             const bool recorded =
                 m_race.AddArrestedOpponent(
                     RaceParameters(), target->simable);
+            if (recorded) cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest();
             char line[192]{};
             wsprintfA(
                 line,
@@ -6689,6 +6692,11 @@ private:
             ? m_hooks.m_pFEPackageStartup(
                   package, gameInterface)
             : false;
+        if (started && IsReadable(package, game::layout::FEPackageName + sizeof(const char*))) {
+            const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
+            if (IsReadable(name, sizeof("Car_Select.fng")))
+                cpa::nfs::CPoliceGarage::OnPackageReady(name);
+        }
         if (started) cpa::nfs::CPoliceGarage::DeliverPromotionMail();
         return started;
     }
@@ -6705,11 +6713,21 @@ private:
         void* object, std::uint32_t param1,
         std::uint32_t param2) {
         if (cpa::nfs::CPoliceGarage::OnNotify(self, message)) return;
+        std::uint32_t soldKey = 0xFFFFFFFFu;
+        if (message == 0xA46253BAu && m_policeCareerMenu.HasActivePoliceCareer() &&
+            IsReadable(self, 0x38u)) {
+            auto* selected = game::Field<void*>(self, 0x34u);
+            if (IsReadable(selected, 16u)) soldKey = game::Field<std::uint32_t>(selected, 8u);
+        }
         if (m_hooks.m_pCarSelectNotify) {
             m_hooks.m_pCarSelectNotify(
                 self, message, object,
                 param1, param2);
         }
+        // Native keys can be reused after a sale. Only clear statistics when
+        // the confirmed sale actually removed the service-car record.
+        if (soldKey != 0xFFFFFFFFu && CFrontendCareer::PoliceVehicleIndex(soldKey) >= 4u)
+            m_policeCareerProfile.ClearVehicleArrests(soldKey);
         cpa::nfs::CPoliceGarage::OnRefresh(self);
     }
 

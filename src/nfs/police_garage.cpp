@@ -395,11 +395,47 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message) {
     return true;
 }
 
+void CPoliceGarage::RecordCurrentVehicleArrest() {
+    if (!installed || !Active()) return;
+    auto* nativeProfile = NativeProfile();
+    if (!GameMemory::IsReadable(nativeProfile, game::layout::UserProfileCurrentCar + 4u)) return;
+    const auto key = Field<std::uint32_t>(nativeProfile, game::layout::UserProfileCurrentCar);
+    if (CFrontendCareer::PoliceVehicleIndex(key) >= 4u) return;
+    profile->RecordVehicleArrest(key);
+}
+
+void CPoliceGarage::PresentVehicleArrests(std::uint32_t key) {
+    if (!installed || !Active() || Dealer()) return;
+    CFEngPackage package("Car_Select.fng");
+    if (!package.IsLoaded()) return;
+    package.SetObjectVisible(0xF2492598u, false); // Heat group.
+    package.SetObjectVisible(0x75721326u, false); // Tow truck and impound crosses.
+    // Garage Bounty/Fines nodes are distinct from the dealer Funds/Cost
+    // nodes. Native garage refresh writes these at 0x007AE218..0x007AE2B0.
+    package.SetObjectVisible(0x9D974DF3u, false); // Fines Due label.
+    package.SetObjectVisible(0x7044A5A4u, false); // Fines Due value.
+    char label[128]{};
+    char count[24]{};
+    std::snprintf(count, sizeof(count), "%lu",
+        static_cast<unsigned long>(profile->VehicleArrests(key)));
+    package.SetLiteralTextNode(0x72E7EA88u, Text(
+        "Arrests:", L"Аресты:", label, sizeof(label)));
+    package.SetLiteralTextNode(0x322B18F9u, count);
+}
+
+void CPoliceGarage::OnPackageReady(const char* packageName) {
+    if (!packageName || lstrcmpiA(packageName, "Car_Select.fng") != 0) return;
+    auto* nativeProfile = NativeProfile();
+    if (!GameMemory::IsReadable(nativeProfile, game::layout::UserProfileCurrentCar + 4u)) return;
+    PresentVehicleArrests(Field<std::uint32_t>(nativeProfile, game::layout::UserProfileCurrentCar));
+}
+
 void CPoliceGarage::OnRefresh(void* screen) {
     if (!installed) return;
     const char* packageName = Package(screen);
     if (!packageName) return;
     if (!Active()) return;
+    PresentVehicleArrests(SelectedKey(screen));
     if (noticeScreen != screen) noticeOpen = false;
     if (pendingKey != invalidKey && (pendingScreen != screen || NativeProfile() != pendingProfile))
         pendingKey = invalidKey;
