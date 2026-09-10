@@ -16,6 +16,8 @@ public:
     static bool ShowOk(
         const char* szOwnerPackage,
         const char* szText);
+    static bool ShowYesNo(const char* ownerPackage, const char* text,
+        std::uint32_t yesResponse, std::uint32_t noResponse);
 };
 
 } // namespace cpa::nfs

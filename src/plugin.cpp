@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 #include "audio/police_siren.hpp"
@@ -21,7 +22,6 @@
 #include "hud/police_hud.hpp"
 #include "nfs/cop_manager.hpp"
 #include "nfs/executable_profile.hpp"
-#include "nfs/feng_screen_factory_registry.hpp"
 #include "nfs/frontend_career.hpp"
 #include "nfs/frontend_dialog.hpp"
 #include "nfs/icon_scroller_menu_framework.hpp"
@@ -32,6 +32,7 @@
 #include "nfs/perpetrator.hpp"
 #include "nfs/police_career_menu.hpp"
 #include "nfs/police_career_profile.hpp"
+#include "nfs/police_garage.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
@@ -79,12 +80,6 @@ constexpr DWORD kPursuitContinuationResolveTimeoutMs = 12000;
 constexpr float kPursuitContinuationResolveRangeMeters = 350.0f;
 constexpr std::uint32_t kStableFreeRoamTargetRefreshes = 2;
 constexpr int kMaximumAutomaticallyAssignedCopsPerTarget = 2;
-constexpr char kPoliceGaragePackage[] = "GarageMain.fng";
-// "Автопарк полиции пополнен!" in Russian.bin's direct-text byte map.
-constexpr char kPoliceFleetUnlockedMessage[] =
-    "\xA6\x89\x85\x81\x8C\x84\x87\x8B "
-    "\x8C\x81\x8A\x83\xB0\x83\x96 "
-    "\x8C\x81\x8C\x81\x8A\x86\x82\x86!";
 
 using cpa::PoliceRaceController;
 using cpa::PoliceCampaignResult;
@@ -119,7 +114,6 @@ using cpa::nfs::CHudWidgetArray;
 using cpa::nfs::CInteractiveMusicFlow;
 using cpa::nfs::CFrontendCareer;
 using cpa::nfs::CFrontendDialog;
-using cpa::nfs::CFEngScreenFactoryRegistry;
 using cpa::nfs::CMainMenuFramework;
 using cpa::nfs::CPoliceCareerMenu;
 using cpa::nfs::CPoliceCareerProfile;
@@ -194,10 +188,6 @@ private:
     static void CPA_THISCALL HookCarSelectRefresh(
         void* self) {
         Instance().OnCarSelectRefresh(self);
-    }
-
-    static void PostConstructPoliceCarSelect(void* screen) {
-        Instance().OnPostConstructPoliceCarSelect(screen);
     }
 
     static void CPA_FASTCALL HookCarSelectNotify(
@@ -350,7 +340,6 @@ private:
     SoundAiFacade m_soundAi;
     CInteractiveMusicFlow m_interactiveMusic;
     CFrontendCareer m_frontendCareer;
-    CFEngScreenFactoryRegistry m_fengScreenFactoryRegistry;
     CMainMenuFramework m_mainMenuFramework;
     CPoliceCareerMenu m_policeCareerMenu;
     CPoliceCareerProfile m_policeCareerProfile;
@@ -3889,6 +3878,8 @@ private:
                             EPursuitTargetSource::Race
                     ? previous->stableRefreshCount + 1u
                     : 1u;
+            if (previous && previous->source == EPursuitTargetSource::Race)
+                target.lastPursuitHeat = previous->lastPursuitHeat;
             target.raceIndex = i;
             const CAIVehicle ai = vehicle.GetAI();
             target.vehicleAi = ai.GetNativeObject();
@@ -4098,6 +4089,7 @@ private:
                     ? previous->stableRefreshCount + 1u
                     : 1u;
             if (sameFreeRoamTarget) {
+                target.lastPursuitHeat = previous->lastPursuitHeat;
                 target.arrestedInFreeRoam =
                     previous->arrestedInFreeRoam;
                 target.arrestStopApplied =
@@ -4259,6 +4251,12 @@ private:
         for (int i = 0; i < m_pursuit.TargetCount(); ++i) {
             auto& target = m_pursuit.GetTargets()[i];
             if (!target.pursuit) continue;
+            // Preserve the last live level before native arrest cleanup changes Heat.
+            if (!cpa::nfs::IsCompletedPursuit(PursuitApi::Status(target.pursuit),
+                    PursuitApi::IsPerpBusted(target.pursuit))) {
+                const float heat = cpa::nfs::CPerpetrator::Find(CIVehicle(target.vehicle)).GetHeat();
+                if (std::isfinite(heat) && heat >= 1.0f) target.lastPursuitHeat = heat;
+            }
             const int nativeCopCount =
                 PursuitApi::CopCount(target.pursuit);
             target.nativeCopCount =
@@ -4759,6 +4757,36 @@ private:
         }
     }
 
+    float ArrestRewardHeat(const PursuitTargetContext& target) {
+        const float heat = cpa::nfs::CPerpetrator::Find(CIVehicle(target.vehicle)).GetHeat();
+        if (cpa::nfs::IsCompletedPursuit(PursuitApi::Status(target.pursuit),
+                PursuitApi::IsPerpBusted(target.pursuit)) && target.lastPursuitHeat >= 1.0f)
+            return target.lastPursuitHeat;
+        return std::isfinite(heat) && heat >= 1.0f ? heat :
+            target.lastPursuitHeat >= 1.0f ? target.lastPursuitHeat : 1.0f;
+    }
+
+    void RecordPlayerArrest(const PursuitTargetContext& target, float heat) {
+        char name[192]{};
+        const char* displayName = VehicleApi::DisplayName(target.vehicle);
+        lstrcpynA(name, displayName && *displayName ? displayName : "RACER", sizeof(name));
+        const auto awarded = cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest(heat);
+        m_hud.QueueArrestExperience(name, awarded);
+    }
+
+    void FormatPoliceTargetLabel(const PursuitTargetContext& target, char* text, std::size_t size) {
+        const char* name = VehicleApi::DisplayName(target.vehicle);
+        if (!name || !*name) name = "RACER";
+        if (!m_policeCareerMenu.HasActivePoliceCareer()) {
+            lstrcpynA(text, name, static_cast<int>(size));
+            return;
+        }
+        const auto experience = m_policeCareerProfile.State().nExperience;
+        const auto reward = cpa::PoliceCareerProgression::ArrestExperience(ArrestRewardHeat(target));
+        const auto available = cpa::PoliceCareerProgression::AddExperience(experience, reward) - experience;
+        std::snprintf(text, size, "%s  +%lu XP", name, static_cast<unsigned long>(available));
+    }
+
     void UpdateBustedAiRacerControl(DWORD now) {
         void* pursuit =
             m_pursuit.GetSession().activePursuit;
@@ -4797,6 +4825,7 @@ private:
             m_pursuit.GetArrest().m_nTargetWorldGeneration =
                 target->worldGeneration;
         }
+        const float arrestHeat = ArrestRewardHeat(*target);
         const bool raceArrest =
             target->source == EPursuitTargetSource::Race &&
             PoliceArrestRaceActive() &&
@@ -4812,6 +4841,7 @@ private:
             target->arrestedInFreeRoam = true;
             target->actionableViolation = false;
             if (firstLatch) {
+                RecordPlayerArrest(*target, arrestHeat);
                 target->arrestedAt = now;
                 target->despawnRequested = false;
                 target->arrestStopApplied = false;
@@ -4853,6 +4883,7 @@ private:
                 m_race.AddArrestedOpponent(
                     RaceParameters(),
                     target->simable);
+            if (recorded) RecordPlayerArrest(*target, arrestHeat);
             char line[256]{};
             wsprintfA(
                 line,
@@ -4877,6 +4908,7 @@ private:
             const bool recorded =
                 m_race.AddArrestedOpponent(
                     RaceParameters(), target->simable);
+            if (recorded) RecordPlayerArrest(*target, arrestHeat);
             char line[192]{};
             wsprintfA(
                 line,
@@ -4893,7 +4925,8 @@ private:
         void* playerSimable, bool victory) {
         if (!IsReadable(playerSimable) ||
             !CRaceStatus::Get().FindRacer(playerSimable).IsValid() ||
-            m_race.GetRuntime().m_bResolutionInProgress) {
+            m_race.GetRuntime().m_bResolutionInProgress ||
+            !m_race.GetRules().IsRunning()) {
             return;
         }
 
@@ -4983,7 +5016,8 @@ private:
                     static_cast<std::uint8_t>(std::min(
                         std::max(arrestedCount, 0), 255)),
                     static_cast<std::uint8_t>(std::min(
-                        std::max(escapedCount, 0), 255)));
+                        std::max(escapedCount, 0), 255)),
+                    victory ? raceStatus.GetCareerCashReward() : 0u);
             if (campaignResult.bChanged) {
                 char campaignLine[320]{};
                 wsprintfA(
@@ -4991,7 +5025,7 @@ private:
                     "Police Career result committed: victory=%ld "
                     "case=%u operation=%u regular=%ld warrant=%ld "
                     "caseClosed=%ld campaignComplete=%ld "
-                    "servicePointsAwarded=%lu nextBin=%u",
+                    "experienceAwarded=%lu nextCaseBin=%u",
                     victory ? 1L : 0L,
                     static_cast<unsigned>(campaignResult.nCaseIndex),
                     static_cast<unsigned>(campaignResult.nOperationIndex),
@@ -5000,7 +5034,7 @@ private:
                     campaignResult.bCaseClosed ? 1L : 0L,
                     campaignResult.bCampaignCompleted ? 1L : 0L,
                     static_cast<unsigned long>(
-                        campaignResult.nAwardedServicePoints),
+                        campaignResult.nAwardedExperience),
                     static_cast<unsigned>(
                         campaignResult.nNewCurrentBin));
                 DebugWrite(campaignLine);
@@ -5889,7 +5923,8 @@ private:
                     : candidate->worldGeneration == detection.m_nCandidateWorldGeneration) &&
                 IsCurrentWorldTarget(*candidate)) {
                 m_hud.HideTargetPanel(hud);
-                const char* name = VehicleApi::DisplayName(candidate->vehicle);
+                char name[192]{};
+                FormatPoliceTargetLabel(*candidate, name, sizeof(name));
                 char key[32]{};
                 const UINT scan = MapVirtualKeyA(m_config.m_nPursuitKey, MAPVK_VK_TO_VSC);
                 if (!GetKeyNameTextA(static_cast<LONG>(scan << 16), key, sizeof(key))) {
@@ -5897,7 +5932,7 @@ private:
                 }
                 char action[64]{};
                 wsprintfA(action, "[%s] START PURSUIT", key);
-                m_hud.UpdatePursuitRequest(name && *name ? name : "RACER", action);
+                m_hud.UpdatePursuitRequest(name, action);
                 return;
             }
         }
@@ -5922,8 +5957,7 @@ private:
         LogFocusedTarget(target);
         SPoliceHUDPanelModel model{};
         model.m_bAssignedPursuitTarget = true;
-        lstrcpynA(model.m_szTarget, name,
-            static_cast<int>(sizeof(model.m_szTarget)));
+        FormatPoliceTargetLabel(*target, model.m_szTarget, sizeof(model.m_szTarget));
         m_hud.UpdateTargetPanel(hud, model);
     }
 
@@ -5978,16 +6012,19 @@ private:
             : 0.0f;
         hud.SetPursuitHeat(std::isfinite(heat) && heat >= 1.0f ? heat : 0.0f);
 
-        // Preview the existing reward policy on a copy. The HUD never awards
-        // points; only the completed operation commits the career result.
-        std::uint32_t operationReward = 0u;
-        if (active && m_race.GetRules().IsActive() &&
-            m_policeCareerMenu.HasActivePoliceCareer()) {
-            auto preview = m_policeCareerProfile.State();
-            operationReward = cpa::PoliceCampaignDirector::RecordRaceResult(
-                preview, true, 0u, 0u).nAwardedServicePoints;
+        // Pursuit Bounty shows the XP for arresting the focused suspect.
+        // Only the first confirmed player arrest commits this reward.
+        const bool showExperience = active && m_policeCareerMenu.HasActivePoliceCareer();
+        const auto arrestExperience = showExperience
+            ? cpa::PoliceCareerProgression::ArrestExperience(heat) : 0u;
+        board.SetBounty(arrestExperience);
+        if (showExperience) {
+            char rewardText[32]{};
+            wsprintfA(rewardText, "%lu XP", static_cast<unsigned long>(arrestExperience));
+            // Native pursuit-board bounty text (+0x9C), resolved anew each frame.
+            cpa::nfs::CFEngPackage("HUD_SingleRace.fng").SetLiteralTextNode(
+                0x875E92EBu, rewardText);
         }
-        board.SetBounty(operationReward);
 
         if (active && !m_hud.GetState().m_bPursuitBoardLogged) {
             DebugWrite(
@@ -6454,6 +6491,7 @@ private:
         UpdatePlayerSirenMixer();
         UpdateNativePolicePursuitBoardModel(hud);
         m_hooks.m_pHudTick(self, argument1, argument2);
+        cpa::nfs::CPoliceGarage::DeliverPromotionMail();
         // The stock HUD dispatcher looks up the local player's pursuit. Bind
         // the board back to the focused AI racer's pursuit after that pass too;
         // the corrected model is then consumed at the start of the next frame.
@@ -6473,6 +6511,12 @@ private:
         // Apply after the stock tick so a local-player pursuit writer cannot
         // restore BUSTED/EVADE values during this HUD pass.
         ApplyPursuitHud(hud);
+        if (m_policeCareerMenu.HasActivePoliceCareer() &&
+            (PolicePlayerDrivingSessionActive() || m_world.m_bPostRaceResultsPending)) {
+            if (m_hud.ShowArrestExperience(hud)) return;
+        } else {
+            m_hud.ClearArrestExperience();
+        }
         // This must remain the final operation. EShowResults synchronously
         // replaces the frontend package, invalidating the current HUD object.
         ShowPendingPostRaceResults(hud);
@@ -6618,12 +6662,10 @@ private:
                     m_policeCareerProfile.State();
                 const auto result =
                     m_frontendCareer.IssueUnlockedPoliceFleet(
-                        policeState.nCurrentBin,
+                        policeState.ServiceBin(),
                         policeState.nSelectedServiceCar,
                         policeState.nSelectedRacerCar);
                 if (!result.profileUnavailable) {
-                    m_policeCareerProfile.SynchronizeNativeProgress(
-                        result.currentBin);
                     m_policeCareerProfile.SynchronizeSelectedCars(
                         result.racerCar, result.serviceCar);
                 }
@@ -6700,112 +6742,43 @@ private:
             ? m_hooks.m_pFEPackageStartup(
                   package, gameInterface)
             : false;
-        if (m_policeCareerMenu.HasActivePoliceCareer() &&
-            IsReadable(
-                package,
-                game::layout::FEPackageName +
-                    sizeof(const char*))) {
-            const char* const packageName =
-                game::Field<const char*>(
-                    package,
-                    game::layout::FEPackageName);
-            if (started && IsReadable(
-                    packageName,
-                    sizeof(kPoliceGaragePackage)) &&
-                lstrcmpiA(
-                    packageName,
-                    kPoliceGaragePackage) == 0) {
-                std::size_t fleetIndex = 0u;
-                if (m_policeCareerProfile.
-                        PendingFleetNotification(fleetIndex)) {
-                    if (CFrontendDialog::ShowOk(
-                            packageName,
-                            kPoliceFleetUnlockedMessage)) {
-                        m_policeCareerProfile.
-                            MarkFleetNotificationShown(
-                                fleetIndex);
-                        char line[192]{};
-                        wsprintfA(
-                            line,
-                            "police fleet unlock notification shown once: index=%u preset=%s",
-                            static_cast<unsigned>(fleetIndex),
-                            PoliceFleetProgression::Vehicles()[
-                                fleetIndex].presetName);
-                        DebugWrite(line);
-                    } else {
-                        DebugWrite(
-                            "police fleet unlock notification deferred: native GenericDialog_MED factory unavailable");
-                    }
-                }
-            } else if ((IsReadable(
-                            packageName,
-                            sizeof("Car_Select.fng")) &&
-                        lstrcmpiA(
-                            packageName,
-                            "Car_Select.fng") == 0) ||
-                       (IsReadable(
-                            packageName,
-                            sizeof("Police_Car_Select.fng")) &&
-                        lstrcmpiA(
-                            packageName,
-                            "Police_Car_Select.fng") == 0)) {
-                // Startup can perform its initial selected-car refresh before
-                // the detoured refresh pass sees a fully registered package.
-                // Reapply once at the common package boundary as well.
-                m_policeCareerMenu.OnMotorPoolRefresh();
-            }
+        if (started && IsReadable(package, game::layout::FEPackageName + sizeof(const char*))) {
+            const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
+            if (IsReadable(name, sizeof("Car_Select.fng")))
+                cpa::nfs::CPoliceGarage::OnPackageReady(name);
         }
+        if (started) cpa::nfs::CPoliceGarage::DeliverPromotionMail();
         return started;
-    }
-
-    void OnPostConstructPoliceCarSelect(void* screen) {
-        if (!screen || !IsReadable(screen, 0x1B0u)) {
-            return;
-        }
-        m_policeCareerMenu.OnMotorPoolRefresh(screen);
-        // CCarSelect::Setup already owns the initial camera/model sequence.
-        // Do not rebuild the controller or queue a second message here;
-        // either variant races the stock NIS.
-        DebugWrite("Police CCarSelect attached to native Career controller");
     }
 
     void OnCarSelectRefresh(void* self) {
         if (m_hooks.m_pCarSelectRefresh) {
             m_hooks.m_pCarSelectRefresh(self);
         }
-        // The stock pass above rewrites the lower values and may show the
-        // impound group for every newly selected car. Police presentation is
-        // deliberately a post-pass so the original carousel remains owner of
-        // all animation, model and performance-bar state.
-        m_policeCareerMenu.OnMotorPoolRefresh(self);
+        cpa::nfs::CPoliceGarage::OnRefresh(self);
     }
 
     void OnCarSelectNotify(
         void* self, std::uint32_t message,
         void* object, std::uint32_t param1,
         std::uint32_t param2) {
-        if (message == game::feng_message::PadButton0 &&
-            m_policeCareerMenu.HasActivePoliceCareer()) {
-            // The concrete Car_Select controller opens Sell Car on
-            // PAD_BUTTON0 (keyboard 1) at 0x007C2041. Consume it before the
-            // stock method can queue the 0x89D0649C confirmation dialog.
-            // Police vehicles are service inventory, so the Motor Pool owns
-            // neither a visible sell prompt nor a reachable sell command.
-            m_policeCareerMenu.OnMotorPoolRefresh();
-            DebugWrite(
-                "Police Motor Pool blocked the stock Sell Car command");
-            return;
+        if (cpa::nfs::CPoliceGarage::OnNotify(self, message)) return;
+        std::uint32_t soldKey = 0xFFFFFFFFu;
+        if (message == 0xA46253BAu && m_policeCareerMenu.HasActivePoliceCareer() &&
+            IsReadable(self, 0x38u)) {
+            auto* selected = game::Field<void*>(self, 0x34u);
+            if (IsReadable(selected, 16u)) soldKey = game::Field<std::uint32_t>(selected, 8u);
         }
         if (m_hooks.m_pCarSelectNotify) {
             m_hooks.m_pCarSelectNotify(
                 self, message, object,
                 param1, param2);
         }
-        // The concrete handler refreshes localization and visibility for
-        // several messages, not only carousel changes. Apply the Police
-        // variant after that stock work so Rating/Fine and Sell cannot be
-        // restored by a later Car_Select update.
-        m_policeCareerMenu.OnMotorPoolRefresh();
+        // Native keys can be reused after a sale. Only clear statistics when
+        // the confirmed sale actually removed the service-car record.
+        if (soldKey != 0xFFFFFFFFu && CFrontendCareer::PoliceVehicleIndex(soldKey) >= 4u)
+            m_policeCareerProfile.ClearVehicleArrests(soldKey);
+        cpa::nfs::CPoliceGarage::OnRefresh(self);
     }
 
     void* OnFindInterface(
@@ -9157,20 +9130,6 @@ private:
             DebugWrite(
                 "Police Career native profile persistence could not be installed");
         }
-        if (m_config.m_bPoliceCareerMenuEnabled) {
-            const CFEngScreenFactoryRegistry::SControllerAlias
-                policeMotorPoolController{
-                    "Police_Car_Select.fng",
-                    "Car_Select.fng",
-                    &PostConstructPoliceCarSelect};
-            if (!m_fengScreenFactoryRegistry.RegisterAlias(
-                    policeMotorPoolController) ||
-                !m_fengScreenFactoryRegistry.Install(
-                    &LogMessage)) {
-                DebugWrite(
-                    "Police Motor Pool native FNG controller registration failed");
-            }
-        }
         // FrontB is scheduled during boot. Install the ResourceFile hook
         // before the general gameplay-hook delay so CopPlayerFrontend.lzc can
         // join that exact native phase. Queuing a compressed frontend archive
@@ -9218,6 +9177,11 @@ private:
         InstallFEPackageStartupHook();
         InstallCarSelectRefreshHook();
         InstallCarSelectNotifyHook();
+        if (m_config.m_bPoliceCareerMenuEnabled && m_config.m_bPoliceFleetEnabled &&
+            m_hooks.m_bFEPackageStartupInstalled && m_hooks.m_bCarSelectRefreshInstalled &&
+            m_hooks.m_bCarSelectNotifyInstalled)
+            cpa::nfs::CPoliceGarage::Install(m_policeCareerMenu,
+                m_policeCareerProfile, m_frontendCareer, &LogMessage);
         if (!InstallFindInterfaceHook()) return 0;
         if (!InstallCopManagerUpdateHook()) return 0;
         if (!InstallPursuitSupportRequestHook()) return 0;

@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "campaign/police_campaign.hpp"
+#include "campaign/police_career.hpp"
 
 namespace cpa::nfs
 {
@@ -19,8 +20,27 @@ class CPoliceCareerProfile final
 public:
     using TLog = void(*)(const char* szMessage);
 
+    // Native SMSDatum layout. Extended IDs [150,164] live in the Police
+    // sidecar, leaving all 150 stock profile slots intact.
+    struct SPhoneMessage final {
+        std::uint8_t id = 255u;
+        std::uint8_t flags = 0u;
+        std::uint16_t order = 0u;
+    };
+    static_assert(sizeof(SPhoneMessage) == 4u);
+
+    struct SVehicleArrests final {
+        std::uint32_t key = 0xFFFFFFFFu;
+        std::uint32_t count = 0u;
+    };
+    static_assert(sizeof(SVehicleArrests) == 8u);
+
     struct SState final : PoliceCampaignState
     {
+        std::uint32_t nExperience = 0u;
+        std::uint8_t ServiceBin() const {
+            return PoliceCareerProgression::RankForExperience(nExperience).entryBin;
+        }
         std::uint32_t nSelectedServiceCar = 0xFFFFFFFFu;
         // UserProfile::CurrentCar is shared by both branches. Keep the last
         // racer key here while Police Career temporarily owns that native
@@ -31,6 +51,8 @@ public:
         // crossed and survive until the native OK dialog is constructed.
         std::uint8_t nPendingFleetNotificationMask = 0u;
         std::uint8_t nShownFleetNotificationMask = 0x01u;
+        std::array<SPhoneMessage, 15> promotionMessages{};
+        std::array<SVehicleArrests, 200> vehicleArrests{};
     };
 
     bool Install(TLog pLog);
@@ -44,19 +66,26 @@ public:
     // or replaces the native profile.
     bool EnsureActivePoliceProfile();
 
-    void SynchronizeNativeProgress(std::uint8_t nCurrentBin);
     void SynchronizeSelectedCars(
         std::uint32_t nSelectedRacerCar,
         std::uint32_t nSelectedServiceCar);
     PoliceCampaignResult RecordRaceResult(
         bool bVictory,
         std::uint8_t nArrests,
-        std::uint8_t nEscapedSuspects);
+        std::uint8_t nEscapedSuspects,
+        std::uint32_t nCashReward);
     bool PendingFleetNotification(
         std::size_t& nFleetIndex) const;
     bool MarkFleetNotificationShown(
         std::size_t nFleetIndex);
     bool FlushActive();
+    std::uint32_t VehicleArrests(std::uint32_t key) const;
+    std::uint32_t RecordVehicleArrest(std::uint32_t key, float heat);
+    void ClearVehicleArrests(std::uint32_t key);
+    // Frontend-thread only; the native phone updates read/deleted flags in
+    // place, exactly as for native SMSDatum records. Pointer remains stable.
+    SPhoneMessage* PromotionMessage(std::size_t index);
+    std::uint32_t ActiveIdentity() const;
 
     // Public for deterministic core tests and executable-profile validation.
     static bool IsNativeProfilePath(const char* szPath);
@@ -129,6 +158,7 @@ private:
     static std::uint32_t StateChecksum(
         const void* pData, std::size_t nSize);
     void Log(const char* szMessage) const;
+    void AwardExperienceLocked(std::uint32_t reward);
 
     static CPoliceCareerProfile* s_pInstance;
 

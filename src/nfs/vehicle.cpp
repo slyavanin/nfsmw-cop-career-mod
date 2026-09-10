@@ -8,6 +8,7 @@
 #include "core/game_memory.hpp"
 #include "nfs/executable_profile.hpp"
 #include "nfs/game_memory.hpp"
+#include "nfs/language.hpp"
 
 namespace cpa::nfs {
 namespace {
@@ -632,18 +633,8 @@ const char* VehicleFacade::DisplayName(void* vehicle) {
         hash = hash * 33u + c;
     }
 
-    // Native optional lookup: hash in EDX, ECX unused, char* result in EAX.
-    // 0x0056BC10 is a different wrapper that substitutes a missing-string key.
-    const auto address = reinterpret_cast<const void*>(GameMemory::Rebase(0x0056BB80u));
-    static constexpr unsigned char signature[] = {0x53, 0x8B, 0x1D, 0x80, 0xCF, 0x91, 0x00};
-    const auto count = reinterpret_cast<const unsigned*>(GameMemory::Rebase(0x0091CF78u));
-    if (!GameMemory::IsReadable(address, sizeof(signature)) ||
-        !GameMemory::IsExecutableAddress(address) ||
-        std::memcmp(address, signature, sizeof(signature)) != 0 ||
-        !GameMemory::IsReadable(count, sizeof(*count)) || !*count) return name;
-    using Lookup = const char*(CPA_FASTCALL*)(void*, std::uint32_t);
-    const char* localized = reinterpret_cast<Lookup>(const_cast<void*>(address))(nullptr, hash);
-    return GameMemory::IsReadable(localized, 1) && *localized ? localized : name;
+    const char* localized = CGameLanguage::FindNativeText(hash);
+    return localized ? localized : name;
 }
 
 bool VehicleFacade::IsDestroyed(void* vehicle) {

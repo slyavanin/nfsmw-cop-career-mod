@@ -6,13 +6,15 @@
 
 namespace cpa {
 
-// A service vehicle is assigned when CurrentBin reaches unlockAtBin.  Most
+// A service vehicle becomes purchasable when CurrentBin reaches unlockAtBin. Most
 // Wanted counts down from Blacklist #15 (bin 16) to Razor (bin 1), so smaller
 // values represent later campaign progress.
 struct PoliceFleetVehicle final {
     const char* presetName = nullptr;
     const char* assignmentName = nullptr;
     std::uint8_t unlockAtBin = 16;
+    const char* displayName = nullptr;
+    const wchar_t* russianDisplayName = nullptr;
 };
 
 class PoliceFleetProgression final {

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <array>
 
 namespace cpa::nfs {
 
@@ -53,7 +54,11 @@ public:
     PoliceFleetIssueResult IssueUnlockedPoliceFleet(
         std::uint8_t nPoliceCareerBin,
         std::uint32_t nPreferredServiceCar,
-        std::uint32_t nPreferredRacerCar);
+        std::uint32_t nPreferredRacerCar,
+        std::size_t purchaseIndex = static_cast<std::size_t>(-1));
+    // Catalog records are presets, not owned career cars.
+    std::array<std::uint32_t, 4> PreparePoliceDealerCatalog();
+    static std::size_t PoliceVehicleIndex(std::uint32_t carKey);
     PoliceFleetHideResult HidePoliceFleetFromCareer(
         std::uint32_t nPreferredRacerCar,
         std::uint32_t nPreferredServiceCar);

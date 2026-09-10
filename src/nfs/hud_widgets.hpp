@@ -34,7 +34,8 @@ public:
 
     bool IsValid() const;
     // Returns the native acceptance result; lower-priority messages may be rejected.
-    bool Request(const char* szText, int nPriority = 0) const;
+    bool Request(const char* szText, int nPriority = 0,
+        std::uint32_t nColor = 0u) const;
     bool RequestPoliceRaceDefeat() const;
     CFEText GetPersistentTextAnchor() const;
 

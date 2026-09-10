@@ -17,79 +17,79 @@ constexpr PoliceOperationDefinition Operation(
 constexpr std::array<PoliceCaseDefinition,
                      PoliceCampaignCaseCount>
     kCases{{
-        {16u, "SONNY", "POLICE_CASE_SONNY", 3u, 1000u, 3000u,
+        {16u, "SONNY", "POLICE_CASE_SONNY", 3u,
          {Operation("SONNY_INTERCEPT", PoliceOperationType::Intercept),
           Operation("SONNY_SWEEP", PoliceOperationType::Sweep),
           Operation("SONNY_CONTAIN", PoliceOperationType::TimedContainment)}},
-        {15u, "TAZ", "POLICE_CASE_TAZ", 3u, 1100u, 3250u,
+        {15u, "TAZ", "POLICE_CASE_TAZ", 3u,
          {Operation("TAZ_INTERCEPT", PoliceOperationType::Intercept),
           Operation("TAZ_SWEEP", PoliceOperationType::Sweep),
           Operation("TAZ_CONTAIN", PoliceOperationType::TimedContainment)}},
-        {14u, "VIC", "POLICE_CASE_VIC", 3u, 1200u, 3500u,
+        {14u, "VIC", "POLICE_CASE_VIC", 3u,
          {Operation("VIC_INTERCEPT", PoliceOperationType::Intercept),
           Operation("VIC_SWEEP", PoliceOperationType::Sweep),
           Operation("VIC_HIGH_RISK", PoliceOperationType::HighRisk)}},
-        {13u, "IZZY", "POLICE_CASE_IZZY", 3u, 1300u, 3750u,
+        {13u, "IZZY", "POLICE_CASE_IZZY", 3u,
          {Operation("IZZY_INTERCEPT", PoliceOperationType::Intercept),
           Operation("IZZY_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("IZZY_HIGH_RISK", PoliceOperationType::HighRisk)}},
-        {12u, "BIG_LOU", "POLICE_CASE_BIG_LOU", 4u, 1450u, 4250u,
+        {12u, "BIG_LOU", "POLICE_CASE_BIG_LOU", 4u,
          {Operation("BIG_LOU_INTERCEPT", PoliceOperationType::Intercept),
           Operation("BIG_LOU_SWEEP", PoliceOperationType::Sweep),
           Operation("BIG_LOU_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("BIG_LOU_HIGH_RISK", PoliceOperationType::HighRisk)}},
-        {11u, "BARON", "POLICE_CASE_BARON", 4u, 1600u, 4750u,
+        {11u, "BARON", "POLICE_CASE_BARON", 4u,
          {Operation("BARON_INTERCEPT", PoliceOperationType::Intercept),
           Operation("BARON_SWEEP", PoliceOperationType::Sweep),
           Operation("BARON_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("BARON_HIGH_RISK", PoliceOperationType::HighRisk)}},
-        {10u, "EARL", "POLICE_CASE_EARL", 4u, 1750u, 5250u,
+        {10u, "EARL", "POLICE_CASE_EARL", 4u,
          {Operation("EARL_INTERCEPT", PoliceOperationType::Intercept),
           Operation("EARL_SWEEP", PoliceOperationType::Sweep),
           Operation("EARL_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("EARL_HIGH_RISK", PoliceOperationType::HighRisk)}},
-        {9u, "JEWELS", "POLICE_CASE_JEWELS", 4u, 1900u, 5750u,
+        {9u, "JEWELS", "POLICE_CASE_JEWELS", 4u,
          {Operation("JEWELS_INTERCEPT", PoliceOperationType::Intercept),
           Operation("JEWELS_SWEEP", PoliceOperationType::Sweep),
           Operation("JEWELS_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("JEWELS_HIGH_RISK", PoliceOperationType::HighRisk)}},
-        {8u, "KAZE", "POLICE_CASE_KAZE", 5u, 2100u, 6500u,
+        {8u, "KAZE", "POLICE_CASE_KAZE", 5u,
          {Operation("KAZE_INTERCEPT", PoliceOperationType::Intercept),
           Operation("KAZE_SWEEP", PoliceOperationType::Sweep),
           Operation("KAZE_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("KAZE_HIGH_RISK_A", PoliceOperationType::HighRisk),
           Operation("KAZE_HIGH_RISK_B", PoliceOperationType::HighRisk)}},
-        {7u, "MING", "POLICE_CASE_MING", 5u, 2300u, 7250u,
+        {7u, "MING", "POLICE_CASE_MING", 5u,
          {Operation("MING_INTERCEPT", PoliceOperationType::Intercept),
           Operation("MING_SWEEP", PoliceOperationType::Sweep),
           Operation("MING_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("MING_HIGH_RISK_A", PoliceOperationType::HighRisk),
           Operation("MING_HIGH_RISK_B", PoliceOperationType::HighRisk)}},
-        {6u, "WEBSTER", "POLICE_CASE_WEBSTER", 5u, 2500u, 8000u,
+        {6u, "WEBSTER", "POLICE_CASE_WEBSTER", 5u,
          {Operation("WEBSTER_INTERCEPT", PoliceOperationType::Intercept),
           Operation("WEBSTER_SWEEP", PoliceOperationType::Sweep),
           Operation("WEBSTER_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("WEBSTER_HIGH_RISK_A", PoliceOperationType::HighRisk),
           Operation("WEBSTER_HIGH_RISK_B", PoliceOperationType::HighRisk)}},
-        {5u, "JV", "POLICE_CASE_JV", 5u, 2750u, 9000u,
+        {5u, "JV", "POLICE_CASE_JV", 5u,
          {Operation("JV_INTERCEPT", PoliceOperationType::Intercept),
           Operation("JV_SWEEP", PoliceOperationType::Sweep),
           Operation("JV_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("JV_HIGH_RISK_A", PoliceOperationType::HighRisk),
           Operation("JV_HIGH_RISK_B", PoliceOperationType::HighRisk)}},
-        {4u, "RONNIE", "POLICE_CASE_RONNIE", 5u, 3000u, 10000u,
+        {4u, "RONNIE", "POLICE_CASE_RONNIE", 5u,
          {Operation("RONNIE_INTERCEPT", PoliceOperationType::Intercept),
           Operation("RONNIE_SWEEP", PoliceOperationType::Sweep),
           Operation("RONNIE_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("RONNIE_HIGH_RISK_A", PoliceOperationType::HighRisk),
           Operation("RONNIE_HIGH_RISK_B", PoliceOperationType::HighRisk)}},
-        {3u, "BULL", "POLICE_CASE_BULL", 5u, 3250u, 11500u,
+        {3u, "BULL", "POLICE_CASE_BULL", 5u,
          {Operation("BULL_INTERCEPT", PoliceOperationType::Intercept),
           Operation("BULL_SWEEP", PoliceOperationType::Sweep),
           Operation("BULL_CONTAIN", PoliceOperationType::TimedContainment),
           Operation("BULL_HIGH_RISK_A", PoliceOperationType::HighRisk),
           Operation("BULL_HIGH_RISK_B", PoliceOperationType::HighRisk)}},
-        {2u, "RAZOR", "POLICE_CASE_RAZOR", 5u, 3500u, 15000u,
+        {2u, "RAZOR", "POLICE_CASE_RAZOR", 5u,
          {Operation("RAZOR_INTERCEPT", PoliceOperationType::Intercept),
           Operation("RAZOR_SWEEP", PoliceOperationType::Sweep),
           Operation("RAZOR_CONTAIN", PoliceOperationType::TimedContainment),
@@ -184,14 +184,10 @@ PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
     result.bVictory = bVictory;
     result.nNewCurrentBin = state.nCurrentBin;
 
-    const std::uint32_t nOldArrests = state.nTotalArrests;
     const std::uint32_t nOldEscapes = state.nEscapedSuspects;
-    state.nTotalArrests = SaturatingAdd(
-        state.nTotalArrests, nArrests);
     state.nEscapedSuspects = SaturatingAdd(
         state.nEscapedSuspects, nEscapedSuspects);
     result.bChanged =
-        state.nTotalArrests != nOldArrests ||
         state.nEscapedSuspects != nOldEscapes;
 
     const std::size_t nCaseIndex = CaseIndexForBin(state.nCurrentBin);
@@ -231,7 +227,6 @@ PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
                     result.nRating);
             result.nOperationIndex = nOperation;
             result.bRegularOperationCompleted = true;
-            result.nAwardedServicePoints = pCase->nOperationReward;
             break;
         }
     }
@@ -246,7 +241,6 @@ PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
                     state.nCompletedWarrantMask | nWarrantBit);
             result.bWarrantCompleted = true;
             result.bCaseClosed = true;
-            result.nAwardedServicePoints = pCase->nWarrantReward;
             state.nCurrentBin = static_cast<std::uint8_t>(
                 state.nCurrentBin - 1u);
             state.nClosedCases = static_cast<std::uint8_t>(
@@ -266,9 +260,6 @@ PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
         {
             ++state.nCompletedOperations;
         }
-        state.nServicePoints = SaturatingAdd(
-            state.nServicePoints,
-            result.nAwardedServicePoints);
         result.bChanged = true;
     }
     if (result.bChanged) ++state.nProgressGeneration;

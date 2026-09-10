@@ -1,4 +1,5 @@
 #include "nfs/police_career_menu.hpp"
+#include "nfs/police_garage.hpp"
 
 #include <windows.h>
 
@@ -18,7 +19,7 @@ namespace
 {
 
 constexpr char kMainMenuSubPackage[] = "MainMenu_Sub.fng";
-constexpr char kPoliceMotorPoolPackage[] = "Police_Car_Select.fng";
+constexpr char kCareerCarSelectPackage[] = "Car_Select.fng";
 // The active language ID is read by 0x0057E6F0. The descriptor table at
 // 0x008F40F8 assigns RUSSIAN ID 13. Never feed Russian bytes to English.bin.
 constexpr std::uintptr_t kActiveLanguage = 0x008F41C0u;
@@ -64,28 +65,6 @@ constexpr std::uint32_t kCashDataObjectHash = 0x1930B057u;
 constexpr std::uint32_t kCareerLabelObjectHash = 0x176B2D99u;
 constexpr std::uint32_t kBountyLabelObjectHash = 0x72E7EA88u;
 constexpr std::uint32_t kCashLabelObjectHash = 0x31B0D166u;
-
-// Recovered from the stock CCarSelect refresh routine (0x007ADA50) and
-// Car_Select.fng's ObjD hierarchy. The heat meter and impound state are
-// independent root groups, so Police can suppress the racer-only widgets
-// without touching the three performance bars above them.
-constexpr std::uint32_t kHeatMeterObjectHash = 0xF2492598u;
-constexpr std::uint32_t kImpoundStateObjectHash = 0x75721326u;
-constexpr std::uint32_t kSellControlsObjectHash = 0xD42F677Bu;
-constexpr std::uint32_t kSellButtonObjectHash = 0xD6463100u;
-constexpr std::uint32_t kSellLabelObjectHash = 0x03C8F64Fu;
-constexpr std::uint32_t kMotorPoolPrimaryLabelHash = 0x19398802u;
-constexpr std::uint32_t kMotorPoolPrimaryValueHash = 0x1930B057u;
-constexpr std::uint32_t kMotorPoolSecondaryLabelHash = 0x20D113DCu;
-constexpr std::uint32_t kMotorPoolSecondaryValueHash = 0x20C83C31u;
-constexpr std::uint32_t kMotorPoolCurrentCarHash = 0x6F25A248u;
-constexpr std::uint32_t kMotorPoolTotalCarsHash = 0xB2037BDCu;
-// Challenge-Series police presets intentionally reuse development metadata.
-// Stock Car_Select consequently exposes its authored "Debug: 911 Turbo"
-// group and an unrelated civilian manufacturer logo. Neither describes a
-// service vehicle, so Police_Car_Select suppresses both complete groups.
-constexpr std::uint32_t kDebugVehicleNameGroupHash = 0xE0CB0567u;
-constexpr std::uint32_t kManufacturerGroupHash = 0xB270BCB0u;
 
 template <typename TFunction>
 TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
@@ -272,108 +251,7 @@ void CPoliceCareerMenu::OnMainMenuPackageStartup()
     m_bPoliceCareerIntent = false;
     m_bCareerSwitchPending = false;
     m_bSubMenuPresentationLogged = false;
-    m_bMotorPoolPresentationLogged = false;
     Log("Police menu return finalized at MainMenu package startup");
-}
-
-void CPoliceCareerMenu::OnMotorPoolRefresh(void* pCarSelect)
-{
-    RefreshLocalizedText();
-    if (!HasActivePoliceCareer())
-    {
-        return;
-    }
-
-    CFEngPackage package(kPoliceMotorPoolPackage);
-    if (!package.IsLoaded())
-    {
-        return;
-    }
-    unsigned nCurrentCar = 1u;
-    unsigned nTotalCars = static_cast<unsigned>(
-        PoliceFleetProgression::UnlockedVehicleCount(
-            m_pProfile->State().nCurrentBin));
-    if (GameMemory::IsReadable(pCarSelect, 0x38u))
-    {
-        auto* const pScreen = static_cast<std::uint8_t*>(pCarSelect);
-        void* const pSentinel = pScreen + 0x2Cu;
-        void* const pSelected =
-            *reinterpret_cast<void**>(pScreen + 0x34u);
-        void* pNode = *reinterpret_cast<void**>(pSentinel);
-        nCurrentCar = 0u;
-        nTotalCars = 0u;
-        while (pNode && pNode != pSentinel && nTotalCars < 64u &&
-               GameMemory::IsReadable(pNode, sizeof(void*)))
-        {
-            ++nTotalCars;
-            if (!nCurrentCar && pNode == pSelected)
-            {
-                nCurrentCar = nTotalCars;
-            }
-            pNode = *reinterpret_cast<void**>(pNode);
-        }
-        if (!nCurrentCar && nTotalCars)
-        {
-            nCurrentCar = 1u;
-        }
-    }
-    if (!nTotalCars)
-    {
-        nTotalCars = 1u;
-    }
-    char szCurrentCar[12]{};
-    char szTotalCars[12]{};
-    wsprintfA(szCurrentCar, "%u", nCurrentCar);
-    wsprintfA(szTotalCars, "%u", nTotalCars);
-    const bool bCurrentCar = package.SetLiteralTextNode(
-        kMotorPoolCurrentCarHash, szCurrentCar);
-    const bool bTotalCars = package.SetLiteralTextNode(
-        kMotorPoolTotalCarsHash, szTotalCars);
-    const bool bDebugNameHidden = package.SetObjectVisible(
-        kDebugVehicleNameGroupHash, false);
-    const bool bManufacturerHidden = package.SetObjectVisible(
-        kManufacturerGroupHash, false);
-    const auto state = m_pProfile->State();
-    char szArrests[24]{};
-    char szServicePoints[24]{};
-    wsprintfA(
-        szArrests, "%lu",
-        static_cast<unsigned long>(
-            state.nTotalArrests));
-    wsprintfA(
-        szServicePoints, "%lu",
-        static_cast<unsigned long>(
-            state.nServicePoints));
-
-    const bool bHeatHidden = package.SetObjectVisible(
-        kHeatMeterObjectHash, false);
-    const bool bImpoundHidden = package.SetObjectVisible(
-        kImpoundStateObjectHash, false);
-    const bool bSellControlsHidden = package.SetObjectVisible(
-        kSellControlsObjectHash, false);
-    const bool bSellButtonHidden = package.SetObjectVisible(
-        kSellButtonObjectHash, false);
-    const bool bSellLabelHidden = package.SetObjectVisible(
-        kSellLabelObjectHash, false);
-    const bool bArrestsLabel = package.SetLiteralTextNode(
-        kMotorPoolPrimaryLabelHash, m_szArrestsLabel);
-    const bool bArrestsValue = package.SetLiteralTextNode(
-        kMotorPoolPrimaryValueHash, szArrests);
-    const bool bPointsLabel = package.SetLiteralTextNode(
-        kMotorPoolSecondaryLabelHash, m_szServicePointsLabel);
-    const bool bPointsValue = package.SetLiteralTextNode(
-        kMotorPoolSecondaryValueHash, szServicePoints);
-    if (!m_bMotorPoolPresentationLogged &&
-        bHeatHidden && bImpoundHidden &&
-        bSellControlsHidden && bSellButtonHidden &&
-        bSellLabelHidden && bCurrentCar && bTotalCars &&
-        bDebugNameHidden && bManufacturerHidden &&
-        bArrestsLabel && bArrestsValue &&
-        bPointsLabel && bPointsValue)
-    {
-        m_bMotorPoolPresentationLogged = true;
-        Log("Police Motor Pool racer widgets replaced by service statistics");
-    }
 }
 
 void CPoliceCareerMenu::RefreshActiveProfile()
@@ -501,11 +379,9 @@ void CPoliceCareerMenu::RefreshLocalizedText()
         {m_szMenuTitle, sizeof(m_szMenuTitle), "Police menu", L"Меню полиции"},
         {m_szContinueLabel, sizeof(m_szContinueLabel), "Continue", L"Продолжить"},
         {m_szMotorPoolLabel, sizeof(m_szMotorPoolLabel), "Motor Pool", L"Автопарк"},
-        {m_szCaseLabel, sizeof(m_szCaseLabel), "Cases:", L"Дела:"},
+        {m_szExperienceLabel, sizeof(m_szExperienceLabel), "Experience:", L"Опыт:"},
         {m_szRankLabel, sizeof(m_szRankLabel), "Rank:", L"Ранг:"},
-        {m_szVehicleLabel, sizeof(m_szVehicleLabel), "Vehicles:", L"Авто:"},
-        {m_szArrestsLabel, sizeof(m_szArrestsLabel), "Arrests:", L"Аресты:"},
-        {m_szServicePointsLabel, sizeof(m_szServicePointsLabel), "Points:", L"Очки:"},
+        {m_szNextRankLabel, sizeof(m_szNextRankLabel), "To rank (XP):", L"До звания (XP):"},
     };
     for (const auto& text : texts)
         lstrcpynA(text.buffer, text.english, text.capacity);
@@ -605,7 +481,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(
         ? m_pProfile->State()
         : CPoliceCareerProfile::SState{};
     const std::uint8_t nCurrentBin =
-        policeState.nCurrentBin;
+        policeState.ServiceBin();
     const auto* const pRank =
         PoliceCareerProgression::RankForBin(nCurrentBin);
     if (bPoliceProfile && !pRank)
@@ -624,48 +500,46 @@ void CPoliceCareerMenu::OnPresentSubMenu(
         }
     }
 
-    char szCases[64]{};
+    char szExperience[64]{};
     char szRank[64]{};
-    char szVehicles[64]{};
+    char szRemaining[64]{};
     if (bPoliceProfile)
     {
         wsprintfA(
-            szCases, "%u/15",
-            static_cast<unsigned>(
-                PoliceCareerProgression::ClosedCaseCount(
-                    nCurrentBin)));
+            szExperience, "%lu XP",
+            static_cast<unsigned long>(policeState.nExperience));
         wsprintfA(
             szRank, "%u/5",
             static_cast<unsigned>(nRank));
-        wsprintfA(
-            szVehicles, "%u/4",
-            static_cast<unsigned>(
-                PoliceFleetProgression::UnlockedVehicleCount(
-                    nCurrentBin)));
+        const auto remaining = PoliceCareerProgression::ExperienceToNextRank(policeState.nExperience);
+        if (remaining != 0u)
+            wsprintfA(szRemaining, "%lu", static_cast<unsigned long>(remaining));
+        else
+            lstrcpynA(szRemaining, "MAX", sizeof(szRemaining));
     }
     else
     {
-        lstrcpynA(szCases, "--", sizeof(szCases));
+        lstrcpynA(szExperience, "--", sizeof(szExperience));
         lstrcpynA(szRank, "--", sizeof(szRank));
-        lstrcpynA(szVehicles, "--", sizeof(szVehicles));
+        lstrcpynA(szRemaining, "--", sizeof(szRemaining));
     }
 
     CFEngPackage package(kMainMenuSubPackage);
-    const bool bCaseLabel = package.SetTextNode(
-        kCareerLabelObjectHash, m_szCaseLabel);
+    const bool bExperienceLabel = package.SetTextNode(
+        kCareerLabelObjectHash, m_szExperienceLabel);
     const bool bRankLabel = package.SetTextNode(
         kBountyLabelObjectHash, m_szRankLabel);
-    const bool bVehicleLabel = package.SetTextNode(
-        kCashLabelObjectHash, m_szVehicleLabel);
-    const bool bCases = package.SetTextNode(
-        kCareerDataObjectHash, szCases);
+    const bool bNextRankLabel = package.SetTextNode(
+        kCashLabelObjectHash, m_szNextRankLabel);
+    const bool bExperience = package.SetTextNode(
+        kCareerDataObjectHash, szExperience);
     const bool bRank = package.SetTextNode(
         kBountyDataObjectHash, szRank);
-    const bool bVehicles = package.SetTextNode(
-        kCashDataObjectHash, szVehicles);
+    const bool bRemaining = package.SetTextNode(
+        kCashDataObjectHash, szRemaining);
     if (!m_bSubMenuPresentationLogged &&
-        bCaseLabel && bRankLabel && bVehicleLabel &&
-        bCases && bRank && bVehicles)
+        bExperienceLabel && bRankLabel && bNextRankLabel &&
+        bExperience && bRank && bRemaining)
     {
         m_bSubMenuPresentationLogged = true;
         Log("Police menu title and profile statistics reached native FNG nodes");
@@ -696,9 +570,9 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
         return true;
     }
     pSwitchScreen(
-        *pManager, kPoliceMotorPoolPackage,
+        *pManager, kCareerCarSelectPackage,
         0u, 0u, 0u);
-    Log("Police Motor Pool switched to Police_Car_Select.fng");
+    Log("Police vehicle selection switched to stock Car_Select.fng");
     return true;
 }
 
@@ -721,19 +595,11 @@ bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
         *pDatabaseSlot,
         game::layout::FrontendDatabaseMainMenuMode);
     const std::uint32_t nPreviousMode = nMode;
-    // CCarSelect branches on bit 0 throughout 0x007C2780 and 0x007ADA50.
-    // A direct custom-screen transition can retain My Cars/online/profile
-    // bits, which makes the stock controller expose all presets. Preserve
-    // the native MainMenu_Sub car-list branch here.  GarageMain independently
-    // checks bit 8 at 0x007A1E70: with it set, the native camera mover loads
-    // angle_entry/final_career_manager instead of angle_entry/final_main_fe.
-    // This is the stock Career showroom framing and keeps all interpolation
-    // inside SelectCarCameraMover.  Bit 15 must remain clear: 0x8001 switches
-    // CCarSelect to the loaded Career/dealer source instead of the isolated
-    // FEPlayerCar list prepared for Police.
-    nMode = (nMode & ~game::frontend_mode::StockMask) |
-        game::frontend_mode::MainMenuSubA |
-        game::frontend_mode::CareerManagerCamera;
+    // Use the stock main-menu Career car list. The branch switch has already
+    // filtered owned records and restored the Police selection. Clear dealer
+    // mode as well so this route cannot select the purchase catalog.
+    nMode = (nMode & ~(game::frontend_mode::StockMask | 0x8000u)) |
+        game::frontend_mode::MainMenuSubA;
 
     char szLine[128]{};
     wsprintfA(
@@ -760,6 +626,11 @@ void CPoliceCareerMenu::OnNotifySubMenu(
 
 bool CPoliceCareerMenu::SwitchToPoliceBranch()
 {
+    if (!CPoliceGarage::IsReady())
+    {
+        Log("Police Career blocked: garage/dealer adapters are unavailable");
+        return false;
+    }
     if (!m_pProfile || !m_pFrontendCareer ||
         !m_pProfile->EnsureActivePoliceProfile())
     {
@@ -767,14 +638,13 @@ bool CPoliceCareerMenu::SwitchToPoliceBranch()
     }
     const auto state = m_pProfile->State();
     const auto result = m_pFrontendCareer->IssueUnlockedPoliceFleet(
-        state.nCurrentBin,
+        state.ServiceBin(),
         state.nSelectedServiceCar,
         state.nSelectedRacerCar);
     if (result.profileUnavailable)
     {
         return false;
     }
-    m_pProfile->SynchronizeNativeProgress(result.currentBin);
     m_pProfile->SynchronizeSelectedCars(
         result.racerCar, result.serviceCar);
     return result.selectedCar != 0xFFFFFFFFu;
@@ -782,7 +652,6 @@ bool CPoliceCareerMenu::SwitchToPoliceBranch()
 
 void CPoliceCareerMenu::SwitchToRacerBranch()
 {
-    m_bMotorPoolPresentationLogged = false;
     if (!m_pFrontendCareer)
     {
         return;

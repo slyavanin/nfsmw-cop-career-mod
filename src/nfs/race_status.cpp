@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cmath>
+#include <limits>
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
@@ -419,6 +421,28 @@ float CRaceStatus::GetMaximumHeatLevel() const
     return maximum >= 1.0f
         ? maximum
         : 0.0f;
+}
+
+std::uint32_t CRaceStatus::GetCareerCashReward() const
+{
+    // Native winner path 0x611B84 requires context 2 (Career), calls
+    // 0x5FB920 at 0x611BA5, truncates ST(0) through _ftol at 0x611BAA,
+    // then credits UserProfile+0xB4. Quick Race and Challenge give no XP.
+    void* parameters = GetParameters();
+    const auto address = GameMemory::Rebase(game::address::function::GetRaceCashReward);
+    const auto* code = reinterpret_cast<const std::uint8_t*>(address);
+    if (!IsValid() || !GameMemory::IsReadable(parameters, 0x14u) ||
+        game::Field<const int>(m_pNativeStatus, game::layout::RaceContext) != 2 ||
+        !GameMemory::IsReadable(code, sizeof(profile::kExpectedGetRaceCashRewardPrologue)) ||
+        std::memcmp(code, profile::kExpectedGetRaceCashRewardPrologue,
+            sizeof(profile::kExpectedGetRaceCashRewardPrologue)) != 0)
+        return 0u;
+    using GetReward = float(CPA_THISCALL*)(void*);
+    const float reward = reinterpret_cast<GetReward>(address)(parameters);
+    if (!std::isfinite(reward) || reward <= 0.0f) return 0u;
+    const auto maximum = std::numeric_limits<std::uint32_t>::max();
+    return static_cast<double>(reward) >= maximum ? maximum :
+        static_cast<std::uint32_t>(reward);
 }
 
 int CRaceStatus::GetRacerCount() const

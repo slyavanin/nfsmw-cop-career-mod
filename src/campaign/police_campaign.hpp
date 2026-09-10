@@ -36,8 +36,6 @@ struct PoliceCaseDefinition final
     const char* szSuspectId = nullptr;
     const char* szLocalizationKey = nullptr;
     std::uint8_t nRequiredOperations = 3u;
-    std::uint32_t nOperationReward = 1000u;
-    std::uint32_t nWarrantReward = 3000u;
     std::array<PoliceOperationDefinition,
                PoliceCampaignMaximumOperationsPerCase>
         operations{};
@@ -47,9 +45,11 @@ struct PoliceCaseDefinition final
 // installed parts; this structure stores only deterministic campaign facts.
 struct PoliceCampaignState
 {
+    // Story case index only; rank and vehicle access are derived from XP.
     std::uint8_t nCurrentBin = PoliceCampaignFirstBin;
     std::uint8_t nClosedCases = 0u;
     std::uint16_t nCompletedOperations = 0u;
+    // Retained only to migrate pre-XP sidecars. New rewards use nExperience.
     std::uint32_t nServicePoints = 0u;
     std::array<std::uint8_t, PoliceCampaignCaseCount>
         nCompletedOperationMasks{};
@@ -76,7 +76,7 @@ struct PoliceCampaignResult final
     std::uint8_t nOperationIndex = 0xFFu;
     std::uint8_t nRating = 0u;
     std::uint8_t nNewCurrentBin = PoliceCampaignFirstBin;
-    std::uint32_t nAwardedServicePoints = 0u;
+    std::uint32_t nAwardedExperience = 0u;
 };
 
 class PoliceCampaignDirector final

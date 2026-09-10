@@ -7,10 +7,14 @@ constexpr std::array<PoliceFleetVehicle, 4> kPoliceFleet{{
     // FindFEPresetCar searches the frontend preset name, not the vehicle's
     // internal model name.  Rework IV exposes the police models through these
     // challenge-series presets in GLOBALB.BUN.
-    {"CS_CAR_22", "patrol cruiser", 16},
-    {"CS_CAR_COPGTO", "state interceptor", 12},
-    {"COP_CROSS", "undercover interceptor", 8},
-    {"CS_CAR_HENCH", "federal response unit", 4},
+    {"CS_CAR_22", "patrol cruiser", 16,
+        "Ford patrol cruiser", L"Патрульный Ford"},
+    {"CS_CAR_COPGTO", "state interceptor", 12,
+        "Pontiac GTO police interceptor", L"Полицейский перехватчик Pontiac GTO"},
+    {"COP_CROSS", "undercover interceptor", 8,
+        "Chevrolet Corvette undercover interceptor", L"Скрытый перехватчик Chevrolet Corvette"},
+    {"CS_CAR_HENCH", "federal response unit", 4,
+        "Chevrolet Corvette federal response unit", L"Федеральный Chevrolet Corvette"},
 }};
 
 }  // namespace
