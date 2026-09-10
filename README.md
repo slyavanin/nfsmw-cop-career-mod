@@ -219,8 +219,11 @@ The stock pursuit board receives a real countdown for the focused manager
 support request. In this executable `IPursuit` slot 6 is total elapsed pursuit
 time; stock board slot 5 instead receives the current pursuit-state timer from
 `IPursuit` slot 70. The plugin overrides board slot 5 after the stock dispatcher
-with its manager-request deadline. `[PoliceBackup] ArrivalSeconds` defines the
-visible deadline (eight seconds by default). Accepted roadblock spawns
+with the native wave countdown while the pursuit is in `BackupRequested`.
+A pending manager request does not mask that countdown. When no positive native
+wave timer exists, the initial support bridge uses its manager-request deadline;
+`[PoliceBackup] ArrivalSeconds` defines that fallback deadline. The text overlay
+and diagnostic countdown use the same selection. Accepted roadblock spawns
 queue one validated update of SoundAI's native `RoadblockFlow`, with an
 eight-second per-pursuit deduplication window.
 

@@ -798,6 +798,18 @@ private:
 
     float BackupCountdownSeconds(
         void* pursuit, DWORD now) const {
+        const CAIPursuit nativePursuit(pursuit);
+        // IPursuit slot 70 returns a shared state timer (+21Ch). Only state 1
+        // identifies a backup countdown; cooldown and initial-chase timers
+        // must not be presented as arriving reinforcements.
+        if (nativePursuit.GetStatus() == PursuitStatus::BackupRequested) {
+            const float remaining = nativePursuit.GetBackupCountdownSeconds();
+            if (std::isfinite(remaining) && remaining > 0.0f) {
+                return remaining;
+            }
+        }
+        // The initial support bridge can have no native wave countdown.
+        // Its bounded deadline is a fallback, never a veto on later waves.
         if (!pursuit ||
             m_world.m_pPendingBackupPursuit != pursuit ||
             !m_world.m_dwBackupRequestSince ||
@@ -5878,22 +5890,10 @@ private:
              PursuitApi::Status(pursuit) ==
                  PursuitStatus::Busted);
         const CAIPursuit nativePursuit(active ? pursuit : nullptr);
-        // Keep the initial scripted deadline, then follow subsequent native
-        // waves. Outside BackupRequested the same field is a state timer.
-        float backupSeconds = active
-            ? BackupCountdownSeconds(
-                  pursuit, GetTickCount())
+        // Use the same source for the native board, text overlay and diagnostics.
+        const float backupSeconds = active
+            ? BackupCountdownSeconds(pursuit, GetTickCount())
             : 0.0f;
-        // A manager request already has a bounded arrival/fallback deadline.
-        // Until such a request exists, display the native wave countdown.
-        if (active && m_world.m_pPendingBackupPursuit != pursuit &&
-            nativePursuit.GetStatus() == PursuitStatus::BackupRequested) {
-            backupSeconds = nativePursuit.GetBackupCountdownSeconds();
-        }
-        if (!std::isfinite(backupSeconds) ||
-            backupSeconds < 0.0f) {
-            backupSeconds = 0.0f;
-        }
 
         // Override the stock model after its dispatcher. Board slot 5 is the
         // native BACKUP setter (0x568CC0); slot 7 is elapsed pursuit time.
