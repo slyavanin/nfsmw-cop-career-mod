@@ -18,7 +18,8 @@ rank, case and fleet logic instead of reading the Blacklist index by accident.
 3. Complete patrol and pursuit operations by arresting every required racer.
 4. Earn Service Points and complete rank requirements.
 5. Launch the chapter's warrant operation and arrest its priority suspect.
-6. Close the case, receive a promotion and unlock the next fleet tier.
+6. Close the case, receive a promotion and a phone message listing newly
+   unlocked vehicles; acquire an eligible vehicle from the dealer for zero.
 
 Crossing the finish line never completes a police operation. An operation is
 won only when all mandatory suspects are arrested; it is lost when a mandatory
@@ -32,7 +33,7 @@ The first four cases require three operations, the next four require four and
 the final seven require five. Once those operations are complete, the next
 successful police objective is the case's warrant operation. A warrant victory
 closes exactly one case, advances the service bin and makes the next fleet tier
-eligible for native assignment.
+eligible for a zero-price dealer purchase, without adding it to the garage.
 
 Until stable native event hashes are assigned to the declarations, Police
 Career consumes successful stock race objectives in declaration order. This is
@@ -72,7 +73,8 @@ promotion progress, not the native pursuit state machine.
 - **Active Case** replaces the Blacklist dossier and rival biography.
 - **Operations** replaces the race sheet.
 - **Commendations** replaces milestones and bounty requirements.
-- **Motor Pool** replaces the consumer garage and car lot.
+- **Motor Pool** shows owned service vehicles. The dealer is a separate
+  acquisition screen with the complete Police catalog.
 - **Service Record** replaces Rap Sheet presentation.
 
 The first implementation should adapt the existing Safe House packages and
@@ -84,19 +86,95 @@ represent the required information.
 
 Service vehicles are created through the native `FEPlayerCarDB` preset and
 career-record constructors so car selection, physics and saving remain native.
-The Police Career frontend presents them as borrowed department assets:
+The acquisition contract below supersedes automatic fleet assignment. It is
+implemented in the source adapters described below; runtime verification is
+still pending.
 
-- no purchase price;
-- no sale action;
-- no impound strikes;
-- no civilian visual or performance customization;
-- no appearance in the ordinary car lot;
-- automatic issue after promotion;
-- previous tiers remain available as sidegrades.
+- Issue the starter patrol cruiser automatically when the Police branch is
+  initialized. Reopening the branch must not issue another copy.
+- Show the complete Police catalog at the dealer from the start of the Police
+  branch, including vehicles locked by rank.
+- In Police mode the dealer offers only Police vehicles. A locked vehicle can
+  be previewed but cannot be purchased.
+- An unlocked Police vehicle costs exactly zero. The confirmation and final
+  purchase operation must use the same eligibility and price rules.
+- Promotion unlocks purchasing; it does not create a career car record or
+  change the currently selected service vehicle.
+- The garage contains owned vehicles, rather than every unlocked vehicle.
+  Acquiring an already owned fleet type is idempotent and does not create a
+  duplicate. Previously purchased tiers remain usable after further promotions.
+- Send a persistent informational message to the protagonist's phone on
+  promotion. Include the new rank and the names of vehicles unlocked by that
+  promotion. If there are none, say so explicitly. A garage OK dialog is not
+  a substitute for this message.
+- Preserve the existing restrictions on sale, impound strikes and civilian
+  customization. Ordinary Career retains its own catalog and prices.
 
-The existing `CFrontendCareer` capacity checks and idempotent preset detection
-are retained as the low-level assignment mechanism. It may run only after the
-active profile has been positively identified as Police Career.
+Keep catalog membership, rank eligibility and ownership separate. Rank comes
+from the Police sidecar; ownership comes from native `FEPlayerCarDB` records.
+Never use the racer's Blacklist bin as a service rank. Retain native capacity
+checks and constructors for both starter issue and a successful purchase.
+
+The existing fleet declarations remain the proposed unlock schedule: starter
+`CS_CAR_22`, then `CS_CAR_COPGTO` at service bin 12, `COP_CROSS` at bin 8 and
+`CS_CAR_HENCH` at bin 4. These internal preset identifiers must be resolved to
+the installed vehicle's display name for the dealer and phone message.
+
+### Implementation, 2026-09-10
+
+`CPoliceGarage` installs a coordinated set of signature-checked adapters. If
+installation fails, installed jumps are restored and entry into Police Career
+is blocked before profile or vehicle changes. Ordinary Career uses the original
+functions. The inspected installed EXE has SHA256
+`325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968`.
+
+- `CFrontendCareer::IssueUnlockedPoliceFleet` restores owned vehicles and
+  creates only the missing starter by default. Its explicit purchase index is
+  used only after dealer confirmation and current-rank validation. Existing
+  cars from older versions remain owned.
+- `PreparePoliceDealerCatalog` creates source presets, not career records.
+  The Police branch of `CCarSelect` list construction at `0x007BF7B0` uses
+  four native 16-byte nodes with preset keys at `+8` and lock flags at `+12`.
+  Allocation/free uses the same native heap as the stock list. Native selection
+  at `0x007B4E20` retains ownership of model startup.
+- Dealer price lookup at `0x00581730` returns zero for Police catalog entries.
+  Custom confirmation at `0x00598BB0` has ten fixed arguments plus varargs and
+  defaults to No. Confirmation rechecks the native profile, Police identity,
+  screen, selected key, rank and capacity before native car construction.
+  Stock purchase responses are consumed; the custom purchase never debits cash.
+- Promotions create pending phone records with IDs 150 through 164, outside
+  the stock range 0 through 149. The extended getter at `0x0056D720` returns
+  sidecar-owned four-byte `SMSDatum` records. The mailbox loop at `0x00548B30`
+  enumerates those extra IDs; outside Police they resolve to an empty record.
+- Native receive at `0x005DDD20` sets unread state, assigns ordering and queues
+  the stock phone event. Pending delivery waits for the career context and is
+  retried at frontend/HUD boundaries. Read/deleted flags remain in the Police
+  sidecar and are flushed after returning to the HUD or on native save.
+- Native language lookup at `0x0056BB80` takes the hash in EDX. Its adapter
+  supplies only the private SMS hashes and delegates every other hash. Mail
+  has Russian/English sender, subject, rank and unlocked-vehicle text; Russian
+  uses the active native character map rather than hardcoded font bytes.
+
+No C++ build, test executable or gameplay scenario was run for this change.
+The acceptance scenarios below remain the runtime verification checklist.
+
+### Acceptance scenarios
+
+1. A new Police branch receives one starter car; reopening and reloading do
+   not add copies. All four catalog vehicles are visible at the dealer.
+2. A locked vehicle remains previewable. Keyboard, mouse and confirmation
+   paths cannot buy it or mutate money, selection or ownership.
+3. At each unlock threshold, the correct vehicle becomes purchasable for
+   zero. Buying it leaves money unchanged and adds the intended native car;
+   cancelling leaves ownership and selection unchanged.
+4. Promotion alone neither adds a car nor changes selection. Its phone
+   message identifies the rank and newly opened vehicles and survives reload;
+   reopening the garage does not duplicate delivery.
+5. A full garage rejects the purchase without losing a source record or
+   partially changing ownership. A delayed confirmation after a profile or
+   branch change cannot complete the previous purchase.
+6. Returning to ordinary Career restores its selected car, dealer catalog and
+   prices. Police progress never changes the racer's Blacklist progress.
 
 ## Profile identity and persistence
 
@@ -106,7 +184,7 @@ save path. Police-specific progression is authoritative in the sidecar so the
 racer's native `CurrentBin` is never mistaken for a service rank.
 
 CopPlayerAlly places a small versioned
-`NAME.CopPlayerAllyPolice` sidecar beside that native file. Version 4 contains:
+`NAME.CopPlayerAllyPolice` sidecar beside that native file. Version 5 contains:
 
 - the Police branch identity marker;
 - a stable native profile-name/file-size fingerprint;
@@ -118,7 +196,9 @@ CopPlayerAlly places a small versioned
 - a cached service-car key used for recovery, never the car record itself.
 - a cached racer-car key which shadows the shared native `CurrentCar` only
   while the Police branch owns that field.
-- pending and acknowledged fleet-unlock notification masks.
+- legacy fleet-notification masks for migration;
+- fifteen persistent phone-message records, including unread/read/deleted state
+  and delivery ordering.
 
 `UserProfile::CurrentCar` is not branch-aware. Before a Police garage is
 built, the current civilian key is captured and the cached service key is
@@ -127,20 +207,17 @@ captured and the exact cached civilian key is restored. Both keys are validated
 against their actual `FEPlayerCarDB` records before use, so an obsolete or
 cross-branch key is never selected.
 
-Version-1, version-2 and version-3 sidecars are accepted. Closed cases are reconstructed
+Version-1 through version-4 sidecars are accepted. Closed cases are reconstructed
 from the service bin, their operations and warrants are marked complete, and
 any representable aggregate operation progress is migrated into the active
 case. Fleet tiers already unlocked by an older sidecar are acknowledged during
 migration, so an update does not replay historical notices. The next Police
-result or native save writes the state back as version 4.
+result or native save writes the state back as version 5 (212 bytes).
 
-When service progress crosses bins 12, 8 or 4, the newly available fleet tier
-is queued in that sidecar. On the next successful `GarageMain.fng` startup in
-the Police branch, CopPlayerAlly opens the stock `GenericDialog_MED.fng` with
-the message `Автопарк полиции пополнен!`. Only after the native dialog has
-been constructed is the tier marked as shown and flushed. The game therefore
-owns input capture, the `ОК` action and dismissal animation, while the
-notification remains one-shot across restarts.
+The old garage dialog has been removed. Pending notifications from version 4
+are migrated to phone records; previously acknowledged historical notifications
+are not replayed. New promotions queue one persistent record for the completed
+service stage. A promotion without a newly unlocked car explicitly says so.
 
 The native selector does not use `UserProfile::CurrentCar` alone. The stock
 path at `speed.exe` `0x0057F617-0x0057F636` writes the same key to the active
