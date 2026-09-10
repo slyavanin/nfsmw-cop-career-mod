@@ -224,7 +224,7 @@ bool CHudGenericMessage::IsValid() const
 }
 
 bool CHudGenericMessage::Request(
-    const char* szText, int nPriority) const
+    const char* szText, int nPriority, std::uint32_t nColor) const
 {
     if (!szText || !*szText)
     {
@@ -252,7 +252,7 @@ bool CHudGenericMessage::Request(
         std::uint32_t, std::uint32_t, int);
     return reinterpret_cast<TRequest>(pTable[1])(
         pInterface, szText, false,
-        0x8AB83EDBu, 0u, 0u, nPriority);
+        0x8AB83EDBu, 0u, nColor, nPriority);
 }
 
 bool CHudGenericMessage::RequestPoliceRaceDefeat() const

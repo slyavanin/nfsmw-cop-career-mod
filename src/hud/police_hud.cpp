@@ -1,5 +1,7 @@
 #include "hud/police_hud.hpp"
 
+#include <cstdio>
+
 #include "core/logger.hpp"
 #include "nfs/hud_minimap.hpp"
 #include "nfs/hud_widgets.hpp"
@@ -29,6 +31,7 @@ CPoliceHUD::CPoliceHUD()
 void CPoliceHUD::Reset()
 {
     m_state = {};
+    ClearArrestExperience();
 }
 
 void CPoliceHUD::ForgetTargetPanel()
@@ -152,6 +155,54 @@ void CPoliceHUD::HidePursuitRequest()
 SPoliceHUDState& CPoliceHUD::GetState()
 {
     return m_state;
+}
+
+void CPoliceHUD::QueueArrestExperience(const char* vehicleName, std::uint32_t experience)
+{
+    if (!experience) return;
+    char text[256]{};
+    std::snprintf(text, sizeof(text), "%s\n+%lu XP",
+        vehicleName && *vehicleName ? vehicleName : "RACER",
+        static_cast<unsigned long>(experience));
+    m_arrestNotices.emplace_back(text);
+}
+
+bool CPoliceHUD::ShowArrestExperience(nfs::CHudWidgetArray& hud)
+{
+    const auto now = GetTickCount();
+    if (m_arrestNoticeVisible) {
+        if (static_cast<DWORD>(now - m_arrestNoticeAt) < 3000u) return true;
+        m_arrestNoticeVisible = false;
+    }
+    if (m_arrestNotices.empty()) return false;
+    if (!m_arrestNoticeWaiting) {
+        m_arrestNoticeAt = now;
+        m_arrestNoticeWaiting = true;
+    }
+    // Native takedown call 0x595C8C uses priority 2 and color 0x13FF94.
+    // Use its generic-message presentation without a police-takedown icon.
+    if (hud.GetGenericMessage().Request(m_arrestNotices.front().c_str(), 2, 0x13FF94u)) {
+        m_arrestNotices.pop_front();
+        m_arrestNoticeAt = now;
+        m_arrestNoticeVisible = true;
+        m_arrestNoticeWaiting = false;
+        return true;
+    }
+    // A missing HUD or a terminal higher-priority message must not strand results.
+    if (static_cast<DWORD>(now - m_arrestNoticeAt) >= 5000u) {
+        Logger::Write("Police arrest XP notification unavailable", true);
+        m_arrestNotices.pop_front();
+        m_arrestNoticeWaiting = false;
+    }
+    return !m_arrestNotices.empty();
+}
+
+void CPoliceHUD::ClearArrestExperience()
+{
+    m_arrestNotices.clear();
+    m_arrestNoticeVisible = false;
+    m_arrestNoticeWaiting = false;
+    m_arrestNoticeAt = 0u;
 }
 
 } // namespace cpa

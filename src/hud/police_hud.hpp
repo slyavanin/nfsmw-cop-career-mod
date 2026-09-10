@@ -2,6 +2,9 @@
 
 #include <windows.h>
 
+#include <deque>
+#include <string>
+
 #include "nfs/feng_package.hpp"
 
 namespace cpa::nfs
@@ -16,7 +19,7 @@ namespace cpa
 struct SPoliceHUDPanelModel
 {
     bool m_bAssignedPursuitTarget = false;
-    char m_szTarget[48]{};
+    char m_szTarget[192]{};
     char m_szHeat[24]{};
     char m_szStatus[64]{};
 };
@@ -36,7 +39,7 @@ struct SPoliceHUDState
     bool m_bTargetPanelVisible = false;
     bool m_bCustomPackageLogged = false;
     bool m_bFallbackLogged = false;
-    char m_szTargetText[48]{};
+    char m_szTargetText[192]{};
     char m_szHeatText[24]{};
     char m_szStatusText[64]{};
     DWORD m_dwNextTelemetry = 0;
@@ -66,6 +69,10 @@ public:
     void HideCustomTargetPanel();
     bool UpdatePursuitRequest(const char* target, const char* action);
     void HidePursuitRequest();
+    void QueueArrestExperience(const char* vehicleName, std::uint32_t experience);
+    // Returns true while an arrest notice is queued or still being displayed.
+    bool ShowArrestExperience(nfs::CHudWidgetArray& hud);
+    void ClearArrestExperience();
 
     SPoliceHUDState& GetState();
 
@@ -73,6 +80,10 @@ private:
     void ForgetTargetPanel();
     nfs::CFEngPackage m_package;
     SPoliceHUDState m_state;
+    std::deque<std::string> m_arrestNotices;
+    DWORD m_arrestNoticeAt = 0u;
+    bool m_arrestNoticeVisible = false;
+    bool m_arrestNoticeWaiting = false;
 };
 
 } // namespace cpa

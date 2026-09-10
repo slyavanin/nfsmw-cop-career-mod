@@ -56,6 +56,28 @@ The Police submenu's three native statistic rows show:
 - **To rank (XP) / До звания (XP)**: XP still needed, for example `73000`;
   `MAX` at the final rank.
 
+These replace the previous closed-case and unlocked-vehicle counters. The
+pursuit board's existing Bounty value previews the XP for arresting the focused
+suspect with an explicit `XP` suffix, in free roam as well as races. It never awards XP itself. The promotion
+phone message names the earned rank and any newly eligible vehicles.
+The target name in both the active pursuit panel and the start-pursuit request
+now includes its reward, for example `Volkswagen Golf GTI  +3000 XP`. The text
+buffer is expanded and the existing FNG width fitting keeps the name and XP in
+one line. Preview and award use the same Heat resolver, retaining the last live
+level during native arrest cleanup; the preview also respects XP saturation.
+
+A first confirmed player arrest queues a native generic HUD score notification
+with the full vehicle name and `+<awarded> XP`. Its priority and color match the
+stock takedown call at `0x00595C8C`; it does not change police takedown counters.
+The amount comes back from the profile's actual XP increment, not a second
+award calculation. Multiple notices are serialized with three seconds for each
+accepted notice. Race results wait for this queue; rejected requests retry for
+up to five seconds each, then log and release the results transition. Exiting
+Police gameplay clears pending notices. HUD and name pointers are not retained.
+
+Text uses the existing Russian/English localization path; no resource rebuild
+is required. Layout and phone delivery still need in-game verification.
+
 ### Story campaign
 
 `PoliceCampaignDirector` retains 15 independent cases from Sonny through Razor.

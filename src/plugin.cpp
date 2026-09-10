@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 #include "audio/police_siren.hpp"
@@ -4765,6 +4766,27 @@ private:
             target.lastPursuitHeat >= 1.0f ? target.lastPursuitHeat : 1.0f;
     }
 
+    void RecordPlayerArrest(const PursuitTargetContext& target, float heat) {
+        char name[192]{};
+        const char* displayName = VehicleApi::DisplayName(target.vehicle);
+        lstrcpynA(name, displayName && *displayName ? displayName : "RACER", sizeof(name));
+        const auto awarded = cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest(heat);
+        m_hud.QueueArrestExperience(name, awarded);
+    }
+
+    void FormatPoliceTargetLabel(const PursuitTargetContext& target, char* text, std::size_t size) {
+        const char* name = VehicleApi::DisplayName(target.vehicle);
+        if (!name || !*name) name = "RACER";
+        if (!m_policeCareerMenu.HasActivePoliceCareer()) {
+            lstrcpynA(text, name, static_cast<int>(size));
+            return;
+        }
+        const auto experience = m_policeCareerProfile.State().nExperience;
+        const auto reward = cpa::PoliceCareerProgression::ArrestExperience(ArrestRewardHeat(target));
+        const auto available = cpa::PoliceCareerProgression::AddExperience(experience, reward) - experience;
+        std::snprintf(text, size, "%s  +%lu XP", name, static_cast<unsigned long>(available));
+    }
+
     void UpdateBustedAiRacerControl(DWORD now) {
         void* pursuit =
             m_pursuit.GetSession().activePursuit;
@@ -4819,7 +4841,7 @@ private:
             target->arrestedInFreeRoam = true;
             target->actionableViolation = false;
             if (firstLatch) {
-                cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest(arrestHeat);
+                RecordPlayerArrest(*target, arrestHeat);
                 target->arrestedAt = now;
                 target->despawnRequested = false;
                 target->arrestStopApplied = false;
@@ -4861,7 +4883,7 @@ private:
                 m_race.AddArrestedOpponent(
                     RaceParameters(),
                     target->simable);
-            if (recorded) cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest(arrestHeat);
+            if (recorded) RecordPlayerArrest(*target, arrestHeat);
             char line[256]{};
             wsprintfA(
                 line,
@@ -4886,7 +4908,7 @@ private:
             const bool recorded =
                 m_race.AddArrestedOpponent(
                     RaceParameters(), target->simable);
-            if (recorded) cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest(arrestHeat);
+            if (recorded) RecordPlayerArrest(*target, arrestHeat);
             char line[192]{};
             wsprintfA(
                 line,
@@ -5901,7 +5923,8 @@ private:
                     : candidate->worldGeneration == detection.m_nCandidateWorldGeneration) &&
                 IsCurrentWorldTarget(*candidate)) {
                 m_hud.HideTargetPanel(hud);
-                const char* name = VehicleApi::DisplayName(candidate->vehicle);
+                char name[192]{};
+                FormatPoliceTargetLabel(*candidate, name, sizeof(name));
                 char key[32]{};
                 const UINT scan = MapVirtualKeyA(m_config.m_nPursuitKey, MAPVK_VK_TO_VSC);
                 if (!GetKeyNameTextA(static_cast<LONG>(scan << 16), key, sizeof(key))) {
@@ -5909,7 +5932,7 @@ private:
                 }
                 char action[64]{};
                 wsprintfA(action, "[%s] START PURSUIT", key);
-                m_hud.UpdatePursuitRequest(name && *name ? name : "RACER", action);
+                m_hud.UpdatePursuitRequest(name, action);
                 return;
             }
         }
@@ -5934,8 +5957,7 @@ private:
         LogFocusedTarget(target);
         SPoliceHUDPanelModel model{};
         model.m_bAssignedPursuitTarget = true;
-        lstrcpynA(model.m_szTarget, name,
-            static_cast<int>(sizeof(model.m_szTarget)));
+        FormatPoliceTargetLabel(*target, model.m_szTarget, sizeof(model.m_szTarget));
         m_hud.UpdateTargetPanel(hud, model);
     }
 
@@ -6489,6 +6511,12 @@ private:
         // Apply after the stock tick so a local-player pursuit writer cannot
         // restore BUSTED/EVADE values during this HUD pass.
         ApplyPursuitHud(hud);
+        if (m_policeCareerMenu.HasActivePoliceCareer() &&
+            (PolicePlayerDrivingSessionActive() || m_world.m_bPostRaceResultsPending)) {
+            if (m_hud.ShowArrestExperience(hud)) return;
+        } else {
+            m_hud.ClearArrestExperience();
+        }
         // This must remain the final operation. EShowResults synchronously
         // replaces the frontend package, invalidating the current HUD object.
         ShowPendingPostRaceResults(hud);
