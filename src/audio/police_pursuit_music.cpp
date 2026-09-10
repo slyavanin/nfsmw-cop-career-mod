@@ -45,6 +45,7 @@ SPolicePursuitMusicUpdate CPolicePursuitMusic::Synchronize(
         update.m_bPublish = true;
         update.m_bRaceOperation =
             context.m_bRaceOperation;
+        update.m_bRaceWorld = context.m_bRaceWorld;
         update.m_bPursuitInCooldown =
             context.m_bPursuitInCooldown;
         update.m_bTargetInSight =

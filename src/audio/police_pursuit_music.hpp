@@ -15,6 +15,7 @@ struct SPolicePursuitMusicContext
     bool m_bJoinPending = false;
     bool m_bKeepBetweenTargets = false;
     bool m_bRaceOperation = false;
+    bool m_bRaceWorld = false;
     bool m_bPursuitInCooldown = false;
     bool m_bTargetInSight = false;
     bool m_bTargetBusted = false;
@@ -34,6 +35,7 @@ struct SPolicePursuitMusicUpdate
     bool m_bPublish = false;
     bool m_bRelease = false;
     bool m_bRaceOperation = false;
+    bool m_bRaceWorld = false;
     bool m_bControlValid = false;
     bool m_bPursuitInCooldown = false;
     bool m_bTargetInSight = false;

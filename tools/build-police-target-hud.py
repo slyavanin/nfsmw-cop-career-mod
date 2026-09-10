@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Author the grouped pursuit-target FNG and its standalone JDLZ archive.
+"""Author the pursuit-target and patrol-request FNG and standalone JDLZ archive.
 
 Uses stock HUD objects/resources; does not modify or install the game archive.
 Requires the sibling nfsmw-speed-exe-disassebly/tools/fngtool.py parser.
@@ -56,7 +56,7 @@ def build(data):
     empty_script = chunk(b'Scrp', bytes.fromhex('53681000b3441700000000000000000000000000'))
 
     def node(template_hash, name, object_id, parent, resource, xy, scale,
-             text=False, z=0.0):
+             text=False, z=0.0, color=(255, 255, 255, 255), literal=None):
         values = {p['tag']: bytes.fromhex(p['hex']) for p in objects[template_hash]['properties']}
         values['Oh'] = struct.pack('<I', hash_name(name))
         # Initially hidden, including the graphic: no first-frame flash.
@@ -68,7 +68,7 @@ def build(data):
         # Match the stock white text's SA values: four 32-bit components
         # in the 0..255 range, NOT four packed ARGB colors. Keep parent
         # groups neutral too, since their tint affects the children.
-        struct.pack_into('<IIII', visual, 0, 255, 255, 255, 255)
+        struct.pack_into('<IIII', visual, 0, *color)
         struct.pack_into('<fff', visual, 0x10, 0, 0, 0)
         struct.pack_into('<fff', visual, 0x1C, *xy, z)
         struct.pack_into('<fff', visual, 0x28, 0, 0, 0)
@@ -78,6 +78,8 @@ def build(data):
             values.update(St=b'\0\0', Sb=struct.pack('<I', 64),
                           Sj=struct.pack('<I', 1), Sl=bytes(4), Sw=bytes(4),
                           SH=struct.pack('<I', 15))
+            if literal is not None:
+                values['St'] = literal.encode('utf-16-le') + b'\0\0'
         ordered = ['Ot', 'Oh', 'OP', 'PA']
         ordered += [k for k in values if k not in ordered]
         return chunk(b'FOb\xea', chunk(b'ObjD', b''.join(prop(k, values[k]) for k in ordered if k in values)) + empty_script)
@@ -91,6 +93,18 @@ def build(data):
         # Text placement is its font origin, not its bottom edge. Leave room
         # for the complete glyph height before drawing the separator.
         node(0x4E4566E5, 'COPPLAYER_LINE', 0x43500004, layout, 2, (0, 14), (200, 1.5), z=6),
+        # Independent viewport group: patrol has no visible pursuit board.
+        node(0xAB9C1D4D, 'COPPLAYER_REQUEST', 0x43500010, None, 0, (0, 130), (.75, .75), z=92.5),
+        node(0x4E4566E5, 'COPPLAYER_REQUEST_BACK', 0x43500011, 0x43500010, 2,
+             (0, 0), (310, 96), z=1, color=(12, 20, 28, 220)),
+        node(0x4E4566E5, 'COPPLAYER_REQUEST_LINE', 0x43500012, 0x43500010, 2,
+             (0, -43), (310, 3), z=6, color=(64, 180, 255, 255)),
+        node(0x814918CA, 'COPPLAYER_REQUEST_TITLE', 0x43500013, 0x43500010, 1,
+             (0, -38), (1, 1), text=True, z=19, literal='SPEEDING DETECTED'),
+        node(0x814918CA, 'COPPLAYER_REQUEST_TARGET', 0x43500014, 0x43500010, 1,
+             (0, -12), (1, 1), text=True, z=19),
+        node(0x814918CA, 'COPPLAYER_REQUEST_ACTION', 0x43500015, 0x43500010, 1,
+             (0, 14), (1, 1), text=True, z=19, color=(64, 180, 255, 255)),
     ])
     name = b'CopPlayerHUD.fng\0'
     path = b'Global\\FEng_Screens\\Stripped\\CopPlayerHUD.fng\0'

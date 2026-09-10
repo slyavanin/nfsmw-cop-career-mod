@@ -103,6 +103,12 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     }
 
     void* pSoundAi = m_soundAi.ResolvePrimary(pSoundAiActivity);
+    // Retain the transition until the new world's SoundAI and MusicFlow are
+    // ready. Mode 1 alone may still describe the outgoing race's silent slot.
+    if (m_bPreviousRaceWorld && !update.m_bRaceWorld) {
+        m_bWorldTransitionRestartPending = true;
+    }
+    m_bPreviousRaceWorld = update.m_bRaceWorld;
     if (!pSoundAi ||
         !CAIPursuit(update.m_pPursuit).IsValid())
     {
@@ -241,6 +247,8 @@ void CInteractiveMusicFlow::Reset()
     ReleasePursuitAudioGate();
     m_nLastRequestedControl = -1;
     m_bPursuitScoreOwned = false;
+    m_bPreviousRaceWorld = false;
+    m_bWorldTransitionRestartPending = false;
 }
 
 void CInteractiveMusicFlow::ResetRaceFallback()
@@ -487,6 +495,23 @@ void CInteractiveMusicFlow::StartInteractiveScore(
     {
         return;
     }
+    if (m_bWorldTransitionRestartPending) {
+        if (!MatchesNativeCode(
+                game::address::function::MusicFlowTryStartPursuitMusic,
+                profile::kExpectedMusicFlowTryStartPursuitPrologue)) {
+            return;
+        }
+        // Use the validated native stop, then the full start helper below.
+        // This happens once per successful race-to-free-roam rebind, never
+        // because a stem happens to expose a temporarily non-playing slot.
+        m_bPursuitScoreOwned = false;
+        StopInteractiveScore(update);
+        if (game::Field<int>(musicFlow, game::layout::MusicFlowMode) ==
+            game::layout::MusicFlowModeInteractive) {
+            return;
+        }
+        ResetRaceFallback();
+    }
     // TryStartPursuitMusic rejects unless AudioManager's pursuit-score
     // reference is positive (speed.exe 0x4E750C). The player-as-cop path
     // never receives the stock local-perpetrator lease, including free roam.
@@ -644,6 +669,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(
         mode == game::layout::MusicFlowModeInteractive)
     {
         m_bPursuitScoreOwned = true;
+        m_bWorldTransitionRestartPending = false;
     }
     update.m_nMusicMode = mode;
     update.m_nMusicSlotState =
