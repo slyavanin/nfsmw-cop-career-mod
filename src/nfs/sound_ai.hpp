@@ -29,11 +29,11 @@ struct SoundAiPursuitStartReportUpdate {
     bool leaderAttempted = false;
     bool leaderAccepted = false;
     bool dispatcherAvailable = false;
-    bool strategyAttempted = false;
-    void* strategyFlow = nullptr;
+    bool setupAttempted = false;
+    void* setupFlow = nullptr;
     void* dispatcher = nullptr;
-    int strategyStageBefore = -1;
-    int strategyStageAfter = -1;
+    int setupStageBefore = -1;
+    int setupStageAfter = -1;
     int actorStateBefore = -1;
     int actorStateAfter = -1;
     int pursuitState = -1;
@@ -103,7 +103,6 @@ struct SoundAiBullhornUpdate {
     bool leaderAttempted = false;
     bool leaderAccepted = false;
     bool setupInvoked = false;
-    bool stopRequestInvoked = false;
     void* actor = nullptr;
     int actorState = -1;
     int voiceActorCount = -1;
@@ -136,6 +135,11 @@ public:
     bool IsSupportedActivity(void* activity) const;
     bool IsSupportedPrimary(void* soundAi) const;
     bool IsSupportedVoiceActor(void* actor) const;
+    // Refresh the selected offender and PlayerCar perception after stock
+    // SoundAI has sampled LocalPlayer and its concrete AI-cop roster.
+    bool SynchronizePlayerContext(
+        void* activity, void* actor, void* pursuit,
+        void* playerVehicle, bool hasSight) const;
 
     // EAXCop has exactly 130 virtual methods in this executable. The bounded
     // resolver exposes every recovered slot without allowing callers to walk
@@ -178,7 +182,7 @@ public:
         void* activity, void* actor,
         void* pursuit) const;
     SoundAiBustedOutcomeUpdate DispatchAiPerpBustedOutcome(
-        void* activity) const;
+        void* activity, void* actor) const;
     SoundAiRoadblockUpdate DispatchRoadblockReport(
         void* activity, void* pursuit) const;
     bool ReferencesPursuit(

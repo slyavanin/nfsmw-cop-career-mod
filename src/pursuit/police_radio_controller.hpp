@@ -79,6 +79,7 @@ private:
     bool startReportPending_ = false;
     bool startContextPrepared_ = false;
     bool pursuitInCooldown_ = false;
+    bool conversationEstablished_ = false;
     void* targetSwitchSourcePursuit_ = nullptr;
     std::uint32_t targetSwitchDeadline_ = 0;
     bool targetSwitchPending_ = false;

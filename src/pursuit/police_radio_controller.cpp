@@ -89,6 +89,7 @@ void PoliceRadioController::DeactivatePursuit() {
     startReportPending_ = false;
     startContextPrepared_ = false;
     pursuitInCooldown_ = false;
+    conversationEstablished_ = false;
 }
 
 void PoliceRadioController::ForgetTargetSwitch() {
@@ -119,6 +120,7 @@ void PoliceRadioController::QueuePursuitStartReport(
     void* pursuit, void* voiceActor) {
     startReportPursuit_ = pursuit;
     startReportActor_ = voiceActor;
+    conversationEstablished_ = false;
     startReportPending_ = pursuit != nullptr;
     startContextPrepared_ = false;
 }
@@ -218,9 +220,7 @@ PoliceRadioController::Synchronize(
             // Consume after the native leader/report sequence was reached.
             // Until SoundAI publishes the promoted pursuit and leaves its
             // inactive state, this remains pending without touching game code.
-            if (update.startReport.dispatched ||
-                (update.startReport.leaderAttempted &&
-                 !update.startReport.leaderAccepted)) {
+            if (update.startReport.dispatched) {
                 startReportPending_ = false;
             }
         }
@@ -258,7 +258,7 @@ PoliceRadioController::Synchronize(
             if (!outcomeDispatched_) {
                 update.bustedOutcome =
                     soundAi_.DispatchAiPerpBustedOutcome(
-                        outcomeActivity_);
+                        outcomeActivity_, voiceActor);
                 outcomeDispatched_ =
                     update.bustedOutcome.dispatched;
             }
@@ -286,6 +286,11 @@ PoliceRadioController::Synchronize(
         nfs::CAIPursuit(outcomePursuit_).
             IsValid()) {
         SetPursuit(outcomePursuit_, true);
+        if (!outcomeDispatched_) {
+            update.bustedOutcome = soundAi_.DispatchAiPerpBustedOutcome(
+                outcomeActivity_, voiceActor);
+            outcomeDispatched_ = update.bustedOutcome.dispatched;
+        }
         return update;
     }
 
@@ -413,12 +418,20 @@ PoliceRadioController::PromoteAfterNativeSync(
                 game::layout::SoundAiPursuitStateActive;
             normalized = true;
         }
-        if (focus ==
+        if (focus == game::layout::SoundAiFocusStrategy) {
+            conversationEstablished_ = true;
+        }
+        if ((conversationEstablished_ &&
+             focus == game::layout::SoundAiFocusPursuit) ||
+            focus ==
                 game::layout::SoundAiFocusLost ||
             focus ==
                 game::layout::SoundAiFocusTerminal) {
-            focus =
-                game::layout::SoundAiFocusPursuit;
+            // A race-to-freeroam reset is not a new pursuit. Once native
+            // SetupFlow has completed, recover the established radio phase.
+            focus = conversationEstablished_
+                ? game::layout::SoundAiFocusStrategy
+                : game::layout::SoundAiFocusPursuit;
             normalized = true;
         }
         if ((flags &

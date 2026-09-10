@@ -1,5 +1,6 @@
 #include "nfs/sound_ai.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -10,6 +11,8 @@
 #include "nfs/executable_profile.hpp"
 #include "nfs/game_memory.hpp"
 #include "nfs/pursuit.hpp"
+#include "nfs/vehicle.hpp"
+#include "nfs/perpetrator.hpp"
 
 namespace cpa::nfs {
 namespace {
@@ -20,15 +23,11 @@ using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 using AddNewCopFn = void(CPA_THISCALL*)(void*, void*);
 using RemoveCopFn =
     void(CPA_THISCALL*)(void*, std::uint32_t);
-using MessageAiPerpBustedFn =
-    void(CPA_THISCALL*)(void*, const void*);
 using MakeLeaderFn =
     bool(CPA_THISCALL*)(void*, void*);
-using UpdateStrategyFlowFn =
+using UpdateSetupFlowFn =
     void(CPA_THISCALL*)(void*);
 using SetupBullhornFn =
-    void(CPA_THISCALL*)(void*);
-using AttemptVehicleStopFn =
     void(CPA_THISCALL*)(void*);
 using ReportSuspectManeuverFn =
     void(CPA_THISCALL*)(void*);
@@ -76,6 +75,88 @@ void* ResolveObjectAttachable(void* object) {
 }
 
 }  // namespace
+
+bool SoundAiFacade::SynchronizePlayerContext(
+    void* activity, void* actor, void* pursuit,
+    void* playerVehicle, bool hasSight) const {
+    void* soundAi = ResolvePrimary(activity);
+    const CAIPursuit selected(pursuit);
+    if (!soundAi || !selected.IsValid() ||
+        !IsSupportedVoiceActor(actor) ||
+        game::Field<void*>(soundAi, game::layout::SoundAiPursuit) != pursuit) {
+        return false;
+    }
+    VoiceActorPair* begin = nullptr;
+    VoiceActorPair* end = nullptr;
+    if (!ReadVoiceActors(activity, &begin, &end)) return false;
+    bool registered = false;
+    for (auto* pair = begin; pair && pair != end; ++pair) {
+        if (pair->actor == actor) registered = true;
+    }
+    if (!registered) return false;
+
+    const CIVehicle target = CSimable(selected.GetTargetSimable()).GetVehicle();
+    const CIVehicle player(playerVehicle);
+    const CPerpetrator perp = CPerpetrator::Find(target);
+    if (!target.IsValid() || !player.IsValid() || !perp.IsValid()) return false;
+    const float heat = perp.GetHeat();
+    const float speed = target.GetAbsoluteSpeed();
+    const Vector3* targetPosition = target.GetPosition();
+    const Vector3* playerPosition = player.GetPosition();
+    if (!std::isfinite(heat) || heat < 1.0f || heat > 10.0f ||
+        !std::isfinite(speed) || !targetPosition || !playerPosition) return false;
+
+    // UpdatePerpVehicle (0x71D080) reads LOCAL IPlayer, including the police
+    // car's zero Heat. The speech scheduler rejects events outside their Heat
+    // range at 0x70CB23. Its bullhorn vehicle predicate also reads +0x168.
+    // Rebind the owned Attrib instance with the same collection transaction
+    // as 0x71D1A9..0x71D1EE; never memcpy a reference-counted Attrib instance.
+    using GetAttributesFn = void*(CPA_THISCALL*)(void*);
+    using FindCollectionFn = void*(CPA_CDECL*)(std::uint32_t, std::uint32_t);
+    using AssignCollectionFn = void(CPA_THISCALL*)(void*, void*);
+    void* simable = target.GetSimable().GetNativeObject();
+    auto getAttributes = GameMemory::VirtualFunction<GetAttributesFn>(simable, 17);
+    if (!getAttributes ||
+        !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getAttributes)) ||
+        !IsSupportedNativeFunction(game::address::function::AttribFindCollection,
+            profile::kExpectedAttribFindCollection,
+            sizeof(profile::kExpectedAttribFindCollection)) ||
+        !IsSupportedNativeFunction(game::address::function::AttribAssignCollection,
+            profile::kExpectedAttribAssignCollection,
+            sizeof(profile::kExpectedAttribAssignCollection))) return false;
+    void* attributes = getAttributes(simable);
+    if (!GameMemory::IsReadable(attributes, 8)) return false;
+    void* collection = game::Field<void*>(attributes, 4);
+    if (!GameMemory::IsReadable(collection, 0x24)) return false;
+    const auto key = game::Field<std::uint32_t>(collection, 0x20);
+    void* soundAttributes = static_cast<std::uint8_t*>(soundAi) +
+        game::layout::SoundAiPerpAttributes;
+    void* currentCollection = game::Field<void*>(soundAttributes, 4);
+    if (!GameMemory::IsReadable(currentCollection, 0x24) ||
+        game::Field<std::uint32_t>(currentCollection, 0x20) != key) {
+        auto findCollection = reinterpret_cast<FindCollectionFn>(
+            GameMemory::Rebase(game::address::function::AttribFindCollection));
+        void* replacement = findCollection(0x4A97EC8Fu, key);
+        if (!replacement) return false;
+        reinterpret_cast<AssignCollectionFn>(GameMemory::Rebase(
+            game::address::function::AttribAssignCollection))(soundAttributes, replacement);
+    }
+    game::Field<int>(soundAi, game::layout::SoundAiHeat) = static_cast<int>(heat);
+    game::Field<float>(soundAi, game::layout::SoundAiPerpSpeedMph) = speed * 2.2369363f;
+
+    const float dx = targetPosition->x - playerPosition->x;
+    const float dy = targetPosition->y - playerPosition->y;
+    const float dz = targetPosition->z - playerPosition->z;
+    const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (!std::isfinite(distance)) return false;
+    // EAXCop has no AICopCar observation task for PlayerCar. Both the actor
+    // selector and scheduler consult these actor flags, not SoundAI +0x148.
+    game::Field<float>(actor, game::layout::EaxCopDistance) = distance;
+    game::Field<bool>(actor, game::layout::EaxCopActive) = true;
+    game::Field<bool>(actor, game::layout::EaxCopHasSight) =
+        hasSight || selected.IsPerpBusted();
+    return true;
+}
 
 bool SoundAiFacade::IsActivePursuitFocus(int focus) {
     return focus == game::layout::SoundAiFocusPursuit ||
@@ -586,35 +667,36 @@ SoundAiFacade::DispatchPursuitStartReport(
     }
     update.dispatcherAvailable = true;
 
-    update.strategyFlow = game::Field<void*>(
-        soundAi, game::layout::SoundAiStrategyFlow);
+    update.setupFlow = game::Field<void*>(
+        soundAi, game::layout::SoundAiSetupFlow);
     if (!GameMemory::IsReadable(
-            update.strategyFlow,
-            game::layout::StrategyFlowStage +
+            update.setupFlow,
+            game::layout::SetupFlowStage +
                 sizeof(int)) ||
         *reinterpret_cast<void***>(
-            update.strategyFlow) !=
+            update.setupFlow) !=
             reinterpret_cast<void**>(
                 GameMemory::Rebase(
-                    game::address::vtable::StrategyFlow)) ||
+                    game::address::vtable::SetupFlow)) ||
         !IsSupportedNativeFunction(
             game::address::function::
-                SoundAiStrategyFlowUpdate,
+                SoundAiSetupFlowUpdate,
             profile::
-                kExpectedSoundAiStrategyFlowUpdatePrologue,
+                kExpectedSoundAiSetupFlowUpdatePrologue,
             sizeof(
                 profile::
-                    kExpectedSoundAiStrategyFlowUpdatePrologue))) {
+                    kExpectedSoundAiSetupFlowUpdatePrologue))) {
         return update;
     }
-    update.strategyStageBefore = game::Field<int>(
-        update.strategyFlow,
-        game::layout::StrategyFlowStage);
-    if (update.strategyStageBefore != 0) {
-        // Native StrategyFlow already completed or started the exchange.
+    update.setupStageBefore = game::Field<int>(
+        update.setupFlow,
+        game::layout::SetupFlowStage);
+    if (update.setupStageBefore != 0 ||
+        game::Field<int>(update.setupFlow, 4) == -1) {
+        // Native SetupFlow already completed or started the exchange.
         // Treat it as handled so the police-player bridge never replays it.
-        update.strategyStageAfter =
-            update.strategyStageBefore;
+        update.setupStageAfter =
+            update.setupStageBefore;
         update.attempted = true;
         update.dispatched = true;
         return update;
@@ -642,25 +724,24 @@ SoundAiFacade::DispatchPursuitStartReport(
         return update;
     }
 
-    // Run the stock stage-zero strategy as one atomic conversation. It calls
-    // EAXCop::ReportPursuitStart, EAXDispatch::Acknowledge and the unit's
-    // vehicle-description response, then increments StrategyFlow::mStage.
-    // Calling only the first EAXCop virtual leaves mStage at zero and causes
-    // the game to replay that report when a later collision sets mInfraction.
+    // Advance the real SetupFlow state machine. Passing StrategyFlow to
+    // the interior SetupFlow handler corrupts the unrelated strategy stage
+    // while the real initial conversation remains pending and repeats.
     update.attempted = true;
-    update.strategyAttempted = true;
-    const auto updateStrategyFlow =
-        reinterpret_cast<UpdateStrategyFlowFn>(
+    update.setupAttempted = true;
+    const auto updateSetupFlow =
+        reinterpret_cast<UpdateSetupFlowFn>(
             GameMemory::Rebase(
                 game::address::function::
-                    SoundAiStrategyFlowUpdate));
-    updateStrategyFlow(update.strategyFlow);
-    update.strategyStageAfter = game::Field<int>(
-        update.strategyFlow,
-        game::layout::StrategyFlowStage);
+                    SoundAiSetupFlowUpdate));
+    updateSetupFlow(update.setupFlow);
+    update.setupStageAfter = game::Field<int>(
+        update.setupFlow,
+        game::layout::SetupFlowStage);
     update.dispatched =
-        update.strategyStageAfter >
-        update.strategyStageBefore;
+        update.setupStageAfter >
+        update.setupStageBefore ||
+        game::Field<int>(update.setupFlow, 4) == -1;
     return update;
 }
 
@@ -756,64 +837,21 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
         update.leaderAccepted = true;
     }
 
-    auto** table = *reinterpret_cast<void***>(actor);
-    if (table != reinterpret_cast<void**>(
-                     GameMemory::Rebase(
-                         game::address::vtable::EaxCop)) ||
-        !GameMemory::IsReadable(
-            table +
-                game::slot::EaxCopAttemptVehicleStop,
-            sizeof(void*)) ||
-        !GameMemory::IsReadable(
-            table +
-                game::slot::EaxCopSetupBullhorn,
-            sizeof(void*))) {
-        return update;
-    }
-    void* setupFunction =
-        table[game::slot::EaxCopSetupBullhorn];
-    void* virtualFunction =
-        table[
-            game::slot::EaxCopAttemptVehicleStop];
-    if (setupFunction != reinterpret_cast<void*>(
-            GameMemory::Rebase(
-                game::address::function::
-                    EaxCopSetupBullhorn)) ||
+    const auto setupFunction = GetVoiceMethodAddress(
+        actor, game::slot::EaxCopSetupBullhorn);
+    if (setupFunction != GameMemory::Rebase(
+            game::address::function::EaxCopSetupBullhorn) ||
         !IsSupportedNativeFunction(
-            game::address::function::
-                EaxCopSetupBullhorn,
+            game::address::function::EaxCopSetupBullhorn,
             profile::kExpectedEaxCopSetupBullhornPrologue,
-            sizeof(
-                profile::
-                    kExpectedEaxCopSetupBullhornPrologue)) ||
-        virtualFunction != reinterpret_cast<void*>(
-            GameMemory::Rebase(
-                game::address::function::
-                    EaxCopAttemptVehicleStop)) ||
-        !IsSupportedNativeFunction(
-            game::address::function::
-                EaxCopAttemptVehicleStop,
-            profile::
-                kExpectedEaxCopAttemptVehicleStopPrologue,
-            sizeof(
-                profile::
-                    kExpectedEaxCopAttemptVehicleStopPrologue))) {
+            sizeof(profile::kExpectedEaxCopSetupBullhornPrologue))) {
         return update;
     }
-
     update.attempted = true;
-    // Stock StrategyFlow first establishes the bullhorn context through
-    // Setup_Bullhorn (+0x12C), then submits the real pull-over line through
-    // Setup_AttmptVehStp (+0x80). The old +0x204 mapping was CollWorld_Civi
-    // and produced a collision report instead of an order to stop.
-    reinterpret_cast<SetupBullhornFn>(
-        setupFunction)(actor);
+    // +0x12C is the dedicated loudspeaker event. +0x80 is the initial
+    // pursuit RADIO report and repeating it restarts that exchange.
+    reinterpret_cast<SetupBullhornFn>(setupFunction)(actor);
     update.setupInvoked = true;
-    const auto attemptVehicleStop =
-        reinterpret_cast<AttemptVehicleStopFn>(
-            virtualFunction);
-    attemptVehicleStop(actor);
-    update.stopRequestInvoked = true;
     update.invoked = true;
     update.actorState = game::Field<int>(
         actor, game::layout::EaxCopState);
@@ -963,6 +1001,22 @@ SoundAiFacade::PreparePursuitStartContext(
     void* soundAi = ResolvePrimary(activity);
     if (!soundAi) return update;
 
+    void* setup = game::Field<void*>(soundAi, game::layout::SoundAiSetupFlow);
+    if (!GameMemory::IsReadable(setup, 0x20) ||
+        *reinterpret_cast<void***>(setup) != reinterpret_cast<void**>(
+            GameMemory::Rebase(game::address::vtable::SetupFlow))) return update;
+    auto** table = *reinterpret_cast<void***>(setup);
+    // SetupFlow::Reset and Flow::SetState; reset only for a new pursuit.
+    static constexpr std::uint8_t resetBytes[] = {0x56, 0x8B, 0xF1, 0x8B, 0x06};
+    static constexpr std::uint8_t stateBytes[] = {0x8B, 0x41, 0x04, 0x8B, 0x54, 0x24, 0x04};
+    if (!GameMemory::IsReadable(table, 6 * sizeof(void*)) ||
+        table[5] != reinterpret_cast<void*>(GameMemory::Rebase(0x00700780u)) ||
+        table[3] != reinterpret_cast<void*>(GameMemory::Rebase(0x00700680u)) ||
+        !IsSupportedNativeFunction(0x00700780u, resetBytes, sizeof(resetBytes)) ||
+        !IsSupportedNativeFunction(0x00700680u, stateBytes, sizeof(stateBytes))) return update;
+    reinterpret_cast<void(CPA_THISCALL*)(void*)>(table[5])(setup);
+    reinterpret_cast<void(CPA_THISCALL*)(void*, int)>(table[3])(setup, 0);
+
     auto& focus = game::Field<int>(
         soundAi, game::layout::SoundAiFocus);
     auto& flags = game::Field<std::uint32_t>(
@@ -1100,7 +1154,7 @@ SoundAiFacade::DispatchRegainVisual(
 
 SoundAiBustedOutcomeUpdate
 SoundAiFacade::DispatchAiPerpBustedOutcome(
-    void* activity) const {
+    void* activity, void* actor) const {
     SoundAiBustedOutcomeUpdate update{};
     void* soundAi = ResolvePrimary(activity);
     if (!soundAi) return update;
@@ -1110,45 +1164,25 @@ SoundAiFacade::DispatchAiPerpBustedOutcome(
     update.previousFocus = game::Field<int>(
         soundAi, game::layout::SoundAiFocus);
     update.voiceActorCount = VoiceActorCount(activity);
-    if (update.voiceActorCount <= 0 ||
-        !IsSupportedNativeFunction(
-            game::address::function::
-                SoundAiMessageAiPerpBusted,
-            profile::
-                kExpectedSoundAiMessageAiPerpBustedPrologue,
-            sizeof(
-                profile::
-                    kExpectedSoundAiMessageAiPerpBustedPrologue))) {
-        return update;
+    // MessageAiPerpBusted picks an arbitrary native cop and returns void,
+    // including when no actor can report. Use the player's registered actor
+    // and the exact Arrest_Arrest virtual called by that handler (0x70AD28).
+    VoiceActorPair* begin = nullptr;
+    VoiceActorPair* end = nullptr;
+    if (!ReadVoiceActors(activity, &begin, &end)) return update;
+    bool registered = false;
+    for (auto* pair = begin; pair && pair != end; ++pair) {
+        if (pair->actor == actor) registered = true;
     }
+    if (!registered || GetVoiceMethodAddress(actor, 56) !=
+            GameMemory::Rebase(game::address::function::EaxCopReportArrest) ||
+        !IsSupportedNativeFunction(game::address::function::EaxCopReportArrest,
+            profile::kExpectedEaxCopReportArrest,
+            sizeof(profile::kExpectedEaxCopReportArrest))) return update;
 
     update.attempted = true;
-    // A short loss of sight can leave SoundAI in kLost even after AIPursuit
-    // has reacquired the offender. If the arrest handler runs with that stale
-    // focus, the queued "lost" branch wins over the arrest report. Normalize
-    // the focus before asking the stock AI-offender handler to report BUSTED.
-    if (game::Field<int>(
-            soundAi,
-            game::layout::SoundAiFocus) ==
-        game::layout::SoundAiFocusLost) {
-        game::Field<int>(
-            soundAi,
-            game::layout::SoundAiFocus) =
-            game::layout::SoundAiFocusPursuit;
-    }
-    // SyncPursuit classifies an AI-racer pursuit as non-local and leaves the
-    // speech state inactive. Temporarily expose the promoted pursuit as
-    // active so the stock AI-offender handler does not discard MPerpBusted.
-    game::Field<int>(
-        soundAi,
-        game::layout::SoundAiPursuitState) =
-        game::layout::SoundAiPursuitStateActive;
-    const auto messageAiPerpBusted =
-        reinterpret_cast<MessageAiPerpBustedFn>(
-            GameMemory::Rebase(
-                game::address::function::
-                    SoundAiMessageAiPerpBusted));
-    messageAiPerpBusted(soundAi, nullptr);
+    reinterpret_cast<ReportSuspectManeuverFn>(GameMemory::Rebase(
+        game::address::function::EaxCopReportArrest))(actor);
 
     // The promoted AI pursuit occupies the local speech slot only for radio.
     // Mirror the terminal markers used by MessagePerpBusted so the ordinary
