@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <limits>
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
@@ -222,7 +224,7 @@ bool CHudGenericMessage::IsValid() const
 }
 
 bool CHudGenericMessage::Request(
-    const char* szText) const
+    const char* szText, int nPriority) const
 {
     if (!szText || !*szText)
     {
@@ -243,13 +245,46 @@ bool CHudGenericMessage::Request(
     {
         return false;
     }
-    using TRequest = void(CPA_THISCALL*)(
+    // 568033h compares argument 6 against the current signed priority at
+    // interface+14h. Rejection returns AL=0; acceptance returns AL=1, ret 18h.
+    using TRequest = bool(CPA_THISCALL*)(
         void*, const char*, bool, std::uint32_t,
-        std::uint32_t, std::uint32_t, std::uint32_t);
-    reinterpret_cast<TRequest>(pTable[1])(
+        std::uint32_t, std::uint32_t, int);
+    return reinterpret_cast<TRequest>(pTable[1])(
         pInterface, szText, false,
-        0x8AB83EDBu, 0u, 0u, 0u);
-    return true;
+        0x8AB83EDBu, 0u, 0u, nPriority);
+}
+
+bool CHudGenericMessage::RequestPoliceRaceDefeat() const
+{
+    // Same language/character-map contract as the Police Career menu.
+    constexpr std::uintptr_t activeLanguage = 0x008F41C0u;
+    constexpr std::uintptr_t characterMap = 0x0091CF84u;
+    constexpr std::uintptr_t encodeText = 0x0057E8A0u;
+    // A terminal outcome supersedes the preceding racer-knockout notice.
+    // The native widget owns the priority/timer reset after displaying it.
+    constexpr int priority = std::numeric_limits<int>::max();
+    constexpr char english[] = "TARGETS ESCAPED. RACE LOST.";
+    const auto* language = reinterpret_cast<const std::uint32_t*>(
+        GameMemory::Rebase(activeLanguage));
+    const auto* map = reinterpret_cast<void* const*>(GameMemory::Rebase(characterMap));
+    const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(encodeText));
+    constexpr std::uint8_t signature[] = {
+        0x8B, 0x44, 0x24, 0x0C, 0x8B, 0x4C, 0x24, 0x08,
+        0x8B, 0x54, 0x24, 0x04, 0x50, 0x51};
+    if (!GameMemory::IsReadable(language, sizeof(*language)) || *language != 13u ||
+        !GameMemory::IsReadable(map, sizeof(*map)) ||
+        !GameMemory::IsReadable(*map, 0x204u) ||
+        !GameMemory::IsExecutableAddress(code) ||
+        !GameMemory::IsReadable(code, sizeof(signature)) ||
+        std::memcmp(code, signature, sizeof(signature)) != 0)
+        return Request(english, priority);
+
+    using TEncode = bool(CPA_CDECL*)(char*, int, const wchar_t*);
+    char text[256]{};
+    const auto encode = reinterpret_cast<TEncode>(GameMemory::Rebase(encodeText));
+    return encode(text, sizeof(text) - 2, L"Вы упустили цели. Заезд проигран.")
+        ? Request(text, priority) : Request(english, priority);
 }
 
 CFEText

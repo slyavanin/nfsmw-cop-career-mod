@@ -4969,7 +4969,7 @@ private:
         // step. Queue it for the end of this HUD tick, after the final access
         // to the outgoing HUD object.
         const bool raceOverMessageQueued =
-            raceStatus.ShowRaceOverMessage();
+            victory && raceStatus.ShowRaceOverMessage();
 
         PoliceCampaignResult campaignResult{};
         if (m_policeCareerMenu.HasActivePoliceCareer()) {
@@ -5006,6 +5006,9 @@ private:
                 DebugWrite(campaignLine);
             }
         }
+        m_world.m_bRaceDefeatMessagePending = !victory;
+        m_world.m_bRaceDefeatMessageShown = false;
+        m_world.m_dwRaceDefeatMessageAt = 0;
         m_world.m_bPostRaceResultsPending = true;
         m_race.GetRuntime().m_bResolutionInProgress = false;
         m_race.GetRules().MarkFinalized();
@@ -5034,10 +5037,25 @@ private:
         DebugWrite(line);
     }
 
-    void ShowPendingPostRaceResults() {
+    void ShowPendingPostRaceResults(CHudWidgetArray& hud) {
         if (!m_world.m_bPostRaceResultsPending) {
             return;
         }
+
+        if (m_world.m_bRaceDefeatMessagePending) {
+            m_world.m_bRaceDefeatMessagePending = false;
+            m_world.m_bRaceDefeatMessageShown =
+                hud.GetGenericMessage().RequestPoliceRaceDefeat();
+            m_world.m_dwRaceDefeatMessageAt = GetTickCount();
+            if (!m_world.m_bRaceDefeatMessageShown) {
+                DebugWrite("police defeat HUD message unavailable; opening results");
+            }
+        }
+        if (m_world.m_bRaceDefeatMessageShown &&
+            static_cast<DWORD>(GetTickCount() - m_world.m_dwRaceDefeatMessageAt) < 3000u) {
+            return;
+        }
+        m_world.m_bRaceDefeatMessageShown = false;
 
         // Clear first: EShowResults changes the frontend package immediately
         // and may prevent this HUD widget from receiving another tick.
@@ -6457,7 +6475,7 @@ private:
         ApplyPursuitHud(hud);
         // This must remain the final operation. EShowResults synchronously
         // replaces the frontend package, invalidating the current HUD object.
-        ShowPendingPostRaceResults();
+        ShowPendingPostRaceResults(hud);
     }
 
     bool ActivatePoliceHudPackage(
