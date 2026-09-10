@@ -64,6 +64,8 @@ public:
         nfs::CHudWidgetArray& hud);
     // Pause entry can happen after HudWidgetArray has stopped ticking.
     void HideCustomTargetPanel();
+    bool UpdatePursuitRequest(const char* target, const char* action);
+    void HidePursuitRequest();
 
     SPoliceHUDState& GetState();
 

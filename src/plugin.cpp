@@ -4777,6 +4777,20 @@ private:
                 target->nextArrestStopEnforcement = 0;
             }
             EnforceFreeRoamArrests(now);
+            // The stopped offender can outlive its native pursuit task. Release
+            // PlayerCar only after latching the arrest; waiting for EndPursuit
+            // leaves detection blocked by an otherwise valid terminal task.
+            DetachPlayerFromPursuit();
+            InterlockedExchangePointer(&m_pursuit.PendingVehicle(), nullptr);
+            m_pursuit.FocusTarget() = nullptr;
+            m_pursuit.GetDetection() = {};
+            m_pursuit.GetDetection().m_bPursuitKeyWasDown =
+                (GetAsyncKeyState(m_config.m_nPursuitKey) & 0x8000) != 0;
+            m_pursuitContinuation.Reset();
+            ResetPoliceBackupObservation();
+            ResetBustedAiStopState();
+            m_player.GetPursuitAI().StartPatrol();
+            DebugWrite("FREE ROAM arrest completed; player returned to patrol");
             return;
         }
 
@@ -5754,6 +5768,34 @@ private:
 
     void UpdatePoliceHudPanel(
         CHudWidgetArray& hud) {
+        m_hud.HidePursuitRequest();
+        const auto& detection = m_pursuit.GetDetection();
+        if (m_config.m_bSpeedDetectionEnabled &&
+            !PursuitApi::IsSupported(m_pursuit.NativePursuit()) &&
+            !m_pursuit.GetSession().IsActive() &&
+            !m_pursuit.GetSession().IsJoining() &&
+            !m_pursuit.GetSession().HasJoinFailed() &&
+            !detection.m_pAcceptedOffender &&
+            detection.m_pSpeedingCandidate &&
+            static_cast<DWORD>(GetTickCount() - detection.m_dwCandidateSince) >=
+                m_config.m_dwDetectionConfirmation) {
+            auto* candidate = FindPursuitTarget(detection.m_pSpeedingCandidate);
+            if (candidate && !candidate->arrestedInFreeRoam &&
+                candidate->worldGeneration == detection.m_nCandidateWorldGeneration &&
+                IsCurrentWorldTarget(*candidate)) {
+                m_hud.HideTargetPanel(hud);
+                const char* name = VehicleApi::DisplayName(candidate->vehicle);
+                char key[32]{};
+                const UINT scan = MapVirtualKeyA(m_config.m_nPursuitKey, MAPVK_VK_TO_VSC);
+                if (!GetKeyNameTextA(static_cast<LONG>(scan << 16), key, sizeof(key))) {
+                    wsprintfA(key, "VK %02X", m_config.m_nPursuitKey);
+                }
+                char action[64]{};
+                wsprintfA(action, "[%s] START PURSUIT", key);
+                m_hud.UpdatePursuitRequest(name && *name ? name : "RACER", action);
+                return;
+            }
+        }
         // This overlay describes only the committed pursuit assignment.
         // Patrol detections and join candidates must never make it visible.
         if (!PlayerPursuitPresentationActive()) {

@@ -13,6 +13,9 @@ constexpr char kPoliceHudPackageName[] = "CopPlayerHUD.fng";
 constexpr std::uint32_t kTargetTextHash = 0x8C8A00B4u;
 constexpr std::uint32_t kPanelHash = 0x68D3011Du;
 constexpr std::uint32_t kLineHash = 0xC51B9B35u;
+constexpr std::uint32_t kRequestHash = 0x8D1FD536u;
+constexpr std::uint32_t kRequestTargetHash = 0xA9D563FCu;
+constexpr std::uint32_t kRequestActionHash = 0x7DA8B393u;
 // Top-level group of the native pursuit board, with no parent transform.
 constexpr std::uint32_t kStockPursuitRootHash = 0xAB9C1D4Du;
 
@@ -117,6 +120,7 @@ void CPoliceHUD::HideTargetPanel(nfs::CHudWidgetArray&)
 
 void CPoliceHUD::HideCustomTargetPanel()
 {
+    HidePursuitRequest();
     // Native 0x00514C70 recursively hides type-5 children. Resolve afresh even
     // on pause entry, when HudWidgetArray is no longer ticking.
     m_package.SetObjectVisible(kPanelHash, false);
@@ -125,6 +129,24 @@ void CPoliceHUD::HideCustomTargetPanel()
     m_package.SetObjectVisible(0xC519570Fu, false);
     m_package.SetObjectVisible(0x8B839091u, false);
     m_state.m_bTargetPanelVisible = false;
+}
+
+bool CPoliceHUD::UpdatePursuitRequest(const char* target, const char* action)
+{
+    if (!m_package.SetLiteralTextNode(kRequestTargetHash, target) ||
+        !m_package.SetLiteralTextNode(kRequestActionHash, action) ||
+        !m_package.FitTextWidth(kRequestTargetHash, 280.0f, 1.0f) ||
+        !m_package.FitTextWidth(kRequestActionHash, 280.0f, 1.0f) ||
+        !m_package.SetObjectVisible(kRequestHash, true)) {
+        HidePursuitRequest();
+        return false;
+    }
+    return true;
+}
+
+void CPoliceHUD::HidePursuitRequest()
+{
+    m_package.SetObjectVisible(kRequestHash, false);
 }
 
 SPoliceHUDState& CPoliceHUD::GetState()
