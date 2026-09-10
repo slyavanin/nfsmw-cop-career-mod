@@ -23,7 +23,6 @@ public:
         TLog pLog);
     void OnIconResourceReady();
     void OnMainMenuPackageStartup();
-    void OnMotorPoolRefresh(void* pCarSelect = nullptr);
     bool IsRegistered() const
     {
         return m_nItem != CMainMenuFramework::InvalidItem;
@@ -83,7 +82,6 @@ private:
     bool m_bPoliceCareerIntent = false;
     bool m_bCareerSwitchPending = false;
     bool m_bSubMenuPresentationLogged = false;
-    bool m_bMotorPoolPresentationLogged = false;
     bool m_bPrologueWarningOpen = false;
     char m_szEntryLabel[32] = "Police";
     char m_szMenuTitle[64] = "Police menu";
@@ -92,8 +90,6 @@ private:
     char m_szCaseLabel[64] = "Cases:";
     char m_szRankLabel[64] = "Rank:";
     char m_szVehicleLabel[64] = "Vehicles:";
-    char m_szArrestsLabel[64] = "Arrests:";
-    char m_szServicePointsLabel[64] = "Points:";
     char m_szPrologueWarning[256] =
         "Complete the main Career prologue in the current profile first.";
 };

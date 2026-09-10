@@ -21,7 +21,6 @@
 #include "hud/police_hud.hpp"
 #include "nfs/cop_manager.hpp"
 #include "nfs/executable_profile.hpp"
-#include "nfs/feng_screen_factory_registry.hpp"
 #include "nfs/frontend_career.hpp"
 #include "nfs/frontend_dialog.hpp"
 #include "nfs/icon_scroller_menu_framework.hpp"
@@ -114,7 +113,6 @@ using cpa::nfs::CHudWidgetArray;
 using cpa::nfs::CInteractiveMusicFlow;
 using cpa::nfs::CFrontendCareer;
 using cpa::nfs::CFrontendDialog;
-using cpa::nfs::CFEngScreenFactoryRegistry;
 using cpa::nfs::CMainMenuFramework;
 using cpa::nfs::CPoliceCareerMenu;
 using cpa::nfs::CPoliceCareerProfile;
@@ -189,10 +187,6 @@ private:
     static void CPA_THISCALL HookCarSelectRefresh(
         void* self) {
         Instance().OnCarSelectRefresh(self);
-    }
-
-    static void PostConstructPoliceCarSelect(void* screen) {
-        Instance().OnPostConstructPoliceCarSelect(screen);
     }
 
     static void CPA_FASTCALL HookCarSelectNotify(
@@ -345,7 +339,6 @@ private:
     SoundAiFacade m_soundAi;
     CInteractiveMusicFlow m_interactiveMusic;
     CFrontendCareer m_frontendCareer;
-    CFEngScreenFactoryRegistry m_fengScreenFactoryRegistry;
     CMainMenuFramework m_mainMenuFramework;
     CPoliceCareerMenu m_policeCareerMenu;
     CPoliceCareerProfile m_policeCareerProfile;
@@ -6696,57 +6689,14 @@ private:
             ? m_hooks.m_pFEPackageStartup(
                   package, gameInterface)
             : false;
-        if (m_policeCareerMenu.HasActivePoliceCareer() &&
-            IsReadable(
-                package,
-                game::layout::FEPackageName +
-                    sizeof(const char*))) {
-            const char* const packageName =
-                game::Field<const char*>(
-                    package,
-                    game::layout::FEPackageName);
-            if ((IsReadable(
-                            packageName,
-                            sizeof("Car_Select.fng")) &&
-                        lstrcmpiA(
-                            packageName,
-                            "Car_Select.fng") == 0) ||
-                       (IsReadable(
-                            packageName,
-                            sizeof("Police_Car_Select.fng")) &&
-                        lstrcmpiA(
-                            packageName,
-                            "Police_Car_Select.fng") == 0)) {
-                // Startup can perform its initial selected-car refresh before
-                // the detoured refresh pass sees a fully registered package.
-                // Reapply once at the common package boundary as well.
-                m_policeCareerMenu.OnMotorPoolRefresh();
-            }
-        }
         if (started) cpa::nfs::CPoliceGarage::DeliverPromotionMail();
         return started;
-    }
-
-    void OnPostConstructPoliceCarSelect(void* screen) {
-        if (!screen || !IsReadable(screen, 0x1B0u)) {
-            return;
-        }
-        m_policeCareerMenu.OnMotorPoolRefresh(screen);
-        // CCarSelect::Setup already owns the initial camera/model sequence.
-        // Do not rebuild the controller or queue a second message here;
-        // either variant races the stock NIS.
-        DebugWrite("Police CCarSelect attached to native Career controller");
     }
 
     void OnCarSelectRefresh(void* self) {
         if (m_hooks.m_pCarSelectRefresh) {
             m_hooks.m_pCarSelectRefresh(self);
         }
-        // The stock pass above rewrites the lower values and may show the
-        // impound group for every newly selected car. Police presentation is
-        // deliberately a post-pass so the original carousel remains owner of
-        // all animation, model and performance-bar state.
-        m_policeCareerMenu.OnMotorPoolRefresh(self);
         cpa::nfs::CPoliceGarage::OnRefresh(self);
     }
 
@@ -6755,28 +6705,11 @@ private:
         void* object, std::uint32_t param1,
         std::uint32_t param2) {
         if (cpa::nfs::CPoliceGarage::OnNotify(self, message)) return;
-        if (message == game::feng_message::PadButton0 &&
-            m_policeCareerMenu.HasActivePoliceCareer()) {
-            // The concrete Car_Select controller opens Sell Car on
-            // PAD_BUTTON0 (keyboard 1) at 0x007C2041. Consume it before the
-            // stock method can queue the 0x89D0649C confirmation dialog.
-            // Police vehicles are service inventory, so the Motor Pool owns
-            // neither a visible sell prompt nor a reachable sell command.
-            m_policeCareerMenu.OnMotorPoolRefresh();
-            DebugWrite(
-                "Police Motor Pool blocked the stock Sell Car command");
-            return;
-        }
         if (m_hooks.m_pCarSelectNotify) {
             m_hooks.m_pCarSelectNotify(
                 self, message, object,
                 param1, param2);
         }
-        // The concrete handler refreshes localization and visibility for
-        // several messages, not only carousel changes. Apply the Police
-        // variant after that stock work so Rating/Fine and Sell cannot be
-        // restored by a later Car_Select update.
-        m_policeCareerMenu.OnMotorPoolRefresh();
         cpa::nfs::CPoliceGarage::OnRefresh(self);
     }
 
@@ -9128,20 +9061,6 @@ private:
             !m_policeCareerProfile.Install(&LogMessage)) {
             DebugWrite(
                 "Police Career native profile persistence could not be installed");
-        }
-        if (m_config.m_bPoliceCareerMenuEnabled) {
-            const CFEngScreenFactoryRegistry::SControllerAlias
-                policeMotorPoolController{
-                    "Police_Car_Select.fng",
-                    "Car_Select.fng",
-                    &PostConstructPoliceCarSelect};
-            if (!m_fengScreenFactoryRegistry.RegisterAlias(
-                    policeMotorPoolController) ||
-                !m_fengScreenFactoryRegistry.Install(
-                    &LogMessage)) {
-                DebugWrite(
-                    "Police Motor Pool native FNG controller registration failed");
-            }
         }
         // FrontB is scheduled during boot. Install the ResourceFile hook
         // before the general gameplay-hook delay so CopPlayerFrontend.lzc can

@@ -491,10 +491,6 @@ inline constexpr std::uint32_t MyCars = 0x020u;
 inline constexpr std::uint32_t LanServerSelect = 0x040u;
 inline constexpr std::uint32_t ProfileManager = 0x080u;
 inline constexpr std::uint32_t MainMenuSubOnline = 0x100u;
-// GarageMain's camera-context selector at 0x007A1E70 reuses bit 8 to choose
-// the stock angle_entry/final_career_manager pair.  The bit does not alter
-// CCarSelect's Career list branch when bit 0 is also present.
-inline constexpr std::uint32_t CareerManagerCamera = 0x100u;
 inline constexpr std::uint32_t StockMask = 0x1FFu;
 }  // namespace frontend_mode
 

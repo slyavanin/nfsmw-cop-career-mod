@@ -13,7 +13,6 @@ namespace {
 
 constexpr char kCareerGaragePackage[] = "GarageMain.fng";
 constexpr char kCareerCarSelectPackage[] = "Car_Select.fng";
-constexpr char kPoliceCarSelectPackage[] = "Police_Car_Select.fng";
 constexpr std::uint32_t kUnusedCarRecord = 0xFFFFFFFFu;
 constexpr std::uint32_t kRecordCategoryMask = 0x000F0000u;
 constexpr std::uint32_t kCareerRecordBit = 0x00000002u;
@@ -306,11 +305,7 @@ bool CFrontendCareer::IsCareerCarListPackage(
         (GameMemory::IsReadable(
              packageName,
              sizeof(kCareerCarSelectPackage)) &&
-         lstrcmpiA(packageName, kCareerCarSelectPackage) == 0) ||
-        (GameMemory::IsReadable(
-             packageName,
-             sizeof(kPoliceCarSelectPackage)) &&
-         lstrcmpiA(packageName, kPoliceCarSelectPackage) == 0);
+         lstrcmpiA(packageName, kCareerCarSelectPackage) == 0);
 }
 
 PoliceFleetIssueResult
