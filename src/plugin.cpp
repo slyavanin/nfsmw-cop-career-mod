@@ -23,6 +23,7 @@
 #include "nfs/cop_manager.hpp"
 #include "nfs/executable_profile.hpp"
 #include "nfs/frontend_career.hpp"
+#include "nfs/freeroam_racers.hpp"
 #include "nfs/frontend_dialog.hpp"
 #include "nfs/icon_scroller_menu_framework.hpp"
 #include "nfs/game_memory.hpp"
@@ -329,6 +330,7 @@ private:
     SPoliceHookState m_hooks;
     SPoliceWorld m_world;
     cpa::nfs::CPlayerBarrierFilter m_barrierFilter;
+    cpa::nfs::CFreeroamRacers m_freeroamRacers;
     CPolicePlayerLifecycle m_lifecycle;
     CPolicePlayer m_player{&LogMessage};
     CPolicePursuit m_pursuit;
@@ -5386,6 +5388,9 @@ private:
     }
 
     void UpdateController() {
+        m_freeroamRacers.Update(
+            CSimable(PlayerSimable()).GetVehicle(),
+            m_config.m_bEnabled, IsGameAudioPaused(), GetTickCount());
         const SPolicePlayerFrameContext frame =
             CapturePolicePlayerFrame();
         void* playerVehicle = frame.m_pVehicle;
