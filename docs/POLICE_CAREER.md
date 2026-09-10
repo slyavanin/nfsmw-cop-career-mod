@@ -107,8 +107,10 @@ still pending.
   promotion. Include the new rank and the names of vehicles unlocked by that
   promotion. If there are none, say so explicitly. A garage OK dialog is not
   a substitute for this message.
-- Preserve the existing restrictions on sale, impound strikes and civilian
-  customization. Ordinary Career retains its own catalog and prices.
+- Ordinary Career retains its own catalog and prices. Vehicle selection now
+  uses the stock interface and actions in both branches; Police-specific
+  selector restrictions are deferred except for blocking sale of the last
+  owned Police vehicle, which must remain available for selection.
 
 Keep catalog membership, rank eligibility and ownership separate. Rank comes
 from the Police sidecar; ownership comes from native `FEPlayerCarDB` records.
@@ -284,21 +286,20 @@ The values are derived from the Police sidecar's service bin, through
 `PoliceCareerProgression` and `PoliceFleetProgression`. Pressing Back clears
 Police Career intent before returning to the ordinary main menu.
 
-Ordinary Career keeps the stock `Car_Select.fng`. Police opens the separate
-`Police_Car_Select.fng`, derived from the stock package so its native
-controller, model, carousel, performance bars and transitions remain intact.
-Its authored scene removes the racer heat (`0xF2492598`), impound/tow-truck
-(`0x75721326`) and Sell Car (`0xD42F677B`) branches. A Police-only post-pass
-also keeps those groups hidden and reuses the two lower text rows for the
-Police sidecar's **Аресты** and **Очки** values.
-Running the post-pass after every native refresh prevents those racer widgets
-from reappearing when the player scrolls through the Motor Pool. The ordinary
-racer garage is never modified. The row nodes' stock localization hashes are
-cleared before literal Police labels are assigned, otherwise the later FNG
-localization pass restores `Рейтинг` and `Штраф`. The complete Sell Car control
-group is hidden, and `CCarSelect::Notify` at `0x007AE680` consumes
-`PAD_BUTTON0` in the Police branch so keyboard `1` cannot invoke an invisible
-sale action.
+Both careers use the stock `Car_Select.fng` and its native controller.
+The Police-specific presentation, custom factory alias, camera/manufacturer/
+performance corrections and sale-input guards have been removed. Native
+widgets and actions provide the baseline for subsequent work. A targeted
+guard now rejects sale of the last owned Police vehicle before native deletion;
+other sales retain the stock behavior. The old custom
+FNG is no longer selected; no stock resource is overwritten.
+
+The shared screen does not merge the garages: owned records are filtered by
+career before package startup. Branch switching still captures the departing
+car and restores the other branch's remembered car, using separate sidecar
+keys. Starter issue, dealer purchases, rank locks and promotion mail remain
+unchanged. This selector rollback still needs in-game verification of both
+lists and selections across branch switches and profile reloads.
 
 The action contract is intentionally different from the three stock Career
 handlers recovered from `speed.exe`:
@@ -306,7 +307,7 @@ handlers recovered from `speed.exe`:
 | Police action | Behaviour |
 | --- | --- |
 | **Продолжить** | Ensures the active profile has a Police sidecar, then delegates to stock Resume (`0x0051FF10`). |
-| **Автопарк** | Ensures the Police branch exists and switches to `Police_Car_Select.fng` through native `FEngSwitchScreen` (`0x00525940`). |
+| **Автопарк** | Ensures the Police branch exists and switches to stock `Car_Select.fng` through native `FEngSwitchScreen` (`0x00525940`). |
 | **Сохранить** | Retains the conditional stock save action; the native save and Police sidecar are flushed together. |
 
 The stock **Новая карьера** option is suppressed at its constructor callsite

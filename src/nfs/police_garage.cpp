@@ -57,15 +57,31 @@ bool Dealer() {
 const char* Package(void* screen) {
     if (!GameMemory::IsReadable(screen, 0x1B0u)) return nullptr;
     auto* name = Field<const char*>(screen, 0x10u);
-    if (!GameMemory::IsReadable(name, sizeof("Police_Car_Select.fng"))) return nullptr;
-    return lstrcmpiA(name, "Car_Select.fng") == 0 ||
-        lstrcmpiA(name, "Police_Car_Select.fng") == 0 ? name : nullptr;
+    if (!GameMemory::IsReadable(name, sizeof("Car_Select.fng"))) return nullptr;
+    return lstrcmpiA(name, "Car_Select.fng") == 0 ? name : nullptr;
 }
 std::uint32_t SelectedKey(void* screen) {
     if (!Package(screen)) return invalidKey;
     auto* node = Field<void*>(screen, 0x34u);
     return GameMemory::IsReadable(node, 16u) ?
         Field<std::uint32_t>(node, 8u) : invalidKey;
+}
+
+bool HasReplacementPoliceCar(void* screen) {
+    const auto selected = SelectedKey(screen);
+    if (selected == invalidKey) return false;
+    auto* sentinel = static_cast<std::uint8_t*>(screen) + 0x2Cu;
+    void* node = Field<void*>(sentinel, 0u);
+    // Use the selector's isolated owned list, not the shared profile count:
+    // hidden racer cars cannot replace the departing service vehicle.
+    for (std::size_t i = 0; i < game::layout::FEPlayerCarRecordCount; ++i) {
+        if (node == sentinel || !GameMemory::IsReadable(node, 16u)) return false;
+        const auto key = Field<std::uint32_t>(node, 8u);
+        if (key != selected && key != invalidKey &&
+            CFrontendCareer::PoliceVehicleIndex(key) < 4u) return true;
+        node = Field<void*>(node, 0u);
+    }
+    return false;
 }
 
 // The prologues below contain complete instructions without relative calls.
@@ -301,6 +317,23 @@ bool CPoliceGarage::Install(CPoliceCareerMenu& m, CPoliceCareerProfile& p,
 
 bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message) {
     if (!installed) return false;
+    // Only the confirmed sale is destructive. Raw PAD_BUTTON0 also reaches
+    // Showcase, so neither that input nor its queued request is a sale guard.
+    // Native 0x007C1F45 credits cash and deletes the record before selecting
+    // the next car; validate the current list immediately before that branch.
+    if (Active() && !Dealer() && Package(screen) &&
+        message == 0xA46253BAu &&
+        !HasReplacementPoliceCar(screen)) {
+        if (logMessage) logMessage("Police sale blocked: no replacement service car in owned list");
+        if (!noticeOpen || noticeScreen != screen) {
+            char text[256]{};
+            noticeScreen = screen;
+            noticeOpen = CFrontendDialog::ShowOk(Package(screen), Text(
+                "You cannot sell your last police vehicle.",
+                L"Нельзя продать последний полицейский автомобиль.", text, sizeof(text)));
+        }
+        return true;
+    }
     if (noticeOpen && noticeScreen == screen &&
         message == CFrontendDialog::DismissedMessage) {
         noticeOpen = false;

@@ -408,92 +408,33 @@ the native controller, actions and save/profile transitions remain intact.
 The reusable implementation is
 [`ICON_SCROLLER_MENU_FRAMEWORK.md`](ICON_SCROLLER_MENU_FRAMEWORK.md).
 
-## Police `Police_Car_Select.fng` presentation
+## Shared stock car selection
 
-The selected-car presentation routine begins at `0x007ADA50`. Police uses a
-separate package whose internal name is `Police_Car_Select.fng`, while the
-racer branch continues to use stock `Car_Select.fng`.
+Both career branches now open the installed `Car_Select.fng` through the
+native factory `0x00570C00` and `CCarSelect` constructor `0x007C2BA0`.
+The Police alias registration, constructor callback and presentation post-pass
+are removed. No Police overrides remain for camera, manufacturer, performance
+bars, labels or visibility. The old custom FNG assets are unused by
+this route; the stock package is not rewritten.
 
-Disassembly established the complete ownership path:
+Before opening the selector from the Police submenu, the route selects the
+main-menu Career list with bit 0 and clears the other low menu bits and dealer
+bit `0x8000`. It no longer adds camera bit `0x100`. Native code owns the camera
+and all selected-car presentation (`0x007ADA50`) and input (`0x007C1770`).
+The dealer adapters still apply only to the Police dealer mode.
 
-1. `0x00585400` parses the FNG `PkHd`, hashes the package name and retains a
-   pointer to a `{package name, screen factory}` record at metadata offset
-   `+0x28`.
-2. When the package is attached, `0x00585520` hashes its name again and calls
-   the fixed-table dispatcher at `0x00571D60`. The dispatcher constructs the
-   three-field factory argument `{record name, frontend owner, context}`.
-3. The `Car_Select.fng` record points to factory `0x00570C00`, which allocates
-   and constructs `CCarSelect` at `0x007C2BA0`.
-4. The constructor stores the package name at `CCarSelect+0x10`, resolves the
-   FNG objects, builds the native car list and initializes the garage camera.
-5. `0x007ADA50` owns selected-car presentation; `0x007C1770` owns input and
-   carousel notifications.
+Isolation remains a data operation before native package startup:
+`IssueUnlockedPoliceFleet` hides racer records and restores owned Police
+records; `HidePoliceFleetFromCareer` reverses visibility when returning to
+Racer. Both paths capture the departing selection, validate the remembered
+key and restore the destination branch's current car. The sidecar retains
+`nSelectedRacerCar` and `nSelectedServiceCar`. No selection/persistence algorithm
+or vehicle ownership record was replaced by this UI change.
 
-`CFEngScreenFactoryRegistry` extends both native boundaries. It creates a
-stable record for `Police_Car_Select.fng`, and the parser associates the
-custom FNG with that record while processing its `PkHd`. At `0x00585520`, the
-stock dispatcher is allowed to run first. Since its fixed 178-entry table has
-no custom name, the registry then builds the identical three-field argument
-and delegates to the factory from the native `Car_Select.fng` record. This
-preserves the native construction order and ownership contract.
-
-The custom package name is deliberately placed in the factory argument, so
-`CCarSelect+0x10` remains `Police_Car_Select.fng` for the whole controller
-lifetime. The implementation neither renames nor borrows a stock record, and
-ordinary Career remains unchanged.
-
-The Motor Pool calls the native routine first and applies a branch-local
-presentation pass:
-
-Before opening the package, the Police route normalizes
-`cFrontendDatabase+0x12C` to `0x101`. `CCarSelect` tests the low option bit in
-its constructor/update path at `0x007C2780` and `0x007ADA50`; this selects the
-isolated FEPlayerCar list prepared by the police-fleet pass and controller
-flags `0xF0002`. The mode write is performed before screen construction, not
-repaired after the list exists.
-
-The independent bit `0x100` is consumed by the native camera-context selector
-at `0x007A1E70`. It makes `GarageMainScreen` resolve
-`angle_entry_career_manager` and `angle_final_career_manager`; the resulting
-records are passed to `SelectCarCameraMover::SetTarget` at `0x007A95D6` and
-`0x007BA0C7`. Consequently Police uses the same framing and interpolation as
-the stock Career showroom without a timer, manual transform or custom
-animation path. Leaving that bit clear resolves the `main_fe` pair and shows
-the service car from the wrong side.
-
-Bit 15 is deliberately clear. Runtime comparison established that `0x8001`
-selects event `0x5415E304`, flags `0xF0001`, and the loaded Career/dealership
-car source. That path exposes dealership cars instead of the service fleet
-and does not correct the police preset's showroom orientation. Camera/model
-presentation must therefore be fixed independently from the list mode.
-
-| FNG object | Hash | Police presentation |
-| --- | --- | --- |
-| Heat group | `0xF2492598` | Hidden |
-| Impound/tow-truck group | `0x75721326` | Hidden |
-| Sell Car controls | `0xD42F677B` | Hidden |
-| Debug vehicle-name group | `0xE0CB0567` | Hidden |
-| Civilian manufacturer group | `0xB270BCB0` | Hidden |
-| Current/total vehicle | `0x6F25A248` / `0xB2037BDC` | Native list position/count |
-| Primary label/value | `0x19398802` / `0x1930B057` | Arrests |
-| Secondary label/value | `0x20D113DC` / `0x20C83C31` | Service points |
-
-The performance bars are separate objects and remain native. The generated
-FNG authors alpha zero on every object in the removed branches, while
-retaining their root objects for native-controller compatibility. The runtime
-post-pass is retained because the stock routine may show the impound group
-again for a newly selected car. Police challenge presets reuse development
-frontend metadata; suppressing the complete debug-name and manufacturer
-branches prevents `Debug: 911 Turbo` and an unrelated Mitsubishi plaque from
-being presented as service-vehicle data. The position and total are counted
-from `CCarSelect+0x2C` and its selected node at `+0x34`, rather than copied
-from the FNG's authored `20/20` placeholders.
-The Funds/Cost label nodes carry language hashes, so Police literals first use
-`FEngSetLanguageHash` (`0x00525220`) with zero and then assign their text.
-the concrete `Car_Select.fng` controller `Notify` at `0x007C1770` handles
-keyboard `1` as `PAD_BUTTON0`
-(`0xC519BFC3`); the Police detour consumes that message before the native Sell
-Car dialog can open.
+The source rollback has not been built, installed or verified in-game.
+Runtime acceptance: choose different cars in each branch, switch both ways,
+reopen selection and reload the profile; verify each branch's owned list and
+remembered selection. Also verify a dealer purchase appears only in its branch.
 
 ## FNG object descriptors and scene coordinates
 
@@ -674,3 +615,19 @@ session:
 Those checks are integration validation, not missing static addresses. The
 object, message, option, screen-stack and factory surfaces needed to implement
 the menu entry are now mapped.
+
+### Last Police vehicle sale guard
+
+The stock selector remains active, with one branch-specific restriction: it
+cannot sell the last owned Police vehicle. The guard checks the isolated
+selector list at `CCarSelect+0x2C` for another service-car key, never counts
+hidden racer records, and checks only sale confirmation `0xA46253BA`.
+Raw `PAD_BUTTON0` and its queued request are left to native processing: the
+user observed that intercepting them also blocked keyboard 3 (Showcase).
+The sale dialog may open; accepting sale of the last Police car is rejected.
+It runs before native Notify: the sale branch at `0x007C1F45` credits cash,
+deletes the car, rebuilds the list and selects again (`0x007C1F96..0x007C1FA4`).
+The user reported a crash when that list became empty; no crash address was
+captured. Rejection displays a localized explanation and leaves native records
+and money untouched. With a replacement Police car, or in Racer Career, the
+stock sale path remains available. Build and runtime verification are pending.
