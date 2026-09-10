@@ -357,9 +357,9 @@ inline constexpr std::uintptr_t CorrectCameraCollision[] = {
     0x00477480u, 0x0047DDCBu, 0x00483935u, 0x0048398Fu};
 inline constexpr std::uintptr_t CameraWorldCollision[] = {
     0x00470E93u, 0x00472103u};
-inline constexpr std::uintptr_t OffRoadPerpetratorProfile = 0x00420726u;
-inline constexpr std::uintptr_t OffRoadProfileLookup = 0x0042072Eu;
-inline constexpr std::uintptr_t OffRoadProfileDefault = 0x00420740u;
+inline constexpr std::uintptr_t OffRoadTargetInterfaces = 0x00420503u;
+inline constexpr std::uintptr_t OffRoadTargetContinuation = 0x00420508u;
+inline constexpr std::uintptr_t OffRoadDirectionReturn = 0x00420EA6u;
 // 579E00h draws police markers; 57A110h draws racer markers.
 inline constexpr std::uintptr_t MinimapRacerIsActive = 0x0057A164u;
 inline constexpr std::uintptr_t MinimapUpdatePolice = 0x0059DCFDu;

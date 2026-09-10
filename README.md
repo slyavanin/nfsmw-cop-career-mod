@@ -6,6 +6,22 @@ speed-enforcement pursuits. Sprint and Circuit events use a dedicated police
 objective: arrest every AI racer through the native pursuit system before an
 uncaptured racer completes the event.
 
+With the plugin enabled, FREEROAM attempts to maintain up to three AI racers,
+including existing racers and cars still loading. The first attempt is 60 seconds
+after entering active driving; subsequent attempts are at least 60 seconds apart.
+The stock opponent generator (`61D8E0h`, also called by `InitRacers`) selects
+`RandomOpponent` cars using the player's performance. Native road navigation
+places them ahead on the road, and native racer AI starts after vehicle loading.
+Created racers are protected from native vehicle-cache eviction while roaming.
+The population controller only retires them after 60 continuous seconds beyond
+1 km, without a pursuit or force-stop flags. AI startup delays do not delete cars.
+Generation is suspended in races, loading screens and the pause menu, and applies
+to both ordinary and police player cars. Native entry points are signature gated.
+Initial spawning has been observed in-game. Replenishment remains unresolved:
+after an arrest, logs show continuing attempts rejected by native vehicle
+construction or an occupied road position. Eviction protection still needs
+scenario-specific in-game validation.
+
 ## Police Career direction
 
 Custom main-menu entries use the reusable native-carousel API documented in

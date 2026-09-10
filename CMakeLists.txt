@@ -38,6 +38,8 @@ if(CPA_BUILD_FNG_EDITOR)
 endif()
 
 add_library(CopPlayerAlly SHARED
+    src/nfs/freeroam_racers.cpp
+    src/nfs/freeroam_racers.hpp
     src/campaign/police_campaign.cpp
     src/campaign/police_campaign.hpp
     src/campaign/police_career.cpp

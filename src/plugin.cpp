@@ -23,6 +23,7 @@
 #include "nfs/cop_manager.hpp"
 #include "nfs/executable_profile.hpp"
 #include "nfs/frontend_career.hpp"
+#include "nfs/freeroam_racers.hpp"
 #include "nfs/frontend_dialog.hpp"
 #include "nfs/icon_scroller_menu_framework.hpp"
 #include "nfs/game_memory.hpp"
@@ -329,6 +330,7 @@ private:
     SPoliceHookState m_hooks;
     SPoliceWorld m_world;
     cpa::nfs::CPlayerBarrierFilter m_barrierFilter;
+    cpa::nfs::CFreeroamRacers m_freeroamRacers;
     CPolicePlayerLifecycle m_lifecycle;
     CPolicePlayer m_player{&LogMessage};
     CPolicePursuit m_pursuit;
@@ -4199,23 +4201,31 @@ private:
         for (int i = 0; i < m_pursuit.TargetCount(); ++i) {
             auto& target = m_pursuit.GetTargets()[i];
             if (target.arrestedInFreeRoam ||
-                !IsCurrentWorldTarget(target) ||
-                (actionableViolationOnly &&
-                 target.source ==
-                     EPursuitTargetSource::FreeRoam &&
-                 !target.actionableViolation) ||
-                (actionableViolationOnly &&
-                 target.assignedCops >=
-                     kMaximumAutomaticallyAssignedCopsPerTarget)) {
+                !IsCurrentWorldTarget(target)) {
                 continue;
             }
-            if (PursuitApi::IsSupported(target.pursuit) &&
+            const bool hasOwnPursuit = PursuitApi::IsSupported(target.pursuit) &&
                 PursuitApi::TargetSimable(
                     PursuitApi::Target(target.pursuit)) ==
-                    target.simable &&
+                    target.simable;
+            const auto status = hasOwnPursuit
+                ? PursuitApi::Status(target.pursuit) : PursuitStatus::Unknown;
+            if (hasOwnPursuit &&
                 cpa::nfs::IsCompletedPursuit(
-                    PursuitApi::Status(target.pursuit),
+                    status,
                     PursuitApi::IsPerpBusted(target.pursuit))) {
+                continue;
+            }
+            const bool joiningActivePursuit = hasOwnPursuit &&
+                (status == PursuitStatus::InitialChase ||
+                 status == PursuitStatus::BackupRequested);
+            // The two-car limit governs starting enforcement, not joining
+            // an existing chase. An actively pursued racer need not commit
+            // another speeding violation in front of each passing patrol.
+            if (actionableViolationOnly && !joiningActivePursuit &&
+                ((target.source == EPursuitTargetSource::FreeRoam &&
+                  !target.actionableViolation) ||
+                 target.assignedCops >= kMaximumAutomaticallyAssignedCopsPerTarget)) {
                 continue;
             }
             const Vector3* targetPosition = VehicleApi::Position(target.vehicle);
@@ -4346,8 +4356,8 @@ private:
             void* personalTarget = VehicleApi::AiPersonalTarget(ai);
             void* assignedSimable = PursuitApi::TargetSimable(personalTarget);
             if (!assignedSimable) {
-                // Start native enforcement only for a confirmed, current-world
-                // violation. Nearby traffic alone never activates a patrol.
+                // Join a nearby active chase, or start enforcement for a
+                // confirmed violation. Ordinary traffic never activates a patrol.
                 auto* offender =
                     SelectBalancedTarget(vehicle, true);
                 if (offender) {
@@ -4573,53 +4583,68 @@ private:
 
     bool InstallOffRoadPerpetratorGuard() {
         if (m_hooks.m_pOffRoadPerpetratorGuard) return true;
-        constexpr auto site = game::address::callsite::OffRoadPerpetratorProfile;
+        constexpr auto site = game::address::callsite::OffRoadTargetInterfaces;
         auto* code = reinterpret_cast<std::uint8_t*>(Rebase(site));
         auto* fallback = reinterpret_cast<std::uint8_t*>(
-            Rebase(game::address::callsite::OffRoadProfileDefault));
+            Rebase(game::address::callsite::OffRoadDirectionReturn));
         if (!cpa::GameMemory::IsExecutableAddress(code) ||
-            !IsReadable(code, sizeof(kExpectedOffRoadPerpetratorProfile)) ||
-            std::memcmp(code, kExpectedOffRoadPerpetratorProfile,
-                sizeof(kExpectedOffRoadPerpetratorProfile)) != 0 ||
+            !IsReadable(code, sizeof(kExpectedOffRoadTargetInterfaces)) ||
+            std::memcmp(code, kExpectedOffRoadTargetInterfaces,
+                sizeof(kExpectedOffRoadTargetInterfaces)) != 0 ||
             !cpa::GameMemory::IsExecutableAddress(fallback) ||
-            !IsReadable(fallback, sizeof(kExpectedOffRoadProfileDefault)) ||
-            std::memcmp(fallback, kExpectedOffRoadProfileDefault,
-                sizeof(kExpectedOffRoadProfileDefault)) != 0) {
+            !IsReadable(fallback, sizeof(kExpectedOffRoadDirectionReturn)) ||
+            std::memcmp(fallback, kExpectedOffRoadDirectionReturn,
+                sizeof(kExpectedOffRoadDirectionReturn)) != 0) {
             DebugWrite("unsupported off-road pursuit profile code; null perpetrator guard disabled");
             return false;
         }
-        // EBP is the IPerpetrator lookup result from 0x4204F8. A police
-        // target may have no such interface. Use the SAME default attribute
-        // storage as the native missing-attribute branch (0x420740).
-        // test ebp,ebp; jz default; original 8 bytes; jmp lookup continuation.
-        constexpr std::size_t stubSize = 21;
+        // Guard immediately after the target's IPerpetrator lookup. The old
+        // missing-attribute fallback at 420740 still dereferenced null EBP at
+        // 420AC3 and 420AFA (Wine crash, 2026-09-10). Without an offender
+        // interface, return target position minus our position, skipping all
+        // offender-specific prediction and road-nav updates for this tick.
+        // At 420503: target position = [esp+10..18], own = [esp+68..70],
+        // output pointer = [esp+A0]; EBX/EBP/ESI/EDI are saved, x87 is empty.
+        constexpr std::uint8_t nullTarget[] = {
+            0x8B,0x84,0x24,0xA0,0,0,0,       // mov eax,[esp+A0]
+            0xD9,0x44,0x24,0x10,              // fld target.x
+            0xD8,0x64,0x24,0x68,0xD9,0x18,   // fsub own.x; fstp [eax]
+            0xD9,0x44,0x24,0x14,              // fld target.y
+            0xD8,0x64,0x24,0x6C,0xD9,0x58,0x04,
+            0xD9,0x44,0x24,0x18,              // fld target.z
+            0xD8,0x64,0x24,0x70,0xD9,0x58,0x08,
+            0x5D,0x5B                        // pop ebp; pop ebx
+        };
+        constexpr std::size_t originalSize = sizeof(kExpectedOffRoadTargetInterfaces);
+        constexpr std::size_t nullOffset = 8 + originalSize + 5;
+        constexpr std::size_t stubSize = nullOffset + sizeof(nullTarget) + 5;
         auto* stub = static_cast<std::uint8_t*>(VirtualAlloc(
             nullptr, stubSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
         if (!stub) return false;
-        stub[0] = 0x85; stub[1] = 0xED;
-        stub[2] = 0x0F; stub[3] = 0x84;
-        const auto toDefault = static_cast<std::int32_t>(
-            reinterpret_cast<std::intptr_t>(fallback) -
-            reinterpret_cast<std::intptr_t>(stub + 8));
-        std::memcpy(stub + 4, &toDefault, sizeof(toDefault));
-        std::memcpy(stub + 8, kExpectedOffRoadPerpetratorProfile, 8);
-        cpa::CodePatcher::WriteRelativeJump(stub + 16,
-            reinterpret_cast<void*>(Rebase(game::address::callsite::OffRoadProfileLookup)));
+        stub[0] = 0x85; stub[1] = 0xED; // test ebp,ebp
+        stub[2] = 0x0F; stub[3] = 0x84; // jz nullTarget
+        const auto toNull = static_cast<std::int32_t>(nullOffset - 8);
+        std::memcpy(stub + 4, &toNull, sizeof(toNull));
+        std::memcpy(stub + 8, kExpectedOffRoadTargetInterfaces, originalSize);
+        cpa::CodePatcher::WriteRelativeJump(stub + 8 + originalSize,
+            reinterpret_cast<void*>(Rebase(game::address::callsite::OffRoadTargetContinuation)));
+        std::memcpy(stub + nullOffset, nullTarget, sizeof(nullTarget));
+        cpa::CodePatcher::WriteRelativeJump(stub + nullOffset + sizeof(nullTarget), fallback);
         FlushInstructionCache(GetCurrentProcess(), stub, stubSize);
 
-        std::uint8_t replacement[8] = {0xE9, 0, 0, 0, 0, 0x90, 0x90, 0x90};
+        std::uint8_t replacement[5] = {0xE9, 0, 0, 0, 0};
         const auto toStub = static_cast<std::int32_t>(
             reinterpret_cast<std::intptr_t>(stub) -
             reinterpret_cast<std::intptr_t>(code + 5));
         std::memcpy(replacement + 1, &toStub, sizeof(toStub));
-        if (!cpa::CodePatcher::Patch(site, kExpectedOffRoadPerpetratorProfile,
+        if (!cpa::CodePatcher::Patch(site, kExpectedOffRoadTargetInterfaces,
                 replacement, sizeof(replacement), false)) {
             VirtualFree(stub, 0, MEM_RELEASE);
             DebugWrite("failed to install off-road null perpetrator guard");
             return false;
         }
         m_hooks.m_pOffRoadPerpetratorGuard = stub;
-        DebugWrite("off-road pursuit null perpetrator native-default guard installed");
+        DebugWrite("off-road pursuit null perpetrator direction fallback installed");
         return true;
     }
 
@@ -5363,6 +5388,9 @@ private:
     }
 
     void UpdateController() {
+        m_freeroamRacers.Update(
+            CSimable(PlayerSimable()).GetVehicle(),
+            m_config.m_bEnabled, IsGameAudioPaused(), GetTickCount());
         const SPolicePlayerFrameContext frame =
             CapturePolicePlayerFrame();
         void* playerVehicle = frame.m_pVehicle;

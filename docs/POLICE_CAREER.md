@@ -400,3 +400,26 @@ branch selections and phone data, with the existing checksum/atomic write path.
 Build and runtime checks remain pending: first entry and carousel changes,
 Showcase return, one arrest per car, repeated arrest ticks, restart/profile
 reload, sale/reacquisition, and return to the Racer garage and Police dealer.
+
+### Nearby patrol joining an active chase (2026-09-10)
+
+Rider session `speed (202275)` identified a patrol AIVehicle at `0x092A824C`
+(vtable `0x00892480`), IVehicle `0x0301F7AC`, with no pursuit (`AI+0x70`)
+and an empty personal target (`0x03020430+0x1C`). Its squared distance to
+racer IVehicle `0x0300645C` was 8216.21191 (about 90.6 m), inside the
+installed SpeedDetection range of 140 m. The racer's pursuit `0x03018DB8`
+was in state 0 with three native police vehicles; the player was also engaged.
+Two AICopCar personal targets explicitly referenced racer `0x030063DC`,
+which meets the rejected `assignedCops >= 2` threshold.
+
+`RepairCopTargets` sent the unassigned patrol to `SelectBalancedTarget(...,
+true)`, whose two-assignment cap rejected that racer before distance handling.
+The source now distinguishes joining an existing InitialChase/BackupRequested
+pursuit from starting enforcement: the existing chase bypasses the initial
+violation/two-car gates. Target identity, current-world validity, terminal
+state rejection and the proximity limit remain enforced. Assignment still
+uses the existing native cop-goal path; no forced roster edits or spawns were
+added. Cooldown does not gain this exception.
+
+The source change is not built/installed. Live state was inspected, but patrol
+joining with the new code still requires gameplay verification.
