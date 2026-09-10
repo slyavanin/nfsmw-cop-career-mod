@@ -207,6 +207,9 @@ public:
     // pursuit state machine to active chase.
     bool RestoreActiveChaseFromPlayerSight() const;
     bool ReadRuntimeState(PursuitRuntimeState& state) const;
+    // Bounds consumed by the native fractional heat escalation in OnTask.
+    // Does not assign heat or change the tier/profile itself.
+    bool SetHeatRange(float minimum, float maximum) const;
 
     void* GetMethodAddress(PursuitMethod method) const;
 

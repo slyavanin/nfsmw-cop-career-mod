@@ -18,6 +18,7 @@ struct SRacerHeatConfiguration
 struct SRacerHeatUpdate
 {
     int m_nAssigned = 0;
+    int m_nRangesUpdated = 0;
     int m_nUnchanged = 0;
     int m_nUnavailable = 0;
     int m_nFailed = 0;

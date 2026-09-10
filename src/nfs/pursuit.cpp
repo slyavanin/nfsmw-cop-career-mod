@@ -1,5 +1,6 @@
 #include "nfs/pursuit.hpp"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -83,6 +84,24 @@ bool CAIPursuit::IsValid() const {
             reinterpret_cast<void*>(
                 GameMemory::Rebase(
                     game::address::vtable::PursuitInterface));
+}
+
+bool CAIPursuit::SetHeatRange(float minimum, float maximum) const {
+    if (!IsValid() ||
+        !GameMemory::IsReadable(
+            m_pNativePursuit,
+            game::layout::PursuitMaximumHeat + sizeof(float)) ||
+        !std::isfinite(minimum) || !std::isfinite(maximum) ||
+        minimum < 1.0f || maximum < minimum) {
+        return false;
+    }
+    // 0x443DC3..0x443DE7 clamps the incremented target heat to these
+    // IPursuit-relative bounds before invoking IPerpetrator::SetHeat.
+    game::Field<float>(
+        m_pNativePursuit, game::layout::PursuitBaseHeat) = minimum;
+    game::Field<float>(
+        m_pNativePursuit, game::layout::PursuitMaximumHeat) = maximum;
+    return true;
 }
 
 void* CAIPursuit::GetNativeObject() const {

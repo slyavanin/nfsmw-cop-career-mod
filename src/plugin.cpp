@@ -4142,15 +4142,16 @@ private:
                 raceContext
                     ? race.GetMaximumHeatLevel()
                     : 0.0f);
-        if (update.m_nAssigned > 0)
+        if (update.m_nAssigned > 0 || update.m_nRangesUpdated > 0)
         {
             char line[224]{};
             wsprintfA(
                 line,
                 "AI racer Heat synchronized: "
-                "assigned=%ld unchanged=%ld unavailable=%ld "
+                "assigned=%ld rangesUpdated=%ld unchanged=%ld unavailable=%ld "
                 "failed=%ld context=%s",
                 update.m_nAssigned,
+                update.m_nRangesUpdated,
                 update.m_nUnchanged,
                 update.m_nUnavailable,
                 update.m_nFailed,
@@ -5839,6 +5840,7 @@ private:
 
     void UpdateNativePolicePursuitBoardModel(
         CHudWidgetArray& hud) {
+        if (!PolicePlayerMode(nullptr, nullptr)) return;
         const auto board = hud.GetPursuitBoard();
         void* pursuit =
             m_pursuit.GetSession().activePursuit;
@@ -5856,15 +5858,19 @@ private:
             (PursuitApi::IsPerpBusted(pursuit) ||
              PursuitApi::Status(pursuit) ==
                  PursuitStatus::Busted);
-        // IPursuit slot 6 is total elapsed pursuit time, not time remaining.
-        // The stock dispatcher normally feeds the BACKUP field from slot 70
-        // (AIPursuit +0x21C, the current-state timer). Present the bounded
-        // manager-request deadline instead, so PlayerCar-as-cop gets a real
-        // arrival countdown that reaches zero at the scripted fallback.
+        const CAIPursuit nativePursuit(active ? pursuit : nullptr);
+        // Keep the initial scripted deadline, then follow subsequent native
+        // waves. Outside BackupRequested the same field is a state timer.
         float backupSeconds = active
             ? BackupCountdownSeconds(
                   pursuit, GetTickCount())
             : 0.0f;
+        // A manager request already has a bounded arrival/fallback deadline.
+        // Until such a request exists, display the native wave countdown.
+        if (active && m_world.m_pPendingBackupPursuit != pursuit &&
+            nativePursuit.GetStatus() == PursuitStatus::BackupRequested) {
+            backupSeconds = nativePursuit.GetBackupCountdownSeconds();
+        }
         if (!std::isfinite(backupSeconds) ||
             backupSeconds < 0.0f) {
             backupSeconds = 0.0f;
@@ -5878,6 +5884,33 @@ private:
                 unitCount)) {
             return;
         }
+
+        board.SetTargetInSight(active && nativePursuit.IsPerpInSight());
+        board.SetElapsedSeconds(active ? nativePursuit.GetElapsedSeconds() : 0.0f);
+        board.SetGaugeCurrent(
+            active ? nativePursuit.GetCooldownSecondsRemaining() : 0.0f);
+        const float cooldownRequired = active
+            ? nativePursuit.GetCooldownSecondsRequired() : 1.0f;
+        board.SetGaugeMaximum(
+            std::isfinite(cooldownRequired) && cooldownRequired > 0.0f
+                ? cooldownRequired : 1.0f);
+
+        const float heat = active
+            ? cpa::nfs::CPerpetrator::Find(
+                  CSimable(nativePursuit.GetTargetSimable()).GetVehicle()).GetHeat()
+            : 0.0f;
+        hud.SetPursuitHeat(std::isfinite(heat) && heat >= 1.0f ? heat : 0.0f);
+
+        // Preview the existing reward policy on a copy. The HUD never awards
+        // points; only the completed operation commits the career result.
+        std::uint32_t operationReward = 0u;
+        if (active && m_race.GetRules().IsActive() &&
+            m_policeCareerMenu.HasActivePoliceCareer()) {
+            auto preview = m_policeCareerProfile.State();
+            operationReward = cpa::PoliceCampaignDirector::RecordRaceResult(
+                preview, true, 0u, 0u).nAwardedServicePoints;
+        }
+        board.SetBounty(operationReward);
 
         if (active && !m_hud.GetState().m_bPursuitBoardLogged) {
             DebugWrite(
