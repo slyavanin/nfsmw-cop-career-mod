@@ -5,7 +5,7 @@
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
 #include "nfs/vehicle.hpp"
 
 namespace cpa::nfs
@@ -32,24 +32,24 @@ TFunction ResolveVirtual(void* pObject, std::size_t nSlot)
 
 } // namespace
 
-CPerpetrator::CPerpetrator() = default;
+IPerpetratorView::IPerpetratorView() = default;
 
-CPerpetrator::CPerpetrator(
+IPerpetratorView::IPerpetratorView(
     void* pNativePerpetrator)
     : m_pNativePerpetrator(pNativePerpetrator)
 {
 }
 
-CPerpetrator CPerpetrator::Find(
-    const CIVehicle& vehicle)
+IPerpetratorView IPerpetratorView::Find(
+    const IVehicleView& vehicle)
 {
-    return CPerpetrator(
+    return IPerpetratorView(
         vehicle.FindInterface(
             game::address::function::
                 GetPerpetratorInterfaceHandle));
 }
 
-bool CPerpetrator::IsValid() const
+bool IPerpetratorView::IsValid() const
 {
     return GameMemory::IsReadable(
                m_pNativePerpetrator) &&
@@ -61,14 +61,13 @@ bool CPerpetrator::IsValid() const
             game::slot::PerpetratorSetHeat);
 }
 
-void* CPerpetrator::GetNativeObject() const
-{
+IPerpetratorView::NativeType* IPerpetratorView::GetNativeObject() const {
     return IsValid()
-        ? m_pNativePerpetrator
+        ? static_cast<NativeType*>(m_pNativePerpetrator)
         : nullptr;
 }
 
-float CPerpetrator::GetHeat() const
+float IPerpetratorView::GetHeat() const
 {
     const auto getHeat =
         ResolveVirtual<TGetHeat>(
@@ -85,7 +84,7 @@ float CPerpetrator::GetHeat() const
         : 0.0f;
 }
 
-bool CPerpetrator::SetHeat(float fHeat) const
+bool IPerpetratorView::SetHeat(float fHeat) const
 {
     if (!std::isfinite(fHeat) ||
         fHeat < 1.0f)
@@ -108,7 +107,7 @@ bool CPerpetrator::SetHeat(float fHeat) const
         HasPursuitProfiles();
 }
 
-void* CPerpetrator::GetEscalationProfile() const
+void* IPerpetratorView::GetEscalationProfile() const
 {
     const auto getProfile =
         ResolveVirtual<TGetProfile>(
@@ -120,7 +119,7 @@ void* CPerpetrator::GetEscalationProfile() const
         : nullptr;
 }
 
-void* CPerpetrator::GetLevelProfile() const
+void* IPerpetratorView::GetLevelProfile() const
 {
     const auto getProfile =
         ResolveVirtual<TGetProfile>(
@@ -131,7 +130,7 @@ void* CPerpetrator::GetLevelProfile() const
         : nullptr;
 }
 
-void* CPerpetrator::GetSupportProfile() const
+void* IPerpetratorView::GetSupportProfile() const
 {
     const auto getProfile =
         ResolveVirtual<TGetProfile>(
@@ -142,7 +141,7 @@ void* CPerpetrator::GetSupportProfile() const
         : nullptr;
 }
 
-bool CPerpetrator::HasPursuitProfiles() const
+bool IPerpetratorView::HasPursuitProfiles() const
 {
     return GetEscalationProfile() &&
         GetLevelProfile() &&

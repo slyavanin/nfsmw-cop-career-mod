@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "contracts/pursuit_music_request.hpp"
+
 namespace cpa
 {
 
@@ -25,34 +27,15 @@ struct SPolicePursuitMusicContext
     float m_fTargetSpeed = 0.0f;
 };
 
-struct SPolicePursuitMusicUpdate
-{
-    void* m_pPursuit = nullptr;
-    void* m_pTarget = nullptr;
-    bool m_bAcquire = false;
-    bool m_bRebind = false;
-    bool m_bMaintain = false;
-    bool m_bPublish = false;
-    bool m_bRelease = false;
-    bool m_bRaceOperation = false;
-    bool m_bRaceWorld = false;
-    bool m_bControlValid = false;
-    bool m_bPursuitInCooldown = false;
-    bool m_bTargetInSight = false;
-    bool m_bTargetBusted = false;
-    bool m_bReacquired = false;
-    int m_nControl = 0;
-};
-
 // Owns the police-side lifetime of the interactive pursuit score. It never
 // dereferences game objects: native publication is isolated in
 // CInteractiveMusicFlow and this policy remains covered by the core test.
 class CPolicePursuitMusic final
 {
 public:
-    SPolicePursuitMusicUpdate Synchronize(
+    contracts::PursuitMusicRequest Synchronize(
         const SPolicePursuitMusicContext& context);
-    SPolicePursuitMusicUpdate Stop();
+    contracts::PursuitMusicRequest Stop();
     void Reset();
 
     bool IsAcquired() const;

@@ -8,8 +8,8 @@
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
 #include "nfs/cop_manager.hpp"
-#include "nfs/executable_profile.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/executable_profile.hpp"
+#include "nfs/mw05/native.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/vehicle.hpp"
 #include "nfs/perpetrator.hpp"
@@ -80,7 +80,7 @@ bool SoundAiFacade::SynchronizePlayerContext(
     void* activity, void* actor, void* pursuit,
     void* playerVehicle, bool hasSight) const {
     void* soundAi = ResolvePrimary(activity);
-    const CAIPursuit selected(pursuit);
+    const IPursuitView selected(pursuit);
     if (!soundAi || !selected.IsValid() ||
         !IsSupportedVoiceActor(actor) ||
         game::Field<void*>(soundAi, game::layout::SoundAiPursuit) != pursuit) {
@@ -95,9 +95,9 @@ bool SoundAiFacade::SynchronizePlayerContext(
     }
     if (!registered) return false;
 
-    const CIVehicle target = CSimable(selected.GetTargetSimable()).GetVehicle();
-    const CIVehicle player(playerVehicle);
-    const CPerpetrator perp = CPerpetrator::Find(target);
+    const IVehicleView target = ISimableView(selected.GetTargetSimable()).GetVehicle();
+    const IVehicleView player(playerVehicle);
+    const IPerpetratorView perp = IPerpetratorView::Find(target);
     if (!target.IsValid() || !player.IsValid() || !perp.IsValid()) return false;
     const float heat = perp.GetHeat();
     const float speed = target.GetAbsoluteSpeed();
@@ -787,7 +787,7 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
     // EAXCop argument. Refuse to speak unless both native observation slots
     // identify the exact pursuit selected by PlayerCar. This prevents a valid
     // voice actor from addressing an old racer after a target switch.
-    if (!CAIPursuit(pursuit).IsValid() ||
+    if (!IPursuitView(pursuit).IsValid() ||
         game::Field<void*>(
             soundAi,
             game::layout::SoundAiPursuit) != pursuit ||
@@ -904,7 +904,7 @@ SoundAiFacade::DispatchSuspectManeuver(
 
     update.focus = game::Field<int>(
         soundAi, game::layout::SoundAiFocus);
-    if (!CAIPursuit(pursuit).IsValid() ||
+    if (!IPursuitView(pursuit).IsValid() ||
         game::Field<void*>(
             soundAi,
             game::layout::SoundAiPursuit) != pursuit ||
@@ -1074,7 +1074,7 @@ SoundAiFacade::DispatchRegainVisual(
     void* soundAi = ResolvePrimary(activity);
     if (!soundAi ||
         !GameMemory::IsReadable(actor, sizeof(void*)) ||
-        !CAIPursuit(pursuit).IsValid()) {
+        !IPursuitView(pursuit).IsValid()) {
         return update;
     }
 
@@ -1204,7 +1204,7 @@ SoundAiFacade::DispatchRoadblockReport(
     void* activity, void* pursuit) const {
     SoundAiRoadblockUpdate update{};
     void* soundAi = ResolvePrimary(activity);
-    if (!soundAi || !CAIPursuit(pursuit).IsValid() ||
+    if (!soundAi || !IPursuitView(pursuit).IsValid() ||
         game::Field<void*>(
             soundAi, game::layout::SoundAiPursuit) != pursuit ||
         game::Field<void*>(

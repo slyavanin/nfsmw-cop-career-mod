@@ -10,8 +10,8 @@
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
-#include "nfs/executable_profile.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/executable_profile.hpp"
+#include "nfs/mw05/native.hpp"
 
 namespace cpa::nfs
 {
@@ -45,15 +45,15 @@ void* GetRacerSimable(int nIndex)
 
 } // namespace
 
-CRacerInfo::CRacerInfo() = default;
+GRacerInfoView::GRacerInfoView() = default;
 
-CRacerInfo::CRacerInfo(void* pRaceStatus, int nIndex)
+GRacerInfoView::GRacerInfoView(void* pRaceStatus, int nIndex)
     : m_pRaceStatus(pRaceStatus)
     , m_nIndex(nIndex)
 {
 }
 
-bool CRacerInfo::IsValid() const
+bool GRacerInfoView::IsValid() const
 {
     if (m_nIndex < 0 || m_nIndex >= MAX_RACERS)
     {
@@ -67,17 +67,17 @@ bool CRacerInfo::IsValid() const
         pInfo, game::layout::RaceInfoStride);
 }
 
-int CRacerInfo::GetIndex() const
+int GRacerInfoView::GetIndex() const
 {
     return IsValid() ? m_nIndex : -1;
 }
 
-void* CRacerInfo::GetSimable() const
+void* GRacerInfoView::GetSimable() const
 {
     return IsValid() ? GetRacerSimable(m_nIndex) : nullptr;
 }
 
-bool CRacerInfo::ReadFlag(std::size_t nOffset) const
+bool GRacerInfoView::ReadFlag(std::size_t nOffset) const
 {
     if (!IsValid() ||
         nOffset >= game::layout::RaceInfoStride)
@@ -91,7 +91,7 @@ bool CRacerInfo::ReadFlag(std::size_t nOffset) const
     return pInfo[nOffset] != 0;
 }
 
-bool CRacerInfo::WriteFlag(
+bool GRacerInfoView::WriteFlag(
     std::size_t nOffset, bool bValue) const
 {
     if (!IsValid() ||
@@ -107,50 +107,50 @@ bool CRacerInfo::WriteFlag(
     return true;
 }
 
-bool CRacerInfo::IsKnockedOut() const
+bool GRacerInfoView::IsKnockedOut() const
 {
     return ReadFlag(game::layout::RacerKnockedOut);
 }
 
-bool CRacerInfo::IsTotalled() const
+bool GRacerInfoView::IsTotalled() const
 {
     return ReadFlag(game::layout::RacerTotalled);
 }
 
-bool CRacerInfo::IsEngineBlown() const
+bool GRacerInfoView::IsEngineBlown() const
 {
     return ReadFlag(game::layout::RacerEngineBlown);
 }
 
-bool CRacerInfo::IsBusted() const
+bool GRacerInfoView::IsBusted() const
 {
     return ReadFlag(game::layout::RacerBusted);
 }
 
-bool CRacerInfo::IsChallengeComplete() const
+bool GRacerInfoView::IsChallengeComplete() const
 {
     return ReadFlag(
         game::layout::RacerChallengeComplete);
 }
 
-bool CRacerInfo::IsFinished() const
+bool GRacerInfoView::IsFinished() const
 {
     return ReadFlag(game::layout::RacerFinished);
 }
 
-bool CRacerInfo::DidNotFinish() const
+bool GRacerInfoView::DidNotFinish() const
 {
     return ReadFlag(game::layout::RacerDidNotFinish);
 }
 
-bool CRacerInfo::IsDisabled() const
+bool GRacerInfoView::IsDisabled() const
 {
     return IsKnockedOut() ||
         IsTotalled() ||
         IsEngineBlown();
 }
 
-bool CRacerInfo::IsEliminated() const
+bool GRacerInfoView::IsEliminated() const
 {
     return IsDisabled() ||
         IsBusted() ||
@@ -159,14 +159,14 @@ bool CRacerInfo::IsEliminated() const
         DidNotFinish();
 }
 
-bool CRacerInfo::IsAvailablePursuitTarget() const
+bool GRacerInfoView::IsAvailablePursuitTarget() const
 {
     return IsValid() &&
         GetSimable() != nullptr &&
         !IsEliminated();
 }
 
-bool CRacerInfo::PublishBustedDidNotFinish() const
+bool GRacerInfoView::PublishBustedDidNotFinish() const
 {
     // CommitRacerBust owns the vehicle/AI transition. GRaceStatus keeps a
     // separate result record which must be updated for the post-race script,
@@ -178,50 +178,49 @@ bool CRacerInfo::PublishBustedDidNotFinish() const
             game::layout::RacerDidNotFinish, true);
 }
 
-bool CRacerInfo::PublishFinished() const
+bool GRacerInfoView::PublishFinished() const
 {
     return WriteFlag(game::layout::RacerFinished, true) &&
         WriteFlag(
             game::layout::RacerDidNotFinish, false);
 }
 
-bool CRacerInfo::PublishDidNotFinish() const
+bool GRacerInfoView::PublishDidNotFinish() const
 {
     return WriteFlag(game::layout::RacerFinished, false) &&
         WriteFlag(
             game::layout::RacerDidNotFinish, true);
 }
 
-CRaceStatus::CRaceStatus() = default;
+GRaceStatusView::GRaceStatusView() = default;
 
-CRaceStatus::CRaceStatus(void* pNativeStatus)
+GRaceStatusView::GRaceStatusView(void* pNativeStatus)
     : m_pNativeStatus(pNativeStatus)
 {
 }
 
-CRaceStatus CRaceStatus::Get()
+GRaceStatusView GRaceStatusView::Get()
 {
     auto** ppStatus = reinterpret_cast<void**>(
         GameMemory::Rebase(
             game::address::global::RaceStatus));
     return GameMemory::IsReadable(ppStatus)
-        ? CRaceStatus(*ppStatus)
-        : CRaceStatus();
+        ? GRaceStatusView(*ppStatus)
+        : GRaceStatusView();
 }
 
-bool CRaceStatus::IsValid() const
+bool GRaceStatusView::IsValid() const
 {
     return GameMemory::IsReadable(
         m_pNativeStatus,
         game::layout::RaceActivelyRacing + 1);
 }
 
-void* CRaceStatus::GetNativeObject() const
-{
-    return IsValid() ? m_pNativeStatus : nullptr;
+GRaceStatusView::NativeType* GRaceStatusView::GetNativeObject() const {
+    return IsValid() ? static_cast<NativeType*>(m_pNativeStatus) : nullptr;
 }
 
-bool CRaceStatus::IsLoading() const
+bool GRaceStatusView::IsLoading() const
 {
     return IsValid() &&
         game::Field<const std::uint8_t>(
@@ -229,7 +228,7 @@ bool CRaceStatus::IsLoading() const
             game::layout::RaceIsLoading) != 0;
 }
 
-ERacePlayMode CRaceStatus::GetPlayMode() const
+ERacePlayMode GRaceStatusView::GetPlayMode() const
 {
     if (!IsValid())
     {
@@ -246,7 +245,7 @@ ERacePlayMode CRaceStatus::GetPlayMode() const
     return eRPM_Unknown;
 }
 
-bool CRaceStatus::IsActivelyRacing() const
+bool GRaceStatusView::IsActivelyRacing() const
 {
     return IsValid() &&
         game::Field<const std::uint8_t>(
@@ -254,18 +253,18 @@ bool CRaceStatus::IsActivelyRacing() const
             game::layout::RaceActivelyRacing) != 0;
 }
 
-bool CRaceStatus::IsFreeroam() const
+bool GRaceStatusView::IsFreeroam() const
 {
     return GetPlayMode() == eRPM_Freeroam;
 }
 
-bool CRaceStatus::IsRacing() const
+bool GRaceStatusView::IsRacing() const
 {
     return GetPlayMode() == eRPM_Racing &&
         IsActivelyRacing();
 }
 
-bool CRaceStatus::IsRaceTimerRunning() const
+bool GRaceStatusView::IsRaceTimerRunning() const
 {
     return IsRacing() &&
         game::Field<const std::uint8_t>(
@@ -273,7 +272,7 @@ bool CRaceStatus::IsRaceTimerRunning() const
             game::layout::RaceTimerRunning) != 0;
 }
 
-bool CRaceStatus::IsDrivingSessionActive() const
+bool GRaceStatusView::IsDrivingSessionActive() const
 {
     if (!IsValid() || IsLoading())
     {
@@ -292,7 +291,7 @@ bool CRaceStatus::IsDrivingSessionActive() const
     return IsRacing();
 }
 
-bool CRaceStatus::SetActivelyRacing(bool bActive) const
+bool GRaceStatusView::SetActivelyRacing(bool bActive) const
 {
     const auto address = GameMemory::Rebase(
         game::address::function::
@@ -318,7 +317,7 @@ bool CRaceStatus::SetActivelyRacing(bool bActive) const
     return IsActivelyRacing() == bActive;
 }
 
-bool CRaceStatus::PublishPoliceResult(void* pPlayer, bool bVictory) const
+bool GRaceStatusView::PublishPoliceResult(void* pPlayer, bool bVictory) const
 {
     const auto player = FindRacer(pPlayer);
     if (!player.IsValid()) return false;
@@ -359,7 +358,7 @@ bool CRaceStatus::PublishPoliceResult(void* pPlayer, bool bVictory) const
     return player.PublishFinished();
 }
 
-void* CRaceStatus::GetParameters() const
+void* GRaceStatusView::GetParameters() const
 {
     if (!IsValid())
     {
@@ -373,7 +372,7 @@ void* CRaceStatus::GetParameters() const
         : nullptr;
 }
 
-int CRaceStatus::GetRaceType() const
+int GRaceStatusView::GetRaceType() const
 {
     void* pParameters = GetParameters();
     if (!pParameters)
@@ -390,7 +389,7 @@ int CRaceStatus::GetRaceType() const
         : -1;
 }
 
-float CRaceStatus::GetMaximumHeatLevel() const
+float GRaceStatusView::GetMaximumHeatLevel() const
 {
     void* pParameters = GetParameters();
     const auto address = GameMemory::Rebase(
@@ -423,7 +422,7 @@ float CRaceStatus::GetMaximumHeatLevel() const
         : 0.0f;
 }
 
-std::uint32_t CRaceStatus::GetCareerCashReward() const
+std::uint32_t GRaceStatusView::GetCareerCashReward() const
 {
     // Native winner path 0x611B84 requires context 2 (Career), calls
     // 0x5FB920 at 0x611BA5, truncates ST(0) through _ftol at 0x611BAA,
@@ -445,7 +444,7 @@ std::uint32_t CRaceStatus::GetCareerCashReward() const
         static_cast<std::uint32_t>(reward);
 }
 
-int CRaceStatus::GetRacerCount() const
+int GRaceStatusView::GetRacerCount() const
 {
     if (!IsValid())
     {
@@ -463,7 +462,7 @@ int CRaceStatus::GetRacerCount() const
         : count;
 }
 
-bool CRaceStatus::ShowRaceOverMessage() const
+bool GRaceStatusView::ShowRaceOverMessage() const
 {
     // NotifyRaceFinished may clear mActivelyRacing before returning. The
     // stock script still raises the race-over message afterwards, so validity
@@ -487,7 +486,7 @@ bool CRaceStatus::ShowRaceOverMessage() const
     return true;
 }
 
-bool CRaceStatus::ShowPostRaceResults() const
+bool GRaceStatusView::ShowPostRaceResults() const
 {
     // EShowRaceOverMessage and EShowResults are distinct native events. The
     // former displays the position banner; the latter synchronously opens
@@ -554,14 +553,14 @@ bool CRaceStatus::ShowPostRaceResults() const
     return true;
 }
 
-CRacerInfo CRaceStatus::GetRacer(int nIndex) const
+GRacerInfoView GRaceStatusView::GetRacer(int nIndex) const
 {
     return nIndex >= 0 && nIndex < GetRacerCount()
-        ? CRacerInfo(m_pNativeStatus, nIndex)
-        : CRacerInfo();
+        ? GRacerInfoView(m_pNativeStatus, nIndex)
+        : GRacerInfoView();
 }
 
-CRacerInfo CRaceStatus::FindRacer(void* pSimable) const
+GRacerInfoView GRaceStatusView::FindRacer(void* pSimable) const
 {
     if (!pSimable)
     {
@@ -569,7 +568,7 @@ CRacerInfo CRaceStatus::FindRacer(void* pSimable) const
     }
     for (int i = 0; i < GetRacerCount(); ++i)
     {
-        CRacerInfo racer = GetRacer(i);
+        GRacerInfoView racer = GetRacer(i);
         if (racer.GetSimable() == pSimable)
         {
             return racer;
@@ -578,7 +577,7 @@ CRacerInfo CRaceStatus::FindRacer(void* pSimable) const
     return {};
 }
 
-bool CRaceStatus::ContainsRacer(void* pSimable) const
+bool GRaceStatusView::ContainsRacer(void* pSimable) const
 {
     return FindRacer(pSimable).IsValid();
 }

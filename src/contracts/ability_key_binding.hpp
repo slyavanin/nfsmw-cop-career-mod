@@ -4,7 +4,7 @@
 
 namespace cpa {
 
-struct PoliceAbilityBinding {
+struct AbilityKeyBinding {
     int configuredKey;
     int originalKey;
     std::uint8_t* instruction;

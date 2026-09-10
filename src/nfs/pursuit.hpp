@@ -1,10 +1,16 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include <cstddef>
 #include <cstdint>
 
+#include "nfs/mw05/interface_slots.hpp"
+
 namespace cpa::nfs {
 
+// Application status includes Unknown for an unreadable native interface.
+// Values 0..4 match MW05::ePursuitStatus.
 enum class PursuitStatus : int {
     Unknown = -1,
     InitialChase = 0,
@@ -12,94 +18,6 @@ enum class PursuitStatus : int {
     Cooldown = 2,
     Busted = 3,
     Evaded = 4,
-};
-
-// Exact slot order of the supported build's 81-entry IPursuit vtable.
-// GetMethodAddress() exposes uncommon methods without guessing a primary
-// AIPursuit pointer or crossing into one of its neighboring base vtables.
-enum class PursuitMethod : std::size_t {
-    Destructor = 0,
-    IsTarget = 1,
-    GetTarget = 2,
-    GetNumCops = 3,
-    GetNumHeliSpawns = 4,
-    GetNumCopsFullyEngaged = 5,
-    GetPursuitDuration = 6,
-    GetEvadeLevel = 7,
-    GetCoolDownTimeRemaining = 8,
-    GetCoolDownTimeRequired = 9,
-    IsPerpInSight = 10,
-    IsPursuitBailed = 11,
-    IsCollapseActive = 12,
-    AttemptingToReAcquire = 13,
-    GetLastKnownLocation = 14,
-    GetRoadBlock = 15,
-    GetNearestCopInRoadblock = 16,
-    RequestGroundSupport = 17,
-    ClearGroundSupportRequest = 18,
-    IsSupportVehicle = 19,
-    CopRequest = 20,
-    PendingRoadBlockRequest = 21,
-    IsFinisherActive = 22,
-    TimeToFinisherAttempt = 23,
-    TimeUntilBusted = 24,
-    PursuitMeterCanShowBusted = 25,
-    GetFormationType = 26,
-    EndCurrentFormation = 27,
-    ShouldEnd = 28,
-    IsPerpBusted = 29,
-    AddVehicle = 30,
-    RemoveVehicle = 31,
-    AddRoadBlock = 32,
-    RequestRoadBlock = 33,
-    IsHeliInPursuit = 34,
-    IsPlayerPursuit = 35,
-    ContingentHasActiveCops = 36,
-    GetNumCopsDamaged = 37,
-    GetNumCopsDestroyed = 38,
-    IncNumCopsDestroyed = 39,
-    GetTotalNumCopsInvolved = 40,
-    GetNumRoadblocksDodged = 41,
-    GetNumRoadblocksDeployed = 42,
-    GetValueOfPropertyDamaged = 43,
-    GetNumPropertyDamaged = 44,
-    GetNumTrafficCarsHit = 45,
-    GetNumSpikeStripsDodged = 46,
-    GetNumSpikeStripsDeployed = 47,
-    GetNumHeliSpikeStripDeployed = 48,
-    GetNumCopCarsDeployed = 49,
-    GetNumSupportVehiclesDeployed = 50,
-    GetNumCopsInWave = 51,
-    GetNumCopsRemainingInWave = 52,
-    GetCopDestroyedBonusMultiplier = 53,
-    GetMostRecentCopDestroyedRepPoints = 54,
-    GetMostRecentCopDestroyedType = 55,
-    CalcTotalCostToState = 56,
-    AddVehicleToContingent = 57,
-    NotifyRoadblockDodged = 58,
-    NotifyRoadblockDeployed = 59,
-    NotifyCopDamaged = 60,
-    NotifyPropertyDamaged = 61,
-    NotifyTrafficCarHit = 62,
-    NotifySpikeStripsDodged = 63,
-    NotifySpikeStripDeployed = 64,
-    NotifyHeliSpikeStripDeployed = 65,
-    NotifyCopCarDeployed = 66,
-    NotifySupportVehicleDeployed = 67,
-    BailPursuit = 68,
-    GetPursuitStatus = 69,
-    GetTimeToBackupSpawned = 70,
-    SkidHitEnabled = 71,
-    GetBackupETA = 72,
-    GetIsAJerk = 73,
-    GetMinDistanceToTarget = 74,
-    SpikesHit = 75,
-    EndPursuitEnteringSafehouse = 76,
-    GetEnterSafehouseOnDone = 77,
-    LockInPursuitAttribs = 78,
-    SetBustedTimerToZero = 79,
-    GetPursuitLevelAttrib = 80,
-    Count = 81,
 };
 
 struct PursuitRuntimeState {
@@ -145,13 +63,14 @@ constexpr bool IsCompletedPursuit(
 
 // Non-owning view over the native AITarget embedded in an AIVehicle or
 // returned by AIPursuit. The target's lifetime remains owned by the game.
-class CAITarget final {
+class AITargetView final {
 public:
-    CAITarget() = default;
-    explicit CAITarget(void* pNativeTarget);
+    using NativeType = NFSPluginSDK::MW05::AITarget;
+    AITargetView() = default;
+    explicit AITargetView(void* pNativeTarget);
 
     bool IsValid() const;
-    void* GetNativeObject() const;
+    NativeType* GetNativeObject() const;
     void* GetSimable() const;
     bool IsActive() const;
     void Acquire(void* pSimable) const;
@@ -161,29 +80,32 @@ private:
     void* m_pNativeTarget = nullptr;
 };
 
-// Non-owning view over a native AIPursuit. This is the only class that knows
-// the recovered virtual slots and mutable chase-state layout.
-class CAIPursuit final {
+// Non-owning view over MW05::IPursuit, a secondary AIPursuit interface.
+// The constructor accepts IPursuit*, never the primary AIPursuit address.
+// Native methods follow SDK names. Report/Restore/Read/SetHeatRange are local
+// operations over the supported build, not declarations of SDK methods.
+class IPursuitView final {
 public:
-    CAIPursuit() = default;
-    explicit CAIPursuit(void* pNativePursuit);
+    using NativeType = NFSPluginSDK::MW05::IPursuit;
+    IPursuitView() = default;
+    explicit IPursuitView(void* pNativePursuit);
 
     bool IsValid() const;
-    void* GetNativeObject() const;
-    CAITarget GetTarget() const;
+    NativeType* GetNativeObject() const;
+    AITargetView GetTarget() const;
     void* GetTargetSimable() const;
-    int GetCopCount() const;
-    int GetHudUnitCount() const;
-    float GetElapsedSeconds() const;
+    int GetNumCops() const;
+    int GetNumCopsRemainingInWave() const;
+    float GetPursuitDuration() const;
     float GetEvadeLevel() const;
-    float GetCooldownSecondsRemaining() const;
-    float GetCooldownSecondsRequired() const;
-    float GetBackupCountdownSeconds() const;
+    float GetCoolDownTimeRemaining() const;
+    float GetCoolDownTimeRequired() const;
+    float GetTimeToBackupSpawned() const;
     bool IsPerpInSight() const;
     float GetArrestProgress() const;
-    bool CanShowBustedMeter() const;
+    bool PursuitMeterCanShowBusted() const;
     bool IsPerpBusted() const;
-    PursuitStatus GetStatus() const;
+    PursuitStatus GetPursuitStatus() const;
     bool IsInCooldown() const;
     bool ShouldEnd() const;
     bool AddVehicle(void* pVehicle) const;
@@ -195,7 +117,7 @@ public:
     void EndCurrentFormation() const;
     void BailPursuit() const;
     void EndPursuitEnteringSafehouse() const;
-    void LockInPursuitAttributes() const;
+    void LockInPursuitAttribs() const;
     void SetBustedTimerToZero() const;
 
     // Publishes the complete observation state expected by AIPursuit::OnTask.
@@ -211,33 +133,10 @@ public:
     // Does not assign heat or change the tier/profile itself.
     bool SetHeatRange(float minimum, float maximum) const;
 
-    void* GetMethodAddress(PursuitMethod method) const;
+    void* GetMethodAddress(mw05::IPursuitSlot method) const;
 
 private:
     void* m_pNativePursuit = nullptr;
-};
-
-// Compatibility shim for code that has not yet crossed an object boundary.
-// New code should construct CAIPursuit/CAITarget at that boundary.
-class PursuitFacade final {
-public:
-    static void* Target(void* pursuit);
-    static int CopCount(void* pursuit);
-    static int HudUnitCount(void* pursuit);
-    static float ElapsedSeconds(void* pursuit);
-    static float CooldownSecondsRemaining(void* pursuit);
-    static bool PerpInSight(void* pursuit);
-    static float ArrestProgress(void* pursuit);
-    static bool MeterCanShowBusted(void* pursuit);
-    static bool IsPerpBusted(void* pursuit);
-    static PursuitStatus Status(void* pursuit);
-    static bool InCooldown(void* pursuit);
-    static bool IsSupported(void* pursuit);
-    static void* TargetSimable(void* target);
-    static bool TargetActive(void* target);
-    static bool RemoveVehicle(void* pursuit, void* vehicle);
-    static void AcquireTarget(void* target, void* simable);
-    static void ClearTarget(void* target);
 };
 
 }  // namespace cpa::nfs

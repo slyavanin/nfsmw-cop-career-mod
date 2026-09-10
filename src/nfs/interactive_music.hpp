@@ -1,6 +1,6 @@
 #pragma once
 
-#include "audio/police_pursuit_music.hpp"
+#include "contracts/pursuit_music_request.hpp"
 #include "core/calling_conventions.hpp"
 #include "nfs/sound_ai.hpp"
 
@@ -53,7 +53,7 @@ public:
     void SetStopInteractiveOriginal(StopInteractiveMusicFn original);
     SInteractiveMusicFlowUpdate Synchronize(
         void* pSoundAiActivity,
-        const SPolicePursuitMusicUpdate& update);
+        const contracts::PursuitMusicRequest& update);
     SInteractiveMusicFlowUpdate Release(
         void* pSoundAiActivity);
     bool OverridePursuitControl(
@@ -70,7 +70,7 @@ private:
     void StopInteractiveScore(
         SInteractiveMusicFlowUpdate& update);
     void PublishPursuitControl(
-        const SPolicePursuitMusicUpdate& source,
+        const contracts::PursuitMusicRequest& source,
         SInteractiveMusicFlowUpdate& update);
     int GetCurrentSlotState(void* pMusicFlow) const;
     bool IsAudibleSlotState(int nState) const;

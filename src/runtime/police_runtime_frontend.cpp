@@ -1,0 +1,173 @@
+#include "career/police_garage.hpp"
+#include "runtime/police_runtime.hpp"
+#include "runtime/runtime_constants.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace cpa::runtime {
+
+using namespace cpa::hooks;
+
+bool PoliceRuntime::OnFEPackageStartup(
+        void* package, void* gameInterface) {
+    if (IsReadable(
+            package,
+            game::layout::FEPackageName +
+                sizeof(const char*))) {
+        const char* packageName =
+            game::Field<const char*>(
+                package,
+                game::layout::FEPackageName);
+        if (IsReadable(packageName, sizeof("MainMenu.fng")) &&
+            lstrcmpiA(packageName, "MainMenu.fng") == 0) {
+            m_policeCareerMenu.OnMainMenuPackageStartup();
+            // Create the next option_N before FEPackage::Startup builds
+            // renderer state. UIMain later binds this real package object
+            // during BuildOptions, so the stock IconScroller owns all
+            // position, scale, alpha and transition animation.
+            if (m_mainMenuFramework.IsInstalled() &&
+                !m_mainMenuFramework.
+                    PreparePackageSlots(package)) {
+                DebugWrite(
+                    "MainMenu framework could not reserve pre-Startup slots");
+            }
+            // FEPackage::Startup runs on the frontend/main thread. Queue
+            // the custom texture resource here instead of mutating the
+            // ResourceFile list from the ASI initialization thread.
+            if (m_lzcResourceLoaderInstalled) {
+                m_lzcResourceLoader.EnsurePoliceCareerIconQueued();
+            }
+        }
+    }
+    if (m_config.m_bPoliceFleetEnabled &&
+        CFrontendCareer::IsCareerCarListPackage(
+            package)) {
+        char line[512]{};
+        m_policeCareerMenu.RefreshActiveProfile();
+        if (m_policeCareerMenu.HasActivePoliceCareer()) {
+            const auto policeState =
+                m_policeCareerProfile.State();
+            const auto result =
+                m_frontendCareer.IssueUnlockedPoliceFleet(
+                    policeState.ServiceBin(),
+                    policeState.nSelectedServiceCar,
+                    policeState.nSelectedRacerCar);
+            if (!result.profileUnavailable) {
+                m_policeCareerProfile.SynchronizeSelectedCars(
+                    result.racerCar, result.serviceCar);
+            }
+            if (result.profileUnavailable) {
+                DebugWrite(
+                    "police fleet: career profile unavailable at car-list startup");
+            } else if (result.garageCapacityBlocked) {
+                wsprintfA(
+                    line,
+                    "police fleet: assignment blocked at career bin %u; garage database capacity is exhausted",
+                    static_cast<unsigned>(result.currentBin));
+                DebugWrite(line);
+            } else {
+                wsprintfA(
+                    line,
+                    "police garage isolated: bin=%u unlocked=%u issued=%u existing=%u civilianHidden=%u existingHidden=%u unsupported=%u failed=%u selected=%u car=%X->%X branch(racer/service)=%X/%X masks(i/e/u/f)=%X/%X/%X/%X",
+                    static_cast<unsigned>(result.currentBin),
+                    static_cast<unsigned>(result.unlocked),
+                    static_cast<unsigned>(result.issued),
+                    static_cast<unsigned>(result.alreadyIssued),
+                    static_cast<unsigned>(result.civilianHidden),
+                    static_cast<unsigned>(result.civilianAlreadyHidden),
+                    static_cast<unsigned>(result.unsupported),
+                    static_cast<unsigned>(result.failed),
+                    result.serviceVehicleSelected ? 1u : 0u,
+                    result.previousCar,
+                    result.selectedCar,
+                    result.racerCar,
+                    result.serviceCar,
+                    result.issuedVehicleMask,
+                    result.existingVehicleMask,
+                    result.unsupportedVehicleMask,
+                    result.failedVehicleMask);
+                DebugWrite(line);
+            }
+        } else {
+            const bool hasPoliceProfile =
+                m_policeCareerProfile.HasActivePoliceProfile();
+            const auto policeState = hasPoliceProfile
+                ? m_policeCareerProfile.State()
+                : CPoliceCareerProfile::SState{};
+            const auto result =
+                m_frontendCareer.HidePoliceFleetFromCareer(
+                    policeState.nSelectedRacerCar,
+                    policeState.nSelectedServiceCar);
+            if (!result.profileUnavailable && hasPoliceProfile) {
+                m_policeCareerProfile.SynchronizeSelectedCars(
+                    result.racerCar, result.serviceCar);
+            }
+            if (result.profileUnavailable) {
+                DebugWrite(
+                    "police fleet isolation: career profile unavailable at car-list startup");
+            } else {
+                wsprintfA(
+                    line,
+                    "ordinary garage restored: policeHidden=%u existingPoliceHidden=%u civilianRestored=%u existingCivilian=%u unsupported=%u civilianSelected=%u car=%X->%X branch(racer/service)=%X/%X masks(h/u)=%X/%X",
+                    static_cast<unsigned>(result.hidden),
+                    static_cast<unsigned>(result.alreadyHidden),
+                    static_cast<unsigned>(result.civilianRestored),
+                    static_cast<unsigned>(result.civilianAlreadyVisible),
+                    static_cast<unsigned>(result.unsupported),
+                    result.civilianSelected ? 1u : 0u,
+                    result.previousCar,
+                    result.selectedCar,
+                    result.racerCar,
+                    result.serviceCar,
+                    result.hiddenVehicleMask,
+                    result.unsupportedVehicleMask);
+                DebugWrite(line);
+            }
+        }
+    }
+    const bool started = m_hooks.m_pFEPackageStartup
+        ? m_hooks.m_pFEPackageStartup(
+              package, gameInterface)
+        : false;
+    if (started && IsReadable(package, game::layout::FEPackageName + sizeof(const char*))) {
+        const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
+        if (IsReadable(name, sizeof("Car_Select.fng")))
+            cpa::career::CPoliceGarage::OnPackageReady(name);
+    }
+    if (started) cpa::career::CPoliceGarage::DeliverPromotionMail();
+    return started;
+}
+
+void PoliceRuntime::OnCarSelectRefresh(void* self) {
+    if (m_hooks.m_pCarSelectRefresh) {
+        m_hooks.m_pCarSelectRefresh(self);
+    }
+    cpa::career::CPoliceGarage::OnRefresh(self);
+}
+
+void PoliceRuntime::OnCarSelectNotify(
+        void* self, std::uint32_t message,
+        void* object, std::uint32_t param1,
+        std::uint32_t param2) {
+    if (cpa::career::CPoliceGarage::OnNotify(self, message)) return;
+    std::uint32_t soldKey = 0xFFFFFFFFu;
+    if (message == 0xA46253BAu && m_policeCareerMenu.HasActivePoliceCareer() &&
+        IsReadable(self, 0x38u)) {
+        auto* selected = game::Field<void*>(self, 0x34u);
+        if (IsReadable(selected, 16u)) soldKey = game::Field<std::uint32_t>(selected, 8u);
+    }
+    if (m_hooks.m_pCarSelectNotify) {
+        m_hooks.m_pCarSelectNotify(
+            self, message, object,
+            param1, param2);
+    }
+    // Native keys can be reused after a sale. Only clear statistics when
+    // the confirmed sale actually removed the service-car record.
+    if (soldKey != 0xFFFFFFFFu && CFrontendCareer::PoliceVehicleIndex(soldKey) >= 4u)
+        m_policeCareerProfile.ClearVehicleArrests(soldKey);
+    cpa::career::CPoliceGarage::OnRefresh(self);
+}
+
+}  // namespace cpa::runtime

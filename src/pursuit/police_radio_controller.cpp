@@ -3,7 +3,7 @@
 #include <windows.h>
 
 #include "core/game_memory.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
 #include "nfs/pursuit.hpp"
 
 namespace cpa {
@@ -35,7 +35,7 @@ void PoliceRadioController::SetPursuit(
 
 void PoliceRadioController::BeginTargetSwitch(
     void* currentPursuit, std::uint32_t now) {
-    if (!nfs::CAIPursuit(currentPursuit).IsValid()) {
+    if (!nfs::IPursuitView(currentPursuit).IsValid()) {
         ForgetTargetSwitch();
         return;
     }
@@ -57,7 +57,7 @@ void PoliceRadioController::BeginTargetSwitch(
 
 void PoliceRadioController::QueueRoadblockReport(
     void* pursuit, std::uint32_t now) {
-    if (!nfs::CAIPursuit(pursuit).IsValid()) {
+    if (!nfs::IPursuitView(pursuit).IsValid()) {
         return;
     }
     if (lastRoadblockPursuit_ == pursuit &&
@@ -134,7 +134,7 @@ PoliceRadioController::Synchronize(
     std::uint32_t now) {
     PoliceRadioStateUpdate update{};
     const bool supportedPursuit =
-        nfs::CAIPursuit(pursuit).IsValid();
+        nfs::IPursuitView(pursuit).IsValid();
 
     if (pursuitActive && supportedPursuit &&
         !offenderBusted) {
@@ -229,7 +229,7 @@ PoliceRadioController::Synchronize(
 
     if (targetSwitchPending_) {
         if (IsActive() &&
-            nfs::CAIPursuit(Pursuit()).IsValid() &&
+            nfs::IPursuitView(Pursuit()).IsValid() &&
             DeadlinePending(
                 targetSwitchDeadline_, now)) {
             // The old AIPursuit remains alive during the short native request
@@ -283,7 +283,7 @@ PoliceRadioController::Synchronize(
 
     if (outcomePursuit_ && !outcomeHoldFinished_ &&
         DeadlinePending(outcomeHoldUntil_, now) &&
-        nfs::CAIPursuit(outcomePursuit_).
+        nfs::IPursuitView(outcomePursuit_).
             IsValid()) {
         SetPursuit(outcomePursuit_, true);
         if (!outcomeDispatched_) {
@@ -340,7 +340,7 @@ PoliceRadioController::PromoteAfterNativeSync(
     }
 
     void* selectedPursuit = Pursuit();
-    if (!nfs::CAIPursuit(selectedPursuit).
+    if (!nfs::IPursuitView(selectedPursuit).
             IsValid()) {
         return result;
     }
@@ -395,9 +395,9 @@ PoliceRadioController::PromoteAfterNativeSync(
     result.reboundNativeAiPursuit =
         result.nativeAiPursuit != selectedPursuit;
 
-    if (!nfs::CAIPursuit(selectedPursuit).
+    if (!nfs::IPursuitView(selectedPursuit).
             IsPerpBusted() &&
-        nfs::CAIPursuit(selectedPursuit).GetStatus() !=
+        nfs::IPursuitView(selectedPursuit).GetPursuitStatus() !=
             nfs::PursuitStatus::Busted &&
         selectedPursuit != outcomePursuit_) {
         auto& state = game::Field<int>(

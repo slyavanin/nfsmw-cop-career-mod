@@ -1,4 +1,4 @@
-#include "nfs/police_career_profile.hpp"
+#include "career/police_career_profile.hpp"
 
 #include <windows.h>
 
@@ -10,10 +10,11 @@
 
 #include "campaign/police_fleet.hpp"
 #include "core/game_memory.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
 
-namespace cpa::nfs
+namespace cpa::career
 {
+
 namespace
 {
 
@@ -1256,4 +1257,4 @@ void CPoliceCareerProfile::Log(
     if (m_pLog && szMessage) m_pLog(szMessage);
 }
 
-} // namespace cpa::nfs
+} // namespace cpa::career

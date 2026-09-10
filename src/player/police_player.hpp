@@ -56,9 +56,9 @@ public:
     void* GetSimable() const;
     void* GetVehicle() const;
     void* GetAIObject() const;
-    nfs::CSimable GetSimableObject() const;
-    nfs::CIVehicle GetVehicleObject() const;
-    nfs::CAIVehicle GetVehicleAI() const;
+    nfs::ISimableView GetSimableObject() const;
+    nfs::IVehicleView GetVehicleObject() const;
+    nfs::IVehicleAIView GetVehicleAI() const;
     void SetAIObject(void* pAIObject);
 
     PlayerPursuitAiAdapter& GetPursuitAI();

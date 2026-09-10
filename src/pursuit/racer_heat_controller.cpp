@@ -169,9 +169,9 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        const nfs::CPerpetrator perpetrator =
-            nfs::CPerpetrator::Find(
-                nfs::CIVehicle(target.vehicle));
+        const nfs::IPerpetratorView perpetrator =
+            nfs::IPerpetratorView::Find(
+                nfs::IVehicleView(target.vehicle));
         if (!perpetrator.IsValid())
         {
             ++update.m_nUnavailable;
@@ -196,7 +196,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
         }
 
         float targetMinimum = minimum;
-        const nfs::CAIPursuit pursuit(target.pursuit);
+        const nfs::IPursuitView pursuit(target.pursuit);
         if (pursuit.IsValid())
         {
             nfs::PursuitRuntimeState state{};

@@ -9,7 +9,7 @@
 #include "campaign/police_campaign.hpp"
 #include "campaign/police_career.hpp"
 
-namespace cpa::nfs
+namespace cpa::career
 {
 
 // Binds Police Career state to the currently loaded native NFSMW profile.
@@ -175,4 +175,4 @@ private:
     bool m_bActivePoliceProfile = false;
 };
 
-} // namespace cpa::nfs
+} // namespace cpa::career

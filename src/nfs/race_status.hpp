@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -13,11 +15,11 @@ enum ERacePlayMode
     eRPM_Unknown = -1
 };
 
-class CRacerInfo final
+class GRacerInfoView final
 {
 public:
-    CRacerInfo();
-    CRacerInfo(void* pRaceStatus, int nIndex);
+    GRacerInfoView();
+    GRacerInfoView(void* pRaceStatus, int nIndex);
 
     bool IsValid() const;
     int GetIndex() const;
@@ -47,16 +49,17 @@ private:
 
 // Non-owning view over the global GRaceStatus singleton. All recovered offsets
 // and the racer-handle/index distinction are contained in this class.
-class CRaceStatus final
+class GRaceStatusView final
 {
 public:
-    CRaceStatus();
-    explicit CRaceStatus(void* pNativeStatus);
+    using NativeType = NFSPluginSDK::MW05::GRaceStatus;
+    GRaceStatusView();
+    explicit GRaceStatusView(void* pNativeStatus);
 
-    static CRaceStatus Get();
+    static GRaceStatusView Get();
 
     bool IsValid() const;
-    void* GetNativeObject() const;
+    NativeType* GetNativeObject() const;
     bool IsLoading() const;
     ERacePlayMode GetPlayMode() const;
     bool IsActivelyRacing() const;
@@ -74,8 +77,8 @@ public:
     int GetRacerCount() const;
     bool ShowRaceOverMessage() const;
     bool ShowPostRaceResults() const;
-    CRacerInfo GetRacer(int nIndex) const;
-    CRacerInfo FindRacer(void* pSimable) const;
+    GRacerInfoView GetRacer(int nIndex) const;
+    GRacerInfoView FindRacer(void* pSimable) const;
     bool ContainsRacer(void* pSimable) const;
 
 private:

@@ -1,5 +1,5 @@
-#include "nfs/police_career_menu.hpp"
-#include "nfs/police_garage.hpp"
+#include "career/police_career_menu.hpp"
+#include "career/police_garage.hpp"
 
 #include <windows.h>
 
@@ -11,10 +11,11 @@
 #include "core/game_memory.hpp"
 #include "nfs/feng_package.hpp"
 #include "nfs/frontend_dialog.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
 
-namespace cpa::nfs
+namespace cpa::career
 {
+
 namespace
 {
 
@@ -25,7 +26,7 @@ constexpr char kCareerCarSelectPackage[] = "Car_Select.fng";
 constexpr std::uintptr_t kActiveLanguage = 0x008F41C0u;
 constexpr std::uintptr_t kActiveCharacterMap = 0x0091CF84u;
 constexpr std::uintptr_t kEncodeFrontendText = 0x0057E8A0u;
-constexpr std::uint32_t kDialogAccepted = CFrontendDialog::DismissedMessage;
+constexpr std::uint32_t kDialogAccepted = nfs::CFrontendDialog::DismissedMessage;
 
 bool HasCompletedRacerPrologue()
 {
@@ -76,8 +77,8 @@ TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
 } // namespace
 
 bool CPoliceCareerMenu::Register(
-    CMainMenuFramework& framework,
-    CIconScrollerMenuFramework& subMenuFramework,
+    nfs::CMainMenuFramework& framework,
+    nfs::CIconScrollerMenuFramework& subMenuFramework,
     CPoliceCareerProfile& profile,
     CFrontendCareer& frontendCareer,
     TLog pLog)
@@ -91,7 +92,7 @@ bool CPoliceCareerMenu::Register(
     m_pProfile = &profile;
     m_pFrontendCareer = &frontendCareer;
     m_pLog = pLog;
-    CMainMenuFramework::SItemDescriptor descriptor{};
+    nfs::CMainMenuFramework::SItemDescriptor descriptor{};
     descriptor.szId = "police_career";
     descriptor.nIconHash = kPoliceCareerIconHash;
     descriptor.nLanguageHash = kCareerLanguageHash;
@@ -106,12 +107,12 @@ bool CPoliceCareerMenu::Register(
         m_pSubMenuFramework = nullptr;
         m_pProfile = nullptr;
         m_pFrontendCareer = nullptr;
-        m_nItem = CMainMenuFramework::InvalidItem;
+        m_nItem = nfs::CMainMenuFramework::InvalidItem;
         Log("Police Career could not register its MainMenu item");
         return false;
     }
 
-    const CIconScrollerMenuFramework::SItemDescriptor subItems[] = {
+    const nfs::CIconScrollerMenuFramework::SItemDescriptor subItems[] = {
         {
             "continue_police_career",
             kContinueCareerIconHash,
@@ -154,7 +155,7 @@ bool CPoliceCareerMenu::Register(
             nullptr,
         },
     };
-    CIconScrollerMenuFramework::SMenuDescriptor subMenu{};
+    nfs::CIconScrollerMenuFramework::SMenuDescriptor subMenu{};
     subMenu.szId = "police_career_submenu";
     subMenu.szPackageName = kMainMenuSubPackage;
     subMenu.pContext = this;
@@ -191,7 +192,7 @@ bool CPoliceCareerMenu::IsPoliceSubMenuActive(
 
 bool CPoliceCareerMenu::ActivateSubMenuItem(
     void* pContext,
-    const CIconScrollerMenuFramework::SAction& action)
+    const nfs::CIconScrollerMenuFramework::SAction& action)
 {
     return pContext
         ? static_cast<CPoliceCareerMenu*>(pContext)->
@@ -201,7 +202,7 @@ bool CPoliceCareerMenu::ActivateSubMenuItem(
 
 void CPoliceCareerMenu::PresentSubMenu(
     void* pContext,
-    const CIconScrollerMenuFramework::SPresentation& presentation)
+    const nfs::CIconScrollerMenuFramework::SPresentation& presentation)
 {
     if (pContext)
     {
@@ -261,7 +262,7 @@ void CPoliceCareerMenu::RefreshActiveProfile()
 
 bool CPoliceCareerMenu::Activate(
     void* pContext,
-    const CMainMenuFramework::SAction& action)
+    const nfs::CMainMenuFramework::SAction& action)
 {
     return pContext
         ? static_cast<CPoliceCareerMenu*>(pContext)->
@@ -271,7 +272,7 @@ bool CPoliceCareerMenu::Activate(
 
 void CPoliceCareerMenu::Notify(
     void* pContext,
-    const CMainMenuFramework::SNotification& notification)
+    const nfs::CMainMenuFramework::SNotification& notification)
 {
     if (pContext)
     {
@@ -281,7 +282,7 @@ void CPoliceCareerMenu::Notify(
 }
 
 bool CPoliceCareerMenu::OnActivate(
-    const CMainMenuFramework::SAction& action)
+    const nfs::CMainMenuFramework::SAction& action)
 {
     // PAD_ACCEPT and the resulting option BUTTON_PRESSED can both reach the
     // framework. One pending route is enough; this keeps activation idempotent.
@@ -298,7 +299,7 @@ bool CPoliceCareerMenu::OnActivate(
     if (!HasCompletedRacerPrologue())
     {
         RefreshLocalizedText();
-        m_bPrologueWarningOpen = CFrontendDialog::ShowOk(
+        m_bPrologueWarningOpen = nfs::CFrontendDialog::ShowOk(
             action.szPackageName, m_szPrologueWarning);
         Log(m_bPrologueWarningOpen
             ? "Police Career blocked: prologue warning queued (native context dialog, OK)"
@@ -346,7 +347,7 @@ bool CPoliceCareerMenu::OnActivate(
 }
 
 void CPoliceCareerMenu::OnNotify(
-    const CMainMenuFramework::SNotification& notification)
+    const nfs::CMainMenuFramework::SNotification& notification)
 {
     RefreshLocalizedText();
     if (notification.nMessage == kDialogAccepted)
@@ -355,7 +356,7 @@ void CPoliceCareerMenu::OnNotify(
         notification.nMessage == game::feng_message::PadAccept ||
         notification.nMessage == game::feng_message::ButtonPressed;
     if (notification.ePhase ==
-            CMainMenuFramework::ENotifyPhase::BeforeNative)
+            nfs::CMainMenuFramework::ENotifyPhase::BeforeNative)
     {
         if ((bAccept && !notification.bThisItemSelected) ||
             notification.nMessage == game::feng_message::PadBack)
@@ -418,7 +419,7 @@ void CPoliceCareerMenu::RefreshLocalizedText()
 }
 
 bool CPoliceCareerMenu::OnActivateSubMenuItem(
-    const CIconScrollerMenuFramework::SAction& action)
+    const nfs::CIconScrollerMenuFramework::SAction& action)
 {
     m_bPoliceCareerIntent = true;
     if (!m_pProfile || !m_pProfile->IsInstalled())
@@ -460,7 +461,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(
 }
 
 void CPoliceCareerMenu::OnPresentSubMenu(
-    const CIconScrollerMenuFramework::SPresentation& presentation)
+    const nfs::CIconScrollerMenuFramework::SPresentation& presentation)
 {
     if (!presentation.szPackageName ||
         lstrcmpiA(
@@ -524,7 +525,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(
         lstrcpynA(szRemaining, "--", sizeof(szRemaining));
     }
 
-    CFEngPackage package(kMainMenuSubPackage);
+    nfs::CFEngPackage package(kMainMenuSubPackage);
     const bool bExperienceLabel = package.SetTextNode(
         kCareerLabelObjectHash, m_szExperienceLabel);
     const bool bRankLabel = package.SetTextNode(
@@ -679,4 +680,4 @@ void CPoliceCareerMenu::Log(const char* szMessage) const
     }
 }
 
-} // namespace cpa::nfs
+} // namespace cpa::career

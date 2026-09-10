@@ -1,4 +1,4 @@
-#include "nfs/police_garage.hpp"
+#include "career/police_garage.hpp"
 #include "nfs/language.hpp"
 
 #include <array>
@@ -12,14 +12,15 @@
 #include "core/calling_conventions.hpp"
 #include "core/code_patch.hpp"
 #include "core/game_memory.hpp"
-#include "nfs/frontend_career.hpp"
+#include "career/frontend_career.hpp"
 #include "nfs/frontend_dialog.hpp"
 #include "nfs/feng_package.hpp"
-#include "nfs/game_memory.hpp"
-#include "nfs/police_career_menu.hpp"
-#include "nfs/police_career_profile.hpp"
+#include "nfs/mw05/native.hpp"
+#include "career/police_career_menu.hpp"
+#include "career/police_career_profile.hpp"
 
-namespace cpa::nfs {
+namespace cpa::career {
+
 namespace {
 CPoliceCareerMenu* menu = nullptr;
 CPoliceCareerProfile* profile = nullptr;
@@ -311,7 +312,7 @@ bool CPoliceGarage::Install(CPoliceCareerMenu& m, CPoliceCareerProfile& p,
         if (logger) logger("Police garage/dealer hooks rejected: executable signature mismatch or patch failure");
         return false;
     }
-    CGameLanguage::SetOriginalLookup(languageHook.trampoline);
+    nfs::CGameLanguage::SetOriginalLookup(languageHook.trampoline);
     installed = true;
     if (logger) logger("Police garage, dealer and phone-mail hooks installed");
     return true;
@@ -330,14 +331,14 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message) {
         if (!noticeOpen || noticeScreen != screen) {
             char text[256]{};
             noticeScreen = screen;
-            noticeOpen = CFrontendDialog::ShowOk(Package(screen), Text(
+            noticeOpen = nfs::CFrontendDialog::ShowOk(Package(screen), Text(
                 "You cannot sell your last police vehicle.",
                 L"Нельзя продать последний полицейский автомобиль.", text, sizeof(text)));
         }
         return true;
     }
     if (noticeOpen && noticeScreen == screen &&
-        message == CFrontendDialog::DismissedMessage) {
+        message == nfs::CFrontendDialog::DismissedMessage) {
         noticeOpen = false;
         return true;
     }
@@ -364,7 +365,7 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message) {
         const bool acquired = !result.profileUnavailable &&
             ((result.issuedVehicleMask | result.existingVehicleMask) & (1u << index));
         noticeScreen = screen;
-        noticeOpen = CFrontendDialog::ShowOk(Package(screen), acquired ?
+        noticeOpen = nfs::CFrontendDialog::ShowOk(Package(screen), acquired ?
             Text("Vehicle added to your garage. Price: $0.", L"Автомобиль доступен в вашем гараже. Стоимость: 0.", text, sizeof(text)) :
             Text("The vehicle could not be acquired. Check garage capacity.", L"Не удалось получить автомобиль. Проверьте наличие места в гараже.", text, sizeof(text)));
         OnRefresh(screen);
@@ -383,7 +384,7 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message) {
     if (index >= 4u || !PoliceFleetProgression::IsUnlocked(profile->State().ServiceBin(),
         PoliceFleetProgression::Vehicles()[index])) {
         noticeScreen = screen;
-        noticeOpen = CFrontendDialog::ShowOk(Package(screen), Text(
+        noticeOpen = nfs::CFrontendDialog::ShowOk(Package(screen), Text(
             "This vehicle requires a service promotion.", L"Для получения этого автомобиля необходимо повышение по службе.", text, sizeof(text)));
         return true;
     }
@@ -391,7 +392,7 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message) {
     pendingProfile = NativeProfile();
     pendingIdentity = profile->ActiveIdentity();
     pendingKey = key;
-    if (!CFrontendDialog::ShowYesNo(Package(screen), Text(
+    if (!nfs::CFrontendDialog::ShowYesNo(Package(screen), Text(
         "Acquire this service vehicle for $0?", L"Получить этот служебный автомобиль за 0?", text, sizeof(text)), buyAccepted, buyCancelled))
         pendingKey = invalidKey;
     return true;
@@ -411,7 +412,7 @@ std::uint32_t CPoliceGarage::RecordCurrentVehicleArrest(float heat) {
 
 void CPoliceGarage::PresentVehicleArrests(std::uint32_t key) {
     if (!installed || !Active() || Dealer()) return;
-    CFEngPackage package("Car_Select.fng");
+    nfs::CFEngPackage package("Car_Select.fng");
     if (!package.IsLoaded()) return;
     package.SetObjectVisible(0xF2492598u, false); // Heat group.
     package.SetObjectVisible(0x75721326u, false); // Tow truck and impound crosses.
@@ -445,7 +446,7 @@ void CPoliceGarage::OnRefresh(void* screen) {
     if (pendingKey != invalidKey && (pendingScreen != screen || NativeProfile() != pendingProfile))
         pendingKey = invalidKey;
     if (Dealer()) {
-        CFEngPackage package(Package(screen));
+        nfs::CFEngPackage package(Package(screen));
         // 0x007ADF2D is the price field; 0x1930B057 is the player's wallet.
         package.SetLiteralTextNode(0x20C83C31u, "0");
         const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));

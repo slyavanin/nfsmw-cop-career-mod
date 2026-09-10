@@ -3,7 +3,7 @@
 #include <windows.h>
 
 #include "nfs/sound_ai.hpp"
-#include "pursuit/player_pursuit_ai.hpp"
+#include "core/vector3.hpp"
 
 namespace cpa
 {

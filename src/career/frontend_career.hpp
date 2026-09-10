@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <array>
 
-namespace cpa::nfs {
+namespace cpa::career {
 
 struct PoliceFleetIssueResult final {
     std::uint8_t currentBin = 0;
@@ -69,4 +69,4 @@ private:
     std::uint32_t m_lastPoliceCar = 0xFFFFFFFFu;
 };
 
-}  // namespace cpa::nfs
+}  // namespace cpa::career
