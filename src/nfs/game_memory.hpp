@@ -11,7 +11,18 @@ namespace address {
 inline constexpr std::uintptr_t PreferredImageBase = 0x00400000u;
 
 namespace function {
+inline constexpr std::uintptr_t CorrectCameraCollision = 0x00470FE0u;
+inline constexpr std::uintptr_t QueryWorldCollision = 0x007854B0u;
+inline constexpr std::uintptr_t CameraColliderAccess = 0x004710B9u;
 inline constexpr std::uintptr_t SimableKill = 0x006851D0u;
+inline constexpr std::uintptr_t SimableGetRigidBody = 0x00686AB0u;
+inline constexpr std::uintptr_t RigidBodyGetSimable = 0x00670DF0u;
+// thiscall(WCollider*), no stack arguments. Releases the cached candidate lists.
+inline constexpr std::uintptr_t ClearWorldColliderCache = 0x00782A30u;
+// Instruction sites used to verify recovered collision layouts and semantics.
+inline constexpr std::uintptr_t InitializeRigidBodyExclusionMask = 0x006B5BC6u;
+inline constexpr std::uintptr_t InitializeWorldColliderExclusionMask = 0x00787510u;
+inline constexpr std::uintptr_t FilterWorldCollisionInstance = 0x00783C98u;
 // MSVC runtime _purecall reached by base-interface vtables during teardown.
 inline constexpr std::uintptr_t PureCall = 0x007C5200u;
 inline constexpr std::uintptr_t RacerDriveTaskUpdate = 0x00428720u;
@@ -41,9 +52,8 @@ inline constexpr std::uintptr_t GetPlayerGameElement = 0x00612370u;
 inline constexpr std::uintptr_t GetRacerGameElement = 0x0060DB60u;
 inline constexpr std::uintptr_t GetRaceType = 0x005FAA20u;
 // Standard race-completion entry used by checkpoint/lap scripts for both
-// player and AI participants. Police Sprint/Circuit defers the PlayerCar call
-// until the arrest objective has resolved, then re-enters this exact path so
-// timing, results, rewards and post-race flow remain native.
+// player and AI participants. Police races intercept this entry and publish
+// their arrest outcome through CRaceStatus instead of replaying a lap finish.
 inline constexpr std::uintptr_t NotifyRaceFinished = 0x006119F0u;
 // Queues EShowRaceOverMessage for the first local player. This is only the
 // transient placement message; it does not open the post-race frontend.
@@ -67,8 +77,7 @@ inline constexpr std::uintptr_t CreateCarSfxSiren = 0x004F8750u;
 inline constexpr std::uintptr_t InitializeCarSfxContainer = 0x004F4AC0u;
 inline constexpr std::uintptr_t AssignDefaultCarSfxMixers = 0x004D9010u;
 inline constexpr std::uintptr_t SetSoundControlFlag = 0x004B9080u;
-inline constexpr std::uintptr_t EnableTrackBarriers = 0x005E3020u;
-inline constexpr std::uintptr_t DisableTrackBarriers = 0x005E3030u;
+inline constexpr std::uintptr_t KnockoutRacer = 0x00611440u;
 inline constexpr std::uintptr_t GenericMessageRequest = 0x00568030u;
 // Case-sensitive FEng/bString hash: starts at 0xFFFFFFFF and applies
 // hash = hash * 33 + unsigned_char for every byte.
@@ -342,10 +351,16 @@ inline constexpr std::uintptr_t SetPursuitBoardBounty = 0x00568EA0u;
 }  // namespace function
 
 namespace callsite {
+inline constexpr std::uintptr_t CorrectCameraCollision[] = {
+    0x00477480u, 0x0047DDCBu, 0x00483935u, 0x0048398Fu};
+inline constexpr std::uintptr_t CameraWorldCollision[] = {
+    0x00470E93u, 0x00472103u};
 inline constexpr std::uintptr_t OffRoadPerpetratorProfile = 0x00420726u;
 inline constexpr std::uintptr_t OffRoadProfileLookup = 0x0042072Eu;
 inline constexpr std::uintptr_t OffRoadProfileDefault = 0x00420740u;
-inline constexpr std::uintptr_t MinimapRacerIsActive = 0x00579E94u;
+// 579E00h draws police markers; 57A110h draws racer markers.
+inline constexpr std::uintptr_t MinimapRacerIsActive = 0x0057A164u;
+inline constexpr std::uintptr_t MinimapUpdatePolice = 0x0059DCFDu;
 // Slot 7 of the driving task vtable observed on the arrested imprezawrx.
 inline constexpr std::uintptr_t RacerDriveTaskUpdateSlot = 0x008910ACu;
 // Tail jump from native racer bust bookkeeping, after flags/timers are updated.
@@ -505,6 +520,8 @@ inline constexpr std::uint32_t ArrestedFreeRoam =
 }  // namespace vehicle_stop
 
 namespace slot {
+inline constexpr std::size_t SimableGetRigidBody = 21u;
+inline constexpr std::size_t RigidBodyGetSimable = 1u;
 inline constexpr std::size_t VehicleAi = 43;
 inline constexpr std::size_t VehicleAbsoluteSpeed = 38;
 inline constexpr std::size_t VehicleGlareOn = 40;
@@ -677,6 +694,16 @@ inline constexpr std::size_t CopSpawnServiceReset = 11u;
 }  // namespace slot
 
 namespace layout {
+inline constexpr std::size_t CameraWorldCollider = 0x24u;
+// Offsets are relative to the named primary object, except the IRigidBody
+// interface offset. Validated against local speed.exe SHA256 325304a2...a968.
+inline constexpr std::size_t SimableRigidBody = 0x4Cu;
+inline constexpr std::size_t RigidBodyInterface = 0x48u;
+inline constexpr std::size_t RigidBodySimable = 0x34u;
+inline constexpr std::size_t RigidBodyWorldCollider = 0xECu;
+inline constexpr std::size_t RigidBodyExclusionMask = 0x104u;
+inline constexpr std::size_t WorldColliderExclusionMask = 0x94u;
+inline constexpr std::size_t WorldColliderSize = 0x98u;
 inline constexpr std::size_t FEPackageName = 0x0Cu;
 inline constexpr std::size_t FrontendDatabaseUserProfile = 0x10u;
 // speed.exe 0x57F617-0x57F636 updates both UserProfile::CurrentCar and the

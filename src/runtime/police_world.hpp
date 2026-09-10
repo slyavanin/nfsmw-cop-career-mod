@@ -9,8 +9,7 @@ namespace cpa
 // frame. LONG fields are intentionally compatible with Win32 interlocked APIs.
 struct SPoliceWorld
 {
-    bool m_bBarrierFunctionsSupported = false;
-    bool m_bBarriersSuppressed = false;
+    bool m_bBarrierFilterSupported = false;
     bool m_bAbilityPatchesInstalled = false;
     bool m_bAbilityPatchMismatchLogged = false;
     DWORD m_dwNextAbilityPatchAttempt = 0;
@@ -29,6 +28,9 @@ struct SPoliceWorld
     // runs before the native HUD tick, so the transition must be deferred
     // until no code will touch that HUD instance again.
     bool m_bPostRaceResultsPending = false;
+    bool m_bRaceDefeatMessagePending = false;
+    bool m_bRaceDefeatMessageShown = false;
+    DWORD m_dwRaceDefeatMessageAt = 0;
     // A police race may start with PlayerCar as the only pursuit participant.
     // Keep a reversible lease on the native AICopManager capacity while its
     // support-profile spawner brings real AI units into the chase.

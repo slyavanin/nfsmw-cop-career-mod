@@ -8,6 +8,25 @@
 namespace cpa::nfs {
 
 class CIVehicle;
+class CSimable;
+
+// A reversible, per-player lease on the native traffic barrier exclusion bit.
+// Call on the gameplay thread; pass the current player, never a saved Simable.
+class CPlayerBarrierFilter final {
+public:
+    static bool IsSupported();
+    // Apply also checks the executable profile; callers need not call IsSupported.
+    bool Apply(const CSimable& currentPlayer);
+    void Restore(const CSimable& currentPlayer);
+    bool IsAppliedTo(const CSimable& currentPlayer) const;
+
+private:
+    void* m_player = nullptr;
+    void* m_body = nullptr;
+    void* m_collider = nullptr;
+    std::uint32_t m_bodyBit = 0;
+    std::uint32_t m_colliderBit = 0;
+};
 
 class CSimable final {
 public:
@@ -21,6 +40,13 @@ public:
 
 private:
     void* m_pNativeSimable = nullptr;
+};
+
+// Installs only camera callsite adapters, leaving other world queries untouched.
+// The callback is evaluated on the gameplay thread and must remain valid.
+class CCameraBarrierFilter final {
+public:
+    static bool Install(bool (*enabled)());
 };
 
 class CAIVehicle final {
@@ -54,6 +80,7 @@ public:
     const Vector3* GetPosition() const;
     float GetAbsoluteSpeed() const;
     bool GetHeading(Vector3& heading) const;
+    bool HasDirectViewOf(const CIVehicle& target) const;
     const char* GetName() const;
     bool IsPoliceVehicle() const;
     bool IsDestroyed() const;

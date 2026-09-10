@@ -65,6 +65,7 @@ public:
     bool IsRaceTimerRunning() const;
     bool IsDrivingSessionActive() const;
     bool SetActivelyRacing(bool bActive) const;
+    bool PublishPoliceResult(void* pPlayer, bool bVictory) const;
 
     void* GetParameters() const;
     int GetRaceType() const;

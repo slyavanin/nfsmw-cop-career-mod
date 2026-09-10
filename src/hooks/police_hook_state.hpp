@@ -10,6 +10,7 @@ struct SPoliceHookState
     void* m_pOffRoadPerpetratorGuard = nullptr;
     bool m_bRacerDriveTaskArrestInstalled = false;
     bool m_bArrestedRacerMinimapInstalled = false;
+    bool m_bPoliceMinimapVisibilityInstalled = false;
     hooks::VehicleForceStopOffFn m_pVehicleForceStopOff = nullptr;
     hooks::SetCopGoalFn m_pSetCopGoal = nullptr;
     hooks::HudTickFn m_pHudTick = nullptr;
@@ -20,6 +21,7 @@ struct SPoliceHookState
     hooks::InitializeCarSfxContainerFn m_pInitializeCarSfxContainer = nullptr;
     hooks::SetSoundControlFlagFn m_pSetSoundControlFlag = nullptr;
     hooks::ScriptSpawnCopFn m_pScriptSpawnCop = nullptr;
+    hooks::KnockoutRacerFn m_pKnockoutRacer = nullptr;
     hooks::NotifyRaceFinishedFn m_pNotifyRaceFinished = nullptr;
     hooks::CopManagerUpdateFn m_pCopManagerUpdate = nullptr;
     hooks::PursuitSupportRequestFn m_pPursuitSupportRequest = nullptr;

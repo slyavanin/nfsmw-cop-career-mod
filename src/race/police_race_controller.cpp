@@ -58,7 +58,8 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
 
     if (outcome_ == PoliceRaceOutcome::Running) {
         if (opponentCount_ > 0 &&
-            arrestedCount_ >= opponentCount_) {
+            arrestedCount_ >= opponentCount_ &&
+            escapedCount_ == 0 && disabledCount_ == 0) {
             outcome_ =
                 PoliceRaceOutcome::VictoryPending;
         } else if (

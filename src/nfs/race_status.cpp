@@ -1,5 +1,7 @@
 #include "nfs/race_status.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -312,6 +314,47 @@ bool CRaceStatus::SetActivelyRacing(bool bActive) const
     reinterpret_cast<TSetActivelyRacing>(address)(
         m_pNativeStatus, bActive);
     return IsActivelyRacing() == bActive;
+}
+
+bool CRaceStatus::PublishPoliceResult(void* pPlayer, bool bVictory) const
+{
+    const auto player = FindRacer(pPlayer);
+    if (!player.IsValid()) return false;
+
+    // Keep opponent order, but the player's result depends only on arrests.
+    // Both native ranking columns are consumed by the post-race frontend.
+    std::array<int, MAX_RACERS> opponents{};
+    int count = 0;
+    auto info = [this](int index) {
+        return static_cast<std::uint8_t*>(m_pNativeStatus) +
+            game::layout::RaceInfo + index * game::layout::RaceInfoStride;
+    };
+    for (int i = 0; i < GetRacerCount(); ++i)
+    {
+        if (!GetRacer(i).IsValid()) return false;
+        if (i != player.GetIndex()) opponents[count++] = i;
+    }
+    std::stable_sort(opponents.begin(), opponents.begin() + count,
+        [&](int a, int b) {
+            return game::Field<int>(info(a), game::layout::RacerRanking) <
+                game::Field<int>(info(b), game::layout::RacerRanking);
+        });
+    auto publishRank = [&](int index, int rank) {
+        auto* record = info(index);
+        game::Field<int>(record, game::layout::RacerRanking) = rank;
+        // UpdateRanks writes +0x14 only for a ranked participant (+0x04).
+        game::Field<int>(record, game::layout::RacerRanking + 4) =
+            game::Field<int>(record, 4) ? rank : 0;
+    };
+    for (int i = 0; i < count; ++i)
+        publishRank(opponents[i], i + (bVictory ? 2 : 1));
+    publishRank(player.GetIndex(), bVictory ? 1 : count + 1);
+    // Game.AllRacersDone (6051F0h, registered at 61ECCEh) accepts Finished
+    // and the knockout/totalled/engine-blown/busted flags, but never DNF at
+    // +190h. A DNF-only PlayerCar leaves the race script running behind the
+    // results screen. Finish its participation on either police outcome;
+    // the explicit rank above carries victory/defeat, not track position.
+    return player.PublishFinished();
 }
 
 void* CRaceStatus::GetParameters() const

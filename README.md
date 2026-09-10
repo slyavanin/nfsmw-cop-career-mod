@@ -118,11 +118,11 @@ message `SPEEDING ... - H: PURSUE`. Pressing `H` accepts that exact
 offender for PlayerCar. AI patrols independently enforce the same confirmed
 speed limit without consuming PlayerCar's request slot.
 
-With Rework pursuit races enabled, every active native race event is an
-explicit police operation and does not use the FREEROAM speeding prompt. Once
-the event timer is running, PlayerCar joins
-the nearest remaining offender's native `AIPursuit` automatically. After a
-bust and the native participant teardown, PlayerCar joins the next offender.
+Every active race with a police player uses the arrest objective. Once the
+race timer is running, the HUD offers the selected eligible racer as a pursuit
+target. Press the pursuit key (`H` by default) to join/start that pursuit.
+After a bust, elimination or escape and native participant teardown, starting
+another pursuit requires a fresh press; holding the key does not auto-repeat.
 Crossing the finish line in the police car does not end the event. PlayerCar's
 `IPursuitAI` accepts every native `StartPursuit`, `SetInPursuit`, `EndPursuit`,
 and `StartPatrol` transition. Actual distance and field-of-view determine
@@ -219,8 +219,11 @@ The stock pursuit board receives a real countdown for the focused manager
 support request. In this executable `IPursuit` slot 6 is total elapsed pursuit
 time; stock board slot 5 instead receives the current pursuit-state timer from
 `IPursuit` slot 70. The plugin overrides board slot 5 after the stock dispatcher
-with its manager-request deadline. `[PoliceBackup] ArrivalSeconds` defines the
-visible deadline (eight seconds by default). Accepted roadblock spawns
+with the native wave countdown while the pursuit is in `BackupRequested`.
+A pending manager request does not mask that countdown. When no positive native
+wave timer exists, the initial support bridge uses its manager-request deadline;
+`[PoliceBackup] ArrivalSeconds` defines that fallback deadline. The text overlay
+and diagnostic countdown use the same selection. Accepted roadblock spawns
 queue one validated update of SoundAI's native `RoadblockFlow`, with an
 eight-second per-pursuit deduplication window.
 
@@ -244,10 +247,37 @@ that pointer from surviving into FREEROAM. The same one-shot bridge remains
 available when the pursuit continues there. The original race-only manager
 ceiling is restored once the spawned units have detached.
 
-With `IgnoreTrackBarriers = 1`, the game's loaded race barriers are suppressed
-when police-player mode begins and restored when it ends. This does not enable
-general no-collision: vehicles, traffic, scenery, and ordinary world geometry
-remain solid.
+In a police race, PlayerCar finish and knockout notifications do not decide
+the result. These guards and the arrest objective apply independently of
+`RequirePursuitRaces` and Rework's pursuit-race switch, including Lap Knockout.
+Arresting every opponent wins, regardless of the player's track position. A finished opponent cannot subsequently count as an arrest; once all
+opponents are arrested, finished, or disabled, any non-arrest means defeat.
+The result screen receives the police outcome instead of the player's lap rank.
+After a knockout leaves only one eligible AI racer, that survivor finishes
+without waiting for the police player to be eliminated. Knocked-out racers do
+not count as arrests, so this resolves the police objective as a defeat.
+On either police outcome, PlayerCar receives the native Finished flag: the
+script's `AllRacersDone` ignores DNF alone and otherwise keeps the race running
+behind the results screen. The published police ranking still records defeat.
+
+With `IgnoreTrackBarriers = 1`, the police player receives the native traffic
+collision exclusion bit (`0x40`) after the race timer starts. It is applied to
+all police-player races, independently of `RequirePursuitRaces` and Rework's
+pursuit-race setting. The bit is written to
+both RigidBody and WCollider, with the collision cache invalidated through the
+native cleanup routine. Race barriers remain visible and solid for racers.
+The original bit is restored when the police race mode ends; other mask bits
+are preserved. This replaces the previous global barrier removal. The layout
+and filtering instructions were checked in the local executable and debugger;
+driving through barriers was confirmed in-game.
+
+Camera collision adapters apply the same exclusion while the player filter is
+active. They cover the camera collider correction and the camera helpers'
+separate world queries. The camera mask is restored after each correction, with
+its candidate cache invalidated on both changes. Other world obstacles retain
+their native collision behavior. Camera callsites and calling conventions were
+checked against the local executable; camera behavior was confirmed in-game
+by the developer.
 
 With `[PoliceSiren] Enabled = 1`, the player uses the game's native spatial
 police siren mode. `ActiveState` selects the native audio-state value from `0`
@@ -429,6 +459,13 @@ lifecycle and the rules for adding further archives.
   addresses and layouts. Compatibility facades remain only for call sites
   that have not yet crossed a subsystem boundary; new subsystem APIs use
   typed native views.
+- `CPlayerBarrierFilter::Apply(const CSimable&)` and `Restore(const CSimable&)`
+  manage the player's barrier exclusion bit on the gameplay thread. Both guard
+  native access with the executable profile; `Apply` returns false when the
+  profile or live collision objects are unavailable. Pass the current player
+  again on restoration so an old world pointer is never dereferenced. Collision
+  addresses, slots and layouts live in `nfs/game_memory.hpp`, with byte signatures
+  in `nfs/executable_profile.hpp`.
 - `GameMemory`, `SettingsLoader`, `Logger`, and `CodePatcher` encapsulate
   process memory, configuration, diagnostics, and guarded executable writes.
 - `PlayerPursuitAiNativeApi` contains the raw native vtable thunks, while

@@ -103,10 +103,13 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     }
 
     void* pSoundAi = m_soundAi.ResolvePrimary(pSoundAiActivity);
-    // Retain the transition until the new world's SoundAI and MusicFlow are
-    // ready. Mode 1 alone may still describe the outgoing race's silent slot.
-    if (m_bPreviousRaceWorld && !update.m_bRaceWorld) {
-        m_bWorldTransitionRestartPending = true;
+    // A completed target can leave a terminal music event in interactive
+    // mode. Rebinding the pursuit must start a new score even when mode is 1.
+    // Latch before checking SoundAI: a confirmed hand-off may need several
+    // frames to reach its native context, or audio may currently be paused.
+    if (update.m_bRebind ||
+        (m_bPreviousRaceWorld && !update.m_bRaceWorld)) {
+        m_bScoreRestartPending = true;
     }
     m_bPreviousRaceWorld = update.m_bRaceWorld;
     if (!pSoundAi ||
@@ -133,7 +136,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     }
 
     const bool bNewPursuit =
-        m_pPublishedPursuit != update.m_pPursuit;
+        update.m_bRebind || m_pPublishedPursuit != update.m_pPursuit;
     auto& nState = game::Field<int>(
         pSoundAi, game::layout::SoundAiPursuitState);
     auto& nFocus = game::Field<int>(
@@ -248,7 +251,7 @@ void CInteractiveMusicFlow::Reset()
     m_nLastRequestedControl = -1;
     m_bPursuitScoreOwned = false;
     m_bPreviousRaceWorld = false;
-    m_bWorldTransitionRestartPending = false;
+    m_bScoreRestartPending = false;
 }
 
 void CInteractiveMusicFlow::ResetRaceFallback()
@@ -495,15 +498,16 @@ void CInteractiveMusicFlow::StartInteractiveScore(
     {
         return;
     }
-    if (m_bWorldTransitionRestartPending) {
+    if (m_bScoreRestartPending) {
         if (!MatchesNativeCode(
                 game::address::function::MusicFlowTryStartPursuitMusic,
                 profile::kExpectedMusicFlowTryStartPursuitPrologue)) {
             return;
         }
         // Use the validated native stop, then the full start helper below.
-        // This happens once per successful race-to-free-roam rebind, never
-        // because a stem happens to expose a temporarily non-playing slot.
+        // Restart on a confirmed target/world hand-off, never merely because
+        // a stem temporarily exposes a non-playing slot. The pending flag is
+        // cleared only after a successful start below.
         m_bPursuitScoreOwned = false;
         StopInteractiveScore(update);
         if (game::Field<int>(musicFlow, game::layout::MusicFlowMode) ==
@@ -669,7 +673,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(
         mode == game::layout::MusicFlowModeInteractive)
     {
         m_bPursuitScoreOwned = true;
-        m_bWorldTransitionRestartPending = false;
+        m_bScoreRestartPending = false;
     }
     update.m_nMusicMode = mode;
     update.m_nMusicSlotState =

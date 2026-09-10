@@ -33,7 +33,9 @@ public:
     explicit CHudGenericMessage(void* pNativeWidget);
 
     bool IsValid() const;
-    bool Request(const char* szText) const;
+    // Returns the native acceptance result; lower-priority messages may be rejected.
+    bool Request(const char* szText, int nPriority = 0) const;
+    bool RequestPoliceRaceDefeat() const;
     CFEText GetPersistentTextAnchor() const;
 
 private:

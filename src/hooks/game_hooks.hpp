@@ -20,6 +20,7 @@ using GetInterfaceHandleFn = void*(CPA_CDECL*)();
 using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 using GetGameElementFn = void*(CPA_CDECL*)(int);
 using GetRaceTypeFn = int(CPA_THISCALL*)(void*);
+using KnockoutRacerFn = void(CPA_CDECL*)(void*);
 using NotifyRaceFinishedFn = int(CPA_CDECL*)(void*);
 using HudTickFn =
     void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
@@ -46,7 +47,6 @@ using InitializeCarSfxContainerFn =
 using AssignDefaultCarSfxMixersFn =
     void(CPA_THISCALL*)(void*);
 using SetSoundControlFlagFn = void(CPA_CDECL*)(int, int, int);
-using BarrierFn = void(CPA_THISCALL*)(void*);
 using SetUiObjectColorFn =
     void(CPA_CDECL*)(void*, std::uint32_t);
 using GenericMessageFn =
