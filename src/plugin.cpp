@@ -32,6 +32,7 @@
 #include "nfs/perpetrator.hpp"
 #include "nfs/police_career_menu.hpp"
 #include "nfs/police_career_profile.hpp"
+#include "nfs/police_garage.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
@@ -79,12 +80,6 @@ constexpr DWORD kPursuitContinuationResolveTimeoutMs = 12000;
 constexpr float kPursuitContinuationResolveRangeMeters = 350.0f;
 constexpr std::uint32_t kStableFreeRoamTargetRefreshes = 2;
 constexpr int kMaximumAutomaticallyAssignedCopsPerTarget = 2;
-constexpr char kPoliceGaragePackage[] = "GarageMain.fng";
-// "Автопарк полиции пополнен!" in Russian.bin's direct-text byte map.
-constexpr char kPoliceFleetUnlockedMessage[] =
-    "\xA6\x89\x85\x81\x8C\x84\x87\x8B "
-    "\x8C\x81\x8A\x83\xB0\x83\x96 "
-    "\x8C\x81\x8C\x81\x8A\x86\x82\x86!";
 
 using cpa::PoliceRaceController;
 using cpa::PoliceCampaignResult;
@@ -6454,6 +6449,7 @@ private:
         UpdatePlayerSirenMixer();
         UpdateNativePolicePursuitBoardModel(hud);
         m_hooks.m_pHudTick(self, argument1, argument2);
+        cpa::nfs::CPoliceGarage::DeliverPromotionMail();
         // The stock HUD dispatcher looks up the local player's pursuit. Bind
         // the board back to the focused AI racer's pursuit after that pass too;
         // the corrected model is then consumed at the start of the next frame.
@@ -6709,35 +6705,7 @@ private:
                 game::Field<const char*>(
                     package,
                     game::layout::FEPackageName);
-            if (started && IsReadable(
-                    packageName,
-                    sizeof(kPoliceGaragePackage)) &&
-                lstrcmpiA(
-                    packageName,
-                    kPoliceGaragePackage) == 0) {
-                std::size_t fleetIndex = 0u;
-                if (m_policeCareerProfile.
-                        PendingFleetNotification(fleetIndex)) {
-                    if (CFrontendDialog::ShowOk(
-                            packageName,
-                            kPoliceFleetUnlockedMessage)) {
-                        m_policeCareerProfile.
-                            MarkFleetNotificationShown(
-                                fleetIndex);
-                        char line[192]{};
-                        wsprintfA(
-                            line,
-                            "police fleet unlock notification shown once: index=%u preset=%s",
-                            static_cast<unsigned>(fleetIndex),
-                            PoliceFleetProgression::Vehicles()[
-                                fleetIndex].presetName);
-                        DebugWrite(line);
-                    } else {
-                        DebugWrite(
-                            "police fleet unlock notification deferred: native GenericDialog_MED factory unavailable");
-                    }
-                }
-            } else if ((IsReadable(
+            if ((IsReadable(
                             packageName,
                             sizeof("Car_Select.fng")) &&
                         lstrcmpiA(
@@ -6755,6 +6723,7 @@ private:
                 m_policeCareerMenu.OnMotorPoolRefresh();
             }
         }
+        if (started) cpa::nfs::CPoliceGarage::DeliverPromotionMail();
         return started;
     }
 
@@ -6778,12 +6747,14 @@ private:
         // deliberately a post-pass so the original carousel remains owner of
         // all animation, model and performance-bar state.
         m_policeCareerMenu.OnMotorPoolRefresh(self);
+        cpa::nfs::CPoliceGarage::OnRefresh(self);
     }
 
     void OnCarSelectNotify(
         void* self, std::uint32_t message,
         void* object, std::uint32_t param1,
         std::uint32_t param2) {
+        if (cpa::nfs::CPoliceGarage::OnNotify(self, message)) return;
         if (message == game::feng_message::PadButton0 &&
             m_policeCareerMenu.HasActivePoliceCareer()) {
             // The concrete Car_Select controller opens Sell Car on
@@ -6806,6 +6777,7 @@ private:
         // variant after that stock work so Rating/Fine and Sell cannot be
         // restored by a later Car_Select update.
         m_policeCareerMenu.OnMotorPoolRefresh();
+        cpa::nfs::CPoliceGarage::OnRefresh(self);
     }
 
     void* OnFindInterface(
@@ -9218,6 +9190,11 @@ private:
         InstallFEPackageStartupHook();
         InstallCarSelectRefreshHook();
         InstallCarSelectNotifyHook();
+        if (m_config.m_bPoliceCareerMenuEnabled && m_config.m_bPoliceFleetEnabled &&
+            m_hooks.m_bFEPackageStartupInstalled && m_hooks.m_bCarSelectRefreshInstalled &&
+            m_hooks.m_bCarSelectNotifyInstalled)
+            cpa::nfs::CPoliceGarage::Install(m_policeCareerMenu,
+                m_policeCareerProfile, m_frontendCareer, &LogMessage);
         if (!InstallFindInterfaceHook()) return 0;
         if (!InstallCopManagerUpdateHook()) return 0;
         if (!InstallPursuitSupportRequestHook()) return 0;

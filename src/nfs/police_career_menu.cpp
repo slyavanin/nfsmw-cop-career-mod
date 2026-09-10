@@ -1,4 +1,5 @@
 #include "nfs/police_career_menu.hpp"
+#include "nfs/police_garage.hpp"
 
 #include <windows.h>
 
@@ -760,6 +761,11 @@ void CPoliceCareerMenu::OnNotifySubMenu(
 
 bool CPoliceCareerMenu::SwitchToPoliceBranch()
 {
+    if (!CPoliceGarage::IsReady())
+    {
+        Log("Police Career blocked: garage/dealer adapters are unavailable");
+        return false;
+    }
     if (!m_pProfile || !m_pFrontendCareer ||
         !m_pProfile->EnsureActivePoliceProfile())
     {

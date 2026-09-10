@@ -98,6 +98,8 @@ add_library(CopPlayerAlly SHARED
     src/nfs/feng_package.hpp
     src/nfs/feng_screen_factory_registry.cpp
     src/nfs/feng_screen_factory_registry.hpp
+    src/nfs/police_garage.cpp
+    src/nfs/police_garage.hpp
     src/nfs/frontend_career.cpp
     src/nfs/frontend_career.hpp
     src/nfs/frontend_dialog.cpp
