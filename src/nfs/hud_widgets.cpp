@@ -491,8 +491,9 @@ bool CHudPursuitBoard::SetModel(
         return false;
     }
 
-    if (!std::isfinite(fArrestProgress) ||
-        fArrestProgress < 0.0f)
+    // Negative values drive evade progress; values below -1 are the native
+    // inactive sentinel. Preserve both instead of turning escape into zero.
+    if (!std::isfinite(fArrestProgress))
     {
         fArrestProgress = 0.0f;
     }
@@ -671,6 +672,29 @@ CHudWidgetArray::GetPursuitBoard() const
     return CHudPursuitBoard(
         GetWidget(
             game::layout::HudPursuitBoard));
+}
+
+bool CHudWidgetArray::SetPursuitHeat(float fHeat) const
+{
+    if (!std::isfinite(fHeat) || fHeat < 0.0f)
+    {
+        return false;
+    }
+    // Constructor 0x59CEC0; array assignment 0x5A6A45. Both inputs must
+    // be published: primary +0x3C overrides the ordinary +0x40 heat.
+    void* pInterface = ValidateInterface(
+        GetWidget(0x2D8u), 0x008A1F50u, 0x008A1F44u, 0x58u);
+    using TSetHeat = void(CPA_THISCALL*)(void*, float);
+    if (!pInterface ||
+        GameMemory::VirtualFunction<TSetHeat>(pInterface, 1) !=
+            reinterpret_cast<TSetHeat>(GameMemory::Rebase(0x005668B0u)) ||
+        GameMemory::VirtualFunction<TSetHeat>(pInterface, 2) !=
+            reinterpret_cast<TSetHeat>(GameMemory::Rebase(0x005668D0u)))
+    {
+        return false;
+    }
+    return CallInterfaceSlot(pInterface, 1, fHeat) &&
+        CallInterfaceSlot(pInterface, 2, 0.0f);
 }
 
 CHudBustedMeter

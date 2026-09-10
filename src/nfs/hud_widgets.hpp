@@ -122,6 +122,7 @@ public:
     void* GetNativeObject() const;
     CHudGenericMessage GetGenericMessage() const;
     CHudPursuitBoard GetPursuitBoard() const;
+    bool SetPursuitHeat(float fHeat) const;
     CHudBustedMeter GetBustedMeter() const;
     CHudGetAwayMeter GetGetAwayMeter() const;
 
