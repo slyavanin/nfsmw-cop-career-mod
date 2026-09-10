@@ -291,7 +291,7 @@ bool CPoliceGarage::Install(CPoliceCareerMenu& m, CPoliceCareerProfile& p,
     if (!supports(0x0057E8A0u, {0x8B,0x44,0x24,0x0C,0x8B,0x4C,0x24,0x08,0x8B,0x54,0x24,0x04}) ||
         !supports(0x00652AD0u, {0xE9,0xFB,0x3B,0x17,0x00}) ||
         !supports(0x00652B00u, {0xE9,0x4B,0x47,0x17,0x00}) ||
-        !supports(0x005DDD20u, {0x64,0xA1,0x00,0x00,0x00,0x00,0x6A,0xFF,0x68,0x9F,0x4E,0x87,0x00}) ||
+        !supports(0x005F5120u, {0x56,0x8B,0x74,0x24,0x08,0x83,0xFE,0x09,0x57,0x8B,0xF9}) ||
         !supports(0x007B4E20u, {0x51,0x53,0x8B,0x1D,0x90,0xCF,0x91,0x00})) {
         if (logger) logger("Police garage adapters unavailable: native dependency signature mismatch");
         return false;
@@ -468,19 +468,24 @@ void CPoliceGarage::DeliverPromotionMail() {
     lastAttempt = now;
     auto** context = Function<void**>(0x0091E00Cu);
     if (!GameMemory::IsReadable(context) || !*context || !NativeProfile()) return;
-    using Receive = void(CPA_THISCALL*)(void*, unsigned);
-    const auto receive = Function<Receive>(0x005DDD20u);
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(receive))) return;
+    using QueueMessage = void(CPA_THISCALL*)(void*, unsigned);
+    const auto queueMessage = Function<QueueMessage>(0x005F5120u);
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(queueMessage))) return;
     const auto before = profile->State().promotionMessages;
     for (unsigned i = 0; i < 15u; ++i) {
         if (before[i].flags != 0x80u) continue;
         auto* message = profile->PromotionMessage(i);
         if (!message || message->flags != 0x80u) continue;
         message->flags = 0u;
-        // 0x005DDD20 ignores this, resolves UserProfile itself and calls our
-        // extended GetSMS. Its native receive event owns the phone alert.
-        receive(nullptr, 150u + i);
-        if (message->flags != 2u) message->flags = 0x80u;
+        // Use the native queued delivery path (stock caller 6202C9h), not
+        // 5DDD20h's immediate inbox/ECellCall path. 5EDFE0h waits until the
+        // phone can notify, then 5EC160h sets inbox flags and 631420h opens
+        // the notification. The context owns the queue at +2A4h and removes
+        // duplicate IDs, so retrying while delivery is deferred is safe.
+        queueMessage(*context, 150u + i);
+        // Keep pending mail durable until the native queue actually delivers
+        // it. If a world transition drops the queue, the next HUD requeues it.
+        if (message->flags == 0u) message->flags = 0x80u;
         profile->FlushActive();
     }
     // Native phone controls change flags through SMSDatum pointers. Persist
