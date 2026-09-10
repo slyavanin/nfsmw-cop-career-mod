@@ -379,9 +379,9 @@ void CPoliceCareerMenu::RefreshLocalizedText()
         {m_szMenuTitle, sizeof(m_szMenuTitle), "Police menu", L"Меню полиции"},
         {m_szContinueLabel, sizeof(m_szContinueLabel), "Continue", L"Продолжить"},
         {m_szMotorPoolLabel, sizeof(m_szMotorPoolLabel), "Motor Pool", L"Автопарк"},
-        {m_szCaseLabel, sizeof(m_szCaseLabel), "Cases:", L"Дела:"},
+        {m_szExperienceLabel, sizeof(m_szExperienceLabel), "Experience:", L"Опыт:"},
         {m_szRankLabel, sizeof(m_szRankLabel), "Rank:", L"Ранг:"},
-        {m_szVehicleLabel, sizeof(m_szVehicleLabel), "Vehicles:", L"Авто:"},
+        {m_szNextRankLabel, sizeof(m_szNextRankLabel), "To rank (XP):", L"До звания (XP):"},
     };
     for (const auto& text : texts)
         lstrcpynA(text.buffer, text.english, text.capacity);
@@ -481,7 +481,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(
         ? m_pProfile->State()
         : CPoliceCareerProfile::SState{};
     const std::uint8_t nCurrentBin =
-        policeState.nCurrentBin;
+        policeState.ServiceBin();
     const auto* const pRank =
         PoliceCareerProgression::RankForBin(nCurrentBin);
     if (bPoliceProfile && !pRank)
@@ -500,48 +500,46 @@ void CPoliceCareerMenu::OnPresentSubMenu(
         }
     }
 
-    char szCases[64]{};
+    char szExperience[64]{};
     char szRank[64]{};
-    char szVehicles[64]{};
+    char szRemaining[64]{};
     if (bPoliceProfile)
     {
         wsprintfA(
-            szCases, "%u/15",
-            static_cast<unsigned>(
-                PoliceCareerProgression::ClosedCaseCount(
-                    nCurrentBin)));
+            szExperience, "%lu XP",
+            static_cast<unsigned long>(policeState.nExperience));
         wsprintfA(
             szRank, "%u/5",
             static_cast<unsigned>(nRank));
-        wsprintfA(
-            szVehicles, "%u/4",
-            static_cast<unsigned>(
-                PoliceFleetProgression::UnlockedVehicleCount(
-                    nCurrentBin)));
+        const auto remaining = PoliceCareerProgression::ExperienceToNextRank(policeState.nExperience);
+        if (remaining != 0u)
+            wsprintfA(szRemaining, "%lu", static_cast<unsigned long>(remaining));
+        else
+            lstrcpynA(szRemaining, "MAX", sizeof(szRemaining));
     }
     else
     {
-        lstrcpynA(szCases, "--", sizeof(szCases));
+        lstrcpynA(szExperience, "--", sizeof(szExperience));
         lstrcpynA(szRank, "--", sizeof(szRank));
-        lstrcpynA(szVehicles, "--", sizeof(szVehicles));
+        lstrcpynA(szRemaining, "--", sizeof(szRemaining));
     }
 
     CFEngPackage package(kMainMenuSubPackage);
-    const bool bCaseLabel = package.SetTextNode(
-        kCareerLabelObjectHash, m_szCaseLabel);
+    const bool bExperienceLabel = package.SetTextNode(
+        kCareerLabelObjectHash, m_szExperienceLabel);
     const bool bRankLabel = package.SetTextNode(
         kBountyLabelObjectHash, m_szRankLabel);
-    const bool bVehicleLabel = package.SetTextNode(
-        kCashLabelObjectHash, m_szVehicleLabel);
-    const bool bCases = package.SetTextNode(
-        kCareerDataObjectHash, szCases);
+    const bool bNextRankLabel = package.SetTextNode(
+        kCashLabelObjectHash, m_szNextRankLabel);
+    const bool bExperience = package.SetTextNode(
+        kCareerDataObjectHash, szExperience);
     const bool bRank = package.SetTextNode(
         kBountyDataObjectHash, szRank);
-    const bool bVehicles = package.SetTextNode(
-        kCashDataObjectHash, szVehicles);
+    const bool bRemaining = package.SetTextNode(
+        kCashDataObjectHash, szRemaining);
     if (!m_bSubMenuPresentationLogged &&
-        bCaseLabel && bRankLabel && bVehicleLabel &&
-        bCases && bRank && bVehicles)
+        bExperienceLabel && bRankLabel && bNextRankLabel &&
+        bExperience && bRank && bRemaining)
     {
         m_bSubMenuPresentationLogged = true;
         Log("Police menu title and profile statistics reached native FNG nodes");

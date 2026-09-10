@@ -47,6 +47,15 @@ Promotion does not issue or select a car: newly eligible vehicles remain free
 purchases at the dealer. XP is not spent on promotion and continues accumulating
 at the maximum rank, with saturation at the uint32 limit.
 
+### Progress display
+
+The Police submenu's three native statistic rows show:
+
+- **Experience / Опыт**: total XP, for example `27000 XP`.
+- **Rank / Ранг**: current tier, for example `2/5`.
+- **To rank (XP) / До звания (XP)**: XP still needed, for example `73000`;
+  `MAX` at the final rank.
+
 ### Story campaign
 
 `PoliceCampaignDirector` retains 15 independent cases from Sonny through Razor.
@@ -289,12 +298,12 @@ while Police Career intent is set and changes:
 
 - the two stock title nodes to `меню полиции`;
 - the captions to `Продолжить`, `Автопарк` and conditional `Сохранить`;
-- `CAREER_DATA` to closed cases out of 15;
-- `BOUNTY_DATA` to the Police Career rank tier out of 5;
-- `CASH_DATA` to unlocked department vehicles out of 4.
+- `CAREER_DATA` to total XP;
+- `BOUNTY_DATA` to the XP-derived rank tier out of 5;
+- `CASH_DATA` to remaining XP before the next rank, or `MAX`.
 
-The values are derived from the Police sidecar's service bin, through
-`PoliceCareerProgression` and `PoliceFleetProgression`. Pressing Back clears
+The values are derived from the Police sidecar's cumulative XP through
+`PoliceCareerProgression`. Pressing Back clears
 Police Career intent before returning to the ordinary main menu.
 
 Both careers use the stock `Car_Select.fng` and its native controller.

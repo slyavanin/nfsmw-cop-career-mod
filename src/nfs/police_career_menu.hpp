@@ -87,9 +87,9 @@ private:
     char m_szMenuTitle[64] = "Police menu";
     char m_szContinueLabel[64] = "Continue";
     char m_szMotorPoolLabel[64] = "Motor Pool";
-    char m_szCaseLabel[64] = "Cases:";
+    char m_szExperienceLabel[64] = "Experience:";
     char m_szRankLabel[64] = "Rank:";
-    char m_szVehicleLabel[64] = "Vehicles:";
+    char m_szNextRankLabel[64] = "To rank (XP):";
     char m_szPrologueWarning[256] =
         "Complete the main Career prologue in the current profile first.";
 };
