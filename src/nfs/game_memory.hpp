@@ -11,6 +11,9 @@ namespace address {
 inline constexpr std::uintptr_t PreferredImageBase = 0x00400000u;
 
 namespace function {
+inline constexpr std::uintptr_t CorrectCameraCollision = 0x00470FE0u;
+inline constexpr std::uintptr_t QueryWorldCollision = 0x007854B0u;
+inline constexpr std::uintptr_t CameraColliderAccess = 0x004710B9u;
 inline constexpr std::uintptr_t SimableKill = 0x006851D0u;
 inline constexpr std::uintptr_t SimableGetRigidBody = 0x00686AB0u;
 inline constexpr std::uintptr_t RigidBodyGetSimable = 0x00670DF0u;
@@ -348,6 +351,10 @@ inline constexpr std::uintptr_t SetPursuitBoardBounty = 0x00568EA0u;
 }  // namespace function
 
 namespace callsite {
+inline constexpr std::uintptr_t CorrectCameraCollision[] = {
+    0x00477480u, 0x0047DDCBu, 0x00483935u, 0x0048398Fu};
+inline constexpr std::uintptr_t CameraWorldCollision[] = {
+    0x00470E93u, 0x00472103u};
 inline constexpr std::uintptr_t OffRoadPerpetratorProfile = 0x00420726u;
 inline constexpr std::uintptr_t OffRoadProfileLookup = 0x0042072Eu;
 inline constexpr std::uintptr_t OffRoadProfileDefault = 0x00420740u;
@@ -685,6 +692,7 @@ inline constexpr std::size_t CopSpawnServiceReset = 11u;
 }  // namespace slot
 
 namespace layout {
+inline constexpr std::size_t CameraWorldCollider = 0x24u;
 // Offsets are relative to the named primary object, except the IRigidBody
 // interface offset. Validated against local speed.exe SHA256 325304a2...a968.
 inline constexpr std::size_t SimableRigidBody = 0x4Cu;

@@ -317,6 +317,12 @@ private:
             inPursuit, roadBlock);
     }
 
+    static bool CameraBarrierFilterEnabled() {
+        auto& self = Instance();
+        return self.m_config.m_bIgnoreTrackBarriers &&
+            self.m_barrierFilter.IsAppliedTo(cpa::nfs::CSimable(self.PlayerSimable()));
+    }
+
     static void CPA_CDECL HookKnockoutRacer(void* racerSimable) {
         Instance().OnKnockoutRacer(racerSimable);
     }
@@ -9112,6 +9118,9 @@ private:
         m_world.m_bBarrierFilterSupported = cpa::nfs::CPlayerBarrierFilter::IsSupported();
         if (m_config.m_bIgnoreTrackBarriers && !m_world.m_bBarrierFilterSupported) {
             DebugWrite("player collision layout unavailable; track-barrier bypass disabled");
+        }
+        if (!cpa::nfs::CCameraBarrierFilter::Install(&CameraBarrierFilterEnabled)) {
+            DebugWrite("camera collision adapters unavailable; camera barrier filtering disabled");
         }
         InstallSetCopGoalDetour();
         InstallScriptSpawnCopDetour();

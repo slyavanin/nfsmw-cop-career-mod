@@ -4,6 +4,12 @@
 
 namespace cpa::profile {
 
+inline constexpr std::uint8_t kExpectedCorrectCameraCollision[] = {
+    0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81, 0xEC, 0xE4, 0, 0, 0};
+inline constexpr std::uint8_t kExpectedQueryWorldCollision[] = {
+    0x6A, 0xFF, 0x68, 0x88, 0x21, 0x88, 0, 0x64, 0xA1, 0, 0, 0, 0};
+inline constexpr std::uint8_t kExpectedCameraColliderAccess[] = {0x8B, 0x4E, 0x24};
+
 inline constexpr std::uint8_t kExpectedSimableGetRigidBody[] = {
     0x8B, 0x41, 0x4C, 0xC3};
 inline constexpr std::uint8_t kExpectedRigidBodyGetSimable[] = {

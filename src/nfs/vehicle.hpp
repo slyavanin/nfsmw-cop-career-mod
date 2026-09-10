@@ -18,6 +18,7 @@ public:
     // Apply also checks the executable profile; callers need not call IsSupported.
     bool Apply(const CSimable& currentPlayer);
     void Restore(const CSimable& currentPlayer);
+    bool IsAppliedTo(const CSimable& currentPlayer) const;
 
 private:
     void* m_player = nullptr;
@@ -39,6 +40,13 @@ public:
 
 private:
     void* m_pNativeSimable = nullptr;
+};
+
+// Installs only camera callsite adapters, leaving other world queries untouched.
+// The callback is evaluated on the gameplay thread and must remain valid.
+class CCameraBarrierFilter final {
+public:
+    static bool Install(bool (*enabled)());
 };
 
 class CAIVehicle final {

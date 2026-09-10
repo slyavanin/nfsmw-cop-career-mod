@@ -261,6 +261,14 @@ are preserved. This replaces the previous global barrier removal. The layout
 and filtering instructions were checked in the local executable and debugger;
 driving through barriers was confirmed in-game.
 
+Camera collision adapters apply the same exclusion while the player filter is
+active. They cover the camera collider correction and the camera helpers'
+separate world queries. The camera mask is restored after each correction, with
+its candidate cache invalidated on both changes. Other world obstacles retain
+their native collision behavior. Camera callsites and calling conventions were
+checked against the local executable; camera behavior was confirmed in-game
+by the developer.
+
 With `[PoliceSiren] Enabled = 1`, the player uses the game's native spatial
 police siren mode. `ActiveState` selects the native audio-state value from `0`
 through `3`. The final per-frame audio snapshot supplies that value to the

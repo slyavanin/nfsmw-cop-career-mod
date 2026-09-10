@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "core/calling_conventions.hpp"
+#include "core/code_patch.hpp"
 #include "core/game_memory.hpp"
 #include "nfs/executable_profile.hpp"
 #include "nfs/game_memory.hpp"
@@ -63,6 +64,51 @@ void ClearCollisionCache(void* collider) {
         game::address::function::ClearWorldColliderCache))(collider);
 }
 
+using CorrectCameraFn = bool(CPA_THISCALL*)(void*, void*, void*);
+using QueryWorldFn = int(CPA_THISCALL*)(void*, void*, void*, int);
+bool (*CameraBarrierEnabled)() = nullptr;
+
+bool CPA_FASTCALL CorrectCamera(void* camera, void*, void* position, void* target) {
+    const auto original = reinterpret_cast<CorrectCameraFn>(GameMemory::Rebase(
+        game::address::function::CorrectCameraCollision));
+    void* collider = nullptr;
+    if (CameraBarrierEnabled && CameraBarrierEnabled() &&
+        GameMemory::IsReadable(camera, game::layout::CameraWorldCollider + sizeof(void*))) {
+        collider = game::Field<void*>(camera, game::layout::CameraWorldCollider);
+        if (!IsWritableObject(collider, game::layout::WorldColliderSize)) collider = nullptr;
+    }
+    if (!collider) return original(camera, position, target);
+    auto& mask = game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask);
+    const auto savedBit = mask & kBarrierExclusion;
+    if (!savedBit) {
+        mask |= kBarrierExclusion;
+        ClearCollisionCache(collider);
+    }
+    // 470FE0h updates the camera's WCollider, then uses its cached candidates
+    // for obstruction and ground checks. Both must see the same exclusion.
+    const bool result = original(camera, position, target);
+    if (!savedBit) {
+        mask &= ~kBarrierExclusion;
+        ClearCollisionCache(collider);
+    }
+    return result;
+}
+
+int CPA_FASTCALL CameraWorldQuery(void* query, void*, void* segment, void* result, int flags) {
+    const auto original = reinterpret_cast<QueryWorldFn>(GameMemory::Rebase(
+        game::address::function::QueryWorldCollision));
+    if (!CameraBarrierEnabled || !CameraBarrierEnabled())
+        return original(query, segment, result, flags);
+    // Camera helpers construct a separate {exclusionMask, flags} query on the
+    // stack. Preserve the native function's changes to the second field.
+    auto& mask = *static_cast<std::uint32_t*>(query);
+    const auto savedBit = mask & kBarrierExclusion;
+    mask |= kBarrierExclusion;
+    const int hit = original(query, segment, result, flags);
+    mask = (mask & ~kBarrierExclusion) | savedBit;
+    return hit;
+}
+
 }  // namespace
 
 bool CPlayerBarrierFilter::IsSupported() {
@@ -119,6 +165,70 @@ void CPlayerBarrierFilter::Restore(const CSimable& currentPlayer) {
     }
     m_player = m_body = m_collider = nullptr;
     m_bodyBit = m_colliderBit = 0;
+}
+
+bool CPlayerBarrierFilter::IsAppliedTo(const CSimable& currentPlayer) const {
+    void* player = currentPlayer.GetNativeObject();
+    void* body = nullptr;
+    void* collider = nullptr;
+    return m_player && m_player == player &&
+        PlayerCollisionObjects(player, body, collider) &&
+        m_body == body && m_collider == collider &&
+        (game::Field<std::uint32_t>(body, game::layout::RigidBodyExclusionMask) & kBarrierExclusion) &&
+        (game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask) & kBarrierExclusion);
+}
+
+bool CCameraBarrierFilter::Install(bool (*enabled)()) {
+    static bool installed = false;
+    if (installed) return true;
+    if (!enabled || !CPlayerBarrierFilter::IsSupported() ||
+        !MatchesCode(game::address::function::CorrectCameraCollision,
+            profile::kExpectedCorrectCameraCollision) ||
+        !MatchesCode(game::address::function::QueryWorldCollision,
+            profile::kExpectedQueryWorldCollision) ||
+        !MatchesCode(game::address::function::CameraColliderAccess,
+            profile::kExpectedCameraColliderAccess)) return false;
+
+    struct CallPatch {
+        std::uintptr_t address;
+        std::uint8_t expected[5];
+        std::uint8_t replacement[5];
+    } patches[6]{};
+    std::size_t count = 0;
+    const auto prepare = [&](std::uintptr_t address, std::uintptr_t original, const void* hook) {
+        auto& patch = patches[count++];
+        patch.address = address;
+        auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(address));
+        patch.expected[0] = patch.replacement[0] = 0xE8;
+        const auto oldOffset = static_cast<std::int32_t>(original - (address + 5));
+        const auto newOffset = static_cast<std::int32_t>(
+            reinterpret_cast<std::intptr_t>(hook) - reinterpret_cast<std::intptr_t>(call + 5));
+        std::memcpy(patch.expected + 1, &oldOffset, sizeof(oldOffset));
+        std::memcpy(patch.replacement + 1, &newOffset, sizeof(newOffset));
+        return GameMemory::IsExecutableAddress(call) && GameMemory::IsReadable(call, 5) &&
+            std::memcmp(call, patch.expected, 5) == 0;
+    };
+    for (auto address : game::address::callsite::CorrectCameraCollision)
+        if (!prepare(address, game::address::function::CorrectCameraCollision,
+                reinterpret_cast<const void*>(&CorrectCamera))) return false;
+    for (auto address : game::address::callsite::CameraWorldCollision)
+        if (!prepare(address, game::address::function::QueryWorldCollision,
+                reinterpret_cast<const void*>(&CameraWorldQuery))) return false;
+
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& patch = patches[i];
+        if (!CodePatcher::Patch(patch.address, patch.expected, patch.replacement, 5, false)) {
+            while (i > 0) {
+                const auto& previous = patches[--i];
+                CodePatcher::Patch(previous.address, previous.expected, previous.replacement, 5, true);
+            }
+            // Any adapter left after a failed rollback remains a native passthrough.
+            return false;
+        }
+    }
+    CameraBarrierEnabled = enabled;
+    installed = true;
+    return true;
 }
 
 CSimable::CSimable(void* pNativeSimable)
