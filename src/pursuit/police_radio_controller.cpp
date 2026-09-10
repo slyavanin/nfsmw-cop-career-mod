@@ -323,9 +323,10 @@ bool PoliceRadioController::ShouldSuppressLostVisual(
     std::uint32_t now) const {
     return (targetSwitchPending_ &&
             DeadlinePending(targetSwitchDeadline_, now)) ||
-        (outcomePursuit_ != nullptr &&
-         (!outcomeHoldFinished_ ||
-          DeadlinePending(outcomeHoldUntil_, now)));
+        // The playback deadline is not the lifetime of the arrested outcome.
+        // Synchronize releases it when SoundAI drops the old pursuit, or when
+        // a new active pursuit supersedes it.
+        outcomePursuit_ != nullptr;
 }
 
 PoliceRadioPromotion
@@ -395,7 +396,10 @@ PoliceRadioController::PromoteAfterNativeSync(
         result.nativeAiPursuit != selectedPursuit;
 
     if (!nfs::CAIPursuit(selectedPursuit).
-            IsPerpBusted()) {
+            IsPerpBusted() &&
+        nfs::CAIPursuit(selectedPursuit).GetStatus() !=
+            nfs::PursuitStatus::Busted &&
+        selectedPursuit != outcomePursuit_) {
         auto& state = game::Field<int>(
             soundAi,
             game::layout::SoundAiPursuitState);

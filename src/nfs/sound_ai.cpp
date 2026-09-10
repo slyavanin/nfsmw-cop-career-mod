@@ -1164,6 +1164,17 @@ SoundAiFacade::DispatchAiPerpBustedOutcome(
     update.previousFocus = game::Field<int>(
         soundAi, game::layout::SoundAiFocus);
     update.voiceActorCount = VoiceActorCount(activity);
+    // Preserve the result even if the actor is not ready to speak this frame.
+    // Otherwise the native lost-target machine can run before our retry.
+    game::Field<std::uint32_t>(
+        soundAi, game::layout::SoundAiFlags) |=
+        game::layout::SoundAiFlagBusted;
+    game::Field<int>(
+        soundAi, game::layout::SoundAiFocus) =
+        game::layout::SoundAiFocusTerminal;
+    game::Field<int>(
+        soundAi, game::layout::SoundAiPursuitState) =
+        game::layout::SoundAiPursuitStateInactive;
     // MessageAiPerpBusted picks an arbitrary native cop and returns void,
     // including when no actor can report. Use the player's registered actor
     // and the exact Arrest_Arrest virtual called by that handler (0x70AD28).
@@ -1184,19 +1195,6 @@ SoundAiFacade::DispatchAiPerpBustedOutcome(
     reinterpret_cast<ReportSuspectManeuverFn>(GameMemory::Rebase(
         game::address::function::EaxCopReportArrest))(actor);
 
-    // The promoted AI pursuit occupies the local speech slot only for radio.
-    // Mirror the terminal markers used by MessagePerpBusted so the ordinary
-    // lost-target state machine cannot enqueue a contradictory outcome.
-    game::Field<std::uint32_t>(
-        soundAi, game::layout::SoundAiFlags) |=
-        game::layout::SoundAiFlagBusted;
-    game::Field<int>(
-        soundAi, game::layout::SoundAiFocus) =
-        game::layout::SoundAiFocusTerminal;
-    game::Field<int>(
-        soundAi,
-        game::layout::SoundAiPursuitState) =
-        game::layout::SoundAiPursuitStateInactive;
     update.dispatched = true;
     return update;
 }

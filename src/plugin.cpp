@@ -2483,6 +2483,9 @@ private:
             static_cast<LONG>(
                 m_world.m_dwSuppressLostVisualUntil - now) > 0;
         void* pursuit = m_pursuit.NativePursuit();
+        const bool busted = PursuitApi::IsSupported(pursuit) &&
+            (PursuitApi::IsPerpBusted(pursuit) ||
+             PursuitApi::Status(pursuit) == PursuitStatus::Busted);
         const bool positivePlayerObservation =
             PlayerPursuitPresentationActive() &&
             PursuitApi::IsSupported(pursuit) &&
@@ -2490,7 +2493,7 @@ private:
             (m_player.GetPursuitAI().canSeeTarget ||
              CAIPursuit(pursuit).IsPerpInSight());
         if (PoliceRuntimeHooksActive() &&
-            (explicitHold || positivePlayerObservation ||
+            (busted || explicitHold || positivePlayerObservation ||
              m_pursuit.GetTargetSelector().IsInProgress() ||
              m_pursuit.GetRadio().ShouldSuppressLostVisual(now))) {
             DebugWrite(
@@ -2717,6 +2720,14 @@ private:
             PursuitApi::IsSupported(m_pursuit.NativePursuit())
                 ? m_pursuit.NativePursuit()
                 : nullptr;
+
+        // The native participant callback may already have ended membership.
+        // Publish the arrest before the branch below drops its last reference.
+        if (nativePursuit &&
+            (PursuitApi::IsPerpBusted(nativePursuit) ||
+             PursuitApi::Status(nativePursuit) == PursuitStatus::Busted)) {
+            SynchronizePoliceRadioContext();
+        }
 
         if (m_pursuit.NativeJoinFailed() &&
             m_pursuit.GetSession().IsJoining()) {
@@ -4783,6 +4794,7 @@ private:
             // The stopped offender can outlive its native pursuit task. Release
             // PlayerCar only after latching the arrest; waiting for EndPursuit
             // leaves detection blocked by an otherwise valid terminal task.
+            SynchronizePoliceRadioContext();
             DetachPlayerFromPursuit();
             InterlockedExchangePointer(&m_pursuit.PendingVehicle(), nullptr);
             m_pursuit.FocusTarget() = nullptr;
