@@ -9,8 +9,7 @@ namespace cpa
 // frame. LONG fields are intentionally compatible with Win32 interlocked APIs.
 struct SPoliceWorld
 {
-    bool m_bBarrierFunctionsSupported = false;
-    bool m_bBarriersSuppressed = false;
+    bool m_bBarrierFilterSupported = false;
     bool m_bAbilityPatchesInstalled = false;
     bool m_bAbilityPatchMismatchLogged = false;
     DWORD m_dwNextAbilityPatchAttempt = 0;

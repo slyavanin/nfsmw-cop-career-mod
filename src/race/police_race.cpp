@@ -71,6 +71,7 @@ bool CPoliceRace::AddArrestedOpponent(
     void* pEvent, void* pRacer)
 {
     if (!pRacer || !PublishEvent(pEvent) ||
+        IsFinishedOpponent(pEvent, pRacer) ||
         ContainsResolvedOpponent(
             m_pArrestedOpponents,
             m_nArrestedOpponentCount,

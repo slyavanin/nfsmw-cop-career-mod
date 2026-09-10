@@ -244,10 +244,22 @@ that pointer from surviving into FREEROAM. The same one-shot bridge remains
 available when the pursuit continues there. The original race-only manager
 ceiling is restored once the spawned units have detached.
 
-With `IgnoreTrackBarriers = 1`, the game's loaded race barriers are suppressed
-when police-player mode begins and restored when it ends. This does not enable
-general no-collision: vehicles, traffic, scenery, and ordinary world geometry
-remain solid.
+In a police race, PlayerCar finish and knockout notifications do not decide
+the result. Arresting every opponent wins, regardless of the player's track
+position. A finished opponent cannot subsequently count as an arrest; once all
+opponents are arrested, finished, or disabled, any non-arrest means defeat.
+The result screen receives the police outcome instead of the player's lap rank.
+
+With `IgnoreTrackBarriers = 1`, the police player receives the native traffic
+collision exclusion bit (`0x40`) after the race timer starts. It is applied to
+all police-player races, independently of `RequirePursuitRaces` and Rework's
+pursuit-race setting. The bit is written to
+both RigidBody and WCollider, with the collision cache invalidated through the
+native cleanup routine. Race barriers remain visible and solid for racers.
+The original bit is restored when the police race mode ends; other mask bits
+are preserved. This replaces the previous global barrier removal. The layout
+and filtering instructions were checked in the local executable and debugger;
+driving through barriers was confirmed in-game.
 
 With `[PoliceSiren] Enabled = 1`, the player uses the game's native spatial
 police siren mode. `ActiveState` selects the native audio-state value from `0`
@@ -429,6 +441,13 @@ lifecycle and the rules for adding further archives.
   addresses and layouts. Compatibility facades remain only for call sites
   that have not yet crossed a subsystem boundary; new subsystem APIs use
   typed native views.
+- `CPlayerBarrierFilter::Apply(const CSimable&)` and `Restore(const CSimable&)`
+  manage the player's barrier exclusion bit on the gameplay thread. Both guard
+  native access with the executable profile; `Apply` returns false when the
+  profile or live collision objects are unavailable. Pass the current player
+  again on restoration so an old world pointer is never dereferenced. Collision
+  addresses, slots and layouts live in `nfs/game_memory.hpp`, with byte signatures
+  in `nfs/executable_profile.hpp`.
 - `GameMemory`, `SettingsLoader`, `Logger`, and `CodePatcher` encapsulate
   process memory, configuration, diagnostics, and guarded executable writes.
 - `PlayerPursuitAiNativeApi` contains the raw native vtable thunks, while

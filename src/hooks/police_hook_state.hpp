@@ -20,6 +20,7 @@ struct SPoliceHookState
     hooks::InitializeCarSfxContainerFn m_pInitializeCarSfxContainer = nullptr;
     hooks::SetSoundControlFlagFn m_pSetSoundControlFlag = nullptr;
     hooks::ScriptSpawnCopFn m_pScriptSpawnCop = nullptr;
+    hooks::KnockoutRacerFn m_pKnockoutRacer = nullptr;
     hooks::NotifyRaceFinishedFn m_pNotifyRaceFinished = nullptr;
     hooks::CopManagerUpdateFn m_pCopManagerUpdate = nullptr;
     hooks::PursuitSupportRequestFn m_pPursuitSupportRequest = nullptr;

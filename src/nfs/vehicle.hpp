@@ -8,6 +8,24 @@
 namespace cpa::nfs {
 
 class CIVehicle;
+class CSimable;
+
+// A reversible, per-player lease on the native traffic barrier exclusion bit.
+// Call on the gameplay thread; pass the current player, never a saved Simable.
+class CPlayerBarrierFilter final {
+public:
+    static bool IsSupported();
+    // Apply also checks the executable profile; callers need not call IsSupported.
+    bool Apply(const CSimable& currentPlayer);
+    void Restore(const CSimable& currentPlayer);
+
+private:
+    void* m_player = nullptr;
+    void* m_body = nullptr;
+    void* m_collider = nullptr;
+    std::uint32_t m_bodyBit = 0;
+    std::uint32_t m_colliderBit = 0;
+};
 
 class CSimable final {
 public:

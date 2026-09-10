@@ -5,6 +5,7 @@
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
+#include "nfs/executable_profile.hpp"
 #include "nfs/game_memory.hpp"
 
 namespace cpa::nfs {
@@ -13,7 +14,112 @@ namespace {
 using GetInterfaceHandleFn = void*(CPA_CDECL*)();
 using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 
+// Local exe 325304a2...a968: 783C98h skips collision instances when their
+// flags intersect the query mask. Live BARRIER_SPLINE_500/501/502/505/520/2021
+// instances have C0h; traffic uses 40h, while PlayerCar and racers use zero.
+constexpr std::uint32_t kBarrierExclusion = 0x40;
+
+template <std::size_t N>
+bool MatchesCode(std::uintptr_t address, const std::uint8_t (&bytes)[N]) {
+    const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
+    return GameMemory::IsExecutableAddress(code) &&
+        GameMemory::IsReadable(code, N) && std::memcmp(code, bytes, N) == 0;
+}
+
+bool IsWritableObject(void* object, std::size_t size) {
+    MEMORY_BASIC_INFORMATION info{};
+    if (!object || !VirtualQuery(object, &info, sizeof(info)) ||
+        info.State != MEM_COMMIT || (info.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+        return false;
+    const auto protection = info.Protect & 0xFF;
+    const auto start = reinterpret_cast<std::uintptr_t>(object);
+    const auto end = reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize;
+    return (protection == PAGE_READWRITE || protection == PAGE_WRITECOPY ||
+            protection == PAGE_EXECUTE_READWRITE || protection == PAGE_EXECUTE_WRITECOPY) &&
+        start <= end && size <= end - start;
+}
+
+bool PlayerCollisionObjects(void* player, void*& body, void*& collider) {
+    // ISimable::GetRigidBody returns the secondary IRigidBody at RigidBody+48h.
+    if (!GameMemory::IsReadable(player, game::layout::SimableRigidBody + sizeof(void*)) ||
+        GameMemory::VirtualFunction<void*>(player, game::slot::SimableGetRigidBody) !=
+            reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::SimableGetRigidBody))) return false;
+    auto* rigid = game::Field<std::uint8_t*>(player, game::layout::SimableRigidBody);
+    if (reinterpret_cast<std::uintptr_t>(rigid) < game::layout::RigidBodyInterface ||
+        GameMemory::VirtualFunction<void*>(rigid, game::slot::RigidBodyGetSimable) !=
+            reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::RigidBodyGetSimable))) return false;
+    body = rigid - game::layout::RigidBodyInterface;
+    if (!IsWritableObject(body, game::layout::RigidBodyExclusionMask + sizeof(std::uint32_t)) ||
+        game::Field<void*>(body, game::layout::RigidBodySimable) != player) return false;
+    collider = game::Field<void*>(body, game::layout::RigidBodyWorldCollider);
+    return IsWritableObject(collider, game::layout::WorldColliderSize);
+}
+
+void ClearCollisionCache(void* collider) {
+    // Native thiscall, no stack arguments. Releases cached lists and clears
+    // WCollider+80h; the next native update rebuilds them using the new mask.
+    using Function = void(CPA_THISCALL*)(void*);
+    reinterpret_cast<Function>(GameMemory::Rebase(
+        game::address::function::ClearWorldColliderCache))(collider);
+}
+
 }  // namespace
+
+bool CPlayerBarrierFilter::IsSupported() {
+    using namespace game::address::function;
+    return MatchesCode(SimableGetRigidBody, profile::kExpectedSimableGetRigidBody) &&
+        MatchesCode(RigidBodyGetSimable, profile::kExpectedRigidBodyGetSimable) &&
+        MatchesCode(InitializeRigidBodyExclusionMask,
+            profile::kExpectedInitializeRigidBodyExclusionMask) &&
+        MatchesCode(InitializeWorldColliderExclusionMask,
+            profile::kExpectedInitializeWorldColliderExclusionMask) &&
+        MatchesCode(FilterWorldCollisionInstance, profile::kExpectedFilterWorldCollisionInstance) &&
+        MatchesCode(game::address::function::ClearWorldColliderCache,
+            profile::kExpectedClearWorldColliderCache);
+}
+
+bool CPlayerBarrierFilter::Apply(const CSimable& currentPlayer) {
+    if (!IsSupported()) return false;
+    void* player = currentPlayer.GetNativeObject();
+    void* body = nullptr;
+    void* collider = nullptr;
+    if (!PlayerCollisionObjects(player, body, collider)) return false;
+    if (m_player != player || m_body != body || m_collider != collider) {
+        Restore(currentPlayer);
+        m_player = player;
+        m_body = body;
+        m_collider = collider;
+        m_bodyBit = game::Field<std::uint32_t>(body, game::layout::RigidBodyExclusionMask) & kBarrierExclusion;
+        m_colliderBit = game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask) & kBarrierExclusion;
+    }
+    auto& bodyMask = game::Field<std::uint32_t>(body, game::layout::RigidBodyExclusionMask);
+    auto& colliderMask = game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask);
+    if (!(bodyMask & kBarrierExclusion) || !(colliderMask & kBarrierExclusion)) {
+        bodyMask |= kBarrierExclusion;
+        colliderMask |= kBarrierExclusion;
+        ClearCollisionCache(collider);
+    }
+    return true;
+}
+
+void CPlayerBarrierFilter::Restore(const CSimable& currentPlayer) {
+    void* player = currentPlayer.GetNativeObject();
+    void* body = nullptr;
+    void* collider = nullptr;
+    // Reacquire through the live player: the old world may already be destroyed.
+    if (m_player && m_player == player && IsSupported() &&
+        PlayerCollisionObjects(player, body, collider) && m_body == body) {
+        auto& mask = game::Field<std::uint32_t>(body, game::layout::RigidBodyExclusionMask);
+        mask = (mask & ~kBarrierExclusion) | m_bodyBit;
+        if (m_collider == collider) {
+            auto& worldMask = game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask);
+            worldMask = (worldMask & ~kBarrierExclusion) | m_colliderBit;
+            ClearCollisionCache(collider);
+        }
+    }
+    m_player = m_body = m_collider = nullptr;
+    m_bodyBit = m_colliderBit = 0;
+}
 
 CSimable::CSimable(void* pNativeSimable)
     : m_pNativeSimable(pNativeSimable)

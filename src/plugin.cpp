@@ -317,6 +317,10 @@ private:
             inPursuit, roadBlock);
     }
 
+    static void CPA_CDECL HookKnockoutRacer(void* racerSimable) {
+        Instance().OnKnockoutRacer(racerSimable);
+    }
+
     static int CPA_CDECL HookNotifyRaceFinished(
         void* racerSimable) {
         return Instance().OnNotifyRaceFinished(
@@ -328,6 +332,7 @@ private:
     SPoliceConfiguration m_config;
     SPoliceHookState m_hooks;
     SPoliceWorld m_world;
+    cpa::nfs::CPlayerBarrierFilter m_barrierFilter;
     CPolicePlayerLifecycle m_lifecycle;
     CPolicePlayer m_player{&LogMessage};
     CPolicePursuit m_pursuit;
@@ -1236,32 +1241,21 @@ private:
         }
     }
 
-    void SuppressTrackBarriers() {
-        if (!m_config.m_bIgnoreTrackBarriers || !m_world.m_bBarrierFunctionsSupported ||
-            m_world.m_bBarriersSuppressed) {
+    void ApplyPlayerBarrierFilter() {
+        if (!m_config.m_bIgnoreTrackBarriers) {
+            RestorePlayerBarrierFilter();
             return;
         }
-        void* status =
-            CRaceStatus::Get().GetNativeObject();
-        if (!status) return;
-        const auto disable = reinterpret_cast<BarrierFn>(
-            Rebase(game::address::function::DisableTrackBarriers));
-        disable(status);
-        m_world.m_bBarriersSuppressed = true;
-        DebugWrite("race barriers disabled for police-player mode");
+        const auto race = CRaceStatus::Get();
+        if (!m_world.m_bBarrierFilterSupported ||
+            !race.IsRaceTimerRunning() || !race.GetParameters()) {
+            return;
+        }
+        m_barrierFilter.Apply(CSimable(PlayerSimable()));
     }
 
-    void RestoreTrackBarriers() {
-        if (!m_world.m_bBarriersSuppressed) return;
-        void* status =
-            CRaceStatus::Get().GetNativeObject();
-        if (status && m_world.m_bBarrierFunctionsSupported) {
-            const auto enable = reinterpret_cast<BarrierFn>(
-                Rebase(game::address::function::EnableTrackBarriers));
-            enable(status);
-            DebugWrite("race barriers restored");
-        }
-        m_world.m_bBarriersSuppressed = false;
+    void RestorePlayerBarrierFilter() {
+        m_barrierFilter.Restore(CSimable(PlayerSimable()));
     }
 
     bool PolicePlayerMode(void** playerVehicleOut, void** playerSimableOut) {
@@ -1393,18 +1387,38 @@ private:
                 continue;
             }
             ++roster.opponents;
+            if (m_race.IsFinishedOpponent(race.GetParameters(), simable)) {
+                ++roster.escaped;
+                continue;
+            }
             if (info.IsBusted() ||
                 m_race.IsArrestedOpponent(
                     race.GetParameters(), simable)) {
                 ++roster.arrested;
                 continue;
             }
-            if (info.IsFinished() ||
-                m_race.IsFinishedOpponent(
-                    race.GetParameters(), simable)) {
+            if (info.IsFinished()) {
                 ++roster.escaped;
-            } else if (info.IsDisabled()) {
+            } else if (info.IsDisabled() || info.DidNotFinish()) {
                 ++roster.disabledWithoutArrest;
+            }
+        }
+        // Native teardown may remove the Simable from the live game-element
+        // table before the final HUD tick. Event records remain authoritative.
+        for (int i = 0; i < m_race.GetArrestedOpponentCount(); ++i) {
+            void* racer = m_race.GetArrestedOpponent(i);
+            if (m_race.IsArrestedOpponent(race.GetParameters(), racer) &&
+                !race.ContainsRacer(racer)) {
+                ++roster.opponents;
+                ++roster.arrested;
+            }
+        }
+        for (int i = 0; i < m_race.GetFinishedOpponentCount(); ++i) {
+            void* racer = m_race.GetFinishedOpponent(i);
+            if (m_race.IsFinishedOpponent(race.GetParameters(), racer) &&
+                !race.ContainsRacer(racer)) {
+                ++roster.opponents;
+                ++roster.escaped;
             }
         }
         return roster;
@@ -4864,8 +4878,8 @@ private:
 
     void FinalizePoliceRace(
         void* playerSimable, bool victory) {
-        if (!m_hooks.m_pNotifyRaceFinished ||
-            !IsReadable(playerSimable) ||
+        if (!IsReadable(playerSimable) ||
+            !CRaceStatus::Get().FindRacer(playerSimable).IsValid() ||
             m_race.GetRuntime().m_bResolutionInProgress) {
             return;
         }
@@ -4924,20 +4938,18 @@ private:
                 ++publishedFinishers;
             }
         }
-        const int result =
-            m_hooks.m_pNotifyRaceFinished(playerSimable);
-        // PlayerCar never crosses the finish trigger in a police objective,
-        // and the native notifier cannot map its police-side activity back
-        // to the ordinary racer result. Resolve that final participant
-        // explicitly, then close GRaceStatus through its stock setter.
-        const auto playerRacer =
-            raceStatus.FindRacer(playerSimable);
+        // The finish-line notifier recalculates placement from track progress
+        // and emits the ordinary race script event. Police results are owned
+        // by arrests, so publish the result before emitting any frontend event.
         const bool playerPublished =
-            victory
-                ? playerRacer.PublishFinished()
-                : playerRacer.PublishDidNotFinish();
+            raceStatus.PublishPoliceResult(playerSimable, victory);
         const bool raceClosed =
-            raceStatus.SetActivelyRacing(false);
+            playerPublished && raceStatus.SetActivelyRacing(false);
+        if (!raceClosed) {
+            m_race.GetRuntime().m_bResolutionInProgress = false;
+            DebugWrite("police result publication failed; completion deferred");
+            return;
+        }
         // The native finish script first publishes the transient placement
         // message. Its HUD action later constructs EShowResults, but a police
         // objective has no player finish-line action to perform that second
@@ -4993,12 +5005,12 @@ private:
         wsprintfA(
             line,
             "police %s objective handed to native race finish: "
-            "player=%p result=%ld raceOverMessage=%ld "
+            "player=%p raceOverMessage=%ld "
             "playerPublished=%ld raceClosed=%ld "
             "publishedArrests=%ld publishedFinishers=%ld "
             "arrested=%ld/%ld",
             victory ? "victory" : "failure",
-            playerSimable, result,
+            playerSimable,
             raceOverMessageQueued ? 1L : 0L,
             playerPublished ? 1L : 0L,
             raceClosed ? 1L : 0L,
@@ -5284,6 +5296,8 @@ private:
             m_pursuit.GetRadio().Clear();
             m_pursuit.GetBullhorn().Clear();
             m_race.Reset();
+            // Release only the current player's collision-mask lease.
+            RestorePlayerBarrierFilter();
             m_racerHeat.Reset();
             m_pursuit.GetDiagnostics().m_pBullhornFailure = nullptr;
             m_pursuit.GetDiagnostics().m_pRadioPromotedPursuit = nullptr;
@@ -5296,7 +5310,7 @@ private:
                 SetPolicePlayerMinimapClassification(false);
                 DetachPlayerFromPursuit();
                 ReleasePolicePlayerRequestState();
-                RestoreTrackBarriers();
+                RestorePlayerBarrierFilter();
                 m_pursuit.FocusTarget() = nullptr;
                 m_pursuit.GetDetection().m_pSpeedingCandidate = nullptr;
                 m_pursuit.GetDetection().m_nCandidateWorldGeneration = 0;
@@ -5412,9 +5426,6 @@ private:
             m_pursuit.GetDetection().m_dwNextRequest = 0;
             InterlockedExchangePointer(
                 &m_pursuit.PendingVehicle(), nullptr);
-            if (raceFeatures) {
-                SuppressTrackBarriers();
-            }
             SetPolicePlayerMinimapClassification(true);
             if (CRaceStatus::Get().IsFreeroam() &&
                 m_pursuitContinuation.IsSuspended()) {
@@ -5424,10 +5435,12 @@ private:
             }
             DebugWrite("police-player mode active");
         }
-        if (raceFeatures) {
-            SuppressTrackBarriers();
+        // Collision filtering is a police-player capability in every race.
+        // Rework's pursuit-race switch controls race features, not barriers.
+        if (RaceIsActive()) {
+            ApplyPlayerBarrierFilter();
         } else {
-            RestoreTrackBarriers();
+            RestorePlayerBarrierFilter();
         }
         m_lifecycle.EnterPatrol();
         m_lifecycle.SetRaceActive(policeArrestRace);
@@ -7188,62 +7201,85 @@ private:
         }
     }
 
+    void OnKnockoutRacer(void* racerSimable) {
+        void* player = nullptr;
+        if (!m_race.GetRuntime().m_bResolutionInProgress &&
+            PoliceArrestRaceActive() && PolicePlayerMode(nullptr, &player) &&
+            (!racerSimable || racerSimable == player)) {
+            // This script function also stops the vehicle and sends event 3.
+            // Clearing GRacerInfo::mKnockedOut afterwards is too late.
+            return;
+        }
+        m_hooks.m_pKnockoutRacer(racerSimable);
+    }
+
+    bool InstallKnockoutRacerDetour() {
+        if (m_hooks.m_pKnockoutRacer) return true;
+        constexpr auto address = game::address::function::KnockoutRacer;
+        constexpr std::size_t size = sizeof(kExpectedKnockoutRacerPrologue);
+        auto* target = reinterpret_cast<std::uint8_t*>(Rebase(address));
+        if (!cpa::GameMemory::IsExecutableAddress(target) ||
+            !IsReadable(target, size) ||
+            std::memcmp(target, kExpectedKnockoutRacerPrologue, size) != 0) {
+            DebugWrite("KnockoutRacer signature mismatch; police elimination guard disabled");
+            return false;
+        }
+        auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
+            nullptr, size + 5, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        if (!trampoline) return false;
+        std::memcpy(trampoline, target, size);
+        cpa::CodePatcher::WriteRelativeJump(trampoline + size, target + size);
+        FlushInstructionCache(GetCurrentProcess(), trampoline, size + 5);
+        std::uint8_t replacement[size];
+        std::memset(replacement, 0x90, size);
+        replacement[0] = 0xE9;
+        const auto displacement = static_cast<std::int32_t>(
+            reinterpret_cast<std::intptr_t>(&HookKnockoutRacer) -
+            reinterpret_cast<std::intptr_t>(target + 5));
+        std::memcpy(replacement + 1, &displacement, sizeof(displacement));
+        m_hooks.m_pKnockoutRacer = reinterpret_cast<KnockoutRacerFn>(trampoline);
+        if (!cpa::CodePatcher::Patch(address, kExpectedKnockoutRacerPrologue,
+                replacement, size, false)) {
+            m_hooks.m_pKnockoutRacer = nullptr;
+            VirtualFree(trampoline, 0, MEM_RELEASE);
+            return false;
+        }
+        DebugWrite("police player knockout guard installed");
+        return true;
+    }
+
     int OnNotifyRaceFinished(void* racerSimable) {
         if (!m_hooks.m_pNotifyRaceFinished) return 0;
-        if (m_race.GetRuntime().m_bResolutionInProgress) {
-            return m_hooks.m_pNotifyRaceFinished(
-                racerSimable);
-        }
-
         void* playerSimable = nullptr;
-        const bool policePlayer =
-            PolicePlayerMode(nullptr, &playerSimable);
-        if (policePlayer &&
-            racerSimable == playerSimable &&
-            PoliceArrestRaceActive()) {
-            // Crossing the finish line is not a police victory. Leave the
-            // participant and its timers alive; the objective controller will
-            // call this same native function after every opponent is arrested,
-            // or when an opponent escapes and the police side loses.
+        if (m_race.GetRuntime().m_bResolutionInProgress ||
+            !PoliceArrestRaceActive() ||
+            !PolicePlayerMode(nullptr, &playerSimable)) {
+            return m_hooks.m_pNotifyRaceFinished(racerSimable);
+        }
+        // Native null means PlayerCar, not an unrelated participant.
+        if (!racerSimable || racerSimable == playerSimable) {
             if (!m_race.GetRuntime().m_bFinishSuppressionLogged) {
-                DebugWrite(
-                    "ignored PlayerCar finish line in police race; "
-                    "arrest objective remains active");
+                DebugWrite("ignored PlayerCar finish in police race; arrest objective remains active");
                 m_race.GetRuntime().m_bFinishSuppressionLogged = true;
             }
             return 0;
         }
-
-        const bool policeOpponentFinished =
-            policePlayer &&
-            PoliceArrestRaceActive() &&
-            IsRaceOpponent(
-                racerSimable, playerSimable) &&
-            !m_race.IsArrestedOpponent(
-                RaceParameters(), racerSimable);
-        void* const eventIdentity =
-            policeOpponentFinished
-                ? RaceParameters()
-                : nullptr;
-        const int result =
-            m_hooks.m_pNotifyRaceFinished(
-                racerSimable);
-        if (policeOpponentFinished &&
-            eventIdentity) {
-            if (m_race.AddFinishedOpponent(
-                    eventIdentity, racerSimable)) {
-                char line[224]{};
-                wsprintfA(
-                    line,
-                    "unbusted racer crossed the finish line; "
-                    "removed from police targets: "
-                    "event=%p racer=%p finished=%ld",
-                    eventIdentity, racerSimable,
-                    m_race.GetFinishedOpponentCount());
-                DebugWrite(line);
-            }
+        const auto race = CRaceStatus::Get();
+        const auto racer = race.FindRacer(racerSimable);
+        if (!racer.IsValid()) {
+            return m_hooks.m_pNotifyRaceFinished(racerSimable);
         }
-        return result;
+        if (racer.IsBusted() ||
+            m_race.IsArrestedOpponent(race.GetParameters(), racerSimable)) {
+            return 0;
+        }
+        if (m_race.AddFinishedOpponent(race.GetParameters(), racerSimable)) {
+            racer.PublishFinished();
+            DebugWrite("racer finished; removed from police targets; objective continues");
+        }
+        // The original sends event 4 to the racing script, which can eliminate
+        // the last PlayerCar or end the event before the arrest controller runs.
+        return 0;
     }
 
     bool InstallNotifyRaceFinishedDetour() {
@@ -9072,20 +9108,10 @@ private:
         InstallFinalAudioSnapshotHook();
         InstallSoundControlFlagHook();
         InstallNotifyRaceFinishedDetour();
-        // The HUD vtable signature above identifies the supported executable.
-        // Other ASI mods may already detour the barrier functions, so requiring
-        // their original first bytes would incorrectly disable interoperability.
-        m_world.m_bBarrierFunctionsSupported =
-            IsReadable(
-                reinterpret_cast<void*>(
-                    Rebase(game::address::function::EnableTrackBarriers)),
-                1) &&
-            IsReadable(
-                reinterpret_cast<void*>(
-                    Rebase(game::address::function::DisableTrackBarriers)),
-                1);
-        if (m_config.m_bIgnoreTrackBarriers && !m_world.m_bBarrierFunctionsSupported) {
-            DebugWrite("barrier functions unavailable; track-barrier bypass disabled");
+        InstallKnockoutRacerDetour();
+        m_world.m_bBarrierFilterSupported = cpa::nfs::CPlayerBarrierFilter::IsSupported();
+        if (m_config.m_bIgnoreTrackBarriers && !m_world.m_bBarrierFilterSupported) {
+            DebugWrite("player collision layout unavailable; track-barrier bypass disabled");
         }
         InstallSetCopGoalDetour();
         InstallScriptSpawnCopDetour();
