@@ -24,6 +24,7 @@ struct SPoliceHookState
     hooks::CopManagerUpdateFn m_pCopManagerUpdate = nullptr;
     hooks::PursuitSupportRequestFn m_pPursuitSupportRequest = nullptr;
     hooks::SoundAiSyncPursuitFn m_pSoundAiSyncPursuit = nullptr;
+    hooks::SoundAiSyncPursuitFn m_pSoundAiUpdateVoiceActors = nullptr;
     hooks::SoundAiUpdatePoliceVehiclesFn
         m_pSoundAiUpdatePoliceVehicles = nullptr;
     hooks::MusicFlowSetControlFn m_pMusicFlowSetControl = nullptr;
@@ -64,6 +65,7 @@ struct SPoliceHookState
     bool m_bCopManagerAddVehicleInstalled = false;
     bool m_bPursuitSupportRequestInstalled = false;
     bool m_bSoundAiSyncPursuitInstalled = false;
+    bool m_bSoundAiUpdateVoiceActorsInstalled = false;
     bool m_bSoundAiUpdatePoliceVehiclesInstalled = false;
     bool m_bMusicFlowSetControlInstalled = false;
     bool m_bMusicFlowStopInteractiveInstalled = false;

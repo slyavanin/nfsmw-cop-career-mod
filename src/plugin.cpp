@@ -233,6 +233,10 @@ private:
         Instance().OnSoundAiSyncPursuit(soundAi);
     }
 
+    static void CPA_THISCALL HookSoundAiUpdateVoiceActors(void* soundAi) {
+        Instance().OnSoundAiUpdateVoiceActors(soundAi);
+    }
+
     static void CPA_THISCALL HookSoundAiUpdatePoliceVehicles(
         void* soundAi) {
         Instance().OnSoundAiUpdatePoliceVehicles(soundAi);
@@ -1729,6 +1733,7 @@ private:
             (PursuitApi::IsPerpBusted(pursuit) ||
              PursuitApi::Status(pursuit) ==
                  PursuitStatus::Busted);
+        SynchronizePlayerSpeechContext(m_soundAi.ResolvePrimary(soundActivity));
         const auto update = m_pursuit.GetRadio().Synchronize(
             soundActivity,
             voiceActor,
@@ -1810,7 +1815,7 @@ private:
             char line[256]{};
             wsprintfA(
                 line,
-                "native AI-offender busted radio outcome dispatched: "
+                "native PlayerCar arrest radio event requested: "
                 "pursuit=%p previousState=%ld previousFocus=%ld "
                 "actors=%ld",
                 pursuit,
@@ -1850,7 +1855,7 @@ private:
                 "native PlayerCar pursuit-start radio report "
                 "dispatched: pursuit=%p actor=%p state=%ld->%ld "
                 "pursuitState=%ld focus=%ld actors=%ld leader=%ld "
-                "strategy=%p stage=%ld->%ld dispatch=%p",
+                "setup=%p stage=%ld->%ld dispatch=%p",
                 pursuit,
                 update.startReport.actor,
                 update.startReport.actorStateBefore,
@@ -1859,9 +1864,9 @@ private:
                 update.startReport.focus,
                 update.startReport.voiceActorCount,
                 update.startReport.leaderAccepted ? 1 : 0,
-                update.startReport.strategyFlow,
-                update.startReport.strategyStageBefore,
-                update.startReport.strategyStageAfter,
+                update.startReport.setupFlow,
+                update.startReport.setupStageBefore,
+                update.startReport.setupStageAfter,
                 update.startReport.dispatcher);
             DebugWrite(line);
         } else if (
@@ -1873,7 +1878,7 @@ private:
                 "native PlayerCar pursuit-start radio report "
                 "rejected: pursuit=%p actor=%p state=%ld->%ld "
                 "pursuitState=%ld actors=%ld leader=%ld/%ld "
-                "strategy=%p stage=%ld->%ld dispatch=%p/%ld",
+                "setup=%p stage=%ld->%ld dispatch=%p/%ld",
                 pursuit,
                 update.startReport.actor,
                 update.startReport.actorStateBefore,
@@ -1882,9 +1887,9 @@ private:
                 update.startReport.voiceActorCount,
                 update.startReport.leaderAttempted ? 1 : 0,
                 update.startReport.leaderAccepted ? 1 : 0,
-                update.startReport.strategyFlow,
-                update.startReport.strategyStageBefore,
-                update.startReport.strategyStageAfter,
+                update.startReport.setupFlow,
+                update.startReport.setupStageBefore,
+                update.startReport.setupStageAfter,
                 update.startReport.dispatcher,
                 update.startReport.dispatcherAvailable ? 1 : 0);
             DebugWrite(line);
@@ -2174,7 +2179,7 @@ private:
                 "native PlayerCar bullhorn command requested: "
                 "pursuit=%p actor=%p target=%p distance=%ldm "
                 "targetSpeed=%ldkph actorState=%ld actors=%ld "
-                "setup=%ld stop=%ld",
+                "bullhorn=%ld",
                 pursuit,
                 update.speech.actor,
                 m_pursuit.GetSession().activeTarget,
@@ -2182,8 +2187,7 @@ private:
                 targetSpeedKph,
                 update.speech.actorState,
                 update.speech.voiceActorCount,
-                update.speech.setupInvoked ? 1 : 0,
-                update.speech.stopRequestInvoked ? 1 : 0);
+                update.speech.setupInvoked ? 1 : 0);
             DebugWrite(line);
             m_pursuit.GetDiagnostics().m_pBullhornFailure = nullptr;
         } else if (
@@ -2338,6 +2342,28 @@ private:
             DebugWrite(line);
             m_pursuit.GetDiagnostics().m_pRadioPromotionFailure =
                 promotion.selectedPursuit;
+        }
+    }
+
+    void SynchronizePlayerSpeechContext(void* soundAi) {
+        if (!PoliceRuntimeHooksActive() || !m_pursuit.GetRadio().IsActive() ||
+            !soundAi || m_soundAi.ResolvePrimary(
+                m_player.GetSoundRegistration().Activity()) != soundAi) return;
+        void* pursuit = m_pursuit.GetRadio().Pursuit();
+        m_soundAi.SynchronizePlayerContext(
+            m_player.GetSoundRegistration().Activity(),
+            m_player.GetSoundRegistration().VoiceActor(), pursuit,
+            m_player.GetVehicle(), PlayerHasPursuitSight(pursuit));
+    }
+
+    void OnSoundAiUpdateVoiceActors(void* soundAi) {
+        if (!m_hooks.m_pSoundAiUpdateVoiceActors) return;
+        m_hooks.m_pSoundAiUpdateVoiceActors(soundAi);
+        // LocalPlayer telemetry and the AI-only actor pass have now finished.
+        // Publish the selected offender before the native speech scheduler.
+        if (m_soundAi.ResolvePrimary(
+                m_player.GetSoundRegistration().Activity()) == soundAi) {
+            SynchronizePlayerSpeechContext(soundAi);
         }
     }
 
@@ -8340,6 +8366,67 @@ private:
         return true;
     }
 
+    bool InstallSoundAiUpdateVoiceActorsHook() {
+        if (m_hooks.m_bSoundAiUpdateVoiceActorsInstalled) return true;
+        auto* call = reinterpret_cast<std::uint8_t*>(
+            Rebase(
+                game::address::callsite::
+                    SoundAiUpdateVoiceActors));
+        constexpr std::size_t callSize =
+            sizeof(kExpectedSoundAiUpdateVoiceActorsCall);
+        if (!IsReadable(call, callSize) ||
+            std::memcmp(
+                call,
+                kExpectedSoundAiUpdateVoiceActorsCall,
+                callSize) != 0) {
+            DebugWrite(
+                "SoundAI UpdateVoiceActors call mismatch; "
+                "selected-offender context bridge disabled");
+            return false;
+        }
+
+        m_hooks.m_pSoundAiUpdateVoiceActors =
+            reinterpret_cast<SoundAiSyncPursuitFn>(
+                Rebase(
+                    game::address::function::
+                        SoundAiUpdateVoiceActors));
+        if (!cpa::GameMemory::IsExecutableAddress(
+                reinterpret_cast<void*>(
+                    m_hooks.m_pSoundAiUpdateVoiceActors))) {
+            m_hooks.m_pSoundAiUpdateVoiceActors = nullptr;
+            return false;
+        }
+
+        DWORD oldProtect = 0;
+        if (!VirtualProtect(
+                call, callSize,
+                PAGE_EXECUTE_READWRITE,
+                &oldProtect)) {
+            m_hooks.m_pSoundAiUpdateVoiceActors = nullptr;
+            return false;
+        }
+        const std::int32_t displacement =
+            static_cast<std::int32_t>(
+                reinterpret_cast<std::intptr_t>(
+                    &HookSoundAiUpdateVoiceActors) -
+                reinterpret_cast<std::intptr_t>(
+                    call + callSize));
+        call[0] = 0xE8;
+        std::memcpy(
+            call + 1, &displacement,
+            sizeof(displacement));
+        DWORD ignored = 0;
+        VirtualProtect(
+            call, callSize, oldProtect, &ignored);
+        FlushInstructionCache(
+            GetCurrentProcess(), call, callSize);
+
+        m_hooks.m_bSoundAiUpdateVoiceActorsInstalled = true;
+        DebugWrite(
+            "native SoundAI selected-offender speech context bridge installed");
+        return true;
+    }
+
     bool InstallSoundAiUpdatePoliceVehiclesHook() {
         if (m_hooks.m_bSoundAiUpdatePoliceVehiclesInstalled) {
             return true;
@@ -8861,6 +8948,7 @@ private:
         if (!InstallPursuitSupportRequestHook()) return 0;
         if (!InstallCopManagerAddVehicleHook()) return 0;
         InstallSoundAiSyncPursuitHook();
+        InstallSoundAiUpdateVoiceActorsHook();
         if (!InstallSoundAiUpdatePoliceVehiclesHook()) return 0;
         DebugWrite(
             "direct PlayerCar native police-pursuit architecture enabled");

@@ -662,8 +662,8 @@ int main() {
         0x00713310u);
     Require(
         game::address::function::
-            SoundAiStrategyFlowUpdate ==
-        0x00719CC0u);
+            SoundAiSetupFlowUpdate ==
+        0x0071E3F0u);
     Require(
         game::address::function::
             SoundAiRoadblockFlowUpdate ==
