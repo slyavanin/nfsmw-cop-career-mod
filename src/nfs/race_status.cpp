@@ -349,7 +349,12 @@ bool CRaceStatus::PublishPoliceResult(void* pPlayer, bool bVictory) const
     for (int i = 0; i < count; ++i)
         publishRank(opponents[i], i + (bVictory ? 2 : 1));
     publishRank(player.GetIndex(), bVictory ? 1 : count + 1);
-    return bVictory ? player.PublishFinished() : player.PublishDidNotFinish();
+    // Game.AllRacersDone (6051F0h, registered at 61ECCEh) accepts Finished
+    // and the knockout/totalled/engine-blown/busted flags, but never DNF at
+    // +190h. A DNF-only PlayerCar leaves the race script running behind the
+    // results screen. Finish its participation on either police outcome;
+    // the explicit rank above carries victory/defeat, not track position.
+    return player.PublishFinished();
 }
 
 void* CRaceStatus::GetParameters() const

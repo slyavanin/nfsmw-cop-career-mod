@@ -737,17 +737,12 @@ private:
     }
 
     bool PoliceArrestRaceActive() {
-        if (!RaceIsActive()) {
-            return false;
-        }
-        if (m_config.m_bRequirePursuitRaces &&
-            !m_config.m_bReworkPursuitRacesEnabled) {
-            return false;
-        }
-        // Active GRaceStatus plus Rework's pursuit-race switch is the mode
-        // boundary. Custom events are allowed even when GetRaceType does not
-        // map them to one of the original executable's enum values.
-        return true;
+        // Callers establish police-player mode separately. Its race outcome
+        // must not depend on Rework's pursuit-race switch: otherwise the
+        // installed knockout/finish guards pass PlayerCar to the stock script
+        // and the arrest objective never runs (pursuitRaces=0, require=1).
+        // Keep protection and objective completion behind the same boundary.
+        return RaceIsActive();
     }
 
     bool PolicePlayerDrivingSessionActive() {
@@ -5055,6 +5050,34 @@ private:
                 : "failed to construct native EShowResults event");
     }
 
+    void ResolveLastKnockoutRacer(void* playerSimable) {
+        const auto race = CRaceStatus::Get();
+        if (!race.IsRaceTimerRunning() ||
+            !race.FindRacer(playerSimable).IsValid()) return;
+
+        void* survivor = nullptr;
+        bool hasKnockedOutOpponent = false;
+        for (int index = 0; index < race.GetRacerCount(); ++index) {
+            const auto racer = race.GetRacer(index);
+            if (!racer.IsValid()) return;
+            void* simable = racer.GetSimable();
+            if (simable == playerSimable) continue;
+            // Use actual knockout flags, not a guessed/custom race-type enum.
+            // A race with only one opponent must not finish at its start.
+            hasKnockedOutOpponent |= racer.IsKnockedOut();
+            if (racer.IsEliminated() ||
+                IsResolvedRaceOpponent(simable)) continue;
+            if (!simable || survivor) return;
+            survivor = simable;
+        }
+        if (!hasKnockedOutOpponent || !survivor) return;
+
+        // PlayerCar remains immune to knockout, but is not a racing opponent.
+        // Publish through the police finish adapter: the original script
+        // would still count PlayerCar and wait for another elimination.
+        OnNotifyRaceFinished(survivor);
+    }
+
     bool UpdatePoliceRaceObjective(
         void* playerVehicle,
         void* playerSimable,
@@ -5070,6 +5093,9 @@ private:
                        : static_cast<int>(
                              PoliceRaceMode::NativeOther))
                 : -1;
+        if (raceActive) {
+            ResolveLastKnockoutRacer(playerSimable);
+        }
         const PoliceRaceRoster roster =
             ReadPoliceRaceRoster(playerSimable);
 

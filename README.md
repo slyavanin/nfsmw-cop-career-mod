@@ -248,10 +248,17 @@ available when the pursuit continues there. The original race-only manager
 ceiling is restored once the spawned units have detached.
 
 In a police race, PlayerCar finish and knockout notifications do not decide
-the result. Arresting every opponent wins, regardless of the player's track
-position. A finished opponent cannot subsequently count as an arrest; once all
+the result. These guards and the arrest objective apply independently of
+`RequirePursuitRaces` and Rework's pursuit-race switch, including Lap Knockout.
+Arresting every opponent wins, regardless of the player's track position. A finished opponent cannot subsequently count as an arrest; once all
 opponents are arrested, finished, or disabled, any non-arrest means defeat.
 The result screen receives the police outcome instead of the player's lap rank.
+After a knockout leaves only one eligible AI racer, that survivor finishes
+without waiting for the police player to be eliminated. Knocked-out racers do
+not count as arrests, so this resolves the police objective as a defeat.
+On either police outcome, PlayerCar receives the native Finished flag: the
+script's `AllRacersDone` ignores DNF alone and otherwise keeps the race running
+behind the results screen. The published police ranking still records defeat.
 
 With `IgnoreTrackBarriers = 1`, the police player receives the native traffic
 collision exclusion bit (`0x40`) after the race timer starts. It is applied to
