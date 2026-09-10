@@ -4199,23 +4199,31 @@ private:
         for (int i = 0; i < m_pursuit.TargetCount(); ++i) {
             auto& target = m_pursuit.GetTargets()[i];
             if (target.arrestedInFreeRoam ||
-                !IsCurrentWorldTarget(target) ||
-                (actionableViolationOnly &&
-                 target.source ==
-                     EPursuitTargetSource::FreeRoam &&
-                 !target.actionableViolation) ||
-                (actionableViolationOnly &&
-                 target.assignedCops >=
-                     kMaximumAutomaticallyAssignedCopsPerTarget)) {
+                !IsCurrentWorldTarget(target)) {
                 continue;
             }
-            if (PursuitApi::IsSupported(target.pursuit) &&
+            const bool hasOwnPursuit = PursuitApi::IsSupported(target.pursuit) &&
                 PursuitApi::TargetSimable(
                     PursuitApi::Target(target.pursuit)) ==
-                    target.simable &&
+                    target.simable;
+            const auto status = hasOwnPursuit
+                ? PursuitApi::Status(target.pursuit) : PursuitStatus::Unknown;
+            if (hasOwnPursuit &&
                 cpa::nfs::IsCompletedPursuit(
-                    PursuitApi::Status(target.pursuit),
+                    status,
                     PursuitApi::IsPerpBusted(target.pursuit))) {
+                continue;
+            }
+            const bool joiningActivePursuit = hasOwnPursuit &&
+                (status == PursuitStatus::InitialChase ||
+                 status == PursuitStatus::BackupRequested);
+            // The two-car limit governs starting enforcement, not joining
+            // an existing chase. An actively pursued racer need not commit
+            // another speeding violation in front of each passing patrol.
+            if (actionableViolationOnly && !joiningActivePursuit &&
+                ((target.source == EPursuitTargetSource::FreeRoam &&
+                  !target.actionableViolation) ||
+                 target.assignedCops >= kMaximumAutomaticallyAssignedCopsPerTarget)) {
                 continue;
             }
             const Vector3* targetPosition = VehicleApi::Position(target.vehicle);
@@ -4346,8 +4354,8 @@ private:
             void* personalTarget = VehicleApi::AiPersonalTarget(ai);
             void* assignedSimable = PursuitApi::TargetSimable(personalTarget);
             if (!assignedSimable) {
-                // Start native enforcement only for a confirmed, current-world
-                // violation. Nearby traffic alone never activates a patrol.
+                // Join a nearby active chase, or start enforcement for a
+                // confirmed violation. Ordinary traffic never activates a patrol.
                 auto* offender =
                     SelectBalancedTarget(vehicle, true);
                 if (offender) {
