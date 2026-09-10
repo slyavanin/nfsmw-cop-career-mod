@@ -413,8 +413,9 @@ The reusable implementation is
 Both career branches now open the installed `Car_Select.fng` through the
 native factory `0x00570C00` and `CCarSelect` constructor `0x007C2BA0`.
 The Police alias registration, constructor callback and presentation post-pass
-are removed. No Police overrides remain for camera, manufacturer, performance
-bars, labels or visibility. The old custom FNG assets are unused by
+are removed. Camera, manufacturer and performance bars remain native. A later Police
+presentation pass replaces Bounty/Fines Due with per-car arrests and hides
+heat and impound status (see POLICE_CAREER.md). The old custom FNG assets are unused by
 this route; the stock package is not rewritten.
 
 Before opening the selector from the Police submenu, the route selects the
@@ -631,3 +632,18 @@ The user reported a crash when that list became empty; no crash address was
 captured. Rejection displays a localized explanation and leaves native records
 and money untouched. With a replacement Police car, or in Racer Career, the
 stock sale path remains available. Build and runtime verification are pending.
+
+### Live garage text-node verification (2026-09-10)
+
+Rider session `speed (195366)` confirmed that the old presentation targeted
+Funds/Cost nodes instead of the garage's Bounty/Fines Due nodes. Live lookup
+`0x005251E0(package, hash)` resolved Bounty label `0x72E7EA88` to `0x093152F8`
+and Fines label `0x9D974DF3` to `0x09315248`. Their language fields at `+0x60`
+were still `0x17574B0E` and `0x915F4D26`, respectively. The previously targeted
+label `0x19398802` resolved to another object (`0x09314E28`) whose language
+field had already been cleared by our code. Thus the write ran on the wrong row.
+Native refresh at `0x007AE218..0x007AE2B0` confirms garage value hashes
+`0x322B18F9` (Bounty) and `0x7044A5A4` (Fines Due). The presentation now replaces
+the first pair and hides the second. Dealer nodes remain unchanged. These
+addresses are transient observations, never persisted pointers in the adapter.
+The corrected source has not yet been built or installed.

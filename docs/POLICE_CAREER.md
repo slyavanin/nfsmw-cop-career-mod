@@ -186,7 +186,7 @@ save path. Police-specific progression is authoritative in the sidecar so the
 racer's native `CurrentBin` is never mistaken for a service rank.
 
 CopPlayerAlly places a small versioned
-`NAME.CopPlayerAllyPolice` sidecar beside that native file. Version 5 contains:
+`NAME.CopPlayerAllyPolice` sidecar beside that native file. Version 6 contains:
 
 - the Police branch identity marker;
 - a stable native profile-name/file-size fingerprint;
@@ -200,7 +200,8 @@ CopPlayerAlly places a small versioned
   while the Police branch owns that field.
 - legacy fleet-notification masks for migration;
 - fifteen persistent phone-message records, including unread/read/deleted state
-  and delivery ordering.
+  and delivery ordering;
+- arrest counts keyed by the individual owned vehicle record.
 
 `UserProfile::CurrentCar` is not branch-aware. Before a Police garage is
 built, the current civilian key is captured and the cached service key is
@@ -209,12 +210,12 @@ captured and the exact cached civilian key is restored. Both keys are validated
 against their actual `FEPlayerCarDB` records before use, so an obsolete or
 cross-branch key is never selected.
 
-Version-1 through version-4 sidecars are accepted. Closed cases are reconstructed
+Version-1 through version-5 sidecars are accepted. Closed cases are reconstructed
 from the service bin, their operations and warrants are marked complete, and
 any representable aggregate operation progress is migrated into the active
 case. Fleet tiers already unlocked by an older sidecar are acknowledged during
 migration, so an update does not replay historical notices. The next Police
-result or native save writes the state back as version 5 (212 bytes).
+result or native save writes the state back as version 6 (1816 bytes).
 
 The old garage dialog has been removed. Pending notifications from version 4
 are migrated to phone records; previously acknowledged historical notifications
@@ -336,3 +337,25 @@ publishes that index through the stock `SetFEngPackageLastButton` function
 (`0x00571EB0`) before UIMain builds its carousel. Consequently Back returns
 with **Police** focused, including the native distance styles and transition,
 without writing `IconScrollerCurrentOption` directly.
+
+### Per-vehicle arrests in the Police selector
+
+The stock `Car_Select.fng` remains in use. A Police-only presentation pass
+hides heat and the entire impound group (truck and crosses), removes Fines Due,
+and replaces the Bounty row with `Arrests:` / `Аресты:`. The short label fits
+the stock text field; the count refers to the selected vehicle.
+It resolves nodes after native refresh and successful package Startup, without
+retaining node pointers. The dealer and Racer presentation are unaffected.
+
+Each count belongs to a native owned-car key, not a fleet model or the currently
+highlighted frontend car. The driving profile's current service-car key is
+recorded on the first free-roam arrest latch or a successful, deduplicated
+`AddArrestedOpponent`. Race results and HUD refresh do not increment it.
+Successful sale clears the departing car's count before that key can be reused.
+Older sidecars start per-car counts at zero; historical totals cannot be
+attributed retrospectively. The version-6 sidecar preserves prior progression,
+branch selections and phone data, with the existing checksum/atomic write path.
+
+Build and runtime checks remain pending: first entry and carousel changes,
+Showcase return, one arrest per car, repeated arrest ticks, restart/profile
+reload, sale/reacquisition, and return to the Racer garage and Police dealer.
