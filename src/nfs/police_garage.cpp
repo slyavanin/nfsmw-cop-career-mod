@@ -1,4 +1,5 @@
 #include "nfs/police_garage.hpp"
+#include "nfs/language.hpp"
 
 #include <array>
 #include <cstdio>
@@ -310,6 +311,7 @@ bool CPoliceGarage::Install(CPoliceCareerMenu& m, CPoliceCareerProfile& p,
         if (logger) logger("Police garage/dealer hooks rejected: executable signature mismatch or patch failure");
         return false;
     }
+    CGameLanguage::SetOriginalLookup(languageHook.trampoline);
     installed = true;
     if (logger) logger("Police garage, dealer and phone-mail hooks installed");
     return true;
