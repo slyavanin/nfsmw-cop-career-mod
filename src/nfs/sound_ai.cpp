@@ -25,8 +25,6 @@ using RemoveCopFn =
     void(CPA_THISCALL*)(void*, std::uint32_t);
 using MakeLeaderFn =
     bool(CPA_THISCALL*)(void*, void*);
-using UpdateSetupFlowFn =
-    void(CPA_THISCALL*)(void*);
 using SetupBullhornFn =
     void(CPA_THISCALL*)(void*);
 using ReportSuspectManeuverFn =
@@ -607,7 +605,7 @@ SoundAiFacade::DispatchPursuitStartReport(
         soundAi, game::layout::SoundAiFocus);
     update.voiceActorCount = VoiceActorCount(activity);
     if (update.voiceActorCount <= 0 ||
-        !GameMemory::IsReadable(actor, sizeof(void*)) ||
+        !IsSupportedVoiceActor(actor) ||
         !pursuit ||
         game::Field<void*>(
             soundAi,
@@ -671,8 +669,8 @@ SoundAiFacade::DispatchPursuitStartReport(
         soundAi, game::layout::SoundAiSetupFlow);
     if (!GameMemory::IsReadable(
             update.setupFlow,
-            game::layout::SetupFlowStage +
-                sizeof(int)) ||
+            game::layout::SetupFlowReportingUnit +
+                sizeof(std::int16_t)) ||
         *reinterpret_cast<void***>(
             update.setupFlow) !=
             reinterpret_cast<void**>(
@@ -691,8 +689,10 @@ SoundAiFacade::DispatchPursuitStartReport(
     update.setupStageBefore = game::Field<int>(
         update.setupFlow,
         game::layout::SetupFlowStage);
-    if (update.setupStageBefore != 0 ||
-        game::Field<int>(update.setupFlow, 4) == -1) {
+    const int setupState = game::Field<int>(
+        update.setupFlow, game::layout::SetupFlowState);
+    if ((setupState == 2 && update.setupStageBefore != 0) ||
+        setupState == 999 || setupState == -1) {
         // Native SetupFlow already completed or started the exchange.
         // Treat it as handled so the police-player bridge never replays it.
         update.setupStageAfter =
@@ -701,12 +701,25 @@ SoundAiFacade::DispatchPursuitStartReport(
         update.dispatched = true;
         return update;
     }
+    if (setupState != 2 ||
+        update.focus != game::layout::SoundAiFocusPursuit ||
+        (update.pursuitState != 0 && update.pursuitState != 1)) {
+        return update;
+    }
 
     if (!IsSupportedNativeFunction(
             game::address::function::SoundAiMakeLeader,
             profile::kExpectedSoundAiMakeLeaderPrologue,
             sizeof(
-                profile::kExpectedSoundAiMakeLeaderPrologue))) {
+                profile::kExpectedSoundAiMakeLeaderPrologue)) ||
+        !IsSupportedNativeFunction(
+            game::address::function::EaxCopAttemptVehicleStop,
+            profile::kExpectedEaxCopAttemptVehicleStopPrologue,
+            sizeof(profile::kExpectedEaxCopAttemptVehicleStopPrologue)) ||
+        !IsSupportedNativeFunction(
+            game::address::function::EaxDispatchAcknowledgePursuit,
+            profile::kExpectedEaxDispatchAcknowledgePursuit,
+            sizeof(profile::kExpectedEaxDispatchAcknowledgePursuit))) {
         return update;
     }
     update.leaderAttempted = true;
@@ -724,17 +737,23 @@ SoundAiFacade::DispatchPursuitStartReport(
         return update;
     }
 
-    // Advance the real SetupFlow state machine. Passing StrategyFlow to
-    // the interior SetupFlow handler corrupts the unrelated strategy stage
-    // while the real initial conversation remains pending and repeats.
+    // Reproduce the short state-2 exchange at 0x719D9B..0x719DE8, using
+    // PlayerCar explicitly. The stock nearest-actor selector can choose an
+    // AI cop instead, even after MakeLeader accepted the player unit.
+    // State (+4) and substage (+0xC) are distinct: merely reaching state 1
+    // is not evidence that the initial report was requested.
     update.attempted = true;
     update.setupAttempted = true;
-    const auto updateSetupFlow =
-        reinterpret_cast<UpdateSetupFlowFn>(
-            GameMemory::Rebase(
-                game::address::function::
-                    SoundAiSetupFlowUpdate));
-    updateSetupFlow(update.setupFlow);
+    reinterpret_cast<void(CPA_THISCALL*)(void*)>(GameMemory::Rebase(
+        game::address::function::EaxCopAttemptVehicleStop))(actor);
+    game::Field<std::int16_t>(update.setupFlow,
+        game::layout::SetupFlowReportingUnit) =
+        static_cast<std::int16_t>(game::Field<int>(
+            actor, game::layout::EaxCopState));
+    reinterpret_cast<void(CPA_THISCALL*)(void*)>(GameMemory::Rebase(
+        game::address::function::EaxDispatchAcknowledgePursuit))(
+            update.dispatcher);
+    game::Field<int>(update.setupFlow, game::layout::SetupFlowStage) = 1;
     update.setupStageAfter = game::Field<int>(
         update.setupFlow,
         game::layout::SetupFlowStage);
@@ -996,10 +1015,19 @@ SoundAiFacade::DispatchSuspectManeuver(
 
 SoundAiPursuitContextUpdate
 SoundAiFacade::PreparePursuitStartContext(
-    void* activity) const {
+    void* activity, void* pursuit) const {
     SoundAiPursuitContextUpdate update{};
     void* soundAi = ResolvePrimary(activity);
-    if (!soundAi) return update;
+    if (!soundAi || !IPursuitView(pursuit).IsValid() ||
+        game::Field<void*>(soundAi, game::layout::SoundAiPursuit) != pursuit ||
+        game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit) != pursuit) {
+        return update;
+    }
+    auto** primarySlot = reinterpret_cast<void**>(
+        GameMemory::Rebase(game::address::global::SoundAi));
+    if (!GameMemory::IsReadable(primarySlot) || *primarySlot != soundAi) {
+        return update;
+    }
 
     void* setup = game::Field<void*>(soundAi, game::layout::SoundAiSetupFlow);
     if (!GameMemory::IsReadable(setup, 0x20) ||
@@ -1013,9 +1041,24 @@ SoundAiFacade::PreparePursuitStartContext(
         table[5] != reinterpret_cast<void*>(GameMemory::Rebase(0x00700780u)) ||
         table[3] != reinterpret_cast<void*>(GameMemory::Rebase(0x00700680u)) ||
         !IsSupportedNativeFunction(0x00700780u, resetBytes, sizeof(resetBytes)) ||
-        !IsSupportedNativeFunction(0x00700680u, stateBytes, sizeof(stateBytes))) return update;
+        !IsSupportedNativeFunction(0x00700680u, stateBytes, sizeof(stateBytes)) ||
+        !IsSupportedNativeFunction(
+            game::address::function::ClearPoliceSpeechQueue,
+            profile::kExpectedClearPoliceSpeechQueue,
+            sizeof(profile::kExpectedClearPoliceSpeechQueue))) return update;
+    // Clear the old operation's queued events through their native owners,
+    // just as the pursuit recovery path does at 0x720A9E. Do this once after
+    // rebinding, never during a target switch or every speech retry.
+    reinterpret_cast<void(CPA_CDECL*)()>(GameMemory::Rebase(
+        game::address::function::ClearPoliceSpeechQueue))();
     reinterpret_cast<void(CPA_THISCALL*)(void*)>(table[5])(setup);
-    reinterpret_cast<void(CPA_THISCALL*)(void*, int)>(table[3])(setup, 0);
+    // Explicit short vehicle-stop exchange. State 1 chooses a setup type
+    // from racer-specific observations; PlayerCar has no such AI task.
+    game::Field<int>(setup, game::layout::SetupFlowType) = 1;
+    game::Field<std::uint8_t>(setup, 0x18) = 0;
+    game::Field<std::uint8_t>(setup, 0x19) = 0;
+    game::Field<std::int16_t>(setup, game::layout::SetupFlowReportingUnit) = 0;
+    reinterpret_cast<void(CPA_THISCALL*)(void*, int)>(table[3])(setup, 2);
 
     auto& focus = game::Field<int>(
         soundAi, game::layout::SoundAiFocus);
@@ -1030,7 +1073,14 @@ SoundAiFacade::PreparePursuitStartContext(
     // context before its unit is elected leader; normal SoundAI updates remain
     // authoritative after the report has started.
     focus = game::layout::SoundAiFocusPursuit;
-    flags &= ~game::layout::SoundAiFlagBusted;
+    // The outgoing terminal state can still be latched even though both
+    // pursuit pointers now name the new offender. Release it in the same
+    // transaction so the player's report can precede the next native tick.
+    game::Field<int>(soundAi, game::layout::SoundAiPursuitState) =
+        game::layout::SoundAiPursuitStateActive;
+    // Native recovery clears 0x1200 at 0x720A83 in addition to the busted
+    // marker retained by the police-player outcome bridge.
+    flags &= ~(game::layout::SoundAiFlagBusted | 0x1200u);
 
     update.focus = focus;
     update.flags = flags;

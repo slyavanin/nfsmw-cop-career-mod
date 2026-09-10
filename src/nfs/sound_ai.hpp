@@ -175,7 +175,7 @@ public:
         void* pursuit,
         EPoliceSuspectManeuver maneuver) const;
     SoundAiPursuitContextUpdate PreparePursuitStartContext(
-        void* activity) const;
+        void* activity, void* pursuit) const;
     SoundAiCooldownRecoveryUpdate RestorePursuitAfterCooldown(
         void* activity, void* pursuit) const;
     SoundAiVisualContactUpdate DispatchRegainVisual(
