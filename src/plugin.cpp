@@ -7055,8 +7055,33 @@ private:
     }
 
 
+    bool AnyPoliceHasDirectViewOf(void* vehicle) {
+        const CIVehicle racer(vehicle);
+        const CIVehicle player(m_player.GetVehicle());
+        if (player.IsValid() && player.IsActive() && !player.IsDestroyed() &&
+            player.HasDirectViewOf(racer)) return true;
+
+        int count = 0;
+        auto** components = ActiveVehicleComponents(&count);
+        if (!components) return false;
+        for (int i = 0; i < count; ++i) {
+            const auto* component = components[i];
+            if (!IsReadable(component,
+                    game::ActiveVehicleAudioComponent::MinimumReadableSize)) continue;
+            auto* body = component->Vehicle();
+            if (!IsReadable(body, game::PhysicsVehicle::MinimumReadableSize)) continue;
+            const auto cop = CSimable(body->Simable()).GetVehicle();
+            if (!cop.IsValid() || cop.GetNativeObject() == vehicle ||
+                cop.GetNativeObject() == player.GetNativeObject() ||
+                !cop.IsPoliceVehicle() || !cop.IsActive() || cop.IsDestroyed()) continue;
+            if (cop.HasDirectViewOf(racer)) return true;
+        }
+        return false;
+    }
+
     static bool CPA_THISCALL HookMinimapRacerIsActive(void* vehicle) {
         auto& self = Instance();
+        if (!CIVehicle(vehicle).IsActive()) return false;
         for (int i = 0; i < self.m_pursuit.TargetCount(); ++i) {
             const auto& target = self.m_pursuit.GetTargets()[i];
             if (target.vehicle == vehicle && target.arrestedInFreeRoam &&
@@ -7064,14 +7089,29 @@ private:
                 return false;
             }
         }
-        return CIVehicle(vehicle).IsActive();
+        if (!self.m_hud.GetState().m_bPoliceMinimapEnabled) return true;
+        const bool visible = self.AnyPoliceHasDirectViewOf(vehicle);
+        if (CIVehicle(vehicle).GetSimable().GetNativeObject() ==
+                self.m_pursuit.GetSession().activeTarget) {
+            static DWORD lastLogAt = 0;
+            const DWORD now = GetTickCount();
+            if (now - lastLogAt >= 2000) {
+                lastLogAt = now;
+                char line[160]{};
+                wsprintfA(line,
+                    "minimap target visibility: vehicle=%p directView=%d marker=%s",
+                    vehicle, visible ? 1 : 0, visible ? "shown" : "hidden");
+                self.DebugWrite(line);
+            }
+        }
+        return visible;
     }
 
     bool InstallArrestedRacerMinimapHook() {
         if (m_hooks.m_bArrestedRacerMinimapInstalled) return true;
         // Only the racer marker list's IsActive call is redirected. Native
         // code skips this vehicle, packs remaining markers, then hides unused slots.
-        constexpr std::uint8_t expected[] = {0xFF, 0x90, 0x88, 0, 0, 0};
+        constexpr std::uint8_t expected[] = {0xFF, 0x92, 0x88, 0, 0, 0};
         std::uint8_t replacement[] = {0xE8, 0, 0, 0, 0, 0x90};
         constexpr auto address = game::address::callsite::MinimapRacerIsActive;
         const auto displacement = static_cast<std::int32_t>(
@@ -7080,11 +7120,56 @@ private:
         std::memcpy(replacement + 1, &displacement, sizeof(displacement));
         if (!cpa::CodePatcher::Patch(address, expected, replacement,
                 sizeof(expected), false)) {
-            DebugWrite("minimap racer filter signature mismatch; arrest marker filter disabled");
+            DebugWrite("minimap racer filter signature mismatch; arrest and visibility filters disabled");
             return false;
         }
         m_hooks.m_bArrestedRacerMinimapInstalled = true;
-        DebugWrite("arrested racer native minimap marker filter installed");
+        DebugWrite("native minimap racer arrest and direct visibility filters installed");
+        return true;
+    }
+
+    static void CPA_THISCALL HookMinimapUpdatePolice(void* minimap, void* vehicle) {
+        auto& self = Instance();
+        using UpdateFn = void(CPA_THISCALL*)(void*, void*);
+        const auto update = reinterpret_cast<UpdateFn>(self.Rebase(0x00579E00u));
+        if (!self.m_hud.GetState().m_bPoliceMinimapEnabled) {
+            update(minimap, vehicle);
+            return;
+        }
+        // The native police-marker pass reads this byte at 579E48h,
+        // 579EE5h and 579FE3h's preceding gate. It bypasses both the
+        // player's pursuit/cooldown gate and individual cop detection gates.
+        // Scope the override to this drawing call, never the whole HUD tick.
+        auto& showAll = *reinterpret_cast<std::uint8_t*>(self.Rebase(0x0091CF00u));
+        const auto saved = showAll;
+        showAll = 1;
+        update(minimap, vehicle);
+        showAll = saved;
+    }
+
+    bool InstallPoliceMinimapVisibilityHook() {
+        if (m_hooks.m_bPoliceMinimapVisibilityInstalled) return true;
+        constexpr std::uint8_t gate[] = {0x8A, 0x0D, 0x00, 0xCF, 0x91, 0x00};
+        const auto* gateAddress = reinterpret_cast<const void*>(Rebase(0x00579E48u));
+        if (!IsReadable(gateAddress, sizeof(gate)) ||
+            std::memcmp(gateAddress, gate, sizeof(gate)) != 0) {
+            DebugWrite("police minimap visibility signature mismatch; override disabled");
+            return false;
+        }
+        constexpr std::uint8_t expected[] = {0xE8, 0xFE, 0xC0, 0xFD, 0xFF};
+        std::uint8_t replacement[] = {0xE8, 0, 0, 0, 0};
+        constexpr auto address = game::address::callsite::MinimapUpdatePolice;
+        const auto displacement = static_cast<std::int32_t>(
+            reinterpret_cast<std::intptr_t>(&HookMinimapUpdatePolice) -
+            static_cast<std::intptr_t>(Rebase(address) + 5));
+        std::memcpy(replacement + 1, &displacement, sizeof(displacement));
+        if (!cpa::CodePatcher::Patch(address, expected, replacement,
+                sizeof(expected), false)) {
+            DebugWrite("police minimap call signature mismatch; override disabled");
+            return false;
+        }
+        m_hooks.m_bPoliceMinimapVisibilityInstalled = true;
+        DebugWrite("police minimap markers enabled for patrol and pursuit");
         return true;
     }
 
@@ -9165,6 +9250,7 @@ private:
             "core police capability gate ready");
         InstallMinimapTickHook();
         InstallArrestedRacerMinimapHook();
+        InstallPoliceMinimapVisibilityHook();
         InstallRacerBustedUpdateRanksHook();
         InstallVehicleForceStopOffHook();
         InstallRacerDriveTaskArrestHook();

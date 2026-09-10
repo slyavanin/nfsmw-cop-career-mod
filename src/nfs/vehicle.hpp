@@ -80,6 +80,7 @@ public:
     const Vector3* GetPosition() const;
     float GetAbsoluteSpeed() const;
     bool GetHeading(Vector3& heading) const;
+    bool HasDirectViewOf(const CIVehicle& target) const;
     const char* GetName() const;
     bool IsPoliceVehicle() const;
     bool IsDestroyed() const;

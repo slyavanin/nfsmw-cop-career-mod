@@ -358,7 +358,9 @@ inline constexpr std::uintptr_t CameraWorldCollision[] = {
 inline constexpr std::uintptr_t OffRoadPerpetratorProfile = 0x00420726u;
 inline constexpr std::uintptr_t OffRoadProfileLookup = 0x0042072Eu;
 inline constexpr std::uintptr_t OffRoadProfileDefault = 0x00420740u;
-inline constexpr std::uintptr_t MinimapRacerIsActive = 0x00579E94u;
+// 579E00h draws police markers; 57A110h draws racer markers.
+inline constexpr std::uintptr_t MinimapRacerIsActive = 0x0057A164u;
+inline constexpr std::uintptr_t MinimapUpdatePolice = 0x0059DCFDu;
 // Slot 7 of the driving task vtable observed on the arrested imprezawrx.
 inline constexpr std::uintptr_t RacerDriveTaskUpdateSlot = 0x008910ACu;
 // Tail jump from native racer bust bookkeeping, after flags/timers are updated.

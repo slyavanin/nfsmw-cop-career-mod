@@ -111,6 +111,31 @@ int CPA_FASTCALL CameraWorldQuery(void* query, void*, void* segment, void* resul
 
 }  // namespace
 
+bool CIVehicle::HasDirectViewOf(const CIVehicle& target) const {
+    const auto* from = GetPosition();
+    const auto* to = target.GetPosition();
+    if (!from || !to ||
+        !MatchesCode(game::address::function::QueryWorldCollision,
+            profile::kExpectedQueryWorldCollision)) return false;
+
+    // QueryWorldCollision takes two padded physics-space endpoints, an
+    // 8-byte query and a 58h-byte hit record. IVehicle::GetPosition already
+    // uses physics coordinates (Y up). The conversion at camera callsite
+    // 470E93h is only for camera-space input and must not be repeated here.
+    // Raise the segment to driver height instead of tracing along the road.
+    alignas(16) float segment[8] = {
+        from->x, from->y + 1.0f, from->z, 0.0f,
+        to->x, to->y + 1.0f, to->z, 0.0f};
+    for (float coordinate : segment) {
+        if (!std::isfinite(coordinate)) return false;
+    }
+    std::uint32_t query[2] = {0, 3};
+    alignas(16) std::uint8_t result[0x58] = {};
+    const auto queryWorld = reinterpret_cast<QueryWorldFn>(GameMemory::Rebase(
+        game::address::function::QueryWorldCollision));
+    return queryWorld(query, segment, result, 2) == 0;
+}
+
 bool CPlayerBarrierFilter::IsSupported() {
     using namespace game::address::function;
     return MatchesCode(SimableGetRigidBody, profile::kExpectedSimableGetRigidBody) &&

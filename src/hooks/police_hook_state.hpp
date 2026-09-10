@@ -10,6 +10,7 @@ struct SPoliceHookState
     void* m_pOffRoadPerpetratorGuard = nullptr;
     bool m_bRacerDriveTaskArrestInstalled = false;
     bool m_bArrestedRacerMinimapInstalled = false;
+    bool m_bPoliceMinimapVisibilityInstalled = false;
     hooks::VehicleForceStopOffFn m_pVehicleForceStopOff = nullptr;
     hooks::SetCopGoalFn m_pSetCopGoal = nullptr;
     hooks::HudTickFn m_pHudTick = nullptr;
