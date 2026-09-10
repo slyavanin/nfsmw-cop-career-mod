@@ -7,65 +7,73 @@ not another entry in the game's Profile Manager. Ordinary Career keeps its
 native progression and selected racer car; Police intent selects the service
 branch, its progress sidecar and the isolated Motor Pool view.
 
-The racer's `UserProfile::CurrentBin` stays native. Police progression uses a
-separate service bin in the sidecar; adapters pass that value explicitly to
-rank, case and fleet logic instead of reading the Blacklist index by accident.
+The racer's `UserProfile::CurrentBin` stays native. The Police sidecar stores
+XP for service ranks and a separate story-case index. Fleet adapters receive
+the XP-derived rank bin explicitly, never the story or native Blacklist index.
 
-## Player loop
+## Experience and promotions
 
-1. Select **POLICE CAREER** from the main menu and start a service branch.
-2. Receive the patrol cruiser from the department motor pool.
-3. Complete patrol and pursuit operations by arresting every required racer.
-4. Earn Service Points and complete rank requirements.
-5. Launch the chapter's warrant operation and arrest its priority suspect.
-6. Close the case, receive a promotion and a phone message listing newly
-   unlocked vehicles; acquire an eligible vehicle from the dealer for zero.
+Police ranks depend only on cumulative XP, independently of story cases.
 
-Crossing the finish line never completes a police operation. An operation is
-won only when all mandatory suspects are arrested; it is lost when a mandatory
-suspect escapes, finishes or becomes impossible to arrest.
-
-## Campaign director
-
-`PoliceCampaignDirector` is the authoritative, frontend-independent campaign
-state machine. Its declaration contains all 15 cases from Sonny through Razor.
-The first four cases require three operations, the next four require four and
-the final seven require five. Once those operations are complete, the next
-successful police objective is the case's warrant operation. A warrant victory
-closes exactly one case, advances the service bin and makes the next fleet tier
-eligible for a zero-price dealer purchase, without adding it to the garage.
-
-Until stable native event hashes are assigned to the declarations, Police
-Career consumes successful stock race objectives in declaration order. This is
-the playable vertical slice: every result is persistent and deterministic, but
-the frontend dispatcher still needs to bind individual Race Events to their
-declared operation IDs before arbitrary replay is exposed.
-
-Failed operations never advance the case. Arrest and escape totals are still
-recorded. Service Points are awarded once for each newly completed operation
-and warrant, so re-presenting the native results screen cannot duplicate a
-reward.
-
-## Progression presentation
-
-| Native bin | Player-facing assignment | Fleet tier |
+| Total XP | Rank | Newly eligible fleet vehicle |
 | --- | --- | --- |
-| 16-13 | Patrol Officer | `COPMIDSIZE` patrol cruiser |
-| 12-9 | Senior Patrol Officer | `COPGTO` state interceptor |
-| 8-5 | Pursuit Specialist | `COPSPORT` undercover interceptor |
-| 4-2 | Federal Task Force | `COPSPORTHENCH` federal response unit |
-| 1 / finale | Sergeant, Major Crimes | Complete motor pool |
+| 0 | Patrol Officer | Starter Ford patrol cruiser |
+| 25,000 | Senior Patrol Officer | Pontiac GTO police interceptor |
+| 100,000 | Pursuit Specialist | Chevrolet Corvette undercover interceptor |
+| 250,000 | Federal Task Force | Chevrolet Corvette federal response unit |
+| 500,000 | Sergeant, Major Crimes | No additional vehicle |
 
-Each native Blacklist chapter becomes an **Active Case**. Rival biography,
-strength and challenge panels become suspect identity, known vehicle, threat
-assessment and warrant requirements. Bounty is presented as Service Points;
-milestones become commendation requirements; rival races become warrant
-operations.
+Each confirmed player arrest awards `floor(Heat) * 1,000 XP`, in both free roam
+and races. Fractional progress towards another Heat level does not award that
+level early. The last live target Heat is retained across roster refreshes and
+native busted cleanup; if neither it nor native Heat is available, a confirmed
+arrest uses the minimum pursuit level 1. Free-roam first-arrest latches and the
+race's deduplicated arrested-opponent collection are the award boundaries.
+Arrests and per-car counts are saved together immediately, and a later race
+loss does not revoke arrest XP. Other AI officers' independently resolved
+arrests do not call this player-arrest award path.
 
-Service Points come from arrests, higher threat levels, quick containment and
-completed support objectives. Escaped suspects, civilian collisions and
-excessive property damage reduce the operation rating. These modifiers affect
-promotion progress, not the native pursuit state machine.
+A successful Career race additionally awards XP equal to its native cash prize.
+The adapter calls the same RaceParameters getter as the native Career winner
+payout; Quick Race and Challenge contexts receive no race-completion XP.
+Each newly completed race can award XP, including replays and races after the
+last case. The finalized race state prevents results-screen refreshes from
+awarding it again. A failed race gives no completion XP. Old fixed operation
+and warrant rewards are removed; rating, damage and elapsed time do not modify XP.
+
+Crossing an XP threshold queues a persistent phone promotion message and unlocks
+vehicle eligibility. A reward crossing several thresholds queues each new rank.
+Promotion does not issue or select a car: newly eligible vehicles remain free
+purchases at the dealer. XP is not spent on promotion and continues accumulating
+at the maximum rank, with saturation at the uint32 limit.
+
+### Story campaign
+
+`PoliceCampaignDirector` retains 15 independent cases from Sonny through Razor.
+The first four require three regular operations, the next four require four,
+and the remaining seven require five; the following victory closes that case.
+Successful stock police race objectives still fill those declarations in order,
+until individual native event hashes are bound to operation IDs. Story progress
+cannot unlock cars or grant a rank. `nCurrentBin` now represents only the story
+case; every fleet adapter uses the XP-derived `SState::ServiceBin()` instead.
+
+A police race is won by arresting all required opponents. Crossing the finish
+line as the police player does not complete it; an escaped or otherwise lost
+mandatory opponent prevents victory. Failed operations retain the current case.
+
+### Native cash prize evidence
+
+For the inspected `speed.exe` SHA256
+`325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968`,
+the winner path checks `GRaceStatus+0x1964 == 2` at `0x00611B84`, calls
+`RaceParameters` method `0x005FB920` at `0x00611BA5`, converts its x87 float
+result to an integer with `_ftol` at `0x00611BAA`, and credits
+`UserProfile+0xB4` at `0x00611BB9`. The getter either decodes the compact event
+record at `+0x22` or reads attribute `0xD8BAA07B`, returning via ST(0).
+`CRaceStatus::GetCareerCashReward` checks the context and getter signature,
+then uses the same positive-value truncation. This is static executable
+analysis; it does not establish that the current police finish bridge actually
+runs the native cash-credit instruction in gameplay.
 
 ## Safehouse information architecture
 
@@ -113,11 +121,11 @@ still pending.
   owned Police vehicle, which must remain available for selection.
 
 Keep catalog membership, rank eligibility and ownership separate. Rank comes
-from the Police sidecar; ownership comes from native `FEPlayerCarDB` records.
+from cumulative XP in the Police sidecar; ownership comes from native `FEPlayerCarDB` records.
 Never use the racer's Blacklist bin as a service rank. Retain native capacity
 checks and constructors for both starter issue and a successful purchase.
 
-The existing fleet declarations remain the proposed unlock schedule: starter
+The fleet declarations use the following internal rank-adapter bins: starter
 `CS_CAR_22`, then `CS_CAR_COPGTO` at service bin 12, `COP_CROSS` at bin 8 and
 `CS_CAR_HENCH` at bin 4. These internal preset identifiers must be resolved to
 the installed vehicle's display name for the dealer and phone message.
@@ -186,15 +194,15 @@ save path. Police-specific progression is authoritative in the sidecar so the
 racer's native `CurrentBin` is never mistaken for a service rank.
 
 CopPlayerAlly places a small versioned
-`NAME.CopPlayerAllyPolice` sidecar beside that native file. Version 6 contains:
+`NAME.CopPlayerAllyPolice` sidecar beside that native file. Version 7 contains:
 
 - the Police branch identity marker;
 - a stable native profile-name/file-size fingerprint;
 - police-only counters that have no proven checksum-covered slot in the stock
   format;
 - per-case operation masks, warrant completion and best operation ratings;
-- service points, total arrests, escaped suspects and a monotonic progress
-  generation;
+- cumulative XP, legacy service points for migration, total player arrests,
+  escaped suspects and a monotonic progress generation;
 - a cached service-car key used for recovery, never the car record itself.
 - a cached racer-car key which shadows the shared native `CurrentCar` only
   while the Police branch owns that field.
@@ -210,17 +218,19 @@ captured and the exact cached civilian key is restored. Both keys are validated
 against their actual `FEPlayerCarDB` records before use, so an obsolete or
 cross-branch key is never selected.
 
-Version-1 through version-5 sidecars are accepted. Closed cases are reconstructed
+Version-1 through version-6 sidecars are accepted. XP is initialized to the
+maximum of old service points and the XP threshold for the previously earned
+rank, preserving earned ranks and vehicle eligibility. Version 7 reads XP
+directly and never derives it from story progress. Closed cases are reconstructed
 from the service bin, their operations and warrants are marked complete, and
 any representable aggregate operation progress is migrated into the active
 case. Fleet tiers already unlocked by an older sidecar are acknowledged during
 migration, so an update does not replay historical notices. The next Police
-result or native save writes the state back as version 6 (1816 bytes).
+result or native save writes the state back as version 7 (1824 bytes).
 
 The old garage dialog has been removed. Pending notifications from version 4
 are migrated to phone records; previously acknowledged historical notifications
-are not replayed. New promotions queue one persistent record for the completed
-service stage. A promotion without a newly unlocked car explicitly says so.
+are not replayed. New promotions queue one persistent record for each crossed XP rank threshold. A promotion without a newly unlocked car explicitly says so.
 
 The native selector does not use `UserProfile::CurrentCar` alone. The stock
 path at `speed.exe` `0x0057F617-0x0057F636` writes the same key to the active
@@ -262,8 +272,8 @@ not a dependency for the campaign loop.
 1. Police branch identity and main-menu entry.
 2. Starter cruiser and Motor Pool restrictions.
 3. Briefing/Active Case frontend adaptation.
-4. Service Points, operation ratings and promotion thresholds.
-5. Warrant-operation chapter completion and promotion flow.
+4. Arrest XP, native Career prize XP and independent rank thresholds.
+5. Independent story completion and XP promotion flow.
 6. Cutscene suppression, conversion tooling and full campaign regression.
 
 The first playable milestone is complete when a new service branch can start
@@ -353,7 +363,7 @@ recorded on the first free-roam arrest latch or a successful, deduplicated
 `AddArrestedOpponent`. Race results and HUD refresh do not increment it.
 Successful sale clears the departing car's count before that key can be reused.
 Older sidecars start per-car counts at zero; historical totals cannot be
-attributed retrospectively. The version-6 sidecar preserves prior progression,
+attributed retrospectively. The version-7 sidecar preserves prior progression,
 branch selections and phone data, with the existing checksum/atomic write path.
 
 Build and runtime checks remain pending: first entry and carousel changes,

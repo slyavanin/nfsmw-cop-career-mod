@@ -41,6 +41,8 @@ inline constexpr std::uintptr_t GetVehicleInterfaceHandle = 0x004040E0u;
 // verification and SDK documentation.
 inline constexpr std::uintptr_t SetPerpetratorHeat = 0x00409060u;
 // Reads the MaxHeatLevel attribute from a RaceParameters object.
+// Career winner payout calls this float-returning RaceParameters method.
+inline constexpr std::uintptr_t GetRaceCashReward = 0x005FB920u;
 inline constexpr std::uintptr_t GetRaceMaximumHeatLevel = 0x005FC2C0u;
 // IRacerBustState. ReworkExtras uses this interface to query whether an AI
 // racer is ready to be arrested and to commit the arrest.

@@ -177,7 +177,7 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*) {
     const auto alloc = Function<Alloc>(0x00652AD0u);
     const auto free = Function<Free>(0x00652B00u);
     const auto keys = career->PreparePoliceDealerCatalog();
-    const auto bin = profile->State().nCurrentBin;
+    const auto bin = profile->State().ServiceBin();
     std::array<Node*, 4> nodes{};
     bool ready = true;
     for (std::size_t i = 0; i < nodes.size(); ++i) {
@@ -266,9 +266,9 @@ const char* CPA_FASTCALL Localized(void* unused, std::uint32_t key) {
                 char english[1024]{};
                 wchar_t russian[1024]{};
                 std::snprintf(english, sizeof(english),
-                    "Service stage %u completed. Rank: %s.\nVehicles unlocked: %s\nEligible service vehicles are available at the dealer for $0.", i + 1u, rank, vehicle);
+                    "Service promotion: %s.\nVehicles unlocked: %s\nEligible service vehicles are available at the dealer for $0.", rank, vehicle);
                 std::swprintf(russian, 1024,
-                    L"Пройден этап службы %u. Звание: %ls.\nОткрытые автомобили: %ls\nДоступные служебные машины можно получить у дилера за 0.", i + 1u, rankRu, vehicleRu);
+                    L"Повышение по службе: %ls.\nОткрытые автомобили: %ls\nДоступные служебные машины можно получить у дилера за 0.", rankRu, vehicleRu);
                 return Text(english, russian, buffers[i][part], 1024);
             }
         }
@@ -355,9 +355,9 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message) {
         if (!Dealer() || profile->ActiveIdentity() != pendingIdentity) return true;
         const auto index = CFrontendCareer::PoliceVehicleIndex(key);
         const auto state = profile->State();
-        if (index >= 4u || !PoliceFleetProgression::IsUnlocked(state.nCurrentBin,
+        if (index >= 4u || !PoliceFleetProgression::IsUnlocked(state.ServiceBin(),
             PoliceFleetProgression::Vehicles()[index])) return true;
-        const auto result = career->IssueUnlockedPoliceFleet(state.nCurrentBin,
+        const auto result = career->IssueUnlockedPoliceFleet(state.ServiceBin(),
             state.nSelectedServiceCar, state.nSelectedRacerCar, index);
         profile->SynchronizeSelectedCars(result.racerCar, result.serviceCar);
         char text[256]{};
@@ -380,7 +380,7 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message) {
     const auto key = SelectedKey(screen);
     const auto index = CFrontendCareer::PoliceVehicleIndex(key);
     char text[256]{};
-    if (index >= 4u || !PoliceFleetProgression::IsUnlocked(profile->State().nCurrentBin,
+    if (index >= 4u || !PoliceFleetProgression::IsUnlocked(profile->State().ServiceBin(),
         PoliceFleetProgression::Vehicles()[index])) {
         noticeScreen = screen;
         noticeOpen = CFrontendDialog::ShowOk(Package(screen), Text(
@@ -397,13 +397,16 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message) {
     return true;
 }
 
-void CPoliceGarage::RecordCurrentVehicleArrest() {
-    if (!installed || !Active()) return;
+std::uint32_t CPoliceGarage::RecordCurrentVehicleArrest(float heat) {
+    if (!installed || !Active()) return 0u;
     auto* nativeProfile = NativeProfile();
-    if (!GameMemory::IsReadable(nativeProfile, game::layout::UserProfileCurrentCar + 4u)) return;
-    const auto key = Field<std::uint32_t>(nativeProfile, game::layout::UserProfileCurrentCar);
-    if (CFrontendCareer::PoliceVehicleIndex(key) >= 4u) return;
-    profile->RecordVehicleArrest(key);
+    auto key = invalidKey;
+    if (GameMemory::IsReadable(nativeProfile, game::layout::UserProfileCurrentCar + 4u)) {
+        key = Field<std::uint32_t>(nativeProfile, game::layout::UserProfileCurrentCar);
+        if (CFrontendCareer::PoliceVehicleIndex(key) >= 4u) key = invalidKey;
+    }
+    // XP belongs to the player even if the current owned-car key is unavailable.
+    return profile->RecordVehicleArrest(key, heat);
 }
 
 void CPoliceGarage::PresentVehicleArrests(std::uint32_t key) {
@@ -446,7 +449,7 @@ void CPoliceGarage::OnRefresh(void* screen) {
         // 0x007ADF2D is the price field; 0x1930B057 is the player's wallet.
         package.SetLiteralTextNode(0x20C83C31u, "0");
         const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));
-        if (index < 4u && !PoliceFleetProgression::IsUnlocked(profile->State().nCurrentBin,
+        if (index < 4u && !PoliceFleetProgression::IsUnlocked(profile->State().ServiceBin(),
             PoliceFleetProgression::Vehicles()[index])) {
             char text[256]{};
             package.SetLiteralTextNode(0x2D25B2C4u, Text(

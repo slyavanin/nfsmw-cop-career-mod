@@ -3877,6 +3877,8 @@ private:
                             EPursuitTargetSource::Race
                     ? previous->stableRefreshCount + 1u
                     : 1u;
+            if (previous && previous->source == EPursuitTargetSource::Race)
+                target.lastPursuitHeat = previous->lastPursuitHeat;
             target.raceIndex = i;
             const CAIVehicle ai = vehicle.GetAI();
             target.vehicleAi = ai.GetNativeObject();
@@ -4086,6 +4088,7 @@ private:
                     ? previous->stableRefreshCount + 1u
                     : 1u;
             if (sameFreeRoamTarget) {
+                target.lastPursuitHeat = previous->lastPursuitHeat;
                 target.arrestedInFreeRoam =
                     previous->arrestedInFreeRoam;
                 target.arrestStopApplied =
@@ -4247,6 +4250,12 @@ private:
         for (int i = 0; i < m_pursuit.TargetCount(); ++i) {
             auto& target = m_pursuit.GetTargets()[i];
             if (!target.pursuit) continue;
+            // Preserve the last live level before native arrest cleanup changes Heat.
+            if (!cpa::nfs::IsCompletedPursuit(PursuitApi::Status(target.pursuit),
+                    PursuitApi::IsPerpBusted(target.pursuit))) {
+                const float heat = cpa::nfs::CPerpetrator::Find(CIVehicle(target.vehicle)).GetHeat();
+                if (std::isfinite(heat) && heat >= 1.0f) target.lastPursuitHeat = heat;
+            }
             const int nativeCopCount =
                 PursuitApi::CopCount(target.pursuit);
             target.nativeCopCount =
@@ -4747,6 +4756,15 @@ private:
         }
     }
 
+    float ArrestRewardHeat(const PursuitTargetContext& target) {
+        const float heat = cpa::nfs::CPerpetrator::Find(CIVehicle(target.vehicle)).GetHeat();
+        if (cpa::nfs::IsCompletedPursuit(PursuitApi::Status(target.pursuit),
+                PursuitApi::IsPerpBusted(target.pursuit)) && target.lastPursuitHeat >= 1.0f)
+            return target.lastPursuitHeat;
+        return std::isfinite(heat) && heat >= 1.0f ? heat :
+            target.lastPursuitHeat >= 1.0f ? target.lastPursuitHeat : 1.0f;
+    }
+
     void UpdateBustedAiRacerControl(DWORD now) {
         void* pursuit =
             m_pursuit.GetSession().activePursuit;
@@ -4785,6 +4803,7 @@ private:
             m_pursuit.GetArrest().m_nTargetWorldGeneration =
                 target->worldGeneration;
         }
+        const float arrestHeat = ArrestRewardHeat(*target);
         const bool raceArrest =
             target->source == EPursuitTargetSource::Race &&
             PoliceArrestRaceActive() &&
@@ -4800,7 +4819,7 @@ private:
             target->arrestedInFreeRoam = true;
             target->actionableViolation = false;
             if (firstLatch) {
-                cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest();
+                cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest(arrestHeat);
                 target->arrestedAt = now;
                 target->despawnRequested = false;
                 target->arrestStopApplied = false;
@@ -4842,7 +4861,7 @@ private:
                 m_race.AddArrestedOpponent(
                     RaceParameters(),
                     target->simable);
-            if (recorded) cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest();
+            if (recorded) cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest(arrestHeat);
             char line[256]{};
             wsprintfA(
                 line,
@@ -4867,7 +4886,7 @@ private:
             const bool recorded =
                 m_race.AddArrestedOpponent(
                     RaceParameters(), target->simable);
-            if (recorded) cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest();
+            if (recorded) cpa::nfs::CPoliceGarage::RecordCurrentVehicleArrest(arrestHeat);
             char line[192]{};
             wsprintfA(
                 line,
@@ -4884,7 +4903,8 @@ private:
         void* playerSimable, bool victory) {
         if (!IsReadable(playerSimable) ||
             !CRaceStatus::Get().FindRacer(playerSimable).IsValid() ||
-            m_race.GetRuntime().m_bResolutionInProgress) {
+            m_race.GetRuntime().m_bResolutionInProgress ||
+            !m_race.GetRules().IsRunning()) {
             return;
         }
 
@@ -4974,7 +4994,8 @@ private:
                     static_cast<std::uint8_t>(std::min(
                         std::max(arrestedCount, 0), 255)),
                     static_cast<std::uint8_t>(std::min(
-                        std::max(escapedCount, 0), 255)));
+                        std::max(escapedCount, 0), 255)),
+                    victory ? raceStatus.GetCareerCashReward() : 0u);
             if (campaignResult.bChanged) {
                 char campaignLine[320]{};
                 wsprintfA(
@@ -4982,7 +5003,7 @@ private:
                     "Police Career result committed: victory=%ld "
                     "case=%u operation=%u regular=%ld warrant=%ld "
                     "caseClosed=%ld campaignComplete=%ld "
-                    "servicePointsAwarded=%lu nextBin=%u",
+                    "experienceAwarded=%lu nextCaseBin=%u",
                     victory ? 1L : 0L,
                     static_cast<unsigned>(campaignResult.nCaseIndex),
                     static_cast<unsigned>(campaignResult.nOperationIndex),
@@ -4991,7 +5012,7 @@ private:
                     campaignResult.bCaseClosed ? 1L : 0L,
                     campaignResult.bCampaignCompleted ? 1L : 0L,
                     static_cast<unsigned long>(
-                        campaignResult.nAwardedServicePoints),
+                        campaignResult.nAwardedExperience),
                     static_cast<unsigned>(
                         campaignResult.nNewCurrentBin));
                 DebugWrite(campaignLine);
@@ -5969,16 +5990,19 @@ private:
             : 0.0f;
         hud.SetPursuitHeat(std::isfinite(heat) && heat >= 1.0f ? heat : 0.0f);
 
-        // Preview the existing reward policy on a copy. The HUD never awards
-        // points; only the completed operation commits the career result.
-        std::uint32_t operationReward = 0u;
-        if (active && m_race.GetRules().IsActive() &&
-            m_policeCareerMenu.HasActivePoliceCareer()) {
-            auto preview = m_policeCareerProfile.State();
-            operationReward = cpa::PoliceCampaignDirector::RecordRaceResult(
-                preview, true, 0u, 0u).nAwardedServicePoints;
+        // Pursuit Bounty shows the XP for arresting the focused suspect.
+        // Only the first confirmed player arrest commits this reward.
+        const bool showExperience = active && m_policeCareerMenu.HasActivePoliceCareer();
+        const auto arrestExperience = showExperience
+            ? cpa::PoliceCareerProgression::ArrestExperience(heat) : 0u;
+        board.SetBounty(arrestExperience);
+        if (showExperience) {
+            char rewardText[32]{};
+            wsprintfA(rewardText, "%lu XP", static_cast<unsigned long>(arrestExperience));
+            // Native pursuit-board bounty text (+0x9C), resolved anew each frame.
+            cpa::nfs::CFEngPackage("HUD_SingleRace.fng").SetLiteralTextNode(
+                0x875E92EBu, rewardText);
         }
-        board.SetBounty(operationReward);
 
         if (active && !m_hud.GetState().m_bPursuitBoardLogged) {
             DebugWrite(
@@ -6610,12 +6634,10 @@ private:
                     m_policeCareerProfile.State();
                 const auto result =
                     m_frontendCareer.IssueUnlockedPoliceFleet(
-                        policeState.nCurrentBin,
+                        policeState.ServiceBin(),
                         policeState.nSelectedServiceCar,
                         policeState.nSelectedRacerCar);
                 if (!result.profileUnavailable) {
-                    m_policeCareerProfile.SynchronizeNativeProgress(
-                        result.currentBin);
                     m_policeCareerProfile.SynchronizeSelectedCars(
                         result.racerCar, result.serviceCar);
                 }

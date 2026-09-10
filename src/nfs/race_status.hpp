@@ -70,6 +70,7 @@ public:
     void* GetParameters() const;
     int GetRaceType() const;
     float GetMaximumHeatLevel() const;
+    std::uint32_t GetCareerCashReward() const;
     int GetRacerCount() const;
     bool ShowRaceOverMessage() const;
     bool ShowPostRaceResults() const;

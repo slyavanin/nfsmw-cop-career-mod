@@ -30,6 +30,7 @@ struct PursuitTarget {
     int nativeCopCount = 0;
     float cooldownSecondsRemaining = 0.0f;
     float pursuitElapsedSeconds = 0.0f;
+    float lastPursuitHeat = 0.0f;
     float arrestProgress = 0.0f;
     bool inSight = false;
     bool canShowBusted = false;

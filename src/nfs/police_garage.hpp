@@ -16,7 +16,7 @@ public:
     static bool OnNotify(void* screen, std::uint32_t message);
     static void OnRefresh(void* screen);
     static void DeliverPromotionMail();
-    static void RecordCurrentVehicleArrest();
+    static std::uint32_t RecordCurrentVehicleArrest(float heat);
     static void OnPackageReady(const char* packageName);
 private:
     static void PresentVehicleArrests(std::uint32_t key);

@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "campaign/police_campaign.hpp"
+#include "campaign/police_career.hpp"
 
 namespace cpa::nfs
 {
@@ -36,6 +37,10 @@ public:
 
     struct SState final : PoliceCampaignState
     {
+        std::uint32_t nExperience = 0u;
+        std::uint8_t ServiceBin() const {
+            return PoliceCareerProgression::RankForExperience(nExperience).entryBin;
+        }
         std::uint32_t nSelectedServiceCar = 0xFFFFFFFFu;
         // UserProfile::CurrentCar is shared by both branches. Keep the last
         // racer key here while Police Career temporarily owns that native
@@ -61,21 +66,21 @@ public:
     // or replaces the native profile.
     bool EnsureActivePoliceProfile();
 
-    void SynchronizeNativeProgress(std::uint8_t nCurrentBin);
     void SynchronizeSelectedCars(
         std::uint32_t nSelectedRacerCar,
         std::uint32_t nSelectedServiceCar);
     PoliceCampaignResult RecordRaceResult(
         bool bVictory,
         std::uint8_t nArrests,
-        std::uint8_t nEscapedSuspects);
+        std::uint8_t nEscapedSuspects,
+        std::uint32_t nCashReward);
     bool PendingFleetNotification(
         std::size_t& nFleetIndex) const;
     bool MarkFleetNotificationShown(
         std::size_t nFleetIndex);
     bool FlushActive();
     std::uint32_t VehicleArrests(std::uint32_t key) const;
-    void RecordVehicleArrest(std::uint32_t key);
+    std::uint32_t RecordVehicleArrest(std::uint32_t key, float heat);
     void ClearVehicleArrests(std::uint32_t key);
     // Frontend-thread only; the native phone updates read/deleted flags in
     // place, exactly as for native SMSDatum records. Pointer remains stable.
@@ -153,6 +158,7 @@ private:
     static std::uint32_t StateChecksum(
         const void* pData, std::size_t nSize);
     void Log(const char* szMessage) const;
+    void AwardExperienceLocked(std::uint32_t reward);
 
     static CPoliceCareerProfile* s_pInstance;
 

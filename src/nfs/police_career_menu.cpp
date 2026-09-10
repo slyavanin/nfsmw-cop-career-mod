@@ -640,14 +640,13 @@ bool CPoliceCareerMenu::SwitchToPoliceBranch()
     }
     const auto state = m_pProfile->State();
     const auto result = m_pFrontendCareer->IssueUnlockedPoliceFleet(
-        state.nCurrentBin,
+        state.ServiceBin(),
         state.nSelectedServiceCar,
         state.nSelectedRacerCar);
     if (result.profileUnavailable)
     {
         return false;
     }
-    m_pProfile->SynchronizeNativeProgress(result.currentBin);
     m_pProfile->SynchronizeSelectedCars(
         result.racerCar, result.serviceCar);
     return result.selectedCar != 0xFFFFFFFFu;

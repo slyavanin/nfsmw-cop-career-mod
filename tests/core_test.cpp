@@ -208,7 +208,7 @@ int main() {
             Require(!result.bCaseClosed);
         }
         Require(PoliceCampaignDirector::IsWarrantUnlocked(state));
-        Require(state.nServicePoints == 3000u);
+        Require(state.nServicePoints == 0u);
 
         const auto warrant = PoliceCampaignDirector::RecordRaceResult(
             state, true, 1u, 0u);
@@ -218,7 +218,7 @@ int main() {
         Require(state.nCurrentBin == 15u);
         Require(state.nClosedCases == 1u);
         Require(state.nCompletedOperations == 4u);
-        Require(state.nServicePoints == 6000u);
+        Require(state.nServicePoints == 0u);
         Require(lstrcmpA(
             PoliceCampaignDirector::ActiveCase(state)->szSuspectId,
             "TAZ") == 0);
@@ -264,6 +264,35 @@ int main() {
         Require(campaign.nCampaignCompleted == 1u);
         Require(campaign.nCompletedOperations == 78u);
         Require(cpa::PoliceCampaignDirector::ActiveCase(campaign) == nullptr);
+    }
+    {
+        using cpa::PoliceCareerProgression;
+        Require(PoliceCareerProgression::ArrestExperience(1.0f) == 1000u);
+        Require(PoliceCareerProgression::ArrestExperience(5.9f) == 5000u);
+        Require(PoliceCareerProgression::ArrestExperience(0.0f) == 0u);
+        Require(PoliceCareerProgression::AddExperience(0xFFFFFFFEu, 5000u) == 0xFFFFFFFFu);
+        for (const auto& rank : PoliceCareerProgression::Ranks()) {
+            Require(PoliceCareerProgression::RankForExperience(rank.experienceRequired).rank == rank.rank);
+            if (rank.experienceRequired != 0u) {
+                Require(PoliceCareerProgression::RankForExperience(rank.experienceRequired - 1u).rank != rank.rank);
+                Require(PoliceCareerProgression::ExperienceToNextRank(rank.experienceRequired - 1u) == 1u);
+            }
+        }
+        cpa::nfs::CPoliceCareerProfile::SState state{};
+        for (unsigned i = 0u; i < 25u; ++i)
+            state.nExperience = PoliceCareerProgression::AddExperience(
+                state.nExperience, PoliceCareerProgression::ArrestExperience(1.0f));
+        Require(state.ServiceBin() == 12u);
+        Require(state.nClosedCases == 0u && state.nCurrentBin == 16u);
+        Require(PoliceCareerProgression::ExperienceToNextRank(state.nExperience) == 75000u);
+        state.nExperience = 500000u;
+        Require(state.ServiceBin() == 1u);
+        Require(PoliceCareerProgression::ExperienceToNextRank(state.nExperience) == 0u);
+        // A completed story alone cannot promote a new XP career.
+        state.nExperience = 0u;
+        state.nCurrentBin = 1u;
+        cpa::PoliceCampaignDirector::Normalize(state);
+        Require(state.ServiceBin() == 16u);
     }
     const auto& fleet =
         cpa::PoliceFleetProgression::Vehicles();
