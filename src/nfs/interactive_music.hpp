@@ -93,6 +93,8 @@ private:
     bool m_bRaceFallbackUnavailable = false;
     bool m_bRaceInteractiveConfirmed = false;
     bool m_bPursuitScoreOwned = false;
+    bool m_bPreviousRaceWorld = false;
+    bool m_bWorldTransitionRestartPending = false;
     int* m_pPursuitAudioGate = nullptr;
     int m_nPursuitAudioGatePrevious = 0;
     int m_nLastRequestedControl = -1;

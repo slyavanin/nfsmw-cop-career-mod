@@ -2011,6 +2011,9 @@ private:
                 IsInProgress();
         context.m_bRaceOperation =
             policeArrestRace;
+        // Ordinary races still classify PlayerCar as a racer. Their exit can
+        // replace the score even when the police-only race rules are disabled.
+        context.m_bRaceWorld = !CRaceStatus::Get().IsFreeroam();
         if (pursuit && target)
         {
             const CAIPursuit nativePursuit(pursuit);
