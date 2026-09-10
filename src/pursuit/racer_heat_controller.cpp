@@ -1,8 +1,10 @@
 #include "pursuit/racer_heat_controller.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "nfs/perpetrator.hpp"
+#include "nfs/pursuit.hpp"
 #include "nfs/vehicle.hpp"
 
 namespace cpa
@@ -193,12 +195,52 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        // The fallback maximum constrains only our configured minimum. It must
-        // never lower a higher valid Rework heat when no authoritative race
-        // maximum is available.
+        float targetMinimum = minimum;
+        const nfs::CAIPursuit pursuit(target.pursuit);
+        if (pursuit.IsValid())
+        {
+            nfs::PursuitRuntimeState state{};
+            if (!pursuit.ReadRuntimeState(state) ||
+                state.targetSimable != target.simable ||
+                !std::isfinite(state.baseHeat) ||
+                !std::isfinite(state.maximumHeat) ||
+                state.maximumHeat < 1.0f)
+            {
+                ++update.m_nUnavailable;
+                continue;
+            }
+            if (nfs::IsCompletedPursuit(state.status, state.perpBusted))
+            {
+                continue;
+            }
+
+            // The native pursuit inherits career bounds independently of the
+            // racer's heat. A ceiling of 2 and our minimum of 3 otherwise
+            // make OnTask and this controller rebuild tiers back and forth.
+            // Align the bounds, then let OnTask add its native fractional
+            // increment using the installed escalation attributes.
+            const float targetMaximum = authoritativeMaximumValid
+                ? maximum
+                : std::max(maximum, std::max(state.maximumHeat, currentHeat));
+            targetMinimum = std::min(
+                std::max(minimum, state.baseHeat), targetMaximum);
+            if (state.baseHeat != targetMinimum ||
+                state.maximumHeat != targetMaximum)
+            {
+                if (!pursuit.SetHeatRange(targetMinimum, targetMaximum))
+                {
+                    ++update.m_nFailed;
+                    continue;
+                }
+                ++update.m_nRangesUpdated;
+            }
+        }
+
+        // Seed the floor without discarding native fractional progress. The
+        // fallback must not lower valid higher heat from extended Rework data.
         float requestedHeat =
-            currentHeat < minimum
-                ? minimum
+            currentHeat < targetMinimum
+                ? targetMinimum
                 : currentHeat;
         if (authoritativeMaximumValid &&
             requestedHeat > maximum)

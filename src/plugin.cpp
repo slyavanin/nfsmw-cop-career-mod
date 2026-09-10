@@ -4142,15 +4142,16 @@ private:
                 raceContext
                     ? race.GetMaximumHeatLevel()
                     : 0.0f);
-        if (update.m_nAssigned > 0)
+        if (update.m_nAssigned > 0 || update.m_nRangesUpdated > 0)
         {
             char line[224]{};
             wsprintfA(
                 line,
                 "AI racer Heat synchronized: "
-                "assigned=%ld unchanged=%ld unavailable=%ld "
+                "assigned=%ld rangesUpdated=%ld unchanged=%ld unavailable=%ld "
                 "failed=%ld context=%s",
                 update.m_nAssigned,
+                update.m_nRangesUpdated,
                 update.m_nUnchanged,
                 update.m_nUnavailable,
                 update.m_nFailed,
