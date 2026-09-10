@@ -118,11 +118,11 @@ message `SPEEDING ... - H: PURSUE`. Pressing `H` accepts that exact
 offender for PlayerCar. AI patrols independently enforce the same confirmed
 speed limit without consuming PlayerCar's request slot.
 
-With Rework pursuit races enabled, every active native race event is an
-explicit police operation and does not use the FREEROAM speeding prompt. Once
-the event timer is running, PlayerCar joins
-the nearest remaining offender's native `AIPursuit` automatically. After a
-bust and the native participant teardown, PlayerCar joins the next offender.
+Every active race with a police player uses the arrest objective. Once the
+race timer is running, the HUD offers the selected eligible racer as a pursuit
+target. Press the pursuit key (`H` by default) to join/start that pursuit.
+After a bust, elimination or escape and native participant teardown, starting
+another pursuit requires a fresh press; holding the key does not auto-repeat.
 Crossing the finish line in the police car does not end the event. PlayerCar's
 `IPursuitAI` accepts every native `StartPursuit`, `SetInPursuit`, `EndPursuit`,
 and `StartPatrol` transition. Actual distance and field-of-view determine

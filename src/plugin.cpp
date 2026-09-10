@@ -5082,6 +5082,13 @@ private:
         void* playerVehicle,
         void* playerSimable,
         DWORD now) {
+        // Observe the edge even while joining/active or paused: holding H
+        // must not start another pursuit when the current target disappears.
+        const bool keyDown =
+            (GetAsyncKeyState(m_config.m_nPursuitKey) & 0x8000) != 0;
+        const bool keyPressed = keyDown &&
+            !m_pursuit.GetDetection().m_bPursuitKeyWasDown;
+        m_pursuit.GetDetection().m_bPursuitKeyWasDown = keyDown;
         const bool raceActive =
             PoliceArrestRaceActive();
         const int nativeRaceMode =
@@ -5099,9 +5106,8 @@ private:
         const PoliceRaceRoster roster =
             ReadPoliceRaceRoster(playerSimable);
 
-        // AICopManager can defer the first request while the race grid is
-        // settling. Retry automatically after the failure HUD interval; race
-        // mode must never fall back to a manual key or hammer stale requests.
+        // Clear a failed join after its feedback interval; retrying still
+        // requires a fresh key press, just like the initial pursuit.
         bool joinRetryBlocked = false;
         if (m_pursuit.GetSession().HasJoinFailed()) {
             joinRetryBlocked = static_cast<LONG>(
@@ -5176,7 +5182,7 @@ private:
                 update.finalizeVictory);
             return true;
         }
-        if (joinRetryBlocked ||
+        if (IsGameAudioPaused() || joinRetryBlocked ||
             !m_race.GetRules().IsRunning() ||
             m_pursuit.GetSession().IsJoining() ||
             m_pursuit.GetSession().IsActive() ||
@@ -5218,6 +5224,7 @@ private:
         if (!target) return false;
 
         m_pursuit.FocusTarget() = target->simable;
+        if (!keyPressed) return false;
         if (!DispatchNativeCopToSpeedingRacer(
                 playerVehicle, playerSimable,
                 *target)) {
@@ -5229,7 +5236,7 @@ private:
         char line[192]{};
         wsprintfA(
             line,
-            "police race pursuit dispatched automatically: "
+            "police race pursuit dispatched by pursuit key: "
             "target=%p race=%ld unit=%p",
             target->simable, target->raceIndex + 1,
             playerVehicle);
@@ -5843,18 +5850,25 @@ private:
         CHudWidgetArray& hud) {
         m_hud.HidePursuitRequest();
         const auto& detection = m_pursuit.GetDetection();
-        if (m_config.m_bSpeedDetectionEnabled &&
+        const bool raceRequest = PoliceArrestRaceActive();
+        const bool candidateReady = raceRequest
+            ? m_pursuit.FocusTarget() != nullptr
+            : detection.m_pSpeedingCandidate &&
+                static_cast<DWORD>(GetTickCount() - detection.m_dwCandidateSince) >=
+                    m_config.m_dwDetectionConfirmation;
+        if ((raceRequest || m_config.m_bSpeedDetectionEnabled) &&
             !PursuitApi::IsSupported(m_pursuit.NativePursuit()) &&
             !m_pursuit.GetSession().IsActive() &&
             !m_pursuit.GetSession().IsJoining() &&
             !m_pursuit.GetSession().HasJoinFailed() &&
             !detection.m_pAcceptedOffender &&
-            detection.m_pSpeedingCandidate &&
-            static_cast<DWORD>(GetTickCount() - detection.m_dwCandidateSince) >=
-                m_config.m_dwDetectionConfirmation) {
-            auto* candidate = FindPursuitTarget(detection.m_pSpeedingCandidate);
+            candidateReady) {
+            auto* candidate = FindPursuitTarget(raceRequest
+                ? m_pursuit.FocusTarget() : detection.m_pSpeedingCandidate);
             if (candidate && !candidate->arrestedInFreeRoam &&
-                candidate->worldGeneration == detection.m_nCandidateWorldGeneration &&
+                (raceRequest
+                    ? IsSelectablePursuitTarget(*candidate, true)
+                    : candidate->worldGeneration == detection.m_nCandidateWorldGeneration) &&
                 IsCurrentWorldTarget(*candidate)) {
                 m_hud.HideTargetPanel(hud);
                 const char* name = VehicleApi::DisplayName(candidate->vehicle);
