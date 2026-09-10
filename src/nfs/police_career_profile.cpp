@@ -22,6 +22,7 @@ constexpr std::uint16_t kLegacySidecarVersion = 1u;
 constexpr std::uint16_t kCarIsolationSidecarVersion = 2u;
 constexpr std::uint16_t kCampaignSidecarVersion = 3u;
 constexpr std::uint16_t kSidecarVersion = 4u;
+constexpr std::uint16_t kPhoneSidecarVersion = 5u;
 constexpr char kSidecarSuffix[] = ".CopPlayerAllyPolice";
 
 #pragma pack(push, 1)
@@ -83,12 +84,18 @@ struct SSidecarFile final
     std::uint8_t nReserved = 0u;
     std::uint32_t nChecksum = 0u;
 };
+struct SPhoneSidecarFile final
+{
+    SSidecarFile previous{};
+    CPoliceCareerProfile::SPhoneMessage messages[15]{};
+    std::uint32_t nChecksum = 0u;
+};
 #pragma pack(pop)
 
 static_assert(
     sizeof(SLegacySidecarFile) == 36u &&
     sizeof(SCarIsolationSidecarFile) == 40u &&
-    sizeof(SSidecarFile) == 148u,
+    sizeof(SSidecarFile) == 148u && sizeof(SPhoneSidecarFile) == 212u,
     "Police sidecar ABI changed without matching migration logic");
 
 bool EqualPath(const char* pLeft, const char* pRight)
@@ -229,6 +236,26 @@ CPoliceCareerProfile::SState CPoliceCareerProfile::State() const
     state = m_state;
     LeaveCriticalSection(&m_lock);
     return state;
+}
+
+CPoliceCareerProfile::SPhoneMessage*
+CPoliceCareerProfile::PromotionMessage(std::size_t index)
+{
+    if (!HasActivePoliceProfile() || index >= m_state.promotionMessages.size())
+        return nullptr;
+    auto& message = m_state.promotionMessages[index];
+    message.id = static_cast<std::uint8_t>(150u + index);
+    return &message;
+}
+
+std::uint32_t CPoliceCareerProfile::ActiveIdentity() const
+{
+    if (!m_bInstalled) return 0u;
+    EnterCriticalSection(&m_lock);
+    const auto identity = m_bActivePoliceProfile ?
+        StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath)) : 0u;
+    LeaveCriticalSection(&m_lock);
+    return identity;
 }
 
 bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
@@ -378,6 +405,20 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
             bVictory,
             nArrests,
             nEscapedSuspects);
+        if (m_state.nCurrentBin < nPreviousBin)
+        {
+            for (unsigned bin = nPreviousBin - 1u; bin >= m_state.nCurrentBin; --bin)
+            {
+                auto& message = m_state.promotionMessages[15u - bin];
+                // 0x80 is a pending receive, invisible to the native mailbox's
+                // (flags & 6) filter. Read/deleted messages are never reissued.
+                if (message.id == 255u || message.flags == 0u)
+                {
+                    message.id = static_cast<std::uint8_t>(150u + 15u - bin);
+                    message.flags = 0x80u;
+                }
+            }
+        }
         m_state.nPendingFleetNotificationMask |=
             static_cast<std::uint8_t>(
                 PoliceFleetProgression::
@@ -835,13 +876,15 @@ bool CPoliceCareerProfile::ReadSidecar(
         SLegacySidecarFile legacy;
         SCarIsolationSidecarFile carIsolation;
         SSidecarFile current;
+        SPhoneSidecarFile phone;
     } file{};
     const DWORD nFileSize = GetFileSize(hFile, nullptr);
     DWORD nRead = 0u;
     const bool bKnownSize =
         nFileSize == sizeof(SLegacySidecarFile) ||
         nFileSize == sizeof(SCarIsolationSidecarFile) ||
-        nFileSize == sizeof(SSidecarFile);
+        nFileSize == sizeof(SSidecarFile) ||
+        nFileSize == sizeof(SPhoneSidecarFile);
     const bool bRead = bKnownSize && ReadFile(
         hFile, &file, nFileSize, &nRead, nullptr) != FALSE;
     CloseHandle(hFile);
@@ -909,15 +952,18 @@ bool CPoliceCareerProfile::ReadSidecar(
     }
 
     auto& current = file.current;
-    const std::uint32_t nChecksum = current.nChecksum;
+    const bool phoneVersion = current.nVersion == kPhoneSidecarVersion;
+    const std::uint32_t nChecksum = phoneVersion ? file.phone.nChecksum : current.nChecksum;
     current.nChecksum = 0u;
+    if (phoneVersion) file.phone.nChecksum = 0u;
     if (current.nMagic != kSidecarMagic ||
         (current.nVersion != kCampaignSidecarVersion &&
-         current.nVersion != kSidecarVersion) ||
-        current.nSize != sizeof(current) ||
+         current.nVersion != kSidecarVersion && !phoneVersion) ||
+        current.nSize != nFileSize ||
+        nFileSize != (phoneVersion ? sizeof(SPhoneSidecarFile) : sizeof(current)) ||
         current.nNativeIdentity != fingerprint.nIdentity ||
         current.nNativeFileSize != fingerprint.nFileSize ||
-        nChecksum != StateChecksum(&current, sizeof(current)))
+        nChecksum != StateChecksum(&file, nFileSize))
     {
         return false;
     }
@@ -940,6 +986,15 @@ bool CPoliceCareerProfile::ReadSidecar(
     state.nEscapedSuspects = current.nEscapedSuspects;
     state.nProgressGeneration = current.nProgressGeneration;
     state.nCampaignCompleted = current.nCampaignCompleted;
+    if (phoneVersion)
+    {
+        for (std::size_t i = 0; i < state.promotionMessages.size(); ++i)
+        {
+            const auto& message = file.phone.messages[i];
+            if (message.id != 255u && message.id != 150u + i) return false;
+            state.promotionMessages[i] = message;
+        }
+    }
     PoliceCampaignDirector::Normalize(state);
     if (current.nVersion == kCampaignSidecarVersion)
     {
@@ -964,6 +1019,18 @@ bool CPoliceCareerProfile::ReadSidecar(
                 nKnownFleet &
                 ~state.nShownFleetNotificationMask);
     }
+    if (!phoneVersion)
+    {
+        // Keep notifications which were pending in a v4 save, without
+        // replaying promotions already acknowledged by the old garage dialog.
+        for (std::size_t i = 1u; i < PoliceFleetProgression::Vehicles().size(); ++i)
+        {
+            if (!(state.nPendingFleetNotificationMask & (1u << i))) continue;
+            const auto index = 15u - PoliceFleetProgression::Vehicles()[i].unlockAtBin;
+            state.promotionMessages[index] = {
+                static_cast<std::uint8_t>(150u + index), 0x80u, 0u};
+        }
+    }
     return true;
 }
 
@@ -986,8 +1053,10 @@ bool CPoliceCareerProfile::WriteSidecar(
         static_cast<int>(sizeof(szTemporaryPath)));
     lstrcatA(szTemporaryPath, ".new");
 
-    SSidecarFile file{};
-    file.nSize = static_cast<std::uint16_t>(sizeof(file));
+    SPhoneSidecarFile phone{};
+    auto& file = phone.previous;
+    file.nVersion = kPhoneSidecarVersion;
+    file.nSize = static_cast<std::uint16_t>(sizeof(phone));
     file.nNativeIdentity = fingerprint.nIdentity;
     file.nNativeFileSize = fingerprint.nFileSize;
     file.nCurrentBin = state.nCurrentBin;
@@ -1014,7 +1083,9 @@ bool CPoliceCareerProfile::WriteSidecar(
     file.nShownFleetNotificationMask =
         state.nShownFleetNotificationMask;
     file.nChecksum = 0u;
-    file.nChecksum = StateChecksum(&file, sizeof(file));
+    std::copy(state.promotionMessages.begin(), state.promotionMessages.end(),
+        std::begin(phone.messages));
+    phone.nChecksum = StateChecksum(&phone, sizeof(phone));
 
     HANDLE hFile = CreateFileA(
         szTemporaryPath, GENERIC_WRITE, 0u, nullptr,
@@ -1022,8 +1093,8 @@ bool CPoliceCareerProfile::WriteSidecar(
     if (hFile == INVALID_HANDLE_VALUE) return false;
     DWORD nWritten = 0u;
     const bool bWritten = WriteFile(
-        hFile, &file, sizeof(file), &nWritten, nullptr) != FALSE &&
-        nWritten == sizeof(file) &&
+        hFile, &phone, sizeof(phone), &nWritten, nullptr) != FALSE &&
+        nWritten == sizeof(phone) &&
         FlushFileBuffers(hFile) != FALSE;
     CloseHandle(hFile);
     if (!bWritten)

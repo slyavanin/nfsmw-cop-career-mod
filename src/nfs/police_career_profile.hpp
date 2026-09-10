@@ -19,6 +19,15 @@ class CPoliceCareerProfile final
 public:
     using TLog = void(*)(const char* szMessage);
 
+    // Native SMSDatum layout. Extended IDs [150,164] live in the Police
+    // sidecar, leaving all 150 stock profile slots intact.
+    struct SPhoneMessage final {
+        std::uint8_t id = 255u;
+        std::uint8_t flags = 0u;
+        std::uint16_t order = 0u;
+    };
+    static_assert(sizeof(SPhoneMessage) == 4u);
+
     struct SState final : PoliceCampaignState
     {
         std::uint32_t nSelectedServiceCar = 0xFFFFFFFFu;
@@ -31,6 +40,7 @@ public:
         // crossed and survive until the native OK dialog is constructed.
         std::uint8_t nPendingFleetNotificationMask = 0u;
         std::uint8_t nShownFleetNotificationMask = 0x01u;
+        std::array<SPhoneMessage, 15> promotionMessages{};
     };
 
     bool Install(TLog pLog);
@@ -57,6 +67,10 @@ public:
     bool MarkFleetNotificationShown(
         std::size_t nFleetIndex);
     bool FlushActive();
+    // Frontend-thread only; the native phone updates read/deleted flags in
+    // place, exactly as for native SMSDatum records. Pointer remains stable.
+    SPhoneMessage* PromotionMessage(std::size_t index);
+    std::uint32_t ActiveIdentity() const;
 
     // Public for deterministic core tests and executable-profile validation.
     static bool IsNativeProfilePath(const char* szPath);
