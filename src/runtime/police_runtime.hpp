@@ -357,6 +357,7 @@ private:
     bool IsGameAudioPaused();
     void SubmitPlayerSirenMixer();
     void SetPlayerSirenMixerMuted(bool shouldMute);
+    int PlayerSirenVolumePercent();
     float PlayerSirenTimeScale();
     bool UpdatePlayerSirenPitch();
     void UpdatePlayerSirenMixer();

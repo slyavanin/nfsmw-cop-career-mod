@@ -257,13 +257,8 @@ bool PoliceRuntime::EnsurePlayerSiren(
         m_siren.GetState().m_activeMixer.PitchCents();
     m_siren.GetState().m_nPitchCents =
         m_siren.GetState().m_nBasePitchCents;
-    // At 100% the native CARSFX event retains its full pre-gain. The
-    // stock SFXCTL_MasterVol stage then applies the game's car/SFX volume
-    // setting downstream, exactly as it does for the rest of the vehicle.
     m_siren.GetState().m_activeMixer.SetSirenVolumePercent(
-        m_config.m_bSirenFollowsGameCarVolume
-            ? 100
-            : m_config.m_nSirenVolumePercent);
+        PlayerSirenVolumePercent());
     m_siren.GetState().m_bMixerMuted =
         m_siren.GetState().m_nLiveState == kNativeSirenOff ||
         !PolicePlayerMode(nullptr, nullptr);
@@ -318,6 +313,28 @@ void PoliceRuntime::SubmitPlayerSirenMixer() {
     if (updateSound) updateSound(siren);
 }
 
+int PoliceRuntime::PlayerSirenVolumePercent() {
+    if (!m_config.m_bSirenFollowsGameCarVolume) {
+        return m_config.m_nSirenVolumePercent;
+    }
+
+    // AOCarVol::OnChange (0x50F320) writes UserProfile +0x64 and
+    // publishes its audio block at +0x4C through 0x4AECB0. AudioManager
+    // stores that block at +0x24; car volume is the float at block +0x18.
+    // The added PlayerCar siren uses a fallback mixer, which has no
+    // car-volume input. Read the live setting instead of assuming routing.
+    auto** managerSlot = reinterpret_cast<void**>(
+        Rebase(game::address::global::AudioManager));
+    if (!IsReadable(managerSlot) || !IsReadable(*managerSlot, 0x28)) {
+        return 0;
+    }
+    void* settings = game::Field<void*>(*managerSlot, 0x24);
+    if (!IsReadable(settings, 0x1C)) return 0;
+    const float volume = game::Field<float>(settings, 0x18);
+    if (!std::isfinite(volume)) return 0;
+    return static_cast<int>(std::clamp(volume, 0.0f, 1.0f) * 100.0f + 0.5f);
+}
+
 void PoliceRuntime::SetPlayerSirenMixerMuted(bool shouldMute) {
     if (shouldMute == m_siren.GetState().m_bMixerMuted) return;
 
@@ -325,9 +342,7 @@ void PoliceRuntime::SetPlayerSirenMixerMuted(bool shouldMute) {
         m_siren.GetState().m_activeMixer.SetMuted();
     } else {
         m_siren.GetState().m_activeMixer.SetSirenVolumePercent(
-            m_config.m_bSirenFollowsGameCarVolume
-                ? 100
-                : m_config.m_nSirenVolumePercent);
+            PlayerSirenVolumePercent());
     }
     m_siren.GetState().m_bMixerMuted = shouldMute;
     SubmitPlayerSirenMixer();
@@ -371,8 +386,17 @@ void PoliceRuntime::UpdatePlayerSirenMixer() {
         shouldMute != m_siren.GetState().m_bMixerMuted;
     if (muteChanged) {
         SetPlayerSirenMixerMuted(shouldMute);
-    } else if (pitchChanged) {
-        SubmitPlayerSirenMixer();
+    } else {
+        const auto previousVolume =
+            m_siren.GetState().m_activeMixer.PrimaryVoiceControl();
+        if (!shouldMute) {
+            m_siren.GetState().m_activeMixer.SetSirenVolumePercent(
+                PlayerSirenVolumePercent());
+        }
+        if (pitchChanged || previousVolume !=
+                m_siren.GetState().m_activeMixer.PrimaryVoiceControl()) {
+            SubmitPlayerSirenMixer();
+        }
     }
 }
 

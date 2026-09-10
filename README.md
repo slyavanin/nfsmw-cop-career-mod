@@ -308,10 +308,10 @@ volume, spatialization, update, and destruction handling. Early insertion
 into the component mask remains disabled because this executable has no
 corresponding player-specific mixer route.
 
-`FollowGameCarVolume = 1` leaves the siren event at full pre-gain and lets the
-stock `SFXCTL_MasterVol` car/SFX stage own its final volume. Moving the native
-vehicle/sound-effects slider therefore changes the player's siren through the
-same path as the rest of the car audio. `Volume` is only an optional isolated
+`FollowGameCarVolume = 1` reads the current car-volume setting from the game's
+AudioManager and applies it to the player's siren mixer, including after
+returning from the audio options. The added component's fallback mixer does
+not supply that routing itself. `Volume` is only an optional isolated
 pre-gain when `FollowGameCarVolume = 0`. The game's native sound-control pause
 flag mutes the existing voice in the pause menu and restores its pre-gain after
 gameplay resumes. The secondary and auxiliary voice controls remain zero.
