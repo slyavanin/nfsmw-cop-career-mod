@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio/police_pursuit_music.hpp"
+#include "core/calling_conventions.hpp"
 #include "nfs/sound_ai.hpp"
 
 namespace cpa::nfs
@@ -48,6 +49,8 @@ struct SInteractiveMusicFlowUpdate
 class CInteractiveMusicFlow final
 {
 public:
+    using StopInteractiveMusicFn = void(CPA_THISCALL*)(void*);
+    void SetStopInteractiveOriginal(StopInteractiveMusicFn original);
     SInteractiveMusicFlowUpdate Synchronize(
         void* pSoundAiActivity,
         const SPolicePursuitMusicUpdate& update);
@@ -80,6 +83,7 @@ private:
         SInteractiveMusicFlowUpdate* pUpdate = nullptr);
 
     SoundAiFacade m_soundAi;
+    StopInteractiveMusicFn m_pStopInteractiveOriginal = nullptr;
     void* m_pPublishedSoundAi = nullptr;
     void* m_pPublishedPursuit = nullptr;
     void* m_pMusicFlow = nullptr;

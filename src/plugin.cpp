@@ -1933,7 +1933,13 @@ private:
         }
     }
 
-    void StopPolicePursuitMusic() {
+    void StopPolicePursuitMusic(bool preserveContinuation = false) {
+        if (preserveContinuation &&
+            m_pursuitContinuation.IsPending()) {
+            // The race-scoped pursuit is being replaced, not completed.
+            // Keep the score lease until Free Roam confirms or cancels it.
+            return;
+        }
         const auto update =
             m_pursuit.GetMusic().Stop();
         const auto nativeUpdate =
@@ -1963,6 +1969,11 @@ private:
     void SynchronizePolicePursuitMusic(
         void* playerVehicle,
         bool policeArrestRace) {
+        if (m_pursuitContinuation.IsPending()) {
+            // Do not publish the outgoing world's pursuit pointers or release
+            // its music while the continuation resolves and rejoins the target.
+            return;
+        }
         const bool pursuitActive =
             PlayerPursuitPresentationActive();
         void* pursuit =
@@ -4813,7 +4824,7 @@ private:
         }
         m_lifecycle.SetRaceActive(false);
         m_lifecycle.Suspend();
-        StopPolicePursuitMusic();
+        StopPolicePursuitMusic(true);
         if (m_pursuit.GetSession().IsActive() ||
             m_pursuit.GetSession().IsJoining() ||
             PursuitApi::IsSupported(
@@ -5212,7 +5223,8 @@ private:
             // native activity state so neither hook can resurrect the outgoing
             // PlayerCar or pursuit while GRaceStatus is changing worlds.
             InterlockedExchange(&m_world.m_bPoliceRuntimeActive, 0L);
-            StopPolicePursuitMusic();
+            StopPolicePursuitMusic(
+                frame.m_bLoading || frame.m_bDrivingSessionActive);
             m_pursuit.GetRadio().Clear();
             m_pursuit.GetBullhorn().Clear();
             m_race.Reset();
@@ -5263,7 +5275,7 @@ private:
             !m_player.IsBoundTo(
                 playerSimable, playerVehicle)) {
             InterlockedExchange(&m_world.m_bPoliceRuntimeActive, 0L);
-            StopPolicePursuitMusic();
+            StopPolicePursuitMusic(true);
             // Keep the old COM identity exposed until both native activities have
             // detached from the outgoing PlayerCar.
             SynchronizePlayerSoundAiRegistration(
@@ -5313,7 +5325,7 @@ private:
                         RaceExited,
                     GetTickCount());
             if (suspended) {
-                StopPolicePursuitMusic();
+                StopPolicePursuitMusic(true);
                 m_pursuit.GetRadio().Clear();
                 m_pursuit.GetBullhorn().Clear();
                 DetachPlayerFromPursuit();
@@ -7421,6 +7433,8 @@ private:
             GetCurrentProcess(), target, stolenSize);
 
         m_hooks.m_bMusicFlowStopInteractiveInstalled = true;
+        m_interactiveMusic.SetStopInteractiveOriginal(
+            m_hooks.m_pMusicFlowStopInteractive);
         DebugWrite(
             "MusicFlow active-pursuit StopInteractive guard installed");
         return true;

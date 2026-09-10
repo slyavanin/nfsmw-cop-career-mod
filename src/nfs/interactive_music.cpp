@@ -75,6 +75,14 @@ bool IsAudioPaused()
 
 } // namespace
 
+void CInteractiveMusicFlow::SetStopInteractiveOriginal(
+    StopInteractiveMusicFn original)
+{
+    // Supplied only after the hook installer validates the native prologue
+    // and installs its trampoline. Keep it across pursuit/session resets.
+    m_pStopInteractiveOriginal = original;
+}
+
 SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     void* pSoundAiActivity,
     const SPolicePursuitMusicUpdate& update)
@@ -186,6 +194,9 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(
     void* pSoundAi = m_soundAi.ResolvePrimary(pSoundAiActivity);
     if (!pSoundAi || pSoundAi != m_pPublishedSoundAi)
     {
+        // SoundAI can detach before the music lease is released.
+        m_bPursuitScoreOwned = false;
+        StopInteractiveScore(result);
         Reset();
         return result;
     }
@@ -662,23 +673,25 @@ void CInteractiveMusicFlow::StopInteractiveScore(
     auto& mode = game::Field<int>(
         musicFlow, game::layout::MusicFlowMode);
     update.m_nPreviousMusicMode = mode;
-    if (mode != game::layout::MusicFlowModeInteractive ||
-        !MatchesNativeCode(
+    auto stopInteractive = m_pStopInteractiveOriginal;
+    if (!stopInteractive && MatchesNativeCode(
             game::address::function::
                 MusicFlowStopInteractive,
             profile::
                 kExpectedMusicFlowStopInteractivePrologue))
+    {
+        stopInteractive = reinterpret_cast<StopInteractiveMusicFn>(
+            GameMemory::Rebase(
+                game::address::function::MusicFlowStopInteractive));
+    }
+    if (mode != game::layout::MusicFlowModeInteractive ||
+        !stopInteractive)
     {
         update.m_nMusicMode = mode;
         ReleasePursuitAudioGate(&update);
         return;
     }
 
-    const auto stopInteractive =
-        reinterpret_cast<StopInteractiveMusicFn>(
-            GameMemory::Rebase(
-                game::address::function::
-                    MusicFlowStopInteractive));
     stopInteractive(musicFlow);
     update.m_nMusicMode = mode;
     update.m_bMusicStopped =

@@ -308,7 +308,12 @@ bool VehicleFacade::SetGlare(
         enabled
             ? game::slot::VehicleGlareOn
             : game::slot::VehicleGlareOff);
+    // Returning from the career menu can leave the previous light owner in
+    // IVehicle base destruction (vtable 0x890970). Its glare slots point to
+    // _purecall even though both the object and function memory are readable.
+    const auto address = reinterpret_cast<std::uintptr_t>(function);
     if (!function ||
+        address == GameMemory::Rebase(game::address::function::PureCall) ||
         !GameMemory::IsExecutableAddress(
             reinterpret_cast<void*>(function))) {
         return false;
