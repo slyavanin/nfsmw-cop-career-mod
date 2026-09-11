@@ -26,8 +26,6 @@ void PoliceRuntime::EnforceFreeRoamArrests(DWORD now) {
             m_pursuit.GetTargets()[index];
         if (!target.arrestedInFreeRoam ||
             target.despawnRequested ||
-            target.source !=
-                EPursuitTargetSource::FreeRoam ||
             !IsCurrentWorldTarget(target, false) ||
             static_cast<LONG>(
                 target.nextArrestStopEnforcement - now) > 0) {
@@ -97,13 +95,29 @@ void PoliceRuntime::FormatPoliceTargetLabel(const PursuitTargetContext& target, 
     std::snprintf(text, size, "%s  +%lu XP", name, static_cast<unsigned long>(available));
 }
 
-void PoliceRuntime::UpdateBustedAiRacerControl(DWORD now) {
+void PoliceRuntime::UpdateBustedAiRacerControl(DWORD now, bool debugArrest) {
+    // Retain physical arrests independently of the active pursuit. Native
+    // GRacerInfo may already be busted when target selection detaches it.
+    const auto race = GRaceStatusView::Get();
+    for (int index = 0; index < m_pursuit.TargetCount(); ++index) {
+        auto& target = m_pursuit.GetTargets()[index];
+        if (target.source == EPursuitTargetSource::Race &&
+            !target.arrestedInFreeRoam && IsCurrentWorldTarget(target, false) &&
+            (race.FindRacer(target.simable).IsBusted() ||
+             m_race.IsArrestedOpponent(race.GetParameters(), target.simable))) {
+            target.arrestedInFreeRoam = true;
+            target.arrestedAt = now;
+            target.nextArrestStopEnforcement = 0;
+            target.actionableViolation = false;
+        }
+    }
+    EnforceFreeRoamArrests(now);
     void* pursuit =
         m_pursuit.GetSession().activePursuit;
     const bool busted =
         m_pursuit.GetSession().IsActive() &&
         IPursuitView(pursuit).IsValid() &&
-        (IPursuitView(pursuit).IsPerpBusted() ||
+        (debugArrest || IPursuitView(pursuit).IsPerpBusted() ||
          IPursuitView(pursuit).GetPursuitStatus() ==
              PursuitStatus::Busted);
     if (!busted) {
@@ -134,6 +148,14 @@ void PoliceRuntime::UpdateBustedAiRacerControl(DWORD now) {
         m_pursuit.GetArrest().m_pTarget = target->simable;
         m_pursuit.GetArrest().m_nTargetWorldGeneration =
             target->worldGeneration;
+    }
+    if (debugArrest) {
+        if (target->arrestedInFreeRoam ||
+            IsResolvedRaceOpponent(target->simable)) return;
+        DebugWrite("debug Y: arresting current active pursuit target");
+        // Bypass only the wait for native arrest progress; ownership checks,
+        // reward accounting, stop enforcement and race resolution stay shared.
+        m_pursuit.GetArrest().m_dwNextStopGoal = 0;
     }
     const float arrestHeat = ArrestRewardHeat(*target);
     const bool raceArrest =
@@ -186,6 +208,13 @@ void PoliceRuntime::UpdateBustedAiRacerControl(DWORD now) {
     m_pursuit.GetArrest().m_dwNextStopGoal =
         now + kBustedVehicleForceStopRefreshMs;
 
+    if (!target->arrestedInFreeRoam) {
+        target->arrestedInFreeRoam = true;
+        target->arrestedAt = now;
+        target->nextArrestStopEnforcement = 0;
+        target->actionableViolation = false;
+    }
+    EnforceFreeRoamArrests(now);
     const IVehicleView racerVehicle(
         target->vehicle);
     if (racerVehicle.CommitRacerBust()) {

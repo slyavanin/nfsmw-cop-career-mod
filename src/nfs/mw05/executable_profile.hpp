@@ -114,6 +114,9 @@ inline constexpr std::uint8_t kExpectedKnockoutRacerPrologue[] = {
 
 inline constexpr std::uint8_t kExpectedNotifyRaceFinishedPrologue[] = {
     0x64, 0xA1, 0x00, 0x00, 0x00, 0x00};
+// Complete wrapper: push 1; call 60AC20; pop ecx; ret (installed 325304a2).
+inline constexpr std::uint8_t kExpectedShowWinningPostRaceScreen[] = {
+    0x6A, 0x01, 0xE8, 0xD9, 0xC9, 0xFF, 0xFF, 0x59, 0xC3};
 inline constexpr std::uint8_t kExpectedAllocateEventPrologue[] = {
     0x8B, 0x54, 0x24, 0x04, 0x8B, 0x0D,
     0x90, 0x03, 0x92, 0x00};

@@ -779,6 +779,12 @@ bool PoliceRuntime::PolicePlayerEmergencyEquipmentActive() {
 }
 
 void PoliceRuntime::UpdateController() {
+    const bool debugArrestKeyDown = (GetAsyncKeyState('Y') & 0x8000) != 0;
+    const bool debugArrestPressed = debugArrestKeyDown &&
+        !m_world.m_bDebugArrestKeyWasDown && !IsGameAudioPaused();
+    // Sample even outside gameplay, so holding Y through a transition does
+    // not arrest the next target when the driving session resumes.
+    m_world.m_bDebugArrestKeyWasDown = debugArrestKeyDown;
     m_freeroamRacers.Update(
         ISimableView(PlayerSimable()).GetVehicle(),
         m_config.m_bEnabled, IsGameAudioPaused(), GetTickCount());
@@ -791,6 +797,17 @@ void PoliceRuntime::UpdateController() {
     const bool drivingSessionActive =
         m_lifecycle.ShouldRun(frame);
     if (!drivingSessionActive) {
+        if (frame.m_bLoading) {
+            m_pursuit.ResetTargets();
+            m_world.m_bPostRaceResultsPending = false;
+            m_world.m_pCompletedPoliceRaceEvent = nullptr;
+            m_world.m_pPendingVictoryPlayer = nullptr;
+            m_world.m_pPendingVictoryEvent = nullptr;
+            m_world.m_pVictoryPhotoEvent = nullptr;
+            m_world.m_bVictoryPhotoSeen = false;
+        } else {
+            EnforceFreeRoamArrests(GetTickCount());
+        }
         const bool heldPoliceRole =
             m_lifecycle.HoldsPoliceRole();
         if (m_lifecycle.WasRaceActive()) {
@@ -933,7 +950,23 @@ void PoliceRuntime::UpdateController() {
             playerVehicle);
     if (firstBinding) {
         m_racerHeat.Reset();
-        m_pursuit.ResetTargets();
+        // A results screen suspends the binding without replacing the world.
+        // Carry only arrested, still-live vehicles into the new generation.
+        // Loading clears the cache above, so recycled pointers cannot inherit
+        // an arrest from the previous world.
+        int retainedCount = 0;
+        for (int index = 0; index < m_pursuit.TargetCount(); ++index) {
+            auto target = m_pursuit.GetTargets()[index];
+            if (target.arrestedInFreeRoam &&
+                IsTargetPresentInCurrentComponents(target)) {
+                target.worldGeneration = m_lifecycle.GetWorldGeneration();
+                m_pursuit.GetTargets()[retainedCount++] = target;
+            }
+        }
+        for (int index = retainedCount; index < m_pursuit.TargetCount(); ++index)
+            m_pursuit.GetTargets()[index] = {};
+        m_pursuit.TargetCount() = retainedCount;
+        m_pursuit.FocusTarget() = nullptr;
         m_pursuit.NextRetargetTime() = 0;
         m_hud.GetState().m_szStatusText[0] = '\0';
         m_hud.GetState().m_dwNextTelemetry = 0;
@@ -1006,7 +1039,7 @@ void PoliceRuntime::UpdateController() {
         playerSimable,
         policeArrestRace,
         now);
-    UpdateBustedAiRacerControl(now);
+    UpdateBustedAiRacerControl(now, debugArrestPressed);
     if (policeArrestRace) {
         ObservePoliceRacePursuitContinuation();
         const bool raceFinalized =

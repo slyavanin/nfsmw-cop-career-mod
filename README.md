@@ -221,6 +221,9 @@ The widget is hidden by default, outside an assigned pursuit and on pause entry.
 There is no GenericMessage fallback. All object lookups are package-owned and
 repeated across updates, without retaining native child pointers.
 `DebugLog = 1` records the selected target's pursuit diagnostics.
+Press `Y` while driving as police to debug-arrest the current active pursuit
+target (race or free roam). Each press arrests at most one target; holding the
+key does not repeat. This uses normal arrest rewards and race outcome handling.
 
 
 Every selected offender is tagged with the police-player world generation and

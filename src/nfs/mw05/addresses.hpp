@@ -60,6 +60,8 @@ inline constexpr std::uintptr_t NotifyRaceFinished = 0x006119F0u;
 // Queues EShowRaceOverMessage for the first local player. This is only the
 // transient placement message; it does not open the post-race frontend.
 inline constexpr std::uintptr_t ShowRaceOverMessage = 0x006120C0u;
+// Game.ShowWinningPostRaceScreen: cdecl void(), native PhotoFinish entry.
+inline constexpr std::uintptr_t ShowWinningPostRaceScreen = 0x0060E240u;
 // The game's frame-event arena allocator. Native event producers allocate
 // their variable-sized E* messages here before invoking the event
 // constructor.
