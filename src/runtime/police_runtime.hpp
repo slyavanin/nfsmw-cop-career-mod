@@ -322,7 +322,7 @@ private:
     float ArrestRewardHeat(const PursuitTargetContext& target);
     void RecordPlayerArrest(const PursuitTargetContext& target, float heat);
     void FormatPoliceTargetLabel(const PursuitTargetContext& target, char* text, std::size_t size);
-    void UpdateBustedAiRacerControl(DWORD now);
+    void UpdateBustedAiRacerControl(DWORD now, bool debugArrest = false);
     void FinalizePoliceRace(
         void* playerSimable, bool victory);
     void ShowPendingPostRaceResults(CHudWidgetArray& hud);
@@ -357,6 +357,7 @@ private:
     bool IsGameAudioPaused();
     void SubmitPlayerSirenMixer();
     void SetPlayerSirenMixerMuted(bool shouldMute);
+    int PlayerSirenVolumePercent();
     float PlayerSirenTimeScale();
     bool UpdatePlayerSirenPitch();
     void UpdatePlayerSirenMixer();

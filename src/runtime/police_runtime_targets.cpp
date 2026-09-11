@@ -505,9 +505,8 @@ void PoliceRuntime::RefreshPursuitTargets(
         if (!vehicle.IsValid() ||
             !vehicle.IsActive() ||
             vehicle.IsDestroyed() ||
-            !racer.IsAvailablePursuitTarget() ||
-            m_race.IsArrestedOpponent(
-                race.GetParameters(), simable) ||
+            (!racer.IsAvailablePursuitTarget() && !racer.IsBusted() &&
+             !m_race.IsArrestedOpponent(race.GetParameters(), simable)) ||
             m_race.IsFinishedOpponent(
                 race.GetParameters(), simable)) {
             continue;
@@ -520,6 +519,14 @@ void PoliceRuntime::RefreshPursuitTargets(
         const auto* previous = PreviousTarget(
             simable, target.vehicle,
             worldGeneration);
+        if (previous) {
+            target.arrestedInFreeRoam = previous->arrestedInFreeRoam;
+            target.arrestedAt = previous->arrestedAt;
+            target.despawnRequested = previous->despawnRequested;
+            target.arrestStopApplied = previous->arrestStopApplied;
+            target.arrestPhysicsApplied = previous->arrestPhysicsApplied;
+            target.nextArrestStopEnforcement = previous->nextArrestStopEnforcement;
+        }
         target.stableRefreshCount =
             previous &&
                     previous->source ==
@@ -736,7 +743,7 @@ void PoliceRuntime::RefreshFreeRoamTargets(
             sameFreeRoamTarget
                 ? previous->stableRefreshCount + 1u
                 : 1u;
-        if (sameFreeRoamTarget) {
+        if (previous) {
             target.lastPursuitHeat = previous->lastPursuitHeat;
             target.arrestedInFreeRoam =
                 previous->arrestedInFreeRoam;

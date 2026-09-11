@@ -486,6 +486,23 @@ bool GRaceStatusView::ShowRaceOverMessage() const
     return true;
 }
 
+bool GRaceStatusView::ShowWinningPostRaceScreen() const
+{
+    const auto address = GameMemory::Rebase(
+        game::address::function::ShowWinningPostRaceScreen);
+    const auto* code = reinterpret_cast<const std::uint8_t*>(address);
+    if (!IsValid() || !GetParameters() ||
+        !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) ||
+        !GameMemory::IsReadable(code,
+            sizeof(profile::kExpectedShowWinningPostRaceScreen)) ||
+        std::memcmp(code, profile::kExpectedShowWinningPostRaceScreen,
+            sizeof(profile::kExpectedShowWinningPostRaceScreen)) != 0) return false;
+    if (!SetActivelyRacing(false)) return false;
+    using Function = void(CPA_CDECL*)();
+    reinterpret_cast<Function>(address)();
+    return true;
+}
+
 bool GRaceStatusView::ShowPostRaceResults() const
 {
     // EShowRaceOverMessage and EShowResults are distinct native events. The

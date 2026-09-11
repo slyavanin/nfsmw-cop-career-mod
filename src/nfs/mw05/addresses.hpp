@@ -60,6 +60,8 @@ inline constexpr std::uintptr_t NotifyRaceFinished = 0x006119F0u;
 // Queues EShowRaceOverMessage for the first local player. This is only the
 // transient placement message; it does not open the post-race frontend.
 inline constexpr std::uintptr_t ShowRaceOverMessage = 0x006120C0u;
+// Game.ShowWinningPostRaceScreen: cdecl void(), native PhotoFinish entry.
+inline constexpr std::uintptr_t ShowWinningPostRaceScreen = 0x0060E240u;
 // The game's frame-event arena allocator. Native event producers allocate
 // their variable-sized E* messages here before invoking the event
 // constructor.
@@ -273,6 +275,10 @@ inline constexpr std::uintptr_t SoundAiMakeLeader =
 // SetupFlow::Update dispatches its own state (0x71E413 -> 0x719CC0).
 // SoundAI owns SetupFlow at +0x1FC, distinct from StrategyFlow at +0x200.
 inline constexpr std::uintptr_t SoundAiSetupFlowUpdate = 0x0071E3F0u;
+// Native speech queue cleanup used when SoundAI resumes a pursuit (0x720A9E).
+inline constexpr std::uintptr_t ClearPoliceSpeechQueue = 0x0070E570u;
+// SetupFlow state 2 asks the dispatcher to acknowledge the reporting unit.
+inline constexpr std::uintptr_t EaxDispatchAcknowledgePursuit = 0x00717500u;
 inline constexpr std::uintptr_t SoundAiRoadblockFlowUpdate =
     0x00720090u;
 // Native MusicFlow mode transitions. TryStartPursuitMusic is the gameplay

@@ -138,9 +138,10 @@ PoliceRadioController::Synchronize(
 
     if (pursuitActive && supportedPursuit &&
         !offenderBusted) {
-        if (outcomePursuit_) ForgetOutcomeState();
+        const bool replacingOutcome = outcomePursuit_ != nullptr;
+        if (replacingOutcome) ForgetOutcomeState();
         const bool pursuitChanged =
-            !IsActive() || Pursuit() != pursuit;
+            replacingOutcome || !IsActive() || Pursuit() != pursuit;
         if (targetSwitchPending_) {
             // Whether the requested target succeeded or the caller restored
             // the old target, neither case starts a new police operation.
@@ -163,7 +164,7 @@ PoliceRadioController::Synchronize(
         } else if (
             startReportPending_ &&
             startReportPursuit_ == pursuit &&
-            !startReportActor_) {
+            startReportActor_ != voiceActor) {
             // SoundAI registration can finish one HUD tick after native
             // pursuit creation. Retain the one-shot report until its EAXCop
             // actor becomes available.
@@ -198,12 +199,12 @@ PoliceRadioController::Synchronize(
             }
         }
 
-        if (startReportPending_ &&
+        if (startReportPending_ && startReportActor_ &&
             startReportPursuit_ == pursuit) {
             if (!startContextPrepared_) {
                 update.startContext =
                     soundAi_.PreparePursuitStartContext(
-                        soundAiActivity);
+                        soundAiActivity, pursuit);
                 startContextPrepared_ =
                     update.startContext.prepared;
             }

@@ -1,5 +1,6 @@
 #include "runtime/police_runtime.hpp"
 #include "runtime/runtime_constants.hpp"
+#include "nfs/feng_package.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -14,7 +15,8 @@ void PoliceRuntime::FinalizePoliceRace(
     if (!IsReadable(playerSimable) ||
         !GRaceStatusView::Get().FindRacer(playerSimable).IsValid() ||
         m_race.GetRuntime().m_bResolutionInProgress ||
-        !m_race.GetRules().IsRunning()) {
+        !m_race.GetRules().IsRunning() ||
+        (victory && !m_hooks.m_pNotifyRaceFinished)) {
         return;
     }
 
@@ -49,15 +51,16 @@ void PoliceRuntime::FinalizePoliceRace(
     int publishedFinishers = 0;
     const GRaceStatusView raceStatus =
         GRaceStatusView::Get();
-    for (int index = 0;
-         index < m_race.GetArrestedOpponentCount();
-         ++index) {
-        void* arrested =
-            m_race.GetArrestedOpponent(index);
-        const auto racer =
-            raceStatus.FindRacer(arrested);
-        if (racer.PublishBustedDidNotFinish()) {
-            ++publishedArrests;
+    // Native bust flags can arrive before our active-pursuit callback.
+    // Publish the same roster that the objective used to decide victory.
+    for (int index = 0; index < raceStatus.GetRacerCount(); ++index) {
+        const auto racer = raceStatus.GetRacer(index);
+        void* simable = racer.GetSimable();
+        if (!simable || simable == playerSimable) continue;
+        if (racer.IsBusted() || m_race.IsArrestedOpponent(
+                raceStatus.GetParameters(), simable)) {
+            m_race.AddArrestedOpponent(raceStatus.GetParameters(), simable);
+            if (racer.PublishBustedDidNotFinish()) ++publishedArrests;
         }
     }
     for (int index = 0;
@@ -71,25 +74,22 @@ void PoliceRuntime::FinalizePoliceRace(
             ++publishedFinishers;
         }
     }
-    // The finish-line notifier recalculates placement from track progress
-    // and emits the ordinary race script event. Police results are owned
-    // by arrests, so publish the result before emitting any frontend event.
-    const bool playerPublished =
-        raceStatus.PublishPoliceResult(playerSimable, victory);
-    const bool raceClosed =
-        playerPublished && raceStatus.SetActivelyRacing(false);
-    if (!raceClosed) {
+    // Victory must pass through the player finish notifier to credit the
+    // native career. The winning post-race flow is a separate script action,
+    // dispatched afterwards at HUD handoff. Busted opponents must never enter
+    // the finish notifier.
+    const bool playerPublished = !victory &&
+        raceStatus.PublishPoliceResult(playerSimable, false);
+    const bool raceClosed = !victory && playerPublished &&
+        raceStatus.SetActivelyRacing(false);
+    if (!victory && !raceClosed) {
         m_race.GetRuntime().m_bResolutionInProgress = false;
         DebugWrite("police result publication failed; completion deferred");
         return;
     }
-    // The native finish script first publishes the transient placement
-    // message. Its HUD action later constructs EShowResults, but a police
-    // objective has no player finish-line action to perform that second
-    // step. Queue it for the end of this HUD tick, after the final access
-    // to the outgoing HUD object.
-    const bool raceOverMessageQueued =
-        victory && raceStatus.ShowRaceOverMessage();
+    m_world.m_pCompletedPoliceRaceEvent = raceStatus.GetParameters();
+    m_world.m_pPendingVictoryPlayer = victory ? playerSimable : nullptr;
+    m_world.m_pPendingVictoryEvent = victory ? raceStatus.GetParameters() : nullptr;
 
     PoliceCampaignResult campaignResult{};
     if (m_policeCareerMenu.HasActivePoliceCareer()) {
@@ -142,13 +142,13 @@ void PoliceRuntime::FinalizePoliceRace(
     wsprintfA(
         line,
         "police %s objective handed to native race finish: "
-        "player=%p raceOverMessage=%ld "
+        "player=%p nativeVictoryPending=%ld "
         "playerPublished=%ld raceClosed=%ld "
         "publishedArrests=%ld publishedFinishers=%ld "
         "arrested=%ld/%ld",
         victory ? "victory" : "failure",
         playerSimable,
-        raceOverMessageQueued ? 1L : 0L,
+        victory ? 1L : 0L,
         playerPublished ? 1L : 0L,
         raceClosed ? 1L : 0L,
         publishedArrests,
@@ -161,6 +161,65 @@ void PoliceRuntime::FinalizePoliceRace(
 void PoliceRuntime::ShowPendingPostRaceResults(CHudWidgetArray& hud) {
     if (!m_world.m_bPostRaceResultsPending) {
         return;
+    }
+
+    if (m_world.m_pPendingVictoryPlayer) {
+        void* player = m_world.m_pPendingVictoryPlayer;
+        void* event = m_world.m_pPendingVictoryEvent;
+        m_world.m_pPendingVictoryPlayer = nullptr;
+        m_world.m_pPendingVictoryEvent = nullptr;
+        m_world.m_bPostRaceResultsPending = false;
+        const auto race = GRaceStatusView::Get();
+        if (race.GetParameters() == event &&
+            player == PlayerSimable() && race.FindRacer(player).IsValid() &&
+            m_hooks.m_pNotifyRaceFinished) {
+            DebugWrite("police victory dispatched through native player finish");
+            m_hooks.m_pNotifyRaceFinished(player);
+            // Open the verified native photo entry, then observe its actual
+            // package lifetime before handing off to race results.
+            const auto finishedRace = GRaceStatusView::Get();
+            if (finishedRace.GetParameters() == event &&
+                player == PlayerSimable() &&
+                finishedRace.FindRacer(player).IsFinished()) {
+                m_world.m_pVictoryPhotoEvent = event;
+                m_world.m_bVictoryPhotoSeen = false;
+                m_world.m_bPostRaceResultsPending = true;
+                const bool queued = finishedRace.ShowWinningPostRaceScreen();
+                if (!queued) m_world.m_pVictoryPhotoEvent = nullptr;
+                else m_world.m_bVictoryPhotoSeen =
+                    cpa::nfs::CFEngPackage("InGamePhotoMaster.fng").IsLoaded();
+                DebugWrite(queued
+                    ? "police victory PhotoFinish invoked; awaiting photo close"
+                    : "police victory photo unavailable; results pending");
+            } else {
+                DebugWrite("police victory presentation skipped: finish changed race/player");
+            }
+        } else {
+            DebugWrite("police victory discarded: race/player changed before HUD handoff");
+        }
+        return;
+    }
+
+    if (m_world.m_pVictoryPhotoEvent) {
+        const auto race = GRaceStatusView::Get();
+        if (race.GetParameters() != m_world.m_pVictoryPhotoEvent ||
+            race.IsFreeroam() ||
+            cpa::nfs::CFEngPackage("PostRace_Results.fng").IsLoaded()) {
+            m_world.m_pVictoryPhotoEvent = nullptr;
+            m_world.m_bVictoryPhotoSeen = false;
+            m_world.m_bPostRaceResultsPending = false;
+            return;
+        }
+        if (cpa::nfs::CFEngPackage("InGamePhotoMaster.fng").IsLoaded()) {
+            m_world.m_bVictoryPhotoSeen = true;
+            return;
+        }
+        // Queue acceptance is not proof that the package ever appeared.
+        // Wait for a loaded -> unloaded transition, never a guessed delay.
+        if (!m_world.m_bVictoryPhotoSeen) return;
+        m_world.m_pVictoryPhotoEvent = nullptr;
+        m_world.m_bVictoryPhotoSeen = false;
+        DebugWrite("police victory PhotoFinish closed; opening native race results");
     }
 
     if (m_world.m_bRaceDefeatMessagePending) {
@@ -294,6 +353,7 @@ bool PoliceRuntime::UpdatePoliceRaceObjective(
         RaceParameters(), raceMode, raceActive,
         roster, pursuitState, now);
     if (update.started) {
+        m_world.m_pCompletedPoliceRaceEvent = nullptr;
         m_race.GetRuntime().m_bFinishSuppressionLogged = false;
         m_race.GetRuntime().m_dwNextPursuit = now;
         char line[160]{};
@@ -396,6 +456,15 @@ void PoliceRuntime::OnKnockoutRacer(void* racerSimable) {
 
 int PoliceRuntime::OnNotifyRaceFinished(void* racerSimable) {
     if (!m_hooks.m_pNotifyRaceFinished) return 0;
+    // SetActivelyRacing(false) disables PoliceArrestRaceActive before the
+    // car necessarily leaves the finish trigger. Keep the published result
+    // authoritative even after the objective/controller has been reset.
+    // Approved victory uses the original trampoline directly at HUD handoff.
+    if (m_world.m_pCompletedPoliceRaceEvent &&
+        m_world.m_pCompletedPoliceRaceEvent == RaceParameters()) {
+        DebugWrite("ignored late finish notification for completed police race");
+        return 0;
+    }
     void* playerSimable = nullptr;
     if (m_race.GetRuntime().m_bResolutionInProgress ||
         !PoliceArrestRaceActive() ||

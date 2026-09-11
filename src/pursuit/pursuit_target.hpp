@@ -35,6 +35,7 @@ struct PursuitTarget {
     bool inSight = false;
     bool canShowBusted = false;
     bool actionableViolation = false;
+    // Durable physical arrest, including race arrests retained into free roam.
     bool arrestedInFreeRoam = false;
     bool arrestStopApplied = false;
     bool arrestPhysicsApplied = false;

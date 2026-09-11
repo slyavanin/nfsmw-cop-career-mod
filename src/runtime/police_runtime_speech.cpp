@@ -219,6 +219,9 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
     const auto promotion =
         m_pursuit.GetRadio().PromoteAfterNativeSync(
             soundAi);
+    // The new pursuit must own both native slots before publishing offender
+    // Heat/sight. The next start-report tick then sees this pursuit's data.
+    SynchronizePlayerSpeechContext(soundAi);
     if (promotion.promoted) {
         m_pursuit.GetDiagnostics().m_pRadioPromotionFailure =
             nullptr;

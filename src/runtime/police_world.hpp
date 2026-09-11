@@ -14,6 +14,7 @@ struct SPoliceWorld
     volatile LONG m_bTransitionCleanupComplete = 1;
     int m_nLastModeGate = -1;
     bool m_bInsideMinimapTick = false;
+    bool m_bDebugArrestKeyWasDown = false;
     // GRaceStatus publishes racing mode before the pre-race NIS is finished.
     // Keep the readiness bit latched for the event after the native race timer
     // starts, so pausing a live race does not tear down police activities.
@@ -24,6 +25,13 @@ struct SPoliceWorld
     // runs before the native HUD tick, so the transition must be deferred
     // until no code will touch that HUD instance again.
     bool m_bPostRaceResultsPending = false;
+    // Survives objective reset while the completed event remains in the
+    // world. Late finish-line callbacks must not overwrite police results.
+    void* m_pCompletedPoliceRaceEvent = nullptr;
+    void* m_pVictoryPhotoEvent = nullptr;
+    bool m_bVictoryPhotoSeen = false;
+    void* m_pPendingVictoryPlayer = nullptr;
+    void* m_pPendingVictoryEvent = nullptr;
     bool m_bRaceDefeatMessagePending = false;
     bool m_bRaceDefeatMessageShown = false;
     DWORD m_dwRaceDefeatMessageAt = 0;
