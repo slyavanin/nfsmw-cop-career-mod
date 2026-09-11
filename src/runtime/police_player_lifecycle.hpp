@@ -8,7 +8,6 @@
 
 namespace cpa
 {
-
 // Authoritative lifetime of the virtual police unit represented by PlayerCar.
 // Native PlayerCar ownership remains with LocalPlayer; this object only tracks
 // when sidecar police interfaces may be exposed and which world generation
@@ -16,11 +15,9 @@ namespace cpa
 class CPolicePlayerLifecycle final
 {
 public:
-    void SetCoreCapabilities(
-        const SPolicePlayerCoreCapabilities& capabilities);
+    void SetCoreCapabilities(const SPolicePlayerCoreCapabilities& capabilities);
     bool IsCoreReady() const;
-    bool ShouldRun(
-        const SPolicePlayerFrameContext& frame) const;
+    bool ShouldRun(const SPolicePlayerFrameContext& frame) const;
 
     bool BeginBinding(void* pSimable, void* pVehicle);
     void EnterPatrol();
@@ -41,12 +38,10 @@ private:
     void AdvanceGeneration();
 
     SPolicePlayerCoreCapabilities m_capabilities;
-    EPolicePlayerLifecyclePhase m_phase =
-        EPolicePlayerLifecyclePhase::Detached;
+    EPolicePlayerLifecyclePhase m_phase = EPolicePlayerLifecyclePhase::Detached;
     void* m_pSimable = nullptr;
     void* m_pVehicle = nullptr;
     std::uint32_t m_nWorldGeneration = 0;
     bool m_bRaceActive = false;
 };
-
 } // namespace cpa

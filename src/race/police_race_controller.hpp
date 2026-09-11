@@ -6,12 +6,13 @@
 
 #include <cstdint>
 
-namespace cpa {
-
+namespace cpa
+{
 // Owns only the rules of the police race. Native GRaceStatus, AIPursuit and
 // PlayerCar lifetimes remain in the plugin, so no game pointer is dereferenced
 // here and the state machine can be tested independently.
-class PoliceRaceController final {
+class PoliceRaceController final
+{
 public:
     static bool SupportsMode(int raceMode);
 
@@ -21,7 +22,8 @@ public:
         bool raceActive,
         const PoliceRaceRoster& roster,
         PoliceRacePursuitState pursuitState,
-        std::uint32_t now);
+        std::uint32_t now
+    );
 
     void Reset();
     void MarkFinalized();
@@ -42,5 +44,4 @@ private:
     int escapedCount_ = 0;
     int disabledCount_ = 0;
 };
-
-}  // namespace cpa
+} // namespace cpa

@@ -2,9 +2,10 @@
 
 #include <windows.h>
 
-namespace cpa::runtime {
-
-struct PursuitState {
+namespace cpa::runtime
+{
+struct PursuitState
+{
     bool m_bBarrierFilterSupported = false;
     // Different native callbacks share these gates through Win32 interlocked APIs.
     volatile LONG m_bPoliceRuntimeActive = 0;
@@ -12,5 +13,4 @@ struct PursuitState {
     int m_nLastModeGate = -1;
     bool m_bDebugArrestKeyWasDown = false;
 };
-
-}  // namespace cpa::runtime
+} // namespace cpa::runtime

@@ -2,9 +2,10 @@
 
 #include <windows.h>
 
-namespace cpa::runtime {
-
-struct BackupState {
+namespace cpa::runtime
+{
+struct BackupState
+{
     // A police race may start with PlayerCar as the only pursuit participant.
     // Keep a reversible lease on the native AICopManager capacity while its
     // support-profile spawner brings real AI units into the chase.
@@ -23,5 +24,4 @@ struct BackupState {
     int m_nBackupLiveUnitsAtRequest = 0;
     int m_nBackupFallbackAttempts = 0;
 };
-
-}  // namespace cpa::runtime
+} // namespace cpa::runtime

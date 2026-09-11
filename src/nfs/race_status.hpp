@@ -9,7 +9,6 @@
 
 namespace cpa::nfs
 {
-
 class GRacerInfoView final
 {
 public:
@@ -80,5 +79,4 @@ public:
 private:
     void* m_pNativeStatus = nullptr;
 };
-
 } // namespace cpa::nfs

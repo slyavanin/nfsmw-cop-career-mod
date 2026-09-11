@@ -2,8 +2,8 @@
 
 #include <cstdint>
 
-namespace cpa {
-
+namespace cpa
+{
 enum class EPolicePlayerLifecyclePhase : std::uint8_t
 {
     Detached,
@@ -12,5 +12,4 @@ enum class EPolicePlayerLifecyclePhase : std::uint8_t
     Pursuit,
     Suspended
 };
-
-}  // namespace cpa
+} // namespace cpa

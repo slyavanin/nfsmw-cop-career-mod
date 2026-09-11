@@ -10,7 +10,6 @@
 
 namespace cpa
 {
-
 struct SPoliceConfiguration
 {
     bool m_bEnabled = true;
@@ -30,7 +29,8 @@ struct SPoliceConfiguration
 
     DWORD m_dwRetargetInterval = settings_constant::DefaultRetargetIntervalMs;
     int m_nPursuitKey = 'H';
-    float m_fSpeedLimit = settings_constant::DefaultSpeedLimitKph / settings_constant::KilometersPerHourPerMeterPerSecond;
+    float m_fSpeedLimit = settings_constant::DefaultSpeedLimitKph /
+                          settings_constant::KilometersPerHourPerMeterPerSecond;
     float m_fDetectionRange = settings_constant::DefaultDetectionRangeMeters;
     float m_fDetectionFOVCosine = settings_constant::DefaultFieldOfViewCosine;
     DWORD m_dwDetectionConfirmation = settings_constant::DefaultConfirmationMs;
@@ -45,7 +45,8 @@ struct SPoliceConfiguration
     int m_nFreeroamMinimumHeat = settings_constant::DefaultMinimumHeatLevel;
     int m_nRaceMinimumHeat = settings_constant::DefaultMinimumHeatLevel;
     int m_nFallbackMaximumHeat = settings_constant::DefaultMaximumHeatLevel;
-    DWORD m_dwBackupArrivalMs = settings_constant::DefaultBackupArrivalSeconds * settings_constant::MillisecondsPerSecond;
+    DWORD m_dwBackupArrivalMs = settings_constant::DefaultBackupArrivalSeconds *
+                                settings_constant::MillisecondsPerSecond;
     static constexpr std::size_t kBackupFallbackVehicleCapacity = 32;
     char m_szBackupFallbackVehicle[kBackupFallbackVehicleCapacity] = "copmidsize";
 
@@ -56,5 +57,4 @@ struct SPoliceConfiguration
         {'4', VK_NUMPAD4, nullptr},
     };
 };
-
 } // namespace cpa

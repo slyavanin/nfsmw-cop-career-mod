@@ -8,7 +8,6 @@
 
 namespace cpa
 {
-
 struct SRacerHeatConfiguration
 {
     bool m_bEnabled = true;
@@ -34,19 +33,17 @@ class CRacerHeatController final
 public:
     static constexpr int MaxTrackedRacers = 16;
 
-    void Configure(
-        const SRacerHeatConfiguration& configuration);
+    void Configure(const SRacerHeatConfiguration& configuration);
     void Reset();
 
     SRacerHeatUpdate Synchronize(
         PursuitTarget* pTargets,
         int nTargetCount,
         bool bRaceContext,
-        float fAuthoritativeMaximum);
+        float fAuthoritativeMaximum
+    );
 
-    static float ClampMinimum(
-        float fConfiguredMinimum,
-        float fMaximum);
+    static float ClampMinimum(float fConfiguredMinimum, float fMaximum);
 
 private:
     struct SEntry
@@ -59,12 +56,9 @@ private:
 
     SEntry* FindEntry(void* pSimable);
     SEntry* AllocateEntry(void* pSimable);
-    void Prune(
-        const PursuitTarget* pTargets,
-        int nTargetCount);
+    void Prune(const PursuitTarget* pTargets, int nTargetCount);
 
     SRacerHeatConfiguration m_configuration;
     SEntry m_entries[MaxTrackedRacers]{};
 };
-
 } // namespace cpa

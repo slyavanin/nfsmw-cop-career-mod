@@ -13,11 +13,10 @@ namespace cpa::nfs
 {
 class CHudMinimap;
 class CHudWidgetArray;
-}
+} // namespace cpa::nfs
 
 namespace cpa
 {
-
 struct SPoliceHUDPanelModel
 {
     bool m_bAssignedPursuitTarget = false;
@@ -63,16 +62,10 @@ public:
 
     void Reset();
     bool SetPoliceMinimapEnabled(bool bEnabled);
-    bool ApplyPoliceMinimapStyle(
-        nfs::CHudMinimap& minimap,
-        bool bPursuitActive);
-    void HidePlayerPursuitMeters(
-        nfs::CHudWidgetArray& hud);
-    bool UpdateTargetPanel(
-        nfs::CHudWidgetArray& hud,
-        const SPoliceHUDPanelModel& model);
-    void HideTargetPanel(
-        nfs::CHudWidgetArray& hud);
+    bool ApplyPoliceMinimapStyle(nfs::CHudMinimap& minimap, bool bPursuitActive);
+    void HidePlayerPursuitMeters(nfs::CHudWidgetArray& hud);
+    bool UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPanelModel& model);
+    void HideTargetPanel(nfs::CHudWidgetArray& hud);
     // Pause entry can happen after HudWidgetArray has stopped ticking.
     void HideCustomTargetPanel();
     bool UpdatePursuitRequest(const char* target, const char* action);
@@ -93,5 +86,4 @@ private:
     bool m_arrestNoticeVisible = false;
     bool m_arrestNoticeWaiting = false;
 };
-
 } // namespace cpa

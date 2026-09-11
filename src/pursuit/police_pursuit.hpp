@@ -13,7 +13,6 @@
 
 namespace cpa
 {
-
 struct SPolicePursuitDetection
 {
     void* m_pSpeedingCandidate = nullptr;
@@ -62,8 +61,7 @@ public:
     PolicePursuitRequestTarget& GetRequestTarget();
     PoliceRadioController& GetRadio();
     PoliceBullhornController& GetBullhorn();
-    CPoliceSuspectObservationController&
-    GetSuspectObservations();
+    CPoliceSuspectObservationController& GetSuspectObservations();
     CPolicePursuitMusic& GetMusic();
     PoliceTargetSelector& GetTargetSelector();
 
@@ -92,8 +90,7 @@ private:
     PolicePursuitRequestTarget m_requestTarget;
     PoliceRadioController m_radio;
     PoliceBullhornController m_bullhorn;
-    CPoliceSuspectObservationController
-        m_suspectObservations;
+    CPoliceSuspectObservationController m_suspectObservations;
     CPolicePursuitMusic m_music;
     PoliceTargetSelector m_targetSelector;
     PursuitTarget m_targets[MAX_TARGETS]{};
@@ -112,5 +109,4 @@ private:
     SPolicePursuitDiagnostics m_diagnostics;
     SPolicePursuitArrest m_arrest;
 };
-
 } // namespace cpa

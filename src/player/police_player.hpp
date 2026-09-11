@@ -11,7 +11,6 @@
 
 namespace cpa
 {
-
 // Owns the native identity and sidecar interfaces of the local PlayerCar.
 // PlayerCar itself remains owned by the game; this object never assumes
 // ownership of Simable, IVehicle or AIVehicleHuman memory.
@@ -52,5 +51,4 @@ private:
     SPolicePlayerDiagnostics m_diagnostics;
     SPolicePlayerLights m_lights;
 };
-
 } // namespace cpa

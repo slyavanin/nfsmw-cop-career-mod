@@ -11,51 +11,101 @@
 #include <cstdint>
 #include <windows.h>
 
-namespace cpa {
+namespace cpa
+{
 struct SPoliceConfiguration;
 struct SPoliceHookState;
-}
+} // namespace cpa
 
-namespace cpa::runtime {
-
-using cpa::career::CFrontendCareer;
-using cpa::nfs::CMainMenuFramework;
-using cpa::career::CPoliceCareerMenu;
-using cpa::career::CPoliceCareerProfile;
-using cpa::nfs::CIconScrollerMenuFramework;
+namespace cpa::runtime
+{
+using career::CFrontendCareer;
+using career::CPoliceCareerMenu;
+using career::CPoliceCareerProfile;
+using nfs::CIconScrollerMenuFramework;
+using nfs::CMainMenuFramework;
 
 // Owns the police profile, frontend menus, garage integration and resource loader.
-class CareerComponent final {
+class CareerComponent final
+{
 public:
-    CareerComponent(
-        void (*log)(const char*),
-        const SPoliceConfiguration& config,
-        const SPoliceHookState& hooks);
+    CareerComponent(void (*log)(const char*), const SPoliceConfiguration& config, const SPoliceHookState& hooks);
     CareerComponent(const CareerComponent&) = delete;
     CareerComponent& operator=(const CareerComponent&) = delete;
 
-    CFrontendCareer& FrontendCareer() { return m_frontendCareer; }
-    CFrontendCareer const& FrontendCareer() const { return m_frontendCareer; }
-    CMainMenuFramework& MainMenuFramework() { return m_mainMenuFramework; }
-    CMainMenuFramework const& MainMenuFramework() const { return m_mainMenuFramework; }
-    CPoliceCareerMenu& PoliceCareerMenu() { return m_policeCareerMenu; }
-    CPoliceCareerMenu const& PoliceCareerMenu() const { return m_policeCareerMenu; }
-    CPoliceCareerProfile& PoliceCareerProfile() { return m_policeCareerProfile; }
-    CPoliceCareerProfile const& PoliceCareerProfile() const { return m_policeCareerProfile; }
-    CIconScrollerMenuFramework& IconScrollerMenuFramework() { return m_iconScrollerMenuFramework; }
-    CIconScrollerMenuFramework const& IconScrollerMenuFramework() const { return m_iconScrollerMenuFramework; }
-    CLzcResourceLoader& LzcResourceLoader() { return m_lzcResourceLoader; }
-    CLzcResourceLoader const& LzcResourceLoader() const { return m_lzcResourceLoader; }
-    bool& LzcResourceLoaderInstalled() { return m_lzcResourceLoaderInstalled; }
-    bool const& LzcResourceLoaderInstalled() const { return m_lzcResourceLoaderInstalled; }
+    CFrontendCareer& FrontendCareer()
+    {
+        return m_frontendCareer;
+    }
 
-    bool OnFEPackageStartup(
-        void* package, void* gameInterface);
+    const CFrontendCareer& FrontendCareer() const
+    {
+        return m_frontendCareer;
+    }
+
+    CMainMenuFramework& MainMenuFramework()
+    {
+        return m_mainMenuFramework;
+    }
+
+    const CMainMenuFramework& MainMenuFramework() const
+    {
+        return m_mainMenuFramework;
+    }
+
+    CPoliceCareerMenu& PoliceCareerMenu()
+    {
+        return m_policeCareerMenu;
+    }
+
+    const CPoliceCareerMenu& PoliceCareerMenu() const
+    {
+        return m_policeCareerMenu;
+    }
+
+    CPoliceCareerProfile& PoliceCareerProfile()
+    {
+        return m_policeCareerProfile;
+    }
+
+    const CPoliceCareerProfile& PoliceCareerProfile() const
+    {
+        return m_policeCareerProfile;
+    }
+
+    CIconScrollerMenuFramework& IconScrollerMenuFramework()
+    {
+        return m_iconScrollerMenuFramework;
+    }
+
+    const CIconScrollerMenuFramework& IconScrollerMenuFramework() const
+    {
+        return m_iconScrollerMenuFramework;
+    }
+
+    CLzcResourceLoader& LzcResourceLoader()
+    {
+        return m_lzcResourceLoader;
+    }
+
+    const CLzcResourceLoader& LzcResourceLoader() const
+    {
+        return m_lzcResourceLoader;
+    }
+
+    bool& LzcResourceLoaderInstalled()
+    {
+        return m_lzcResourceLoaderInstalled;
+    }
+
+    const bool& LzcResourceLoaderInstalled() const
+    {
+        return m_lzcResourceLoaderInstalled;
+    }
+
+    bool OnFEPackageStartup(void* package, void* gameInterface);
     void OnCarSelectRefresh(void* self);
-    void OnCarSelectNotify(
-        void* self, std::uint32_t message,
-        void* object, std::uint32_t param1,
-        std::uint32_t param2);
+    void OnCarSelectNotify(void* self, std::uint32_t message, void* object, std::uint32_t param1, std::uint32_t param2);
 
 private:
     void (*m_log)(const char*);
@@ -70,5 +120,4 @@ private:
     CLzcResourceLoader m_lzcResourceLoader;
     bool m_lzcResourceLoaderInstalled = false;
 };
-
-}  // namespace cpa::runtime
+} // namespace cpa::runtime

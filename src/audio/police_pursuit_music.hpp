@@ -6,7 +6,6 @@
 
 namespace cpa
 {
-
 struct SPolicePursuitMusicContext
 {
     void* m_pOperation = nullptr;
@@ -33,8 +32,7 @@ struct SPolicePursuitMusicContext
 class CPolicePursuitMusic final
 {
 public:
-    contracts::PursuitMusicRequest Synchronize(
-        const SPolicePursuitMusicContext& context);
+    contracts::PursuitMusicRequest Synchronize(const SPolicePursuitMusicContext& context);
     contracts::PursuitMusicRequest Stop();
     void Reset();
 
@@ -43,10 +41,7 @@ public:
     void* GetTarget() const;
 
 private:
-    int CalculateControl(
-        const SPolicePursuitMusicContext& context,
-        bool bResetSmoothing,
-        bool bReacquired);
+    int CalculateControl(const SPolicePursuitMusicContext& context, bool bResetSmoothing, bool bReacquired);
 
     void* m_pOperation = nullptr;
     void* m_pPursuit = nullptr;
@@ -58,5 +53,4 @@ private:
     float m_fPreviousDistance = -1.0f;
     float m_fSmoothedControl = 0.0f;
 };
-
 } // namespace cpa

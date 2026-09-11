@@ -6,7 +6,6 @@
 
 namespace cpa
 {
-
 struct SPoliceRaceRuntime
 {
     DWORD m_dwNextPursuit = 0;
@@ -40,10 +39,7 @@ public:
 
 private:
     bool PublishEvent(void* pEvent);
-    bool ContainsResolvedOpponent(
-        void* const* pOpponents,
-        int nOpponentCount,
-        void* pRacer) const;
+    bool ContainsResolvedOpponent(void* const* pOpponents, int nOpponentCount, void* pRacer) const;
 
     PoliceRaceController m_rules;
     SPoliceRaceRuntime m_runtime;
@@ -53,5 +49,4 @@ private:
     void* m_pFinishedOpponents[MAX_RACERS]{};
     int m_nFinishedOpponentCount = 0;
 };
-
 } // namespace cpa

@@ -4,7 +4,6 @@
 
 namespace cpa
 {
-
 CPoliceRace::CPoliceRace() = default;
 
 void CPoliceRace::Reset()
@@ -31,51 +30,13 @@ void CPoliceRace::ClearFinishedOpponents()
     m_nFinishedOpponentCount = 0;
 }
 
-bool CPoliceRace::PublishEvent(void* pEvent)
+bool CPoliceRace::AddArrestedOpponent(void* pEvent, void* pRacer)
 {
-    if (!pEvent)
-    {
-        return false;
-    }
-
-    void* pPublishedEvent = InterlockedCompareExchangePointer(
-        &m_pResolvedEvent, nullptr, nullptr);
-    if (pPublishedEvent != pEvent)
-    {
-        ClearFinishedOpponents();
-        InterlockedExchangePointer(&m_pResolvedEvent, pEvent);
-    }
-    return true;
-}
-
-bool CPoliceRace::ContainsResolvedOpponent(
-    void* const* pOpponents,
-    int nOpponentCount,
-    void* pRacer) const
-{
-    if (!pRacer)
-    {
-        return false;
-    }
-    for (int i = 0; i < nOpponentCount; ++i)
-    {
-        if (pOpponents[i] == pRacer)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-bool CPoliceRace::AddArrestedOpponent(
-    void* pEvent, void* pRacer)
-{
-    if (!pRacer || !PublishEvent(pEvent) ||
-        IsFinishedOpponent(pEvent, pRacer) ||
-        ContainsResolvedOpponent(
+    if (!pRacer || !PublishEvent(pEvent) || IsFinishedOpponent(pEvent, pRacer) || ContainsResolvedOpponent(
             m_pArrestedOpponents,
             m_nArrestedOpponentCount,
-            pRacer))
+            pRacer
+        ))
     {
         return false;
     }
@@ -84,22 +45,17 @@ bool CPoliceRace::AddArrestedOpponent(
         return false;
     }
 
-    m_pArrestedOpponents[m_nArrestedOpponentCount++] =
-        pRacer;
+    m_pArrestedOpponents[m_nArrestedOpponentCount++] = pRacer;
     return true;
 }
 
-bool CPoliceRace::IsArrestedOpponent(
-    void* pEvent, void* pRacer) const
+bool CPoliceRace::IsArrestedOpponent(void* pEvent, void* pRacer) const
 {
-    return pEvent && pRacer &&
-        InterlockedCompareExchangePointer(
-            const_cast<void* volatile*>(&m_pResolvedEvent),
-            nullptr, nullptr) == pEvent &&
-        ContainsResolvedOpponent(
-            m_pArrestedOpponents,
-            m_nArrestedOpponentCount,
-            pRacer);
+    return pEvent && pRacer && InterlockedCompareExchangePointer(
+               const_cast<void* volatile*>(&m_pResolvedEvent),
+               nullptr,
+               nullptr
+           ) == pEvent && ContainsResolvedOpponent(m_pArrestedOpponents, m_nArrestedOpponentCount, pRacer);
 }
 
 int CPoliceRace::GetArrestedOpponentCount() const
@@ -109,23 +65,16 @@ int CPoliceRace::GetArrestedOpponentCount() const
 
 void* CPoliceRace::GetArrestedOpponent(int nIndex) const
 {
-    return nIndex >= 0 &&
-            nIndex < m_nArrestedOpponentCount
-        ? m_pArrestedOpponents[nIndex]
-        : nullptr;
+    return nIndex >= 0 && nIndex < m_nArrestedOpponentCount ? m_pArrestedOpponents[nIndex] : nullptr;
 }
 
 bool CPoliceRace::AddFinishedOpponent(void* pEvent, void* pRacer)
 {
-    if (!pRacer || !PublishEvent(pEvent) ||
-        IsArrestedOpponent(pEvent, pRacer))
+    if (!pRacer || !PublishEvent(pEvent) || IsArrestedOpponent(pEvent, pRacer))
     {
         return false;
     }
-    if (ContainsResolvedOpponent(
-            m_pFinishedOpponents,
-            m_nFinishedOpponentCount,
-            pRacer))
+    if (ContainsResolvedOpponent(m_pFinishedOpponents, m_nFinishedOpponentCount, pRacer))
     {
         return false;
     }
@@ -140,17 +89,15 @@ bool CPoliceRace::AddFinishedOpponent(void* pEvent, void* pRacer)
 
 bool CPoliceRace::IsFinishedOpponent(void* pEvent, void* pRacer) const
 {
-    if (!pEvent || !pRacer ||
-        InterlockedCompareExchangePointer(
+    if (!pEvent || !pRacer || InterlockedCompareExchangePointer(
             const_cast<void* volatile*>(&m_pResolvedEvent),
-            nullptr, nullptr) != pEvent)
+            nullptr,
+            nullptr
+        ) != pEvent)
     {
         return false;
     }
-    return ContainsResolvedOpponent(
-        m_pFinishedOpponents,
-        m_nFinishedOpponentCount,
-        pRacer);
+    return ContainsResolvedOpponent(m_pFinishedOpponents, m_nFinishedOpponentCount, pRacer);
 }
 
 int CPoliceRace::GetFinishedOpponentCount() const
@@ -160,14 +107,10 @@ int CPoliceRace::GetFinishedOpponentCount() const
 
 void* CPoliceRace::GetFinishedOpponent(int nIndex) const
 {
-    return nIndex >= 0 &&
-            nIndex < m_nFinishedOpponentCount
-        ? m_pFinishedOpponents[nIndex]
-        : nullptr;
+    return nIndex >= 0 && nIndex < m_nFinishedOpponentCount ? m_pFinishedOpponents[nIndex] : nullptr;
 }
 
-PoliceRacePursuitState CPoliceRace::ClassifyPursuit(
-    void* pPursuit) const
+PoliceRacePursuitState CPoliceRace::ClassifyPursuit(void* pPursuit) const
 {
     using nfs::IPursuitView;
     using nfs::PursuitStatus;
@@ -178,8 +121,7 @@ PoliceRacePursuitState CPoliceRace::ClassifyPursuit(
         return PoliceRacePursuitState::None;
     }
     const auto state = pursuit.GetPursuitStatus();
-    if (pursuit.IsPerpBusted() ||
-        state == PursuitStatus::Busted)
+    if (pursuit.IsPerpBusted() || state == PursuitStatus::Busted)
     {
         return PoliceRacePursuitState::Busted;
     }
@@ -204,4 +146,35 @@ SPoliceRaceRuntime& CPoliceRace::GetRuntime()
     return m_runtime;
 }
 
+bool CPoliceRace::PublishEvent(void* pEvent)
+{
+    if (!pEvent)
+    {
+        return false;
+    }
+
+    void* pPublishedEvent = InterlockedCompareExchangePointer(&m_pResolvedEvent, nullptr, nullptr);
+    if (pPublishedEvent != pEvent)
+    {
+        ClearFinishedOpponents();
+        InterlockedExchangePointer(&m_pResolvedEvent, pEvent);
+    }
+    return true;
+}
+
+bool CPoliceRace::ContainsResolvedOpponent(void* const* pOpponents, int nOpponentCount, void* pRacer) const
+{
+    if (!pRacer)
+    {
+        return false;
+    }
+    for (int i = 0; i < nOpponentCount; ++i)
+    {
+        if (pOpponents[i] == pRacer)
+        {
+            return true;
+        }
+    }
+    return false;
+}
 } // namespace cpa

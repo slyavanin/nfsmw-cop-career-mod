@@ -5,28 +5,29 @@
 
 #include "nfs/vehicle.hpp"
 
-namespace cpa::nfs {
-
+namespace cpa::nfs
+{
 // Called only on the gameplay thread. Saved identities are handles, never
 // pointers into the outgoing world or temporary GRacerInfo records.
-class CFreeroamRacers final {
+class CFreeroamRacers final
+{
 public:
     static constexpr std::size_t MaximumRacers = 3;
-    void Update(const IVehicleView& player, bool enabled, bool paused,
-                std::uint32_t now);
+    void Update(const IVehicleView& player, bool enabled, bool paused, std::uint32_t now);
     bool KeepsVehicle(const IVehicleView& vehicle) const;
 
 private:
-    struct Racer {
+    struct Racer
+    {
         std::uint32_t handle = 0;
         bool started = false;
         bool retiring = false;
         std::uint32_t distantSince = 0;
     };
+
     std::array<Racer, MaximumRacers> m_racers{};
     std::uint32_t m_nextSpawn = 0;
     std::uint32_t m_nextUpdate = 0;
     bool m_wasReady = false;
 };
-
 } // namespace cpa::nfs

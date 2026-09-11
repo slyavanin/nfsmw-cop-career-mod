@@ -17,9 +17,10 @@
 #include <cstdint>
 #include <windows.h>
 
-namespace cpa::runtime {
-
-class PoliceRuntime final {
+namespace cpa::runtime
+{
+class PoliceRuntime final
+{
 public:
     static PoliceRuntime& Instance();
     DWORD Initialize();
@@ -33,65 +34,52 @@ private:
     static void LogMessage(const char* message);
     static bool EnsurePoliceCareerIconResource();
     static void OnPoliceCareerIconResourceReady();
-    static void CPA_CDECL HookSetSoundControlFlag(
-        int enabled, int flagIndex, int source);
-    static void CPA_THISCALL HookHudTick(
-        void* self, std::uint32_t argument1,
-        std::uint32_t argument2);
-    static void* CPA_FASTCALL HookHudPackageLoad(
-        void* manager, void*, const char* packageName,
-        std::uint32_t category);
-    static bool CPA_FASTCALL HookFEPackageStartup(
-        void* package, void*, void* gameInterface);
-    static void CPA_THISCALL HookCarSelectRefresh(
-        void* self);
+    static void CPA_CDECL HookSetSoundControlFlag(int enabled, int flagIndex, int source);
+    static void CPA_THISCALL HookHudTick(void* self, std::uint32_t argument1, std::uint32_t argument2);
+    static void* CPA_FASTCALL HookHudPackageLoad(void* manager, void*, const char* packageName, std::uint32_t category);
+    static bool CPA_FASTCALL HookFEPackageStartup(void* package, void*, void* gameInterface);
+    static void CPA_THISCALL HookCarSelectRefresh(void* self);
     static void CPA_FASTCALL HookCarSelectNotify(
-        void* self, void*, std::uint32_t message,
-        void* object, std::uint32_t param1,
-        std::uint32_t param2);
-    static void* CPA_THISCALL HookFindInterface(
-        void* interfaceList, void* handle);
-    static void CPA_CDECL RegisterPolicePlayerWithNewPursuitTask(
-        void* pursuitTask, std::uint32_t nativeAddResult);
+        void* self,
+        void*,
+        std::uint32_t message,
+        void* object,
+        std::uint32_t param1,
+        std::uint32_t param2
+    );
+    static void* CPA_THISCALL HookFindInterface(void* interfaceList, void* handle);
+    static void CPA_CDECL RegisterPolicePlayerWithNewPursuitTask(void* pursuitTask, std::uint32_t nativeAddResult);
     static void CPA_THISCALL HookCopManagerUpdate(void* manager);
-    static int CPA_THISCALL HookPursuitSupportRequest(
-        void* pursuit);
+    static int CPA_THISCALL HookPursuitSupportRequest(void* pursuit);
     static void CPA_THISCALL HookSoundAiSyncPursuit(void* soundAi);
     static void CPA_THISCALL HookSoundAiUpdateVoiceActors(void* soundAi);
-    static void CPA_THISCALL HookSoundAiUpdatePoliceVehicles(
-        void* soundAi);
-    static void CPA_THISCALL HookMusicFlowSetControl(
-        void* musicFlow, const void* message);
-    static void CPA_THISCALL HookMusicFlowStopInteractive(
-        void* musicFlow);
-    static void CPA_THISCALL HookMusicFlowStartLicensed(
-        void* musicFlow, std::uint32_t eventId);
+    static void CPA_THISCALL HookSoundAiUpdatePoliceVehicles(void* soundAi);
+    static void CPA_THISCALL HookMusicFlowSetControl(void* musicFlow, const void* message);
+    static void CPA_THISCALL HookMusicFlowStopInteractive(void* musicFlow);
+    static void CPA_THISCALL HookMusicFlowStartLicensed(void* musicFlow, std::uint32_t eventId);
     static void CPA_THISCALL HookEaxCopLostVisual(void* eaxCop);
-    static void CPA_THISCALL HookMinimapTick(
-        void* self, void* player);
+    static void CPA_THISCALL HookMinimapTick(void* self, void* player);
     static void CPA_THISCALL HookRacerBustedUpdateRanks(void* nativeStatus);
     static bool CPA_THISCALL HookBuildVehicleAudioSnapshot(
         game::ActiveVehicleAudioComponent* component,
-        game::VehicleAudioSnapshot* snapshot);
-    static void CPA_THISCALL HookInitializeCarSfxContainer(
-        void* self, std::uint32_t componentMask);
-    static void CPA_THISCALL HookCarSfxSirenBind(
-        void* self, void* owner);
-    static void CPA_THISCALL HookSetCopGoal(
-        void* self, void* requestedTarget,
-        void* requestedSimable);
+        game::VehicleAudioSnapshot* snapshot
+    );
+    static void CPA_THISCALL HookInitializeCarSfxContainer(void* self, std::uint32_t componentMask);
+    static void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner);
+    static void CPA_THISCALL HookSetCopGoal(void* self, void* requestedTarget, void* requestedSimable);
     static void CPA_CDECL HookScriptSpawnCop(
-        void* requestedElement, const char* vehicleName,
-        bool inPursuit, bool roadBlock);
+        void* requestedElement,
+        const char* vehicleName,
+        bool inPursuit,
+        bool roadBlock
+    );
     static bool CameraBarrierFilterEnabled();
     static void CPA_CDECL HookKnockoutRacer(void* racerSimable);
-    static int CPA_CDECL HookNotifyRaceFinished(
-        void* racerSimable);
+    static int CPA_CDECL HookNotifyRaceFinished(void* racerSimable);
     static void CPA_THISCALL HookRacerDriveTaskUpdate(void* task, float dt);
     bool InstallOffRoadPerpetratorGuard();
     bool InstallRacerDriveTaskArrestHook();
-    static void CPA_THISCALL HookVehicleForceStopOff(
-        void* vehicle, std::uint32_t flags);
+    static void CPA_THISCALL HookVehicleForceStopOff(void* vehicle, std::uint32_t flags);
     bool InstallVehicleForceStopOffHook();
     static bool CPA_THISCALL HookMinimapRacerIsActive(void* vehicle);
     bool InstallArrestedRacerMinimapHook();
@@ -141,5 +129,4 @@ private:
     BackupComponent m_backupComponent;
     CareerComponent m_careerComponent;
 };
-
-}  // namespace cpa::runtime
+} // namespace cpa::runtime

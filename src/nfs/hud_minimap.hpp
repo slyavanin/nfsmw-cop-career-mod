@@ -6,7 +6,6 @@
 
 namespace cpa::nfs
 {
-
 // Non-owning object view over the game's HudMinimap instance. Native lifetime
 // remains controlled by FE/HUD code; this wrapper is valid only for the
 // duration of the hooked HudMinimap::Tick call.
@@ -22,14 +21,11 @@ public:
 
     bool SetPolicePlayerState(EPolicePlayerMinimapState state);
 
-    static std::uint32_t ResolvePolicePlayerColor(
-        EPolicePlayerMinimapState state,
-        std::uint32_t nColorCycle);
+    static std::uint32_t ResolvePolicePlayerColor(EPolicePlayerMinimapState state, std::uint32_t nColorCycle);
 
 private:
     bool SetMarkerColor(void* pMarker, std::uint32_t color) const;
 
     void* m_pNativeMinimap = nullptr;
 };
-
 } // namespace cpa::nfs

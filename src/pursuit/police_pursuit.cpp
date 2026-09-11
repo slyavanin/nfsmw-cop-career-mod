@@ -2,7 +2,6 @@
 
 namespace cpa
 {
-
 CPolicePursuit::CPolicePursuit() = default;
 
 void CPolicePursuit::Reset()
@@ -67,8 +66,7 @@ PoliceBullhornController& CPolicePursuit::GetBullhorn()
     return m_bullhorn;
 }
 
-CPoliceSuspectObservationController&
-CPolicePursuit::GetSuspectObservations()
+CPoliceSuspectObservationController& CPolicePursuit::GetSuspectObservations()
 {
     return m_suspectObservations;
 }
@@ -114,18 +112,68 @@ PursuitTarget* CPolicePursuit::FindTarget(void* pSimable)
     return nullptr;
 }
 
-void*& CPolicePursuit::FocusTarget() { return m_pFocusTarget; }
-void*& CPolicePursuit::PlayerTarget() { return m_pPlayerTarget; }
-void*& CPolicePursuit::NativePursuit() { return m_pNativePursuit; }
-void*& CPolicePursuit::RegisteredVehicle() { return m_pRegisteredVehicle; }
-void*& CPolicePursuit::LastRegisteredTask() { return m_pLastRegisteredTask; }
-void* volatile& CPolicePursuit::PendingVehicle() { return m_pPendingVehicle; }
-void*& CPolicePursuit::RequestInFlightVehicle() { return m_pRequestInFlightVehicle; }
-DWORD& CPolicePursuit::NextRetargetTime() { return m_dwNextRetargetTime; }
-bool& CPolicePursuit::NativeJoinFailed() { return m_bNativeJoinFailed; }
-DWORD& CPolicePursuit::JoinFailureUntil() { return m_dwJoinFailureUntil; }
-SPolicePursuitDetection& CPolicePursuit::GetDetection() { return m_detection; }
-SPolicePursuitDiagnostics& CPolicePursuit::GetDiagnostics() { return m_diagnostics; }
-SPolicePursuitArrest& CPolicePursuit::GetArrest() { return m_arrest; }
+void*& CPolicePursuit::FocusTarget()
+{
+    return m_pFocusTarget;
+}
 
+void*& CPolicePursuit::PlayerTarget()
+{
+    return m_pPlayerTarget;
+}
+
+void*& CPolicePursuit::NativePursuit()
+{
+    return m_pNativePursuit;
+}
+
+void*& CPolicePursuit::RegisteredVehicle()
+{
+    return m_pRegisteredVehicle;
+}
+
+void*& CPolicePursuit::LastRegisteredTask()
+{
+    return m_pLastRegisteredTask;
+}
+
+void* volatile& CPolicePursuit::PendingVehicle()
+{
+    return m_pPendingVehicle;
+}
+
+void*& CPolicePursuit::RequestInFlightVehicle()
+{
+    return m_pRequestInFlightVehicle;
+}
+
+DWORD& CPolicePursuit::NextRetargetTime()
+{
+    return m_dwNextRetargetTime;
+}
+
+bool& CPolicePursuit::NativeJoinFailed()
+{
+    return m_bNativeJoinFailed;
+}
+
+DWORD& CPolicePursuit::JoinFailureUntil()
+{
+    return m_dwJoinFailureUntil;
+}
+
+SPolicePursuitDetection& CPolicePursuit::GetDetection()
+{
+    return m_detection;
+}
+
+SPolicePursuitDiagnostics& CPolicePursuit::GetDiagnostics()
+{
+    return m_diagnostics;
+}
+
+SPolicePursuitArrest& CPolicePursuit::GetArrest()
+{
+    return m_arrest;
+}
 } // namespace cpa

@@ -9,14 +9,15 @@
 #include <cstdint>
 #include <windows.h>
 
-namespace cpa {
+namespace cpa
+{
 struct SPoliceConfiguration;
 struct SPoliceHookState;
-}
+} // namespace cpa
 
-namespace cpa::runtime {
-
-using cpa::nfs::CHudWidgetArray;
+namespace cpa::runtime
+{
+using nfs::CHudWidgetArray;
 
 class AudioComponent;
 class CareerComponent;
@@ -24,7 +25,8 @@ class PursuitComponent;
 class TargetingComponent;
 
 // Owns police race completion and the event-scoped, deferred results state.
-class RaceComponent final {
+class RaceComponent final
+{
 public:
     RaceComponent(
         void (*log)(const char*),
@@ -33,14 +35,30 @@ public:
         AudioComponent& audio,
         CareerComponent& career,
         PursuitComponent& pursuit,
-        TargetingComponent& targeting);
+        TargetingComponent& targeting
+    );
     RaceComponent(const RaceComponent&) = delete;
     RaceComponent& operator=(const RaceComponent&) = delete;
 
-    CPoliceRace& Race() { return m_race; }
-    CPoliceRace const& Race() const { return m_race; }
-    RaceState& State() { return m_raceState; }
-    RaceState const& State() const { return m_raceState; }
+    CPoliceRace& Race()
+    {
+        return m_race;
+    }
+
+    const CPoliceRace& Race() const
+    {
+        return m_race;
+    }
+
+    RaceState& State()
+    {
+        return m_raceState;
+    }
+
+    const RaceState& State() const
+    {
+        return m_raceState;
+    }
 
     bool RaceIsActive();
     void* RaceParameters();
@@ -49,21 +67,15 @@ public:
     bool IsResolvedRaceOpponent(void* racerSimable);
     bool RacerInfoAllowsTarget(void* simable);
     void ShowPendingPostRaceResults(CHudWidgetArray& hud);
-    bool UpdatePoliceRaceObjective(
-        void* playerVehicle,
-        void* playerSimable,
-        DWORD now);
+    bool UpdatePoliceRaceObjective(void* playerVehicle, void* playerSimable, DWORD now);
     void OnKnockoutRacer(void* racerSimable);
     int OnNotifyRaceFinished(void* racerSimable);
 
 private:
     int CurrentRaceType();
-    bool IsRaceOpponent(
-        void* racerSimable, void* playerSimable);
-    PoliceRaceRoster ReadPoliceRaceRoster(
-        void* playerSimable);
-    void FinalizePoliceRace(
-        void* playerSimable, bool victory);
+    bool IsRaceOpponent(void* racerSimable, void* playerSimable);
+    PoliceRaceRoster ReadPoliceRaceRoster(void* playerSimable);
+    void FinalizePoliceRace(void* playerSimable, bool victory);
     void ResolveLastKnockoutRacer(void* playerSimable);
 
     void (*m_log)(const char*);
@@ -77,5 +89,4 @@ private:
     CPoliceRace m_race;
     RaceState m_raceState;
 };
-
-}  // namespace cpa::runtime
+} // namespace cpa::runtime

@@ -3,8 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace cpa::career {
-
+namespace cpa::career
+{
 inline constexpr std::size_t kHexDigitsPerProfileNameByte = 2u;
 
 inline constexpr std::size_t kMaximumTrackedProfileFiles = 16u;
@@ -41,4 +41,4 @@ inline constexpr long long kMaximumNativeProfileSize = 0xFFFFFFFFll;
 inline constexpr std::uint32_t kChecksumOffsetBasis = 2166136261u;
 inline constexpr std::uint32_t kChecksumPrime = 16777619u;
 inline constexpr unsigned long kPhoneDeliveryRetryMs = 1000u;
-}  // namespace cpa::career
+} // namespace cpa::career

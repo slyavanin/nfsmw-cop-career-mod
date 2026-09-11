@@ -6,7 +6,6 @@
 
 namespace cpa::nfs
 {
-
 struct SInteractiveMusicFlowUpdate
 {
     void* m_pSoundAi = nullptr;
@@ -51,36 +50,29 @@ class CInteractiveMusicFlow final
 public:
     using StopInteractiveMusicFn = void(CPA_THISCALL*)(void*);
     void SetStopInteractiveOriginal(StopInteractiveMusicFn original);
-    SInteractiveMusicFlowUpdate Synchronize(
-        void* pSoundAiActivity,
-        const contracts::PursuitMusicRequest& update);
-    SInteractiveMusicFlowUpdate Release(
-        void* pSoundAiActivity);
+    SInteractiveMusicFlowUpdate Synchronize(void* pSoundAiActivity, const contracts::PursuitMusicRequest& update);
+    SInteractiveMusicFlowUpdate Release(void* pSoundAiActivity);
     bool OverridePursuitControl(
-        void* pMusicFlow, const void* pMessage,
-        void* pOutputMessage, std::size_t nOutputSize) const;
+        void* pMusicFlow,
+        const void* pMessage,
+        void* pOutputMessage,
+        std::size_t nOutputSize
+    ) const;
     bool ShouldHoldInteractiveScore(void* pMusicFlow) const;
     void Reset();
 
 private:
     void* ResolveMusicFlow();
     bool IsSupportedMusicFlow(void* pMusicFlow) const;
-    void StartInteractiveScore(
-        SInteractiveMusicFlowUpdate& update);
-    void StopInteractiveScore(
-        SInteractiveMusicFlowUpdate& update);
-    void PublishPursuitControl(
-        const contracts::PursuitMusicRequest& source,
-        SInteractiveMusicFlowUpdate& update);
+    void StartInteractiveScore(SInteractiveMusicFlowUpdate& update);
+    void StopInteractiveScore(SInteractiveMusicFlowUpdate& update);
+    void PublishPursuitControl(const contracts::PursuitMusicRequest& source, SInteractiveMusicFlowUpdate& update);
     int GetCurrentSlotState(void* pMusicFlow) const;
     bool IsAudibleSlotState(int nState) const;
-    void RestoreRaceScore(
-        SInteractiveMusicFlowUpdate& update);
+    void RestoreRaceScore(SInteractiveMusicFlowUpdate& update);
     void ResetRaceFallback();
-    bool AcquirePursuitAudioGate(
-        SInteractiveMusicFlowUpdate& update);
-    void ReleasePursuitAudioGate(
-        SInteractiveMusicFlowUpdate* pUpdate = nullptr);
+    bool AcquirePursuitAudioGate(SInteractiveMusicFlowUpdate& update);
+    void ReleasePursuitAudioGate(SInteractiveMusicFlowUpdate* pUpdate = nullptr);
 
     SoundAiFacade m_soundAi;
     StopInteractiveMusicFn m_pStopInteractiveOriginal = nullptr;
@@ -101,5 +93,4 @@ private:
     std::uintptr_t m_nMusicFlowDiscoveryCursor = 0;
     std::uint32_t m_dwNextMusicFlowDiscoverySweep = 0;
 };
-
 } // namespace cpa::nfs

@@ -6,10 +6,10 @@
 #include <cstddef>
 #include <cstring>
 
-namespace cpa {
-
-namespace {
-
+namespace cpa
+{
+namespace
+{
 class CLogFileSink final
 {
 public:
@@ -45,46 +45,27 @@ public:
                 nullptr,
                 OPEN_ALWAYS,
                 FILE_ATTRIBUTE_NORMAL,
-                nullptr);
+                nullptr
+            );
         }
         if (m_file != INVALID_HANDLE_VALUE)
         {
-            constexpr char kPrefix[] =
-                "[CopPlayerAlly] ";
+            constexpr char kPrefix[] = "[CopPlayerAlly] ";
             constexpr char kNewline[] = "\r\n";
             static constexpr std::size_t kLineCapacity = 2048;
             char line[kLineCapacity]{};
             std::size_t cursor = 0;
-            std::memcpy(
-                line + cursor,
-                kPrefix,
-                sizeof(kPrefix) - 1u);
+            std::memcpy(line + cursor, kPrefix, sizeof(kPrefix) - 1u);
             cursor += sizeof(kPrefix) - 1u;
-            const std::size_t maximumMessage =
-                sizeof(line) - cursor -
-                (sizeof(kNewline) - 1u);
-            const std::size_t messageLength =
-                std::min(
-                    std::strlen(message),
-                    maximumMessage);
-            std::memcpy(
-                line + cursor,
-                message,
-                messageLength);
+            const std::size_t maximumMessage = sizeof(line) - cursor - (sizeof(kNewline) - 1u);
+            const std::size_t messageLength = std::min(std::strlen(message), maximumMessage);
+            std::memcpy(line + cursor, message, messageLength);
             cursor += messageLength;
-            std::memcpy(
-                line + cursor,
-                kNewline,
-                sizeof(kNewline) - 1u);
+            std::memcpy(line + cursor, kNewline, sizeof(kNewline) - 1u);
             cursor += sizeof(kNewline) - 1u;
 
             DWORD written = 0;
-            WriteFile(
-                m_file,
-                line,
-                static_cast<DWORD>(cursor),
-                &written,
-                nullptr);
+            WriteFile(m_file, line, cursor, &written, nullptr);
         }
         LeaveCriticalSection(&m_lock);
     }
@@ -99,19 +80,24 @@ CLogFileSink& GetLogFileSink()
     static CLogFileSink sink;
     return sink;
 }
-
 } // namespace
 
-void Logger::Write(const char* message, bool appendToFile) {
-    if (!message) return;
+void Logger::Write(const char* message, bool appendToFile)
+{
+    if (!message)
+    {
+        return;
+    }
 
     constexpr char kPrefix[] = "[CopPlayerAlly] ";
     OutputDebugStringA(kPrefix);
     OutputDebugStringA(message);
     OutputDebugStringA("\n");
-    if (!appendToFile) return;
+    if (!appendToFile)
+    {
+        return;
+    }
 
     GetLogFileSink().Write(message);
 }
-
-}  // namespace cpa
+} // namespace cpa

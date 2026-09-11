@@ -6,12 +6,13 @@
 
 #include "core/calling_conventions.hpp"
 
-namespace cpa {
-
+namespace cpa
+{
 // Declarative adapter over speed.exe's ResourceFile scheduler. Phase-bound
 // archives are submitted only while their native parent archive is being
 // created, so they inherit a live scheduler phase and memory class.
-class CLzcResourceLoader final {
+class CLzcResourceLoader final
+{
 public:
     using LogFn = void (*)(const char*);
     using ResourcePrepareFn = bool (*)();
@@ -21,7 +22,8 @@ public:
         LogFn log,
         ResourceReadyFn policeCareerIconReady = nullptr,
         ResourcePrepareFn policeFrontendPrepare = nullptr,
-        ResourceReadyFn policeFrontendReady = nullptr);
+        ResourceReadyFn policeFrontendReady = nullptr
+    );
 
     // Explicit requests are supported only by descriptors that declare a
     // safe live phase. Phase-bound frontend archives intentionally have no
@@ -33,35 +35,38 @@ public:
     bool IsPoliceFrontendReady() const;
 
 private:
-    using CreateResourceFileFn =
-        void*(CPA_CDECL*)(
-            const char*, std::uint32_t, std::uint32_t,
-            std::uint32_t, std::uint32_t);
+    using CreateResourceFileFn = void*(CPA_CDECL*)(
+        const char*,
+        std::uint32_t,
+        std::uint32_t,
+        std::uint32_t,
+        std::uint32_t
+    );
     using NativeResourceReadyFn = void(CPA_CDECL*)(void*);
-    using StartResourceFileFn =
-        void(CPA_THISCALL*)(void*, NativeResourceReadyFn, void*);
+    using StartResourceFileFn = void(CPA_THISCALL*)(void*, NativeResourceReadyFn, void*);
 
-    enum class EState : long {
+    enum class EState : long
+    {
         Idle = 0,
         Queueing = 1,
         Queued = 2,
         Ready = 3,
-        Failed = 4,
+        Failed = 4, };
+
+    enum class EFormat : std::uint8_t
+    {
+        Jdlz, TexturePack,
     };
 
-    enum class EFormat : std::uint8_t {
-        Jdlz,
-        TexturePack,
-    };
-
-    enum class EResource : std::size_t {
+    enum class EResource : std::size_t
+    {
         PoliceHud = 0,
         PoliceCareerIcon,
         PoliceFrontend,
-        Count,
-    };
+        Count, };
 
-    struct SDescriptor final {
+    struct SDescriptor final
+    {
         const char* id = nullptr;
         const char* path = nullptr;
         const char* nativeParent = nullptr;
@@ -74,7 +79,8 @@ private:
         ResourceReadyFn ready = nullptr;
     };
 
-    struct SRuntime final {
+    struct SRuntime final
+    {
         CLzcResourceLoader* owner = nullptr;
         std::size_t index = 0;
         void* resource = nullptr;
@@ -87,22 +93,22 @@ private:
         std::uint32_t phase,
         std::uint32_t memoryClass,
         std::uint32_t fileOffset,
-        std::uint32_t sizeOverride);
+        std::uint32_t sizeOverride
+    );
     static void CPA_CDECL OnResourceReady(void* context);
 
     void ConfigureResources(
         ResourceReadyFn policeCareerIconReady,
         ResourcePrepareFn policeFrontendPrepare,
-        ResourceReadyFn policeFrontendReady);
-    void QueueFollowers(
-        const char* nativePath,
-        std::uint32_t phase,
-        std::uint32_t memoryClass);
+        ResourceReadyFn policeFrontendReady
+    );
+    void QueueFollowers(const char* nativePath, std::uint32_t phase, std::uint32_t memoryClass);
     bool QueueResource(
         std::size_t index,
         std::uint32_t inheritedPhase,
         std::uint32_t inheritedMemoryClass,
-        bool explicitRequest);
+        bool explicitRequest
+    );
     bool IsReady(EResource resource) const;
     bool ValidateResource(const SDescriptor& descriptor) const;
     bool ValidateArchive(const char* path) const;
@@ -112,12 +118,12 @@ private:
         std::uint32_t phase,
         std::uint32_t memoryClass,
         std::uint32_t fileOffset,
-        std::uint32_t sizeOverride) const;
+        std::uint32_t sizeOverride
+    ) const;
     void Log(const char* message) const;
 
     static CLzcResourceLoader* s_instance;
-    static constexpr std::size_t kResourceCount =
-        static_cast<std::size_t>(EResource::Count);
+    static constexpr std::size_t kResourceCount = static_cast<std::size_t>(EResource::Count);
 
     LogFn m_log = nullptr;
     CreateResourceFileFn m_createOriginal = nullptr;
@@ -127,5 +133,4 @@ private:
     std::array<SRuntime, kResourceCount> m_runtime{};
     bool m_installed = false;
 };
-
-}  // namespace cpa
+} // namespace cpa

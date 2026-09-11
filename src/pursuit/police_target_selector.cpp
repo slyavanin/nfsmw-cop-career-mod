@@ -2,7 +2,6 @@
 
 namespace cpa
 {
-
 void PoliceTargetSelector::Reset()
 {
     m_bNextKeyDown = false;
@@ -24,14 +23,9 @@ bool PoliceTargetSelector::ObserveNextKey(bool bDown)
     return bPressed;
 }
 
-bool PoliceTargetSelector::RequestSwitch(
-    void* pPreviousTarget,
-    void* pRequestedTarget,
-    DWORD dwTimestamp)
+bool PoliceTargetSelector::RequestSwitch(void* pPreviousTarget, void* pRequestedTarget, DWORD dwTimestamp)
 {
-    if (!pPreviousTarget ||
-        !pRequestedTarget ||
-        pPreviousTarget == pRequestedTarget)
+    if (!pPreviousTarget || !pRequestedTarget || pPreviousTarget == pRequestedTarget)
     {
         return false;
     }
@@ -53,9 +47,7 @@ void PoliceTargetSelector::MarkDispatched()
 
 bool PoliceTargetSelector::CompleteIfMatches(void* pActiveTarget)
 {
-    if (!m_bInProgress ||
-        !pActiveTarget ||
-        pActiveTarget != m_pRequestedTarget)
+    if (!m_bInProgress || !pActiveTarget || pActiveTarget != m_pRequestedTarget)
     {
         return false;
     }
@@ -88,5 +80,4 @@ DWORD PoliceTargetSelector::GetRequestedAt() const
 {
     return m_dwRequestedAt;
 }
-
 } // namespace cpa

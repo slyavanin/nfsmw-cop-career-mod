@@ -10,14 +10,16 @@
 #include "race/race_component.hpp"
 #include "runtime/types/police_configuration.hpp"
 
-namespace cpa::runtime {
-
+namespace cpa::runtime
+{
 using namespace cpa::hooks;
 
-void HudComponent::InstallAbilityKeyPatches() {
-    m_abilityKeyPatcher.Update(m_config.m_abilityKeys,
+void HudComponent::InstallAbilityKeyPatches()
+{
+    m_abilityKeyPatcher.Update(
+        m_config.m_abilityKeys,
         sizeof(m_config.m_abilityKeys) / sizeof(m_config.m_abilityKeys[0]),
-        m_log);
+        m_log
+    );
 }
-
-}  // namespace cpa::runtime
+} // namespace cpa::runtime

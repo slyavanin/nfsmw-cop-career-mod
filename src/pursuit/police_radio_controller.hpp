@@ -4,9 +4,10 @@
 
 #include "nfs/sound_ai.hpp"
 
-namespace cpa {
-
-struct PoliceRadioPromotion {
+namespace cpa
+{
+struct PoliceRadioPromotion
+{
     void* soundAi = nullptr;
     void* previousPursuit = nullptr;
     void* nativeAiPursuit = nullptr;
@@ -22,7 +23,8 @@ struct PoliceRadioPromotion {
     bool promoted = false;
 };
 
-struct PoliceRadioStateUpdate {
+struct PoliceRadioStateUpdate
+{
     bool targetSwitchCompleted = false;
     bool targetSwitchReacquired = false;
     bool targetSwitchExpired = false;
@@ -43,27 +45,28 @@ struct PoliceRadioStateUpdate {
 // drives dispatch/conversation exclusively from mPursuit (the local offender
 // slot). This controller promotes only the pursuit selected by CopPlayerAlly,
 // immediately after native SyncPursuit has completed.
-class PoliceRadioController {
+class PoliceRadioController
+{
 public:
     void SetPursuit(void* pursuit, bool active);
-    void BeginTargetSwitch(
-        void* currentPursuit, std::uint32_t now);
-    void QueueRoadblockReport(
-        void* pursuit, std::uint32_t now);
+    void BeginTargetSwitch(void* currentPursuit, std::uint32_t now);
+    void QueueRoadblockReport(void* pursuit, std::uint32_t now);
     void Clear();
     PoliceRadioStateUpdate Synchronize(
-        void* soundAiActivity, void* voiceActor,
+        void* soundAiActivity,
+        void* voiceActor,
         void* pursuit,
-        bool pursuitActive, bool pursuitInCooldown,
+        bool pursuitActive,
+        bool pursuitInCooldown,
         bool offenderBusted,
-        std::uint32_t now);
+        std::uint32_t now
+    );
 
     void* Pursuit() const;
     bool IsActive() const;
     bool ShouldSuppressLostVisual(std::uint32_t now) const;
 
-    PoliceRadioPromotion PromoteAfterNativeSync(
-        void* soundAi);
+    PoliceRadioPromotion PromoteAfterNativeSync(void* soundAi);
 
 private:
     nfs::SoundAiFacade soundAi_{};
@@ -92,8 +95,6 @@ private:
     void ForgetOutcomeState();
     void ForgetTargetSwitch();
     void ForgetRoadblockReport();
-    void QueuePursuitStartReport(
-        void* pursuit, void* voiceActor);
+    void QueuePursuitStartReport(void* pursuit, void* voiceActor);
 };
-
-}  // namespace cpa
+} // namespace cpa

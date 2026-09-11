@@ -1,6 +1,7 @@
 #pragma once
 
-namespace cpa::settings_constant {
+namespace cpa::settings_constant
+{
 inline constexpr int DefaultRetargetIntervalMs = 250;
 inline constexpr int MinimumRetargetIntervalMs = 50;
 inline constexpr int DefaultSpeedLimitKph = 80;
@@ -36,4 +37,4 @@ inline constexpr int HexadecimalPrefixLength = 2;
 inline constexpr float KilometersPerHourPerMeterPerSecond = 3.6f;
 inline constexpr float DegreesPerHalfTurn = 180.0f;
 inline constexpr float DefaultFieldOfViewCosine = 0.5f;
-}  // namespace cpa::settings_constant
+} // namespace cpa::settings_constant

@@ -4,7 +4,6 @@
 
 namespace cpa::nfs
 {
-
 class IVehicleView;
 
 // Non-owning view over the target-specific IPerpetrator secondary interface.
@@ -30,5 +29,4 @@ public:
 private:
     void* m_pNativePerpetrator = nullptr;
 };
-
 } // namespace cpa::nfs

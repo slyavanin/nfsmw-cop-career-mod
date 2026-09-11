@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <windows.h>
 
-namespace cpa {
-
+namespace cpa
+{
 struct SPolicePlayerInterfaces
 {
     void* m_pAttachable = nullptr;
@@ -34,5 +34,4 @@ struct SPolicePlayerLights
     void* m_pVehicle = nullptr;
     std::uint32_t m_nActiveChannels = 0u;
 };
-
-}  // namespace cpa
+} // namespace cpa

@@ -2,9 +2,8 @@
 
 namespace cpa
 {
-
-CPolicePlayer::CPolicePlayer(PlayerPursuitAiAdapter::LogSink pLogSink)
-    : m_pursuitAI(pLogSink)
+CPolicePlayer::CPolicePlayer(PlayerPursuitAiAdapter::LogSink pLogSink) :
+    m_pursuitAI(pLogSink)
 {
 }
 
@@ -114,5 +113,4 @@ SPolicePlayerLights& CPolicePlayer::GetLights()
 {
     return m_lights;
 }
-
 } // namespace cpa

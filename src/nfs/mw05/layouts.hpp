@@ -3,10 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace game {
-
-namespace layout {
-
+namespace game::layout
+{
 inline constexpr std::size_t CarSelectNodePadding = 3;
 inline constexpr unsigned IntrusiveListDirectionCount = 2u;
 
@@ -363,8 +361,7 @@ inline constexpr std::size_t HudLeaderBoard = 0x2FCu;
 inline constexpr std::size_t HudPursuitBoard = 0x300u;
 inline constexpr std::size_t HudBustedMeter = 0x308u;
 inline constexpr std::size_t HudGetAwayMeter = 0x324u;
-inline constexpr std::size_t HudWidgetPointerExtent =
-    HudGetAwayMeter + sizeof(void*);
+inline constexpr std::size_t HudWidgetPointerExtent = HudGetAwayMeter + sizeof(void*);
 inline constexpr std::size_t HudInterface = 0x30u;
 // CHudGenericMessage owns two FEText nodes. The second line is normally idle
 // unless an event supplies an icon/display-key pair, making it the least
@@ -472,6 +469,4 @@ inline constexpr std::size_t HudMinimapColorCycle = 0xC0u;
 inline constexpr std::size_t HudMinimapPlayerMarker = 0x90u;
 inline constexpr std::size_t HudMinimapPlayerMarkerOverlay = 0x94u;
 inline constexpr std::size_t RacerPublishedRanking = RacerRanking + sizeof(int);
-}  // namespace layout
-
-}  // namespace game
+} // namespace game::layout

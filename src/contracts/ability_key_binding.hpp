@@ -3,14 +3,14 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace cpa {
-
+namespace cpa
+{
 inline constexpr std::size_t AbilityKeyCount = 4;
 
-struct AbilityKeyBinding {
+struct AbilityKeyBinding
+{
     int configuredKey;
     int originalKey;
     std::uint8_t* instruction;
 };
-
-}  // namespace cpa
+} // namespace cpa

@@ -3,8 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace cpa {
-
+namespace cpa
+{
 struct SPoliceSuspectSnapshot
 {
     void* m_pTransientSimable = nullptr;
@@ -19,5 +19,4 @@ struct SPoliceSuspectSnapshot
     bool m_bWasInSight = false;
     bool m_bWasEngaged = false;
 };
-
-}  // namespace cpa
+} // namespace cpa

@@ -1,8 +1,9 @@
 #include "pursuit/player_pursuit_ai.hpp"
 
-namespace cpa {
-
-void PlayerPursuitAiAdapter::StartPatrol() {
+namespace cpa
+{
+void PlayerPursuitAiAdapter::StartPatrol()
+{
     retainNativePursuit = false;
     nativePursuitEndDeferred = false;
     nativePursuitEndDeferredLogged = false;
@@ -14,8 +15,12 @@ void PlayerPursuitAiAdapter::StartPatrol() {
     setInPursuitLogged = false;
 }
 
-void PlayerPursuitAiAdapter::StartPursuit(void* target) {
-    if (target) pursuitTarget = target;
+void PlayerPursuitAiAdapter::StartPursuit(void* target)
+{
+    if (target)
+    {
+        pursuitTarget = target;
+    }
     nativePursuitEndDeferred = false;
     nativePursuitEndDeferredLogged = false;
     inPursuit = true;
@@ -23,7 +28,8 @@ void PlayerPursuitAiAdapter::StartPursuit(void* target) {
     targetSeenAt = GetTickCount();
 }
 
-void PlayerPursuitAiAdapter::EndPursuit() {
+void PlayerPursuitAiAdapter::EndPursuit()
+{
     retainNativePursuit = false;
     nativePursuitEndDeferred = false;
     nativePursuitEndDeferredLogged = false;
@@ -34,34 +40,42 @@ void PlayerPursuitAiAdapter::EndPursuit() {
     withinEngagementRadius = false;
 }
 
-void PlayerPursuitAiAdapter::SetNativePursuitRetention(bool enabled) {
+void PlayerPursuitAiAdapter::SetNativePursuitRetention(bool enabled)
+{
     retainNativePursuit = enabled;
 }
 
-bool PlayerPursuitAiAdapter::DeferNativePursuitEnd() {
-    if (!retainNativePursuit) {
+bool PlayerPursuitAiAdapter::DeferNativePursuitEnd()
+{
+    if (!retainNativePursuit)
+    {
         return false;
     }
     nativePursuitEndDeferred = true;
-    if (!nativePursuitEndDeferredLogged) {
-        Log(
-            "deferred transient native IPursuitAI end for active police-player pursuit");
+    if (!nativePursuitEndDeferredLogged)
+    {
+        Log("deferred transient native IPursuitAI end for active police-player pursuit");
         nativePursuitEndDeferredLogged = true;
     }
     return true;
 }
 
-bool PlayerPursuitAiAdapter::NativePursuitEndDeferred() const {
+bool PlayerPursuitAiAdapter::NativePursuitEndDeferred() const
+{
     return nativePursuitEndDeferred;
 }
 
-void PlayerPursuitAiAdapter::ClearDeferredNativePursuitEnd() {
+void PlayerPursuitAiAdapter::ClearDeferredNativePursuitEnd()
+{
     nativePursuitEndDeferred = false;
     nativePursuitEndDeferredLogged = false;
 }
 
-void PlayerPursuitAiAdapter::Log(const char* message) const {
-    if (logSink) logSink(message);
+void PlayerPursuitAiAdapter::Log(const char* message) const
+{
+    if (logSink)
+    {
+        logSink(message);
+    }
 }
-
-}  // namespace cpa
+} // namespace cpa

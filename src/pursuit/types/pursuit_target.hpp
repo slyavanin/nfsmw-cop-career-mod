@@ -4,16 +4,16 @@
 
 #include <cstdint>
 
-namespace cpa {
-
-struct PursuitTarget {
+namespace cpa
+{
+struct PursuitTarget
+{
     void* simable = nullptr;
     void* vehicle = nullptr;
     void* vehicleAi = nullptr;
     void* pursuit = nullptr;
     std::uint32_t worldGeneration = 0;
-    EPursuitTargetSource source =
-        EPursuitTargetSource::Unknown;
+    EPursuitTargetSource source = EPursuitTargetSource::Unknown;
     std::uint32_t stableRefreshCount = 0;
     std::uint32_t speedingSince = 0;
     std::uint32_t violationLastSeen = 0;
@@ -36,5 +36,4 @@ struct PursuitTarget {
     bool arrestStopApplied = false;
     bool arrestPhysicsApplied = false;
 };
-
-}  // namespace cpa
+} // namespace cpa

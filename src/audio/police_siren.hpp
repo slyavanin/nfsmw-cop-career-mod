@@ -6,7 +6,6 @@
 
 namespace cpa
 {
-
 struct SPoliceSirenDiagnostics
 {
     bool m_bSnapshotHookHit = false;
@@ -60,5 +59,4 @@ private:
     SPoliceSirenState m_state;
     SPoliceSirenDiagnostics m_diagnostics;
 };
-
 } // namespace cpa

@@ -2,8 +2,7 @@
 
 #include <windows.h>
 
-namespace cpa {
-
+namespace cpa
+{
 DWORD WINAPI InitializePlugin(void*);
-
-}  // namespace cpa
+} // namespace cpa

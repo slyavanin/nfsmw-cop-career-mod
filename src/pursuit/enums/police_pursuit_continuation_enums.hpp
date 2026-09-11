@@ -2,13 +2,11 @@
 
 #include <cstdint>
 
-namespace cpa {
-
+namespace cpa
+{
 enum class EPolicePursuitTransitionReason : std::uint8_t
 {
-    None,
-    RaceCompleted,
-    RaceExited
+    None, RaceCompleted, RaceExited
 };
 
 enum class EPolicePursuitContinuationState : std::uint8_t
@@ -19,5 +17,4 @@ enum class EPolicePursuitContinuationState : std::uint8_t
     Resolving,
     JoinPending
 };
-
-}  // namespace cpa
+} // namespace cpa

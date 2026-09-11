@@ -8,7 +8,6 @@
 
 namespace cpa
 {
-
 inline constexpr std::uint8_t PoliceCampaignDefaultRequiredOperations = 3u;
 
 inline constexpr std::uint8_t kInvalidCampaignIndex = 0xFFu;
@@ -33,9 +32,7 @@ struct PoliceCaseDefinition final
     const char* szSuspectId = nullptr;
     const char* szLocalizationKey = nullptr;
     std::uint8_t nRequiredOperations = PoliceCampaignDefaultRequiredOperations;
-    std::array<PoliceOperationDefinition,
-               PoliceCampaignMaximumOperationsPerCase>
-        operations{};
+    std::array<PoliceOperationDefinition, PoliceCampaignMaximumOperationsPerCase> operations{};
 };
 
 // Police-only state. Native FEPlayerCarDB continues to own vehicle records and
@@ -48,12 +45,8 @@ struct PoliceCampaignState
     std::uint16_t nCompletedOperations = 0u;
     // Retained only to migrate pre-XP sidecars. New rewards use nExperience.
     std::uint32_t nServicePoints = 0u;
-    std::array<std::uint8_t, PoliceCampaignCaseCount>
-        nCompletedOperationMasks{};
-    std::array<std::uint8_t,
-               PoliceCampaignCaseCount *
-                   PoliceCampaignMaximumOperationsPerCase>
-        nBestOperationRatings{};
+    std::array<std::uint8_t, PoliceCampaignCaseCount> nCompletedOperationMasks{};
+    std::array<std::uint8_t, PoliceCampaignCaseCount * PoliceCampaignMaximumOperationsPerCase> nBestOperationRatings{};
     std::uint16_t nCompletedWarrantMask = 0u;
     std::uint32_t nTotalArrests = 0u;
     std::uint32_t nEscapedSuspects = 0u;
@@ -79,23 +72,17 @@ struct PoliceCampaignResult final
 class PoliceCampaignDirector final
 {
 public:
-    static const std::array<PoliceCaseDefinition,
-                            PoliceCampaignCaseCount>&
-        Cases();
-    static const PoliceCaseDefinition* ActiveCase(
-        const PoliceCampaignState& state);
+    static const std::array<PoliceCaseDefinition, PoliceCampaignCaseCount>& Cases();
+    static const PoliceCaseDefinition* ActiveCase(const PoliceCampaignState& state);
     static std::size_t CaseIndexForBin(std::uint8_t nCurrentBin);
-    static std::size_t CompletedRegularOperations(
-        const PoliceCampaignState& state,
-        std::size_t nCaseIndex);
-    static bool IsWarrantUnlocked(
-        const PoliceCampaignState& state);
+    static std::size_t CompletedRegularOperations(const PoliceCampaignState& state, std::size_t nCaseIndex);
+    static bool IsWarrantUnlocked(const PoliceCampaignState& state);
     static PoliceCampaignResult RecordRaceResult(
         PoliceCampaignState& state,
         bool bVictory,
         std::uint8_t nArrests,
-        std::uint8_t nEscapedSuspects);
+        std::uint8_t nEscapedSuspects
+    );
     static void Normalize(PoliceCampaignState& state);
 };
-
 } // namespace cpa

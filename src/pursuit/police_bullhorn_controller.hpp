@@ -6,9 +6,10 @@
 
 #include "nfs/sound_ai.hpp"
 
-namespace cpa {
-
-struct PoliceBullhornUpdate {
+namespace cpa
+{
+struct PoliceBullhornUpdate
+{
     bool pursuitChanged = false;
     bool retryScheduled = false;
     nfs::SoundAiBullhornUpdate speech{};
@@ -17,22 +18,23 @@ struct PoliceBullhornUpdate {
 // Owns only the timing of PlayerCar loudspeaker requests. The actual voice is
 // the native EAXCop actor registered by PoliceUnitSoundRegistration; no
 // artificial AI police vehicle or AICopManager roster entry is created.
-class PoliceBullhornController {
+class PoliceBullhornController
+{
 public:
-    void Configure(
-        std::uint32_t initialDelayMs,
-        std::uint32_t repeatIntervalMs);
+    void Configure(std::uint32_t initialDelayMs, std::uint32_t repeatIntervalMs);
     void Clear();
 
     PoliceBullhornUpdate Synchronize(
-        void* soundAiActivity, void* voiceActor,
+        void* soundAiActivity,
+        void* voiceActor,
         void* pursuit,
-        bool pursuitActive, bool commandEligible,
-        std::uint32_t now);
+        bool pursuitActive,
+        bool commandEligible,
+        std::uint32_t now
+    );
 
 private:
-    static bool DeadlineReached(
-        std::uint32_t deadline, std::uint32_t now);
+    static bool DeadlineReached(std::uint32_t deadline, std::uint32_t now);
 
     nfs::SoundAiFacade soundAi_{};
     void* pursuit_ = nullptr;
@@ -40,5 +42,4 @@ private:
     std::uint32_t initialDelayMs_ = settings_constant::DefaultBullhornInitialDelayMs;
     std::uint32_t repeatIntervalMs_ = settings_constant::DefaultBullhornRepeatIntervalMs;
 };
-
-}  // namespace cpa
+} // namespace cpa

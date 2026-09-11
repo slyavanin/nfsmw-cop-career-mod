@@ -9,12 +9,13 @@
 
 #include "nfs/mw05/interface_slots.hpp"
 
-namespace cpa::nfs {
-
+namespace cpa::nfs
+{
 // Application status includes Unknown for an unreadable native interface.
 // Values 0..4 match MW05::ePursuitStatus.
 
-struct PursuitRuntimeState {
+struct PursuitRuntimeState
+{
     PursuitStatus status = PursuitStatus::Unknown;
     void* target = nullptr;
     void* targetSimable = nullptr;
@@ -44,20 +45,20 @@ struct PursuitRuntimeState {
     bool enterSafehouseOnDone = false;
 };
 
-constexpr bool IsTerminalPursuitStatus(PursuitStatus status) {
-    return status == PursuitStatus::Busted ||
-        status == PursuitStatus::Evaded;
+constexpr bool IsTerminalPursuitStatus(PursuitStatus status)
+{
+    return status == PursuitStatus::Busted || status == PursuitStatus::Evaded;
 }
 
-constexpr bool IsCompletedPursuit(
-    PursuitStatus status, bool perpetratorBusted) {
-    return perpetratorBusted ||
-        IsTerminalPursuitStatus(status);
+constexpr bool IsCompletedPursuit(PursuitStatus status, bool perpetratorBusted)
+{
+    return perpetratorBusted || IsTerminalPursuitStatus(status);
 }
 
 // Non-owning view over the native AITarget embedded in an AIVehicle or
 // returned by AIPursuit. The target's lifetime remains owned by the game.
-class AITargetView final {
+class AITargetView final
+{
 public:
     using NativeType = NFSPluginSDK::MW05::AITarget;
     AITargetView() = default;
@@ -78,7 +79,8 @@ private:
 // The constructor accepts IPursuit*, never the primary AIPursuit address.
 // Native methods follow SDK names. Report/Restore/Read/SetHeatRange are local
 // operations over the supported build, not declarations of SDK methods.
-class IPursuitView final {
+class IPursuitView final
+{
 public:
     using NativeType = NFSPluginSDK::MW05::IPursuit;
     IPursuitView() = default;
@@ -132,5 +134,4 @@ public:
 private:
     void* m_pNativePursuit = nullptr;
 };
-
-}  // namespace cpa::nfs
+} // namespace cpa::nfs

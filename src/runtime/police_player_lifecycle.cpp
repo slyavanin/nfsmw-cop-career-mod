@@ -2,17 +2,12 @@
 
 namespace cpa
 {
-
 bool SPolicePlayerCoreCapabilities::IsReady() const
 {
-    return m_bFindInterface &&
-        m_bCopManagerUpdate &&
-        m_bCopManagerAddVehicle &&
-        m_bHudTick;
+    return m_bFindInterface && m_bCopManagerUpdate && m_bCopManagerAddVehicle && m_bHudTick;
 }
 
-void CPolicePlayerLifecycle::SetCoreCapabilities(
-    const SPolicePlayerCoreCapabilities& capabilities)
+void CPolicePlayerLifecycle::SetCoreCapabilities(const SPolicePlayerCoreCapabilities& capabilities)
 {
     m_capabilities = capabilities;
     if (!m_capabilities.IsReady())
@@ -26,30 +21,21 @@ bool CPolicePlayerLifecycle::IsCoreReady() const
     return m_capabilities.IsReady();
 }
 
-bool CPolicePlayerLifecycle::ShouldRun(
-    const SPolicePlayerFrameContext& frame) const
+bool CPolicePlayerLifecycle::ShouldRun(const SPolicePlayerFrameContext& frame) const
 {
-    return IsCoreReady() &&
-        frame.m_bPoliceVehicle &&
-        frame.m_bDrivingSessionActive &&
-        !frame.m_bLoading &&
-        frame.m_pSimable &&
-        frame.m_pVehicle;
+    return IsCoreReady() && frame.m_bPoliceVehicle && frame.m_bDrivingSessionActive && !frame.m_bLoading && frame.
+           m_pSimable && frame.m_pVehicle;
 }
 
-bool CPolicePlayerLifecycle::BeginBinding(
-    void* pSimable,
-    void* pVehicle)
+bool CPolicePlayerLifecycle::BeginBinding(void* pSimable, void* pVehicle)
 {
     if (!IsCoreReady() || !pSimable || !pVehicle)
     {
         return false;
     }
 
-    const bool newBinding =
-        m_phase == EPolicePlayerLifecyclePhase::Detached ||
-        m_phase == EPolicePlayerLifecyclePhase::Suspended ||
-        !IsBoundTo(pSimable, pVehicle);
+    const bool newBinding = m_phase == EPolicePlayerLifecyclePhase::Detached || m_phase ==
+                            EPolicePlayerLifecyclePhase::Suspended || !IsBoundTo(pSimable, pVehicle);
     if (newBinding)
     {
         AdvanceGeneration();
@@ -100,8 +86,7 @@ bool CPolicePlayerLifecycle::HoldsPoliceRole() const
 
 bool CPolicePlayerLifecycle::IsRuntimeActive() const
 {
-    return m_phase == EPolicePlayerLifecyclePhase::Patrol ||
-        m_phase == EPolicePlayerLifecyclePhase::Pursuit;
+    return m_phase == EPolicePlayerLifecyclePhase::Patrol || m_phase == EPolicePlayerLifecyclePhase::Pursuit;
 }
 
 bool CPolicePlayerLifecycle::WasRaceActive() const
@@ -114,22 +99,17 @@ void CPolicePlayerLifecycle::SetRaceActive(bool bActive)
     m_bRaceActive = bActive;
 }
 
-bool CPolicePlayerLifecycle::IsBoundTo(
-    void* pSimable,
-    void* pVehicle) const
+bool CPolicePlayerLifecycle::IsBoundTo(void* pSimable, void* pVehicle) const
 {
-    return m_pSimable == pSimable &&
-        m_pVehicle == pVehicle;
+    return m_pSimable == pSimable && m_pVehicle == pVehicle;
 }
 
-EPolicePlayerLifecyclePhase
-CPolicePlayerLifecycle::GetPhase() const
+EPolicePlayerLifecyclePhase CPolicePlayerLifecycle::GetPhase() const
 {
     return m_phase;
 }
 
-std::uint32_t
-CPolicePlayerLifecycle::GetWorldGeneration() const
+std::uint32_t CPolicePlayerLifecycle::GetWorldGeneration() const
 {
     return m_nWorldGeneration;
 }
@@ -142,5 +122,4 @@ void CPolicePlayerLifecycle::AdvanceGeneration()
         ++m_nWorldGeneration;
     }
 }
-
 } // namespace cpa

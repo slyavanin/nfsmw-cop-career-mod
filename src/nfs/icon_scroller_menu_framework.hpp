@@ -9,7 +9,6 @@
 
 namespace cpa::nfs
 {
-
 // Declarative variants for an existing native IconScrollerMenu package. The
 // stock factory still allocates the screen, creates its options and finalizes
 // the carousel. A matching variant only changes the resulting model and
@@ -21,8 +20,8 @@ public:
     static constexpr std::uint32_t MaximumItems = 8u;
     static constexpr std::uint32_t InvalidItem = 0xFFFFFFFFu;
 
-    using TLog = void(*)(const char* szMessage);
-    using TIsActive = bool(*)(void* pContext);
+    using TLog = void (*)(const char* szMessage);
+    using TIsActive = bool (*)(void* pContext);
 
     struct SAction
     {
@@ -37,8 +36,7 @@ public:
 
     // Return true to consume BUTTON_PRESSED. Returning false delegates to the
     // stock React method retained from the option matched by nStockIconHash.
-    using TActivate = bool(*)(
-        void* pContext, const SAction& action);
+    using TActivate = bool (*)(void* pContext, const SAction& action);
 
     struct SPresentation
     {
@@ -47,12 +45,14 @@ public:
         std::uint32_t nSelectedItem = InvalidItem;
     };
 
-    using TPresent = void(*)(
-        void* pContext, const SPresentation& presentation);
-    using TNotify = void(*)(
-        void* pContext, std::uint32_t nMessage,
-        void* pObject, std::uint32_t nParam1,
-        std::uint32_t nParam2);
+    using TPresent = void (*)(void* pContext, const SPresentation& presentation);
+    using TNotify = void (*)(
+        void* pContext,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
 
     struct SItemDescriptor
     {
@@ -93,23 +93,40 @@ public:
     bool RegisterMenu(const SMenuDescriptor& descriptor);
     bool Install(TLog pLog);
 
-    bool IsInstalled() const { return m_bInstalled; }
-    std::uint32_t MenuCount() const { return m_nMenuCount; }
-    void* ActiveScreen() const { return m_pActiveScreen; }
+    bool IsInstalled() const
+    {
+        return m_bInstalled;
+    }
+
+    std::uint32_t MenuCount() const
+    {
+        return m_nMenuCount;
+    }
+
+    void* ActiveScreen() const
+    {
+        return m_pActiveScreen;
+    }
 
 private:
     using TScreenFactory = void*(CPA_CDECL*)(void* pConstructorData);
     using TScreenNotify = void(CPA_THISCALL*)(
-        void* pScreen, std::uint32_t nMessage,
-        void* pObject, std::uint32_t nParam1,
-        std::uint32_t nParam2);
+        void* pScreen,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
     using TScreenRefresh = void(CPA_THISCALL*)(void* pScreen);
     using TItemReact = std::uint32_t(CPA_THISCALL*)(
-        void* pOption, const char* szPackageName,
-        std::uint32_t nMessage, void* pObject,
-        std::uint32_t nParam1, std::uint32_t nParam2);
-    using TAddOption = void*(CPA_THISCALL*)(
-        void* pScreen, void* pOption);
+        void* pOption,
+        const char* szPackageName,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
+    using TAddOption = void*(CPA_THISCALL*)(void* pScreen, void* pOption);
 
     struct SRegisteredMenu
     {
@@ -126,36 +143,48 @@ private:
 
     static void* CPA_CDECL CreateScreen(void* pConstructorData);
     static std::uint32_t CPA_FASTCALL ReactItem(
-        void* pOption, void* pEdx, const char* szPackageName,
-        std::uint32_t nMessage, void* pObject,
-        std::uint32_t nParam1, std::uint32_t nParam2);
+        void* pOption,
+        void* pEdx,
+        const char* szPackageName,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
     static void CPA_FASTCALL NotifyScreen(
-        void* pScreen, void* pEdx, std::uint32_t nMessage,
-        void* pObject, std::uint32_t nParam1,
-        std::uint32_t nParam2);
-    static void CPA_FASTCALL RefreshScreen(
-        void* pScreen, void* pEdx);
-    static void* CPA_FASTCALL AddCareerNewOption(
-        void* pScreen, void* pEdx, void* pOption);
+        void* pScreen,
+        void* pEdx,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
+    static void CPA_FASTCALL RefreshScreen(void* pScreen, void* pEdx);
+    static void* CPA_FASTCALL AddCareerNewOption(void* pScreen, void* pEdx, void* pOption);
 
     void* OnCreateScreen(void* pConstructorData);
     std::uint32_t OnReactItem(
-        void* pOption, const char* szPackageName,
-        std::uint32_t nMessage, void* pObject,
-        std::uint32_t nParam1, std::uint32_t nParam2);
+        void* pOption,
+        const char* szPackageName,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
     void OnNotifyScreen(
-        void* pScreen, std::uint32_t nMessage,
-        void* pObject, std::uint32_t nParam1,
-        std::uint32_t nParam2);
+        void* pScreen,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
     void OnRefreshScreen(void* pScreen);
-    void* OnAddCareerNewOption(
-        void* pScreen, void* pOption);
+    void* OnAddCareerNewOption(void* pScreen, void* pOption);
     bool ShouldSuppressOption(void* pOption) const;
     bool ApplyMenu(void* pScreen, SRegisteredMenu& menu);
     bool ReplaceScreenVTable(void* pScreen);
     void RefreshPresentation(void* pScreen);
-    void* FindOptionByIconHash(
-        void* pScreen, std::uint32_t nIconHash) const;
+    void* FindOptionByIconHash(void* pScreen, std::uint32_t nIconHash) const;
     SActiveItem* FindActiveItem(void* pOption);
     std::uint32_t FindActiveItemIndex(void* pOption) const;
     void Log(const char* szMessage) const;
@@ -177,5 +206,4 @@ private:
     std::uint32_t m_nActiveItemCount = 0u;
     bool m_bInstalled = false;
 };
-
 } // namespace cpa::nfs

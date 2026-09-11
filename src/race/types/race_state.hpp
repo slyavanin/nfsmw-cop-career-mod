@@ -2,9 +2,10 @@
 
 #include <windows.h>
 
-namespace cpa::runtime {
-
-struct RaceState {
+namespace cpa::runtime
+{
+struct RaceState
+{
     // GRaceStatus publishes racing mode before the pre-race NIS is finished.
     // Keep the readiness bit latched for the event after the native race timer
     // starts, so pausing a live race does not tear down police activities.
@@ -26,5 +27,4 @@ struct RaceState {
     bool m_bRaceDefeatMessageShown = false;
     DWORD m_dwRaceDefeatMessageAt = 0;
 };
-
-}  // namespace cpa::runtime
+} // namespace cpa::runtime

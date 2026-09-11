@@ -9,18 +9,13 @@
 
 namespace cpa
 {
-
-namespace {
+namespace
+{
 constexpr float kHeatUpdateTolerance = 0.01f;
 
-bool ContainsTarget(
-    const PursuitTarget* pTargets,
-    int nTargetCount,
-    void* pSimable)
+bool ContainsTarget(const PursuitTarget* pTargets, int nTargetCount, void* pSimable)
 {
-    for (int index = 0;
-         pTargets && index < nTargetCount;
-         ++index)
+    for (int index = 0; pTargets && index < nTargetCount; ++index)
     {
         if (pTargets[index].simable == pSimable)
         {
@@ -29,11 +24,9 @@ bool ContainsTarget(
     }
     return false;
 }
-
 } // namespace
 
-void CRacerHeatController::Configure(
-    const SRacerHeatConfiguration& configuration)
+void CRacerHeatController::Configure(const SRacerHeatConfiguration& configuration)
 {
     m_configuration = configuration;
 }
@@ -46,77 +39,12 @@ void CRacerHeatController::Reset()
     }
 }
 
-float CRacerHeatController::ClampMinimum(
-    float fConfiguredMinimum,
-    float fMaximum)
-{
-    if (!std::isfinite(fConfiguredMinimum) ||
-        fConfiguredMinimum < 1.0f)
-    {
-        return 1.0f;
-    }
-    if (!std::isfinite(fMaximum) ||
-        fMaximum < 1.0f)
-    {
-        return fConfiguredMinimum;
-    }
-    return fConfiguredMinimum > fMaximum
-        ? fMaximum
-        : fConfiguredMinimum;
-}
-
-CRacerHeatController::SEntry*
-CRacerHeatController::FindEntry(void* pSimable)
-{
-    for (auto& entry : m_entries)
-    {
-        if (entry.m_pSimable == pSimable)
-        {
-            return &entry;
-        }
-    }
-    return nullptr;
-}
-
-CRacerHeatController::SEntry*
-CRacerHeatController::AllocateEntry(void* pSimable)
-{
-    if (SEntry* entry = FindEntry(pSimable))
-    {
-        return entry;
-    }
-    for (auto& entry : m_entries)
-    {
-        if (!entry.m_pSimable)
-        {
-            entry.m_pSimable = pSimable;
-            return &entry;
-        }
-    }
-    return nullptr;
-}
-
-void CRacerHeatController::Prune(
-    const PursuitTarget* pTargets,
-    int nTargetCount)
-{
-    for (auto& entry : m_entries)
-    {
-        if (entry.m_pSimable &&
-            !ContainsTarget(
-                pTargets, nTargetCount,
-                entry.m_pSimable))
-        {
-            entry = SEntry{};
-        }
-    }
-}
-
 SRacerHeatUpdate CRacerHeatController::Synchronize(
     PursuitTarget* pTargets,
     int nTargetCount,
     bool bRaceContext,
-    float fAuthoritativeMaximum)
+    float fAuthoritativeMaximum
+)
 {
     SRacerHeatUpdate update{};
     if (!pTargets || nTargetCount <= 0)
@@ -135,28 +63,16 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
         return update;
     }
 
-    const float fallbackMaximum =
-        ClampMinimum(
-            m_configuration.m_fFallbackMaximum,
-            m_configuration.m_fFallbackMaximum);
-    const bool authoritativeMaximumValid =
-        bRaceContext &&
-        std::isfinite(fAuthoritativeMaximum) &&
-        fAuthoritativeMaximum >= 1.0f;
-    const float maximum =
-        authoritativeMaximumValid
-            ? fAuthoritativeMaximum
-            : fallbackMaximum;
-    const float minimum =
-        ClampMinimum(
-            bRaceContext
-                ? m_configuration.m_fRaceMinimum
-                : m_configuration.m_fFreeroamMinimum,
-            maximum);
+    const float fallbackMaximum = ClampMinimum(m_configuration.m_fFallbackMaximum, m_configuration.m_fFallbackMaximum);
+    const bool authoritativeMaximumValid = bRaceContext && std::isfinite(fAuthoritativeMaximum) && fAuthoritativeMaximum
+                                           >= 1.0f;
+    const float maximum = authoritativeMaximumValid ? fAuthoritativeMaximum : fallbackMaximum;
+    const float minimum = ClampMinimum(
+        bRaceContext ? m_configuration.m_fRaceMinimum : m_configuration.m_fFreeroamMinimum,
+        maximum
+    );
 
-    for (int index = 0;
-         index < nTargetCount;
-         ++index)
+    for (int index = 0; index < nTargetCount; ++index)
     {
         PursuitTarget& target = pTargets[index];
         // A completed arrest must not be promoted into a new Heat offence.
@@ -170,27 +86,22 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        const nfs::IPerpetratorView perpetrator =
-            nfs::IPerpetratorView::Find(
-                nfs::IVehicleView(target.vehicle));
+        const nfs::IPerpetratorView perpetrator = nfs::IPerpetratorView::Find(nfs::IVehicleView(target.vehicle));
         if (!perpetrator.IsValid())
         {
             ++update.m_nUnavailable;
             continue;
         }
 
-        SEntry* entry =
-            AllocateEntry(target.simable);
+        SEntry* entry = AllocateEntry(target.simable);
         if (!entry)
         {
             ++update.m_nFailed;
             continue;
         }
 
-        const float currentHeat =
-            perpetrator.GetHeat();
-        if (!std::isfinite(currentHeat) ||
-            currentHeat < 1.0f)
+        const float currentHeat = perpetrator.GetHeat();
+        if (!std::isfinite(currentHeat) || currentHeat < 1.0f)
         {
             ++update.m_nFailed;
             continue;
@@ -201,11 +112,9 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
         if (pursuit.IsValid())
         {
             nfs::PursuitRuntimeState state{};
-            if (!pursuit.ReadRuntimeState(state) ||
-                state.targetSimable != target.simable ||
-                !std::isfinite(state.baseHeat) ||
-                !std::isfinite(state.maximumHeat) ||
-                state.maximumHeat < 1.0f)
+            if (!pursuit.ReadRuntimeState(state) || state.targetSimable != target.simable || !std::isfinite(
+                    state.baseHeat
+                ) || !std::isfinite(state.maximumHeat) || state.maximumHeat < 1.0f)
             {
                 ++update.m_nUnavailable;
                 continue;
@@ -221,12 +130,10 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             // Align the bounds, then let OnTask add its native fractional
             // increment using the installed escalation attributes.
             const float targetMaximum = authoritativeMaximumValid
-                ? maximum
-                : std::max(maximum, std::max(state.maximumHeat, currentHeat));
-            targetMinimum = std::min(
-                std::max(minimum, state.baseHeat), targetMaximum);
-            if (state.baseHeat != targetMinimum ||
-                state.maximumHeat != targetMaximum)
+                                            ? maximum
+                                            : std::max(maximum, std::max(state.maximumHeat, currentHeat));
+            targetMinimum = std::min(std::max(minimum, state.baseHeat), targetMaximum);
+            if (state.baseHeat != targetMinimum || state.maximumHeat != targetMaximum)
             {
                 if (!pursuit.SetHeatRange(targetMinimum, targetMaximum))
                 {
@@ -239,28 +146,16 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
 
         // Seed the floor without discarding native fractional progress. The
         // fallback must not lower valid higher heat from extended Rework data.
-        float requestedHeat =
-            currentHeat < targetMinimum
-                ? targetMinimum
-                : currentHeat;
-        if (authoritativeMaximumValid &&
-            requestedHeat > maximum)
+        float requestedHeat = currentHeat < targetMinimum ? targetMinimum : currentHeat;
+        if (authoritativeMaximumValid && requestedHeat > maximum)
         {
             requestedHeat = maximum;
         }
 
-        const bool identityChanged =
-            entry->m_pPerpetrator !=
-                perpetrator.GetNativeObject();
-        const bool contextChanged =
-            !identityChanged &&
-            entry->m_bRaceContext != bRaceContext;
-        const bool heatChanged =
-            std::fabs(
-                requestedHeat - currentHeat) >= kHeatUpdateTolerance;
-        if (!identityChanged &&
-            !contextChanged &&
-            !heatChanged)
+        const bool identityChanged = entry->m_pPerpetrator != perpetrator.GetNativeObject();
+        const bool contextChanged = !identityChanged && entry->m_bRaceContext != bRaceContext;
+        const bool heatChanged = std::fabs(requestedHeat - currentHeat) >= kHeatUpdateTolerance;
+        if (!identityChanged && !contextChanged && !heatChanged)
         {
             entry->m_fAppliedHeat = currentHeat;
             ++update.m_nUnchanged;
@@ -276,8 +171,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        entry->m_pPerpetrator =
-            perpetrator.GetNativeObject();
+        entry->m_pPerpetrator = perpetrator.GetNativeObject();
         entry->m_fAppliedHeat = requestedHeat;
         entry->m_bRaceContext = bRaceContext;
         ++update.m_nAssigned;
@@ -285,4 +179,56 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
     return update;
 }
 
+float CRacerHeatController::ClampMinimum(float fConfiguredMinimum, float fMaximum)
+{
+    if (!std::isfinite(fConfiguredMinimum) || fConfiguredMinimum < 1.0f)
+    {
+        return 1.0f;
+    }
+    if (!std::isfinite(fMaximum) || fMaximum < 1.0f)
+    {
+        return fConfiguredMinimum;
+    }
+    return fConfiguredMinimum > fMaximum ? fMaximum : fConfiguredMinimum;
+}
+
+CRacerHeatController::SEntry* CRacerHeatController::FindEntry(void* pSimable)
+{
+    for (auto& entry : m_entries)
+    {
+        if (entry.m_pSimable == pSimable)
+        {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+CRacerHeatController::SEntry* CRacerHeatController::AllocateEntry(void* pSimable)
+{
+    if (SEntry* entry = FindEntry(pSimable))
+    {
+        return entry;
+    }
+    for (auto& entry : m_entries)
+    {
+        if (!entry.m_pSimable)
+        {
+            entry.m_pSimable = pSimable;
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+void CRacerHeatController::Prune(const PursuitTarget* pTargets, int nTargetCount)
+{
+    for (auto& entry : m_entries)
+    {
+        if (entry.m_pSimable && !ContainsTarget(pTargets, nTargetCount, entry.m_pSimable))
+        {
+            entry = SEntry{};
+        }
+    }
+}
 } // namespace cpa

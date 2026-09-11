@@ -27,9 +27,10 @@
 #include "career/police_career_menu.hpp"
 #include "career/police_career_profile.hpp"
 
-namespace cpa::career {
-
-namespace {
+namespace cpa::career
+{
+namespace
+{
 CPoliceCareerMenu* menu = nullptr;
 CPoliceCareerProfile* profile = nullptr;
 CFrontendCareer* career = nullptr;
@@ -45,84 +46,136 @@ std::uint32_t pendingIdentity = 0u;
 bool noticeOpen = false;
 void* noticeScreen = nullptr;
 
-template<class T> T Function(std::uintptr_t address) {
+template <class T>
+T Function(std::uintptr_t address)
+{
     return reinterpret_cast<T>(GameMemory::Rebase(address));
 }
-template<class T> T& Field(void* p, std::size_t offset) {
+
+template <class T>
+T& Field(void* p, std::size_t offset)
+{
     return game::Field<T>(p, offset);
 }
-void* NativeProfile() {
+
+void* NativeProfile()
+{
     auto** slot = Function<std::uint8_t**>(game::address::global::FrontendDatabase);
-    if (!GameMemory::IsReadable(slot) ||
-        !GameMemory::IsReadable(*slot, game::layout::FrontendDatabaseModeExtent)) return nullptr;
+    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, game::layout::FrontendDatabaseModeExtent))
+    {
+        return nullptr;
+    }
     return Field<void*>(*slot, game::layout::FrontendDatabaseUserProfile);
 }
-bool Active() { return menu && menu->HasActivePoliceCareer(); }
-bool Dealer() {
-    auto** slot = Function<std::uint8_t**>(game::address::global::FrontendDatabase);
-    return Active() && GameMemory::IsReadable(slot) &&
-        GameMemory::IsReadable(*slot, game::layout::FrontendDatabaseModeExtent) &&
-        (Field<std::uint32_t>(*slot, game::layout::FrontendDatabaseMainMenuMode) & game::frontend_mode::PoliceDealer) == game::frontend_mode::PoliceDealer;
-}
-const char* Package(void* screen) {
-    if (!GameMemory::IsReadable(screen, game::layout::CarSelectSize)) return nullptr;
-    auto* name = Field<const char*>(screen, game::layout::FrontendScreenPackageName);
-    if (!GameMemory::IsReadable(name, sizeof("Car_Select.fng"))) return nullptr;
-    return lstrcmpiA(name, "Car_Select.fng") == 0 ? name : nullptr;
-}
-std::uint32_t SelectedKey(void* screen) {
-    if (!Package(screen)) return invalidKey;
-    auto* node = Field<void*>(screen, game::layout::CarSelectSelectedNode);
-    return GameMemory::IsReadable(node, game::layout::CarSelectNodeSize) ?
-        Field<std::uint32_t>(node, game::layout::CarSelectNodeKey) : invalidKey;
+
+bool Active()
+{
+    return menu && menu->HasActivePoliceCareer();
 }
 
-bool HasReplacementPoliceCar(void* screen) {
+bool Dealer()
+{
+    auto** slot = Function<std::uint8_t**>(game::address::global::FrontendDatabase);
+    return Active() && GameMemory::IsReadable(slot) && GameMemory::IsReadable(
+               *slot,
+               game::layout::FrontendDatabaseModeExtent
+           ) && (Field<std::uint32_t>(*slot, game::layout::FrontendDatabaseMainMenuMode) &
+                 game::frontend_mode::PoliceDealer) == game::frontend_mode::PoliceDealer;
+}
+
+const char* Package(void* screen)
+{
+    if (!GameMemory::IsReadable(screen, game::layout::CarSelectSize))
+    {
+        return nullptr;
+    }
+    auto* name = Field<const char*>(screen, game::layout::FrontendScreenPackageName);
+    if (!GameMemory::IsReadable(name, sizeof("Car_Select.fng")))
+    {
+        return nullptr;
+    }
+    return lstrcmpiA(name, "Car_Select.fng") == 0 ? name : nullptr;
+}
+
+std::uint32_t SelectedKey(void* screen)
+{
+    if (!Package(screen))
+    {
+        return invalidKey;
+    }
+    auto* node = Field<void*>(screen, game::layout::CarSelectSelectedNode);
+    return GameMemory::IsReadable(node, game::layout::CarSelectNodeSize)
+               ? Field<std::uint32_t>(node, game::layout::CarSelectNodeKey)
+               : invalidKey;
+}
+
+bool HasReplacementPoliceCar(void* screen)
+{
     const auto selected = SelectedKey(screen);
-    if (selected == invalidKey) return false;
+    if (selected == invalidKey)
+    {
+        return false;
+    }
     auto* sentinel = static_cast<std::uint8_t*>(screen) + game::layout::CarSelectList;
     void* node = Field<void*>(sentinel, 0u);
     // Use the selector's isolated owned list, not the shared profile count:
     // hidden racer cars cannot replace the departing service vehicle.
-    for (std::size_t i = 0; i < game::layout::FEPlayerCarRecordCount; ++i) {
-        if (node == sentinel || !GameMemory::IsReadable(node, game::layout::CarSelectNodeSize)) return false;
+    for (std::size_t i = 0; i < game::layout::FEPlayerCarRecordCount; ++i)
+    {
+        if (node == sentinel || !GameMemory::IsReadable(node, game::layout::CarSelectNodeSize))
+        {
+            return false;
+        }
         const auto key = Field<std::uint32_t>(node, game::layout::CarSelectNodeKey);
-        if (key != selected && key != invalidKey &&
-            CFrontendCareer::PoliceVehicleIndex(key) < cpa::kPoliceFleetVehicleCount) return true;
+        if (key != selected && key != invalidKey && CFrontendCareer::PoliceVehicleIndex(key) < kPoliceFleetVehicleCount)
+        {
+            return true;
+        }
         node = Field<void*>(node, 0u);
     }
     return false;
 }
 
 // The prologues below contain complete instructions without relative calls.
-struct Detour {
+struct Detour
+{
     std::uintptr_t address = 0;
     std::size_t size = 0;
     std::array<std::uint8_t, kGarageDetourCapacity> original{};
     std::array<std::uint8_t, kGarageDetourCapacity> patched{};
     void* trampoline = nullptr;
-    bool Attach(std::uintptr_t target, const void* hook,
-        const std::uint8_t* signature, std::size_t length) {
+
+    bool Attach(std::uintptr_t target, const void* hook, const std::uint8_t* signature, std::size_t length)
+    {
         auto* code = Function<std::uint8_t*>(target);
-        if (length < cpa::x86::RelativeBranchSize || length > original.size() ||
-            !GameMemory::IsExecutableAddress(code) ||
-            !GameMemory::IsReadable(code, length) ||
-            std::memcmp(code, signature, length)) return false;
-        auto* copy = static_cast<std::uint8_t*>(VirtualAlloc(nullptr,
-            length + cpa::x86::RelativeBranchSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
-        if (!copy) return false;
+        if (length < x86::RelativeBranchSize || length > original.size() || !GameMemory::IsExecutableAddress(code) || !
+            GameMemory::IsReadable(code, length) || std::memcmp(code, signature, length))
+        {
+            return false;
+        }
+        auto* copy = static_cast<std::uint8_t*>(VirtualAlloc(
+            nullptr,
+            length + x86::RelativeBranchSize,
+            MEM_COMMIT | MEM_RESERVE,
+            PAGE_EXECUTE_READWRITE
+        ));
+        if (!copy)
+        {
+            return false;
+        }
         std::memcpy(copy, code, length);
         CodePatcher::WriteRelativeJump(copy + length, code + length);
-        FlushInstructionCache(GetCurrentProcess(), copy, length + cpa::x86::RelativeBranchSize);
+        FlushInstructionCache(GetCurrentProcess(), copy, length + x86::RelativeBranchSize);
         std::memcpy(original.data(), signature, length);
-        patched.fill(cpa::x86::Nop);
-        patched[0] = cpa::x86::JumpRelative;
-        auto delta = static_cast<std::int32_t>(reinterpret_cast<std::intptr_t>(hook) -
-            reinterpret_cast<std::intptr_t>(code + cpa::x86::RelativeBranchSize));
-        std::memcpy(patched.data() + cpa::x86::RelativeDisplacementOffset, &delta, sizeof(delta));
+        patched.fill(x86::Nop);
+        patched[0] = x86::JumpRelative;
+        auto delta = reinterpret_cast<std::intptr_t>(hook) - reinterpret_cast<std::intptr_t>(
+                         code + x86::RelativeBranchSize);
+        std::memcpy(patched.data() + x86::RelativeDisplacementOffset, &delta, sizeof(delta));
         // Publish the trampoline before the entry jump becomes executable.
         trampoline = copy;
-        if (!CodePatcher::Patch(target, original.data(), patched.data(), length, false)) {
+        if (!CodePatcher::Patch(target, original.data(), patched.data(), length, false))
+        {
             trampoline = nullptr;
             VirtualFree(copy, 0, MEM_RELEASE);
             return false;
@@ -131,54 +184,88 @@ struct Detour {
         size = length;
         return true;
     }
-    void Restore() {
-        if (address) CodePatcher::Patch(address, original.data(), patched.data(), size, true);
+
+    void Restore()
+    {
+        if (address)
+        {
+            CodePatcher::Patch(address, original.data(), patched.data(), size, true);
+        }
         // A frontend callback may already be inside this trampoline.
         // Keep its allocation alive until the process exits.
     }
 };
+
 Detour listHook, priceHook, smsHook, languageHook;
 using BuildList = void(CPA_THISCALL*)(void*);
 using RecordValue = std::uint32_t(CPA_THISCALL*)(void*);
 using GetSms = void*(CPA_THISCALL*)(void*, unsigned);
 using Lookup = const char*(CPA_FASTCALL*)(void*, std::uint32_t);
 
-std::uint32_t Hash(const char* text) {
+std::uint32_t Hash(const char* text)
+{
     std::uint32_t value = game::string_hash::InitialValue;
-    while (*text) value = value * game::string_hash::Multiplier + static_cast<unsigned char>(*text++);
+    while (*text)
+    {
+        value = value * game::string_hash::Multiplier + static_cast<unsigned char>(*text++);
+    }
     return value;
 }
-bool Russian() {
+
+bool Russian()
+{
     auto* language = Function<const std::uint32_t*>(game::address::global::ActiveLanguage);
     return GameMemory::IsReadable(language) && *language == game::frontend_language::Russian;
 }
-const char* Text(const char* english, const wchar_t* russian, char* buffer, int size) {
+
+const char* Text(const char* english, const wchar_t* russian, char* buffer, int size)
+{
     lstrcpynA(buffer, english, size);
     auto** map = Function<void**>(game::address::global::ActiveCharacterMap);
-    if (!Russian() || !GameMemory::IsReadable(map) ||
-        !GameMemory::IsReadable(*map, game::layout::FrontendCharacterMapSize)) return buffer;
+    if (!Russian() || !GameMemory::IsReadable(map) || !GameMemory::IsReadable(
+            *map,
+            game::layout::FrontendCharacterMapSize
+        ))
+    {
+        return buffer;
+    }
     using Encode = bool(CPA_CDECL*)(char*, int, const wchar_t*);
     const auto encode = Function<Encode>(game::address::function::EncodeFrontendText);
     if (GameMemory::IsExecutableAddress(reinterpret_cast<void*>(encode)))
+    {
         encode(buffer, size - game::frontend_language::TerminatorReserve, russian);
+    }
     return buffer;
 }
 
-std::uint32_t CPA_FASTCALL Price(void* record, void*) {
+std::uint32_t CPA_FASTCALL Price(void* record, void*)
+{
     if (installed && Dealer() && GameMemory::IsReadable(record, sizeof(std::uint32_t)) &&
-        CFrontendCareer::PoliceVehicleIndex(Field<std::uint32_t>(record, 0u)) < cpa::kPoliceFleetVehicleCount)
+        CFrontendCareer::PoliceVehicleIndex(Field<std::uint32_t>(record, 0u)) < kPoliceFleetVehicleCount)
+    {
         return 0u;
+    }
     return reinterpret_cast<RecordValue>(priceHook.trampoline)(record);
 }
-void CPA_FASTCALL BuildDealerList(void* screen, void*) {
-    if (!installed || !Dealer() || !Package(screen)) {
+
+void CPA_FASTCALL BuildDealerList(void* screen, void*)
+{
+    if (!installed || !Dealer() || !Package(screen))
+    {
         reinterpret_cast<BuildList>(listHook.trampoline)(screen);
         return;
     }
     // Same 16-byte intrusive nodes and allocator as 0x007BF7B0. Build the new
     // list completely before releasing old nodes. A failure leaves an empty
     // dealer instead of exposing the native civilian purchase path.
-    struct Node { Node* next; Node* previous; std::uint32_t key; std::uint8_t locked; std::uint8_t pad[game::layout::CarSelectNodePadding]; };
+    struct Node
+    {
+        Node* next;
+        Node* previous;
+        std::uint32_t key;
+        std::uint8_t locked;
+        std::uint8_t pad[game::layout::CarSelectNodePadding];
+    };
     static_assert(sizeof(Node) == game::layout::CarSelectNodeSize);
     auto* sentinel = reinterpret_cast<Node*>(static_cast<std::uint8_t*>(screen) + game::layout::CarSelectList);
     using Alloc = void*(CPA_CDECL*)(std::size_t);
@@ -187,31 +274,44 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*) {
     const auto free = Function<Free>(game::address::function::FreeCarSelectNode);
     const auto keys = career->PreparePoliceDealerCatalog();
     const auto bin = profile->State().ServiceBin();
-    std::array<Node*, cpa::kPoliceFleetVehicleCount> nodes{};
+    std::array<Node*, kPoliceFleetVehicleCount> nodes{};
     bool ready = true;
-    for (std::size_t i = 0; i < nodes.size(); ++i) {
-        if (keys[i] == invalidKey || !(nodes[i] = static_cast<Node*>(alloc(sizeof(Node))))) {
+    for (std::size_t i = 0; i < nodes.size(); ++i)
+    {
+        if (keys[i] == invalidKey || !(nodes[i] = static_cast<Node*>(alloc(sizeof(Node)))))
+        {
             ready = false;
             break;
         }
         *nodes[i] = {};
         nodes[i]->key = keys[i];
-        nodes[i]->locked = !PoliceFleetProgression::IsUnlocked(bin,
-            PoliceFleetProgression::Vehicles()[i]);
+        nodes[i]->locked = !PoliceFleetProgression::IsUnlocked(bin, PoliceFleetProgression::Vehicles()[i]);
     }
-    while (sentinel->next != sentinel) {
+    while (sentinel->next != sentinel)
+    {
         Node* node = sentinel->next;
         sentinel->next = node->next;
         node->next->previous = sentinel;
         free(node);
     }
     Field<void*>(screen, game::layout::CarSelectSelectedNode) = nullptr;
-    if (!ready) {
-        for (auto* node : nodes) if (node) free(node);
-        if (logMessage) logMessage("Police dealer unavailable: complete catalog could not be created");
+    if (!ready)
+    {
+        for (auto* node : nodes)
+        {
+            if (node)
+            {
+                free(node);
+            }
+        }
+        if (logMessage)
+        {
+            logMessage("Police dealer unavailable: complete catalog could not be created");
+        }
         return;
     }
-    for (auto* node : nodes) {
+    for (auto* node : nodes)
+    {
         node->previous = sentinel->previous;
         node->next = sentinel;
         sentinel->previous->next = node;
@@ -219,281 +319,476 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*) {
     }
     // Native selection/model startup, including the first showroom render.
     using Select = void(CPA_THISCALL*)(void*, int);
-    Function<Select>(game::address::function::SelectCarSelectIndex)(screen, Field<int>(screen, game::layout::CarSelectSelectionIndex));
+    Function<Select>(game::address::function::SelectCarSelectIndex)(
+        screen,
+        Field<int>(screen, game::layout::CarSelectSelectionIndex)
+    );
 }
 
-void* CPA_FASTCALL Sms(void* nativeCareer, void*, unsigned id) {
-    if (id >= kFirstPromotionMessageId && id < kPromotionMessageEnd) {
+void* CPA_FASTCALL Sms(void* nativeCareer, void*, unsigned id)
+{
+    if (id >= kFirstPromotionMessageId && id < kPromotionMessageEnd)
+    {
         static CPoliceCareerProfile::SPhoneMessage absent{kInvalidPhoneMessageId, 0u, 0u};
         return installed && Active() ? profile->PromotionMessage(id - kFirstPromotionMessageId) : &absent;
     }
     return reinterpret_cast<GetSms>(smsHook.trampoline)(nativeCareer, id);
 }
 
-const char* CPA_FASTCALL Localized(void* unused, std::uint32_t key) {
+const char* CPA_FASTCALL Localized(void* unused, std::uint32_t key)
+{
     // Private SMS IDs never overlap native IDs [0,149]. The text is stable
     // for a historical promotion and does not depend on today's selected car.
-    if (installed && profile && profile->HasActivePoliceProfile()) {
+    if (installed && profile && profile->HasActivePoliceProfile())
+    {
         static char buffers[kPromotionMessageCount][kPhoneTextPartCount][kPhoneTextCapacity]{};
-        static const auto keys = [] {
+        static const auto keys = []
+        {
             std::array<std::array<std::uint32_t, kPhoneTextPartCount>, kPromotionMessageCount> result{};
             for (unsigned i = 0; i < kPromotionMessageCount; ++i)
-                for (unsigned part = 0; part < kPhoneTextPartCount; ++part) {
+            {
+                for (unsigned part = 0; part < kPhoneTextPartCount; ++part)
+                {
                     static constexpr std::size_t kNameCapacity = 64;
                     char name[kNameCapacity]{};
-                    std::snprintf(name, sizeof(name), "SMS_MESSAGE_%u%s", kFirstPromotionMessageId + i,
-                        part == kPhoneSenderPart ? "_FROM" : part == kPhoneSubjectPart ? "_SUBJECT" : "");
+                    std::snprintf(
+                        name,
+                        sizeof(name),
+                        "SMS_MESSAGE_%u%s",
+                        kFirstPromotionMessageId + i,
+                        part == kPhoneSenderPart ? "_FROM" : part == kPhoneSubjectPart ? "_SUBJECT" : ""
+                    );
                     result[i][part] = Hash(name);
                 }
+            }
             return result;
         }();
-        for (unsigned i = 0; i < kPromotionMessageCount; ++i) {
-            for (unsigned part = 0; part < kPhoneTextPartCount; ++part) {
-                if (keys[i][part] != key) continue;
-                if (part == kPhoneSenderPart) return Text("Police Department", L"Управление полиции", buffers[i][part], kPhoneTextCapacity);
-                if (part == kPhoneSubjectPart) return Text("Service promotion", L"Повышение по службе", buffers[i][part], kPhoneTextCapacity);
+        for (unsigned i = 0; i < kPromotionMessageCount; ++i)
+        {
+            for (unsigned part = 0; part < kPhoneTextPartCount; ++part)
+            {
+                if (keys[i][part] != key)
+                {
+                    continue;
+                }
+                if (part == kPhoneSenderPart)
+                {
+                    return Text("Police Department", L"Управление полиции", buffers[i][part], kPhoneTextCapacity);
+                }
+                if (part == kPhoneSubjectPart)
+                {
+                    return Text("Service promotion", L"Повышение по службе", buffers[i][part], kPhoneTextCapacity);
+                }
                 const auto bin = static_cast<std::uint8_t>(kPromotionFirstBin - i);
-                const char* rank = bin <= kSergeantEntryBin ? "Sergeant, Major Crimes" : bin <= kFederalTaskForceEntryBin ? "Federal Task Force" :
-                    bin <= kPursuitSpecialistEntryBin ? "Pursuit Specialist" : bin <= kSeniorPatrolEntryBin ? "Senior Patrol Officer" : "Patrol Officer";
-                const wchar_t* rankRu = bin <= kSergeantEntryBin ? L"Сержант отдела тяжких преступлений" : bin <= kFederalTaskForceEntryBin ? L"Федеральная оперативная группа" :
-                    bin <= kPursuitSpecialistEntryBin ? L"Специалист по преследованию" : bin <= kSeniorPatrolEntryBin ? L"Старший патрульный" : L"Патрульный";
+                const char* rank = bin <= kSergeantEntryBin
+                                       ? "Sergeant, Major Crimes"
+                                       : bin <= kFederalTaskForceEntryBin
+                                       ? "Federal Task Force"
+                                       : bin <= kPursuitSpecialistEntryBin
+                                       ? "Pursuit Specialist"
+                                       : bin <= kSeniorPatrolEntryBin
+                                       ? "Senior Patrol Officer"
+                                       : "Patrol Officer";
+                const wchar_t* rankRu = bin <= kSergeantEntryBin
+                                            ? L"Сержант отдела тяжких преступлений"
+                                            : bin <= kFederalTaskForceEntryBin
+                                            ? L"Федеральная оперативная группа"
+                                            : bin <= kPursuitSpecialistEntryBin
+                                            ? L"Специалист по преследованию"
+                                            : bin <= kSeniorPatrolEntryBin
+                                            ? L"Старший патрульный"
+                                            : L"Патрульный";
                 static constexpr std::size_t kVehiclesCapacity = 512;
                 char vehicles[kVehiclesCapacity]{};
                 static constexpr std::size_t kVehiclesRuCapacity = 512;
                 wchar_t vehiclesRu[kVehiclesRuCapacity]{};
                 const auto unlocked = PoliceFleetProgression::NewlyUnlockedVehicleMask(
-                    static_cast<std::uint8_t>(bin + 1u), bin);
-                for (std::size_t j = 0; j < PoliceFleetProgression::Vehicles().size(); ++j) {
-                    if (!(unlocked & (1u << j))) continue;
+                    static_cast<std::uint8_t>(bin + 1u),
+                    bin
+                );
+                for (std::size_t j = 0; j < PoliceFleetProgression::Vehicles().size(); ++j)
+                {
+                    if (!(unlocked & (1u << j)))
+                    {
+                        continue;
+                    }
                     const auto& vehicle = PoliceFleetProgression::Vehicles()[j];
                     const auto used = std::strlen(vehicles);
                     const auto usedRu = std::wcslen(vehiclesRu);
-                    std::snprintf(vehicles + used, sizeof(vehicles) - used,
-                        "%s%s", used ? ", " : "", vehicle.displayName);
-                    std::swprintf(vehiclesRu + usedRu, std::size(vehiclesRu) - usedRu,
-                        L"%ls%ls", usedRu ? L", " : L"", vehicle.russianDisplayName);
+                    std::snprintf(
+                        vehicles + used,
+                        sizeof(vehicles) - used,
+                        "%s%s",
+                        used ? ", " : "",
+                        vehicle.displayName
+                    );
+                    std::swprintf(
+                        vehiclesRu + usedRu,
+                        std::size(vehiclesRu) - usedRu,
+                        L"%ls%ls",
+                        usedRu ? L", " : L"",
+                        vehicle.russianDisplayName
+                    );
                 }
                 const char* vehicle = unlocked ? vehicles : "No new vehicles at this stage.";
                 const wchar_t* vehicleRu = unlocked ? vehiclesRu : L"На этом этапе новые автомобили не открыты.";
                 char english[kPhoneTextCapacity]{};
                 wchar_t russian[kPhoneTextCapacity]{};
-                std::snprintf(english, sizeof(english),
-                    "Service promotion: %s.\nVehicles unlocked: %s\nEligible service vehicles are available at the dealer for $0.", rank, vehicle);
-                std::swprintf(russian, kPhoneTextCapacity,
-                    L"Повышение по службе: %ls.\nОткрытые автомобили: %ls\nДоступные служебные машины можно получить у дилера за 0.", rankRu, vehicleRu);
+                std::snprintf(
+                    english,
+                    sizeof(english),
+                    "Service promotion: %s.\nVehicles unlocked: %s\nEligible service vehicles are available at the "
+                    "dealer for $0.",
+                    rank,
+                    vehicle
+                );
+                std::swprintf(
+                    russian,
+                    kPhoneTextCapacity,
+                    L"Повышение по службе: %ls.\nОткрытые автомобили: %ls\nДоступные служебные машины можно "
+                    L"получить у дилера за 0.",
+                    rankRu,
+                    vehicleRu
+                );
                 return Text(english, russian, buffers[i][part], kPhoneTextCapacity);
             }
         }
     }
     return reinterpret_cast<Lookup>(languageHook.trampoline)(unused, key);
 }
-}
+} // namespace
 
-bool CPoliceGarage::Install(CPoliceCareerMenu& m, CPoliceCareerProfile& p,
-    CFrontendCareer& c, void (*logger)(const char*)) {
-    if (installed) return true;
-    menu = &m; profile = &p; career = &c; logMessage = logger;
-    const auto supports = [](std::uintptr_t address,
-        const auto& signature) {
+bool CPoliceGarage::Install(
+    CPoliceCareerMenu& m,
+    CPoliceCareerProfile& p,
+    CFrontendCareer& c,
+    void (*logger)(const char*)
+)
+{
+    if (installed)
+    {
+        return true;
+    }
+    menu = &m;
+    profile = &p;
+    career = &c;
+    logMessage = logger;
+    const auto supports = [](std::uintptr_t address, const auto& signature)
+    {
         auto* code = Function<const std::uint8_t*>(address);
-        return GameMemory::IsExecutableAddress(code) &&
-            GameMemory::IsReadable(code, sizeof(signature)) &&
-            std::memcmp(code, signature, sizeof(signature)) == 0;
+        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, sizeof(signature)) && std::memcmp(
+                   code,
+                   signature,
+                   sizeof(signature)
+               ) == 0;
     };
-    if (!supports(game::address::function::EncodeFrontendText, cpa::profile::kExpectedGarageEncodeFrontendText) ||
-        !supports(game::address::function::AllocateCarSelectNode, cpa::profile::kExpectedGarageAllocateCarSelectNode) ||
-        !supports(game::address::function::FreeCarSelectNode, cpa::profile::kExpectedGarageFreeCarSelectNode) ||
-        !supports(game::address::function::QueueSmsMessage, cpa::profile::kExpectedGarageQueueSmsMessage) ||
-        !supports(game::address::function::SelectCarSelectIndex, cpa::profile::kExpectedGarageSelectCarSelectIndex)) {
-        if (logger) logger("Police garage adapters unavailable: native dependency signature mismatch");
+    if (!supports(game::address::function::EncodeFrontendText, profile::kExpectedGarageEncodeFrontendText) || !supports(
+            game::address::function::AllocateCarSelectNode,
+            profile::kExpectedGarageAllocateCarSelectNode
+        ) || !supports(game::address::function::FreeCarSelectNode, profile::kExpectedGarageFreeCarSelectNode) || !
+        supports(game::address::function::QueueSmsMessage, profile::kExpectedGarageQueueSmsMessage) || !supports(
+            game::address::function::SelectCarSelectIndex,
+            profile::kExpectedGarageSelectCarSelectIndex
+        ))
+    {
+        if (logger)
+        {
+            logger("Police garage adapters unavailable: native dependency signature mismatch");
+        }
         return false;
     }
-    constexpr std::uint8_t list[] = {0x83,0xEC,0x0C,0x53,0x8B,0xD9};
-    constexpr std::uint8_t price[] = {0x8B,0x41,0x04,0x83,0xEC,0x14};
-    constexpr std::uint8_t sms[] = {0x8B,0x44,0x24,0x04,0x3D,0x96,0x00,0x00,0x00};
-    constexpr std::uint8_t language[] = {0x53,0x8B,0x1D,0x80,0xCF,0x91,0x00};
-    constexpr std::uint8_t mailbox[] = {0xBF,0x95,0x00,0x00,0x00};
-    constexpr std::uint8_t extendedMailbox[] = {0xBF,0xA4,0x00,0x00,0x00};
-    if (!listHook.Attach(game::address::function::BuildDealerCarList, reinterpret_cast<void*>(&BuildDealerList), list, sizeof(list)) ||
-        !priceHook.Attach(game::address::function::GetDealerCarPrice, reinterpret_cast<void*>(&Price), price, sizeof(price)) ||
-        !smsHook.Attach(game::address::function::GetSmsMessage, reinterpret_cast<void*>(&Sms), sms, sizeof(sms)) ||
-        !languageHook.Attach(game::address::function::GetLocalizedString, reinterpret_cast<void*>(&Localized), language, sizeof(language)) ||
-        !CodePatcher::Patch(game::address::function::MailboxMessageLimitPatch, mailbox, extendedMailbox, sizeof(mailbox), false)) {
-        listHook.Restore(); priceHook.Restore(); smsHook.Restore(); languageHook.Restore();
-        if (logger) logger("Police garage/dealer hooks rejected: executable signature mismatch or patch failure");
+    constexpr std::uint8_t list[] = {0x83, 0xEC, 0x0C, 0x53, 0x8B, 0xD9};
+    constexpr std::uint8_t price[] = {0x8B, 0x41, 0x04, 0x83, 0xEC, 0x14};
+    constexpr std::uint8_t sms[] = {0x8B, 0x44, 0x24, 0x04, 0x3D, 0x96, 0x00, 0x00, 0x00};
+    constexpr std::uint8_t language[] = {0x53, 0x8B, 0x1D, 0x80, 0xCF, 0x91, 0x00};
+    constexpr std::uint8_t mailbox[] = {0xBF, 0x95, 0x00, 0x00, 0x00};
+    constexpr std::uint8_t extendedMailbox[] = {0xBF, 0xA4, 0x00, 0x00, 0x00};
+    if (!listHook.
+        Attach(
+            game::address::function::BuildDealerCarList,
+            reinterpret_cast<void*>(&BuildDealerList),
+            list,
+            sizeof(list)
+        ) || !priceHook.
+        Attach(game::address::function::GetDealerCarPrice, reinterpret_cast<void*>(&Price), price, sizeof(price)) || !
+        smsHook.Attach(game::address::function::GetSmsMessage, reinterpret_cast<void*>(&Sms), sms, sizeof(sms)) || !
+        languageHook.Attach(
+            game::address::function::GetLocalizedString,
+            reinterpret_cast<void*>(&Localized),
+            language,
+            sizeof(language)
+        ) || !CodePatcher::Patch(
+            game::address::function::MailboxMessageLimitPatch,
+            mailbox,
+            extendedMailbox,
+            sizeof(mailbox),
+            false
+        ))
+    {
+        listHook.Restore();
+        priceHook.Restore();
+        smsHook.Restore();
+        languageHook.Restore();
+        if (logger)
+        {
+            logger("Police garage/dealer hooks rejected: executable signature mismatch or patch failure");
+        }
         return false;
     }
     nfs::CGameLanguage::SetOriginalLookup(languageHook.trampoline);
     installed = true;
-    if (logger) logger("Police garage, dealer and phone-mail hooks installed");
+    if (logger)
+    {
+        logger("Police garage, dealer and phone-mail hooks installed");
+    }
     return true;
 }
 
-bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message) {
-    if (!installed) return false;
+bool CPoliceGarage::IsReady()
+{
+    return installed;
+}
+
+bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
+{
+    if (!installed)
+    {
+        return false;
+    }
     // Only the confirmed sale is destructive. Raw PAD_BUTTON0 also reaches
     // Showcase, so neither that input nor its queued request is a sale guard.
     // Native 0x007C1F45 credits cash and deletes the record before selecting
     // the next car; validate the current list immediately before that branch.
-    if (Active() && !Dealer() && Package(screen) &&
-        message == game::feng_message::SellCar &&
-        !HasReplacementPoliceCar(screen)) {
-        if (logMessage) logMessage("Police sale blocked: no replacement service car in owned list");
-        if (!noticeOpen || noticeScreen != screen) {
+    if (Active() && !Dealer() && Package(screen) && message == game::feng_message::SellCar && !HasReplacementPoliceCar(
+            screen
+        ))
+    {
+        if (logMessage)
+        {
+            logMessage("Police sale blocked: no replacement service car in owned list");
+        }
+        if (!noticeOpen || noticeScreen != screen)
+        {
             static constexpr std::size_t kTextCapacity = 256;
             char text[kTextCapacity]{};
             noticeScreen = screen;
-            noticeOpen = nfs::CFrontendDialog::ShowOk(Package(screen), Text(
-                "You cannot sell your last police vehicle.",
-                L"Нельзя продать последний полицейский автомобиль.", text, sizeof(text)));
+            noticeOpen = nfs::CFrontendDialog::ShowOk(
+                Package(screen),
+                Text(
+                    "You cannot sell your last police vehicle.",
+                    L"Нельзя продать последний полицейский автомобиль.",
+                    text,
+                    sizeof(text)
+                )
+            );
         }
         return true;
     }
-    if (noticeOpen && noticeScreen == screen &&
-        message == nfs::CFrontendDialog::DismissedMessage) {
+    if (noticeOpen && noticeScreen == screen && message == nfs::CFrontendDialog::DismissedMessage)
+    {
         noticeOpen = false;
         return true;
     }
-    if (noticeOpen && noticeScreen == screen &&
-        (message == game::feng_message::PadAccept ||
-         message == game::feng_message::ButtonPressed)) return true;
-    if (message == buyCancelled) { pendingKey = invalidKey; return true; }
-    if (message == buyAccepted) {
+    if (noticeOpen && noticeScreen == screen && (
+            message == game::feng_message::PadAccept || message == game::feng_message::ButtonPressed))
+    {
+        return true;
+    }
+    if (message == buyCancelled)
+    {
+        pendingKey = invalidKey;
+        return true;
+    }
+    if (message == buyAccepted)
+    {
         const auto key = pendingKey;
         pendingKey = invalidKey;
-        if (!Dealer() || screen != pendingScreen || NativeProfile() != pendingProfile ||
-            profile->ActiveIdentity() != pendingIdentity ||
-            SelectedKey(screen) != key) return true;
+        if (!Dealer() || screen != pendingScreen || NativeProfile() != pendingProfile || profile->ActiveIdentity() !=
+            pendingIdentity || SelectedKey(screen) != key)
+        {
+            return true;
+        }
         menu->RefreshActiveProfile();
-        if (!Dealer() || profile->ActiveIdentity() != pendingIdentity) return true;
+        if (!Dealer() || profile->ActiveIdentity() != pendingIdentity)
+        {
+            return true;
+        }
         const auto index = CFrontendCareer::PoliceVehicleIndex(key);
         const auto state = profile->State();
-        if (index >= cpa::kPoliceFleetVehicleCount || !PoliceFleetProgression::IsUnlocked(state.ServiceBin(),
-            PoliceFleetProgression::Vehicles()[index])) return true;
-        const auto result = career->IssueUnlockedPoliceFleet(state.ServiceBin(),
-            state.nSelectedServiceCar, state.nSelectedRacerCar, index);
+        if (index >= kPoliceFleetVehicleCount || !PoliceFleetProgression::IsUnlocked(
+                state.ServiceBin(),
+                PoliceFleetProgression::Vehicles()[index]
+            ))
+        {
+            return true;
+        }
+        const auto result = career->IssueUnlockedPoliceFleet(
+            state.ServiceBin(),
+            state.nSelectedServiceCar,
+            state.nSelectedRacerCar,
+            index
+        );
         profile->SynchronizeSelectedCars(result.racerCar, result.serviceCar);
         static constexpr std::size_t kTextCapacity = 256;
         char text[kTextCapacity]{};
-        const bool acquired = !result.profileUnavailable &&
-            ((result.issuedVehicleMask | result.existingVehicleMask) & (1u << index));
+        const bool acquired = !result.profileUnavailable && (
+                                  (result.issuedVehicleMask | result.existingVehicleMask) & (1u << index));
         noticeScreen = screen;
-        noticeOpen = nfs::CFrontendDialog::ShowOk(Package(screen), acquired ?
-            Text("Vehicle added to your garage. Price: $0.", L"Автомобиль доступен в вашем гараже. Стоимость: 0.", text, sizeof(text)) :
-            Text("The vehicle could not be acquired. Check garage capacity.", L"Не удалось получить автомобиль. Проверьте наличие места в гараже.", text, sizeof(text)));
+        noticeOpen = nfs::CFrontendDialog::ShowOk(
+            Package(screen),
+            acquired
+                ? Text(
+                    "Vehicle added to your garage. Price: $0.",
+                    L"Автомобиль доступен в вашем гараже. Стоимость: 0.",
+                    text,
+                    sizeof(text)
+                )
+                : Text(
+                    "The vehicle could not be acquired. Check garage capacity.",
+                    L"Не удалось получить автомобиль. Проверьте наличие места в гараже.",
+                    text,
+                    sizeof(text)
+                )
+        );
         OnRefresh(screen);
         return true;
     }
-    if (!Dealer() || !Package(screen)) return false;
+    if (!Dealer() || !Package(screen))
+    {
+        return false;
+    }
     // Never forward native purchase confirmation responses: they call
     // CreateNewCareerCar and debit the racer's cash independently of UI locks.
-    if (message == game::feng_message::CarSelectPrevious || message == game::feng_message::CarSelectNext) return true;
+    if (message == game::feng_message::CarSelectPrevious || message == game::feng_message::CarSelectNext)
+    {
+        return true;
+    }
     if (message != game::feng_message::PadAccept && message != game::feng_message::ButtonPressed)
+    {
         return false;
-    if (pendingKey != invalidKey) return true;
+    }
+    if (pendingKey != invalidKey)
+    {
+        return true;
+    }
     const auto key = SelectedKey(screen);
     const auto index = CFrontendCareer::PoliceVehicleIndex(key);
     static constexpr std::size_t kTextCapacity = 256;
     char text[kTextCapacity]{};
-    if (index >= cpa::kPoliceFleetVehicleCount || !PoliceFleetProgression::IsUnlocked(profile->State().ServiceBin(),
-        PoliceFleetProgression::Vehicles()[index])) {
+    if (index >= kPoliceFleetVehicleCount || !PoliceFleetProgression::IsUnlocked(
+            profile->State().ServiceBin(),
+            PoliceFleetProgression::Vehicles()[index]
+        ))
+    {
         noticeScreen = screen;
-        noticeOpen = nfs::CFrontendDialog::ShowOk(Package(screen), Text(
-            "This vehicle requires a service promotion.", L"Для получения этого автомобиля необходимо повышение по службе.", text, sizeof(text)));
+        noticeOpen = nfs::CFrontendDialog::ShowOk(
+            Package(screen),
+            Text(
+                "This vehicle requires a service promotion.",
+                L"Для получения этого автомобиля необходимо повышение по службе.",
+                text,
+                sizeof(text)
+            )
+        );
         return true;
     }
     pendingScreen = screen;
     pendingProfile = NativeProfile();
     pendingIdentity = profile->ActiveIdentity();
     pendingKey = key;
-    if (!nfs::CFrontendDialog::ShowYesNo(Package(screen), Text(
-        "Acquire this service vehicle for $0?", L"Получить этот служебный автомобиль за 0?", text, sizeof(text)), buyAccepted, buyCancelled))
+    if (!nfs::CFrontendDialog::ShowYesNo(
+        Package(screen),
+        Text("Acquire this service vehicle for $0?", L"Получить этот служебный автомобиль за 0?", text, sizeof(text)),
+        buyAccepted,
+        buyCancelled
+    ))
+    {
         pendingKey = invalidKey;
+    }
     return true;
 }
 
-std::uint32_t CPoliceGarage::RecordCurrentVehicleArrest(float heat) {
-    if (!installed || !Active()) return 0u;
-    auto* nativeProfile = NativeProfile();
-    auto key = invalidKey;
-    if (GameMemory::IsReadable(nativeProfile, game::layout::UserProfileCurrentCar + sizeof(std::uint32_t))) {
-        key = Field<std::uint32_t>(nativeProfile, game::layout::UserProfileCurrentCar);
-        if (CFrontendCareer::PoliceVehicleIndex(key) >= cpa::kPoliceFleetVehicleCount) key = invalidKey;
+void CPoliceGarage::OnRefresh(void* screen)
+{
+    if (!installed)
+    {
+        return;
     }
-    // XP belongs to the player even if the current owned-car key is unavailable.
-    return profile->RecordVehicleArrest(key, heat);
-}
-
-void CPoliceGarage::PresentVehicleArrests(std::uint32_t key) {
-    if (!installed || !Active() || Dealer()) return;
-    nfs::CFEngPackage package("Car_Select.fng");
-    if (!package.IsLoaded()) return;
-    package.SetObjectVisible(game::garage_widget::HeatGroup, false); // Heat group.
-    package.SetObjectVisible(game::garage_widget::ImpoundGroup, false); // Tow truck and impound crosses.
-    // Garage Bounty/Fines nodes are distinct from the dealer Funds/Cost
-    // nodes. Native garage refresh writes these at 0x007AE218..0x007AE2B0.
-    package.SetObjectVisible(game::garage_widget::FinesLabel, false); // Fines Due label.
-    package.SetObjectVisible(game::garage_widget::FinesValue, false); // Fines Due value.
-    static constexpr std::size_t kLabelCapacity = 128;
-    char label[kLabelCapacity]{};
-    static constexpr std::size_t kCountCapacity = 24;
-    char count[kCountCapacity]{};
-    std::snprintf(count, sizeof(count), "%lu",
-        static_cast<unsigned long>(profile->VehicleArrests(key)));
-    package.SetLiteralTextNode(game::garage_widget::BountyLabel, Text(
-        "Arrests:", L"Аресты:", label, sizeof(label)));
-    package.SetLiteralTextNode(game::garage_widget::BountyValue, count);
-}
-
-void CPoliceGarage::OnPackageReady(const char* packageName) {
-    if (!packageName || lstrcmpiA(packageName, "Car_Select.fng") != 0) return;
-    auto* nativeProfile = NativeProfile();
-    if (!GameMemory::IsReadable(nativeProfile, game::layout::UserProfileCurrentCar + sizeof(std::uint32_t))) return;
-    PresentVehicleArrests(Field<std::uint32_t>(nativeProfile, game::layout::UserProfileCurrentCar));
-}
-
-void CPoliceGarage::OnRefresh(void* screen) {
-    if (!installed) return;
     const char* packageName = Package(screen);
-    if (!packageName) return;
-    if (!Active()) return;
+    if (!packageName)
+    {
+        return;
+    }
+    if (!Active())
+    {
+        return;
+    }
     PresentVehicleArrests(SelectedKey(screen));
-    if (noticeScreen != screen) noticeOpen = false;
+    if (noticeScreen != screen)
+    {
+        noticeOpen = false;
+    }
     if (pendingKey != invalidKey && (pendingScreen != screen || NativeProfile() != pendingProfile))
+    {
         pendingKey = invalidKey;
-    if (Dealer()) {
+    }
+    if (Dealer())
+    {
         nfs::CFEngPackage package(Package(screen));
         // 0x007ADF2D is the price field; 0x1930B057 is the player's wallet.
         package.SetLiteralTextNode(game::garage_widget::DealerPrice, "0");
         const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));
-        if (index < cpa::kPoliceFleetVehicleCount && !PoliceFleetProgression::IsUnlocked(profile->State().ServiceBin(),
-            PoliceFleetProgression::Vehicles()[index])) {
+        if (index < kPoliceFleetVehicleCount && !PoliceFleetProgression::IsUnlocked(
+                profile->State().ServiceBin(),
+                PoliceFleetProgression::Vehicles()[index]
+            ))
+        {
             static constexpr std::size_t kTextCapacity = 256;
             char text[kTextCapacity]{};
-            package.SetLiteralTextNode(game::garage_widget::DealerUnlockText, Text(
-                "Unlocks after a service promotion", L"Открывается после повышения по службе", text, sizeof(text)));
+            package.SetLiteralTextNode(
+                game::garage_widget::DealerUnlockText,
+                Text("Unlocks after a service promotion", L"Открывается после повышения по службе", text, sizeof(text))
+            );
         }
     }
 }
 
-bool CPoliceGarage::IsReady() { return installed; }
-
-void CPoliceGarage::DeliverPromotionMail() {
-    if (!installed || !Active()) return;
+void CPoliceGarage::DeliverPromotionMail()
+{
+    if (!installed || !Active())
+    {
+        return;
+    }
     static DWORD lastAttempt = 0u;
     const DWORD now = GetTickCount();
-    if (now - lastAttempt < kPhoneDeliveryRetryMs) return;
+    if (now - lastAttempt < kPhoneDeliveryRetryMs)
+    {
+        return;
+    }
     lastAttempt = now;
     auto** context = Function<void**>(game::address::global::SmsContext);
-    if (!GameMemory::IsReadable(context) || !*context || !NativeProfile()) return;
+    if (!GameMemory::IsReadable(context) || !*context || !NativeProfile())
+    {
+        return;
+    }
     using QueueMessage = void(CPA_THISCALL*)(void*, unsigned);
     const auto queueMessage = Function<QueueMessage>(game::address::function::QueueSmsMessage);
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(queueMessage))) return;
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(queueMessage)))
+    {
+        return;
+    }
     const auto before = profile->State().promotionMessages;
-    for (unsigned i = 0; i < kPromotionMessageCount; ++i) {
-        if (before[i].flags != kPhoneMessagePending) continue;
+    for (unsigned i = 0; i < kPromotionMessageCount; ++i)
+    {
+        if (before[i].flags != kPhoneMessagePending)
+        {
+            continue;
+        }
         auto* message = profile->PromotionMessage(i);
-        if (!message || message->flags != kPhoneMessagePending) continue;
+        if (!message || message->flags != kPhoneMessagePending)
+        {
+            continue;
+        }
         message->flags = 0u;
         // Use the native queued delivery path (stock caller 6202C9h), not
         // 5DDD20h's immediate inbox/ECellCall path. 5EDFE0h waits until the
@@ -503,7 +798,10 @@ void CPoliceGarage::DeliverPromotionMail() {
         queueMessage(*context, kFirstPromotionMessageId + i);
         // Keep pending mail durable until the native queue actually delivers
         // it. If a world transition drops the queue, the next HUD requeues it.
-        if (message->flags == 0u) message->flags = kPhoneMessagePending;
+        if (message->flags == 0u)
+        {
+            message->flags = kPhoneMessagePending;
+        }
         profile->FlushActive();
     }
     // Native phone controls change flags through SMSDatum pointers. Persist
@@ -512,11 +810,73 @@ void CPoliceGarage::DeliverPromotionMail() {
     static std::array<CPoliceCareerProfile::SPhoneMessage, kPromotionMessageCount> lastMessages{};
     const auto identity = profile->ActiveIdentity();
     const auto messages = profile->State().promotionMessages;
-    if (identity != lastIdentity || std::memcmp(messages.data(), lastMessages.data(), sizeof(messages))) {
-        if (profile->FlushActive()) {
+    if (identity != lastIdentity || std::memcmp(messages.data(), lastMessages.data(), sizeof(messages)))
+    {
+        if (profile->FlushActive())
+        {
             lastIdentity = identity;
             lastMessages = messages;
         }
     }
 }
+
+std::uint32_t CPoliceGarage::RecordCurrentVehicleArrest(float heat)
+{
+    if (!installed || !Active())
+    {
+        return 0u;
+    }
+    auto* nativeProfile = NativeProfile();
+    auto key = invalidKey;
+    if (GameMemory::IsReadable(nativeProfile, game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)))
+    {
+        key = Field<std::uint32_t>(nativeProfile, game::layout::UserProfileCurrentCar);
+        if (CFrontendCareer::PoliceVehicleIndex(key) >= kPoliceFleetVehicleCount)
+        {
+            key = invalidKey;
+        }
+    }
+    // XP belongs to the player even if the current owned-car key is unavailable.
+    return profile->RecordVehicleArrest(key, heat);
 }
+
+void CPoliceGarage::OnPackageReady(const char* packageName)
+{
+    if (!packageName || lstrcmpiA(packageName, "Car_Select.fng") != 0)
+    {
+        return;
+    }
+    auto* nativeProfile = NativeProfile();
+    if (!GameMemory::IsReadable(nativeProfile, game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)))
+    {
+        return;
+    }
+    PresentVehicleArrests(Field<std::uint32_t>(nativeProfile, game::layout::UserProfileCurrentCar));
+}
+
+void CPoliceGarage::PresentVehicleArrests(std::uint32_t key)
+{
+    if (!installed || !Active() || Dealer())
+    {
+        return;
+    }
+    nfs::CFEngPackage package("Car_Select.fng");
+    if (!package.IsLoaded())
+    {
+        return;
+    }
+    package.SetObjectVisible(game::garage_widget::HeatGroup, false);    // Heat group.
+    package.SetObjectVisible(game::garage_widget::ImpoundGroup, false); // Tow truck and impound crosses.
+    // Garage Bounty/Fines nodes are distinct from the dealer Funds/Cost
+    // nodes. Native garage refresh writes these at 0x007AE218..0x007AE2B0.
+    package.SetObjectVisible(game::garage_widget::FinesLabel, false);   // Fines Due label.
+    package.SetObjectVisible(game::garage_widget::FinesValue, false);   // Fines Due value.
+    static constexpr std::size_t kLabelCapacity = 128;
+    char label[kLabelCapacity]{};
+    static constexpr std::size_t kCountCapacity = 24;
+    char count[kCountCapacity]{};
+    std::snprintf(count, sizeof(count), "%lu", static_cast<unsigned long>(profile->VehicleArrests(key)));
+    package.SetLiteralTextNode(game::garage_widget::BountyLabel, Text("Arrests:", L"Аресты:", label, sizeof(label)));
+    package.SetLiteralTextNode(game::garage_widget::BountyValue, count);
+}
+} // namespace cpa::career

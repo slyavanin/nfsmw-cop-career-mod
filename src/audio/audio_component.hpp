@@ -10,16 +10,17 @@
 #include <cstdint>
 #include <windows.h>
 
-namespace cpa {
+namespace cpa
+{
 struct SPoliceConfiguration;
 struct SPoliceHookState;
 struct SoundAiRegistrationUpdate;
-}
+} // namespace cpa
 
-namespace cpa::runtime {
-
-using cpa::nfs::CInteractiveMusicFlow;
-using cpa::nfs::SoundAiFacade;
+namespace cpa::runtime
+{
+using nfs::CInteractiveMusicFlow;
+using nfs::SoundAiFacade;
 
 class HudComponent;
 class PursuitComponent;
@@ -27,7 +28,8 @@ class RaceComponent;
 class TargetingComponent;
 
 // Coordinates police siren, lights, radio and music through native audio adapters.
-class AudioComponent final {
+class AudioComponent final
+{
 public:
     AudioComponent(
         void (*log)(const char*),
@@ -36,74 +38,82 @@ public:
         HudComponent& hud,
         PursuitComponent& pursuit,
         RaceComponent& race,
-        TargetingComponent& targeting);
+        TargetingComponent& targeting
+    );
     AudioComponent(const AudioComponent&) = delete;
     AudioComponent& operator=(const AudioComponent&) = delete;
 
-    CPoliceSiren& Siren() { return m_siren; }
-    CPoliceSiren const& Siren() const { return m_siren; }
-    CInteractiveMusicFlow& InteractiveMusic() { return m_interactiveMusic; }
-    CInteractiveMusicFlow const& InteractiveMusic() const { return m_interactiveMusic; }
-    AudioState& State() { return m_audioState; }
-    AudioState const& State() const { return m_audioState; }
+    CPoliceSiren& Siren()
+    {
+        return m_siren;
+    }
 
-    void SynchronizePlayerSoundAiRegistration(
-        void* playerVehicle, void* playerSimable,
-        bool registrationAllowed);
+    const CPoliceSiren& Siren() const
+    {
+        return m_siren;
+    }
+
+    CInteractiveMusicFlow& InteractiveMusic()
+    {
+        return m_interactiveMusic;
+    }
+
+    const CInteractiveMusicFlow& InteractiveMusic() const
+    {
+        return m_interactiveMusic;
+    }
+
+    AudioState& State()
+    {
+        return m_audioState;
+    }
+
+    const AudioState& State() const
+    {
+        return m_audioState;
+    }
+
+    void SynchronizePlayerSoundAiRegistration(void* playerVehicle, void* playerSimable, bool registrationAllowed);
     void SynchronizePoliceRadioContext();
     void StopPolicePursuitMusic(bool preserveContinuation = false);
-    void SynchronizePolicePursuitMusic(
-        void* playerVehicle,
-        bool policeArrestRace);
-    void SynchronizePoliceBullhorn(
-        void* playerVehicle, DWORD now);
+    void SynchronizePolicePursuitMusic(void* playerVehicle, bool policeArrestRace);
+    void SynchronizePoliceBullhorn(void* playerVehicle, DWORD now);
     void SynchronizeSuspectObservations(DWORD now);
     void OnSoundAiSyncPursuit(void* soundAi);
     void OnSoundAiUpdateVoiceActors(void* soundAi);
     void OnSoundAiUpdatePoliceVehicles(void* soundAi);
-    void OnMusicFlowSetControl(
-        void* musicFlow, const void* message);
+    void OnMusicFlowSetControl(void* musicFlow, const void* message);
     void OnMusicFlowStopInteractive(void* musicFlow);
-    void OnMusicFlowStartLicensed(
-        void* musicFlow, std::uint32_t eventId);
+    void OnMusicFlowStartLicensed(void* musicFlow, std::uint32_t eventId);
     void OnEaxCopLostVisual(void* eaxCop);
-    void UpdatePlayerPoliceLights(
-        void* playerVehicle, bool active);
+    void UpdatePlayerPoliceLights(void* playerVehicle, bool active);
     bool PolicePlayerEmergencyEquipmentActive();
     bool IsGameAudioPaused();
     void UpdatePlayerSirenMixer();
-    void OnSetSoundControlFlag(
-        int enabled, int flagIndex, int source);
+    void OnSetSoundControlFlag(int enabled, int flagIndex, int source);
     void UpdatePoliceSirenBackingState();
     bool OnBuildVehicleAudioSnapshot(
         game::ActiveVehicleAudioComponent* component,
-        game::VehicleAudioSnapshot* snapshot);
-    void OnInitializeCarSfxContainer(
-        void* self, std::uint32_t componentMask);
+        game::VehicleAudioSnapshot* snapshot
+    );
+    void OnInitializeCarSfxContainer(void* self, std::uint32_t componentMask);
     void OnCarSfxSirenBind(void* self, void* owner);
 
 private:
-    void DebugAudioState(
-        const char* owner, const game::VehicleAudioState* state);
+    void DebugAudioState(const char* owner, const game::VehicleAudioState* state);
     void DebugSirenController(
-        const char* label, const game::CarSfxSiren* controller,
-        const game::CarSfxContainer* owner);
-    void DebugSirenMixer(
-        const game::SirenMixerControls* mixer,
-        const game::AudioVoice* voice);
-    void LogPlayerSoundAiRegistration(
-        const cpa::SoundAiRegistrationUpdate& update,
-        int rosterBefore, int rosterAfter);
+        const char* label,
+        const game::CarSfxSiren* controller,
+        const game::CarSfxContainer* owner
+    );
+    void DebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice);
+    void LogPlayerSoundAiRegistration(const SoundAiRegistrationUpdate& update, int rosterBefore, int rosterAfter);
     bool PlayerHasPursuitSight(void* pursuit);
     void SynchronizePlayerSpeechContext(void* soundAi);
     bool IsCarSfxSiren(const game::CarSfxComponent* component);
-    game::CarSfxContainer* FindPlayerCarSfxContainer(
-        game::VehicleAudioState* audioState);
-    std::uint32_t BuildCarSfxComponentKey(
-        int ownerType, int channel, int componentBit);
-    bool EnsurePlayerSiren(
-        game::CarSfxContainer* owner,
-        game::VehicleAudioState* audioState);
+    game::CarSfxContainer* FindPlayerCarSfxContainer(game::VehicleAudioState* audioState);
+    std::uint32_t BuildCarSfxComponentKey(int ownerType, int channel, int componentBit);
+    bool EnsurePlayerSiren(game::CarSfxContainer* owner, game::VehicleAudioState* audioState);
     void SubmitPlayerSirenMixer();
     void SetPlayerSirenMixerMuted(bool shouldMute);
     int PlayerSirenVolumePercent();
@@ -123,5 +133,4 @@ private:
     CInteractiveMusicFlow m_interactiveMusic;
     AudioState m_audioState;
 };
-
-}  // namespace cpa::runtime
+} // namespace cpa::runtime

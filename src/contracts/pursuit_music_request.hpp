@@ -1,7 +1,7 @@
 #pragma once
 
-namespace cpa::contracts {
-
+namespace cpa::contracts
+{
 // Desired score state. Produced by police policy; consumed by native audio.
 struct PursuitMusicRequest
 {
@@ -21,5 +21,4 @@ struct PursuitMusicRequest
     bool m_bReacquired = false;
     int m_nControl = 0;
 };
-
-}  // namespace cpa::contracts
+} // namespace cpa::contracts

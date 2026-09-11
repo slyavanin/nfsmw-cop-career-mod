@@ -4,21 +4,20 @@
 
 #include <cstdint>
 
-namespace cpa {
-
-class PolicePlayerPursuitSession {
+namespace cpa
+{
+class PolicePlayerPursuitSession
+{
 public:
     void Reset();
-    void SelectCandidate(
-        void* targetSimable,
-        std::uint32_t targetWorldGeneration = 0);
+    void SelectCandidate(void* targetSimable, std::uint32_t targetWorldGeneration = 0);
     void BeginJoin(
-        void* playerVehicle, void* targetSimable,
+        void* playerVehicle,
+        void* targetSimable,
         std::uint32_t timestamp,
-        std::uint32_t targetWorldGeneration = 0);
-    bool Activate(
-        void* pursuit, void* targetSimable,
-        std::uint32_t targetWorldGeneration = 0);
+        std::uint32_t targetWorldGeneration = 0
+    );
+    bool Activate(void* pursuit, void* targetSimable, std::uint32_t targetWorldGeneration = 0);
     void FailJoin();
     void SetCooldown(bool cooldown);
     void Finish();
@@ -37,5 +36,4 @@ public:
     std::uint32_t activeWorldGeneration = 0;
     std::uint32_t joinStartedAt = 0;
 };
-
-}  // namespace cpa
+} // namespace cpa

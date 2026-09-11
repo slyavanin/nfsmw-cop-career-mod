@@ -2,15 +2,13 @@
 
 #include <cstdint>
 
-namespace cpa {
-
+namespace cpa
+{
 enum class PoliceOperationType : std::uint8_t
 {
     Intercept,
     Sweep,
     TimedContainment,
     HighRisk,
-    Warrant,
-};
-
-}  // namespace cpa
+    Warrant, };
+} // namespace cpa

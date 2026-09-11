@@ -12,14 +12,15 @@
 #include <cstdint>
 #include <windows.h>
 
-namespace cpa {
+namespace cpa
+{
 struct SPoliceConfiguration;
 struct SPoliceHookState;
-}
+} // namespace cpa
 
-namespace cpa::runtime {
-
-using PursuitTargetContext = cpa::PursuitTarget;
+namespace cpa::runtime
+{
+using PursuitTargetContext = PursuitTarget;
 
 class AudioComponent;
 class BackupComponent;
@@ -30,7 +31,8 @@ class TargetingComponent;
 
 // Owns player identity, pursuit membership and world-transition cleanup.
 // Coordinates the gameplay update in the native callback order.
-class PursuitComponent final {
+class PursuitComponent final
+{
 public:
     PursuitComponent(
         void (*log)(const char*),
@@ -41,26 +43,73 @@ public:
         CareerComponent& career,
         HudComponent& hud,
         RaceComponent& race,
-        TargetingComponent& targeting);
+        TargetingComponent& targeting
+    );
     PursuitComponent(const PursuitComponent&) = delete;
     PursuitComponent& operator=(const PursuitComponent&) = delete;
 
-    cpa::nfs::CPlayerBarrierFilter& BarrierFilter() { return m_barrierFilter; }
-    cpa::nfs::CPlayerBarrierFilter const& BarrierFilter() const { return m_barrierFilter; }
-    CPolicePlayerLifecycle& Lifecycle() { return m_lifecycle; }
-    CPolicePlayerLifecycle const& Lifecycle() const { return m_lifecycle; }
-    CPolicePlayer& Player() { return m_player; }
-    CPolicePlayer const& Player() const { return m_player; }
-    CPolicePursuit& Pursuit() { return m_pursuit; }
-    CPolicePursuit const& Pursuit() const { return m_pursuit; }
-    CPolicePursuitContinuation& PursuitContinuation() { return m_pursuitContinuation; }
-    CPolicePursuitContinuation const& PursuitContinuation() const { return m_pursuitContinuation; }
-    PursuitState& State() { return m_pursuitState; }
-    PursuitState const& State() const { return m_pursuitState; }
+    nfs::CPlayerBarrierFilter& BarrierFilter()
+    {
+        return m_barrierFilter;
+    }
+
+    const nfs::CPlayerBarrierFilter& BarrierFilter() const
+    {
+        return m_barrierFilter;
+    }
+
+    CPolicePlayerLifecycle& Lifecycle()
+    {
+        return m_lifecycle;
+    }
+
+    const CPolicePlayerLifecycle& Lifecycle() const
+    {
+        return m_lifecycle;
+    }
+
+    CPolicePlayer& Player()
+    {
+        return m_player;
+    }
+
+    const CPolicePlayer& Player() const
+    {
+        return m_player;
+    }
+
+    CPolicePursuit& Pursuit()
+    {
+        return m_pursuit;
+    }
+
+    const CPolicePursuit& Pursuit() const
+    {
+        return m_pursuit;
+    }
+
+    CPolicePursuitContinuation& PursuitContinuation()
+    {
+        return m_pursuitContinuation;
+    }
+
+    const CPolicePursuitContinuation& PursuitContinuation() const
+    {
+        return m_pursuitContinuation;
+    }
+
+    PursuitState& State()
+    {
+        return m_pursuitState;
+    }
+
+    const PursuitState& State() const
+    {
+        return m_pursuitState;
+    }
 
     void SynchronizePlayerPursuitSight();
-    void DetachPlayerFromPursuit(
-        bool preserveTargetSwitch = false);
+    void DetachPlayerFromPursuit(bool preserveTargetSwitch = false);
     void Acquire(void* target, void* simable);
     void Clear(void* target);
     void* PlayerSimable();
@@ -68,50 +117,34 @@ public:
     bool PoliceRuntimeHooksActive();
     bool PolicePlayerMode(void** playerVehicleOut, void** playerSimableOut);
     void* CopManager();
-    bool ReadCopManagerPoliceRoster(
-        void* manager, void*** data, int* capacity, int* count);
-    bool ClearPlayerLocalOffenderPursuitLink(
-        void* playerVehicle);
-    bool PreparePolicePlayerRequest(
-        void* playerVehicle, void* playerSimable);
-    void SynchronizePolicePlayerPursuit(
-        void* playerVehicle, DWORD now);
+    bool ReadCopManagerPoliceRoster(void* manager, void*** data, int* capacity, int* count);
+    bool ClearPlayerLocalOffenderPursuitLink(void* playerVehicle);
+    bool PreparePolicePlayerRequest(void* playerVehicle, void* playerSimable);
+    void SynchronizePolicePlayerPursuit(void* playerVehicle, DWORD now);
     void ResetBustedAiStopState();
     void FormatPoliceTargetLabel(const PursuitTargetContext& target, char* text, std::size_t size);
     bool PlayerPursuitPresentationActive();
     void UpdateController();
-    void* OnFindInterface(
-        void* interfaceList, void* handle);
-    void AcceptNativePolicePlayerRegistration(
-        void* pursuitTask, void* playerVehicle,
-        bool nativeAddSucceeded);
-    void OnRegisterPolicePlayerWithNewPursuitTask(
-        void* pursuitTask, std::uint32_t nativeAddResult);
+    void* OnFindInterface(void* interfaceList, void* handle);
+    void AcceptNativePolicePlayerRegistration(void* pursuitTask, void* playerVehicle, bool nativeAddSucceeded);
+    void OnRegisterPolicePlayerWithNewPursuitTask(void* pursuitTask, std::uint32_t nativeAddResult);
     void OnCopManagerUpdate(void* manager);
-    void OnSetCopGoal(
-        void* self, void* requestedTarget, void* requestedSimable);
-    void OnScriptSpawnCop(
-        void* requestedElement, const char* vehicleName,
-        bool inPursuit, bool roadBlock);
+    void OnSetCopGoal(void* self, void* requestedTarget, void* requestedSimable);
+    void OnScriptSpawnCop(void* requestedElement, const char* vehicleName, bool inPursuit, bool roadBlock);
     bool PreparePlayerInterfaceHandles();
 
 private:
     void LogPlayerPursuitTelemetry(DWORD now);
-    void CancelOutgoingPolicePlayerPursuitRequest(
-        void* manager);
+    void CancelOutgoingPolicePlayerPursuitRequest(void* manager);
     void CompletePoliceWorldTransitionCleanup();
     void ApplyPlayerBarrierFilter();
     void RestorePlayerBarrierFilter();
     SPolicePlayerFrameContext CapturePolicePlayerFrame();
-    bool IsVehicleInCopManagerPoliceRoster(
-        void* manager, void* vehicle, int* rosterCount = nullptr);
-    bool ValidatePolicePlayerOwnership(
-        void* playerVehicle);
+    bool IsVehicleInCopManagerPoliceRoster(void* manager, void* vehicle, int* rosterCount = nullptr);
+    bool ValidatePolicePlayerOwnership(void* playerVehicle);
     void ReleasePolicePlayerRequestState();
-    bool ShouldRetainPolicePlayerPursuitMembership(
-        void* playerVehicle);
-    void ReconcilePolicePlayerPursuitMembership(
-        void* playerVehicle);
+    bool ShouldRetainPolicePlayerPursuitMembership(void* playerVehicle);
+    void ReconcilePolicePlayerPursuitMembership(void* playerVehicle);
     void EnforceFreeRoamArrests(DWORD now);
     float ArrestRewardHeat(const PursuitTargetContext& target);
     void RecordPlayerArrest(const PursuitTargetContext& target, float heat);
@@ -128,12 +161,11 @@ private:
     RaceComponent& m_raceComponent;
     TargetingComponent& m_targetingComponent;
 
-    cpa::nfs::CPlayerBarrierFilter m_barrierFilter;
+    nfs::CPlayerBarrierFilter m_barrierFilter;
     CPolicePlayerLifecycle m_lifecycle;
     CPolicePlayer m_player;
     CPolicePursuit m_pursuit;
     CPolicePursuitContinuation m_pursuitContinuation;
     PursuitState m_pursuitState;
 };
-
-}  // namespace cpa::runtime
+} // namespace cpa::runtime

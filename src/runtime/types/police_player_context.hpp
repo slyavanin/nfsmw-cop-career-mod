@@ -3,8 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace cpa {
-
+namespace cpa
+{
 struct SPolicePlayerFrameContext
 {
     void* m_pSimable = nullptr;
@@ -25,5 +25,4 @@ struct SPolicePlayerCoreCapabilities
 
     bool IsReady() const;
 };
-
-}  // namespace cpa
+} // namespace cpa

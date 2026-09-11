@@ -4,9 +4,8 @@
 #include <cstdint>
 #include <windows.h>
 
-namespace cpa::runtime {
-
+namespace cpa::runtime
+{
 constexpr DWORD kRaceDefeatMessageDurationMs = 3000u;
 constexpr int kMaxRaceEntries = 16;
-
-}  // namespace cpa::runtime
+} // namespace cpa::runtime
