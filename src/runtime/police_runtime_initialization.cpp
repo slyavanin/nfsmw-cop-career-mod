@@ -1,9 +1,15 @@
 #include "runtime/police_runtime.hpp"
+
+#include "audio/constants/audio_constants.hpp"
 #include "career/police_garage.hpp"
-#include "nfs/mw05/executable_profile.hpp"
+#include "core/game_memory.hpp"
+#include "core/logger.hpp"
 #include "core/settings.hpp"
 #include "nfs/collision_filters.hpp"
-#include "runtime/runtime_constants.hpp"
+#include "nfs/mw05/executable_profile.hpp"
+#include "nfs/mw05/native.hpp"
+#include "runtime/constants/runtime_constants.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,8 +17,38 @@
 
 namespace cpa::runtime {
 
-using namespace cpa::profile;
 using namespace cpa::hooks;
+using namespace cpa::profile;
+
+// Constructors only retain sibling references. Native callbacks are installed
+// by Initialize after every component and its owned state have been constructed.
+PoliceRuntime::PoliceRuntime()
+    : m_pursuitComponent(
+          &LogMessage, m_config, m_hooks,
+          m_audioComponent, m_backupComponent, m_careerComponent,
+          m_hudComponent, m_raceComponent, m_targetingComponent),
+      m_targetingComponent(
+          &LogMessage, m_config, m_hooks,
+          m_audioComponent, m_hudComponent, m_pursuitComponent, m_raceComponent),
+      m_raceComponent(
+          &LogMessage, m_config, m_hooks,
+          m_audioComponent, m_careerComponent, m_pursuitComponent,
+          m_targetingComponent),
+      m_audioComponent(
+          &LogMessage, m_config, m_hooks,
+          m_hudComponent, m_pursuitComponent, m_raceComponent,
+          m_targetingComponent),
+      m_hudComponent(
+          &LogMessage, m_config, m_hooks,
+          m_audioComponent, m_backupComponent, m_careerComponent,
+          m_pursuitComponent, m_raceComponent, m_targetingComponent),
+      m_backupComponent(
+          &LogMessage, m_config, m_hooks, m_pursuitComponent, m_raceComponent),
+      m_careerComponent(&LogMessage, m_config, m_hooks) {}
+
+void PoliceRuntime::DebugWrite(const char* message) {
+    cpa::Logger::Write(message, m_config.m_bDebugLog);
+}
 
 PoliceRuntime& PoliceRuntime::Instance() {
     static PoliceRuntime instance;
@@ -209,7 +245,7 @@ void PoliceRuntime::LoadConfiguration() {
     heatConfiguration.m_fFallbackMaximum =
         static_cast<float>(
             m_config.m_nFallbackMaximumHeat);
-    m_racerHeat.Configure(heatConfiguration);
+    m_targetingComponent.RacerHeat().Configure(heatConfiguration);
 
     m_config.m_bSirenEnabled = settings.siren.enabled;
     m_config.m_nSirenOnState = settings.siren.activeState;
@@ -218,7 +254,7 @@ void PoliceRuntime::LoadConfiguration() {
     // CARSFX_Siren uses -1 as its only inactive mode. Starting at the
     // configured on-state creates a hidden voice before the first pursuit
     // and lets its layered event survive across later activations.
-    m_siren.GetState().m_nLiveState = kNativeSirenOff;
+    m_audioComponent.Siren().GetState().m_nLiveState = kNativeSirenOff;
     m_config.m_nSirenVolumePercent = settings.siren.volumePercent;
     m_config.m_bBullhornEnabled = settings.bullhorn.enabled;
     m_config.m_fBullhornRange = settings.bullhorn.rangeMeters;
@@ -226,7 +262,7 @@ void PoliceRuntime::LoadConfiguration() {
         settings.bullhorn.initialDelayMs;
     m_config.m_dwBullhornRepeatInterval =
         settings.bullhorn.repeatIntervalMs;
-    m_pursuit.GetBullhorn().Configure(
+    m_pursuitComponent.Pursuit().GetBullhorn().Configure(
         m_config.m_dwBullhornInitialDelay,
         m_config.m_dwBullhornRepeatInterval);
     m_config.m_bReworkPursuitRacesEnabled = settings.reworkPursuitRacesEnabled;
@@ -245,10 +281,10 @@ bool PoliceRuntime::ValidateRacerHeatCapability() {
     }
     const auto* setter =
         reinterpret_cast<const std::uint8_t*>(
-            Rebase(
+            cpa::GameMemory::Rebase(
                 game::address::function::
                     SetPerpetratorHeat));
-    if (!IsReadable(
+    if (!cpa::GameMemory::IsReadable(
             setter,
             sizeof(
                 kExpectedSetPerpetratorHeatPrologue)) ||
@@ -261,7 +297,7 @@ bool PoliceRuntime::ValidateRacerHeatCapability() {
         m_config.m_bRacerHeatEnabled = false;
         cpa::SRacerHeatConfiguration configuration{};
         configuration.m_bEnabled = false;
-        m_racerHeat.Configure(configuration);
+        m_targetingComponent.RacerHeat().Configure(configuration);
         DebugWrite(
             "unsupported speed.exe: IPerpetrator::SetHeat "
             "signature mismatch; AI racer Heat disabled");
@@ -280,7 +316,7 @@ DWORD PoliceRuntime::InitializeRuntime() {
         return 0;
     }
     if (m_config.m_bPoliceCareerMenuEnabled &&
-        !m_policeCareerProfile.Install(&LogMessage)) {
+        !m_careerComponent.PoliceCareerProfile().Install(&LogMessage)) {
         DebugWrite(
             "Police Career native profile persistence could not be installed");
     }
@@ -288,8 +324,8 @@ DWORD PoliceRuntime::InitializeRuntime() {
     // before the general gameplay-hook delay so CopPlayerFrontend.lzc can
     // join that exact native phase. Queuing a compressed frontend archive
     // after FrontB has completed leaves it pending in a retired allocator.
-    m_lzcResourceLoaderInstalled =
-        m_lzcResourceLoader.Install(
+    m_careerComponent.LzcResourceLoaderInstalled() =
+        m_careerComponent.LzcResourceLoader().Install(
             &LogMessage,
             &OnPoliceCareerIconResourceReady);
     // CARSFX controllers can be constructed during the initial world load,
@@ -313,16 +349,16 @@ DWORD PoliceRuntime::InitializeRuntime() {
     InstallCarSfxSirenBindHook();
     InstallCarSfxContainerRecorderHook();
     if (m_config.m_bPoliceCareerMenuEnabled) {
-        if (!m_policeCareerMenu.Register(
-                m_mainMenuFramework,
-                m_iconScrollerMenuFramework,
-                m_policeCareerProfile,
-                m_frontendCareer,
+        if (!m_careerComponent.PoliceCareerMenu().Register(
+                m_careerComponent.MainMenuFramework(),
+                m_careerComponent.IconScrollerMenuFramework(),
+                m_careerComponent.PoliceCareerProfile(),
+                m_careerComponent.FrontendCareer(),
                 &LogMessage) ||
-            !m_mainMenuFramework.Install(
+            !m_careerComponent.MainMenuFramework().Install(
                 &LogMessage,
                 &EnsurePoliceCareerIconResource) ||
-            !m_iconScrollerMenuFramework.Install(
+            !m_careerComponent.IconScrollerMenuFramework().Install(
                 &LogMessage)) {
             DebugWrite(
                 "Police Career main-menu entry could not be installed");
@@ -334,8 +370,8 @@ DWORD PoliceRuntime::InitializeRuntime() {
     if (m_config.m_bPoliceCareerMenuEnabled && m_config.m_bPoliceFleetEnabled &&
         m_hooks.m_bFEPackageStartupInstalled && m_hooks.m_bCarSelectRefreshInstalled &&
         m_hooks.m_bCarSelectNotifyInstalled)
-        cpa::career::CPoliceGarage::Install(m_policeCareerMenu,
-            m_policeCareerProfile, m_frontendCareer, &LogMessage);
+        cpa::career::CPoliceGarage::Install(m_careerComponent.PoliceCareerMenu(),
+            m_careerComponent.PoliceCareerProfile(), m_careerComponent.FrontendCareer(), &LogMessage);
     if (!InstallFindInterfaceHook()) return 0;
     if (!InstallCopManagerUpdateHook()) return 0;
     if (!InstallPursuitSupportRequestHook()) return 0;
@@ -356,9 +392,9 @@ DWORD PoliceRuntime::InitializeRuntime() {
         m_hooks.m_bCopManagerAddVehicleInstalled;
     coreCapabilities.m_bHudTick =
         m_hooks.m_pHudTick != nullptr;
-    m_lifecycle.SetCoreCapabilities(
+    m_pursuitComponent.Lifecycle().SetCoreCapabilities(
         coreCapabilities);
-    if (!m_lifecycle.IsCoreReady()) {
+    if (!m_pursuitComponent.Lifecycle().IsCoreReady()) {
         DebugWrite(
             "core police capability gate rejected partial "
             "PlayerCar integration");
@@ -377,8 +413,8 @@ DWORD PoliceRuntime::InitializeRuntime() {
     InstallSoundControlFlagHook();
     InstallNotifyRaceFinishedDetour();
     InstallKnockoutRacerDetour();
-    m_world.m_bBarrierFilterSupported = cpa::nfs::CPlayerBarrierFilter::IsSupported();
-    if (m_config.m_bIgnoreTrackBarriers && !m_world.m_bBarrierFilterSupported) {
+    m_pursuitComponent.State().m_bBarrierFilterSupported = cpa::nfs::CPlayerBarrierFilter::IsSupported();
+    if (m_config.m_bIgnoreTrackBarriers && !m_pursuitComponent.State().m_bBarrierFilterSupported) {
         DebugWrite("player collision layout unavailable; track-barrier bypass disabled");
     }
     if (!cpa::nfs::CCameraBarrierFilter::Install(&CameraBarrierFilterEnabled)) {

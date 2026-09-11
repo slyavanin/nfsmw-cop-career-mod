@@ -1,5 +1,5 @@
 #include "core/game_memory.hpp"
-#include "core/platform_constants.hpp"
+#include "core/constants/platform_constants.hpp"
 
 #include "nfs/mw05/native.hpp"
 

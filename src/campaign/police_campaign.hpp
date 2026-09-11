@@ -1,5 +1,7 @@
 #pragma once
 
+#include "campaign/enums/police_campaign_enums.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -15,15 +17,6 @@ inline constexpr std::size_t PoliceCampaignCaseCount = 15u;
 inline constexpr std::size_t PoliceCampaignMaximumOperationsPerCase = 5u;
 inline constexpr std::uint8_t PoliceCampaignFirstBin = 16u;
 inline constexpr std::uint8_t PoliceCampaignCompletedBin = 1u;
-
-enum class PoliceOperationType : std::uint8_t
-{
-    Intercept,
-    Sweep,
-    TimedContainment,
-    HighRisk,
-    Warrant,
-};
 
 struct PoliceOperationDefinition final
 {

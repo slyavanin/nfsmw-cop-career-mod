@@ -9,7 +9,7 @@
 #include "pursuit/police_radio_controller.hpp"
 #include "pursuit/police_suspect_observation_controller.hpp"
 #include "pursuit/police_target_selector.hpp"
-#include "pursuit/pursuit_target.hpp"
+#include "pursuit/types/pursuit_target.hpp"
 
 namespace cpa
 {

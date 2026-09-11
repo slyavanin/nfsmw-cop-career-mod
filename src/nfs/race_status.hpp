@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/enums/race_status_enums.hpp"
+
 #include "nfs/mw05/types.hpp"
 
 #include <cstddef>
@@ -7,13 +9,6 @@
 
 namespace cpa::nfs
 {
-
-enum ERacePlayMode
-{
-    eRPM_Freeroam = 0,
-    eRPM_Racing = 1,
-    eRPM_Unknown = -1
-};
 
 class GRacerInfoView final
 {

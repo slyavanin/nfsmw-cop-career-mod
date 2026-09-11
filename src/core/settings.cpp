@@ -1,7 +1,7 @@
 #include "core/settings.hpp"
 
 #include <cstddef>
-#include "core/settings_constants.hpp"
+#include "core/constants/settings_constants.hpp"
 
 #include <cmath>
 

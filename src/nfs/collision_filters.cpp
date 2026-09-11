@@ -1,7 +1,7 @@
 #include "nfs/collision_filters.hpp"
 #include "nfs/mw05/constants.hpp"
 #include "core/x86.hpp"
-#include "core/platform_constants.hpp"
+#include "core/constants/platform_constants.hpp"
 
 #include <cmath>
 #include <cstring>

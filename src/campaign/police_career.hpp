@@ -1,5 +1,7 @@
 #pragma once
 
+#include "campaign/enums/police_career_enums.hpp"
+
 #include "campaign/police_campaign.hpp"
 
 #include <array>
@@ -11,14 +13,6 @@ namespace cpa {
 inline constexpr std::uint8_t kPatrolOfficerFinalBin = 13;
 
 inline constexpr std::size_t kPoliceCareerRankCount = 5;
-
-enum class PoliceCareerRank : std::uint8_t {
-    PatrolOfficer,
-    SeniorPatrolOfficer,
-    PursuitSpecialist,
-    FederalTaskForce,
-    SergeantMajorCrimes,
-};
 
 struct PoliceCareerRankDefinition final {
     PoliceCareerRank rank = PoliceCareerRank::PatrolOfficer;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/enums/sound_ai_enums.hpp"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -106,12 +108,6 @@ struct SoundAiBullhornUpdate {
     void* actor = nullptr;
     int actorState = -1;
     int voiceActorCount = -1;
-};
-
-enum class EPoliceSuspectManeuver {
-    Brake,
-    Behaviour,
-    UTurn,
 };
 
 struct SoundAiSuspectManeuverUpdate {

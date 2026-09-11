@@ -1,6 +1,6 @@
 #include "nfs/interactive_music.hpp"
 #include "nfs/mw05/virtual_slots.hpp"
-#include "core/platform_constants.hpp"
+#include "core/constants/platform_constants.hpp"
 
 #include <windows.h>
 

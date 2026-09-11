@@ -1,21 +1,11 @@
 #pragma once
 
+#include "nfs/enums/hud_minimap_enums.hpp"
+
 #include <cstdint>
 
 namespace cpa::nfs
 {
-
-enum EPolicePlayerMinimapState
-{
-    ePPMS_Patrol = 0,
-    ePPMS_Pursuit
-};
-
-enum EPlayerMinimapMarker
-{
-    ePMM_Primary = 0,
-    ePMM_Overlay
-};
 
 // Non-owning object view over the game's HudMinimap instance. Native lifetime
 // remains controlled by FE/HUD code; this wrapper is valid only for the

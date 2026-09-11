@@ -1,4 +1,4 @@
-#include "core/numeric_constants.hpp"
+#include "core/constants/numeric_constants.hpp"
 #include "pursuit/player_pursuit_ai.hpp"
 
 #include <array>

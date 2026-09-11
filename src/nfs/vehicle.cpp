@@ -1,8 +1,8 @@
 #include "nfs/vehicle.hpp"
 
 #include <cstddef>
-#include "core/numeric_constants.hpp"
-#include "core/text_constants.hpp"
+#include "core/constants/numeric_constants.hpp"
+#include "core/constants/text_constants.hpp"
 #include "nfs/mw05/constants.hpp"
 #include "nfs/detail/vehicle_access.hpp"
 

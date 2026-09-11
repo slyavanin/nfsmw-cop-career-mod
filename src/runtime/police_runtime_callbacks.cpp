@@ -1,126 +1,137 @@
 #include "runtime/police_runtime.hpp"
-#include "nfs/mw05/addresses.hpp"
 
-#include <cstddef>
-#include "runtime/runtime_constants.hpp"
+#include "core/calling_conventions.hpp"
+#include "core/game_memory.hpp"
+#include "core/logger.hpp"
+#include "core/vector3.hpp"
+#include "hud/constants/hud_constants.hpp"
+#include "nfs/mw05/addresses.hpp"
+#include "nfs/mw05/native.hpp"
+#include "nfs/race_status.hpp"
+#include "nfs/vehicle.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
 namespace cpa::runtime {
 
-using namespace cpa::hooks;
+using cpa::nfs::GRaceStatusView;
+using cpa::nfs::ISimableView;
+using cpa::nfs::IVehicleView;
 
+using namespace cpa::hooks;
 void PoliceRuntime::LogMessage(const char* message) {
     Instance().DebugWrite(message);
 }
 
 bool PoliceRuntime::EnsurePoliceCareerIconResource() {
-    return Instance().m_lzcResourceLoaderInstalled &&
-        Instance().m_lzcResourceLoader.
+    return Instance().m_careerComponent.LzcResourceLoaderInstalled() &&
+        Instance().m_careerComponent.LzcResourceLoader().
             EnsurePoliceCareerIconQueued();
 }
 
 void PoliceRuntime::OnPoliceCareerIconResourceReady() {
-    Instance().m_policeCareerMenu.OnIconResourceReady();
+    Instance().m_careerComponent.PoliceCareerMenu().OnIconResourceReady();
 }
 
 void CPA_CDECL PoliceRuntime::HookSetSoundControlFlag(
         int enabled, int flagIndex, int source) {
-    Instance().OnSetSoundControlFlag(enabled, flagIndex, source);
+    Instance().m_audioComponent.OnSetSoundControlFlag(enabled, flagIndex, source);
 }
 
 void CPA_THISCALL PoliceRuntime::HookHudTick(
         void* self, std::uint32_t argument1,
         std::uint32_t argument2) {
-    Instance().OnHudTick(self, argument1, argument2);
+    Instance().m_hudComponent.OnHudTick(self, argument1, argument2);
 }
 
 void* CPA_FASTCALL PoliceRuntime::HookHudPackageLoad(
         void* manager, void*, const char* packageName,
         std::uint32_t category) {
-    return Instance().OnHudPackageLoad(
+    return Instance().m_hudComponent.OnHudPackageLoad(
         manager, packageName, category);
 }
 
 bool CPA_FASTCALL PoliceRuntime::HookFEPackageStartup(
         void* package, void*, void* gameInterface) {
-    return Instance().OnFEPackageStartup(
+    return Instance().m_careerComponent.OnFEPackageStartup(
         package, gameInterface);
 }
 
 void CPA_THISCALL PoliceRuntime::HookCarSelectRefresh(
         void* self) {
-    Instance().OnCarSelectRefresh(self);
+    Instance().m_careerComponent.OnCarSelectRefresh(self);
 }
 
 void CPA_FASTCALL PoliceRuntime::HookCarSelectNotify(
         void* self, void*, std::uint32_t message,
         void* object, std::uint32_t param1,
         std::uint32_t param2) {
-    Instance().OnCarSelectNotify(
+    Instance().m_careerComponent.OnCarSelectNotify(
         self, message, object,
         param1, param2);
 }
 
 void* CPA_THISCALL PoliceRuntime::HookFindInterface(
         void* interfaceList, void* handle) {
-    return Instance().OnFindInterface(interfaceList, handle);
+    return Instance().m_pursuitComponent.OnFindInterface(interfaceList, handle);
 }
 
 void CPA_CDECL PoliceRuntime::RegisterPolicePlayerWithNewPursuitTask(
         void* pursuitTask, std::uint32_t nativeAddResult) {
-    Instance().OnRegisterPolicePlayerWithNewPursuitTask(
+    Instance().m_pursuitComponent.OnRegisterPolicePlayerWithNewPursuitTask(
         pursuitTask, nativeAddResult);
 }
 
 void CPA_THISCALL PoliceRuntime::HookCopManagerUpdate(void* manager) {
-    Instance().OnCopManagerUpdate(manager);
+    Instance().m_pursuitComponent.OnCopManagerUpdate(manager);
 }
 
 int CPA_THISCALL PoliceRuntime::HookPursuitSupportRequest(
         void* pursuit) {
-    return Instance().OnPursuitSupportRequest(pursuit);
+    return Instance().m_backupComponent.OnPursuitSupportRequest(pursuit);
 }
 
 void CPA_THISCALL PoliceRuntime::HookSoundAiSyncPursuit(void* soundAi) {
-    Instance().OnSoundAiSyncPursuit(soundAi);
+    Instance().m_audioComponent.OnSoundAiSyncPursuit(soundAi);
 }
 
 void CPA_THISCALL PoliceRuntime::HookSoundAiUpdateVoiceActors(void* soundAi) {
-    Instance().OnSoundAiUpdateVoiceActors(soundAi);
+    Instance().m_audioComponent.OnSoundAiUpdateVoiceActors(soundAi);
 }
 
 void CPA_THISCALL PoliceRuntime::HookSoundAiUpdatePoliceVehicles(
         void* soundAi) {
-    Instance().OnSoundAiUpdatePoliceVehicles(soundAi);
+    Instance().m_audioComponent.OnSoundAiUpdatePoliceVehicles(soundAi);
 }
 
 void CPA_THISCALL PoliceRuntime::HookMusicFlowSetControl(
         void* musicFlow, const void* message) {
-    Instance().OnMusicFlowSetControl(
+    Instance().m_audioComponent.OnMusicFlowSetControl(
         musicFlow, message);
 }
 
 void CPA_THISCALL PoliceRuntime::HookMusicFlowStopInteractive(
         void* musicFlow) {
-    Instance().OnMusicFlowStopInteractive(musicFlow);
+    Instance().m_audioComponent.OnMusicFlowStopInteractive(musicFlow);
 }
 
 void CPA_THISCALL PoliceRuntime::HookMusicFlowStartLicensed(
         void* musicFlow, std::uint32_t eventId) {
-    Instance().OnMusicFlowStartLicensed(
+    Instance().m_audioComponent.OnMusicFlowStartLicensed(
         musicFlow, eventId);
 }
 
 void CPA_THISCALL PoliceRuntime::HookEaxCopLostVisual(void* eaxCop) {
-    Instance().OnEaxCopLostVisual(eaxCop);
+    Instance().m_audioComponent.OnEaxCopLostVisual(eaxCop);
 }
 
 void CPA_THISCALL PoliceRuntime::HookMinimapTick(
         void* self, void* player) {
-    Instance().OnMinimapTick(self, player);
+    Instance().m_hudComponent.OnMinimapTick(self, player);
 }
 
 void CPA_THISCALL PoliceRuntime::HookRacerBustedUpdateRanks(void* nativeStatus) {
@@ -142,32 +153,32 @@ void CPA_THISCALL PoliceRuntime::HookRacerBustedUpdateRanks(void* nativeStatus) 
 bool CPA_THISCALL PoliceRuntime::HookBuildVehicleAudioSnapshot(
         game::ActiveVehicleAudioComponent* component,
         game::VehicleAudioSnapshot* snapshot) {
-    return Instance().OnBuildVehicleAudioSnapshot(
+    return Instance().m_audioComponent.OnBuildVehicleAudioSnapshot(
         component, snapshot);
 }
 
 void CPA_THISCALL PoliceRuntime::HookInitializeCarSfxContainer(
         void* self, std::uint32_t componentMask) {
-    Instance().OnInitializeCarSfxContainer(
+    Instance().m_audioComponent.OnInitializeCarSfxContainer(
         self, componentMask);
 }
 
 void CPA_THISCALL PoliceRuntime::HookCarSfxSirenBind(
         void* self, void* owner) {
-    Instance().OnCarSfxSirenBind(self, owner);
+    Instance().m_audioComponent.OnCarSfxSirenBind(self, owner);
 }
 
 void CPA_THISCALL PoliceRuntime::HookSetCopGoal(
         void* self, void* requestedTarget,
         void* requestedSimable) {
-    Instance().OnSetCopGoal(
+    Instance().m_pursuitComponent.OnSetCopGoal(
         self, requestedTarget, requestedSimable);
 }
 
 void CPA_CDECL PoliceRuntime::HookScriptSpawnCop(
         void* requestedElement, const char* vehicleName,
         bool inPursuit, bool roadBlock) {
-    Instance().OnScriptSpawnCop(
+    Instance().m_pursuitComponent.OnScriptSpawnCop(
         requestedElement, vehicleName,
         inPursuit, roadBlock);
 }
@@ -175,16 +186,16 @@ void CPA_CDECL PoliceRuntime::HookScriptSpawnCop(
 bool PoliceRuntime::CameraBarrierFilterEnabled() {
     auto& self = Instance();
     return self.m_config.m_bIgnoreTrackBarriers &&
-        self.m_barrierFilter.IsAppliedTo(ISimableView(self.PlayerSimable()));
+        self.m_pursuitComponent.BarrierFilter().IsAppliedTo(ISimableView(self.m_pursuitComponent.PlayerSimable()));
 }
 
 void CPA_CDECL PoliceRuntime::HookKnockoutRacer(void* racerSimable) {
-    Instance().OnKnockoutRacer(racerSimable);
+    Instance().m_raceComponent.OnKnockoutRacer(racerSimable);
 }
 
 int CPA_CDECL PoliceRuntime::HookNotifyRaceFinished(
         void* racerSimable) {
-    return Instance().OnNotifyRaceFinished(
+    return Instance().m_raceComponent.OnNotifyRaceFinished(
         racerSimable);
 }
 
@@ -194,10 +205,10 @@ void CPA_THISCALL PoliceRuntime::HookRacerDriveTaskUpdate(void* task, float dt) 
     // Simable::GetRigidBody() at task+0x48. No task pointers are retained.
     if (cpa::GameMemory::IsReadable(task, game::layout::RacerDriveTaskReadableSize)) {
         void* vehicle = game::Field<void*>(task, game::layout::RacerDriveTaskVehicle);
-        for (int i = 0; i < self.m_pursuit.TargetCount(); ++i) {
-            auto& target = self.m_pursuit.GetTargets()[i];
+        for (int i = 0; i < self.m_pursuitComponent.Pursuit().TargetCount(); ++i) {
+            auto& target = self.m_pursuitComponent.Pursuit().GetTargets()[i];
             if (target.vehicle != vehicle || !target.arrestedInFreeRoam ||
-                !self.IsCurrentWorldTarget(target, false)) continue;
+                !self.m_targetingComponent.IsCurrentWorldTarget(target, false)) continue;
 
             // ForceStop's InstantStop consumer is InputPlayer, not this AI.
             // Apply the same native rigid-body operations explicitly and
@@ -234,10 +245,10 @@ void CPA_THISCALL PoliceRuntime::HookRacerDriveTaskUpdate(void* task, float dt) 
 void CPA_THISCALL PoliceRuntime::HookVehicleForceStopOff(
         void* vehicle, std::uint32_t flags) {
     auto& self = Instance();
-    for (int i = 0; i < self.m_pursuit.TargetCount(); ++i) {
-        const auto& target = self.m_pursuit.GetTargets()[i];
+    for (int i = 0; i < self.m_pursuitComponent.Pursuit().TargetCount(); ++i) {
+        const auto& target = self.m_pursuitComponent.Pursuit().GetTargets()[i];
         if (target.vehicle == vehicle && target.arrestedInFreeRoam &&
-            self.IsCurrentWorldTarget(target, false)) {
+            self.m_targetingComponent.IsCurrentWorldTarget(target, false)) {
             // Native AI cleanup may release the stop on every update.
             // Preserve arrest bits, but allow other stop owners to release theirs.
             flags &= ~game::vehicle_stop::ArrestedFreeRoam;
@@ -250,17 +261,17 @@ void CPA_THISCALL PoliceRuntime::HookVehicleForceStopOff(
 bool CPA_THISCALL PoliceRuntime::HookMinimapRacerIsActive(void* vehicle) {
     auto& self = Instance();
     if (!IVehicleView(vehicle).IsActive()) return false;
-    for (int i = 0; i < self.m_pursuit.TargetCount(); ++i) {
-        const auto& target = self.m_pursuit.GetTargets()[i];
+    for (int i = 0; i < self.m_pursuitComponent.Pursuit().TargetCount(); ++i) {
+        const auto& target = self.m_pursuitComponent.Pursuit().GetTargets()[i];
         if (target.vehicle == vehicle && target.arrestedInFreeRoam &&
-            target.worldGeneration == self.m_lifecycle.GetWorldGeneration()) {
+            target.worldGeneration == self.m_pursuitComponent.Lifecycle().GetWorldGeneration()) {
             return false;
         }
     }
-    if (!self.m_hud.GetState().m_bPoliceMinimapEnabled) return true;
-    const bool visible = self.AnyPoliceHasDirectViewOf(vehicle);
+    if (!self.m_hudComponent.Hud().GetState().m_bPoliceMinimapEnabled) return true;
+    const bool visible = self.m_hudComponent.AnyPoliceHasDirectViewOf(vehicle);
     if (IVehicleView(vehicle).GetSimable().GetNativeObject() ==
-            self.m_pursuit.GetSession().activeTarget) {
+            self.m_pursuitComponent.Pursuit().GetSession().activeTarget) {
         static DWORD lastLogAt = 0;
         const DWORD now = GetTickCount();
         if (now - lastLogAt >= kMinimapDiagnosticIntervalMs) {
@@ -280,7 +291,7 @@ void CPA_THISCALL PoliceRuntime::HookMinimapUpdatePolice(void* minimap, void* ve
     auto& self = Instance();
     using UpdateFn = void(CPA_THISCALL*)(void*, void*);
     const auto update = reinterpret_cast<UpdateFn>(self.Rebase(game::address::function::UpdateMinimapPoliceVehicle));
-    if (!self.m_hud.GetState().m_bPoliceMinimapEnabled) {
+    if (!self.m_hudComponent.Hud().GetState().m_bPoliceMinimapEnabled) {
         update(minimap, vehicle);
         return;
     }
@@ -333,12 +344,12 @@ hooks::GameHookCallbacks PoliceRuntime::CreateHookCallbacks() {
 }
 
 bool PoliceRuntime::PrepareInterfaces() {
-    return Instance().PreparePlayerInterfaceHandles();
+    return Instance().m_pursuitComponent.PreparePlayerInterfaceHandles();
 }
 
 void PoliceRuntime::OnMusicStopOriginalReady() {
     auto& self = Instance();
-    self.m_interactiveMusic.SetStopInteractiveOriginal(self.m_hooks.m_pMusicFlowStopInteractive);
+    self.m_audioComponent.InteractiveMusic().SetStopInteractiveOriginal(self.m_hooks.m_pMusicFlowStopInteractive);
 }
 
 }  // namespace cpa::runtime

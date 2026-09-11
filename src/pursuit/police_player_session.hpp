@@ -1,18 +1,10 @@
 #pragma once
 
+#include "pursuit/enums/police_player_session_enums.hpp"
+
 #include <cstdint>
 
 namespace cpa {
-
-enum class PolicePursuitPhase : std::uint8_t {
-    Patrol,
-    Candidate,
-    JoinPending,
-    JoinFailed,
-    Active,
-    Cooldown,
-    Finished,
-};
 
 class PolicePlayerPursuitSession {
 public:

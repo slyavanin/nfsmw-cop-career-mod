@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/settings_constants.hpp"
+#include "core/constants/settings_constants.hpp"
 
 #include <cstdint>
 

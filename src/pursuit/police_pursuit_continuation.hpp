@@ -1,42 +1,15 @@
 #pragma once
 
+#include "pursuit/types/police_suspect_snapshot.hpp"
+
+#include "pursuit/enums/police_pursuit_continuation_enums.hpp"
+
 #include <cstddef>
 
 #include <cstdint>
 
 namespace cpa
 {
-
-enum class EPolicePursuitTransitionReason : std::uint8_t
-{
-    None,
-    RaceCompleted,
-    RaceExited
-};
-
-enum class EPolicePursuitContinuationState : std::uint8_t
-{
-    Inactive,
-    Observed,
-    Suspended,
-    Resolving,
-    JoinPending
-};
-
-struct SPoliceSuspectSnapshot
-{
-    void* m_pTransientSimable = nullptr;
-    void* m_pResolvedSimable = nullptr;
-    static constexpr std::size_t kVehicleNameCapacity = 32;
-    char m_szVehicleName[kVehicleNameCapacity]{};
-    int m_nRaceIndex = -1;
-    float m_fPositionX = 0.0f;
-    float m_fPositionY = 0.0f;
-    float m_fPositionZ = 0.0f;
-    bool m_bHasPosition = false;
-    bool m_bWasInSight = false;
-    bool m_bWasEngaged = false;
-};
 
 // Keeps the police player's logical pursuit alive while the game destroys the
 // race-scoped AIPursuit, Simable graph and audio activities. Native pointers

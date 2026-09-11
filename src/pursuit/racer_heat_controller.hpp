@@ -1,10 +1,10 @@
 #pragma once
 
-#include "core/settings_constants.hpp"
+#include "core/constants/settings_constants.hpp"
 
 #include <cstddef>
 
-#include "pursuit/pursuit_target.hpp"
+#include "pursuit/types/pursuit_target.hpp"
 
 namespace cpa
 {

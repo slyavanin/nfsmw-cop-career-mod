@@ -1,5 +1,5 @@
 #include "pursuit/police_suspect_observation_controller.hpp"
-#include "core/numeric_constants.hpp"
+#include "core/constants/numeric_constants.hpp"
 
 #include <cstdint>
 

@@ -1,39 +1,13 @@
 #pragma once
 
+#include "runtime/types/police_player_context.hpp"
+
+#include "runtime/enums/police_player_lifecycle_enums.hpp"
+
 #include <cstdint>
 
 namespace cpa
 {
-
-enum class EPolicePlayerLifecyclePhase : std::uint8_t
-{
-    Detached,
-    Binding,
-    Patrol,
-    Pursuit,
-    Suspended
-};
-
-struct SPolicePlayerFrameContext
-{
-    void* m_pSimable = nullptr;
-    void* m_pVehicle = nullptr;
-    bool m_bPoliceVehicle = false;
-    bool m_bDrivingSessionActive = false;
-    bool m_bLoading = false;
-    bool m_bFreeroam = false;
-    bool m_bRaceActive = false;
-};
-
-struct SPolicePlayerCoreCapabilities
-{
-    bool m_bFindInterface = false;
-    bool m_bCopManagerUpdate = false;
-    bool m_bCopManagerAddVehicle = false;
-    bool m_bHudTick = false;
-
-    bool IsReady() const;
-};
 
 // Authoritative lifetime of the virtual police unit represented by PlayerCar.
 // Native PlayerCar ownership remains with LocalPlayer; this object only tracks

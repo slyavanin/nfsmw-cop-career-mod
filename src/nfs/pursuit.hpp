@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/enums/pursuit_enums.hpp"
+
 #include "nfs/mw05/types.hpp"
 
 #include <cstddef>
@@ -11,14 +13,6 @@ namespace cpa::nfs {
 
 // Application status includes Unknown for an unreadable native interface.
 // Values 0..4 match MW05::ePursuitStatus.
-enum class PursuitStatus : int {
-    Unknown = -1,
-    InitialChase = 0,
-    BackupRequested = 1,
-    Cooldown = 2,
-    Busted = 3,
-    Evaded = 4,
-};
 
 struct PursuitRuntimeState {
     PursuitStatus status = PursuitStatus::Unknown;
