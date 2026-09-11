@@ -1,4 +1,5 @@
 #include "career/frontend_career.hpp"
+#include "nfs/mw05/constants.hpp"
 
 #include <array>
 #include <cstring>
@@ -14,7 +15,7 @@ namespace {
 
 constexpr char kCareerGaragePackage[] = "GarageMain.fng";
 constexpr char kCareerCarSelectPackage[] = "Car_Select.fng";
-constexpr std::uint32_t kUnusedCarRecord = 0xFFFFFFFFu;
+constexpr std::uint32_t kUnusedCarRecord = game::car_record::InvalidKey;
 constexpr std::uint32_t kRecordCategoryMask = 0x000F0000u;
 constexpr std::uint32_t kCareerRecordBit = 0x00000002u;
 constexpr std::uint32_t kRecordSubtypeMask = 0x0000FFFFu;
@@ -204,7 +205,7 @@ struct PlayerCarDatabaseView final {
     }
 
     std::uint32_t FirstVisibleCareerVehicleKey(
-        const std::array<std::uint8_t*, 4>& excluded) const {
+        const std::array<std::uint8_t*, kPoliceFleetVehicleCount>& excluded) const {
         for (std::size_t index = 0;
              index < game::layout::FEPlayerCarRecordCount;
              ++index) {
@@ -247,7 +248,7 @@ struct PlayerCarDatabaseView final {
                 index * game::layout::FECustomizationRecordStride +
                 game::layout::FECustomizationRecordAllocation;
             if (game::Field<const std::uint8_t>(database, offset) ==
-                0xFFu) {
+                game::car_record::InvalidIndex) {
                 ++count;
             }
         }
@@ -263,7 +264,7 @@ struct PlayerCarDatabaseView final {
                 game::layout::FECareerRecordOffset +
                 index * game::layout::FECareerRecordStride;
             if (game::Field<const std::uint8_t>(database, offset) ==
-                0xFFu) {
+                game::car_record::InvalidIndex) {
                 ++count;
             }
         }
@@ -274,7 +275,7 @@ struct PlayerCarDatabaseView final {
 };
 
 bool ContainsRecord(
-    const std::array<std::uint8_t*, 4>& records,
+    const std::array<std::uint8_t*, kPoliceFleetVehicleCount>& records,
     const std::uint8_t* record) {
     if (!record) return false;
     for (const auto* candidate : records) {
@@ -417,9 +418,9 @@ CFrontendCareer::IssueUnlockedPoliceFleet(
         return result;
     }
 
-    std::array<FleetCandidate, 4> candidates{};
-    std::array<std::uint8_t*, 4> existingCareerRecords{};
-    std::array<std::uint8_t*, 4> allPoliceRecords{};
+    std::array<FleetCandidate, kPoliceFleetVehicleCount> candidates{};
+    std::array<std::uint8_t*, kPoliceFleetVehicleCount> existingCareerRecords{};
+    std::array<std::uint8_t*, kPoliceFleetVehicleCount> allPoliceRecords{};
     std::size_t candidateCount = 0;
     std::size_t requiredCarRecords = 0;
     std::size_t requiredCustomizationRecords = 0;
@@ -758,7 +759,7 @@ CFrontendCareer::HidePoliceFleetFromCareer(
         m_lastCivilianCar = nPreferredRacerCar;
         m_lastPoliceCar = nPreferredServiceCar;
     }
-    std::array<std::uint8_t*, 4> policeRecords{};
+    std::array<std::uint8_t*, kPoliceFleetVehicleCount> policeRecords{};
     const auto& fleet = PoliceFleetProgression::Vehicles();
     for (std::size_t fleetIndex = 0;
          fleetIndex < fleet.size();
@@ -918,9 +919,9 @@ CFrontendCareer::HidePoliceFleetFromCareer(
     return result;
 }
 
-std::array<std::uint32_t, 4>
+std::array<std::uint32_t, kPoliceFleetVehicleCount>
 CFrontendCareer::PreparePoliceDealerCatalog() {
-    std::array<std::uint32_t, 4> keys{};
+    std::array<std::uint32_t, kPoliceFleetVehicleCount> keys{};
     keys.fill(kUnusedCarRecord);
     auto** slot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(
         game::address::global::FrontendDatabase));

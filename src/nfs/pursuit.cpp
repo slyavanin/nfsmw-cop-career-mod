@@ -1,4 +1,5 @@
 #include "nfs/pursuit.hpp"
+#include "core/vector3.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -369,13 +370,13 @@ bool IPursuitView::ReportPerpSighted() const {
     if (GameMemory::IsReadable(
             target,
             game::layout::PursuitTargetPosition +
-                3u * sizeof(float))) {
+                sizeof(Vector3))) {
         std::memcpy(
             static_cast<std::uint8_t*>(m_pNativePursuit) +
                 game::layout::PursuitLastKnownLocation,
             static_cast<const std::uint8_t*>(target) +
                 game::layout::PursuitTargetPosition,
-            3u * sizeof(float));
+            sizeof(Vector3));
     }
     return true;
 }

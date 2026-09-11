@@ -1,5 +1,9 @@
 #pragma once
 
+#include "career/career_constants.hpp"
+
+#include "nfs/mw05/constants.hpp"
+
 #include <windows.h>
 
 #include <array>
@@ -23,14 +27,14 @@ public:
     // Native SMSDatum layout. Extended IDs [150,164] live in the Police
     // sidecar, leaving all 150 stock profile slots intact.
     struct SPhoneMessage final {
-        std::uint8_t id = 255u;
+        std::uint8_t id = kInvalidPhoneMessageId;
         std::uint8_t flags = 0u;
         std::uint16_t order = 0u;
     };
     static_assert(sizeof(SPhoneMessage) == 4u);
 
     struct SVehicleArrests final {
-        std::uint32_t key = 0xFFFFFFFFu;
+        std::uint32_t key = game::car_record::InvalidKey;
         std::uint32_t count = 0u;
     };
     static_assert(sizeof(SVehicleArrests) == 8u);
@@ -41,18 +45,18 @@ public:
         std::uint8_t ServiceBin() const {
             return PoliceCareerProgression::RankForExperience(nExperience).entryBin;
         }
-        std::uint32_t nSelectedServiceCar = 0xFFFFFFFFu;
+        std::uint32_t nSelectedServiceCar = game::car_record::InvalidKey;
         // UserProfile::CurrentCar is shared by both branches. Keep the last
         // racer key here while Police Career temporarily owns that native
         // field, so returning to Career restores the exact purchased car.
-        std::uint32_t nSelectedRacerCar = 0xFFFFFFFFu;
+        std::uint32_t nSelectedRacerCar = game::car_record::InvalidKey;
         // Bit zero is the starter cruiser and is considered acknowledged.
         // Later bits are queued exactly when their career threshold is
         // crossed and survive until the native OK dialog is constructed.
         std::uint8_t nPendingFleetNotificationMask = 0u;
-        std::uint8_t nShownFleetNotificationMask = 0x01u;
-        std::array<SPhoneMessage, 15> promotionMessages{};
-        std::array<SVehicleArrests, 200> vehicleArrests{};
+        std::uint8_t nShownFleetNotificationMask = kStarterFleetNotificationMask;
+        std::array<SPhoneMessage, kPromotionMessageCount> promotionMessages{};
+        std::array<SVehicleArrests, kVehicleArrestRecordCount> vehicleArrests{};
     };
 
     bool Install(TLog pLog);
@@ -163,8 +167,8 @@ private:
     static CPoliceCareerProfile* s_pInstance;
 
     mutable CRITICAL_SECTION m_lock{};
-    std::array<STrackedFile, 16u> m_trackedFiles{};
-    std::array<std::array<char, MAX_PATH>, 16u>
+    std::array<STrackedFile, kMaximumTrackedProfileFiles> m_trackedFiles{};
+    std::array<std::array<char, MAX_PATH>, kMaximumTrackedProfileFiles>
         m_observedProfilePaths{};
     TCreateFileA m_pCreateFileA = nullptr;
     TCloseHandle m_pCloseHandle = nullptr;

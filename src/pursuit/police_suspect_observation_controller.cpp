@@ -1,4 +1,5 @@
 #include "pursuit/police_suspect_observation_controller.hpp"
+#include "core/numeric_constants.hpp"
 
 #include <cstdint>
 
@@ -6,8 +7,9 @@
 
 namespace cpa
 {
-namespace
-{
+
+namespace {
+constexpr int kMinimumSharpTurnSamples = 2;
 
 constexpr DWORD kMinimumSampleIntervalMs = 100;
 constexpr DWORD kObservationWarmupMs = 2500;
@@ -127,7 +129,7 @@ CPoliceSuspectObservationController::Synchronize(
 
     const DWORD elapsedMs = dwNow - m_dwLastSample;
     const float elapsedSeconds =
-        static_cast<float>(elapsedMs) * 0.001f;
+        static_cast<float>(elapsedMs) * cpa::numeric::SecondsPerMillisecond;
     const float sampleHeadingDot =
         HeadingDot(m_lastHeading, heading);
     float anchorHeadingDot =
@@ -195,7 +197,7 @@ CPoliceSuspectObservationController::Synchronize(
     else if (
         canSpeak &&
         speed >= kMinimumMovingSpeed &&
-        m_nSharpTurnSamples >= 2 &&
+        m_nSharpTurnSamples >= kMinimumSharpTurnSamples &&
         DeadlineReached(
             m_dwNextBehaviour, dwNow))
     {

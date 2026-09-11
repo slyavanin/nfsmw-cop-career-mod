@@ -1,3 +1,4 @@
+#include "core/x86.hpp"
 #include "hooks/game_hook_installer.hpp"
 
 #include <cstring>
@@ -29,16 +30,16 @@ bool GameHookInstaller::InstallMusicFlowSetControlDetour() {
     // the trampoline contains no relocated branch.
     constexpr std::size_t stolenSize = 7u;
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, stolenSize + 5u,
+        nullptr, stolenSize + cpa::x86::RelativeBranchSize,
         MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const std::int32_t jumpBack = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(target + stolenSize) -
         reinterpret_cast<std::intptr_t>(
-            trampoline + stolenSize + 5u));
+            trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1u,
         &jumpBack, sizeof(jumpBack));
@@ -56,17 +57,17 @@ bool GameHookInstaller::InstallMusicFlowSetControlDetour() {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const std::int32_t jumpToHook = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(
             m_callbacks.HookMusicFlowSetControl) -
-        reinterpret_cast<std::intptr_t>(target + 5u));
+        reinterpret_cast<std::intptr_t>(target + cpa::x86::RelativeBranchSize));
     std::memcpy(
         target + 1u,
         &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t index = 5u;
+    for (std::size_t index = cpa::x86::RelativeBranchSize;
          index < stolenSize; ++index) {
-        target[index] = 0x90;
+        target[index] = cpa::x86::Nop;
     }
     DWORD ignored = 0;
     VirtualProtect(
@@ -103,16 +104,16 @@ bool GameHookInstaller::InstallMusicFlowStopInteractiveDetour() {
     // instructions have no relative operands and can execute unchanged in
     // the trampoline.
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, stolenSize + 5u,
+        nullptr, stolenSize + cpa::x86::RelativeBranchSize,
         MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const std::int32_t jumpBack = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(target + stolenSize) -
         reinterpret_cast<std::intptr_t>(
-            trampoline + stolenSize + 5u));
+            trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1u,
         &jumpBack, sizeof(jumpBack));
@@ -130,17 +131,17 @@ bool GameHookInstaller::InstallMusicFlowStopInteractiveDetour() {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const std::int32_t jumpToHook = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(
             m_callbacks.HookMusicFlowStopInteractive) -
-        reinterpret_cast<std::intptr_t>(target + 5u));
+        reinterpret_cast<std::intptr_t>(target + cpa::x86::RelativeBranchSize));
     std::memcpy(
         target + 1u, &jumpToHook,
         sizeof(jumpToHook));
-    for (std::size_t index = 5u;
+    for (std::size_t index = cpa::x86::RelativeBranchSize;
          index < stolenSize; ++index) {
-        target[index] = 0x90;
+        target[index] = cpa::x86::Nop;
     }
     DWORD ignored = 0;
     VirtualProtect(
@@ -177,16 +178,16 @@ bool GameHookInstaller::InstallMusicFlowStartLicensedDetour() {
     // push esi; mov esi,ecx; mov eax,[esi+148h].  This is the complete
     // branch-free prologue preceding the mode-2 write.
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, stolenSize + 5u,
+        nullptr, stolenSize + cpa::x86::RelativeBranchSize,
         MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const std::int32_t jumpBack = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(target + stolenSize) -
         reinterpret_cast<std::intptr_t>(
-            trampoline + stolenSize + 5u));
+            trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1u,
         &jumpBack, sizeof(jumpBack));
@@ -204,17 +205,17 @@ bool GameHookInstaller::InstallMusicFlowStartLicensedDetour() {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const std::int32_t jumpToHook = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(
             m_callbacks.HookMusicFlowStartLicensed) -
-        reinterpret_cast<std::intptr_t>(target + 5u));
+        reinterpret_cast<std::intptr_t>(target + cpa::x86::RelativeBranchSize));
     std::memcpy(
         target + 1u, &jumpToHook,
         sizeof(jumpToHook));
-    for (std::size_t index = 5u;
+    for (std::size_t index = cpa::x86::RelativeBranchSize;
          index < stolenSize; ++index) {
-        target[index] = 0x90;
+        target[index] = cpa::x86::Nop;
     }
     DWORD ignored = 0;
     VirtualProtect(
@@ -318,7 +319,7 @@ bool GameHookInstaller::InstallSoundAiSyncPursuitHook() {
                 m_callbacks.HookSoundAiSyncPursuit) -
             reinterpret_cast<std::intptr_t>(
                 call + callSize));
-    call[0] = 0xE8;
+    call[0] = cpa::x86::CallRelative;
     std::memcpy(
         call + 1, &displacement,
         sizeof(displacement));
@@ -379,7 +380,7 @@ bool GameHookInstaller::InstallSoundAiUpdateVoiceActorsHook() {
                 m_callbacks.HookSoundAiUpdateVoiceActors) -
             reinterpret_cast<std::intptr_t>(
                 call + callSize));
-    call[0] = 0xE8;
+    call[0] = cpa::x86::CallRelative;
     std::memcpy(
         call + 1, &displacement,
         sizeof(displacement));
@@ -417,16 +418,16 @@ bool GameHookInstaller::InstallSoundAiUpdatePoliceVehiclesHook() {
     }
 
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, stolenSize + 5u,
+        nullptr, stolenSize + cpa::x86::RelativeBranchSize,
         MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const std::int32_t jumpBack = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(target + stolenSize) -
         reinterpret_cast<std::intptr_t>(
-            trampoline + stolenSize + 5u));
+            trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1u,
         &jumpBack, sizeof(jumpBack));
@@ -446,17 +447,17 @@ bool GameHookInstaller::InstallSoundAiUpdatePoliceVehiclesHook() {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const std::int32_t jumpToHook = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(
             m_callbacks.HookSoundAiUpdatePoliceVehicles) -
-        reinterpret_cast<std::intptr_t>(target + 5u));
+        reinterpret_cast<std::intptr_t>(target + cpa::x86::RelativeBranchSize));
     std::memcpy(
         target + 1u,
         &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t index = 5u;
+    for (std::size_t index = cpa::x86::RelativeBranchSize;
          index < stolenSize; ++index) {
-        target[index] = 0x90;
+        target[index] = cpa::x86::Nop;
     }
     DWORD ignored = 0;
     VirtualProtect(
@@ -473,7 +474,6 @@ bool GameHookInstaller::InstallSoundAiUpdatePoliceVehiclesHook() {
 
 bool GameHookInstaller::InstallFinalAudioSnapshotHook() {
     if (m_hooks.m_bFinalAudioSnapshotInstalled) return true;
-
 
     auto* call = reinterpret_cast<std::uint8_t*>(
         GameMemory::Rebase(game::address::callsite::BuildVehicleAudioSnapshot));
@@ -502,8 +502,8 @@ bool GameHookInstaller::InstallFinalAudioSnapshotHook() {
     const std::int32_t jumpToHook = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(
             m_callbacks.HookBuildVehicleAudioSnapshot) -
-        reinterpret_cast<std::intptr_t>(call + 5));
-    call[0] = 0xE8;
+        reinterpret_cast<std::intptr_t>(call + cpa::x86::RelativeBranchSize));
+    call[0] = cpa::x86::CallRelative;
     std::memcpy(call + 1, &jumpToHook, sizeof(jumpToHook));
     DWORD ignored = 0;
     VirtualProtect(
@@ -539,15 +539,15 @@ bool GameHookInstaller::InstallSoundControlFlagHook() {
     constexpr std::size_t stolenSize =
         sizeof(kExpectedSetSoundControlFlagPrologue);
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, stolenSize + 5, MEM_COMMIT | MEM_RESERVE,
+        nullptr, stolenSize + cpa::x86::RelativeBranchSize, MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const std::int32_t jumpBack = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(target + stolenSize) -
         reinterpret_cast<std::intptr_t>(
-            trampoline + stolenSize + 5));
+            trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1, &jumpBack,
         sizeof(jumpBack));
@@ -564,11 +564,11 @@ bool GameHookInstaller::InstallSoundControlFlagHook() {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const std::int32_t jumpToHook = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(
             m_callbacks.HookSetSoundControlFlag) -
-        reinterpret_cast<std::intptr_t>(target + 5));
+        reinterpret_cast<std::intptr_t>(target + cpa::x86::RelativeBranchSize));
     std::memcpy(
         target + 1, &jumpToHook, sizeof(jumpToHook));
     DWORD ignored = 0;
@@ -642,15 +642,15 @@ bool GameHookInstaller::InstallCarSfxContainerRecorderHook() {
     constexpr std::size_t stolenSize =
         sizeof(kExpectedInitializeCarSfxPrologue);
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, stolenSize + 5, MEM_COMMIT | MEM_RESERVE,
+        nullptr, stolenSize + cpa::x86::RelativeBranchSize, MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const std::int32_t jumpBack = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(target + stolenSize) -
         reinterpret_cast<std::intptr_t>(
-            trampoline + stolenSize + 5));
+            trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1, &jumpBack,
         sizeof(jumpBack));
@@ -666,14 +666,14 @@ bool GameHookInstaller::InstallCarSfxContainerRecorderHook() {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const std::int32_t jumpToHook = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(
             m_callbacks.HookInitializeCarSfxContainer) -
-        reinterpret_cast<std::intptr_t>(target + 5));
+        reinterpret_cast<std::intptr_t>(target + cpa::x86::RelativeBranchSize));
     std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t i = 5; i < stolenSize; ++i) {
-        target[i] = 0x90;
+    for (std::size_t i = cpa::x86::RelativeBranchSize; i < stolenSize; ++i) {
+        target[i] = cpa::x86::Nop;
     }
     DWORD ignored = 0;
     VirtualProtect(target, stolenSize, oldProtect, &ignored);

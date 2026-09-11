@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/virtual_slots.hpp"
+
 #include <array>
 #include <cstdint>
 
@@ -181,9 +183,9 @@ private:
     void* m_pActiveMainMenuScreen = nullptr;
     void* m_pBuildingMainMenuScreen = nullptr;
     std::array<SRegisteredItem, MaximumItems> m_items{};
-    std::array<void*, 2> m_optionVTable{};
-    std::array<void*, 5> m_mainMenuVTable{};
-    std::array<void*, 17> m_controllerVTable{};
+    std::array<void*, game::slot::IconOptionVirtualCount> m_optionVTable{};
+    std::array<void*, game::slot::FrontendScreenVirtualCount> m_mainMenuVTable{};
+    std::array<void*, game::slot::FrontendControllerVirtualCount> m_controllerVTable{};
     std::uint32_t m_nItemCount = 0u;
     std::uint32_t m_nPendingInitialButton = 0u;
     bool m_bInstalled = false;

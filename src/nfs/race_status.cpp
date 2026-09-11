@@ -1,4 +1,5 @@
 #include "nfs/race_status.hpp"
+#include "nfs/mw05/constants.hpp"
 
 #include <algorithm>
 #include <array>
@@ -344,8 +345,8 @@ bool GRaceStatusView::PublishPoliceResult(void* pPlayer, bool bVictory) const
         auto* record = info(index);
         game::Field<int>(record, game::layout::RacerRanking) = rank;
         // UpdateRanks writes +0x14 only for a ranked participant (+0x04).
-        game::Field<int>(record, game::layout::RacerRanking + 4) =
-            game::Field<int>(record, 4) ? rank : 0;
+        game::Field<int>(record, game::layout::RacerPublishedRanking) =
+            game::Field<int>(record, game::layout::RacerRankParticipant) ? rank : 0;
     };
     for (int i = 0; i < count; ++i)
         publishRank(opponents[i], i + (bVictory ? 2 : 1));
@@ -430,8 +431,8 @@ std::uint32_t GRaceStatusView::GetCareerCashReward() const
     void* parameters = GetParameters();
     const auto address = GameMemory::Rebase(game::address::function::GetRaceCashReward);
     const auto* code = reinterpret_cast<const std::uint8_t*>(address);
-    if (!IsValid() || !GameMemory::IsReadable(parameters, 0x14u) ||
-        game::Field<const int>(m_pNativeStatus, game::layout::RaceContext) != 2 ||
+    if (!IsValid() || !GameMemory::IsReadable(parameters, game::layout::RaceParametersReadableSize) ||
+        game::Field<const int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career ||
         !GameMemory::IsReadable(code, sizeof(profile::kExpectedGetRaceCashRewardPrologue)) ||
         std::memcmp(code, profile::kExpectedGetRaceCashRewardPrologue,
             sizeof(profile::kExpectedGetRaceCashRewardPrologue)) != 0)

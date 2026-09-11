@@ -1,3 +1,4 @@
+#include "core/x86.hpp"
 #include "hooks/game_hook_installer.hpp"
 
 #include <cstring>
@@ -44,26 +45,25 @@ bool GameHookInstaller::InstallOffRoadPerpetratorGuard() {
         0x5D,0x5B                        // pop ebp; pop ebx
     };
     constexpr std::size_t originalSize = sizeof(kExpectedOffRoadTargetInterfaces);
-    constexpr std::size_t nullOffset = 8 + originalSize + 5;
-    constexpr std::size_t stubSize = nullOffset + sizeof(nullTarget) + 5;
+    constexpr std::size_t nullOffset = kOffRoadNullGuardSize + originalSize + cpa::x86::RelativeBranchSize;
+    constexpr std::size_t stubSize = nullOffset + sizeof(nullTarget) + cpa::x86::RelativeBranchSize;
     auto* stub = static_cast<std::uint8_t*>(VirtualAlloc(
         nullptr, stubSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
     if (!stub) return false;
-    stub[0] = 0x85; stub[1] = 0xED; // test ebp,ebp
-    stub[2] = 0x0F; stub[3] = 0x84; // jz nullTarget
-    const auto toNull = static_cast<std::int32_t>(nullOffset - 8);
-    std::memcpy(stub + 4, &toNull, sizeof(toNull));
-    std::memcpy(stub + 8, kExpectedOffRoadTargetInterfaces, originalSize);
-    cpa::CodePatcher::WriteRelativeJump(stub + 8 + originalSize,
+    std::memcpy(stub, kOffRoadNullGuardPrefix, sizeof(kOffRoadNullGuardPrefix));
+    const auto toNull = static_cast<std::int32_t>(nullOffset - kOffRoadNullGuardSize);
+    std::memcpy(stub + kOffRoadNullGuardDisplacement, &toNull, sizeof(toNull));
+    std::memcpy(stub + kOffRoadNullGuardSize, kExpectedOffRoadTargetInterfaces, originalSize);
+    cpa::CodePatcher::WriteRelativeJump(stub + kOffRoadNullGuardSize + originalSize,
         reinterpret_cast<void*>(GameMemory::Rebase(game::address::callsite::OffRoadTargetContinuation)));
     std::memcpy(stub + nullOffset, nullTarget, sizeof(nullTarget));
     cpa::CodePatcher::WriteRelativeJump(stub + nullOffset + sizeof(nullTarget), fallback);
     FlushInstructionCache(GetCurrentProcess(), stub, stubSize);
 
-    std::uint8_t replacement[5] = {0xE9, 0, 0, 0, 0};
+    std::uint8_t replacement[cpa::x86::RelativeBranchSize] = {cpa::x86::JumpRelative, 0, 0, 0, 0};
     const auto toStub = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(stub) -
-        reinterpret_cast<std::intptr_t>(code + 5));
+        reinterpret_cast<std::intptr_t>(code + cpa::x86::RelativeBranchSize));
     std::memcpy(replacement + 1, &toStub, sizeof(toStub));
     if (!cpa::CodePatcher::Patch(site, kExpectedOffRoadTargetInterfaces,
             replacement, sizeof(replacement), false)) {
@@ -112,18 +112,18 @@ bool GameHookInstaller::InstallVehicleForceStopOffHook() {
         return false;
     }
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, size + 5, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        nullptr, size + cpa::x86::RelativeBranchSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     // Two whole MOV instructions, with no relative operands.
     std::memcpy(trampoline, target, size);
     cpa::CodePatcher::WriteRelativeJump(trampoline + size, target + size);
-    FlushInstructionCache(GetCurrentProcess(), trampoline, size + 5);
+    FlushInstructionCache(GetCurrentProcess(), trampoline, size + cpa::x86::RelativeBranchSize);
     std::uint8_t replacement[size];
-    std::memset(replacement, 0x90, size);
-    replacement[0] = 0xE9;
+    std::memset(replacement, cpa::x86::Nop, size);
+    replacement[0] = cpa::x86::JumpRelative;
     const auto displacement = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(m_callbacks.HookVehicleForceStopOff) -
-        reinterpret_cast<std::intptr_t>(target + 5));
+        reinterpret_cast<std::intptr_t>(target + cpa::x86::RelativeBranchSize));
     std::memcpy(replacement + 1, &displacement, sizeof(displacement));
     m_hooks.m_pVehicleForceStopOff =
         reinterpret_cast<cpa::hooks::VehicleForceStopOffFn>(trampoline);
@@ -150,17 +150,17 @@ bool GameHookInstaller::InstallKnockoutRacerDetour() {
         return false;
     }
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, size + 5, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        nullptr, size + cpa::x86::RelativeBranchSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(trampoline, target, size);
     cpa::CodePatcher::WriteRelativeJump(trampoline + size, target + size);
-    FlushInstructionCache(GetCurrentProcess(), trampoline, size + 5);
+    FlushInstructionCache(GetCurrentProcess(), trampoline, size + cpa::x86::RelativeBranchSize);
     std::uint8_t replacement[size];
-    std::memset(replacement, 0x90, size);
-    replacement[0] = 0xE9;
+    std::memset(replacement, cpa::x86::Nop, size);
+    replacement[0] = cpa::x86::JumpRelative;
     const auto displacement = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(m_callbacks.HookKnockoutRacer) -
-        reinterpret_cast<std::intptr_t>(target + 5));
+        reinterpret_cast<std::intptr_t>(target + cpa::x86::RelativeBranchSize));
     std::memcpy(replacement + 1, &displacement, sizeof(displacement));
     m_hooks.m_pKnockoutRacer = reinterpret_cast<KnockoutRacerFn>(trampoline);
     if (!cpa::CodePatcher::Patch(address, kExpectedKnockoutRacerPrologue,
@@ -215,19 +215,19 @@ bool GameHookInstaller::InstallNotifyRaceFinishedDetour() {
 
     auto* trampoline =
         static_cast<std::uint8_t*>(VirtualAlloc(
-            nullptr, stolenSize + 5,
+            nullptr, stolenSize + cpa::x86::RelativeBranchSize,
             MEM_COMMIT | MEM_RESERVE,
             PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(
         trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const std::int32_t jumpBack =
         static_cast<std::int32_t>(
             reinterpret_cast<std::intptr_t>(
                 target + stolenSize) -
             reinterpret_cast<std::intptr_t>(
-                trampoline + stolenSize + 5));
+                trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1,
         &jumpBack, sizeof(jumpBack));
@@ -247,20 +247,20 @@ bool GameHookInstaller::InstallNotifyRaceFinishedDetour() {
             trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const std::int32_t jumpToHook =
         static_cast<std::int32_t>(
             reinterpret_cast<std::intptr_t>(
                 m_callbacks.HookNotifyRaceFinished) -
             reinterpret_cast<std::intptr_t>(
-                target + 5));
+                target + cpa::x86::RelativeBranchSize));
     std::memcpy(
         target + 1, &jumpToHook,
         sizeof(jumpToHook));
-    for (std::size_t index = 5;
+    for (std::size_t index = cpa::x86::RelativeBranchSize;
          index < stolenSize;
          ++index) {
-        target[index] = 0x90;
+        target[index] = cpa::x86::Nop;
     }
     DWORD ignored = 0;
     VirtualProtect(
@@ -291,7 +291,7 @@ bool GameHookInstaller::InstallRacerBustedUpdateRanksHook() {
     }
 
     const auto address = game::address::callsite::RacerBustedUpdateRanks;
-    std::uint8_t replacement[5] = {0xE9};
+    std::uint8_t replacement[cpa::x86::RelativeBranchSize] = {cpa::x86::JumpRelative};
     const auto displacement = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(m_callbacks.HookRacerBustedUpdateRanks) -
         static_cast<std::intptr_t>(GameMemory::Rebase(address) + sizeof(replacement)));

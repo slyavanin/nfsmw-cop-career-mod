@@ -1,4 +1,5 @@
 #include "nfs/main_menu_framework.hpp"
+#include "core/x86.hpp"
 
 #include <windows.h>
 
@@ -12,8 +13,9 @@
 
 namespace cpa::nfs
 {
-namespace
-{
+
+namespace {
+constexpr unsigned kTextureResolvePollLimit = 600u;
 
 constexpr char kMainMenuPackage[] = "MainMenu.fng";
 constexpr char kMainMenuObjectFormat[] = "option_%u";
@@ -21,8 +23,8 @@ constexpr std::uint32_t kMaximumMainMenuOptionIndex = 64u;
 constexpr std::size_t kFactoryRecordSize = 8u;
 constexpr std::size_t kFactoryNameOffset = 0u;
 constexpr std::size_t kFactoryFunctionOffset = 4u;
-constexpr std::size_t kScreenVirtualCount = 5u;
-constexpr std::size_t kControllerVirtualCount = 17u;
+constexpr std::size_t kScreenVirtualCount = game::slot::FrontendScreenVirtualCount;
+constexpr std::size_t kControllerVirtualCount = game::slot::FrontendControllerVirtualCount;
 constexpr std::size_t kNotifySlot = 1u;
 constexpr std::size_t kRefreshSlot = 3u;
 constexpr std::size_t kControllerTickSlot = 1u;
@@ -46,8 +48,8 @@ bool PatchRelativeCall(
 {
     auto* const pCall = reinterpret_cast<std::uint8_t*>(
         GameMemory::Rebase(nPreferredAddress));
-    if (!GameMemory::IsReadable(pCall, 5u) ||
-        pCall[0] != 0xE8u || !pReplacement || !ppPreviousTarget)
+    if (!GameMemory::IsReadable(pCall, cpa::x86::RelativeBranchSize) ||
+        pCall[0] != cpa::x86::CallRelative || !pReplacement || !ppPreviousTarget)
     {
         return false;
     }
@@ -56,14 +58,14 @@ bool PatchRelativeCall(
         &nCurrentDisplacement, pCall + 1u,
         sizeof(nCurrentDisplacement));
     void* const pPreviousTarget =
-        pCall + 5u + nCurrentDisplacement;
+        pCall + cpa::x86::RelativeBranchSize + nCurrentDisplacement;
     if (!IsExecutableFunction(pPreviousTarget))
     {
         return false;
     }
     const std::intptr_t nReplacementDisplacement =
         reinterpret_cast<std::intptr_t>(pReplacement) -
-        reinterpret_cast<std::intptr_t>(pCall + 5u);
+        reinterpret_cast<std::intptr_t>(pCall + cpa::x86::RelativeBranchSize);
     if (nReplacementDisplacement < INT32_MIN ||
         nReplacementDisplacement > INT32_MAX)
     {
@@ -73,7 +75,7 @@ bool PatchRelativeCall(
         static_cast<std::int32_t>(nReplacementDisplacement);
     DWORD nOldProtection = 0;
     if (!VirtualProtect(
-            pCall, 5u, PAGE_EXECUTE_READWRITE,
+            pCall, cpa::x86::RelativeBranchSize, PAGE_EXECUTE_READWRITE,
             &nOldProtection))
     {
         return false;
@@ -83,9 +85,9 @@ bool PatchRelativeCall(
         sizeof(nNewDisplacement));
     DWORD nIgnoredProtection = 0;
     VirtualProtect(
-        pCall, 5u, nOldProtection,
+        pCall, cpa::x86::RelativeBranchSize, nOldProtection,
         &nIgnoredProtection);
-    FlushInstructionCache(GetCurrentProcess(), pCall, 5u);
+    FlushInstructionCache(GetCurrentProcess(), pCall, cpa::x86::RelativeBranchSize);
     *ppPreviousTarget = pPreviousTarget;
     return true;
 }
@@ -225,7 +227,8 @@ bool CMainMenuFramework::Install(
         return false;
     }
     m_bInstalled = true;
-    char szLine[128]{};
+    static constexpr std::size_t kLineCapacity = 128;
+    char szLine[kLineCapacity]{};
     wsprintfA(
         szLine,
         "MainMenu framework installed with %u registered item(s)",
@@ -242,8 +245,8 @@ bool CMainMenuFramework::InstallNativeBuildHooks()
     auto* const pFinalizeCall = reinterpret_cast<std::uint8_t*>(
         GameMemory::Rebase(
             game::address::callsite::UIMainFinalizeOptions));
-    if (!GameMemory::IsReadable(pBuildCall, 5u) ||
-        !GameMemory::IsReadable(pFinalizeCall, 5u) ||
+    if (!GameMemory::IsReadable(pBuildCall, cpa::x86::RelativeBranchSize) ||
+        !GameMemory::IsReadable(pFinalizeCall, cpa::x86::RelativeBranchSize) ||
         pBuildCall[0] != profile::kExpectedUIMainBuildOptionsCall[0] ||
         pFinalizeCall[0] !=
             profile::kExpectedUIMainFinalizeOptionsCall[0])
@@ -337,7 +340,8 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
     {
         if (!PrepareNextPackageSlot(pPackage))
         {
-            char szLine[128]{};
+            static constexpr std::size_t kLineCapacity = 128;
+            char szLine[kLineCapacity]{};
             wsprintfA(
                 szLine,
                 "MainMenu framework failed to reserve slot for item %u",
@@ -381,7 +385,7 @@ bool CMainMenuFramework::RememberItemFocusForNextStartup(
         game::layout::IconScrollerController;
     const std::uint32_t nButton =
         pGetCurrentOptionIndex(pController);
-    if (nButton == 0u || nButton > 0xFFu)
+    if (nButton == 0u || nButton > UINT8_MAX)
     {
         return false;
     }
@@ -412,7 +416,8 @@ bool CMainMenuFramework::PrepareNextPackageSlot(void* pPackage)
          nOptionIndex <= kMaximumMainMenuOptionIndex;
          ++nOptionIndex)
     {
-        char szObjectName[32]{};
+        static constexpr std::size_t kObjectNameCapacity = 32;
+        char szObjectName[kObjectNameCapacity]{};
         wsprintfA(
             szObjectName, kMainMenuObjectFormat,
             static_cast<unsigned>(nOptionIndex));
@@ -461,7 +466,8 @@ bool CMainMenuFramework::PreparePackageSlot(
         return false;
     }
 
-    char szTargetName[32]{};
+    static constexpr std::size_t kTargetNameCapacity = 32;
+    char szTargetName[kTargetNameCapacity]{};
     wsprintfA(
         szTargetName, kMainMenuObjectFormat,
         static_cast<unsigned>(nOptionIndex));
@@ -473,7 +479,8 @@ bool CMainMenuFramework::PreparePackageSlot(
 
     void* pCloneTarget = nullptr;
     std::uint32_t nSourceIndex = nOptionIndex;
-    char szSourceName[32]{};
+    static constexpr std::size_t kSourceNameCapacity = 32;
+    char szSourceName[kSourceNameCapacity]{};
     while (!pCloneTarget && nSourceIndex > 1u)
     {
         --nSourceIndex;
@@ -538,7 +545,8 @@ bool CMainMenuFramework::PreparePackageSlot(
     {
         return false;
     }
-    char szLine[160]{};
+    static constexpr std::size_t kLineCapacity = 160;
+    char szLine[kLineCapacity]{};
     wsprintfA(
         szLine,
         "MainMenu framework linked option_%u from option_%u before Startup",
@@ -728,7 +736,8 @@ void CMainMenuFramework::OnBeforeMainMenuFinalize(
         if (!PrepareActivePackageSlot(nOptionIndex) ||
             !AddItem(pScreen, nItem, nOptionIndex))
         {
-            char szLine[160]{};
+            static constexpr std::size_t kLineCapacity = 160;
+            char szLine[kLineCapacity]{};
             wsprintfA(
                 szLine,
                 "MainMenu framework skipped item '%s' at option_%u",
@@ -737,7 +746,8 @@ void CMainMenuFramework::OnBeforeMainMenuFinalize(
             Log(szLine);
             continue;
         }
-        char szLine[160]{};
+        static constexpr std::size_t kLineCapacity = 160;
+        char szLine[kLineCapacity]{};
         wsprintfA(
             szLine,
             "MainMenu framework inserted '%s' as option_%u before finalization",
@@ -804,7 +814,8 @@ bool CMainMenuFramework::AddItem(
     void* const pBoundObject = pAddOption(pScreen, pOption);
     if (!pBoundObject)
     {
-        char szLine[128]{};
+        static constexpr std::size_t kLineCapacity = 128;
+        char szLine[kLineCapacity]{};
         wsprintfA(
             szLine,
             "MainMenu item '%s' rejected: option_%u absent",
@@ -818,7 +829,8 @@ bool CMainMenuFramework::AddItem(
     if (descriptor.nInsertAfterIconHash != 0u &&
         !PlaceItemAfterAnchor(nItem))
     {
-        char szLine[160]{};
+        static constexpr std::size_t kLineCapacity = 160;
+        char szLine[kLineCapacity]{};
         wsprintfA(
             szLine,
             "MainMenu item '%s' could not find ordering anchor %08X; keeping append order",
@@ -877,7 +889,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(
             pProbeLink = game::Field<void*>(pProbeLink, 0u);
             if (pProbeLink == pItemLink ||
                 !GameMemory::IsReadable(
-                    pProbeLink, 2u * sizeof(void*)))
+                    pProbeLink, game::layout::IntrusiveListLinkSize))
             {
                 break;
             }
@@ -912,7 +924,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(
         return true;
     }
     if (!GameMemory::IsReadable(
-            pFirstAfterAnchor, 2u * sizeof(void*)))
+            pFirstAfterAnchor, game::layout::IntrusiveListLinkSize))
     {
         return false;
     }
@@ -933,7 +945,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(
             break;
         }
         if (!GameMemory::IsReadable(
-                pProbeLink, 2u * sizeof(void*)))
+                pProbeLink, game::layout::IntrusiveListLinkSize))
         {
             break;
         }
@@ -991,9 +1003,9 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(
     void* const pItemNext =
         game::Field<void*>(pItemLink, 0u);
     if (!GameMemory::IsReadable(
-            pItemPrevious, 2u * sizeof(void*)) ||
+            pItemPrevious, game::layout::IntrusiveListLinkSize) ||
         !GameMemory::IsReadable(
-            pItemNext, 2u * sizeof(void*)))
+            pItemNext, game::layout::IntrusiveListLinkSize))
     {
         return false;
     }
@@ -1004,7 +1016,8 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(
     game::Field<void*>(pItemLink, 0u) = pFirstAfterAnchor;
     game::Field<void*>(pFirstAfterAnchor, sizeof(void*)) = pItemLink;
 
-    char szLine[160]{};
+    static constexpr std::size_t kLineCapacity = 160;
+    char szLine[kLineCapacity]{};
     wsprintfA(
         szLine,
         "MainMenu item '%s' placed after icon %08X before finalization",
@@ -1280,9 +1293,9 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
                 --item.nTextureResolvePolls;
                 void* const pTexture = pGetTextureInfo(
                     item.descriptor.nIconHash, 0, 0);
-                if (GameMemory::IsReadable(pTexture, 0x28u) &&
+                if (GameMemory::IsReadable(pTexture, game::layout::TextureInfoSize) &&
                     game::Field<std::uint32_t>(
-                        pTexture, 0x24u) ==
+                        pTexture, game::layout::TextureInfoNameHash) ==
                         item.descriptor.nIconHash)
                 {
                     item.bTextureResolved = true;
@@ -1295,7 +1308,8 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
                 else if (item.nTextureResolvePolls == 0u &&
                          !item.bTextureUnavailableLogged)
                 {
-                    char szLine[160]{};
+                    static constexpr std::size_t kLineCapacity = 160;
+                    char szLine[kLineCapacity]{};
                     wsprintfA(
                         szLine,
                         "MainMenu texture for '%s' did not reach loaded TPK registry",
@@ -1326,7 +1340,8 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
             item.descriptor.szSelectedLabel);
         if (!item.bPresentationLogged)
         {
-            char szLine[160]{};
+            static constexpr std::size_t kLineCapacity = 160;
+            char szLine[kLineCapacity]{};
             wsprintfA(
                 szLine,
                 "MainMenu custom item '%s' selected with native presentation",
@@ -1348,7 +1363,7 @@ void CMainMenuFramework::OnTextureResourceReady(
         {
             item.bTextureResolved = false;
             item.bTextureUnavailableLogged = false;
-            item.nTextureResolvePolls = 600u;
+            item.nTextureResolvePolls = kTextureResolvePollLimit;
         }
     }
     if (GameMemory::IsReadable(

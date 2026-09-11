@@ -8,6 +8,39 @@
 namespace game {
 
 namespace slot {
+
+inline constexpr std::size_t FrontendScreenVirtualCount = 5u;
+inline constexpr std::size_t FrontendControllerVirtualCount = 17u;
+inline constexpr std::size_t IconOptionVirtualCount = 2;
+inline constexpr std::size_t AttachableVirtualCount = 4;
+
+inline constexpr std::size_t EaxCopReportArrest = 56;
+inline constexpr std::size_t MusicFlowStartInteractive = 15;
+inline constexpr std::size_t MusicFlowLastValidatedSlot = 16;
+
+inline constexpr std::size_t SimableKill = 2;
+inline constexpr std::size_t SimableGetAttributes = 17;
+inline constexpr std::size_t VehicleGetSimable = 1;
+inline constexpr std::size_t VehiclePosition = 3;
+inline constexpr std::size_t VehicleName = 19;
+inline constexpr std::size_t VehicleDestroyed = 31;
+inline constexpr std::size_t VehicleActive = 34;
+inline constexpr std::size_t VehiclePerformance = 53;
+inline constexpr std::size_t VehicleDriverClass = 22;
+inline constexpr std::size_t VehicleLoading = 23;
+inline constexpr std::size_t VehicleActivate = 32;
+inline constexpr std::size_t VehicleSetSpeed = 37;
+inline constexpr std::size_t VehicleVisible = 29;
+inline constexpr std::size_t RacerStart = 2;
+inline constexpr std::size_t FlowReset = 5;
+inline constexpr std::size_t FlowSetState = 3;
+inline constexpr std::size_t FlowVirtualCount = 6;
+
+inline constexpr std::size_t RigidBodySetLinearVelocity = 24;
+inline constexpr std::size_t RigidBodySetAngularVelocity = 25;
+inline constexpr std::size_t HudHeatMeterSetHeat = 1;
+inline constexpr std::size_t HudHeatMeterSetOverride = 2;
+
 inline constexpr std::size_t SimableGetRigidBody = 21u;
 inline constexpr std::size_t RigidBodyGetSimable = 1u;
 inline constexpr std::size_t VehicleAi = 43;

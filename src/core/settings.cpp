@@ -1,5 +1,8 @@
 #include "core/settings.hpp"
 
+#include <cstddef>
+#include "core/settings_constants.hpp"
+
 #include <cmath>
 
 namespace cpa {
@@ -22,7 +25,8 @@ int SettingsLoader::ReadVirtualKey(
     const char* section,
     const char* name,
     const char* fallback) {
-    char value[64]{};
+    static constexpr std::size_t kValueCapacity = 64;
+    char value[kValueCapacity]{};
     GetPrivateProfileStringA(
         section, name, fallback, value, sizeof(value),
         kPluginIni);
@@ -37,7 +41,7 @@ int SettingsLoader::ParseVirtualKey(
 
     if (text[0] && !text[1]) {
         char value = text[0];
-        if (value >= 'a' && value <= 'z') value -= 32;
+        if (value >= 'a' && value <= 'z') value -= 'a' - 'A';
         if ((value >= '0' && value <= '9') ||
             (value >= 'A' && value <= 'Z')) {
             return value;
@@ -48,24 +52,24 @@ int SettingsLoader::ParseVirtualKey(
         text[1] >= '1' && text[1] <= '9') {
         int number = text[1] - '0';
         if (text[2] >= '0' && text[2] <= '9') {
-            number = number * 10 + text[2] - '0';
+            number = number * settings_constant::DecimalRadix + text[2] - '0';
         }
-        if (number >= 1 && number <= 24) {
+        if (number >= 1 && number <= settings_constant::MaximumFunctionKeyNumber) {
             return VK_F1 + number - 1;
         }
     }
 
     constexpr char kNumpadPrefix[] = "NUMPAD";
     bool isNumpad = true;
-    for (int index = 0; index < 6; ++index) {
+    for (int index = 0; index < sizeof(kNumpadPrefix) - 1; ++index) {
         char value = text[index];
-        if (value >= 'a' && value <= 'z') value -= 32;
+        if (value >= 'a' && value <= 'z') value -= 'a' - 'A';
         if (!value || value != kNumpadPrefix[index]) {
             isNumpad = false;
         }
     }
-    if (isNumpad && text[6] >= '0' && text[6] <= '9' && !text[7]) {
-        return VK_NUMPAD0 + text[6] - '0';
+    if (isNumpad && text[sizeof(kNumpadPrefix) - 1] >= '0' && text[sizeof(kNumpadPrefix) - 1] <= '9' && !text[sizeof(kNumpadPrefix)]) {
+        return VK_NUMPAD0 + text[sizeof(kNumpadPrefix) - 1] - '0';
     }
 
     if (lstrcmpiA(text, "SPACE") == 0) return VK_SPACE;
@@ -74,10 +78,10 @@ int SettingsLoader::ParseVirtualKey(
     if (lstrcmpiA(text, "ALT") == 0) return VK_MENU;
     if (lstrcmpiA(text, "TAB") == 0) return VK_TAB;
 
-    int base = 10;
+    int base = settings_constant::DecimalRadix;
     if (text[0] == '0' && (text[1] == 'x' || text[1] == 'X')) {
-        base = 16;
-        text += 2;
+        base = settings_constant::HexadecimalRadix;
+        text += settings_constant::HexadecimalPrefixLength;
     }
 
     int parsedValue = 0;
@@ -86,10 +90,10 @@ int SettingsLoader::ParseVirtualKey(
         int digit = -1;
         if (*text >= '0' && *text <= '9') {
             digit = *text - '0';
-        } else if (base == 16 && *text >= 'a' && *text <= 'f') {
-            digit = *text - 'a' + 10;
-        } else if (base == 16 && *text >= 'A' && *text <= 'F') {
-            digit = *text - 'A' + 10;
+        } else if (base == settings_constant::HexadecimalRadix && *text >= 'a' && *text <= 'f') {
+            digit = *text - 'a' + settings_constant::DecimalRadix;
+        } else if (base == settings_constant::HexadecimalRadix && *text >= 'A' && *text <= 'F') {
+            digit = *text - 'A' + settings_constant::DecimalRadix;
         } else if (*text == ' ' || *text == '\t') {
             break;
         } else {
@@ -99,7 +103,7 @@ int SettingsLoader::ParseVirtualKey(
         parsed = true;
     }
 
-    return parsed && parsedValue > 0 && parsedValue <= 255
+    return parsed && parsedValue > 0 && parsedValue <= settings_constant::MaximumVirtualKey
         ? parsedValue
         : fallback;
 }
@@ -120,9 +124,9 @@ Settings SettingsLoader::Load() {
         "CopPlayerAlly", "DebugTargetOverlay", 1, kPluginIni) != 0;
 
     const int retargetInterval = GetPrivateProfileIntA(
-        "CopPlayerAlly", "RetargetIntervalMs", 250, kPluginIni);
+        "CopPlayerAlly", "RetargetIntervalMs", settings_constant::DefaultRetargetIntervalMs, kPluginIni);
     settings.general.retargetIntervalMs = static_cast<DWORD>(
-        retargetInterval < 50 ? 50 : retargetInterval);
+        retargetInterval < settings_constant::MinimumRetargetIntervalMs ? settings_constant::MinimumRetargetIntervalMs : retargetInterval);
 
     settings.speedDetection.enabled = GetPrivateProfileIntA(
         "SpeedDetection", "Enabled", 1, kPluginIni) != 0;
@@ -130,60 +134,60 @@ Settings SettingsLoader::Load() {
         ReadVirtualKey(
             "SpeedDetection", "PursuitKey", "H");
     const int speedLimitKph = GetPrivateProfileIntA(
-        "SpeedDetection", "SpeedLimitKph", 80, kPluginIni);
+        "SpeedDetection", "SpeedLimitKph", settings_constant::DefaultSpeedLimitKph, kPluginIni);
     settings.speedDetection.speedLimitMetersPerSecond =
-        (speedLimitKph < 1 ? 1 : speedLimitKph) / 3.6f;
+        (speedLimitKph < 1 ? 1 : speedLimitKph) / settings_constant::KilometersPerHourPerMeterPerSecond;
 
     const int rangeMeters = GetPrivateProfileIntA(
-        "SpeedDetection", "RangeMeters", 140, kPluginIni);
+        "SpeedDetection", "RangeMeters", settings_constant::DefaultDetectionRangeMeters, kPluginIni);
     settings.speedDetection.rangeMeters =
-        static_cast<float>(rangeMeters < 10 ? 10 : rangeMeters);
+        static_cast<float>(rangeMeters < settings_constant::MinimumDetectionRangeMeters ? settings_constant::MinimumDetectionRangeMeters : rangeMeters);
 
     int fieldOfViewDegrees = GetPrivateProfileIntA(
-        "SpeedDetection", "FieldOfViewDegrees", 120, kPluginIni);
-    if (fieldOfViewDegrees < 10) fieldOfViewDegrees = 10;
-    if (fieldOfViewDegrees > 360) fieldOfViewDegrees = 360;
+        "SpeedDetection", "FieldOfViewDegrees", settings_constant::DefaultFieldOfViewDegrees, kPluginIni);
+    if (fieldOfViewDegrees < settings_constant::MinimumFieldOfViewDegrees) fieldOfViewDegrees = settings_constant::MinimumFieldOfViewDegrees;
+    if (fieldOfViewDegrees > settings_constant::MaximumFieldOfViewDegrees) fieldOfViewDegrees = settings_constant::MaximumFieldOfViewDegrees;
     settings.speedDetection.fieldOfViewCosine = std::cos(
-        fieldOfViewDegrees * 0.5f * kPi / 180.0f);
+        fieldOfViewDegrees * 0.5f * kPi / settings_constant::DegreesPerHalfTurn);
 
     const int confirmationMs = GetPrivateProfileIntA(
-        "SpeedDetection", "ConfirmationMs", 500, kPluginIni);
+        "SpeedDetection", "ConfirmationMs", settings_constant::DefaultConfirmationMs, kPluginIni);
     settings.speedDetection.confirmationMs = static_cast<DWORD>(
         confirmationMs < 0 ? 0 : confirmationMs);
 
     const int cooldownMs = GetPrivateProfileIntA(
-        "SpeedDetection", "RequestCooldownMs", 2000, kPluginIni);
+        "SpeedDetection", "RequestCooldownMs", settings_constant::DefaultRequestCooldownMs, kPluginIni);
     settings.speedDetection.requestCooldownMs = static_cast<DWORD>(
-        cooldownMs < 250 ? 250 : cooldownMs);
+        cooldownMs < settings_constant::MinimumRequestCooldownMs ? settings_constant::MinimumRequestCooldownMs : cooldownMs);
 
     settings.siren.enabled = GetPrivateProfileIntA(
         "PoliceSiren", "Enabled", 1, kPluginIni) != 0;
     const int sirenState = GetPrivateProfileIntA(
         "PoliceSiren", "ActiveState", 1, kPluginIni);
     settings.siren.activeState =
-        sirenState < 0 || sirenState > 3 ? 1 : sirenState;
+        sirenState < 0 || sirenState > settings_constant::MaximumSirenState ? 1 : sirenState;
     settings.siren.followGameCarVolume = GetPrivateProfileIntA(
         "PoliceSiren", "FollowGameCarVolume", 1, kPluginIni) != 0;
     const int sirenVolume = GetPrivateProfileIntA(
-        "PoliceSiren", "Volume", 100, kPluginIni);
+        "PoliceSiren", "Volume", settings_constant::DefaultSirenVolumePercent, kPluginIni);
     settings.siren.volumePercent =
-        sirenVolume < 0 ? 0 : (sirenVolume > 100 ? 100 : sirenVolume);
+        sirenVolume < 0 ? 0 : (sirenVolume > settings_constant::MaximumVolumePercent ? settings_constant::MaximumVolumePercent : sirenVolume);
 
     settings.bullhorn.enabled = GetPrivateProfileIntA(
         "PoliceBullhorn", "Enabled", 1, kPluginIni) != 0;
     const int bullhornRange = GetPrivateProfileIntA(
-        "PoliceBullhorn", "RangeMeters", 45, kPluginIni);
+        "PoliceBullhorn", "RangeMeters", settings_constant::DefaultBullhornRangeMeters, kPluginIni);
     settings.bullhorn.rangeMeters = static_cast<float>(
-        bullhornRange < 10 ? 10 : bullhornRange);
+        bullhornRange < settings_constant::MinimumBullhornRangeMeters ? settings_constant::MinimumBullhornRangeMeters : bullhornRange);
     const int bullhornInitialDelay = GetPrivateProfileIntA(
-        "PoliceBullhorn", "InitialDelayMs", 6000, kPluginIni);
+        "PoliceBullhorn", "InitialDelayMs", settings_constant::DefaultBullhornInitialDelayMs, kPluginIni);
     settings.bullhorn.initialDelayMs = static_cast<DWORD>(
         bullhornInitialDelay < 0 ? 0 : bullhornInitialDelay);
     const int bullhornRepeatInterval = GetPrivateProfileIntA(
-        "PoliceBullhorn", "RepeatIntervalMs", 15000, kPluginIni);
+        "PoliceBullhorn", "RepeatIntervalMs", settings_constant::DefaultBullhornRepeatIntervalMs, kPluginIni);
     settings.bullhorn.repeatIntervalMs = static_cast<DWORD>(
-        bullhornRepeatInterval < 3000
-            ? 3000
+        bullhornRepeatInterval < settings_constant::MinimumBullhornRepeatIntervalMs
+            ? settings_constant::MinimumBullhornRepeatIntervalMs
             : bullhornRepeatInterval);
 
     settings.targetSelection.nextTargetKey =
@@ -197,36 +201,36 @@ Settings SettingsLoader::Load() {
     const auto clampHeatLevel =
         [](int value, int fallback) {
             if (value < 1) return fallback;
-            return value > 10 ? 10 : value;
+            return value > settings_constant::MaximumHeatLevel ? settings_constant::MaximumHeatLevel : value;
         };
     settings.racerHeat.freeroamMinimumLevel =
         clampHeatLevel(
             GetPrivateProfileIntA(
                 "RacerHeat",
                 "FreeroamMinimumLevel",
-                3, kPluginIni),
-            3);
+                settings_constant::DefaultMinimumHeatLevel, kPluginIni),
+            settings_constant::DefaultMinimumHeatLevel);
     settings.racerHeat.raceMinimumLevel =
         clampHeatLevel(
             GetPrivateProfileIntA(
                 "RacerHeat",
                 "RaceMinimumLevel",
-                3, kPluginIni),
-            3);
+                settings_constant::DefaultMinimumHeatLevel, kPluginIni),
+            settings_constant::DefaultMinimumHeatLevel);
     settings.racerHeat.fallbackMaximumLevel =
         clampHeatLevel(
             GetPrivateProfileIntA(
                 "RacerHeat",
                 "FallbackMaximumLevel",
-                5, kPluginIni),
-            5);
+                settings_constant::DefaultMaximumHeatLevel, kPluginIni),
+            settings_constant::DefaultMaximumHeatLevel);
 
     int backupArrivalSeconds = GetPrivateProfileIntA(
-        "PoliceBackup", "ArrivalSeconds", 8, kPluginIni);
-    if (backupArrivalSeconds < 3) backupArrivalSeconds = 3;
-    if (backupArrivalSeconds > 60) backupArrivalSeconds = 60;
+        "PoliceBackup", "ArrivalSeconds", settings_constant::DefaultBackupArrivalSeconds, kPluginIni);
+    if (backupArrivalSeconds < settings_constant::MinimumBackupArrivalSeconds) backupArrivalSeconds = settings_constant::MinimumBackupArrivalSeconds;
+    if (backupArrivalSeconds > settings_constant::MaximumBackupArrivalSeconds) backupArrivalSeconds = settings_constant::MaximumBackupArrivalSeconds;
     settings.policeBackup.arrivalMs =
-        static_cast<DWORD>(backupArrivalSeconds * 1000);
+        static_cast<DWORD>(backupArrivalSeconds * settings_constant::MillisecondsPerSecond);
     GetPrivateProfileStringA(
         "PoliceBackup", "FallbackVehicle", "copmidsize",
         settings.policeBackup.fallbackVehicle,

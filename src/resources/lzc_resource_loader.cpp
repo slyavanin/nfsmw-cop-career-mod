@@ -1,4 +1,5 @@
 #include "resources/lzc_resource_loader.hpp"
+#include "core/x86.hpp"
 
 #include <windows.h>
 
@@ -12,7 +13,28 @@
 #include "nfs/mw05/native.hpp"
 
 namespace cpa {
+
 namespace {
+constexpr std::uint32_t kJdlzFlagSentinel = 0x100u;
+constexpr std::uint32_t kJdlzLongLengthMask = 0xF0u;
+constexpr std::uint32_t kJdlzShortDistanceMask = 0x0Fu;
+constexpr std::uint32_t kJdlzLongDistanceMask = 0xE0u;
+constexpr std::uint32_t kJdlzShortLengthMask = 0x1Fu;
+constexpr std::uint32_t kFngChunkType = 0xB3300000u;
+constexpr std::size_t kJdlzMagicSize = 4u;
+constexpr std::size_t kJdlzVersionOffset = 4;
+constexpr std::uint8_t kJdlzVersion = 2u;
+constexpr std::size_t kJdlzHeaderSizeOffset = 5;
+constexpr std::size_t kJdlzOutputSizeOffset = 8u;
+constexpr std::size_t kJdlzInputSizeOffset = 12u;
+constexpr std::size_t kJdlzFlagBytes = 2u;
+constexpr std::size_t kJdlzReferenceBytes = 2u;
+constexpr unsigned kJdlzLongLengthShift = 4u;
+constexpr unsigned kJdlzLongDistanceShift = 3u;
+constexpr std::size_t kJdlzMinimumMatchLength = 3u;
+constexpr std::size_t kJdlzLongDistanceBias = 17u;
+constexpr std::size_t kFngChunkHeaderSize = 8u;
+constexpr std::size_t kFngChunkSizeOffset = 4u;
 
 constexpr char kInGameArchive[] = "GLOBAL\\INGAMEB.LZC";
 constexpr char kFrontEndArchive[] = "FRONTEND\\FRONTB.LZC";
@@ -111,7 +133,7 @@ bool CLzcResourceLoader::Install(
 
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
         nullptr,
-        stolenSize + 5u,
+        stolenSize + cpa::x86::RelativeBranchSize,
         MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!trampoline) {
@@ -119,10 +141,10 @@ bool CLzcResourceLoader::Install(
         return false;
     }
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const auto jumpBack = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(target + stolenSize) -
-        reinterpret_cast<std::intptr_t>(trampoline + stolenSize + 5u));
+        reinterpret_cast<std::intptr_t>(trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1u,
         &jumpBack,
@@ -159,13 +181,13 @@ bool CLzcResourceLoader::Install(
     m_createOriginal = reinterpret_cast<CreateResourceFileFn>(trampoline);
     m_startResourceFile = start;
     s_instance = this;
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const auto jumpToHook = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(&HookCreateResourceFile) -
-        reinterpret_cast<std::intptr_t>(target + 5u));
+        reinterpret_cast<std::intptr_t>(target + cpa::x86::RelativeBranchSize));
     std::memcpy(target + 1u, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t index = 5u; index < stolenSize; ++index) {
-        target[index] = 0x90;
+    for (std::size_t index = cpa::x86::RelativeBranchSize; index < stolenSize; ++index) {
+        target[index] = cpa::x86::Nop;
     }
     DWORD ignored = 0;
     VirtualProtect(target, stolenSize, oldProtect, &ignored);
@@ -199,11 +221,11 @@ bool CLzcResourceLoader::ValidateArchive(const char* path) const {
         &bytesRead, nullptr) != FALSE;
     CloseHandle(file);
     if (!read || bytesRead != bytes.size() ||
-        std::memcmp(bytes.data(), "JDLZ", 4u) != 0 ||
-        bytes[4] != 2u || bytes[5] != kJdlzHeaderSize ||
-        ReadU32(bytes.data() + 8u) < 8u ||
-        ReadU32(bytes.data() + 12u) != bytes.size() ||
-        bytes.size() < kJdlzHeaderSize + 2u) {
+        std::memcmp(bytes.data(), "JDLZ", kJdlzMagicSize) != 0 ||
+        bytes[kJdlzVersionOffset] != kJdlzVersion || bytes[kJdlzHeaderSizeOffset] != kJdlzHeaderSize ||
+        ReadU32(bytes.data() + kJdlzOutputSizeOffset) < kFngChunkHeaderSize ||
+        ReadU32(bytes.data() + kJdlzInputSizeOffset) != bytes.size() ||
+        bytes.size() < kJdlzHeaderSize + kJdlzFlagBytes) {
         return false;
     }
 
@@ -213,34 +235,34 @@ bool CLzcResourceLoader::ValidateArchive(const char* path) const {
     // an exhausted flag register after the final token. Rejecting a missing
     // tail flag here prevents the native decoder from reading arbitrary bytes
     // and interpreting them as an output-overrunning match.
-    const std::size_t outputSize = ReadU32(bytes.data() + 8u);
+    const std::size_t outputSize = ReadU32(bytes.data() + kJdlzOutputSizeOffset);
     std::size_t outputPosition = 0u;
-    std::size_t readPosition = kJdlzHeaderSize + 2u;
+    std::size_t readPosition = kJdlzHeaderSize + kJdlzFlagBytes;
     std::size_t remaining =
-        bytes.size() - (kJdlzHeaderSize + 2u);
+        bytes.size() - (kJdlzHeaderSize + kJdlzFlagBytes);
     std::uint32_t primaryFlags =
-        static_cast<std::uint32_t>(bytes[kJdlzHeaderSize]) + 0x100u;
+        static_cast<std::uint32_t>(bytes[kJdlzHeaderSize]) + kJdlzFlagSentinel;
     std::uint32_t secondaryFlags =
-        static_cast<std::uint32_t>(bytes[kJdlzHeaderSize + 1u]) + 0x100u;
+        static_cast<std::uint32_t>(bytes[kJdlzHeaderSize + 1u]) + kJdlzFlagSentinel;
     while (remaining != 0u) {
         if ((primaryFlags & 1u) != 0u) {
-            if (remaining < 2u || readPosition + 2u > bytes.size()) {
+            if (remaining < kJdlzReferenceBytes || readPosition + kJdlzReferenceBytes > bytes.size()) {
                 return false;
             }
             const std::uint32_t first = bytes[readPosition];
             const std::uint32_t second = bytes[readPosition + 1u];
-            readPosition += 2u;
-            remaining -= 2u;
+            readPosition += kJdlzReferenceBytes;
+            remaining -= kJdlzReferenceBytes;
             std::size_t length = 0u;
             std::size_t distance = 0u;
             if ((secondaryFlags & 1u) != 0u) {
-                length = second | ((first & 0xF0u) << 4u);
-                length += 3u;
-                distance = (first & 0x0Fu) + 1u;
+                length = second | ((first & kJdlzLongLengthMask) << kJdlzLongLengthShift);
+                length += kJdlzMinimumMatchLength;
+                distance = (first & kJdlzShortDistanceMask) + 1u;
             } else {
-                distance = second | ((first & 0xE0u) << 3u);
-                distance += 17u;
-                length = (first & 0x1Fu) + 3u;
+                distance = second | ((first & kJdlzLongDistanceMask) << kJdlzLongDistanceShift);
+                distance += kJdlzLongDistanceBias;
+                length = (first & kJdlzShortLengthMask) + kJdlzMinimumMatchLength;
             }
             if (distance > outputPosition ||
                 outputPosition > outputSize ||
@@ -261,7 +283,7 @@ bool CLzcResourceLoader::ValidateArchive(const char* path) const {
                 return false;
             }
             primaryFlags =
-                static_cast<std::uint32_t>(bytes[readPosition++]) + 0x100u;
+                static_cast<std::uint32_t>(bytes[readPosition++]) + kJdlzFlagSentinel;
             --remaining;
         }
         if (secondaryFlags == 1u) {
@@ -269,7 +291,7 @@ bool CLzcResourceLoader::ValidateArchive(const char* path) const {
                 return false;
             }
             secondaryFlags =
-                static_cast<std::uint32_t>(bytes[readPosition++]) + 0x100u;
+                static_cast<std::uint32_t>(bytes[readPosition++]) + kJdlzFlagSentinel;
             --remaining;
         }
     }
@@ -285,22 +307,22 @@ bool CLzcResourceLoader::ValidateTexturePack(const char* path) const {
             &attributes) ||
         (attributes.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 ||
         attributes.nFileSizeHigh != 0 ||
-        attributes.nFileSizeLow < 8u) {
+        attributes.nFileSizeLow < kFngChunkHeaderSize) {
         return false;
     }
     HANDLE file = CreateFileA(
         path, GENERIC_READ, FILE_SHARE_READ,
         nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return false;
-    std::uint8_t header[8]{};
+    std::uint8_t header[kFngChunkHeaderSize]{};
     DWORD bytesRead = 0;
     const bool read = ReadFile(
         file, header, static_cast<DWORD>(sizeof(header)),
         &bytesRead, nullptr) != FALSE;
     CloseHandle(file);
     if (!read || bytesRead != sizeof(header)) return false;
-    return ReadU32(header) == 0xB3300000u &&
-        ReadU32(header + 4u) + 8u == attributes.nFileSizeLow;
+    return ReadU32(header) == kFngChunkType &&
+        ReadU32(header + kFngChunkSizeOffset) + kFngChunkHeaderSize == attributes.nFileSizeLow;
 }
 
 bool CLzcResourceLoader::ValidateResource(
@@ -335,7 +357,8 @@ bool CLzcResourceLoader::QueueResource(
     SDescriptor& descriptor = m_descriptors[index];
     SRuntime& runtime = m_runtime[index];
     if (explicitRequest && !descriptor.allowExplicitQueue) {
-        char line[192]{};
+        static constexpr std::size_t kLineCapacity = 192;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "resource '%s' rejected late queue; native parent phase is required",
@@ -355,7 +378,8 @@ bool CLzcResourceLoader::QueueResource(
         InterlockedExchange(
             &runtime.state, static_cast<long>(EState::Idle));
         if (!runtime.missingLogged) {
-            char line[256]{};
+            static constexpr std::size_t kLineCapacity = 256;
+            char line[kLineCapacity]{};
             wsprintfA(
                 line,
                 "resource '%s' missing or invalid at %s",
@@ -368,7 +392,8 @@ bool CLzcResourceLoader::QueueResource(
     if (descriptor.prepare && !descriptor.prepare()) {
         InterlockedExchange(
             &runtime.state, static_cast<long>(EState::Idle));
-        char line[192]{};
+        static constexpr std::size_t kLineCapacity = 192;
+        char line[kLineCapacity]{};
         wsprintfA(
             line, "resource '%s' prepare callback failed", descriptor.id);
         Log(line);
@@ -389,7 +414,8 @@ bool CLzcResourceLoader::QueueResource(
         InterlockedExchange(
             &runtime.state, static_cast<long>(EState::Failed));
         if (descriptor.ready) descriptor.ready();
-        char line[192]{};
+        static constexpr std::size_t kLineCapacity = 192;
+        char line[kLineCapacity]{};
         wsprintfA(
             line, "resource '%s' native allocation failed", descriptor.id);
         Log(line);
@@ -399,7 +425,8 @@ bool CLzcResourceLoader::QueueResource(
     InterlockedExchange(
         &runtime.state, static_cast<long>(EState::Queued));
     m_startResourceFile(resource, &OnResourceReady, &runtime);
-    char line[256]{};
+    static constexpr std::size_t kLineCapacity = 256;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "resource '%s' queued after %s (phase=%lu memory=%lu)",
@@ -452,7 +479,8 @@ void CPA_CDECL CLzcResourceLoader::OnResourceReady(void* context) {
         loader->m_descriptors[runtime->index];
     InterlockedExchange(
         &runtime->state, static_cast<long>(EState::Ready));
-    char line[192]{};
+    static constexpr std::size_t kLineCapacity = 192;
+    char line[kLineCapacity]{};
     wsprintfA(
         line, "resource '%s' completed native registration", descriptor.id);
     loader->Log(line);

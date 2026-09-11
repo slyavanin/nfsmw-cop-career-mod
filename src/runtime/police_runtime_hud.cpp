@@ -1,6 +1,10 @@
+#include "runtime/police_runtime.hpp"
+#include "core/numeric_constants.hpp"
+
+#include <cstddef>
+#include "nfs/mw05/constants.hpp"
 #include "nfs/perpetrator.hpp"
 #include "career/police_garage.hpp"
-#include "runtime/police_runtime.hpp"
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -20,7 +24,8 @@ void PoliceRuntime::LogFocusedTarget(const PursuitTargetContext* target) {
     if (!vehicleName || !*vehicleName) vehicleName = "RACER";
 
     if (target->simable != m_hud.GetState().m_pLastDebugTarget) {
-        char line[224]{};
+        static constexpr std::size_t kLineCapacity = 224;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "target: raceIndex=%ld car=%.32s simable=%p ai=%p "
@@ -36,7 +41,7 @@ void PoliceRuntime::LogFocusedTarget(const PursuitTargetContext* target) {
             nfs::AITargetView(IPursuitView(target->pursuit).GetTarget().GetNativeObject()).GetSimable(),
             target->assignedCops, target->nativeCopCount,
             static_cast<int>(
-                target->cooldownSecondsRemaining + 0.5f),
+                target->cooldownSecondsRemaining + cpa::numeric::PositiveIntegerRoundingBias),
             target->inSight ? 1 : 0);
         DebugWrite(line);
         m_hud.GetState().m_pLastDebugTarget = target->simable;
@@ -164,7 +169,7 @@ bool PoliceRuntime::BuildPoliceHudPanelText(
             arrestProgress = 1.0f;
         }
         const int arrestPercent = static_cast<int>(
-            arrestProgress * 100.0f + 0.5f);
+            arrestProgress * cpa::numeric::PercentScale + cpa::numeric::PositiveIntegerRoundingBias);
         if (policeRaceActive) {
             if (busted) {
                 wsprintfA(
@@ -287,14 +292,17 @@ void PoliceRuntime::UpdatePoliceHudPanel(
                 : candidate->worldGeneration == detection.m_nCandidateWorldGeneration) &&
             IsCurrentWorldTarget(*candidate)) {
             m_hud.HideTargetPanel(hud);
-            char name[192]{};
+            static constexpr std::size_t kNameCapacity = 192;
+            char name[kNameCapacity]{};
             FormatPoliceTargetLabel(*candidate, name, sizeof(name));
-            char key[32]{};
+            static constexpr std::size_t kKeyCapacity = 32;
+            char key[kKeyCapacity]{};
             const UINT scan = MapVirtualKeyA(m_config.m_nPursuitKey, MAPVK_VK_TO_VSC);
-            if (!GetKeyNameTextA(static_cast<LONG>(scan << 16), key, sizeof(key))) {
+            if (!GetKeyNameTextA(static_cast<LONG>(scan << kKeyNameScanCodeShift), key, sizeof(key))) {
                 wsprintfA(key, "VK %02X", m_config.m_nPursuitKey);
             }
-            char action[64]{};
+            static constexpr std::size_t kActionCapacity = 64;
+            char action[kActionCapacity]{};
             wsprintfA(action, "[%s] START PURSUIT", key);
             m_hud.UpdatePursuitRequest(name, action);
             return;
@@ -383,11 +391,12 @@ void PoliceRuntime::UpdateNativePolicePursuitBoardModel(
         ? cpa::PoliceCareerProgression::ArrestExperience(heat) : 0u;
     board.SetBounty(arrestExperience);
     if (showExperience) {
-        char rewardText[32]{};
+        static constexpr std::size_t kRewardTextCapacity = 32;
+        char rewardText[kRewardTextCapacity]{};
         wsprintfA(rewardText, "%lu XP", static_cast<unsigned long>(arrestExperience));
         // Native pursuit-board bounty text (+0x9C), resolved anew each frame.
         cpa::nfs::CFEngPackage("HUD_SingleRace.fng").SetLiteralTextNode(
-            0x875E92EBu, rewardText);
+            game::hud::PursuitBountyText, rewardText);
     }
 
     if (active && !m_hud.GetState().m_bPursuitBoardLogged) {
@@ -531,7 +540,7 @@ void* PoliceRuntime::OnHudPackageLoad(
         m_lzcResourceLoader.EnsurePoliceHudQueued();
         if (!m_lzcResourceLoader.IsPoliceHudReady()) {
             m_pendingPoliceHudManager = manager;
-            m_pendingPoliceHudCategory = 0x68u;
+            m_pendingPoliceHudCategory = game::hud::ResourceCategory;
             if (!m_policeHudDeferredLogged) {
                 DebugWrite(
                     "CopPlayerHUD.fng activation deferred until "
@@ -543,7 +552,7 @@ void* PoliceRuntime::OnHudPackageLoad(
     }
 
     const bool policePackage =
-        ActivatePoliceHudPackage(manager, 0x68u);
+        ActivatePoliceHudPackage(manager, game::hud::ResourceCategory);
     DebugWrite(
         policePackage
             ? "CopPlayerHUD.fng loaded beside HUD_SingleRace.fng"

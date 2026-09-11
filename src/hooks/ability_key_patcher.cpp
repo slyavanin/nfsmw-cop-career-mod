@@ -1,9 +1,15 @@
 #include "hooks/ability_key_patcher.hpp"
+#include "core/x86.hpp"
 
 #include <cstring>
 #include "core/game_memory.hpp"
 
 namespace cpa::hooks {
+
+namespace {
+constexpr unsigned kMaximumPatchAttempts = 10;
+constexpr DWORD kPatchRetryIntervalMs = 1000;
+}
 namespace {
 
 std::uint8_t* FindAbilityKeyInstruction(
@@ -11,7 +17,7 @@ std::uint8_t* FindAbilityKeyInstruction(
         std::size_t imageSize,
         std::uint8_t originalKey,
         std::uint8_t configuredKey) {
-    const std::uint8_t suffix[] = {0xFF, 0xD6, 0x66, 0x85, 0xC0};
+    constexpr std::uint8_t suffix[] = {0xFF, 0xD6, 0x66, 0x85, 0xC0};
     std::uint8_t* found = nullptr;
     auto* cursor = imageBase;
     auto* imageEnd = imageBase + imageSize;
@@ -27,10 +33,10 @@ std::uint8_t* FindAbilityKeyInstruction(
         if (mbi.State == MEM_COMMIT &&
             !(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
             GameMemory::IsExecutableProtection(mbi.Protect)) {
-            for (auto* p = regionBegin; p + 7 <= regionEnd; ++p) {
-                if (p[0] != 0x6A ||
+            for (auto* p = regionBegin; p + cpa::x86::PushImmediateByteSize + sizeof(suffix) <= regionEnd; ++p) {
+                if (p[0] != cpa::x86::PushImmediateByte ||
                     (p[1] != originalKey && p[1] != configuredKey) ||
-                    std::memcmp(p + 2, suffix, sizeof(suffix)) != 0) {
+                    std::memcmp(p + cpa::x86::PushImmediateByteSize, suffix, sizeof(suffix)) != 0) {
                     continue;
                 }
                 // Ambiguous signatures are rejected instead of patching an
@@ -48,10 +54,10 @@ std::uint8_t* FindAbilityKeyInstruction(
 }  // namespace
 
 void AbilityKeyPatcher::Update(AbilityKeyBinding* bindings, std::size_t count, LogSink log) {
-    if (m_installed || m_attempts >= 10) return;
+    if (m_installed || m_attempts >= kMaximumPatchAttempts) return;
     const DWORD now = GetTickCount();
     if (static_cast<LONG>(m_nextAttempt - now) > 0) return;
-    m_nextAttempt = now + 1000;
+    m_nextAttempt = now + kPatchRetryIntervalMs;
     ++m_attempts;
 
     auto* reworkBase = reinterpret_cast<std::uint8_t*>(
@@ -90,14 +96,14 @@ void AbilityKeyPatcher::Update(AbilityKeyBinding* bindings, std::size_t count, L
         auto* instruction = binding.instruction;
         DWORD oldProtect = 0;
         if (!VirtualProtect(
-                instruction, 2, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+                instruction, cpa::x86::PushImmediateByteSize, PAGE_EXECUTE_READWRITE, &oldProtect)) {
             return;
         }
         instruction[1] =
             static_cast<std::uint8_t>(binding.configuredKey);
         DWORD ignored = 0;
-        VirtualProtect(instruction, 2, oldProtect, &ignored);
-        FlushInstructionCache(GetCurrentProcess(), instruction, 2);
+        VirtualProtect(instruction, cpa::x86::PushImmediateByteSize, oldProtect, &ignored);
+        FlushInstructionCache(GetCurrentProcess(), instruction, cpa::x86::PushImmediateByteSize);
     }
     m_installed = true;
     if (log) log("Rework Extras police ability keys patched from INI");

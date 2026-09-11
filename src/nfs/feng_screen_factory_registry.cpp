@@ -1,4 +1,5 @@
 #include "nfs/feng_screen_factory_registry.hpp"
+#include "core/x86.hpp"
 
 #include <windows.h>
 
@@ -158,7 +159,7 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     }
 
     auto* const pTrampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, nStolenSize + 5u,
+        nullptr, nStolenSize + cpa::x86::RelativeBranchSize,
         MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!pTrampoline)
@@ -167,7 +168,7 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     }
     auto* const pInstantiateTrampoline =
         static_cast<std::uint8_t*>(VirtualAlloc(
-            nullptr, nInstantiateStolenSize + 5u,
+            nullptr, nInstantiateStolenSize + cpa::x86::RelativeBranchSize,
             MEM_COMMIT | MEM_RESERVE,
             PAGE_EXECUTE_READWRITE));
     if (!pInstantiateTrampoline)
@@ -223,18 +224,18 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     CodePatcher::WriteRelativeJump(
         pTarget,
         reinterpret_cast<const void*>(&AssociateFactory));
-    for (std::size_t nByte = 5u;
+    for (std::size_t nByte = cpa::x86::RelativeBranchSize;
          nByte < nStolenSize; ++nByte)
     {
-        pTarget[nByte] = 0x90u;
+        pTarget[nByte] = cpa::x86::Nop;
     }
     CodePatcher::WriteRelativeJump(
         pInstantiateTarget,
         reinterpret_cast<const void*>(&InstantiateScreen));
-    for (std::size_t nByte = 5u;
+    for (std::size_t nByte = cpa::x86::RelativeBranchSize;
          nByte < nInstantiateStolenSize; ++nByte)
     {
-        pInstantiateTarget[nByte] = 0x90u;
+        pInstantiateTarget[nByte] = cpa::x86::Nop;
     }
     DWORD nIgnored = 0u;
     VirtualProtect(
@@ -327,7 +328,8 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(
         if (!alias.bConstructed)
         {
             alias.bConstructed = true;
-            char szLine[224]{};
+            static constexpr std::size_t kLineCapacity = 224;
+            char szLine[kLineCapacity]{};
             wsprintfA(
                 szLine,
                 "custom FNG '%s' constructed by native controller '%s' (%s)",
@@ -408,7 +410,8 @@ void* CFEngScreenFactoryRegistry::OnAssociateFactory(
         if (!alias.bBound)
         {
             alias.bBound = true;
-            char szLine[224]{};
+            static constexpr std::size_t kLineCapacity = 224;
+            char szLine[kLineCapacity]{};
             wsprintfA(
                 szLine,
                 "custom FNG '%s' bound to native controller '%s'",

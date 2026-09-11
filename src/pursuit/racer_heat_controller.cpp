@@ -9,8 +9,9 @@
 
 namespace cpa
 {
-namespace
-{
+
+namespace {
+constexpr float kHeatUpdateTolerance = 0.01f;
 
 bool ContainsTarget(
     const PursuitTarget* pTargets,
@@ -256,7 +257,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             entry->m_bRaceContext != bRaceContext;
         const bool heatChanged =
             std::fabs(
-                requestedHeat - currentHeat) >= 0.01f;
+                requestedHeat - currentHeat) >= kHeatUpdateTolerance;
         if (!identityChanged &&
             !contextChanged &&
             !heatChanged)

@@ -1,8 +1,8 @@
+#include "runtime/police_runtime.hpp"
 #include "career/police_garage.hpp"
 #include "nfs/mw05/executable_profile.hpp"
 #include "core/settings.hpp"
 #include "nfs/collision_filters.hpp"
-#include "runtime/police_runtime.hpp"
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -300,7 +300,7 @@ DWORD PoliceRuntime::InitializeRuntime() {
     // disabled. Player siren work must happen only after container setup.
     InstallCarSfxSirenBindHook();
     InstallCarSfxContainerRecorderHook();
-    Sleep(2000);
+    Sleep(kInitializationDelayMs);
     // Wine can establish the process working directory shortly after ASI
     // loading. Reload here so relative INI/log paths use the final game CWD.
     LoadConfiguration();

@@ -1,5 +1,9 @@
-#include "nfs/perpetrator.hpp"
 #include "runtime/police_runtime.hpp"
+#include <limits>
+
+#include <cstddef>
+#include "core/platform_constants.hpp"
+#include "nfs/perpetrator.hpp"
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -72,7 +76,7 @@ PursuitTargetContext*
         m_pursuitContinuation.GetSnapshot();
     PursuitTargetContext* best = nullptr;
     float bestDistanceSquared =
-        3.402823466e+38F;
+        std::numeric_limits<float>::max();
     const Vector3 previousPosition{
         snapshot.m_fPositionX,
         snapshot.m_fPositionY,
@@ -258,7 +262,7 @@ bool PoliceRuntime::IsSelectablePursuitTarget(
 PursuitTargetContext* PoliceRuntime::SelectNextPursuitTarget(
         bool policeRace) {
     const int targetCount = m_pursuit.TargetCount();
-    if (targetCount < 2) {
+    if (targetCount < kMinimumTargetsForSwitch) {
         return nullptr;
     }
 
@@ -333,7 +337,7 @@ void PoliceRuntime::UpdatePursuitTargetSelection(
         m_config.m_nNextTargetKey > 0 &&
         (GetAsyncKeyState(
              m_config.m_nNextTargetKey) &
-         0x8000) != 0;
+         cpa::platform::KeyDownMask) != 0;
     const bool keyPressed =
         selector.ObserveNextKey(keyDown);
 
@@ -359,7 +363,8 @@ void PoliceRuntime::UpdatePursuitTargetSelection(
                     now)) {
                 m_world.m_dwSuppressLostVisualUntil =
                     now + kLostVisualHandoffSuppressionMs;
-                char line[192]{};
+                static constexpr std::size_t kLineCapacity = 192;
+                char line[kLineCapacity]{};
                 wsprintfA(
                     line,
                     "police-player target switch requested: "
@@ -562,7 +567,7 @@ void PoliceRuntime::RefreshPursuitTargets(
                 "focus racer left the pursuit; selecting another");
         }
         m_pursuit.FocusTarget() = nullptr;
-        float nearest = 3.402823466e+38F;
+        float nearest = std::numeric_limits<float>::max();
         for (int i = 0; i < m_pursuit.TargetCount(); ++i) {
             if (m_pursuit.GetTargets()[i].distanceToPlayerSquared < nearest) {
                 nearest =
@@ -817,7 +822,8 @@ void PoliceRuntime::SynchronizeRacerHeat() {
                 : 0.0f);
     if (update.m_nAssigned > 0 || update.m_nRangesUpdated > 0)
     {
-        char line[224]{};
+        static constexpr std::size_t kLineCapacity = 224;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "AI racer Heat synchronized: "
@@ -844,7 +850,7 @@ PursuitTargetContext* PoliceRuntime::SelectBalancedTarget(
         bool actionableViolationOnly) {
     const Vector3* copPosition = IVehicleView(copVehicle).GetPosition();
     PursuitTargetContext* best = nullptr;
-    float bestDistance = 3.402823466e+38F;
+    float bestDistance = std::numeric_limits<float>::max();
     const float maximumDistanceSquared =
         m_config.m_fDetectionRange *
         m_config.m_fDetectionRange;
@@ -1037,7 +1043,8 @@ void PoliceRuntime::RepairCopTargets(void* playerSimable) {
     if (m_config.m_bDebugLog &&
         (policeCount != m_pursuit.GetDiagnostics().m_nLastCopCount ||
          m_pursuit.TargetCount() != m_pursuit.GetDiagnostics().m_nLastTargetCount)) {
-        char line[160]{};
+        static constexpr std::size_t kLineCapacity = 160;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "pursuit registry: racers=%ld police=%ld",

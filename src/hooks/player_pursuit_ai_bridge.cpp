@@ -1,3 +1,4 @@
+#include "core/numeric_constants.hpp"
 #include "pursuit/player_pursuit_ai.hpp"
 
 #include <array>
@@ -176,7 +177,7 @@ private:
         PlayerPursuitAiAdapter* self) {
         return self->targetSeenAt
             ? static_cast<float>(GetTickCount() - self->targetSeenAt) *
-                  0.001f
+                  cpa::numeric::SecondsPerMillisecond
             : 0.0f;
     }
 

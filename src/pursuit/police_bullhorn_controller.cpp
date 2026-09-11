@@ -1,7 +1,9 @@
 #include "pursuit/police_bullhorn_controller.hpp"
 
 namespace cpa {
+
 namespace {
+constexpr std::uint32_t kMinimumRepeatIntervalMs = 3000;
 
 constexpr std::uint32_t kUnavailableVoiceRetryMs = 1000;
 
@@ -12,8 +14,8 @@ void PoliceBullhornController::Configure(
     std::uint32_t repeatIntervalMs) {
     initialDelayMs_ = initialDelayMs;
     repeatIntervalMs_ =
-        repeatIntervalMs < 3000
-            ? 3000
+        repeatIntervalMs < kMinimumRepeatIntervalMs
+            ? kMinimumRepeatIntervalMs
             : repeatIntervalMs;
 }
 

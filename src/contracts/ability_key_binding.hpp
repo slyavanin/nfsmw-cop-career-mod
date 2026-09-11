@@ -1,8 +1,11 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace cpa {
+
+inline constexpr std::size_t AbilityKeyCount = 4;
 
 struct AbilityKeyBinding {
     int configuredKey;

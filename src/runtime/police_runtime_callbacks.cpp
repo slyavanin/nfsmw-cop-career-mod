@@ -1,4 +1,7 @@
 #include "runtime/police_runtime.hpp"
+#include "nfs/mw05/addresses.hpp"
+
+#include <cstddef>
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -189,8 +192,8 @@ void CPA_THISCALL PoliceRuntime::HookRacerDriveTaskUpdate(void* task, float dt) 
     auto& self = Instance();
     // 0x418DF0 stores IVehicle at task+0x3C; 0x42EEAC stores
     // Simable::GetRigidBody() at task+0x48. No task pointers are retained.
-    if (cpa::GameMemory::IsReadable(task, 0x4C)) {
-        void* vehicle = game::Field<void*>(task, 0x3C);
+    if (cpa::GameMemory::IsReadable(task, game::layout::RacerDriveTaskReadableSize)) {
+        void* vehicle = game::Field<void*>(task, game::layout::RacerDriveTaskVehicle);
         for (int i = 0; i < self.m_pursuit.TargetCount(); ++i) {
             auto& target = self.m_pursuit.GetTargets()[i];
             if (target.vehicle != vehicle || !target.arrestedInFreeRoam ||
@@ -199,10 +202,10 @@ void CPA_THISCALL PoliceRuntime::HookRacerDriveTaskUpdate(void* task, float dt) 
             // ForceStop's InstantStop consumer is InputPlayer, not this AI.
             // Apply the same native rigid-body operations explicitly and
             // omit the driving calculation that would accelerate the racer.
-            void* body = game::Field<void*>(task, 0x48);
+            void* body = game::Field<void*>(task, game::layout::RacerDriveTaskRigidBody);
             using SetVectorFn = void(CPA_THISCALL*)(void*, const Vector3*);
-            const auto setAngular = cpa::GameMemory::VirtualFunction<SetVectorFn>(body, 25);
-            const auto setLinear = cpa::GameMemory::VirtualFunction<SetVectorFn>(body, 24);
+            const auto setAngular = cpa::GameMemory::VirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetAngularVelocity);
+            const auto setLinear = cpa::GameMemory::VirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetLinearVelocity);
             if (setAngular && setLinear &&
                 cpa::GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setAngular)) &&
                 cpa::GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setLinear))) {
@@ -211,7 +214,8 @@ void CPA_THISCALL PoliceRuntime::HookRacerDriveTaskUpdate(void* task, float dt) 
                 setAngular(body, &zero);
                 setLinear(body, &zero);
                 if (!target.arrestPhysicsApplied) {
-                    char line[192]{};
+                    static constexpr std::size_t kLineCapacity = 192;
+                    char line[kLineCapacity]{};
                     wsprintfA(line,
                         "FREE ROAM arrest physics applied: vehicle=%p task=%p body=%p; driving task suppressed",
                         vehicle, task, body);
@@ -259,9 +263,10 @@ bool CPA_THISCALL PoliceRuntime::HookMinimapRacerIsActive(void* vehicle) {
             self.m_pursuit.GetSession().activeTarget) {
         static DWORD lastLogAt = 0;
         const DWORD now = GetTickCount();
-        if (now - lastLogAt >= 2000) {
+        if (now - lastLogAt >= kMinimapDiagnosticIntervalMs) {
             lastLogAt = now;
-            char line[160]{};
+            static constexpr std::size_t kLineCapacity = 160;
+            char line[kLineCapacity]{};
             wsprintfA(line,
                 "minimap target visibility: vehicle=%p directView=%d marker=%s",
                 vehicle, visible ? 1 : 0, visible ? "shown" : "hidden");
@@ -274,7 +279,7 @@ bool CPA_THISCALL PoliceRuntime::HookMinimapRacerIsActive(void* vehicle) {
 void CPA_THISCALL PoliceRuntime::HookMinimapUpdatePolice(void* minimap, void* vehicle) {
     auto& self = Instance();
     using UpdateFn = void(CPA_THISCALL*)(void*, void*);
-    const auto update = reinterpret_cast<UpdateFn>(self.Rebase(0x00579E00u));
+    const auto update = reinterpret_cast<UpdateFn>(self.Rebase(game::address::function::UpdateMinimapPoliceVehicle));
     if (!self.m_hud.GetState().m_bPoliceMinimapEnabled) {
         update(minimap, vehicle);
         return;
@@ -283,7 +288,7 @@ void CPA_THISCALL PoliceRuntime::HookMinimapUpdatePolice(void* minimap, void* ve
     // 579EE5h and 579FE3h's preceding gate. It bypasses both the
     // player's pursuit/cooldown gate and individual cop detection gates.
     // Scope the override to this drawing call, never the whole HUD tick.
-    auto& showAll = *reinterpret_cast<std::uint8_t*>(self.Rebase(0x0091CF00u));
+    auto& showAll = *reinterpret_cast<std::uint8_t*>(self.Rebase(game::address::global::MinimapShowAllPolice));
     const auto saved = showAll;
     showAll = 1;
     update(minimap, vehicle);

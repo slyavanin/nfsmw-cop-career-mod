@@ -1,10 +1,16 @@
 #pragma once
 
+#include "campaign/police_campaign.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 namespace cpa {
+
+inline constexpr std::uint8_t kPatrolOfficerFinalBin = 13;
+
+inline constexpr std::size_t kPoliceCareerRankCount = 5;
 
 enum class PoliceCareerRank : std::uint8_t {
     PatrolOfficer,
@@ -17,14 +23,14 @@ enum class PoliceCareerRank : std::uint8_t {
 struct PoliceCareerRankDefinition final {
     PoliceCareerRank rank = PoliceCareerRank::PatrolOfficer;
     const char* localizationKey = nullptr;
-    std::uint8_t entryBin = 16;
-    std::uint8_t finalBin = 13;
+    std::uint8_t entryBin = PoliceCampaignFirstBin;
+    std::uint8_t finalBin = kPatrolOfficerFinalBin;
     std::uint32_t experienceRequired = 0u;
 };
 
 class PoliceCareerProgression final {
 public:
-    static const std::array<PoliceCareerRankDefinition, 5>& Ranks();
+    static const std::array<PoliceCareerRankDefinition, kPoliceCareerRankCount>& Ranks();
     static const PoliceCareerRankDefinition* RankForBin(
         std::uint8_t currentBin);
     static const PoliceCareerRankDefinition& RankForExperience(std::uint32_t experience);

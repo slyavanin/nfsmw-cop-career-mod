@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/settings_constants.hpp"
+
 #include <cstdint>
 
 #include "nfs/sound_ai.hpp"
@@ -35,8 +37,8 @@ private:
     nfs::SoundAiFacade soundAi_{};
     void* pursuit_ = nullptr;
     std::uint32_t nextRequestAt_ = 0;
-    std::uint32_t initialDelayMs_ = 6000;
-    std::uint32_t repeatIntervalMs_ = 15000;
+    std::uint32_t initialDelayMs_ = settings_constant::DefaultBullhornInitialDelayMs;
+    std::uint32_t repeatIntervalMs_ = settings_constant::DefaultBullhornRepeatIntervalMs;
 };
 
 }  // namespace cpa

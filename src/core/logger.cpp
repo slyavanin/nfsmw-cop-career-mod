@@ -52,7 +52,8 @@ public:
             constexpr char kPrefix[] =
                 "[CopPlayerAlly] ";
             constexpr char kNewline[] = "\r\n";
-            char line[2048]{};
+            static constexpr std::size_t kLineCapacity = 2048;
+            char line[kLineCapacity]{};
             std::size_t cursor = 0;
             std::memcpy(
                 line + cursor,

@@ -1,5 +1,10 @@
 #include "nfs/hud_widgets.hpp"
 
+#include <cstddef>
+#include "nfs/mw05/constants.hpp"
+#include "nfs/mw05/layouts.hpp"
+#include "nfs/mw05/addresses.hpp"
+
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -252,15 +257,15 @@ bool CHudGenericMessage::Request(
         std::uint32_t, std::uint32_t, int);
     return reinterpret_cast<TRequest>(pTable[1])(
         pInterface, szText, false,
-        0x8AB83EDBu, 0u, nColor, nPriority);
+        game::hud::GenericMessageIcon, 0u, nColor, nPriority);
 }
 
 bool CHudGenericMessage::RequestPoliceRaceDefeat() const
 {
     // Same language/character-map contract as the Police Career menu.
-    constexpr std::uintptr_t activeLanguage = 0x008F41C0u;
-    constexpr std::uintptr_t characterMap = 0x0091CF84u;
-    constexpr std::uintptr_t encodeText = 0x0057E8A0u;
+    constexpr std::uintptr_t activeLanguage = game::address::global::ActiveLanguage;
+    constexpr std::uintptr_t characterMap = game::address::global::ActiveCharacterMap;
+    constexpr std::uintptr_t encodeText = game::address::function::EncodeFrontendText;
     // A terminal outcome supersedes the preceding racer-knockout notice.
     // The native widget owns the priority/timer reset after displaying it.
     constexpr int priority = std::numeric_limits<int>::max();
@@ -272,18 +277,19 @@ bool CHudGenericMessage::RequestPoliceRaceDefeat() const
     constexpr std::uint8_t signature[] = {
         0x8B, 0x44, 0x24, 0x0C, 0x8B, 0x4C, 0x24, 0x08,
         0x8B, 0x54, 0x24, 0x04, 0x50, 0x51};
-    if (!GameMemory::IsReadable(language, sizeof(*language)) || *language != 13u ||
+    if (!GameMemory::IsReadable(language, sizeof(*language)) || *language != game::frontend_language::Russian ||
         !GameMemory::IsReadable(map, sizeof(*map)) ||
-        !GameMemory::IsReadable(*map, 0x204u) ||
+        !GameMemory::IsReadable(*map, game::layout::FrontendCharacterMapSize) ||
         !GameMemory::IsExecutableAddress(code) ||
         !GameMemory::IsReadable(code, sizeof(signature)) ||
         std::memcmp(code, signature, sizeof(signature)) != 0)
         return Request(english, priority);
 
     using TEncode = bool(CPA_CDECL*)(char*, int, const wchar_t*);
-    char text[256]{};
+    static constexpr std::size_t kTextCapacity = 256;
+    char text[kTextCapacity]{};
     const auto encode = reinterpret_cast<TEncode>(GameMemory::Rebase(encodeText));
-    return encode(text, sizeof(text) - 2, L"Вы упустили цели. Заезд проигран.")
+    return encode(text, sizeof(text) - game::frontend_language::TerminatorReserve, L"Вы упустили цели. Заезд проигран.")
         ? Request(text, priority) : Request(english, priority);
 }
 
@@ -317,7 +323,7 @@ void* CHudPursuitBoard::GetInterface() const
         game::address::vtable::HudPursuitBoard,
         game::address::vtable::
             HudPursuitBoardInterface,
-        0xD8u);
+        game::layout::HudPursuitBoardSize);
 }
 
 bool CHudPursuitBoard::IsValid() const
@@ -571,7 +577,7 @@ void* CHudBustedMeter::GetInterface() const
         m_pNativeWidget,
         game::address::vtable::BustedMeter,
         game::address::vtable::BustedMeterInterface,
-        0x58u);
+        game::layout::HudBustedMeterSize);
 }
 
 bool CHudBustedMeter::SetVisible(bool bVisible) const
@@ -610,15 +616,15 @@ void CHudBustedMeter::HideAndReset() const
         return;
     }
     game::Field<std::uint8_t>(
-        m_pNativeWidget, 0x38u) = 0;
+        m_pNativeWidget, game::layout::HudBustedMeterVisible) = 0;
     game::Field<std::uint32_t>(
-        m_pNativeWidget, 0x3Cu) = 0;
+        m_pNativeWidget, game::layout::HudBustedMeterProgress) = 0;
     game::Field<std::uint8_t>(
-        m_pNativeWidget, 0x40u) = 0;
+        m_pNativeWidget, game::layout::HudBustedMeterReady) = 0;
     game::Field<std::uint8_t>(
-        m_pNativeWidget, 0x50u) = 0;
+        m_pNativeWidget, game::layout::HudBustedMeterBusted) = 0;
     game::Field<std::uint8_t>(
-        m_pNativeWidget, 0x51u) = 0;
+        m_pNativeWidget, game::layout::HudBustedMeterPreviousBusted) = 0;
 }
 
 CHudGetAwayMeter::CHudGetAwayMeter(
@@ -638,7 +644,7 @@ void* CHudGetAwayMeter::GetInterface() const
         m_pNativeWidget,
         game::address::vtable::GetAwayMeter,
         game::address::vtable::GetAwayMeterInterface,
-        0x48u);
+        game::layout::HudGetAwayMeterSize);
 }
 
 bool CHudGetAwayMeter::SetVisible(bool bVisible) const
@@ -653,7 +659,7 @@ void CHudGetAwayMeter::Hide() const
     if (IsValid())
     {
         game::Field<std::uint8_t>(
-            m_pNativeWidget, 0x38u) = 0;
+            m_pNativeWidget, game::layout::HudGetAwayMeterVisible) = 0;
     }
 }
 
@@ -718,18 +724,18 @@ bool CHudWidgetArray::SetPursuitHeat(float fHeat) const
     // Constructor 0x59CEC0; array assignment 0x5A6A45. Both inputs must
     // be published: primary +0x3C overrides the ordinary +0x40 heat.
     void* pInterface = ValidateInterface(
-        GetWidget(0x2D8u), 0x008A1F50u, 0x008A1F44u, 0x58u);
+        GetWidget(game::layout::HudHeatMeter), game::address::vtable::HudHeatMeter, game::address::vtable::HudHeatMeterInterface, game::layout::HudHeatMeterSize);
     using TSetHeat = void(CPA_THISCALL*)(void*, float);
     if (!pInterface ||
-        GameMemory::VirtualFunction<TSetHeat>(pInterface, 1) !=
-            reinterpret_cast<TSetHeat>(GameMemory::Rebase(0x005668B0u)) ||
-        GameMemory::VirtualFunction<TSetHeat>(pInterface, 2) !=
-            reinterpret_cast<TSetHeat>(GameMemory::Rebase(0x005668D0u)))
+        GameMemory::VirtualFunction<TSetHeat>(pInterface, game::slot::HudHeatMeterSetHeat) !=
+            reinterpret_cast<TSetHeat>(GameMemory::Rebase(game::address::function::HudHeatMeterSetHeat)) ||
+        GameMemory::VirtualFunction<TSetHeat>(pInterface, game::slot::HudHeatMeterSetOverride) !=
+            reinterpret_cast<TSetHeat>(GameMemory::Rebase(game::address::function::HudHeatMeterSetOverride)))
     {
         return false;
     }
-    return CallInterfaceSlot(pInterface, 1, fHeat) &&
-        CallInterfaceSlot(pInterface, 2, 0.0f);
+    return CallInterfaceSlot(pInterface, game::slot::HudHeatMeterSetHeat, fHeat) &&
+        CallInterfaceSlot(pInterface, game::slot::HudHeatMeterSetOverride, 0.0f);
 }
 
 CHudBustedMeter

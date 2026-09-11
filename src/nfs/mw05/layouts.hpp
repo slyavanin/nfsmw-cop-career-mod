@@ -6,6 +6,86 @@
 namespace game {
 
 namespace layout {
+
+inline constexpr std::size_t CarSelectNodePadding = 3;
+inline constexpr unsigned IntrusiveListDirectionCount = 2u;
+
+inline constexpr std::size_t ComObjectSize = 2 * sizeof(void*);
+inline constexpr std::size_t IntrusiveListLinkSize = 2 * sizeof(void*);
+inline constexpr std::size_t NativeVectorAlignment = 16;
+
+inline constexpr std::size_t AttributeInstanceCollection = 4;
+inline constexpr std::size_t AttributeInstanceCollectionExtent = 8;
+inline constexpr std::size_t SimableHandle = 8;
+inline constexpr std::size_t SimableHandleExtent = 12;
+inline constexpr std::size_t ActiveVehicleListSize = 16;
+inline constexpr std::size_t ActiveVehicleListCount = 12;
+inline constexpr std::size_t ActiveVehicleListData = 4;
+inline constexpr std::size_t RacerRankParticipant = 4;
+
+inline constexpr std::size_t VehicleAudioDiagnosticA0 = 0xA0u;
+inline constexpr std::size_t VehicleAudioDiagnostic90 = 0x90;
+inline constexpr std::size_t VehicleAudioDiagnostic94 = 0x94;
+inline constexpr std::size_t VehicleAudioDiagnostic95 = 0x95;
+inline constexpr std::size_t VehicleAudioDiagnostic96 = 0x96;
+inline constexpr std::size_t VehicleAudioDiagnostic97 = 0x97;
+inline constexpr std::size_t VehicleAudioDiagnostic6C = 0x6C;
+inline constexpr std::size_t VehicleAudioDiagnostic78 = 0x78u;
+inline constexpr std::size_t VehicleAudioDiagnostic7C = 0x7Cu;
+inline constexpr std::size_t VehicleAudioDiagnostic80 = 0x80u;
+inline constexpr std::size_t VehicleAudioDiagnostic84 = 0x84u;
+inline constexpr std::size_t VehicleAudioDiagnostic88 = 0x88u;
+inline constexpr std::size_t VehicleAudioDiagnostic8C = 0x8Cu;
+
+inline constexpr std::size_t AttributeCollectionSize = 0x24;
+inline constexpr std::size_t AttributeCollectionKey = 0x20;
+inline constexpr std::size_t SetupFlowSize = 0x20;
+inline constexpr std::size_t SetupFlowFlag18 = 0x18;
+inline constexpr std::size_t SetupFlowFlag19 = 0x19;
+inline constexpr std::size_t TextureInfoSize = 0x28u;
+inline constexpr std::size_t TextureInfoNameHash = 0x24u;
+inline constexpr std::size_t RaceParametersReadableSize = 0x14u;
+inline constexpr std::size_t RoadNavSize = 0x2F0;
+inline constexpr std::size_t RoadNavType = 0x78;
+inline constexpr std::size_t RoadNavValid = 0x50;
+inline constexpr std::size_t RoadNavPosition = 0x98;
+inline constexpr std::size_t RoadNavHeading = 0xBC;
+inline constexpr std::size_t SimParamSize = 0x10;
+inline constexpr std::size_t VehicleParamsSize = 0x30;
+inline constexpr std::size_t WorldCollisionResultSize = 0x58;
+
+inline constexpr std::size_t SimableKilled = 0x1C;
+inline constexpr std::size_t SimableKilledExtent = 0x1D;
+inline constexpr std::size_t HudPursuitBoardSize = 0xD8u;
+inline constexpr std::size_t HudBustedMeterSize = 0x58u;
+inline constexpr std::size_t HudBustedMeterVisible = 0x38u;
+inline constexpr std::size_t HudBustedMeterProgress = 0x3Cu;
+inline constexpr std::size_t HudBustedMeterReady = 0x40u;
+inline constexpr std::size_t HudBustedMeterBusted = 0x50u;
+inline constexpr std::size_t HudBustedMeterPreviousBusted = 0x51u;
+inline constexpr std::size_t HudGetAwayMeterSize = 0x48u;
+inline constexpr std::size_t HudGetAwayMeterVisible = 0x38u;
+inline constexpr std::size_t HudHeatMeter = 0x2D8u;
+inline constexpr std::size_t HudHeatMeterSize = 0x58u;
+
+inline constexpr std::size_t RacerDriveTaskReadableSize = 0x4C;
+inline constexpr std::size_t RacerDriveTaskVehicle = 0x3C;
+inline constexpr std::size_t RacerDriveTaskRigidBody = 0x48;
+inline constexpr std::size_t MusicControlMessageSize = 0x1Cu;
+inline constexpr std::size_t FrontendCharacterMapSize = 0x204u;
+inline constexpr std::size_t CarSelectSelectedNode = 0x34u;
+inline constexpr std::size_t CarSelectSelectedNodeExtent = 0x38u;
+inline constexpr std::size_t CarSelectList = 0x2Cu;
+inline constexpr std::size_t CarSelectSize = 0x1B0u;
+inline constexpr std::size_t CarSelectSelectionIndex = 0x1A8u;
+inline constexpr std::size_t CarSelectNodeSize = 16u;
+inline constexpr std::size_t CarSelectNodeKey = 8u;
+inline constexpr std::size_t FrontendDatabaseModeExtent = 0x130u;
+inline constexpr std::size_t AudioManagerSettings = 0x24;
+inline constexpr std::size_t AudioManagerSettingsExtent = 0x28;
+inline constexpr std::size_t AudioSettingsCarVolume = 0x18;
+inline constexpr std::size_t AudioSettingsCarVolumeExtent = 0x1C;
+
 inline constexpr std::size_t CameraWorldCollider = 0x24u;
 // Offsets are relative to the named primary object, except the IRigidBody
 // interface offset. Validated against local speed.exe SHA256 325304a2...a968.
@@ -391,6 +471,7 @@ inline constexpr std::size_t LeaderBoardRowCount = 4u;
 inline constexpr std::size_t HudMinimapColorCycle = 0xC0u;
 inline constexpr std::size_t HudMinimapPlayerMarker = 0x90u;
 inline constexpr std::size_t HudMinimapPlayerMarkerOverlay = 0x94u;
+inline constexpr std::size_t RacerPublishedRanking = RacerRanking + sizeof(int);
 }  // namespace layout
 
 }  // namespace game

@@ -1,5 +1,9 @@
-#include "career/police_garage.hpp"
 #include "runtime/police_runtime.hpp"
+#include "campaign/police_fleet.hpp"
+
+#include <cstddef>
+#include "nfs/mw05/constants.hpp"
+#include "career/police_garage.hpp"
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -44,7 +48,8 @@ bool PoliceRuntime::OnFEPackageStartup(
     if (m_config.m_bPoliceFleetEnabled &&
         CFrontendCareer::IsCareerCarListPackage(
             package)) {
-        char line[512]{};
+        static constexpr std::size_t kLineCapacity = 512;
+        char line[kLineCapacity]{};
         m_policeCareerMenu.RefreshActiveProfile();
         if (m_policeCareerMenu.HasActivePoliceCareer()) {
             const auto policeState =
@@ -152,11 +157,11 @@ void PoliceRuntime::OnCarSelectNotify(
         void* object, std::uint32_t param1,
         std::uint32_t param2) {
     if (cpa::career::CPoliceGarage::OnNotify(self, message)) return;
-    std::uint32_t soldKey = 0xFFFFFFFFu;
-    if (message == 0xA46253BAu && m_policeCareerMenu.HasActivePoliceCareer() &&
-        IsReadable(self, 0x38u)) {
-        auto* selected = game::Field<void*>(self, 0x34u);
-        if (IsReadable(selected, 16u)) soldKey = game::Field<std::uint32_t>(selected, 8u);
+    std::uint32_t soldKey = game::car_record::InvalidKey;
+    if (message == game::feng_message::SellCar && m_policeCareerMenu.HasActivePoliceCareer() &&
+        IsReadable(self, game::layout::CarSelectSelectedNodeExtent)) {
+        auto* selected = game::Field<void*>(self, game::layout::CarSelectSelectedNode);
+        if (IsReadable(selected, game::layout::CarSelectNodeSize)) soldKey = game::Field<std::uint32_t>(selected, game::layout::CarSelectNodeKey);
     }
     if (m_hooks.m_pCarSelectNotify) {
         m_hooks.m_pCarSelectNotify(
@@ -165,7 +170,7 @@ void PoliceRuntime::OnCarSelectNotify(
     }
     // Native keys can be reused after a sale. Only clear statistics when
     // the confirmed sale actually removed the service-car record.
-    if (soldKey != 0xFFFFFFFFu && CFrontendCareer::PoliceVehicleIndex(soldKey) >= 4u)
+    if (soldKey != game::car_record::InvalidKey && CFrontendCareer::PoliceVehicleIndex(soldKey) >= cpa::kPoliceFleetVehicleCount)
         m_policeCareerProfile.ClearVehicleArrests(soldKey);
     cpa::career::CPoliceGarage::OnRefresh(self);
 }

@@ -1,4 +1,10 @@
 #include "career/police_career_menu.hpp"
+
+#include <cstddef>
+#include "career/career_constants.hpp"
+#include "nfs/mw05/constants.hpp"
+#include "nfs/mw05/layouts.hpp"
+#include "nfs/mw05/addresses.hpp"
 #include "career/police_garage.hpp"
 
 #include <windows.h>
@@ -23,9 +29,9 @@ constexpr char kMainMenuSubPackage[] = "MainMenu_Sub.fng";
 constexpr char kCareerCarSelectPackage[] = "Car_Select.fng";
 // The active language ID is read by 0x0057E6F0. The descriptor table at
 // 0x008F40F8 assigns RUSSIAN ID 13. Never feed Russian bytes to English.bin.
-constexpr std::uintptr_t kActiveLanguage = 0x008F41C0u;
-constexpr std::uintptr_t kActiveCharacterMap = 0x0091CF84u;
-constexpr std::uintptr_t kEncodeFrontendText = 0x0057E8A0u;
+constexpr std::uintptr_t kActiveLanguage = game::address::global::ActiveLanguage;
+constexpr std::uintptr_t kActiveCharacterMap = game::address::global::ActiveCharacterMap;
+constexpr std::uintptr_t kEncodeFrontendText = game::address::function::EncodeFrontendText;
 constexpr std::uint32_t kDialogAccepted = nfs::CFrontendDialog::DismissedMessage;
 
 bool HasCompletedRacerPrologue()
@@ -43,7 +49,7 @@ bool HasCompletedRacerPrologue()
         return false;
     // Stock frontend distinguishes introductory bin 16 at 0x005326EA and
     // 0x00561393. Bins 15..1 are Blacklist progression; 0 is completion.
-    return profile[game::layout::UserProfileCurrentBin] <= 15u;
+    return profile[game::layout::UserProfileCurrentBin] <= kLastBlacklistBin;
 }
 
 constexpr std::uint32_t kPoliceCareerIconHash = 0x508D9F58u;
@@ -391,8 +397,8 @@ void CPoliceCareerMenu::RefreshLocalizedText()
     const auto map = reinterpret_cast<const void* const*>(
         GameMemory::Rebase(kActiveCharacterMap));
     if (!GameMemory::IsReadable(language, sizeof(*language)) ||
-        *language != 13u || !GameMemory::IsReadable(map, sizeof(*map)) ||
-        !GameMemory::IsReadable(*map, 0x204u))
+        *language != game::frontend_language::Russian || !GameMemory::IsReadable(map, sizeof(*map)) ||
+        !GameMemory::IsReadable(*map, game::layout::FrontendCharacterMapSize))
         return;
 
     // Native Unicode -> current language encoding, the inverse of the
@@ -412,8 +418,9 @@ void CPoliceCareerMenu::RefreshLocalizedText()
         GameMemory::Rebase(kEncodeFrontendText));
     for (const auto& text : texts)
     {
-        char encoded[256]{};
-        if (encode(encoded, text.capacity - 2, text.russian))
+        static constexpr std::size_t kEncodedCapacity = 256;
+        char encoded[kEncodedCapacity]{};
+        if (encode(encoded, text.capacity - game::frontend_language::TerminatorReserve, text.russian))
             lstrcpynA(text.buffer, encoded, text.capacity);
     }
 }
@@ -501,9 +508,12 @@ void CPoliceCareerMenu::OnPresentSubMenu(
         }
     }
 
-    char szExperience[64]{};
-    char szRank[64]{};
-    char szRemaining[64]{};
+    static constexpr std::size_t kExperienceCapacity = 64;
+    char szExperience[kExperienceCapacity]{};
+    static constexpr std::size_t kRankCapacity = 64;
+    char szRank[kRankCapacity]{};
+    static constexpr std::size_t kRemainingCapacity = 64;
+    char szRemaining[kRemainingCapacity]{};
     if (bPoliceProfile)
     {
         wsprintfA(
@@ -599,10 +609,11 @@ bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
     // Use the stock main-menu Career car list. The branch switch has already
     // filtered owned records and restored the Police selection. Clear dealer
     // mode as well so this route cannot select the purchase catalog.
-    nMode = (nMode & ~(game::frontend_mode::StockMask | 0x8000u)) |
+    nMode = (nMode & ~(game::frontend_mode::StockMask | game::frontend_mode::CarDealer)) |
         game::frontend_mode::MainMenuSubA;
 
-    char szLine[128]{};
+    static constexpr std::size_t kLineCapacity = 128;
+    char szLine[kLineCapacity]{};
     wsprintfA(
         szLine,
         "Police Motor Pool frontend mode normalized: %03X->%03X",
@@ -648,7 +659,7 @@ bool CPoliceCareerMenu::SwitchToPoliceBranch()
     }
     m_pProfile->SynchronizeSelectedCars(
         result.racerCar, result.serviceCar);
-    return result.selectedCar != 0xFFFFFFFFu;
+    return result.selectedCar != game::car_record::InvalidKey;
 }
 
 void CPoliceCareerMenu::SwitchToRacerBranch()

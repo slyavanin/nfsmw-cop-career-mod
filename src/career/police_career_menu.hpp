@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 #include "nfs/icon_scroller_menu_framework.hpp"
 #include "career/frontend_career.hpp"
 #include "nfs/main_menu_framework.hpp"
@@ -83,14 +85,22 @@ private:
     bool m_bCareerSwitchPending = false;
     bool m_bSubMenuPresentationLogged = false;
     bool m_bPrologueWarningOpen = false;
-    char m_szEntryLabel[32] = "Police";
-    char m_szMenuTitle[64] = "Police menu";
-    char m_szContinueLabel[64] = "Continue";
-    char m_szMotorPoolLabel[64] = "Motor Pool";
-    char m_szExperienceLabel[64] = "Experience:";
-    char m_szRankLabel[64] = "Rank:";
-    char m_szNextRankLabel[64] = "To rank (XP):";
-    char m_szPrologueWarning[256] =
+    static constexpr std::size_t kEntryLabelCapacity = 32;
+    char m_szEntryLabel[kEntryLabelCapacity] = "Police";
+    static constexpr std::size_t kMenuTitleCapacity = 64;
+    char m_szMenuTitle[kMenuTitleCapacity] = "Police menu";
+    static constexpr std::size_t kContinueLabelCapacity = 64;
+    char m_szContinueLabel[kContinueLabelCapacity] = "Continue";
+    static constexpr std::size_t kMotorPoolLabelCapacity = 64;
+    char m_szMotorPoolLabel[kMotorPoolLabelCapacity] = "Motor Pool";
+    static constexpr std::size_t kExperienceLabelCapacity = 64;
+    char m_szExperienceLabel[kExperienceLabelCapacity] = "Experience:";
+    static constexpr std::size_t kRankLabelCapacity = 64;
+    char m_szRankLabel[kRankLabelCapacity] = "Rank:";
+    static constexpr std::size_t kNextRankLabelCapacity = 64;
+    char m_szNextRankLabel[kNextRankLabelCapacity] = "To rank (XP):";
+    static constexpr std::size_t kPrologueWarningCapacity = 256;
+    char m_szPrologueWarning[kPrologueWarningCapacity] =
         "Complete the main Career prologue in the current profile first.";
 };
 

@@ -1,4 +1,9 @@
 #include "runtime/police_runtime.hpp"
+#include "core/numeric_constants.hpp"
+
+#include <cstddef>
+#include <limits>
+#include "core/platform_constants.hpp"
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -88,7 +93,8 @@ bool PoliceRuntime::DispatchNativeCopToSpeedingRacer(
             &m_pursuit.PendingVehicle(), nullptr);
         return false;
     }
-    char line[192]{};
+    static constexpr std::size_t kLineCapacity = 192;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "PlayerCar target armed for native pursuit request: "
@@ -104,7 +110,7 @@ void* PoliceRuntime::ResolveExistingPursuitForTarget(
         IsReadable(offender.vehicleAi)
             ? IVehicleAIView(offender.vehicleAi).GetPursuit().GetNativeObject()
             : nullptr;
-    void* candidates[2]{
+    void* candidates[]{
         livePursuit,
         offender.pursuit,
     };
@@ -187,7 +193,8 @@ bool PoliceRuntime::JoinExistingPursuitTarget(
         return false;
     }
 
-    char line[224]{};
+    static constexpr std::size_t kLineCapacity = 224;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "PlayerCar directly joined selected existing pursuit: "
@@ -202,7 +209,7 @@ void PoliceRuntime::UpdateSpeedingRacerDetection(
         void* playerVehicle, void* playerSimable, DWORD now) {
     const bool pursuitKeyDown =
         (GetAsyncKeyState(
-             m_config.m_nPursuitKey) & 0x8000) != 0;
+             m_config.m_nPursuitKey) & cpa::platform::KeyDownMask) != 0;
     const bool pursuitKeyPressed =
         pursuitKeyDown &&
         !m_pursuit.GetDetection().m_bPursuitKeyWasDown;
@@ -276,12 +283,13 @@ void PoliceRuntime::UpdateSpeedingRacerDetection(
             const int speedKph = static_cast<int>(
                 IVehicleView(accepted->vehicle).GetAbsoluteSpeed() *
                     kKilometersPerHourPerMeterPerSecond +
-                0.5f);
+                cpa::numeric::PositiveIntegerRoundingBias);
             const int distanceMeters = static_cast<int>(
                 std::sqrt(
                     accepted->distanceToPlayerSquared) +
-                0.5f);
-            char line[224]{};
+                cpa::numeric::PositiveIntegerRoundingBias);
+            static constexpr std::size_t kLineCapacity = 224;
+            char line[kLineCapacity]{};
             wsprintfA(
                 line,
                 "H accepted; native police pursuit dispatched: "
@@ -312,7 +320,7 @@ void PoliceRuntime::UpdateSpeedingRacerDetection(
         best = tracked;
         bestIsCurrentlyVisible = true;
     } else {
-        float bestDistanceSquared = 3.402823466e+38F;
+        float bestDistanceSquared = std::numeric_limits<float>::max();
         for (int i = 0; i < m_pursuit.TargetCount(); ++i) {
             auto& target = m_pursuit.GetTargets()[i];
             // The player may join an already active native pursuit. Only

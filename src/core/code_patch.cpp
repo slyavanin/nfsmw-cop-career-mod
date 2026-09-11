@@ -1,4 +1,5 @@
 #include "core/code_patch.hpp"
+#include "core/x86.hpp"
 
 #include <windows.h>
 
@@ -10,12 +11,12 @@ namespace cpa {
 
 void CodePatcher::WriteRelativeJump(
     std::uint8_t* instruction, const void* destination) {
-    instruction[0] = 0xE9;
+    instruction[0] = cpa::x86::JumpRelative;
     const auto displacement = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(destination) -
-        reinterpret_cast<std::intptr_t>(instruction + 5));
+        reinterpret_cast<std::intptr_t>(instruction + x86::RelativeBranchSize));
     std::memcpy(
-        instruction + 1, &displacement,
+        instruction + x86::RelativeDisplacementOffset, &displacement,
         sizeof(displacement));
 }
 

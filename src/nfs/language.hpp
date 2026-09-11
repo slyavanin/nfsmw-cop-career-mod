@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/addresses.hpp"
+
 #include <cstdint>
 #include <cstring>
 
@@ -17,10 +19,10 @@ public:
     }
 
     static const char* FindNativeText(std::uint32_t hash) {
-        const auto* count = reinterpret_cast<const unsigned*>(GameMemory::Rebase(0x0091CF78u));
+        const auto* count = reinterpret_cast<const unsigned*>(GameMemory::Rebase(game::address::global::LanguageStringCount));
         if (!GameMemory::IsReadable(count, sizeof(*count)) || !*count) return nullptr;
         const void* address = s_originalLookup ? s_originalLookup :
-            reinterpret_cast<const void*>(GameMemory::Rebase(0x0056BB80u));
+            reinterpret_cast<const void*>(GameMemory::Rebase(game::address::function::GetLocalizedString));
         constexpr std::uint8_t signature[] = {0x53,0x8B,0x1D,0x80,0xCF,0x91,0x00};
         if (!GameMemory::IsExecutableAddress(address) ||
             !GameMemory::IsReadable(address, sizeof(signature)) ||

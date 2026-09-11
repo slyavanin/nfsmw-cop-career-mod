@@ -1,6 +1,9 @@
+#include "runtime/police_runtime.hpp"
+#include "core/platform_constants.hpp"
+
+#include <cstddef>
 #include "nfs/perpetrator.hpp"
 #include "career/police_garage.hpp"
-#include "runtime/police_runtime.hpp"
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -34,7 +37,7 @@ void PoliceRuntime::EnforceFreeRoamArrests(DWORD now) {
 
         target.nextArrestStopEnforcement =
             now + kBustedVehicleForceStopRefreshMs;
-        if (static_cast<DWORD>(now - target.arrestedAt) >= 60000u &&
+        if (static_cast<DWORD>(now - target.arrestedAt) >= kArrestedVehicleDespawnDelayMs &&
             GRaceStatusView::Get().IsFreeroam()) {
             target.despawnRequested = true;
             if (ISimableView(target.simable).RequestDespawn()) {
@@ -48,7 +51,8 @@ void PoliceRuntime::EnforceFreeRoamArrests(DWORD now) {
             continue;
         }
         if (!target.arrestStopApplied) {
-            char line[192]{};
+            static constexpr std::size_t kLineCapacity = 192;
+            char line[kLineCapacity]{};
             wsprintfA(
                 line,
                 "native IVehicle::ForceStopOn(ForceStop|InstantStop) "
@@ -75,7 +79,8 @@ float PoliceRuntime::ArrestRewardHeat(const PursuitTargetContext& target) {
 }
 
 void PoliceRuntime::RecordPlayerArrest(const PursuitTargetContext& target, float heat) {
-    char name[192]{};
+    static constexpr std::size_t kNameCapacity = 192;
+    char name[kNameCapacity]{};
     const char* displayName = IVehicleView(target.vehicle).GetDisplayName();
     lstrcpynA(name, displayName && *displayName ? displayName : "RACER", sizeof(name));
     const auto awarded = cpa::career::CPoliceGarage::RecordCurrentVehicleArrest(heat);
@@ -190,7 +195,7 @@ void PoliceRuntime::UpdateBustedAiRacerControl(DWORD now, bool debugArrest) {
         m_pursuit.FocusTarget() = nullptr;
         m_pursuit.GetDetection() = {};
         m_pursuit.GetDetection().m_bPursuitKeyWasDown =
-            (GetAsyncKeyState(m_config.m_nPursuitKey) & 0x8000) != 0;
+            (GetAsyncKeyState(m_config.m_nPursuitKey) & cpa::platform::KeyDownMask) != 0;
         m_pursuitContinuation.Reset();
         ResetPoliceBackupObservation();
         ResetBustedAiStopState();
@@ -223,7 +228,8 @@ void PoliceRuntime::UpdateBustedAiRacerControl(DWORD now, bool debugArrest) {
                 RaceParameters(),
                 target->simable);
         if (recorded) RecordPlayerArrest(*target, arrestHeat);
-        char line[256]{};
+        static constexpr std::size_t kLineCapacity = 256;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native racer arrest committed through "
@@ -248,7 +254,8 @@ void PoliceRuntime::UpdateBustedAiRacerControl(DWORD now, bool debugArrest) {
             m_race.AddArrestedOpponent(
                 RaceParameters(), target->simable);
         if (recorded) RecordPlayerArrest(*target, arrestHeat);
-        char line[192]{};
+        static constexpr std::size_t kLineCapacity = 192;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native IVehicle::ForceStopOn used for race arrest "

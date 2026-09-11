@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 #include <cstdint>
 
 namespace cpa
@@ -25,7 +27,8 @@ struct SPoliceSuspectSnapshot
 {
     void* m_pTransientSimable = nullptr;
     void* m_pResolvedSimable = nullptr;
-    char m_szVehicleName[32]{};
+    static constexpr std::size_t kVehicleNameCapacity = 32;
+    char m_szVehicleName[kVehicleNameCapacity]{};
     int m_nRaceIndex = -1;
     float m_fPositionX = 0.0f;
     float m_fPositionY = 0.0f;

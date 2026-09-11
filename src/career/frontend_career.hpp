@@ -1,5 +1,9 @@
 #pragma once
 
+#include "campaign/police_fleet.hpp"
+
+#include "nfs/mw05/constants.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <array>
@@ -19,10 +23,10 @@ struct PoliceFleetIssueResult final {
     std::uint32_t issuedVehicleMask = 0;
     std::uint32_t unsupportedVehicleMask = 0;
     std::uint32_t failedVehicleMask = 0;
-    std::uint32_t previousCar = 0xFFFFFFFFu;
-    std::uint32_t selectedCar = 0xFFFFFFFFu;
-    std::uint32_t racerCar = 0xFFFFFFFFu;
-    std::uint32_t serviceCar = 0xFFFFFFFFu;
+    std::uint32_t previousCar = game::car_record::InvalidKey;
+    std::uint32_t selectedCar = game::car_record::InvalidKey;
+    std::uint32_t racerCar = game::car_record::InvalidKey;
+    std::uint32_t serviceCar = game::car_record::InvalidKey;
     bool profileUnavailable = false;
     bool garageCapacityBlocked = false;
     bool serviceVehicleSelected = false;
@@ -36,10 +40,10 @@ struct PoliceFleetHideResult final {
     std::size_t civilianAlreadyVisible = 0;
     std::uint32_t hiddenVehicleMask = 0;
     std::uint32_t unsupportedVehicleMask = 0;
-    std::uint32_t previousCar = 0xFFFFFFFFu;
-    std::uint32_t selectedCar = 0xFFFFFFFFu;
-    std::uint32_t racerCar = 0xFFFFFFFFu;
-    std::uint32_t serviceCar = 0xFFFFFFFFu;
+    std::uint32_t previousCar = game::car_record::InvalidKey;
+    std::uint32_t selectedCar = game::car_record::InvalidKey;
+    std::uint32_t racerCar = game::car_record::InvalidKey;
+    std::uint32_t serviceCar = game::car_record::InvalidKey;
     bool profileUnavailable = false;
     bool civilianSelected = false;
 };
@@ -57,7 +61,7 @@ public:
         std::uint32_t nPreferredRacerCar,
         std::size_t purchaseIndex = static_cast<std::size_t>(-1));
     // Catalog records are presets, not owned career cars.
-    std::array<std::uint32_t, 4> PreparePoliceDealerCatalog();
+    std::array<std::uint32_t, kPoliceFleetVehicleCount> PreparePoliceDealerCatalog();
     static std::size_t PoliceVehicleIndex(std::uint32_t carKey);
     PoliceFleetHideResult HidePoliceFleetFromCareer(
         std::uint32_t nPreferredRacerCar,
@@ -65,8 +69,8 @@ public:
 
 private:
     void* m_pScopedUserProfile = nullptr;
-    std::uint32_t m_lastCivilianCar = 0xFFFFFFFFu;
-    std::uint32_t m_lastPoliceCar = 0xFFFFFFFFu;
+    std::uint32_t m_lastCivilianCar = game::car_record::InvalidKey;
+    std::uint32_t m_lastPoliceCar = game::car_record::InvalidKey;
 };
 
 }  // namespace cpa::career

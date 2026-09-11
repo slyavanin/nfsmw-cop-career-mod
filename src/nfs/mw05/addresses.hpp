@@ -11,6 +11,29 @@ namespace address {
 inline constexpr std::uintptr_t PreferredImageBase = 0x00400000u;
 
 namespace function {
+
+inline constexpr std::uintptr_t SetupFlowReset = 0x00700780u;
+inline constexpr std::uintptr_t FlowSetState = 0x00700680u;
+inline constexpr std::uintptr_t CreateYesNoDialog = 0x00598BB0u;
+inline constexpr std::uintptr_t MinimapPoliceVisibilityGate = 0x00579E48u;
+inline constexpr std::uintptr_t QueryRaceVehicleCache = 0x5E8A20;
+inline constexpr std::uintptr_t GetRacerInterfaceHandle = 0x403850;
+
+inline constexpr std::uintptr_t HudHeatMeterSetHeat = 0x005668B0u;
+inline constexpr std::uintptr_t HudHeatMeterSetOverride = 0x005668D0u;
+
+inline constexpr std::uintptr_t UpdateMinimapPoliceVehicle = 0x00579E00u;
+inline constexpr std::uintptr_t EncodeFrontendText = 0x0057E8A0u;
+inline constexpr std::uintptr_t AllocateCarSelectNode = 0x00652AD0u;
+inline constexpr std::uintptr_t FreeCarSelectNode = 0x00652B00u;
+inline constexpr std::uintptr_t SelectCarSelectIndex = 0x007B4E20u;
+inline constexpr std::uintptr_t QueueSmsMessage = 0x005F5120u;
+inline constexpr std::uintptr_t BuildDealerCarList = 0x007BF7B0u;
+inline constexpr std::uintptr_t GetDealerCarPrice = 0x00581730u;
+inline constexpr std::uintptr_t GetSmsMessage = 0x0056D720u;
+inline constexpr std::uintptr_t GetLocalizedString = 0x0056BB80u;
+inline constexpr std::uintptr_t MailboxMessageLimitPatch = 0x00548B30u;
+
 inline constexpr std::uintptr_t CorrectCameraCollision = 0x00470FE0u;
 inline constexpr std::uintptr_t QueryWorldCollision = 0x007854B0u;
 inline constexpr std::uintptr_t CameraColliderAccess = 0x004710B9u;
@@ -396,6 +419,15 @@ inline constexpr std::uintptr_t CopManagerAddVehicle = 0x0043EE8Fu;
 }  // namespace callsite
 
 namespace global {
+
+inline constexpr std::uintptr_t ActiveVehicleList = 0x92CD18;
+
+inline constexpr std::uintptr_t MinimapShowAllPolice = 0x0091CF00u;
+inline constexpr std::uintptr_t ActiveLanguage = 0x008F41C0u;
+inline constexpr std::uintptr_t ActiveCharacterMap = 0x0091CF84u;
+inline constexpr std::uintptr_t SmsContext = 0x0091E00Cu;
+inline constexpr std::uintptr_t LanguageStringCount = 0x0091CF78u;
+
 inline constexpr std::uintptr_t RaceStatus = 0x0091E000u;
 inline constexpr std::uintptr_t CopManager = 0x0090D5F4u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponents = 0x00913E74u;
@@ -431,6 +463,11 @@ inline constexpr std::uintptr_t CopSpawnService = 0x0092C67Cu;
 }  // namespace global
 
 namespace vtable {
+
+inline constexpr std::uintptr_t RaceVehicleCacheQuerySlot = 0x8A3A68;
+
+inline constexpr std::uintptr_t HudHeatMeter = 0x008A1F50u;
+inline constexpr std::uintptr_t HudHeatMeterInterface = 0x008A1F44u;
 inline constexpr std::uintptr_t HudWidgetArray = 0x008A2538u;
 inline constexpr std::uintptr_t HudMinimap = 0x008A2040u;
 inline constexpr std::uintptr_t HudPursuitBoard = 0x008A2468u;

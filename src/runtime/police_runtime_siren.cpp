@@ -1,6 +1,10 @@
+#include "runtime/police_runtime.hpp"
+#include "core/numeric_constants.hpp"
+
+#include <cstddef>
+#include "nfs/mw05/constants.hpp"
 #include "nfs/mw05/executable_profile.hpp"
 #include "audio/siren_math.hpp"
-#include "runtime/police_runtime.hpp"
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -20,27 +24,28 @@ void PoliceRuntime::DebugAudioState(
     }
     const auto* bytes =
         reinterpret_cast<const std::uint8_t*>(state);
-    char line[320]{};
+    static constexpr std::size_t kLineCapacity = 320;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "%s audio: ptr=%p type=%ld siren=%ld legacyA0=%ld "
         "flags90=%u 94=%u 95=%u 96=%u 97=%u 6c=%u enabled=%u "
         "words78=%08lX/%08lX/%08lX/%08lX/%08lX/%08lX",
         owner, state, state->Type(), state->SirenMode(),
-        game::Field<const LONG>(state, 0xA0u),
-        static_cast<unsigned>(bytes[0x90]),
-        static_cast<unsigned>(bytes[0x94]),
-        static_cast<unsigned>(bytes[0x95]),
-        static_cast<unsigned>(bytes[0x96]),
-        static_cast<unsigned>(bytes[0x97]),
-        static_cast<unsigned>(bytes[0x6C]),
+        game::Field<const LONG>(state, game::layout::VehicleAudioDiagnosticA0),
+        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic90]),
+        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic94]),
+        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic95]),
+        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic96]),
+        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic97]),
+        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic6C]),
         static_cast<unsigned>(state->Enabled()),
-        game::Field<const DWORD>(state, 0x78u),
-        game::Field<const DWORD>(state, 0x7Cu),
-        game::Field<const DWORD>(state, 0x80u),
-        game::Field<const DWORD>(state, 0x84u),
-        game::Field<const DWORD>(state, 0x88u),
-        game::Field<const DWORD>(state, 0x8Cu));
+        game::Field<const DWORD>(state, game::layout::VehicleAudioDiagnostic78),
+        game::Field<const DWORD>(state, game::layout::VehicleAudioDiagnostic7C),
+        game::Field<const DWORD>(state, game::layout::VehicleAudioDiagnostic80),
+        game::Field<const DWORD>(state, game::layout::VehicleAudioDiagnostic84),
+        game::Field<const DWORD>(state, game::layout::VehicleAudioDiagnostic88),
+        game::Field<const DWORD>(state, game::layout::VehicleAudioDiagnostic8C));
     DebugWrite(line);
 }
 
@@ -52,7 +57,8 @@ void PoliceRuntime::DebugSirenController(
         !IsReadable(owner, game::CarSfxContainer::MinimumReadableSize)) {
         return;
     }
-    char line[320]{};
+    static constexpr std::size_t kLineCapacity = 320;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "%s CARSFX_Siren: self=%p owner=%p ownerType=%ld state=%p "
@@ -69,7 +75,8 @@ void PoliceRuntime::DebugSirenMixer(
         const game::SirenMixerControls* mixer,
         const game::AudioVoice* voice) {
     if (!IsReadable(mixer, sizeof(*mixer))) return;
-    char line[512]{};
+    static constexpr std::size_t kLineCapacity = 512;
+    char line[kLineCapacity]{};
     if (IsReadable(voice, game::AudioVoice::Size)) {
         wsprintfA(
             line,
@@ -132,11 +139,11 @@ game::CarSfxContainer* PoliceRuntime::FindPlayerCarSfxContainer(
 std::uint32_t PoliceRuntime::BuildCarSfxComponentKey(
         int ownerType, int channel, int componentBit) {
     std::uint32_t key =
-        (static_cast<std::uint32_t>(ownerType) << 5) |
+        (static_cast<std::uint32_t>(ownerType) << game::car_sfx_key::ChannelBits) |
         static_cast<std::uint32_t>(channel);
     key =
-        (key << 7) | static_cast<std::uint32_t>(componentBit);
-    return key << 4;
+        (key << game::car_sfx_key::ComponentBits) | static_cast<std::uint32_t>(componentBit);
+    return key << game::car_sfx_key::ReservedBits;
 }
 
 bool PoliceRuntime::EnsurePlayerSiren(
@@ -157,8 +164,8 @@ bool PoliceRuntime::EnsurePlayerSiren(
 
     auto* cursor = owner->ActiveComponents();
     game::CarSfxComponent* tail = nullptr;
-    for (int i = 0; cursor && i < 64; ++i) {
-        if (!IsReadable(cursor, sizeof(void*) * 2)) return false;
+    for (int i = 0; cursor && i < kMaximumSfxComponents; ++i) {
+        if (!IsReadable(cursor, game::layout::IntrusiveListLinkSize)) return false;
         if (IsCarSfxSiren(cursor)) {
             m_siren.GetState().m_pController =
                 static_cast<game::CarSfxSiren*>(cursor);
@@ -172,7 +179,7 @@ bool PoliceRuntime::EnsurePlayerSiren(
     if (cursor) return false;
 
     auto* context = owner->Context();
-    if (!IsReadable(context, 0x10u)) return false;
+    if (!IsReadable(context, game::CarSfxContext::MinimumReadableSize)) return false;
     auto* assignDefaultMixersTarget =
         reinterpret_cast<std::uint8_t*>(
             Rebase(
@@ -325,14 +332,14 @@ int PoliceRuntime::PlayerSirenVolumePercent() {
     // car-volume input. Read the live setting instead of assuming routing.
     auto** managerSlot = reinterpret_cast<void**>(
         Rebase(game::address::global::AudioManager));
-    if (!IsReadable(managerSlot) || !IsReadable(*managerSlot, 0x28)) {
+    if (!IsReadable(managerSlot) || !IsReadable(*managerSlot, game::layout::AudioManagerSettingsExtent)) {
         return 0;
     }
-    void* settings = game::Field<void*>(*managerSlot, 0x24);
-    if (!IsReadable(settings, 0x1C)) return 0;
-    const float volume = game::Field<float>(settings, 0x18);
+    void* settings = game::Field<void*>(*managerSlot, game::layout::AudioManagerSettings);
+    if (!IsReadable(settings, game::layout::AudioSettingsCarVolumeExtent)) return 0;
+    const float volume = game::Field<float>(settings, game::layout::AudioSettingsCarVolume);
     if (!std::isfinite(volume)) return 0;
-    return static_cast<int>(std::clamp(volume, 0.0f, 1.0f) * 100.0f + 0.5f);
+    return static_cast<int>(std::clamp(volume, 0.0f, 1.0f) * cpa::numeric::PercentScale + cpa::numeric::PositiveIntegerRoundingBias);
 }
 
 void PoliceRuntime::SetPlayerSirenMixerMuted(bool shouldMute) {
@@ -486,7 +493,7 @@ void PoliceRuntime::UpdatePoliceSirenBackingState() {
             DebugAudioState("AI CopCar", audioState);
             m_siren.GetDiagnostics().m_bCopAudioDumped = true;
         }
-        if (!IsReadable(body, 0x38u) ||
+        if (!IsReadable(body, game::PhysicsVehicle::MinimumReadableSize) ||
             body->Simable() != playerSimable) {
             continue;
         }
@@ -508,7 +515,8 @@ void PoliceRuntime::UpdatePoliceSirenBackingState() {
             m_siren.GetDiagnostics().m_bPlayerAudioDumped = true;
         }
         if (!m_siren.GetDiagnostics().m_bControllerDumped) {
-            char line[160]{};
+            static constexpr std::size_t kLineCapacity = 160;
+            char line[kLineCapacity]{};
             wsprintfA(
                 line,
                 "CARSFX_Siren bind calls observed: %ld",
@@ -642,7 +650,7 @@ void PoliceRuntime::OnCarSfxSirenBind(void* self, void* owner) {
     auto* context = container->Context();
     auto* audioState = container->State();
     const bool isPlayerSiren =
-        (IsReadable(context, 0x10u) && context->OwnerType() == 0) ||
+        (IsReadable(context, game::CarSfxContext::MinimumReadableSize) && context->OwnerType() == 0) ||
         (IsReadable(
              audioState,
              game::VehicleAudioState::MinimumReadableSize) &&

@@ -1,4 +1,5 @@
 #include "core/game_memory.hpp"
+#include "core/platform_constants.hpp"
 
 #include "nfs/mw05/native.hpp"
 
@@ -44,7 +45,7 @@ bool GameMemory::IsReadable(
 }
 
 bool GameMemory::IsExecutableProtection(DWORD protection) {
-    const DWORD value = protection & 0xFFu;
+    const DWORD value = protection & cpa::platform::PageProtectionMask;
     return value == PAGE_EXECUTE ||
            value == PAGE_EXECUTE_READ ||
            value == PAGE_EXECUTE_READWRITE ||

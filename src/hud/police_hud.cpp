@@ -1,5 +1,7 @@
 #include "hud/police_hud.hpp"
 
+#include <cstddef>
+
 #include <cstdio>
 
 #include "core/logger.hpp"
@@ -8,8 +10,14 @@
 
 namespace cpa
 {
-namespace
-{
+namespace {
+constexpr std::uint32_t kStockPursuitChildHash = 0xC519570Fu;
+constexpr std::uint32_t kStockPursuitOverlayHash = 0x8B839091u;
+constexpr float kRequestTextWidth = 280.0f;
+constexpr DWORD kArrestNoticeDurationMs = 3000u;
+constexpr DWORD kArrestNoticeTimeoutMs = 5000u;
+constexpr std::uint32_t kArrestNoticeColor = 0x13FF94u;
+constexpr int kArrestNoticePriority = 2;
 
 constexpr char kPoliceHudPackageName[] = "CopPlayerHUD.fng";
 constexpr std::uint32_t kTargetTextHash = 0x8C8A00B4u;
@@ -129,8 +137,8 @@ void CPoliceHUD::HideCustomTargetPanel()
     m_package.SetObjectVisible(kPanelHash, false);
     // Fail closed with an older installed text-only resource as well.
     m_package.SetObjectVisible(kTargetTextHash, false);
-    m_package.SetObjectVisible(0xC519570Fu, false);
-    m_package.SetObjectVisible(0x8B839091u, false);
+    m_package.SetObjectVisible(kStockPursuitChildHash, false);
+    m_package.SetObjectVisible(kStockPursuitOverlayHash, false);
     m_state.m_bTargetPanelVisible = false;
 }
 
@@ -138,8 +146,8 @@ bool CPoliceHUD::UpdatePursuitRequest(const char* target, const char* action)
 {
     if (!m_package.SetLiteralTextNode(kRequestTargetHash, target) ||
         !m_package.SetLiteralTextNode(kRequestActionHash, action) ||
-        !m_package.FitTextWidth(kRequestTargetHash, 280.0f, 1.0f) ||
-        !m_package.FitTextWidth(kRequestActionHash, 280.0f, 1.0f) ||
+        !m_package.FitTextWidth(kRequestTargetHash, kRequestTextWidth, 1.0f) ||
+        !m_package.FitTextWidth(kRequestActionHash, kRequestTextWidth, 1.0f) ||
         !m_package.SetObjectVisible(kRequestHash, true)) {
         HidePursuitRequest();
         return false;
@@ -160,7 +168,8 @@ SPoliceHUDState& CPoliceHUD::GetState()
 void CPoliceHUD::QueueArrestExperience(const char* vehicleName, std::uint32_t experience)
 {
     if (!experience) return;
-    char text[256]{};
+    static constexpr std::size_t kTextCapacity = 256;
+    char text[kTextCapacity]{};
     std::snprintf(text, sizeof(text), "%s\n+%lu XP",
         vehicleName && *vehicleName ? vehicleName : "RACER",
         static_cast<unsigned long>(experience));
@@ -171,7 +180,7 @@ bool CPoliceHUD::ShowArrestExperience(nfs::CHudWidgetArray& hud)
 {
     const auto now = GetTickCount();
     if (m_arrestNoticeVisible) {
-        if (static_cast<DWORD>(now - m_arrestNoticeAt) < 3000u) return true;
+        if (static_cast<DWORD>(now - m_arrestNoticeAt) < kArrestNoticeDurationMs) return true;
         m_arrestNoticeVisible = false;
     }
     if (m_arrestNotices.empty()) return false;
@@ -181,7 +190,7 @@ bool CPoliceHUD::ShowArrestExperience(nfs::CHudWidgetArray& hud)
     }
     // Native takedown call 0x595C8C uses priority 2 and color 0x13FF94.
     // Use its generic-message presentation without a police-takedown icon.
-    if (hud.GetGenericMessage().Request(m_arrestNotices.front().c_str(), 2, 0x13FF94u)) {
+    if (hud.GetGenericMessage().Request(m_arrestNotices.front().c_str(), kArrestNoticePriority, kArrestNoticeColor)) {
         m_arrestNotices.pop_front();
         m_arrestNoticeAt = now;
         m_arrestNoticeVisible = true;
@@ -189,7 +198,7 @@ bool CPoliceHUD::ShowArrestExperience(nfs::CHudWidgetArray& hud)
         return true;
     }
     // A missing HUD or a terminal higher-priority message must not strand results.
-    if (static_cast<DWORD>(now - m_arrestNoticeAt) >= 5000u) {
+    if (static_cast<DWORD>(now - m_arrestNoticeAt) >= kArrestNoticeTimeoutMs) {
         Logger::Write("Police arrest XP notification unavailable", true);
         m_arrestNotices.pop_front();
         m_arrestNoticeWaiting = false;

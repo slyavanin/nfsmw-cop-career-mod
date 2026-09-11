@@ -1,6 +1,10 @@
+#include "runtime/police_runtime.hpp"
+#include "core/numeric_constants.hpp"
+
+#include <cstddef>
+#include "core/platform_constants.hpp"
 #include "core/logger.hpp"
 #include "core/code_patch.hpp"
-#include "runtime/police_runtime.hpp"
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -119,7 +123,7 @@ void PoliceRuntime::LogPlayerPursuitTelemetry(DWORD now) {
             game::Field<float>(
                 soundAi,
                 game::layout::SoundAiNearestCopDistance) *
-            10.0f);
+            kDiagnosticDecimetersPerMeter);
         soundObservationCount = game::Field<std::uint16_t>(
             soundAi,
             game::layout::SoundAiCopObservationCount);
@@ -143,7 +147,7 @@ void PoliceRuntime::LogPlayerPursuitTelemetry(DWORD now) {
                     pursuit,
                     game::layout::
                         PursuitCooldownSecondsRemaining) *
-                1000.0f);
+                kDiagnosticFractionScale);
             pursuitState = static_cast<int>(
                 IPursuitView(pursuit).GetPursuitStatus());
         }
@@ -166,16 +170,17 @@ void PoliceRuntime::LogPlayerPursuitTelemetry(DWORD now) {
         canShowBusted =
             IPursuitView(pursuit).PursuitMeterCanShowBusted() ? 1 : 0;
         arrestProgressPermille = static_cast<int>(
-            IPursuitView(pursuit).GetArrestProgress() * 1000.0f);
+            IPursuitView(pursuit).GetArrestProgress() * kDiagnosticFractionScale);
         liveCopCount = IPursuitView(pursuit).GetNumCops();
         dispatchedHudCount =
             IPursuitView(pursuit).GetNumCopsRemainingInWave();
         backupCountdownMs = static_cast<int>(
             BackupCountdownSeconds(
-                pursuit, now) * 1000.0f);
+                pursuit, now) * kDiagnosticFractionScale);
     }
 
-    char line[896]{};
+    static constexpr std::size_t kLineCapacity = 896;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "pursuit memory: pursuit=%p target=%p focus=%p "
@@ -393,33 +398,33 @@ void PoliceRuntime::RestorePlayerBarrierFilter() {
 }
 
 bool PoliceRuntime::PolicePlayerMode(void** playerVehicleOut, void** playerSimableOut) {
-    int gate = 0;
-    if (!m_config.m_bEnabled) gate = 1;
-    if (!gate && !m_lifecycle.IsCoreReady()) gate = 2;
+    int gate = mode_gate::Ready;
+    if (!m_config.m_bEnabled) gate = mode_gate::Disabled;
+    if (!gate && !m_lifecycle.IsCoreReady()) gate = mode_gate::CoreUnavailable;
 
     void* playerSimable = gate ? nullptr : PlayerSimable();
-    if (!gate && !playerSimable) gate = 4;
+    if (!gate && !playerSimable) gate = mode_gate::PlayerUnavailable;
     const ISimableView simable(playerSimable);
     const IVehicleView vehicle = simable.GetVehicle();
     void* playerVehicle = vehicle.GetNativeObject();
-    if (!gate && !vehicle.IsValid()) gate = 5;
+    if (!gate && !vehicle.IsValid()) gate = mode_gate::VehicleUnavailable;
     if (!gate && !vehicle.IsPoliceVehicle()) {
-        gate = 6;
+        gate = mode_gate::NotPoliceVehicle;
     }
 
     if (gate != m_world.m_nLastModeGate && m_config.m_bDebugLog) {
         switch (gate) {
-            case 0:
+            case mode_gate::Ready:
                 DebugWrite(
                     RaceIsActive()
                         ? "mode check: active COP player found in race"
                         : "mode check: active COP player found in FREEROAM");
                 break;
-            case 1: DebugWrite("mode check: plugin disabled"); break;
-            case 2: DebugWrite("mode check: core police hooks unavailable"); break;
-            case 4: DebugWrite("mode check: player simable unavailable"); break;
-            case 5: DebugWrite("mode check: player IVehicle unavailable"); break;
-            case 6: DebugWrite("mode check: player vehicle name is not COP*"); break;
+            case mode_gate::Disabled: DebugWrite("mode check: plugin disabled"); break;
+            case mode_gate::CoreUnavailable: DebugWrite("mode check: core police hooks unavailable"); break;
+            case mode_gate::PlayerUnavailable: DebugWrite("mode check: player simable unavailable"); break;
+            case mode_gate::VehicleUnavailable: DebugWrite("mode check: player IVehicle unavailable"); break;
+            case mode_gate::NotPoliceVehicle: DebugWrite("mode check: player vehicle name is not COP*"); break;
         }
         m_world.m_nLastModeGate = gate;
     }
@@ -455,7 +460,8 @@ SPolicePlayerFrameContext PoliceRuntime::CapturePolicePlayerFrame() {
         if (!m_world.m_bRaceGameplayReady &&
             raceStatus.IsRaceTimerRunning()) {
             m_world.m_bRaceGameplayReady = true;
-            char line[224]{};
+            static constexpr std::size_t kLineCapacity = 224;
+            char line[kLineCapacity]{};
             wsprintfA(
                 line,
                 "native race timer started; police runtime enabled after pre-race NIS: mode=%ld pursuitRaces=%ld require=%ld",
@@ -619,7 +625,7 @@ bool PoliceRuntime::IsRacerDetected(
     const float dx = targetPosition->x - playerPosition->x;
     const float dz = targetPosition->z - playerPosition->z;
     const float horizontalDistanceSquared = dx * dx + dz * dz;
-    if (horizontalDistanceSquared < 0.0001f) return true;
+    if (horizontalDistanceSquared < cpa::numeric::MinimumHeadingLengthSquared) return true;
     const float inverseDistance =
         1.0f / std::sqrt(horizontalDistanceSquared);
     const float directionDot =
@@ -779,7 +785,7 @@ bool PoliceRuntime::PolicePlayerEmergencyEquipmentActive() {
 }
 
 void PoliceRuntime::UpdateController() {
-    const bool debugArrestKeyDown = (GetAsyncKeyState('Y') & 0x8000) != 0;
+    const bool debugArrestKeyDown = (GetAsyncKeyState('Y') & cpa::platform::KeyDownMask) != 0;
     const bool debugArrestPressed = debugArrestKeyDown &&
         !m_world.m_bDebugArrestKeyWasDown && !IsGameAudioPaused();
     // Sample even outside gameplay, so holding Y through a transition does
@@ -898,7 +904,7 @@ void PoliceRuntime::UpdateController() {
         m_player.SetAIObject(nullptr);
     }
     void* playerAiComObject =
-        IsReadable(playerVehicle, sizeof(void*) * 2)
+        IsReadable(playerVehicle, game::layout::ComObjectSize)
             ? *reinterpret_cast<void**>(
                   static_cast<std::uint8_t*>(playerVehicle) +
                   sizeof(void*))

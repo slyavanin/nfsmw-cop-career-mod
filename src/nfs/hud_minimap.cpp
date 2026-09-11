@@ -6,8 +6,11 @@
 
 namespace cpa::nfs
 {
-namespace
-{
+
+namespace {
+constexpr std::uint32_t kBlueCycleEnd = 2u;
+constexpr std::uint32_t kRedCycleBegin = 4u;
+constexpr std::uint32_t kRedCycleEnd = 6u;
 
 using TSetUIObjectColor =
     void(CPA_CDECL*)(void*, std::uint32_t);
@@ -79,11 +82,11 @@ std::uint32_t CHudMinimap::ResolvePolicePlayerColor(
     {
         return kPatrolColor;
     }
-    if (nColorCycle <= 2u)
+    if (nColorCycle <= kBlueCycleEnd)
     {
         return kPursuitBlue;
     }
-    if (nColorCycle >= 4u && nColorCycle <= 6u)
+    if (nColorCycle >= kRedCycleBegin && nColorCycle <= kRedCycleEnd)
     {
         return kPursuitRed;
     }

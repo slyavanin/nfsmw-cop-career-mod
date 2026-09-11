@@ -1,4 +1,7 @@
 #include "runtime/police_runtime.hpp"
+#include "core/numeric_constants.hpp"
+
+#include <cstddef>
 #include "nfs/cop_spawn_service.hpp"
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
@@ -71,7 +74,7 @@ float PoliceRuntime::BackupCountdownSeconds(
     }
     return static_cast<float>(
         m_config.m_dwBackupArrivalMs - elapsed) /
-        1000.0f;
+        cpa::numeric::MillisecondsPerSecond;
 }
 
 void PoliceRuntime::AppendBackupCountdownToHudText(
@@ -84,7 +87,8 @@ void PoliceRuntime::AppendBackupCountdownToHudText(
         return;
     }
 
-    char suffix[24]{};
+    static constexpr std::size_t kSuffixCapacity = 24;
+    char suffix[kSuffixCapacity]{};
     wsprintfA(
         suffix,
         " - BACKUP %lds",
@@ -126,7 +130,8 @@ bool PoliceRuntime::ReleasePoliceBackupCapacityLease() {
         return false;
     }
 
-    char line[160]{};
+    static constexpr std::size_t kLineCapacity = 160;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "police backup capacity restored: manager=%p maximum=%ld",
@@ -170,7 +175,8 @@ bool PoliceRuntime::EnsurePoliceBackupCapacity(
         return false;
     }
 
-    char line[176]{};
+    static constexpr std::size_t kLineCapacity = 176;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "police backup capacity leased: manager=%p maximum=%ld->%ld",
@@ -313,7 +319,8 @@ void PoliceRuntime::SynchronizePoliceBackup(
             ++m_world.m_nBackupFallbackAttempts;
             m_world.m_dwBackupFallbackAttemptAt =
                 now + kBackupFallbackRetryMs;
-            char line[288]{};
+            static constexpr std::size_t kLineCapacity = 288;
+            char line[kLineCapacity]{};
             wsprintfA(
                 line,
                 "backup arrival fallback: pursuit=%p target=%p vehicle=%s attempt=%ld/%ld serviceDispatched=%ld",
@@ -328,7 +335,8 @@ void PoliceRuntime::SynchronizePoliceBackup(
 
     if (liveUnits > 1 || managedUnits > 0) {
         if (!m_world.m_bBackupSpawnObserved) {
-            char line[176]{};
+            static constexpr std::size_t kLineCapacity = 176;
+            char line[kLineCapacity]{};
             wsprintfA(
                 line,
                 "native police backup observed: pursuit=%p live=%ld managed=%ld",
@@ -385,7 +393,8 @@ int PoliceRuntime::OnPursuitSupportRequest(void* pursuit) {
         pursuit,
         IPursuitView(pursuit).GetNumCops(),
         GetTickCount());
-    char line[208]{};
+    static constexpr std::size_t kLineCapacity = 208;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "native IPursuit initial support granted: "

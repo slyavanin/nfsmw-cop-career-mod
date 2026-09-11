@@ -1,4 +1,5 @@
 #include "nfs/icon_scroller_menu_framework.hpp"
+#include "core/x86.hpp"
 
 #include <windows.h>
 
@@ -19,7 +20,7 @@ namespace
 constexpr std::size_t kFactoryRecordSize = 8u;
 constexpr std::size_t kFactoryNameOffset = 0u;
 constexpr std::size_t kFactoryFunctionOffset = 4u;
-constexpr std::size_t kScreenVirtualCount = 5u;
+constexpr std::size_t kScreenVirtualCount = game::slot::FrontendScreenVirtualCount;
 constexpr std::size_t kNotifySlot = 1u;
 constexpr std::size_t kRefreshSlot = 3u;
 constexpr std::uint32_t kMaximumOptionTraversal = 32u;
@@ -39,19 +40,19 @@ bool IsExecutableFunction(const void* pFunction)
 bool BuildRelativeCall(
     std::uintptr_t nPreferredAddress,
     const void* pDestination,
-    std::uint8_t (&call)[5])
+    std::uint8_t (&call)[cpa::x86::RelativeBranchSize])
 {
     auto* const pInstruction = reinterpret_cast<std::uint8_t*>(
         GameMemory::Rebase(nPreferredAddress));
     const std::intptr_t nDisplacement =
         reinterpret_cast<std::intptr_t>(pDestination) -
-        reinterpret_cast<std::intptr_t>(pInstruction + 5u);
+        reinterpret_cast<std::intptr_t>(pInstruction + cpa::x86::RelativeBranchSize);
     if (!pDestination || nDisplacement < INT32_MIN ||
         nDisplacement > INT32_MAX)
     {
         return false;
     }
-    call[0] = 0xE8u;
+    call[0] = cpa::x86::CallRelative;
     const auto nRelative =
         static_cast<std::int32_t>(nDisplacement);
     std::memcpy(call + 1u, &nRelative, sizeof(nRelative));
@@ -175,7 +176,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     m_pPreviousFactory = *pFactoryField;
     m_pAddOption = RebasedFunction<TAddOption>(
         game::address::function::IconScrollerAddOption);
-    std::uint8_t replacementCall[5]{};
+    std::uint8_t replacementCall[cpa::x86::RelativeBranchSize]{};
     if (!IsExecutableFunction(
             reinterpret_cast<const void*>(m_pAddOption)) ||
         !BuildRelativeCall(
@@ -225,7 +226,8 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
         sizeof(*pFactoryField));
     m_bInstalled = true;
 
-    char szLine[160]{};
+    static constexpr std::size_t kLineCapacity = 160;
+    char szLine[kLineCapacity]{};
     wsprintfA(
         szLine,
         "IconScroller menu framework installed for %s with %u variant(s)",
@@ -421,7 +423,8 @@ bool CIconScrollerMenuFramework::ApplyMenu(
         if (!GameMemory::IsReadable(
                 pOption, game::layout::IconOptionSize))
         {
-            char szLine[160]{};
+            static constexpr std::size_t kLineCapacity = 160;
+            char szLine[kLineCapacity]{};
             wsprintfA(
                 szLine,
                 "IconScroller variant '%s' could not match item '%s' (%08X)",
@@ -432,7 +435,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(
         }
         auto** const pVTable = *reinterpret_cast<void***>(pOption);
         if (!GameMemory::IsReadable(
-                pVTable, 2u * sizeof(void*)) ||
+                pVTable, game::slot::IconOptionVirtualCount * sizeof(void*)) ||
             !IsExecutableFunction(pVTable[0]) ||
             !IsExecutableFunction(pVTable[1]))
         {
@@ -493,7 +496,8 @@ bool CIconScrollerMenuFramework::ApplyMenu(
         return false;
     }
     RefreshPresentation(pScreen);
-    char szLine[160]{};
+    static constexpr std::size_t kLineCapacity = 160;
+    char szLine[kLineCapacity]{};
     wsprintfA(
         szLine,
         "IconScroller variant '%s' applied with %u native item(s)",
@@ -558,14 +562,14 @@ void* CIconScrollerMenuFramework::FindOptionByIconHash(
         static_cast<std::uint8_t*>(pCurrent) +
         game::layout::IconOptionNextLink;
     for (std::size_t nDirection = 0u;
-         nDirection < 2u; ++nDirection)
+         nDirection < game::layout::IntrusiveListDirectionCount; ++nDirection)
     {
         void* pLink = pCurrentLink;
         for (std::uint32_t nProbe = 0u;
              nProbe < kMaximumOptionTraversal; ++nProbe)
         {
             if (!GameMemory::IsReadable(
-                    pLink, 2u * sizeof(void*)))
+                    pLink, game::layout::IntrusiveListLinkSize))
             {
                 break;
             }
@@ -576,7 +580,7 @@ void* CIconScrollerMenuFramework::FindOptionByIconHash(
                 break;
             }
             if (!GameMemory::IsReadable(
-                    pLink, 2u * sizeof(void*)))
+                    pLink, game::layout::IntrusiveListLinkSize))
             {
                 break;
             }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/virtual_slots.hpp"
+
 #include <array>
 #include <cstddef>
 #include <type_traits>
@@ -34,7 +36,7 @@ private:
         PlayerAttachableAdapter* self, void* activity);
     static bool CPA_THISCALL ContainsNative(
         PlayerAttachableAdapter* self, void* activity);
-    static std::array<void*, 4>& NativeVtable();
+    static std::array<void*, game::slot::AttachableVirtualCount>& NativeVtable();
 
 public:
     // Native ABI: vtable and COM owner must be the first two fields.

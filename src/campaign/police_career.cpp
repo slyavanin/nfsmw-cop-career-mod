@@ -1,12 +1,15 @@
 #include "campaign/police_career.hpp"
+#include "campaign/police_campaign.hpp"
 
 #include <cmath>
 #include <limits>
 
 namespace cpa {
-namespace {
 
-constexpr std::array<PoliceCareerRankDefinition, 5> kRanks{{
+namespace {
+constexpr double kArrestExperiencePerHeatLevel = 1000.0;
+
+constexpr std::array<PoliceCareerRankDefinition, kPoliceCareerRankCount> kRanks{{
     {
         PoliceCareerRank::PatrolOfficer,
         "POLICE_RANK_PATROL_OFFICER",
@@ -46,7 +49,7 @@ constexpr std::array<PoliceCareerRankDefinition, 5> kRanks{{
 
 }  // namespace
 
-const std::array<PoliceCareerRankDefinition, 5>&
+const std::array<PoliceCareerRankDefinition, kPoliceCareerRankCount>&
 PoliceCareerProgression::Ranks() {
     return kRanks;
 }
@@ -54,7 +57,7 @@ PoliceCareerProgression::Ranks() {
 const PoliceCareerRankDefinition*
 PoliceCareerProgression::RankForBin(
     std::uint8_t currentBin) {
-    if (currentBin < 1 || currentBin > 16) {
+    if (currentBin < 1 || currentBin > PoliceCampaignFirstBin) {
         return nullptr;
     }
     for (const auto& rank : Ranks()) {
@@ -82,7 +85,7 @@ std::uint32_t PoliceCareerProgression::ExperienceToNextRank(std::uint32_t experi
 std::uint32_t PoliceCareerProgression::ArrestExperience(float heat) {
     if (!std::isfinite(heat) || heat < 1.0f) return 0u;
     // Heat rises fractionally between pursuit levels. Only a reached level counts.
-    const double reward = std::floor(static_cast<double>(heat)) * 1000.0;
+    const double reward = std::floor(static_cast<double>(heat)) * kArrestExperiencePerHeatLevel;
     const auto maximum = std::numeric_limits<std::uint32_t>::max();
     return reward >= maximum ? maximum : static_cast<std::uint32_t>(reward);
 }
@@ -95,8 +98,8 @@ std::uint32_t PoliceCareerProgression::AddExperience(
 
 std::size_t PoliceCareerProgression::ClosedCaseCount(
     std::uint8_t currentBin) {
-    return currentBin >= 1 && currentBin <= 16
-        ? static_cast<std::size_t>(16u - currentBin)
+    return currentBin >= 1 && currentBin <= PoliceCampaignFirstBin
+        ? static_cast<std::size_t>(PoliceCampaignFirstBin - currentBin)
         : 0u;
 }
 

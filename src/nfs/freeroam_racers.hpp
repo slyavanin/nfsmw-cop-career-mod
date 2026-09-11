@@ -11,6 +11,7 @@ namespace cpa::nfs {
 // pointers into the outgoing world or temporary GRacerInfo records.
 class CFreeroamRacers final {
 public:
+    static constexpr std::size_t MaximumRacers = 3;
     void Update(const IVehicleView& player, bool enabled, bool paused,
                 std::uint32_t now);
     bool KeepsVehicle(const IVehicleView& vehicle) const;
@@ -22,7 +23,7 @@ private:
         bool retiring = false;
         std::uint32_t distantSince = 0;
     };
-    std::array<Racer, 3> m_racers{};
+    std::array<Racer, MaximumRacers> m_racers{};
     std::uint32_t m_nextSpawn = 0;
     std::uint32_t m_nextUpdate = 0;
     bool m_wasReady = false;

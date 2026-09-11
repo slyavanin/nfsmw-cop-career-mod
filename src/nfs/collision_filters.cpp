@@ -1,4 +1,7 @@
 #include "nfs/collision_filters.hpp"
+#include "nfs/mw05/constants.hpp"
+#include "core/x86.hpp"
+#include "core/platform_constants.hpp"
 
 #include <cmath>
 #include <cstring>
@@ -11,8 +14,9 @@
 #include "nfs/language.hpp"
 
 namespace cpa::nfs {
-namespace {
 
+namespace { constexpr std::size_t kCollisionHookPatchCount = 6; }
+namespace {
 
 // Local exe 325304a2...a968: 783C98h skips collision instances when their
 // flags intersect the query mask. Live BARRIER_SPLINE_500/501/502/505/520/2021
@@ -31,7 +35,7 @@ bool IsWritableObject(void* object, std::size_t size) {
     if (!object || !VirtualQuery(object, &info, sizeof(info)) ||
         info.State != MEM_COMMIT || (info.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
         return false;
-    const auto protection = info.Protect & 0xFF;
+    const auto protection = info.Protect & cpa::platform::PageProtectionMask;
     const auto start = reinterpret_cast<std::uintptr_t>(object);
     const auto end = reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize;
     return (protection == PAGE_READWRITE || protection == PAGE_WRITECOPY ||
@@ -122,17 +126,17 @@ bool IVehicleView::HasDirectViewOf(const IVehicleView& target) const {
     // uses physics coordinates (Y up). The conversion at camera callsite
     // 470E93h is only for camera-space input and must not be repeated here.
     // Raise the segment to driver height instead of tracing along the road.
-    alignas(16) float segment[8] = {
-        from->x, from->y + 1.0f, from->z, 0.0f,
-        to->x, to->y + 1.0f, to->z, 0.0f};
+    alignas(game::layout::NativeVectorAlignment) float segment[game::world_collision::SegmentFloatCount] = {
+        from->x, from->y + game::world_collision::DriverHeightMeters, from->z, 0.0f,
+        to->x, to->y + game::world_collision::DriverHeightMeters, to->z, 0.0f};
     for (float coordinate : segment) {
         if (!std::isfinite(coordinate)) return false;
     }
-    std::uint32_t query[2] = {0, 3};
-    alignas(16) std::uint8_t result[0x58] = {};
+    std::uint32_t query[game::world_collision::QueryWordCount] = {0, game::world_collision::VisibilityMask};
+    alignas(game::layout::NativeVectorAlignment) std::uint8_t result[game::layout::WorldCollisionResultSize] = {};
     const auto queryWorld = reinterpret_cast<QueryWorldFn>(GameMemory::Rebase(
         game::address::function::QueryWorldCollision));
-    return queryWorld(query, segment, result, 2) == 0;
+    return queryWorld(query, segment, result, game::world_collision::VisibilityQueryMode) == 0;
 }
 
 bool CPlayerBarrierFilter::IsSupported() {
@@ -215,22 +219,22 @@ bool CCameraBarrierFilter::Install(bool (*enabled)()) {
 
     struct CallPatch {
         std::uintptr_t address;
-        std::uint8_t expected[5];
-        std::uint8_t replacement[5];
-    } patches[6]{};
+        std::uint8_t expected[cpa::x86::RelativeBranchSize];
+        std::uint8_t replacement[cpa::x86::RelativeBranchSize];
+    } patches[kCollisionHookPatchCount]{};
     std::size_t count = 0;
     const auto prepare = [&](std::uintptr_t address, std::uintptr_t original, const void* hook) {
         auto& patch = patches[count++];
         patch.address = address;
         auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(address));
-        patch.expected[0] = patch.replacement[0] = 0xE8;
-        const auto oldOffset = static_cast<std::int32_t>(original - (address + 5));
+        patch.expected[0] = patch.replacement[0] = cpa::x86::CallRelative;
+        const auto oldOffset = static_cast<std::int32_t>(original - (address + cpa::x86::RelativeBranchSize));
         const auto newOffset = static_cast<std::int32_t>(
-            reinterpret_cast<std::intptr_t>(hook) - reinterpret_cast<std::intptr_t>(call + 5));
+            reinterpret_cast<std::intptr_t>(hook) - reinterpret_cast<std::intptr_t>(call + cpa::x86::RelativeBranchSize));
         std::memcpy(patch.expected + 1, &oldOffset, sizeof(oldOffset));
         std::memcpy(patch.replacement + 1, &newOffset, sizeof(newOffset));
-        return GameMemory::IsExecutableAddress(call) && GameMemory::IsReadable(call, 5) &&
-            std::memcmp(call, patch.expected, 5) == 0;
+        return GameMemory::IsExecutableAddress(call) && GameMemory::IsReadable(call, cpa::x86::RelativeBranchSize) &&
+            std::memcmp(call, patch.expected, cpa::x86::RelativeBranchSize) == 0;
     };
     for (auto address : game::address::callsite::CorrectCameraCollision)
         if (!prepare(address, game::address::function::CorrectCameraCollision,
@@ -241,10 +245,10 @@ bool CCameraBarrierFilter::Install(bool (*enabled)()) {
 
     for (std::size_t i = 0; i < count; ++i) {
         const auto& patch = patches[i];
-        if (!CodePatcher::Patch(patch.address, patch.expected, patch.replacement, 5, false)) {
+        if (!CodePatcher::Patch(patch.address, patch.expected, patch.replacement, cpa::x86::RelativeBranchSize, false)) {
             while (i > 0) {
                 const auto& previous = patches[--i];
-                CodePatcher::Patch(previous.address, previous.expected, previous.replacement, 5, true);
+                CodePatcher::Patch(previous.address, previous.expected, previous.replacement, cpa::x86::RelativeBranchSize, true);
             }
             // Any adapter left after a failed rollback remains a native passthrough.
             return false;

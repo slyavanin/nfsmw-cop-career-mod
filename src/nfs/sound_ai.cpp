@@ -1,4 +1,5 @@
 #include "nfs/sound_ai.hpp"
+#include "nfs/mw05/constants.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -48,7 +49,7 @@ constexpr std::size_t kActivityNodeAttachable = 0x08u;
 
 void* ResolveObjectAttachable(void* object) {
     if (!GameMemory::IsReadable(
-            object, sizeof(void*) * 2)) {
+            object, game::layout::ComObjectSize)) {
         return nullptr;
     }
     void* comObject = *reinterpret_cast<void**>(
@@ -101,7 +102,7 @@ bool SoundAiFacade::SynchronizePlayerContext(
     const float speed = target.GetAbsoluteSpeed();
     const Vector3* targetPosition = target.GetPosition();
     const Vector3* playerPosition = player.GetPosition();
-    if (!std::isfinite(heat) || heat < 1.0f || heat > 10.0f ||
+    if (!std::isfinite(heat) || heat < 1.0f || heat > game::sound_ai::MaximumHeat ||
         !std::isfinite(speed) || !targetPosition || !playerPosition) return false;
 
     // UpdatePerpVehicle (0x71D080) reads LOCAL IPlayer, including the police
@@ -113,7 +114,7 @@ bool SoundAiFacade::SynchronizePlayerContext(
     using FindCollectionFn = void*(CPA_CDECL*)(std::uint32_t, std::uint32_t);
     using AssignCollectionFn = void(CPA_THISCALL*)(void*, void*);
     void* simable = target.GetSimable().GetNativeObject();
-    auto getAttributes = GameMemory::VirtualFunction<GetAttributesFn>(simable, 17);
+    auto getAttributes = GameMemory::VirtualFunction<GetAttributesFn>(simable, game::slot::SimableGetAttributes);
     if (!getAttributes ||
         !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getAttributes)) ||
         !IsSupportedNativeFunction(game::address::function::AttribFindCollection,
@@ -123,24 +124,24 @@ bool SoundAiFacade::SynchronizePlayerContext(
             profile::kExpectedAttribAssignCollection,
             sizeof(profile::kExpectedAttribAssignCollection))) return false;
     void* attributes = getAttributes(simable);
-    if (!GameMemory::IsReadable(attributes, 8)) return false;
-    void* collection = game::Field<void*>(attributes, 4);
-    if (!GameMemory::IsReadable(collection, 0x24)) return false;
-    const auto key = game::Field<std::uint32_t>(collection, 0x20);
+    if (!GameMemory::IsReadable(attributes, game::layout::AttributeInstanceCollectionExtent)) return false;
+    void* collection = game::Field<void*>(attributes, game::layout::AttributeInstanceCollection);
+    if (!GameMemory::IsReadable(collection, game::layout::AttributeCollectionSize)) return false;
+    const auto key = game::Field<std::uint32_t>(collection, game::layout::AttributeCollectionKey);
     void* soundAttributes = static_cast<std::uint8_t*>(soundAi) +
         game::layout::SoundAiPerpAttributes;
-    void* currentCollection = game::Field<void*>(soundAttributes, 4);
-    if (!GameMemory::IsReadable(currentCollection, 0x24) ||
-        game::Field<std::uint32_t>(currentCollection, 0x20) != key) {
+    void* currentCollection = game::Field<void*>(soundAttributes, game::layout::AttributeInstanceCollection);
+    if (!GameMemory::IsReadable(currentCollection, game::layout::AttributeCollectionSize) ||
+        game::Field<std::uint32_t>(currentCollection, game::layout::AttributeCollectionKey) != key) {
         auto findCollection = reinterpret_cast<FindCollectionFn>(
             GameMemory::Rebase(game::address::function::AttribFindCollection));
-        void* replacement = findCollection(0x4A97EC8Fu, key);
+        void* replacement = findCollection(game::sound_ai::PerpetratorAttributeClass, key);
         if (!replacement) return false;
         reinterpret_cast<AssignCollectionFn>(GameMemory::Rebase(
             game::address::function::AttribAssignCollection))(soundAttributes, replacement);
     }
     game::Field<int>(soundAi, game::layout::SoundAiHeat) = static_cast<int>(heat);
-    game::Field<float>(soundAi, game::layout::SoundAiPerpSpeedMph) = speed * 2.2369363f;
+    game::Field<float>(soundAi, game::layout::SoundAiPerpSpeedMph) = speed * game::sound_ai::MilesPerHourPerMeterPerSecond;
 
     const float dx = targetPosition->x - playerPosition->x;
     const float dy = targetPosition->y - playerPosition->y;
@@ -163,7 +164,7 @@ bool SoundAiFacade::IsActivePursuitFocus(int focus) {
 }
 
 bool SoundAiFacade::IsUsableInterface(void* object) {
-    if (!GameMemory::IsReadable(object, sizeof(void*) * 2)) {
+    if (!GameMemory::IsReadable(object, game::layout::ComObjectSize)) {
         return false;
     }
     auto** table = *reinterpret_cast<void***>(object);
@@ -322,7 +323,7 @@ bool SoundAiFacade::IsObjectAttached(
     void* attachable =
         ResolveObjectAttachable(object);
     if (!GameMemory::IsReadable(
-            attachable, sizeof(void*) * 2)) {
+            attachable, game::layout::ComObjectSize)) {
         return false;
     }
 
@@ -341,7 +342,7 @@ bool SoundAiFacade::IsObjectAttached(
     const auto count = *reinterpret_cast<const std::uint32_t*>(
         static_cast<const std::uint8_t*>(implementation) +
         kActivityObjectCount);
-    if (!GameMemory::IsReadable(sentinel, sizeof(void*) * 2) ||
+    if (!GameMemory::IsReadable(sentinel, game::layout::IntrusiveListLinkSize) ||
         count > static_cast<std::uint32_t>(
                     kMaximumActivityObjects)) {
         return false;
@@ -691,8 +692,8 @@ SoundAiFacade::DispatchPursuitStartReport(
         game::layout::SetupFlowStage);
     const int setupState = game::Field<int>(
         update.setupFlow, game::layout::SetupFlowState);
-    if ((setupState == 2 && update.setupStageBefore != 0) ||
-        setupState == 999 || setupState == -1) {
+    if ((setupState == game::sound_ai::SetupExchangeState && update.setupStageBefore != 0) ||
+        setupState == game::sound_ai::SetupTerminalState || setupState == -1) {
         // Native SetupFlow already completed or started the exchange.
         // Treat it as handled so the police-player bridge never replays it.
         update.setupStageAfter =
@@ -701,7 +702,7 @@ SoundAiFacade::DispatchPursuitStartReport(
         update.dispatched = true;
         return update;
     }
-    if (setupState != 2 ||
+    if (setupState != game::sound_ai::SetupExchangeState ||
         update.focus != game::layout::SoundAiFocusPursuit ||
         (update.pursuitState != 0 && update.pursuitState != 1)) {
         return update;
@@ -760,7 +761,7 @@ SoundAiFacade::DispatchPursuitStartReport(
     update.dispatched =
         update.setupStageAfter >
         update.setupStageBefore ||
-        game::Field<int>(update.setupFlow, 4) == -1;
+        game::Field<int>(update.setupFlow, game::layout::SetupFlowState) == -1;
     return update;
 }
 
@@ -1030,18 +1031,18 @@ SoundAiFacade::PreparePursuitStartContext(
     }
 
     void* setup = game::Field<void*>(soundAi, game::layout::SoundAiSetupFlow);
-    if (!GameMemory::IsReadable(setup, 0x20) ||
+    if (!GameMemory::IsReadable(setup, game::layout::SetupFlowSize) ||
         *reinterpret_cast<void***>(setup) != reinterpret_cast<void**>(
             GameMemory::Rebase(game::address::vtable::SetupFlow))) return update;
     auto** table = *reinterpret_cast<void***>(setup);
     // SetupFlow::Reset and Flow::SetState; reset only for a new pursuit.
     static constexpr std::uint8_t resetBytes[] = {0x56, 0x8B, 0xF1, 0x8B, 0x06};
-    static constexpr std::uint8_t stateBytes[] = {0x8B, 0x41, 0x04, 0x8B, 0x54, 0x24, 0x04};
-    if (!GameMemory::IsReadable(table, 6 * sizeof(void*)) ||
-        table[5] != reinterpret_cast<void*>(GameMemory::Rebase(0x00700780u)) ||
-        table[3] != reinterpret_cast<void*>(GameMemory::Rebase(0x00700680u)) ||
-        !IsSupportedNativeFunction(0x00700780u, resetBytes, sizeof(resetBytes)) ||
-        !IsSupportedNativeFunction(0x00700680u, stateBytes, sizeof(stateBytes)) ||
+    static constexpr std::uint8_t stateBytes[] = {0x8B, 0x41, 0x04, 0x8B, 0x54, game::layout::AttributeCollectionSize, 0x04};
+    if (!GameMemory::IsReadable(table, game::slot::FlowVirtualCount * sizeof(void*)) ||
+        table[game::slot::FlowReset] != reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::SetupFlowReset)) ||
+        table[game::slot::FlowSetState] != reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::FlowSetState)) ||
+        !IsSupportedNativeFunction(game::address::function::SetupFlowReset, resetBytes, sizeof(resetBytes)) ||
+        !IsSupportedNativeFunction(game::address::function::FlowSetState, stateBytes, sizeof(stateBytes)) ||
         !IsSupportedNativeFunction(
             game::address::function::ClearPoliceSpeechQueue,
             profile::kExpectedClearPoliceSpeechQueue,
@@ -1051,14 +1052,14 @@ SoundAiFacade::PreparePursuitStartContext(
     // rebinding, never during a target switch or every speech retry.
     reinterpret_cast<void(CPA_CDECL*)()>(GameMemory::Rebase(
         game::address::function::ClearPoliceSpeechQueue))();
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(table[5])(setup);
+    reinterpret_cast<void(CPA_THISCALL*)(void*)>(table[game::slot::FlowReset])(setup);
     // Explicit short vehicle-stop exchange. State 1 chooses a setup type
     // from racer-specific observations; PlayerCar has no such AI task.
     game::Field<int>(setup, game::layout::SetupFlowType) = 1;
-    game::Field<std::uint8_t>(setup, 0x18) = 0;
-    game::Field<std::uint8_t>(setup, 0x19) = 0;
+    game::Field<std::uint8_t>(setup, game::layout::SetupFlowFlag18) = 0;
+    game::Field<std::uint8_t>(setup, game::layout::SetupFlowFlag19) = 0;
     game::Field<std::int16_t>(setup, game::layout::SetupFlowReportingUnit) = 0;
-    reinterpret_cast<void(CPA_THISCALL*)(void*, int)>(table[3])(setup, 2);
+    reinterpret_cast<void(CPA_THISCALL*)(void*, int)>(table[game::slot::FlowSetState])(setup, game::sound_ai::SetupExchangeState);
 
     auto& focus = game::Field<int>(
         soundAi, game::layout::SoundAiFocus);
@@ -1080,7 +1081,7 @@ SoundAiFacade::PreparePursuitStartContext(
         game::layout::SoundAiPursuitStateActive;
     // Native recovery clears 0x1200 at 0x720A83 in addition to the busted
     // marker retained by the police-player outcome bridge.
-    flags &= ~(game::layout::SoundAiFlagBusted | 0x1200u);
+    flags &= ~(game::layout::SoundAiFlagBusted | game::sound_ai::RecoveryFlags);
 
     update.focus = focus;
     update.flags = flags;
@@ -1235,7 +1236,7 @@ SoundAiFacade::DispatchAiPerpBustedOutcome(
     for (auto* pair = begin; pair && pair != end; ++pair) {
         if (pair->actor == actor) registered = true;
     }
-    if (!registered || GetVoiceMethodAddress(actor, 56) !=
+    if (!registered || GetVoiceMethodAddress(actor, game::slot::EaxCopReportArrest) !=
             GameMemory::Rebase(game::address::function::EaxCopReportArrest) ||
         !IsSupportedNativeFunction(game::address::function::EaxCopReportArrest,
             profile::kExpectedEaxCopReportArrest,

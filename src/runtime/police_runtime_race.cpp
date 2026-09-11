@@ -1,4 +1,8 @@
 #include "runtime/police_runtime.hpp"
+#include <limits>
+
+#include <cstddef>
+#include "core/platform_constants.hpp"
 #include "runtime/runtime_constants.hpp"
 #include "nfs/feng_package.hpp"
 #include <algorithm>
@@ -101,12 +105,13 @@ void PoliceRuntime::FinalizePoliceRace(
             m_policeCareerProfile.RecordRaceResult(
                 victory,
                 static_cast<std::uint8_t>(std::min(
-                    std::max(arrestedCount, 0), 255)),
+                    std::max(arrestedCount, 0), kMaximumCampaignResultCount)),
                 static_cast<std::uint8_t>(std::min(
-                    std::max(escapedCount, 0), 255)),
+                    std::max(escapedCount, 0), kMaximumCampaignResultCount)),
                 victory ? raceStatus.GetCareerCashReward() : 0u);
         if (campaignResult.bChanged) {
-            char campaignLine[320]{};
+            static constexpr std::size_t kCampaignLineCapacity = 320;
+            char campaignLine[kCampaignLineCapacity]{};
             wsprintfA(
                 campaignLine,
                 "Police Career result committed: victory=%ld "
@@ -138,7 +143,8 @@ void PoliceRuntime::FinalizePoliceRace(
     // event-scoped finish roster until GRaceStatus leaves this world;
     // otherwise the finished racers become valid pursuit targets again
     // during the transition.
-    char line[352]{};
+    static constexpr std::size_t kLineCapacity = 352;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "police %s objective handed to native race finish: "
@@ -232,7 +238,7 @@ void PoliceRuntime::ShowPendingPostRaceResults(CHudWidgetArray& hud) {
         }
     }
     if (m_world.m_bRaceDefeatMessageShown &&
-        static_cast<DWORD>(GetTickCount() - m_world.m_dwRaceDefeatMessageAt) < 3000u) {
+        static_cast<DWORD>(GetTickCount() - m_world.m_dwRaceDefeatMessageAt) < kRaceDefeatMessageDurationMs) {
         return;
     }
     m_world.m_bRaceDefeatMessageShown = false;
@@ -283,7 +289,7 @@ bool PoliceRuntime::UpdatePoliceRaceObjective(
     // Observe the edge even while joining/active or paused: holding H
     // must not start another pursuit when the current target disappears.
     const bool keyDown =
-        (GetAsyncKeyState(m_config.m_nPursuitKey) & 0x8000) != 0;
+        (GetAsyncKeyState(m_config.m_nPursuitKey) & cpa::platform::KeyDownMask) != 0;
     const bool keyPressed = keyDown &&
         !m_pursuit.GetDetection().m_bPursuitKeyWasDown;
     m_pursuit.GetDetection().m_bPursuitKeyWasDown = keyDown;
@@ -356,7 +362,8 @@ bool PoliceRuntime::UpdatePoliceRaceObjective(
         m_world.m_pCompletedPoliceRaceEvent = nullptr;
         m_race.GetRuntime().m_bFinishSuppressionLogged = false;
         m_race.GetRuntime().m_dwNextPursuit = now;
-        char line[160]{};
+        static constexpr std::size_t kLineCapacity = 160;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "police race objective active: mode=%ld arrest all %ld racers",
@@ -364,7 +371,8 @@ bool PoliceRuntime::UpdatePoliceRaceObjective(
         DebugWrite(line);
     }
     if (update.objectiveChanged) {
-        char line[192]{};
+        static constexpr std::size_t kLineCapacity = 192;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "police race objective: arrested=%ld/%ld "
@@ -401,7 +409,7 @@ bool PoliceRuntime::UpdatePoliceRaceObjective(
     }
     if (!target && m_pursuit.TargetCount() > 0) {
         float nearest =
-            3.402823466e+38F;
+            std::numeric_limits<float>::max();
         for (int index = 0;
              index < m_pursuit.TargetCount();
              ++index) {
@@ -426,12 +434,13 @@ bool PoliceRuntime::UpdatePoliceRaceObjective(
     if (!DispatchNativeCopToSpeedingRacer(
             playerVehicle, playerSimable,
             *target)) {
-        m_race.GetRuntime().m_dwNextPursuit = now + 250u;
+        m_race.GetRuntime().m_dwNextPursuit = now + kRacePursuitRetryMs;
         return false;
     }
     m_race.GetRuntime().m_dwNextPursuit =
         now + m_config.m_dwPursuitRequestCooldown;
-    char line[192]{};
+    static constexpr std::size_t kLineCapacity = 192;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "police race pursuit dispatched by pursuit key: "

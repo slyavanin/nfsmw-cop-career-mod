@@ -1,3 +1,4 @@
+#include "core/x86.hpp"
 #include "hooks/game_hook_installer.hpp"
 
 #include <cstring>
@@ -14,11 +15,11 @@ bool GameHookInstaller::InstallArrestedRacerMinimapHook() {
     // Only the racer marker list's IsActive call is redirected. Native
     // code skips this vehicle, packs remaining markers, then hides unused slots.
     constexpr std::uint8_t expected[] = {0xFF, 0x92, 0x88, 0, 0, 0};
-    std::uint8_t replacement[] = {0xE8, 0, 0, 0, 0, 0x90};
+    std::uint8_t replacement[] = {cpa::x86::CallRelative, 0, 0, 0, 0, cpa::x86::Nop};
     constexpr auto address = game::address::callsite::MinimapRacerIsActive;
     const auto displacement = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(m_callbacks.HookMinimapRacerIsActive) -
-        static_cast<std::intptr_t>(GameMemory::Rebase(address) + 5));
+        static_cast<std::intptr_t>(GameMemory::Rebase(address) + cpa::x86::RelativeBranchSize));
     std::memcpy(replacement + 1, &displacement, sizeof(displacement));
     if (!cpa::CodePatcher::Patch(address, expected, replacement,
             sizeof(expected), false)) {
@@ -33,18 +34,18 @@ bool GameHookInstaller::InstallArrestedRacerMinimapHook() {
 bool GameHookInstaller::InstallPoliceMinimapVisibilityHook() {
     if (m_hooks.m_bPoliceMinimapVisibilityInstalled) return true;
     constexpr std::uint8_t gate[] = {0x8A, 0x0D, 0x00, 0xCF, 0x91, 0x00};
-    const auto* gateAddress = reinterpret_cast<const void*>(GameMemory::Rebase(0x00579E48u));
+    const auto* gateAddress = reinterpret_cast<const void*>(GameMemory::Rebase(game::address::function::MinimapPoliceVisibilityGate));
     if (!GameMemory::IsReadable(gateAddress, sizeof(gate)) ||
         std::memcmp(gateAddress, gate, sizeof(gate)) != 0) {
         DebugWrite("police minimap visibility signature mismatch; override disabled");
         return false;
     }
-    constexpr std::uint8_t expected[] = {0xE8, 0xFE, 0xC0, 0xFD, 0xFF};
-    std::uint8_t replacement[] = {0xE8, 0, 0, 0, 0};
+    constexpr std::uint8_t expected[] = {cpa::x86::CallRelative, 0xFE, 0xC0, 0xFD, 0xFF};
+    std::uint8_t replacement[] = {cpa::x86::CallRelative, 0, 0, 0, 0};
     constexpr auto address = game::address::callsite::MinimapUpdatePolice;
     const auto displacement = static_cast<std::int32_t>(
         reinterpret_cast<std::intptr_t>(m_callbacks.HookMinimapUpdatePolice) -
-        static_cast<std::intptr_t>(GameMemory::Rebase(address) + 5));
+        static_cast<std::intptr_t>(GameMemory::Rebase(address) + cpa::x86::RelativeBranchSize));
     std::memcpy(replacement + 1, &displacement, sizeof(displacement));
     if (!cpa::CodePatcher::Patch(address, expected, replacement,
             sizeof(expected), false)) {
@@ -107,18 +108,18 @@ bool GameHookInstaller::InstallFEPackageStartupHook() {
     }
 
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, stolenSize + 5u,
+        nullptr, stolenSize + cpa::x86::RelativeBranchSize,
         MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const std::int32_t jumpBack =
         static_cast<std::int32_t>(
             reinterpret_cast<std::intptr_t>(
                 target + stolenSize) -
             reinterpret_cast<std::intptr_t>(
-                trampoline + stolenSize + 5u));
+                trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1u,
         &jumpBack,
@@ -138,21 +139,21 @@ bool GameHookInstaller::InstallFEPackageStartupHook() {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const std::int32_t jumpToHook =
         static_cast<std::int32_t>(
             reinterpret_cast<std::intptr_t>(
                 m_callbacks.HookFEPackageStartup) -
             reinterpret_cast<std::intptr_t>(
-                target + 5u));
+                target + cpa::x86::RelativeBranchSize));
     std::memcpy(
         target + 1u,
         &jumpToHook,
         sizeof(jumpToHook));
-    for (std::size_t index = 5u;
+    for (std::size_t index = cpa::x86::RelativeBranchSize;
          index < stolenSize;
          ++index) {
-        target[index] = 0x90;
+        target[index] = cpa::x86::Nop;
     }
     DWORD ignored = 0;
     VirtualProtect(
@@ -192,18 +193,18 @@ bool GameHookInstaller::InstallCarSelectRefreshHook() {
     }
 
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, stolenSize + 5u,
+        nullptr, stolenSize + cpa::x86::RelativeBranchSize,
         MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const std::int32_t jumpBack =
         static_cast<std::int32_t>(
             reinterpret_cast<std::intptr_t>(
                 target + stolenSize) -
             reinterpret_cast<std::intptr_t>(
-                trampoline + stolenSize + 5u));
+                trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1u,
         &jumpBack,
@@ -223,21 +224,21 @@ bool GameHookInstaller::InstallCarSelectRefreshHook() {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const std::int32_t jumpToHook =
         static_cast<std::int32_t>(
             reinterpret_cast<std::intptr_t>(
                 m_callbacks.HookCarSelectRefresh) -
             reinterpret_cast<std::intptr_t>(
-                target + 5u));
+                target + cpa::x86::RelativeBranchSize));
     std::memcpy(
         target + 1u,
         &jumpToHook,
         sizeof(jumpToHook));
-    for (std::size_t index = 5u;
+    for (std::size_t index = cpa::x86::RelativeBranchSize;
          index < stolenSize;
          ++index) {
-        target[index] = 0x90;
+        target[index] = cpa::x86::Nop;
     }
     DWORD ignored = 0;
     VirtualProtect(
@@ -277,18 +278,18 @@ bool GameHookInstaller::InstallCarSelectNotifyHook() {
     }
 
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, stolenSize + 5u,
+        nullptr, stolenSize + cpa::x86::RelativeBranchSize,
         MEM_COMMIT | MEM_RESERVE,
         PAGE_EXECUTE_READWRITE));
     if (!trampoline) return false;
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = 0xE9;
+    trampoline[stolenSize] = cpa::x86::JumpRelative;
     const std::int32_t jumpBack =
         static_cast<std::int32_t>(
             reinterpret_cast<std::intptr_t>(
                 target + stolenSize) -
             reinterpret_cast<std::intptr_t>(
-                trampoline + stolenSize + 5u));
+                trampoline + stolenSize + cpa::x86::RelativeBranchSize));
     std::memcpy(
         trampoline + stolenSize + 1u,
         &jumpBack,
@@ -308,13 +309,13 @@ bool GameHookInstaller::InstallCarSelectNotifyHook() {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = 0xE9;
+    target[0] = cpa::x86::JumpRelative;
     const std::int32_t jumpToHook =
         static_cast<std::int32_t>(
             reinterpret_cast<std::intptr_t>(
                 m_callbacks.HookCarSelectNotify) -
             reinterpret_cast<std::intptr_t>(
-                target + 5u));
+                target + cpa::x86::RelativeBranchSize));
     std::memcpy(
         target + 1u,
         &jumpToHook,
@@ -366,13 +367,13 @@ bool GameHookInstaller::InstallHudPackageLoadHook() {
             &oldProtect)) {
         return false;
     }
-    call[0] = 0xE8;
+    call[0] = cpa::x86::CallRelative;
     const std::int32_t displacement =
         static_cast<std::int32_t>(
             reinterpret_cast<std::intptr_t>(
                 m_callbacks.HookHudPackageLoad) -
             reinterpret_cast<std::intptr_t>(
-                call + 5));
+                call + cpa::x86::RelativeBranchSize));
     std::memcpy(
         call + 1,
         &displacement,

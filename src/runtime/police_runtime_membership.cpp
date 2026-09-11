@@ -1,4 +1,6 @@
 #include "runtime/police_runtime.hpp"
+
+#include <cstddef>
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -310,7 +312,7 @@ void PoliceRuntime::SynchronizePolicePlayerPursuit(
             static_cast<DWORD>(
                 now -
                 m_pursuit.GetSession().joinStartedAt) >
-                4000u) {
+                kMembershipDiagnosticIntervalMs) {
             auto& selector =
                 m_pursuit.GetTargetSelector();
             void* previousTarget =
@@ -513,7 +515,7 @@ void* PoliceRuntime::OnFindInterface(
 void PoliceRuntime::AcceptNativePolicePlayerRegistration(
         void* pursuitTask, void* playerVehicle,
         bool nativeAddSucceeded) {
-    if (!IsReadable(playerVehicle, sizeof(void*) * 2) ||
+    if (!IsReadable(playerVehicle, game::layout::ComObjectSize) ||
         !IsReadable(pursuitTask)) {
         return;
     }
@@ -524,7 +526,8 @@ void PoliceRuntime::AcceptNativePolicePlayerRegistration(
         m_pursuit.GetSession().IsJoining()
             ? m_pursuit.GetSession().candidateTarget
             : nullptr;
-    char resultLine[256]{};
+    static constexpr std::size_t kResultLineCapacity = 256;
+    char resultLine[kResultLineCapacity]{};
     wsprintfA(
         resultLine,
         "native pursuit AddVehicle result: task=%p vehicle=%p "
@@ -580,7 +583,8 @@ void PoliceRuntime::AcceptNativePolicePlayerRegistration(
     m_pursuit.NativeJoinFailed() = false;
     if (m_pursuit.LastRegisteredTask() != pursuitTask) {
         m_pursuit.LastRegisteredTask() = pursuitTask;
-        char line[224]{};
+        static constexpr std::size_t kLineCapacity = 224;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "police player accepted through native pursuit add path: "
@@ -598,7 +602,7 @@ void PoliceRuntime::OnRegisterPolicePlayerWithNewPursuitTask(
     // this helper only synchronizes the player-side pursuit adapter.
     void* playerVehicle =
         m_pursuit.RequestInFlightVehicle();
-    if (!IsReadable(playerVehicle, sizeof(void*) * 2)) {
+    if (!IsReadable(playerVehicle, game::layout::ComObjectSize)) {
         return;
     }
     AcceptNativePolicePlayerRegistration(

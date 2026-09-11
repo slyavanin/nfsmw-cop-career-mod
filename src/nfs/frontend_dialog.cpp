@@ -1,4 +1,5 @@
 #include "nfs/frontend_dialog.hpp"
+#include "nfs/mw05/constants.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -86,7 +87,7 @@ bool CFrontendDialog::ShowYesNo(const char* ownerPackage, const char* text,
 {
     if (!ownerPackage || !*ownerPackage || !text || !*text) return false;
     const auto* code = reinterpret_cast<const std::uint8_t*>(
-        GameMemory::Rebase(0x00598BB0u));
+        GameMemory::Rebase(game::address::function::CreateYesNoDialog));
     constexpr std::uint8_t signature[] = {
         0x8B,0x4C,0x24,0x28,0x8B,0x54,0x24,0x24,0x8D,0x44,0x24,0x2C};
     if (!GameMemory::IsExecutableAddress(code) ||
@@ -98,7 +99,7 @@ bool CFrontendDialog::ShowYesNo(const char* ownerPackage, const char* text,
         std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t,
         std::uint32_t, std::uint32_t, std::uint32_t, const char*, ...);
     return reinterpret_cast<Create>(const_cast<std::uint8_t*>(code))(
-        ownerPackage, "", 1u, 0x70E01038u, 0x417B25E4u,
+        ownerPackage, "", 1u, game::dialog::YesLanguageHash, game::dialog::NoLanguageHash,
         yesResponse, noResponse, noResponse, 1u, "%s", text) != 0u;
 }
 

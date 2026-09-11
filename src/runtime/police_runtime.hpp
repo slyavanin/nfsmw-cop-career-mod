@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/constants.hpp"
+
 #include "nfs/collision_filters.hpp"
 
 #include <windows.h>
@@ -45,7 +47,6 @@
 #include "runtime/police_world.hpp"
 #include "hooks/game_hook_installer.hpp"
 #include "hooks/ability_key_patcher.hpp"
-
 
 namespace cpa::runtime {
 
@@ -472,7 +473,7 @@ private:
     CIconScrollerMenuFramework m_iconScrollerMenuFramework;
     CLzcResourceLoader m_lzcResourceLoader;
     void* m_pendingPoliceHudManager = nullptr;
-    std::uint32_t m_pendingPoliceHudCategory = 0x68u;
+    std::uint32_t m_pendingPoliceHudCategory = game::hud::ResourceCategory;
     bool m_lzcResourceLoaderInstalled = false;
     bool m_policeHudDeferredLogged = false;
 

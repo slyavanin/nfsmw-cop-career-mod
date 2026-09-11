@@ -5,8 +5,11 @@
 
 namespace cpa
 {
-namespace
-{
+
+namespace {
+constexpr std::uint8_t kMaximumOperationRating = 3u;
+constexpr std::uint8_t kIntermediateOperationRating = 2u;
+constexpr std::uint8_t kLastActiveCaseBin = 2u;
 
 constexpr PoliceOperationDefinition Operation(
     const char* szId, PoliceOperationType eType)
@@ -122,8 +125,8 @@ std::uint8_t RatingForResult(
     std::uint8_t nArrests, std::uint8_t nEscapedSuspects)
 {
     if (nEscapedSuspects != 0u) return 1u;
-    if (nArrests >= 3u) return 3u;
-    if (nArrests >= 2u) return 2u;
+    if (nArrests >= kMaximumOperationRating) return kMaximumOperationRating;
+    if (nArrests >= kIntermediateOperationRating) return kIntermediateOperationRating;
     return 1u;
 }
 
@@ -139,7 +142,7 @@ PoliceCampaignDirector::Cases()
 std::size_t PoliceCampaignDirector::CaseIndexForBin(
     std::uint8_t nCurrentBin)
 {
-    if (nCurrentBin < 2u ||
+    if (nCurrentBin < kLastActiveCaseBin ||
         nCurrentBin > PoliceCampaignFirstBin)
     {
         return PoliceCampaignCaseCount;

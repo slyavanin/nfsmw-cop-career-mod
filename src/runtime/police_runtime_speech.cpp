@@ -1,4 +1,7 @@
 #include "runtime/police_runtime.hpp"
+#include "core/numeric_constants.hpp"
+
+#include <cstddef>
 #include "runtime/runtime_constants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -13,7 +16,8 @@ void PoliceRuntime::LogPlayerSoundAiRegistration(
         const cpa::SoundAiRegistrationUpdate& update,
         int rosterBefore, int rosterAfter) {
     if (update.detachAttempted) {
-        char line[288]{};
+        static constexpr std::size_t kLineCapacity = 288;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "SoundAI player unit detach: sound=%p vehicle=%p "
@@ -27,7 +31,8 @@ void PoliceRuntime::LogPlayerSoundAiRegistration(
             rosterBefore, rosterAfter);
         DebugWrite(line);
     } else if (update.staleRegistrationForgotten) {
-        char line[192]{};
+        static constexpr std::size_t kLineCapacity = 192;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "stale SoundAI player unit forgotten safely: "
@@ -38,7 +43,8 @@ void PoliceRuntime::LogPlayerSoundAiRegistration(
     }
 
     if (update.attachAttempted) {
-        char line[320]{};
+        static constexpr std::size_t kLineCapacity = 320;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "SoundAI player unit attach: sound=%p vehicle=%p "
@@ -63,7 +69,8 @@ void PoliceRuntime::LogPlayerSoundAiRegistration(
 
     if (rosterBefore >= 0 && rosterAfter >= 0 &&
         rosterBefore != rosterAfter) {
-        char line[176]{};
+        static constexpr std::size_t kLineCapacity = 176;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "ERROR: SoundAI-only registration changed police "
@@ -136,7 +143,7 @@ void PoliceRuntime::SynchronizePlayerSoundAiRegistration(
         return;
     }
     if (update.activityUnavailable) {
-        m_player.GetDiagnostics().m_dwNextSoundRegistrationAttempt = now + 1000u;
+        m_player.GetDiagnostics().m_dwNextSoundRegistrationAttempt = now + kSoundRegistrationRetryMs;
         if (!m_player.GetDiagnostics().m_bSoundRegistrationFailed) {
             DebugWrite(
                 "SoundAI activity unavailable or vtable mismatch; "
@@ -227,7 +234,8 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
             nullptr;
         if (m_pursuit.GetDiagnostics().m_pRadioPromotedPursuit !=
             promotion.selectedPursuit) {
-            char line[288]{};
+            static constexpr std::size_t kLineCapacity = 288;
+            char line[kLineCapacity]{};
             wsprintfA(
                 line,
                 "PlayerCar visual pursuit bound to SoundAI: "
@@ -253,7 +261,8 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
                 soundActivity,
                 voiceActor,
                 pursuit);
-        char line[512]{};
+        static constexpr std::size_t kLineCapacity = 512;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "PlayerCar native RegainVisual: pursuit=%p actor=%p "
@@ -272,7 +281,8 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
     }
 
     if (update.outcomeHoldStarted) {
-        char line[176]{};
+        static constexpr std::size_t kLineCapacity = 176;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "police radio retaining busted pursuit outcome: "
@@ -281,7 +291,8 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
         DebugWrite(line);
     }
     if (update.bustedOutcome.dispatched) {
-        char line[256]{};
+        static constexpr std::size_t kLineCapacity = 256;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native PlayerCar arrest radio event requested: "
@@ -294,7 +305,8 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
         DebugWrite(line);
     }
     if (update.roadblock.invoked) {
-        char line[224]{};
+        static constexpr std::size_t kLineCapacity = 224;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native RoadblockFlow radio update invoked: "
@@ -306,7 +318,8 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
         DebugWrite(line);
     }
     if (update.startContext.prepared) {
-        char line[224]{};
+        static constexpr std::size_t kLineCapacity = 224;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native police radio start context prepared: "
@@ -318,7 +331,8 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
         DebugWrite(line);
     }
     if (update.startReport.dispatched) {
-        char line[320]{};
+        static constexpr std::size_t kLineCapacity = 320;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native PlayerCar pursuit-start radio report "
@@ -341,7 +355,8 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
     } else if (
         update.startReport.actor &&
         update.startReport.leaderAttempted) {
-        char line[288]{};
+        static constexpr std::size_t kLineCapacity = 288;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native PlayerCar pursuit-start radio report "
@@ -377,7 +392,8 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
             "detached the completed pursuit");
     }
     if (update.cooldownRecovery.restored) {
-        char line[192]{};
+        static constexpr std::size_t kLineCapacity = 192;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "police radio target reacquired: "
@@ -388,7 +404,8 @@ void PoliceRuntime::SynchronizePoliceRadioContext() {
         DebugWrite(line);
     }
     if (update.targetSwitchCompleted) {
-        char line[192]{};
+        static constexpr std::size_t kLineCapacity = 192;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "police radio context retargeted without "
@@ -421,7 +438,8 @@ void PoliceRuntime::StopPolicePursuitMusic(bool preserveContinuation) {
             m_player.GetSoundRegistration().Activity(),
             update);
     if (update.m_bRelease) {
-        char line[288]{};
+        static constexpr std::size_t kLineCapacity = 288;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native police pursuit music released: "
@@ -540,7 +558,8 @@ void PoliceRuntime::SynchronizePolicePursuitMusic(
         (nativeUpdate.m_bMusicStartAttempted &&
          nativeUpdate.m_bMusicStarted) ||
         nativeUpdate.m_bRaceMusicRestored) {
-        char line[576]{};
+        static constexpr std::size_t kLineCapacity = 576;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native police pursuit music %s: "
@@ -635,14 +654,15 @@ void PoliceRuntime::SynchronizePoliceBullhorn(
     }
     if (update.speech.invoked) {
         const int distanceMeters = static_cast<int>(
-            std::sqrt(distanceSquared) + 0.5f);
+            std::sqrt(distanceSquared) + cpa::numeric::PositiveIntegerRoundingBias);
         const int targetSpeedKph = targetVehicle
             ? static_cast<int>(
                   IVehicleView(targetVehicle).GetAbsoluteSpeed() *
                       kKilometersPerHourPerMeterPerSecond +
-                  0.5f)
+                  cpa::numeric::PositiveIntegerRoundingBias)
             : 0;
-        char line[288]{};
+        static constexpr std::size_t kLineCapacity = 288;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native PlayerCar bullhorn command requested: "
@@ -662,7 +682,8 @@ void PoliceRuntime::SynchronizePoliceBullhorn(
     } else if (
         update.retryScheduled &&
         m_pursuit.GetDiagnostics().m_pBullhornFailure != pursuit) {
-        char line[320]{};
+        static constexpr std::size_t kLineCapacity = 320;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "PlayerCar bullhorn voice unavailable; retry scheduled: "
@@ -724,7 +745,8 @@ void PoliceRuntime::SynchronizeSuspectObservations(DWORD now) {
         break;
     }
 
-    char line[320]{};
+    static constexpr std::size_t kLineCapacity = 320;
+    char line[kLineCapacity]{};
     wsprintfA(
         line,
         "suspect maneuver %s: pursuit=%p target=%p "
@@ -736,11 +758,11 @@ void PoliceRuntime::SynchronizeSuspectObservations(DWORD now) {
         static_cast<int>(
             update.m_fSpeedMetersPerSecond *
                 kKilometersPerHourPerMeterPerSecond +
-            0.5f),
+            cpa::numeric::PositiveIntegerRoundingBias),
         static_cast<int>(
-            update.m_fDeceleration * 10.0f),
+            update.m_fDeceleration * kDiagnosticDecelerationScale),
         static_cast<int>(
-            update.m_fHeadingDot * 1000.0f),
+            update.m_fHeadingDot * kDiagnosticFractionScale),
         update.m_speech.invoked ? 1 : 0,
         update.m_speech.pursuitContextMatched ? 1 : 0,
         update.m_speech.focus,
@@ -768,7 +790,8 @@ void PoliceRuntime::OnSoundAiSyncPursuit(void* soundAi) {
         m_pursuit.GetDiagnostics().m_pRadioPromotionFailure = nullptr;
         if (m_pursuit.GetDiagnostics().m_pRadioPromotedPursuit !=
             promotion.selectedPursuit) {
-            char line[320]{};
+            static constexpr std::size_t kLineCapacity = 320;
+            char line[kLineCapacity]{};
             wsprintfA(
                 line,
                 "native police radio pursuit activated: "
@@ -796,7 +819,8 @@ void PoliceRuntime::OnSoundAiSyncPursuit(void* soundAi) {
     if (promotion.attempted &&
         m_pursuit.GetDiagnostics().m_pRadioPromotionFailure !=
             promotion.selectedPursuit) {
-        char line[256]{};
+        static constexpr std::size_t kLineCapacity = 256;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "native police radio pursuit activation failed: "
@@ -892,7 +916,7 @@ void PoliceRuntime::OnSoundAiUpdatePoliceVehicles(void* soundAi) {
         auto& observationCount = game::Field<std::uint16_t>(
             soundAi,
             game::layout::SoundAiCopObservationCount);
-        if (observationCount < 0xFFu) {
+        if (observationCount < UINT8_MAX) {
             ++observationCount;
         }
     }
@@ -901,7 +925,7 @@ void PoliceRuntime::OnSoundAiUpdatePoliceVehicles(void* soundAi) {
 void PoliceRuntime::OnMusicFlowSetControl(
         void* musicFlow, const void* message) {
     if (!m_hooks.m_pMusicFlowSetControl) return;
-    std::uint8_t overridden[0x1Cu]{};
+    std::uint8_t overridden[game::layout::MusicControlMessageSize]{};
     const void* effectiveMessage = message;
     if (m_interactiveMusic.OverridePursuitControl(
             musicFlow, message,
@@ -928,7 +952,8 @@ void PoliceRuntime::OnMusicFlowStartLicensed(
     if (!m_hooks.m_pMusicFlowStartLicensed) return;
     if (m_interactiveMusic.ShouldHoldInteractiveScore(
             musicFlow)) {
-        char line[176]{};
+        static constexpr std::size_t kLineCapacity = 176;
+        char line[kLineCapacity]{};
         wsprintfA(
             line,
             "blocked licensed MusicFlow takeover during active police pursuit: event=%08lX",

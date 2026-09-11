@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/settings_constants.hpp"
+
 #include <cstddef>
 
 #include "pursuit/pursuit_target.hpp"
@@ -10,9 +12,9 @@ namespace cpa
 struct SRacerHeatConfiguration
 {
     bool m_bEnabled = true;
-    float m_fFreeroamMinimum = 3.0f;
-    float m_fRaceMinimum = 3.0f;
-    float m_fFallbackMaximum = 5.0f;
+    float m_fFreeroamMinimum = settings_constant::DefaultMinimumHeatLevel;
+    float m_fRaceMinimum = settings_constant::DefaultMinimumHeatLevel;
+    float m_fFallbackMaximum = settings_constant::DefaultMaximumHeatLevel;
 };
 
 struct SRacerHeatUpdate

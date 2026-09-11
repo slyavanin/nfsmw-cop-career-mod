@@ -1,5 +1,10 @@
 #include "nfs/freeroam_racers.hpp"
 
+#include <cstddef>
+#include "nfs/mw05/virtual_slots.hpp"
+#include "nfs/mw05/constants.hpp"
+#include "nfs/mw05/layouts.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -13,6 +18,21 @@
 #include "nfs/race_status.hpp"
 
 namespace cpa::nfs {
+
+namespace {
+constexpr std::size_t kSignatureByteCount = 16;
+
+constexpr float kSpawnAdvanceMeters = 180.0f;
+constexpr float kMinimumSpawnDistanceMeters = 80.0f;
+constexpr float kSpawnSpeedMetersPerSecond = 25.0f;
+constexpr float kDespawnDistanceMeters = 1000.0f;
+constexpr float kSpawnClearanceMeters = 15.0f;
+constexpr std::uint32_t kUpdateDeadlineToleranceMs = 1000;
+constexpr std::uint32_t kUpdateIntervalMs = 250;
+constexpr std::uint32_t kDistantDespawnDelayMs = 60000;
+constexpr std::size_t kVehicleSnapshotCapacity = 512;
+}
+
 namespace {
 
 // Verified against installed PE32, base 400000h, SHA256
@@ -42,7 +62,7 @@ int CPA_FASTCALL QueryRaceVehicleCache(void* self, void*, void* vehicle, void* r
         // removes this car/model from the eviction candidates before sorting.
         return 0;
     }
-    return reinterpret_cast<CacheQuery>(GameMemory::Rebase(0x5E8A20))(
+    return reinterpret_cast<CacheQuery>(GameMemory::Rebase(game::address::function::QueryRaceVehicleCache))(
         self, vehicle, requester);
 }
 
@@ -58,10 +78,10 @@ bool Supported() {
     }
     struct Signature {
         std::uintptr_t address;
-        std::uint8_t bytes[16];
+        std::uint8_t bytes[kSignatureByteCount];
     };
     static constexpr Signature signatures[] = {
-        {0x5E8A20, {0x55,0x8b,0xe9,0x83,0xbd,0x60,0x19,0,0,0x01,0x56,0x74,0x69,0x8a,0x85,0x48}},
+        {game::address::function::QueryRaceVehicleCache, {0x55,0x8b,0xe9,0x83,0xbd,0x60,0x19,0,0,0x01,0x56,0x74,0x69,0x8a,0x85,0x48}},
         {kGenerateOpponents, {0x6a,0xff,0x68,0x58,0x69,0x87,0,0x64,0xa1,0,0,0,0,0x50,0x64,0x89}},
         {kCreateListNode, {0x6a,0,0x6a,0x0c,0xb9,0x30,0x5b,0x92,0,0xe8,0xa2,0x61,0xfc,0xff,0x85,0xc0}},
         {kDestroyList, {0x56,0x8b,0xf1,0xe8,0xf8,0xfc,0xff,0xff,0x8b,0x46,0x04,0x85,0xc0,0x74,0x0f,0x6a}},
@@ -85,9 +105,9 @@ bool Supported() {
     // GRaceStatus IVehicleCache::OnQueryVehicleCache. Preserve the native
     // policy for every vehicle not owned by this population and outside
     // freeroam. Do not detour Kill: world teardown and arrests still own it.
-    const auto original = GameMemory::Rebase(0x5E8A20);
+    const auto original = GameMemory::Rebase(game::address::function::QueryRaceVehicleCache);
     const auto replacement = reinterpret_cast<std::uintptr_t>(&QueryRaceVehicleCache);
-    if (!CodePatcher::Patch(0x8A3A68,
+    if (!CodePatcher::Patch(game::address::vtable::RaceVehicleCacheQuerySlot,
             reinterpret_cast<const std::uint8_t*>(&original),
             reinterpret_cast<const std::uint8_t*>(&replacement), sizeof(void*), false)) {
         Logger::Write("freeroam racers disabled: vehicle cache protection unavailable", true);
@@ -103,7 +123,7 @@ static_assert(sizeof(KeyList) == 12);
 std::uint32_t GenerateKey(const IVehicleView& player) {
     Vector3 performance{};
     using GetPerformance = bool(CPA_THISCALL*)(void*, Vector3*);
-    const auto get = GameMemory::VirtualFunction<GetPerformance>(player.GetNativeObject(), 53);
+    const auto get = GameMemory::VirtualFunction<GetPerformance>(player.GetNativeObject(), game::slot::VehiclePerformance);
     if (!get || !get(player.GetNativeObject(), &performance) ||
         !std::isfinite(performance.x) || !std::isfinite(performance.y) ||
         !std::isfinite(performance.z)) return 0;
@@ -126,27 +146,27 @@ float DistanceSquared(const Vector3& a, const Vector3& b) {
 bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& heading) {
     const auto* origin = player.GetPosition();
     if (!origin || !player.ComputeHeading(heading)) return false;
-    alignas(16) std::uint8_t nav[0x2F0]{};
+    alignas(game::layout::NativeVectorAlignment) std::uint8_t nav[game::layout::RoadNavSize]{};
     Native<void(CPA_THISCALL*)(void*)>(kConstructRoadNav)(nav);
-    game::Field<int>(nav, 0x78) = 2; // kTypeDirection, as in InitRacers.
+    game::Field<int>(nav, game::layout::RoadNavType) = game::vehicle_parameter::RoadNavDirection; // kTypeDirection, as in InitRacers.
     // 7862D0h -> 777D30h -> 76EC70h leaves AL equal to bCookieTrail
     // on the ordinary successful path. It is not a boolean success result.
     // InitAtPoint writes fValid (+50h) on both success and failure.
     using Init = void(CPA_THISCALL*)(void*, const Vector3*, const Vector3*, bool, float);
     Native<Init>(kInitRoadNav)(nav, origin, &heading, false, 1.0f);
-    bool valid = game::Field<std::uint8_t>(nav, 0x50) != 0;
+    bool valid = game::Field<std::uint8_t>(nav, game::layout::RoadNavValid) != 0;
     if (valid) {
         // Native ret 0Ch: distance, optional direction, time step. A zero
         // time step takes the ordinary road advance branch used by InitRacers.
         Native<void(CPA_THISCALL*)(void*, float, const Vector3*, float)>(
-            kAdvanceRoadNav)(nav, 180.0f, &heading, 0.0f);
-        position = game::Field<Vector3>(nav, 0x98);
-        heading = game::Field<Vector3>(nav, 0xBC);
-        valid = game::Field<std::uint8_t>(nav, 0x50) != 0 &&
+            kAdvanceRoadNav)(nav, kSpawnAdvanceMeters, &heading, 0.0f);
+        position = game::Field<Vector3>(nav, game::layout::RoadNavPosition);
+        heading = game::Field<Vector3>(nav, game::layout::RoadNavHeading);
+        valid = game::Field<std::uint8_t>(nav, game::layout::RoadNavValid) != 0 &&
             std::isfinite(position.x) && std::isfinite(position.y) &&
             std::isfinite(position.z) && std::isfinite(heading.x) &&
             std::isfinite(heading.y) && std::isfinite(heading.z) &&
-            DistanceSquared(*origin, position) >= 80.0f * 80.0f;
+            DistanceSquared(*origin, position) >= kMinimumSpawnDistanceMeters * kMinimumSpawnDistanceMeters;
     }
     Native<void(CPA_THISCALL*)(void*)>(kDestroyRoadNav)(nav);
     return valid;
@@ -154,37 +174,37 @@ bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& headi
 
 struct SimParam {
     std::uint32_t type = 0;
-    std::uint32_t name = 0xA6B47FAC;
+    std::uint32_t name = game::vehicle_parameter::Name;
     void* data = nullptr;
     std::uint32_t padding = 0;
 };
 struct VehicleParams {
     SimParam base{};
-    int driverClass = 3;
+    int driverClass = game::vehicle_parameter::RacerDriverClass;
     std::uint32_t key = 0;
     const Vector3* direction = nullptr;
     const Vector3* position = nullptr;
     void* customization = nullptr;
     void* cache = nullptr;
     void* performance = nullptr;
-    std::uint32_t flags = 10; // SnapToGround | CalcPerformance; NOT pre-spooled.
+    std::uint32_t flags = game::vehicle_parameter::SnapToGroundAndCalculatePerformance; // SnapToGround | CalcPerformance; NOT pre-spooled.
 };
-static_assert(sizeof(SimParam) == 0x10);
-static_assert(sizeof(VehicleParams) == 0x30);
+static_assert(sizeof(SimParam) == game::layout::SimParamSize);
+static_assert(sizeof(VehicleParams) == game::layout::VehicleParamsSize);
 
 std::uint32_t Handle(const IVehicleView& vehicle) {
     auto* simable = vehicle.GetSimable().GetNativeObject();
-    return GameMemory::IsReadable(simable, 12)
-        ? game::Field<std::uint32_t>(simable, 8) : 0;
+    return GameMemory::IsReadable(simable, game::layout::SimableHandleExtent)
+        ? game::Field<std::uint32_t>(simable, game::layout::SimableHandle) : 0;
 }
 
 // Snapshot the complete native list, including cars still loading. Counting
 // only visible/audio vehicles would repeatedly create cars during streaming.
-bool Snapshot(std::array<void*, 512>& vehicles, int& count) {
-    const auto* list = Native<const std::uint8_t*>(0x92CD18);
-    if (!GameMemory::IsReadable(list, 16)) return false;
-    count = game::Field<const int>(list, 12);
-    auto** items = game::Field<void** const>(list, 4);
+bool Snapshot(std::array<void*, kVehicleSnapshotCapacity>& vehicles, int& count) {
+    const auto* list = Native<const std::uint8_t*>(game::address::global::ActiveVehicleList);
+    if (!GameMemory::IsReadable(list, game::layout::ActiveVehicleListSize)) return false;
+    count = game::Field<const int>(list, game::layout::ActiveVehicleListCount);
+    auto** items = game::Field<void** const>(list, game::layout::ActiveVehicleListData);
     if (count < 0 || count > static_cast<int>(vehicles.size()) ||
         (count && !GameMemory::IsReadable(items, count * sizeof(void*)))) return false;
     if (count) std::copy_n(items, count, vehicles.begin());
@@ -233,13 +253,13 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
         Logger::Write("freeroam racer population active; spawn interval 60 seconds", true);
     }
     if (static_cast<std::int32_t>(now - m_nextUpdate) < 0) return;
-    if (now - m_nextUpdate > 1000) {
+    if (now - m_nextUpdate > kUpdateDeadlineToleranceMs) {
         // HUD ticks may stop entirely in pause/screens; an unobserved gap
         // must not count towards continuous distance/pursuit clearance.
         for (auto& entry : m_racers) entry.distantSince = 0;
     }
-    m_nextUpdate = now + 250;
-    std::array<void*, 512> vehicles{};
+    m_nextUpdate = now + kUpdateIntervalMs;
+    std::array<void*, kVehicleSnapshotCapacity> vehicles{};
     int count = 0;
     if (!Snapshot(vehicles, count)) return;
     const auto* origin = player.GetPosition();
@@ -247,8 +267,8 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
     unsigned racers = 0;
     for (int i = 0; i < count; ++i) {
         using Driver = int(CPA_THISCALL*)(void*);
-        const auto get = GameMemory::VirtualFunction<Driver>(vehicles[i], 22);
-        if (get && get(vehicles[i]) == 3) ++racers;
+        const auto get = GameMemory::VirtualFunction<Driver>(vehicles[i], game::slot::VehicleDriverClass);
+        if (get && get(vehicles[i]) == game::vehicle_parameter::RacerDriverClass) ++racers;
     }
     for (auto& entry : m_racers) {
         if (!entry.handle) continue;
@@ -261,26 +281,26 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
         if (entry.retiring) continue;
         void* object = vehicle.GetNativeObject();
         using Predicate = bool(CPA_THISCALL*)(void*);
-        const auto loading = GameMemory::VirtualFunction<Predicate>(object, 23);
+        const auto loading = GameMemory::VirtualFunction<Predicate>(object, game::slot::VehicleLoading);
         if (!loading) continue;
         if (!entry.started && !loading(object)) {
-            void* racer = vehicle.FindInterface(0x403850); // IRacer
+            void* racer = vehicle.FindInterface(game::address::function::GetRacerInterfaceHandle); // IRacer
             using Start = void(CPA_THISCALL*)(void*, int);
-            const auto start = GameMemory::VirtualFunction<Start>(racer, 2);
-            const auto activate = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*)>(object, 32);
-            const auto speed = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*, float)>(object, 37);
+            const auto start = GameMemory::VirtualFunction<Start>(racer, game::slot::RacerStart);
+            const auto activate = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*)>(object, game::slot::VehicleActivate);
+            const auto speed = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*, float)>(object, game::slot::VehicleSetSpeed);
             if (start == Native<Start>(kStartRacer) && activate && speed) {
                 activate(object);
                 start(racer, 0); // STYLE_RACING; no temporary race/GRacerInfo binding.
-                speed(object, 25.0f);
+                speed(object, kSpawnSpeedMetersPerSecond);
                 entry.started = true;
                 Logger::Write("freeroam racer loaded and native racer AI started", true);
             }
         }
         const auto* position = vehicle.GetPosition();
-        const bool distant = position && DistanceSquared(*origin, *position) > 1000.0f * 1000.0f;
+        const bool distant = position && DistanceSquared(*origin, *position) > kDespawnDistanceMeters * kDespawnDistanceMeters;
         const auto getStop = GameMemory::VirtualFunction<
-            std::uint8_t(CPA_THISCALL*)(void*)>(object, 29);
+            std::uint8_t(CPA_THISCALL*)(void*)>(object, game::slot::VehicleVisible);
         // Arrest handling owns its stopped car and its 60-second lifetime.
         const bool stopped = !getStop || getStop(object) != 0;
         const auto ai = vehicle.GetAIVehiclePtr();
@@ -290,7 +310,7 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
             entry.distantSince = 0;
         } else if (!entry.distantSince) {
             entry.distantSince = now;
-        } else if (now - entry.distantSince >= 60000) {
+        } else if (now - entry.distantSince >= kDistantDespawnDelayMs) {
             entry.retiring = vehicle.GetSimable().RequestDespawn();
             if (entry.retiring)
                 Logger::Write("freeroam racer retired: beyond 1 km without pursuit for 60 seconds", true);
@@ -313,7 +333,7 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
     // Reject occupied locations before construction, including pending cars.
     for (int i = 0; i < count; ++i) {
         const auto* other = IVehicleView(vehicles[i]).GetPosition();
-        if (other && DistanceSquared(position, *other) < 15.0f * 15.0f) {
+        if (other && DistanceSquared(position, *other) < kSpawnClearanceMeters * kSpawnClearanceMeters) {
             Logger::Write("freeroam spawn deferred: road position occupied", true);
             return;
         }
@@ -338,7 +358,8 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
         return;
     }
     *free = {handle, false, false, 0};
-    char message[128]{};
+    static constexpr std::size_t kMessageCapacity = 128;
+    char message[kMessageCapacity]{};
     std::snprintf(message, sizeof(message), "freeroam native opponent queued: key=%08lX handle=%08lX",
                   static_cast<unsigned long>(key), static_cast<unsigned long>(handle));
     Logger::Write(message, true);

@@ -10,8 +10,9 @@
 
 namespace cpa::nfs
 {
-namespace
-{
+
+namespace {
+constexpr float kHeatUpdateTolerance = 0.01f;
 
 using TGetHeat = float(CPA_THISCALL*)(void*);
 using TSetHeat = void(CPA_THISCALL*)(void*, float);
@@ -103,7 +104,7 @@ bool IPerpetratorView::SetHeat(float fHeat) const
     setHeat(m_pNativePerpetrator, fHeat);
     const float applied = GetHeat();
     return std::isfinite(applied) &&
-        std::fabs(applied - fHeat) < 0.01f &&
+        std::fabs(applied - fHeat) < kHeatUpdateTolerance &&
         HasPursuitProfiles();
 }
 

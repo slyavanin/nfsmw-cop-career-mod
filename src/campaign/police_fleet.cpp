@@ -1,9 +1,10 @@
 #include "campaign/police_fleet.hpp"
+#include "campaign/police_campaign.hpp"
 
 namespace cpa {
 namespace {
 
-constexpr std::array<PoliceFleetVehicle, 4> kPoliceFleet{{
+constexpr std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount> kPoliceFleet{{
     // FindFEPresetCar searches the frontend preset name, not the vehicle's
     // internal model name.  Rework IV exposes the police models through these
     // challenge-series presets in GLOBALB.BUN.
@@ -19,14 +20,14 @@ constexpr std::array<PoliceFleetVehicle, 4> kPoliceFleet{{
 
 }  // namespace
 
-const std::array<PoliceFleetVehicle, 4>&
+const std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount>&
 PoliceFleetProgression::Vehicles() {
     return kPoliceFleet;
 }
 
 bool PoliceFleetProgression::IsValidCareerBin(
     std::uint8_t currentBin) {
-    return currentBin >= 1 && currentBin <= 16;
+    return currentBin >= 1 && currentBin <= PoliceCampaignFirstBin;
 }
 
 bool PoliceFleetProgression::IsUnlocked(

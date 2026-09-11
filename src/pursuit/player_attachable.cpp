@@ -1,4 +1,5 @@
 #include "pursuit/player_attachable.hpp"
+#include "nfs/mw05/virtual_slots.hpp"
 
 #include <algorithm>
 
@@ -23,8 +24,8 @@ bool CPA_THISCALL PlayerAttachableAdapter::ContainsNative(
     return self->ContainsActivity(activity);
 }
 
-std::array<void*, 4>& PlayerAttachableAdapter::NativeVtable() {
-    static std::array<void*, 4> table = {
+std::array<void*, game::slot::AttachableVirtualCount>& PlayerAttachableAdapter::NativeVtable() {
+    static std::array<void*, game::slot::AttachableVirtualCount> table = {
         reinterpret_cast<void*>(&DestroyNative),
         reinterpret_cast<void*>(&AttachNative),
         reinterpret_cast<void*>(&DetachNative),

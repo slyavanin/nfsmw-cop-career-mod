@@ -1,4 +1,6 @@
 #include "nfs/interactive_music.hpp"
+#include "nfs/mw05/virtual_slots.hpp"
+#include "core/platform_constants.hpp"
 
 #include <windows.h>
 
@@ -43,7 +45,7 @@ bool IsReadableRegion(const MEMORY_BASIC_INFORMATION& region)
         return false;
     }
 
-    const DWORD protection = region.Protect & 0xFFu;
+    const DWORD protection = region.Protect & cpa::platform::PageProtectionMask;
     return protection == PAGE_READONLY ||
         protection == PAGE_READWRITE ||
         protection == PAGE_WRITECOPY ||
@@ -341,7 +343,7 @@ bool CInteractiveMusicFlow::IsSupportedMusicFlow(
             GameMemory::Rebase(
                 game::address::vtable::MusicFlow)) ||
         !GameMemory::IsReadable(
-            table + 16, sizeof(void*)))
+            table + game::slot::MusicFlowLastValidatedSlot, sizeof(void*)))
     {
         return false;
     }
@@ -352,8 +354,8 @@ bool CInteractiveMusicFlow::IsSupportedMusicFlow(
         pMusicFlow, game::layout::MusicFlowTrack);
     return mode >= game::layout::MusicFlowModeStopped &&
         mode <= game::layout::MusicFlowModeLicensed &&
-        track >= 0 && track < 4 &&
-        table[15] == reinterpret_cast<void*>(
+        track >= 0 && track < game::music_flow::TrackCount &&
+        table[game::slot::MusicFlowStartInteractive] == reinterpret_cast<void*>(
             GameMemory::Rebase(
                 game::address::function::
                     MusicFlowStartInteractive));
@@ -740,7 +742,7 @@ int CInteractiveMusicFlow::GetCurrentSlotState(
     const int slot = game::Field<int>(
         pMusicFlow,
         game::layout::MusicFlowCurrentSlot);
-    if (slot < 0 || slot >= 4)
+    if (slot < 0 || slot >= game::music_flow::SlotCount)
     {
         return -1;
     }

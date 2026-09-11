@@ -7,6 +7,10 @@
 namespace cpa
 {
 
+inline constexpr std::uint8_t PoliceCampaignDefaultRequiredOperations = 3u;
+
+inline constexpr std::uint8_t kInvalidCampaignIndex = 0xFFu;
+
 inline constexpr std::size_t PoliceCampaignCaseCount = 15u;
 inline constexpr std::size_t PoliceCampaignMaximumOperationsPerCase = 5u;
 inline constexpr std::uint8_t PoliceCampaignFirstBin = 16u;
@@ -35,7 +39,7 @@ struct PoliceCaseDefinition final
     std::uint8_t nActiveBin = PoliceCampaignFirstBin;
     const char* szSuspectId = nullptr;
     const char* szLocalizationKey = nullptr;
-    std::uint8_t nRequiredOperations = 3u;
+    std::uint8_t nRequiredOperations = PoliceCampaignDefaultRequiredOperations;
     std::array<PoliceOperationDefinition,
                PoliceCampaignMaximumOperationsPerCase>
         operations{};
@@ -72,8 +76,8 @@ struct PoliceCampaignResult final
     bool bWarrantCompleted = false;
     bool bCaseClosed = false;
     bool bCampaignCompleted = false;
-    std::uint8_t nCaseIndex = 0xFFu;
-    std::uint8_t nOperationIndex = 0xFFu;
+    std::uint8_t nCaseIndex = kInvalidCampaignIndex;
+    std::uint8_t nOperationIndex = kInvalidCampaignIndex;
     std::uint8_t nRating = 0u;
     std::uint8_t nNewCurrentBin = PoliceCampaignFirstBin;
     std::uint32_t nAwardedExperience = 0u;

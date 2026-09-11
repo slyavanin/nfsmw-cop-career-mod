@@ -1,8 +1,25 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace cpa::profile {
+
+inline constexpr std::uint8_t kOffRoadNullGuardPrefix[] = {0x85, 0xED, 0x0F, 0x84};
+inline constexpr std::size_t kOffRoadNullGuardSize = 8;
+inline constexpr std::size_t kOffRoadNullGuardDisplacement = 4;
+inline constexpr std::uint8_t kExpectedCopManagerTaskAddCall[] = {0xFF, 0x50, 0x78};
+inline constexpr std::size_t kCopManagerTaskAddCallOffset = 5;
+inline constexpr std::size_t kCopManagerTaskAddContinuation = 8;
+inline constexpr std::size_t kCopManagerTaskAddStubAllocationSize = 48;
+inline constexpr std::size_t kCopManagerTaskAddHelperOffset = 20;
+inline constexpr std::size_t kCopManagerTaskAddJumpOffset = 31;
+
+inline constexpr std::uint8_t kExpectedGarageEncodeFrontendText[] = {0x8B,0x44,0x24,0x0C,0x8B,0x4C,0x24,0x08,0x8B,0x54,0x24,0x04};
+inline constexpr std::uint8_t kExpectedGarageAllocateCarSelectNode[] = {0xE9,0xFB,0x3B,0x17,0x00};
+inline constexpr std::uint8_t kExpectedGarageFreeCarSelectNode[] = {0xE9,0x4B,0x47,0x17,0x00};
+inline constexpr std::uint8_t kExpectedGarageQueueSmsMessage[] = {0x56,0x8B,0x74,0x24,0x08,0x83,0xFE,0x09,0x57,0x8B,0xF9};
+inline constexpr std::uint8_t kExpectedGarageSelectCarSelectIndex[] = {0x51,0x53,0x8B,0x1D,0x90,0xCF,0x91,0x00};
 
 inline constexpr std::uint8_t kExpectedCorrectCameraCollision[] = {
     0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81, 0xEC, 0xE4, 0, 0, 0};

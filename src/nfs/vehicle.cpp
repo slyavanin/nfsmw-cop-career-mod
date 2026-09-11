@@ -1,4 +1,9 @@
 #include "nfs/vehicle.hpp"
+
+#include <cstddef>
+#include "core/numeric_constants.hpp"
+#include "core/text_constants.hpp"
+#include "nfs/mw05/constants.hpp"
 #include "nfs/detail/vehicle_access.hpp"
 
 #include <cmath>
@@ -23,7 +28,7 @@ ISimableView::ISimableView(void* pNativeSimable)
 
 bool ISimableView::RequestDespawn() const {
     using KillFn = void(CPA_THISCALL*)(void*);
-    const auto kill = GameMemory::VirtualFunction<KillFn>(m_pNativeSimable, 2);
+    const auto kill = GameMemory::VirtualFunction<KillFn>(m_pNativeSimable, game::slot::SimableKill);
     const auto address = GameMemory::Rebase(game::address::function::SimableKill);
     static constexpr std::uint8_t signature[] = {
         0x51, 0x56, 0x8B, 0xF1, 0x57, 0x8D, 0x46, 0xD4};
@@ -32,17 +37,17 @@ bool ISimableView::RequestDespawn() const {
         !GameMemory::IsExecutableAddress(code) ||
         !GameMemory::IsReadable(code, sizeof(signature)) ||
         std::memcmp(code, signature, sizeof(signature)) != 0 ||
-        !GameMemory::IsReadable(m_pNativeSimable, 0x1D)) return false;
+        !GameMemory::IsReadable(m_pNativeSimable, game::layout::SimableKilledExtent)) return false;
     // Native Kill marks Simable+0x1C, queues its owner with 0x676540,
     // and unregisters its activities. Destruction is left to the world manager.
-    if (!game::Field<std::uint8_t>(m_pNativeSimable, 0x1C)) kill(m_pNativeSimable);
+    if (!game::Field<std::uint8_t>(m_pNativeSimable, game::layout::SimableKilled)) kill(m_pNativeSimable);
     return true;
 }
 
 bool ISimableView::IsValid() const
 {
     return GameMemory::IsReadable(
-        m_pNativeSimable, sizeof(void*) * 2);
+        m_pNativeSimable, game::layout::ComObjectSize);
 }
 
 ISimableView::NativeType* ISimableView::GetNativeObject() const {
@@ -227,7 +232,7 @@ bool IVehicleView::CommitRacerBust() const
 }
 
 void* detail::VehicleAccess::Find(void* simable) {
-    if (!GameMemory::IsReadable(simable, 8)) return nullptr;
+    if (!GameMemory::IsReadable(simable, game::layout::ComObjectSize)) return nullptr;
     void* comObject = *reinterpret_cast<void**>(
         static_cast<std::uint8_t*>(simable) + sizeof(void*));
     if (!GameMemory::IsReadable(comObject)) return nullptr;
@@ -243,9 +248,9 @@ void* detail::VehicleAccess::FindInterface(
     if (!GameMemory::IsReadable(vehicle)) return nullptr;
     using GetSimableFn = void*(CPA_THISCALL*)(void*);
     const auto getSimable =
-        GameMemory::VirtualFunction<GetSimableFn>(vehicle, 1);
+        GameMemory::VirtualFunction<GetSimableFn>(vehicle, game::slot::VehicleGetSimable);
     void* simable = getSimable ? getSimable(vehicle) : nullptr;
-    if (!GameMemory::IsReadable(simable, 8)) return nullptr;
+    if (!GameMemory::IsReadable(simable, game::layout::ComObjectSize)) return nullptr;
     void* comObject = *reinterpret_cast<void**>(
         static_cast<std::uint8_t*>(simable) + sizeof(void*));
     if (!GameMemory::IsReadable(comObject)) return nullptr;
@@ -260,7 +265,7 @@ void* detail::VehicleAccess::FindInterface(
 
 const Vector3* detail::VehicleAccess::Position(void* vehicle) {
     using Function = const Vector3*(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(vehicle, 3);
+    const auto function = GameMemory::VirtualFunction<Function>(vehicle, game::slot::VehiclePosition);
     return function ? function(vehicle) : nullptr;
 }
 
@@ -288,7 +293,7 @@ bool detail::VehicleAccess::Heading(void* vehicle, Vector3* heading) {
     function(vehicle, heading);
     const float horizontalLengthSquared =
         heading->x * heading->x + heading->z * heading->z;
-    if (horizontalLengthSquared < 0.0001f) return false;
+    if (horizontalLengthSquared < cpa::numeric::MinimumHeadingLengthSquared) return false;
     const float inverseLength =
         1.0f / std::sqrt(horizontalLengthSquared);
     heading->x *= inverseLength;
@@ -337,7 +342,7 @@ bool detail::VehicleAccess::SetPoliceLightChannels(
 
 const char* detail::VehicleAccess::Name(void* vehicle) {
     using Function = const char*(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(vehicle, 19);
+    const auto function = GameMemory::VirtualFunction<Function>(vehicle, game::slot::VehicleName);
     return function ? function(vehicle) : nullptr;
 }
 
@@ -369,7 +374,8 @@ const char* detail::VehicleAccess::DisplayName(void* vehicle) {
         {"IMPREZAWRX", "SUBARU_IMPREZZAWRX"}, {"SUPRA", "TOYOTA_SUPRA"},
         {"MONARO", "VAUXHALL_MONARO"}, {"GTI", "VOLKSWAGEN_GTI"},
     };
-    char key[96]{};
+    static constexpr std::size_t kKeyCapacity = 96;
+    char key[kKeyCapacity]{};
     for (const auto& entry : names) {
         if (lstrcmpiA(name, entry.type) == 0) {
             lstrcpyA(key, "CARNAME_");
@@ -380,13 +386,13 @@ const char* detail::VehicleAccess::DisplayName(void* vehicle) {
     if (!key[0]) {
         // Alternate key used by the stock frontend at 0x007A9454.
         lstrcpyA(key, "CAR_NAME_");
-        lstrcpynA(key + 9, name, static_cast<int>(sizeof(key) - 9));
+        lstrcpynA(key + sizeof("CAR_NAME_") - 1, name, static_cast<int>(sizeof(key) - (sizeof("CAR_NAME_") - 1)));
     }
-    std::uint32_t hash = 0xFFFFFFFFu;
+    std::uint32_t hash = game::string_hash::InitialValue;
     for (const char* p = key; *p; ++p) {
         unsigned char c = static_cast<unsigned char>(*p);
         if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
-        hash = hash * 33u + c;
+        hash = hash * game::string_hash::Multiplier + c;
     }
 
     const char* localized = CGameLanguage::FindNativeText(hash);
@@ -395,13 +401,13 @@ const char* detail::VehicleAccess::DisplayName(void* vehicle) {
 
 bool detail::VehicleAccess::IsDestroyed(void* vehicle) {
     using Function = bool(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(vehicle, 31);
+    const auto function = GameMemory::VirtualFunction<Function>(vehicle, game::slot::VehicleDestroyed);
     return !function || function(vehicle);
 }
 
 bool detail::VehicleAccess::IsActive(void* vehicle) {
     using Function = bool(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(vehicle, 34);
+    const auto function = GameMemory::VirtualFunction<Function>(vehicle, game::slot::VehicleActive);
     return function && function(vehicle);
 }
 
@@ -460,11 +466,11 @@ bool detail::VehicleAccess::IsPoliceName(const char* szVehicleName) {
            szVehicleName[2];
          ++szVehicleName) {
         const char a =
-            static_cast<char>(szVehicleName[0] & ~0x20);
+            static_cast<char>(szVehicleName[0] & ~cpa::text::AsciiLowercaseBit);
         const char b =
-            static_cast<char>(szVehicleName[1] & ~0x20);
+            static_cast<char>(szVehicleName[1] & ~cpa::text::AsciiLowercaseBit);
         const char c =
-            static_cast<char>(szVehicleName[2] & ~0x20);
+            static_cast<char>(szVehicleName[2] & ~cpa::text::AsciiLowercaseBit);
         if (a == 'C' && b == 'O' && c == 'P') {
             return true;
         }

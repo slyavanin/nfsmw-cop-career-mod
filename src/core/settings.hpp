@@ -1,5 +1,11 @@
 #pragma once
 
+#include "contracts/ability_key_binding.hpp"
+
+#include <cstddef>
+
+#include "core/settings_constants.hpp"
+
 #include <windows.h>
 
 #include <array>
@@ -13,31 +19,31 @@ struct GeneralSettings {
     bool ignoreTrackBarriers = true;
     bool showTargetInfo = true;
     bool debugTargetOverlay = true;
-    DWORD retargetIntervalMs = 250;
+    DWORD retargetIntervalMs = settings_constant::DefaultRetargetIntervalMs;
 };
 
 struct SpeedDetectionSettings {
     bool enabled = true;
     int pursuitKey = 'H';
-    float speedLimitMetersPerSecond = 80.0f / 3.6f;
-    float rangeMeters = 140.0f;
-    float fieldOfViewCosine = 0.5f;
-    DWORD confirmationMs = 500;
-    DWORD requestCooldownMs = 2000;
+    float speedLimitMetersPerSecond = settings_constant::DefaultSpeedLimitKph / settings_constant::KilometersPerHourPerMeterPerSecond;
+    float rangeMeters = settings_constant::DefaultDetectionRangeMeters;
+    float fieldOfViewCosine = settings_constant::DefaultFieldOfViewCosine;
+    DWORD confirmationMs = settings_constant::DefaultConfirmationMs;
+    DWORD requestCooldownMs = settings_constant::DefaultRequestCooldownMs;
 };
 
 struct SirenSettings {
     bool enabled = true;
     int activeState = 1;
     bool followGameCarVolume = true;
-    int volumePercent = 40;
+    int volumePercent = settings_constant::InitialSirenVolumePercent;
 };
 
 struct BullhornSettings {
     bool enabled = true;
-    float rangeMeters = 45.0f;
-    DWORD initialDelayMs = 6000;
-    DWORD repeatIntervalMs = 15000;
+    float rangeMeters = settings_constant::DefaultBullhornRangeMeters;
+    DWORD initialDelayMs = settings_constant::DefaultBullhornInitialDelayMs;
+    DWORD repeatIntervalMs = settings_constant::DefaultBullhornRepeatIntervalMs;
 };
 
 struct TargetSelectionSettings {
@@ -48,12 +54,13 @@ struct RacerHeatSettings {
     bool enabled = true;
     int freeroamMinimumLevel = 1;
     int raceMinimumLevel = 1;
-    int fallbackMaximumLevel = 5;
+    int fallbackMaximumLevel = settings_constant::DefaultMaximumHeatLevel;
 };
 
 struct PoliceBackupSettings {
-    DWORD arrivalMs = 8000;
-    char fallbackVehicle[32] = "copmidsize";
+    DWORD arrivalMs = settings_constant::DefaultBackupArrivalSeconds * settings_constant::MillisecondsPerSecond;
+    static constexpr std::size_t kFallbackVehicleCapacity = 32;
+    char fallbackVehicle[kFallbackVehicleCapacity] = "copmidsize";
 };
 
 struct PoliceFleetSettings {
@@ -76,7 +83,7 @@ struct Settings {
     PoliceBackupSettings policeBackup;
     PoliceFleetSettings policeFleet;
     PoliceCareerSettings policeCareer;
-    std::array<int, 4> abilityKeys{{'1', '2', '3', '4'}};
+    std::array<int, AbilityKeyCount> abilityKeys{{'1', '2', '3', '4'}};
     bool reworkPursuitRacesEnabled = false;
 };
 

@@ -1,10 +1,25 @@
 #include "audio/police_pursuit_music.hpp"
+#include "core/numeric_constants.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 namespace cpa
 {
+namespace {
+constexpr float kCloseDistanceMeters = 25.0f;
+constexpr float kProximityRangeMeters = 155.0f;
+constexpr float kRelativeSpeedScaleMetersPerSecond = 20.0f;
+constexpr float kDistanceTrendScaleMeters = 20.0f;
+constexpr float kBaseIntensity = 0.12f;
+constexpr float kProximityWeight = 0.56f;
+constexpr float kArrestWeight = 0.42f;
+constexpr float kRelativeSpeedWeight = 0.10f;
+constexpr float kLostSightIntensityScale = 0.42f;
+constexpr float kMinimumDistanceTrend = -0.10f;
+constexpr float kMaximumDistanceTrend = 0.12f;
+constexpr float kMaximumNativeControl = 127.0f;
+}  // namespace
 
 contracts::PursuitMusicRequest CPolicePursuitMusic::Synchronize(
     const SPolicePursuitMusicContext& context)
@@ -125,7 +140,7 @@ int CPolicePursuitMusic::CalculateControl(
     const float distance = std::sqrt(distanceSquared);
     const float proximity = 1.0f -
         std::clamp(
-            (distance - 25.0f) / 155.0f,
+            (distance - kCloseDistanceMeters) / kProximityRangeMeters,
             0.0f, 1.0f);
     const float arrest = std::clamp(
         std::isfinite(context.m_fArrestProgress)
@@ -134,17 +149,17 @@ int CPolicePursuitMusic::CalculateControl(
         0.0f, 1.0f);
     const float relativeSpeed = std::clamp(
         (context.m_fPoliceSpeed -
-         context.m_fTargetSpeed) / 20.0f,
+         context.m_fTargetSpeed) / kRelativeSpeedScaleMetersPerSecond,
         -1.0f, 1.0f);
 
     float normalized =
-        0.12f +
-        proximity * 0.56f +
-        arrest * 0.42f +
-        relativeSpeed * 0.10f;
+        kBaseIntensity +
+        proximity * kProximityWeight +
+        arrest * kArrestWeight +
+        relativeSpeed * kRelativeSpeedWeight;
     if (!context.m_bTargetInSight)
     {
-        normalized *= 0.42f;
+        normalized *= kLostSightIntensityScale;
     }
     else if (!context.m_bPursuitInCooldown &&
              !context.m_bTargetBusted)
@@ -167,8 +182,8 @@ int CPolicePursuitMusic::CalculateControl(
         const float distanceDelta =
             m_fPreviousDistance - distance;
         normalized += std::clamp(
-            distanceDelta / 20.0f,
-            -0.10f, 0.12f);
+            distanceDelta / kDistanceTrendScaleMeters,
+            kMinimumDistanceTrend, kMaximumDistanceTrend);
     }
     if (context.m_bTargetBusted)
     {
@@ -206,8 +221,8 @@ int CPolicePursuitMusic::CalculateControl(
     m_fPreviousDistance = distance;
     return static_cast<int>(
         std::clamp(m_fSmoothedControl, 0.0f, 1.0f) *
-            127.0f +
-        0.5f);
+            kMaximumNativeControl +
+        cpa::numeric::PositiveIntegerRoundingBias);
 }
 
 bool CPolicePursuitMusic::IsAcquired() const
