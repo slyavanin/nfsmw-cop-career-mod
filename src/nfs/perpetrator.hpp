@@ -4,7 +4,6 @@
 
 namespace cpa::nfs
 {
-
 class IVehicleView;
 
 // Non-owning view over the target-specific IPerpetrator secondary interface.
@@ -28,7 +27,6 @@ public:
     bool HasPursuitProfiles() const;
 
 private:
-    void* m_pNativePerpetrator = nullptr;
+    NativeType* m_pNativePerpetrator = nullptr;
 };
-
 } // namespace cpa::nfs

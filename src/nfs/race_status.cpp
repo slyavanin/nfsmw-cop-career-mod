@@ -1,4 +1,5 @@
 #include "nfs/race_status.hpp"
+#include "nfs/mw05/constants.hpp"
 
 #include <algorithm>
 #include <array>
@@ -17,19 +18,15 @@ namespace cpa::nfs
 {
 namespace
 {
-
 constexpr int MAX_RACERS = 16;
 
 using TGetGameElement = void*(CPA_CDECL*)(int);
 using TGetRaceType = int(CPA_THISCALL*)(void*);
-using TGetMaximumHeatLevel =
-    float(CPA_THISCALL*)(void*);
+using TGetMaximumHeatLevel = float(CPA_THISCALL*)(void*);
 using TShowRaceOverMessage = void(CPA_CDECL*)();
 using TAllocateEvent = void*(CPA_CDECL*)(std::size_t);
-using TConstructShowResultsEvent =
-    void*(CPA_THISCALL*)(void*, int, bool);
-using TSetActivelyRacing =
-    void(CPA_THISCALL*)(void*, bool);
+using TConstructShowResultsEvent = void*(CPA_THISCALL*)(void*, int, bool);
+using TSetActivelyRacing = void(CPA_THISCALL*)(void*, bool);
 
 void* GetRacerSimable(int nIndex)
 {
@@ -37,19 +34,18 @@ void* GetRacerSimable(int nIndex)
     {
         return nullptr;
     }
-    const auto getRacer = reinterpret_cast<TGetGameElement>(
-        GameMemory::Rebase(
-            game::address::function::GetRacerGameElement));
+    const auto getRacer = reinterpret_cast<TGetGameElement>(GameMemory::Rebase(
+        game::address::function::GetRacerGameElement
+    ));
     return getRacer ? getRacer(nIndex + 1) : nullptr;
 }
-
 } // namespace
 
 GRacerInfoView::GRacerInfoView() = default;
 
-GRacerInfoView::GRacerInfoView(void* pRaceStatus, int nIndex)
-    : m_pRaceStatus(pRaceStatus)
-    , m_nIndex(nIndex)
+GRacerInfoView::GRacerInfoView(void* pRaceStatus, int nIndex) :
+    m_pRaceStatus(static_cast<NFSPluginSDK::MW05::GRaceStatus*>(pRaceStatus)),
+    m_nIndex(nIndex)
 {
 }
 
@@ -59,12 +55,9 @@ bool GRacerInfoView::IsValid() const
     {
         return false;
     }
-    const auto* pInfo =
-        static_cast<const std::uint8_t*>(m_pRaceStatus) +
-        game::layout::RaceInfo +
-        m_nIndex * game::layout::RaceInfoStride;
-    return GameMemory::IsReadable(
-        pInfo, game::layout::RaceInfoStride);
+    const auto* pInfo = reinterpret_cast<const std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
+                        game::layout::RaceInfoStride;
+    return GameMemory::IsReadable(pInfo, game::layout::RaceInfoStride);
 }
 
 int GRacerInfoView::GetIndex() const
@@ -72,39 +65,9 @@ int GRacerInfoView::GetIndex() const
     return IsValid() ? m_nIndex : -1;
 }
 
-void* GRacerInfoView::GetSimable() const
+NFSPluginSDK::MW05::ISimable* GRacerInfoView::GetSimable() const
 {
-    return IsValid() ? GetRacerSimable(m_nIndex) : nullptr;
-}
-
-bool GRacerInfoView::ReadFlag(std::size_t nOffset) const
-{
-    if (!IsValid() ||
-        nOffset >= game::layout::RaceInfoStride)
-    {
-        return false;
-    }
-    const auto* pInfo =
-        static_cast<const std::uint8_t*>(m_pRaceStatus) +
-        game::layout::RaceInfo +
-        m_nIndex * game::layout::RaceInfoStride;
-    return pInfo[nOffset] != 0;
-}
-
-bool GRacerInfoView::WriteFlag(
-    std::size_t nOffset, bool bValue) const
-{
-    if (!IsValid() ||
-        nOffset >= game::layout::RaceInfoStride)
-    {
-        return false;
-    }
-    auto* pInfo =
-        static_cast<std::uint8_t*>(m_pRaceStatus) +
-        game::layout::RaceInfo +
-        m_nIndex * game::layout::RaceInfoStride;
-    pInfo[nOffset] = bValue ? 1u : 0u;
-    return true;
+    return IsValid() ? static_cast<NFSPluginSDK::MW05::ISimable*>(GetRacerSimable(m_nIndex)) : nullptr;
 }
 
 bool GRacerInfoView::IsKnockedOut() const
@@ -129,8 +92,7 @@ bool GRacerInfoView::IsBusted() const
 
 bool GRacerInfoView::IsChallengeComplete() const
 {
-    return ReadFlag(
-        game::layout::RacerChallengeComplete);
+    return ReadFlag(game::layout::RacerChallengeComplete);
 }
 
 bool GRacerInfoView::IsFinished() const
@@ -145,25 +107,17 @@ bool GRacerInfoView::DidNotFinish() const
 
 bool GRacerInfoView::IsDisabled() const
 {
-    return IsKnockedOut() ||
-        IsTotalled() ||
-        IsEngineBlown();
+    return IsKnockedOut() || IsTotalled() || IsEngineBlown();
 }
 
 bool GRacerInfoView::IsEliminated() const
 {
-    return IsDisabled() ||
-        IsBusted() ||
-        IsChallengeComplete() ||
-        IsFinished() ||
-        DidNotFinish();
+    return IsDisabled() || IsBusted() || IsChallengeComplete() || IsFinished() || DidNotFinish();
 }
 
 bool GRacerInfoView::IsAvailablePursuitTarget() const
 {
-    return IsValid() &&
-        GetSimable() != nullptr &&
-        !IsEliminated();
+    return IsValid() && GetSimable() != nullptr && !IsEliminated();
 }
 
 bool GRacerInfoView::PublishBustedDidNotFinish() const
@@ -173,59 +127,68 @@ bool GRacerInfoView::PublishBustedDidNotFinish() const
     // but calling Game_NotifyRaceFinished with the arrested Simable re-enters
     // finish-line code that assumes a live racer and corrupts its async UI
     // work item. Publish only the two result flags consumed by standings.
-    return WriteFlag(game::layout::RacerBusted, true) &&
-        WriteFlag(
-            game::layout::RacerDidNotFinish, true);
+    return WriteFlag(game::layout::RacerBusted, true) && WriteFlag(game::layout::RacerDidNotFinish, true);
 }
 
 bool GRacerInfoView::PublishFinished() const
 {
-    return WriteFlag(game::layout::RacerFinished, true) &&
-        WriteFlag(
-            game::layout::RacerDidNotFinish, false);
+    return WriteFlag(game::layout::RacerFinished, true) && WriteFlag(game::layout::RacerDidNotFinish, false);
 }
 
 bool GRacerInfoView::PublishDidNotFinish() const
 {
-    return WriteFlag(game::layout::RacerFinished, false) &&
-        WriteFlag(
-            game::layout::RacerDidNotFinish, true);
+    return WriteFlag(game::layout::RacerFinished, false) && WriteFlag(game::layout::RacerDidNotFinish, true);
+}
+
+bool GRacerInfoView::ReadFlag(std::size_t nOffset) const
+{
+    if (!IsValid() || nOffset >= game::layout::RaceInfoStride)
+    {
+        return false;
+    }
+    const auto* pInfo = reinterpret_cast<const std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
+                        game::layout::RaceInfoStride;
+    return pInfo[nOffset] != 0;
+}
+
+bool GRacerInfoView::WriteFlag(std::size_t nOffset, bool bValue) const
+{
+    if (!IsValid() || nOffset >= game::layout::RaceInfoStride)
+    {
+        return false;
+    }
+    auto* pInfo = reinterpret_cast<std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
+                  game::layout::RaceInfoStride;
+    pInfo[nOffset] = bValue ? 1u : 0u;
+    return true;
 }
 
 GRaceStatusView::GRaceStatusView() = default;
 
-GRaceStatusView::GRaceStatusView(void* pNativeStatus)
-    : m_pNativeStatus(pNativeStatus)
+GRaceStatusView::GRaceStatusView(void* pNativeStatus) :
+    m_pNativeStatus(static_cast<NativeType*>(pNativeStatus))
 {
 }
 
 GRaceStatusView GRaceStatusView::Get()
 {
-    auto** ppStatus = reinterpret_cast<void**>(
-        GameMemory::Rebase(
-            game::address::global::RaceStatus));
-    return GameMemory::IsReadable(ppStatus)
-        ? GRaceStatusView(*ppStatus)
-        : GRaceStatusView();
+    auto** ppStatus = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::RaceStatus));
+    return GameMemory::IsReadable(ppStatus) ? GRaceStatusView(*ppStatus) : GRaceStatusView();
 }
 
 bool GRaceStatusView::IsValid() const
 {
-    return GameMemory::IsReadable(
-        m_pNativeStatus,
-        game::layout::RaceActivelyRacing + 1);
+    return GameMemory::IsReadable(m_pNativeStatus, game::layout::RaceActivelyRacing + 1);
 }
 
-GRaceStatusView::NativeType* GRaceStatusView::GetNativeObject() const {
-    return IsValid() ? static_cast<NativeType*>(m_pNativeStatus) : nullptr;
+GRaceStatusView::NativeType* GRaceStatusView::GetNativeObject() const
+{
+    return IsValid() ? m_pNativeStatus : nullptr;
 }
 
 bool GRaceStatusView::IsLoading() const
 {
-    return IsValid() &&
-        game::Field<const std::uint8_t>(
-            m_pNativeStatus,
-            game::layout::RaceIsLoading) != 0;
+    return IsValid() && game::Field<const std::uint8_t>(m_pNativeStatus, game::layout::RaceIsLoading) != 0;
 }
 
 ERacePlayMode GRaceStatusView::GetPlayMode() const
@@ -234,11 +197,8 @@ ERacePlayMode GRaceStatusView::GetPlayMode() const
     {
         return eRPM_Unknown;
     }
-    const int mode = game::Field<const int>(
-        m_pNativeStatus,
-        game::layout::RacePlayMode);
-    if (mode == eRPM_Freeroam ||
-        mode == eRPM_Racing)
+    const int mode = game::Field<const int>(m_pNativeStatus, game::layout::RacePlayMode);
+    if (mode == eRPM_Freeroam || mode == eRPM_Racing)
     {
         return static_cast<ERacePlayMode>(mode);
     }
@@ -247,10 +207,7 @@ ERacePlayMode GRaceStatusView::GetPlayMode() const
 
 bool GRaceStatusView::IsActivelyRacing() const
 {
-    return IsValid() &&
-        game::Field<const std::uint8_t>(
-            m_pNativeStatus,
-            game::layout::RaceActivelyRacing) != 0;
+    return IsValid() && game::Field<const std::uint8_t>(m_pNativeStatus, game::layout::RaceActivelyRacing) != 0;
 }
 
 bool GRaceStatusView::IsFreeroam() const
@@ -260,16 +217,12 @@ bool GRaceStatusView::IsFreeroam() const
 
 bool GRaceStatusView::IsRacing() const
 {
-    return GetPlayMode() == eRPM_Racing &&
-        IsActivelyRacing();
+    return GetPlayMode() == eRPM_Racing && IsActivelyRacing();
 }
 
 bool GRaceStatusView::IsRaceTimerRunning() const
 {
-    return IsRacing() &&
-        game::Field<const std::uint8_t>(
-            m_pNativeStatus,
-            game::layout::RaceTimerRunning) != 0;
+    return IsRacing() && game::Field<const std::uint8_t>(m_pNativeStatus, game::layout::RaceTimerRunning) != 0;
 }
 
 bool GRaceStatusView::IsDrivingSessionActive() const
@@ -293,62 +246,76 @@ bool GRaceStatusView::IsDrivingSessionActive() const
 
 bool GRaceStatusView::SetActivelyRacing(bool bActive) const
 {
-    const auto address = GameMemory::Rebase(
-        game::address::function::
-            RaceStatusSetActivelyRacing);
-    const auto* code =
-        reinterpret_cast<const std::uint8_t*>(address);
-    if (!IsValid() ||
-        !GameMemory::IsReadable(
-            code,
-            sizeof(profile::
-                kExpectedRaceStatusSetActivelyRacingPrologue)) ||
+    const auto address = GameMemory::Rebase(game::address::function::RaceStatusSetActivelyRacing);
+    const auto* code = reinterpret_cast<const std::uint8_t*>(address);
+    if (!IsValid() || !GameMemory::IsReadable(code, sizeof(profile::kExpectedRaceStatusSetActivelyRacingPrologue)) ||
         std::memcmp(
             code,
-            profile::
-                kExpectedRaceStatusSetActivelyRacingPrologue,
-            sizeof(profile::
-                kExpectedRaceStatusSetActivelyRacingPrologue)) != 0)
+            profile::kExpectedRaceStatusSetActivelyRacingPrologue,
+            sizeof(profile::kExpectedRaceStatusSetActivelyRacingPrologue)
+        ) != 0)
     {
         return false;
     }
-    reinterpret_cast<TSetActivelyRacing>(address)(
-        m_pNativeStatus, bActive);
+    reinterpret_cast<TSetActivelyRacing>(address)(m_pNativeStatus, bActive);
     return IsActivelyRacing() == bActive;
 }
 
 bool GRaceStatusView::PublishPoliceResult(void* pPlayer, bool bVictory) const
 {
     const auto player = FindRacer(pPlayer);
-    if (!player.IsValid()) return false;
+    if (!player.IsValid())
+    {
+        return false;
+    }
 
     // Keep opponent order, but the player's result depends only on arrests.
     // Both native ranking columns are consumed by the post-race frontend.
     std::array<int, MAX_RACERS> opponents{};
     int count = 0;
-    auto info = [this](int index) {
-        return static_cast<std::uint8_t*>(m_pNativeStatus) +
-            game::layout::RaceInfo + index * game::layout::RaceInfoStride;
+    auto info = [this](int index)
+    {
+        return reinterpret_cast<std::uint8_t*>(m_pNativeStatus) + game::layout::RaceInfo + index *
+               game::layout::RaceInfoStride;
     };
     for (int i = 0; i < GetRacerCount(); ++i)
     {
-        if (!GetRacer(i).IsValid()) return false;
-        if (i != player.GetIndex()) opponents[count++] = i;
+        if (!GetRacer(i).IsValid())
+        {
+            return false;
+        }
+        if (i != player.GetIndex())
+        {
+            opponents[count++] = i;
+        }
     }
-    std::stable_sort(opponents.begin(), opponents.begin() + count,
-        [&](int a, int b) {
-            return game::Field<int>(info(a), game::layout::RacerRanking) <
-                game::Field<int>(info(b), game::layout::RacerRanking);
-        });
-    auto publishRank = [&](int index, int rank) {
+    std::stable_sort(
+        opponents.begin(),
+        opponents.begin() + count,
+        [&](int a, int b)
+        {
+            return game::Field<int>(info(a), game::layout::RacerRanking) < game::Field<int>(
+                       info(b),
+                       game::layout::RacerRanking
+                   );
+        }
+    );
+    auto publishRank = [&](int index, int rank)
+    {
         auto* record = info(index);
         game::Field<int>(record, game::layout::RacerRanking) = rank;
         // UpdateRanks writes +0x14 only for a ranked participant (+0x04).
-        game::Field<int>(record, game::layout::RacerRanking + 4) =
-            game::Field<int>(record, 4) ? rank : 0;
+        game::Field<int>(record, game::layout::RacerPublishedRanking) = game::Field<int>(
+                                                                            record,
+                                                                            game::layout::RacerRankParticipant
+                                                                        )
+                                                                            ? rank
+                                                                            : 0;
     };
     for (int i = 0; i < count; ++i)
+    {
         publishRank(opponents[i], i + (bVictory ? 2 : 1));
+    }
     publishRank(player.GetIndex(), bVictory ? 1 : count + 1);
     // Game.AllRacersDone (6051F0h, registered at 61ECCEh) accepts Finished
     // and the knockout/totalled/engine-blown/busted flags, but never DNF at
@@ -364,12 +331,8 @@ void* GRaceStatusView::GetParameters() const
     {
         return nullptr;
     }
-    void* pParameters = game::Field<void*>(
-        m_pNativeStatus,
-        game::layout::RaceParameters);
-    return GameMemory::IsReadable(pParameters)
-        ? pParameters
-        : nullptr;
+    void* pParameters = game::Field<void*>(m_pNativeStatus, game::layout::RaceParameters);
+    return GameMemory::IsReadable(pParameters) ? pParameters : nullptr;
 }
 
 int GRaceStatusView::GetRaceType() const
@@ -379,47 +342,29 @@ int GRaceStatusView::GetRaceType() const
     {
         return -1;
     }
-    const auto getRaceType =
-        reinterpret_cast<TGetRaceType>(
-            GameMemory::Rebase(
-                game::address::function::GetRaceType));
-    return GameMemory::IsExecutableAddress(
-               reinterpret_cast<void*>(getRaceType))
-        ? getRaceType(pParameters)
-        : -1;
+    const auto getRaceType = reinterpret_cast<TGetRaceType>(GameMemory::Rebase(game::address::function::GetRaceType));
+    return GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getRaceType)) ? getRaceType(pParameters) : -1;
 }
 
 float GRaceStatusView::GetMaximumHeatLevel() const
 {
     void* pParameters = GetParameters();
-    const auto address = GameMemory::Rebase(
-        game::address::function::
-            GetRaceMaximumHeatLevel);
-    const auto* code =
-        reinterpret_cast<const std::uint8_t*>(
-            address);
-    if (!IsRacing() ||
-        !pParameters ||
-        !GameMemory::IsReadable(
+    const auto address = GameMemory::Rebase(game::address::function::GetRaceMaximumHeatLevel);
+    const auto* code = reinterpret_cast<const std::uint8_t*>(address);
+    if (!IsRacing() || !pParameters || !GameMemory::IsReadable(
             code,
-            sizeof(profile::
-                kExpectedGetRaceMaximumHeatLevelPrologue)) ||
-        std::memcmp(
+            sizeof(profile::kExpectedGetRaceMaximumHeatLevelPrologue)
+        ) || std::memcmp(
             code,
-            profile::
-                kExpectedGetRaceMaximumHeatLevelPrologue,
-            sizeof(profile::
-                kExpectedGetRaceMaximumHeatLevelPrologue)) != 0)
+            profile::kExpectedGetRaceMaximumHeatLevelPrologue,
+            sizeof(profile::kExpectedGetRaceMaximumHeatLevelPrologue)
+        ) != 0)
     {
         return 0.0f;
     }
 
-    const float maximum =
-        reinterpret_cast<TGetMaximumHeatLevel>(
-            address)(pParameters);
-    return maximum >= 1.0f
-        ? maximum
-        : 0.0f;
+    const float maximum = reinterpret_cast<TGetMaximumHeatLevel>(address)(pParameters);
+    return maximum >= 1.0f ? maximum : 0.0f;
 }
 
 std::uint32_t GRaceStatusView::GetCareerCashReward() const
@@ -430,18 +375,26 @@ std::uint32_t GRaceStatusView::GetCareerCashReward() const
     void* parameters = GetParameters();
     const auto address = GameMemory::Rebase(game::address::function::GetRaceCashReward);
     const auto* code = reinterpret_cast<const std::uint8_t*>(address);
-    if (!IsValid() || !GameMemory::IsReadable(parameters, 0x14u) ||
-        game::Field<const int>(m_pNativeStatus, game::layout::RaceContext) != 2 ||
-        !GameMemory::IsReadable(code, sizeof(profile::kExpectedGetRaceCashRewardPrologue)) ||
-        std::memcmp(code, profile::kExpectedGetRaceCashRewardPrologue,
-            sizeof(profile::kExpectedGetRaceCashRewardPrologue)) != 0)
+    if (!IsValid() || !GameMemory::IsReadable(parameters, game::layout::RaceParametersReadableSize) || game::Field<const
+            int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career || !GameMemory::IsReadable(
+            code,
+            sizeof(profile::kExpectedGetRaceCashRewardPrologue)
+        ) || std::memcmp(
+            code,
+            profile::kExpectedGetRaceCashRewardPrologue,
+            sizeof(profile::kExpectedGetRaceCashRewardPrologue)
+        ) != 0)
+    {
         return 0u;
+    }
     using GetReward = float(CPA_THISCALL*)(void*);
     const float reward = reinterpret_cast<GetReward>(address)(parameters);
-    if (!std::isfinite(reward) || reward <= 0.0f) return 0u;
-    const auto maximum = std::numeric_limits<std::uint32_t>::max();
-    return static_cast<double>(reward) >= maximum ? maximum :
-        static_cast<std::uint32_t>(reward);
+    if (!std::isfinite(reward) || reward <= 0.0f)
+    {
+        return 0u;
+    }
+    constexpr auto maximum = std::numeric_limits<std::uint32_t>::max();
+    return static_cast<double>(reward) >= maximum ? maximum : static_cast<std::uint32_t>(reward);
 }
 
 int GRaceStatusView::GetRacerCount() const
@@ -450,16 +403,12 @@ int GRaceStatusView::GetRacerCount() const
     {
         return 0;
     }
-    int count = game::Field<const int>(
-        m_pNativeStatus,
-        game::layout::RaceCount);
+    int count = game::Field<const int>(m_pNativeStatus, game::layout::RaceCount);
     if (count < 0)
     {
         return 0;
     }
-    return count > MAX_RACERS
-        ? MAX_RACERS
-        : count;
+    return count > MAX_RACERS ? MAX_RACERS : count;
 }
 
 bool GRaceStatusView::ShowRaceOverMessage() const
@@ -472,34 +421,15 @@ bool GRaceStatusView::ShowRaceOverMessage() const
         return false;
     }
 
-    const auto showMessage =
-        reinterpret_cast<TShowRaceOverMessage>(
-            GameMemory::Rebase(
-                game::address::function::ShowRaceOverMessage));
-    if (!GameMemory::IsExecutableAddress(
-            reinterpret_cast<void*>(showMessage)))
+    const auto showMessage = reinterpret_cast<TShowRaceOverMessage>(GameMemory::Rebase(
+        game::address::function::ShowRaceOverMessage
+    ));
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(showMessage)))
     {
         return false;
     }
 
     showMessage();
-    return true;
-}
-
-bool GRaceStatusView::ShowWinningPostRaceScreen() const
-{
-    const auto address = GameMemory::Rebase(
-        game::address::function::ShowWinningPostRaceScreen);
-    const auto* code = reinterpret_cast<const std::uint8_t*>(address);
-    if (!IsValid() || !GetParameters() ||
-        !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) ||
-        !GameMemory::IsReadable(code,
-            sizeof(profile::kExpectedShowWinningPostRaceScreen)) ||
-        std::memcmp(code, profile::kExpectedShowWinningPostRaceScreen,
-            sizeof(profile::kExpectedShowWinningPostRaceScreen)) != 0) return false;
-    if (!SetActivelyRacing(false)) return false;
-    using Function = void(CPA_CDECL*)();
-    reinterpret_cast<Function>(address)();
     return true;
 }
 
@@ -510,37 +440,21 @@ bool GRaceStatusView::ShowPostRaceResults() const
     // PostRace_Results.fng. Police objectives do not pass through the stock
     // HUD action that normally constructs EShowResults, so reproduce that
     // final event explicitly.
-    const auto allocateAddress = GameMemory::Rebase(
-        game::address::function::AllocateEvent);
-    const auto constructAddress = GameMemory::Rebase(
-        game::address::function::
-            ConstructShowResultsEvent);
-    const auto* allocateCode =
-        reinterpret_cast<const std::uint8_t*>(
-            allocateAddress);
-    const auto* constructCode =
-        reinterpret_cast<const std::uint8_t*>(
-            constructAddress);
-    if (!IsValid() ||
-        !GameMemory::IsReadable(
-            allocateCode,
-            sizeof(profile::
-                kExpectedAllocateEventPrologue)) ||
+    const auto allocateAddress = GameMemory::Rebase(game::address::function::AllocateEvent);
+    const auto constructAddress = GameMemory::Rebase(game::address::function::ConstructShowResultsEvent);
+    const auto* allocateCode = reinterpret_cast<const std::uint8_t*>(allocateAddress);
+    const auto* constructCode = reinterpret_cast<const std::uint8_t*>(constructAddress);
+    if (!IsValid() || !GameMemory::IsReadable(allocateCode, sizeof(profile::kExpectedAllocateEventPrologue)) ||
         std::memcmp(
             allocateCode,
             profile::kExpectedAllocateEventPrologue,
-            sizeof(profile::
-                kExpectedAllocateEventPrologue)) != 0 ||
-        !GameMemory::IsReadable(
-            constructCode,
-            sizeof(profile::
-                kExpectedConstructShowResultsEventPrologue)) ||
+            sizeof(profile::kExpectedAllocateEventPrologue)
+        ) != 0 || !GameMemory::IsReadable(constructCode, sizeof(profile::kExpectedConstructShowResultsEventPrologue)) ||
         std::memcmp(
             constructCode,
-            profile::
-                kExpectedConstructShowResultsEventPrologue,
-            sizeof(profile::
-                kExpectedConstructShowResultsEventPrologue)) != 0)
+            profile::kExpectedConstructShowResultsEventPrologue,
+            sizeof(profile::kExpectedConstructShowResultsEventPrologue)
+        ) != 0)
     {
         return false;
     }
@@ -553,28 +467,41 @@ bool GRaceStatusView::ShowPostRaceResults() const
     // the constructor's native forced-transition branch.
     constexpr bool RESPECT_FRONTEND_GATE = false;
 
-    void* pEvent =
-        reinterpret_cast<TAllocateEvent>(allocateAddress)(
-            SHOW_RESULTS_EVENT_SIZE);
-    if (!GameMemory::IsReadable(
-            pEvent, SHOW_RESULTS_EVENT_SIZE))
+    void* pEvent = reinterpret_cast<TAllocateEvent>(allocateAddress)(SHOW_RESULTS_EVENT_SIZE);
+    if (!GameMemory::IsReadable(pEvent, SHOW_RESULTS_EVENT_SIZE))
     {
         return false;
     }
 
-    reinterpret_cast<TConstructShowResultsEvent>(
-        constructAddress)(
-            pEvent,
-            POST_RACE_RESULTS,
-            RESPECT_FRONTEND_GATE);
+    reinterpret_cast<TConstructShowResultsEvent>(constructAddress)(pEvent, POST_RACE_RESULTS, RESPECT_FRONTEND_GATE);
+    return true;
+}
+
+bool GRaceStatusView::ShowWinningPostRaceScreen() const
+{
+    const auto address = GameMemory::Rebase(game::address::function::ShowWinningPostRaceScreen);
+    const auto* code = reinterpret_cast<const std::uint8_t*>(address);
+    if (!IsValid() || !GetParameters() || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !
+        GameMemory::IsReadable(code, sizeof(profile::kExpectedShowWinningPostRaceScreen)) || std::memcmp(
+            code,
+            profile::kExpectedShowWinningPostRaceScreen,
+            sizeof(profile::kExpectedShowWinningPostRaceScreen)
+        ) != 0)
+    {
+        return false;
+    }
+    if (!SetActivelyRacing(false))
+    {
+        return false;
+    }
+    using Function = void(CPA_CDECL*)();
+    reinterpret_cast<Function>(address)();
     return true;
 }
 
 GRacerInfoView GRaceStatusView::GetRacer(int nIndex) const
 {
-    return nIndex >= 0 && nIndex < GetRacerCount()
-        ? GRacerInfoView(m_pNativeStatus, nIndex)
-        : GRacerInfoView();
+    return nIndex >= 0 && nIndex < GetRacerCount() ? GRacerInfoView(m_pNativeStatus, nIndex) : GRacerInfoView();
 }
 
 GRacerInfoView GRaceStatusView::FindRacer(void* pSimable) const
@@ -598,5 +525,4 @@ bool GRaceStatusView::ContainsRacer(void* pSimable) const
 {
     return FindRacer(pSimable).IsValid();
 }
-
 } // namespace cpa::nfs

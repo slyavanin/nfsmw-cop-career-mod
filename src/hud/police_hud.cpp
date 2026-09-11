@@ -1,5 +1,7 @@
 #include "hud/police_hud.hpp"
 
+#include <cstddef>
+
 #include <cstdio>
 
 #include "core/logger.hpp"
@@ -10,6 +12,13 @@ namespace cpa
 {
 namespace
 {
+constexpr std::uint32_t kStockPursuitChildHash = 0xC519570Fu;
+constexpr std::uint32_t kStockPursuitOverlayHash = 0x8B839091u;
+constexpr float kRequestTextWidth = 280.0f;
+constexpr DWORD kArrestNoticeDurationMs = 3000u;
+constexpr DWORD kArrestNoticeTimeoutMs = 5000u;
+constexpr std::uint32_t kArrestNoticeColor = 0x13FF94u;
+constexpr int kArrestNoticePriority = 2;
 
 constexpr char kPoliceHudPackageName[] = "CopPlayerHUD.fng";
 constexpr std::uint32_t kTargetTextHash = 0x8C8A00B4u;
@@ -20,11 +29,10 @@ constexpr std::uint32_t kRequestTargetHash = 0xA9D563FCu;
 constexpr std::uint32_t kRequestActionHash = 0x7DA8B393u;
 // Top-level group of the native pursuit board, with no parent transform.
 constexpr std::uint32_t kStockPursuitRootHash = 0xAB9C1D4Du;
+} // namespace
 
-}
-
-CPoliceHUD::CPoliceHUD()
-    : m_package(kPoliceHudPackageName)
+CPoliceHUD::CPoliceHUD() :
+    m_package(kPoliceHudPackageName)
 {
 }
 
@@ -32,21 +40,6 @@ void CPoliceHUD::Reset()
 {
     m_state = {};
     ClearArrestExperience();
-}
-
-void CPoliceHUD::ForgetTargetPanel()
-{
-    m_state.m_pTargetText = nullptr;
-    m_state.m_pHeatText = nullptr;
-    m_state.m_pStatusText = nullptr;
-    m_state.m_pFallbackText = nullptr;
-    m_state.m_fFallbackOriginalX = 0.0f;
-    m_state.m_fFallbackOriginalY = 0.0f;
-    m_state.m_bFallbackPositionCaptured = false;
-    m_state.m_bTargetPanelVisible = false;
-    m_state.m_szTargetText[0] = '\0';
-    m_state.m_szHeatText[0] = '\0';
-    m_state.m_szStatusText[0] = '\0';
 }
 
 bool CPoliceHUD::SetPoliceMinimapEnabled(bool bEnabled)
@@ -63,33 +56,25 @@ bool CPoliceHUD::SetPoliceMinimapEnabled(bool bEnabled)
     return true;
 }
 
-bool CPoliceHUD::ApplyPoliceMinimapStyle(
-    nfs::CHudMinimap& minimap,
-    bool bPursuitActive)
+bool CPoliceHUD::ApplyPoliceMinimapStyle(nfs::CHudMinimap& minimap, bool bPursuitActive)
 {
     if (!m_state.m_bPoliceMinimapEnabled)
     {
         return false;
     }
-    return minimap.SetPolicePlayerState(
-        bPursuitActive
-            ? nfs::ePPMS_Pursuit
-            : nfs::ePPMS_Patrol);
+    return minimap.SetPolicePlayerState(bPursuitActive ? nfs::ePPMS_Pursuit : nfs::ePPMS_Patrol);
 }
 
-void CPoliceHUD::HidePlayerPursuitMeters(
-    nfs::CHudWidgetArray& hud)
+void CPoliceHUD::HidePlayerPursuitMeters(nfs::CHudWidgetArray& hud)
 {
     hud.GetBustedMeter().HideAndReset();
     hud.GetGetAwayMeter().Hide();
 }
 
-bool CPoliceHUD::UpdateTargetPanel(
-    nfs::CHudWidgetArray& hud,
-    const SPoliceHUDPanelModel& model)
+bool CPoliceHUD::UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPanelModel& model)
 {
-    if (!hud.GetPursuitBoard().IsValid() ||
-        !model.m_bAssignedPursuitTarget || !model.m_szTarget[0]) {
+    if (!hud.GetPursuitBoard().IsValid() || !model.m_bAssignedPursuitTarget || !model.m_szTarget[0])
+    {
         HideCustomTargetPanel();
         return false;
     }
@@ -98,16 +83,16 @@ bool CPoliceHUD::UpdateTargetPanel(
     const nfs::CFEngPackage stock("HUD_SingleRace.fng");
     float x, y, sx, sy;
     float lineX, lineY, width, height;
-    if (!stock.GetObjectTransform(kStockPursuitRootHash, x, y, sx, sy) ||
-        !m_package.GetObjectTransform(kLineHash, lineX, lineY, width, height) ||
-        !m_package.SetObjectTransform(kPanelHash, x, y, sx, sy) ||
-        !m_package.SetLiteralTextNode(kTargetTextHash, model.m_szTarget) ||
-        !m_package.FitTextWidth(kTargetTextHash, width, 1.0f) ||
-        !m_package.SetObjectVisible(kPanelHash, true)) {
+    if (!stock.GetObjectTransform(kStockPursuitRootHash, x, y, sx, sy) || !m_package.
+        GetObjectTransform(kLineHash, lineX, lineY, width, height) || !m_package.
+        SetObjectTransform(kPanelHash, x, y, sx, sy) || !m_package.SetLiteralTextNode(kTargetTextHash, model.m_szTarget)
+        || !m_package.FitTextWidth(kTargetTextHash, width, 1.0f) || !m_package.SetObjectVisible(kPanelHash, true))
+    {
         HideCustomTargetPanel();
         return false;
     }
-    if (!m_state.m_bCustomPackageLogged) {
+    if (!m_state.m_bCustomPackageLogged)
+    {
         Logger::Write("CopPlayerHUD graphical target group connected to stock pursuit board", true);
         m_state.m_bCustomPackageLogged = true;
     }
@@ -129,18 +114,23 @@ void CPoliceHUD::HideCustomTargetPanel()
     m_package.SetObjectVisible(kPanelHash, false);
     // Fail closed with an older installed text-only resource as well.
     m_package.SetObjectVisible(kTargetTextHash, false);
-    m_package.SetObjectVisible(0xC519570Fu, false);
-    m_package.SetObjectVisible(0x8B839091u, false);
+    m_package.SetObjectVisible(kStockPursuitChildHash, false);
+    m_package.SetObjectVisible(kStockPursuitOverlayHash, false);
     m_state.m_bTargetPanelVisible = false;
 }
 
 bool CPoliceHUD::UpdatePursuitRequest(const char* target, const char* action)
 {
-    if (!m_package.SetLiteralTextNode(kRequestTargetHash, target) ||
-        !m_package.SetLiteralTextNode(kRequestActionHash, action) ||
-        !m_package.FitTextWidth(kRequestTargetHash, 280.0f, 1.0f) ||
-        !m_package.FitTextWidth(kRequestActionHash, 280.0f, 1.0f) ||
-        !m_package.SetObjectVisible(kRequestHash, true)) {
+    if (!m_package.SetLiteralTextNode(kRequestTargetHash, target) || !m_package.
+        SetLiteralTextNode(kRequestActionHash, action) || !m_package.FitTextWidth(
+            kRequestTargetHash,
+            kRequestTextWidth,
+            1.0f
+        ) || !m_package.FitTextWidth(kRequestActionHash, kRequestTextWidth, 1.0f) || !m_package.SetObjectVisible(
+            kRequestHash,
+            true
+        ))
+    {
         HidePursuitRequest();
         return false;
     }
@@ -152,36 +142,48 @@ void CPoliceHUD::HidePursuitRequest()
     m_package.SetObjectVisible(kRequestHash, false);
 }
 
-SPoliceHUDState& CPoliceHUD::GetState()
-{
-    return m_state;
-}
-
 void CPoliceHUD::QueueArrestExperience(const char* vehicleName, std::uint32_t experience)
 {
-    if (!experience) return;
-    char text[256]{};
-    std::snprintf(text, sizeof(text), "%s\n+%lu XP",
+    if (!experience)
+    {
+        return;
+    }
+    static constexpr std::size_t kTextCapacity = 256;
+    char text[kTextCapacity]{};
+    std::snprintf(
+        text,
+        sizeof(text),
+        "%s\n+%lu XP",
         vehicleName && *vehicleName ? vehicleName : "RACER",
-        static_cast<unsigned long>(experience));
+        static_cast<unsigned long>(experience)
+    );
     m_arrestNotices.emplace_back(text);
 }
 
 bool CPoliceHUD::ShowArrestExperience(nfs::CHudWidgetArray& hud)
 {
     const auto now = GetTickCount();
-    if (m_arrestNoticeVisible) {
-        if (static_cast<DWORD>(now - m_arrestNoticeAt) < 3000u) return true;
+    if (m_arrestNoticeVisible)
+    {
+        if (now - m_arrestNoticeAt < kArrestNoticeDurationMs)
+        {
+            return true;
+        }
         m_arrestNoticeVisible = false;
     }
-    if (m_arrestNotices.empty()) return false;
-    if (!m_arrestNoticeWaiting) {
+    if (m_arrestNotices.empty())
+    {
+        return false;
+    }
+    if (!m_arrestNoticeWaiting)
+    {
         m_arrestNoticeAt = now;
         m_arrestNoticeWaiting = true;
     }
     // Native takedown call 0x595C8C uses priority 2 and color 0x13FF94.
     // Use its generic-message presentation without a police-takedown icon.
-    if (hud.GetGenericMessage().Request(m_arrestNotices.front().c_str(), 2, 0x13FF94u)) {
+    if (hud.GetGenericMessage().Request(m_arrestNotices.front().c_str(), kArrestNoticePriority, kArrestNoticeColor))
+    {
         m_arrestNotices.pop_front();
         m_arrestNoticeAt = now;
         m_arrestNoticeVisible = true;
@@ -189,7 +191,8 @@ bool CPoliceHUD::ShowArrestExperience(nfs::CHudWidgetArray& hud)
         return true;
     }
     // A missing HUD or a terminal higher-priority message must not strand results.
-    if (static_cast<DWORD>(now - m_arrestNoticeAt) >= 5000u) {
+    if (now - m_arrestNoticeAt >= kArrestNoticeTimeoutMs)
+    {
         Logger::Write("Police arrest XP notification unavailable", true);
         m_arrestNotices.pop_front();
         m_arrestNoticeWaiting = false;
@@ -205,4 +208,23 @@ void CPoliceHUD::ClearArrestExperience()
     m_arrestNoticeAt = 0u;
 }
 
+SPoliceHUDState& CPoliceHUD::GetState()
+{
+    return m_state;
+}
+
+void CPoliceHUD::ForgetTargetPanel()
+{
+    m_state.m_pTargetText = nullptr;
+    m_state.m_pHeatText = nullptr;
+    m_state.m_pStatusText = nullptr;
+    m_state.m_pFallbackText = nullptr;
+    m_state.m_fFallbackOriginalX = 0.0f;
+    m_state.m_fFallbackOriginalY = 0.0f;
+    m_state.m_bFallbackPositionCaptured = false;
+    m_state.m_bTargetPanelVisible = false;
+    m_state.m_szTargetText[0] = '\0';
+    m_state.m_szHeatText[0] = '\0';
+    m_state.m_szStatusText[0] = '\0';
+}
 } // namespace cpa

@@ -2,7 +2,6 @@
 
 namespace cpa
 {
-
 CPoliceSiren::CPoliceSiren() = default;
 
 void CPoliceSiren::Reset()
@@ -32,11 +31,8 @@ void CPoliceSiren::RecordContainer(void* pContainer)
     {
         return;
     }
-    const LONG index = InterlockedIncrement(
-        &m_state.m_nContainerWriteIndex) - 1;
-    m_state.m_pRecentContainers[
-        static_cast<unsigned>(index) %
-        SPoliceSirenState::MAX_RECENT_CONTAINERS] = pContainer;
+    const LONG index = InterlockedIncrement(&m_state.m_nContainerWriteIndex) - 1;
+    m_state.m_pRecentContainers[static_cast<unsigned>(index) % SPoliceSirenState::MAX_RECENT_CONTAINERS] = pContainer;
 }
 
 bool CPoliceSiren::HasRecordedContainer(void* pContainer) const
@@ -64,5 +60,4 @@ SPoliceSirenDiagnostics& CPoliceSiren::GetDiagnostics()
 {
     return m_diagnostics;
 }
-
 } // namespace cpa

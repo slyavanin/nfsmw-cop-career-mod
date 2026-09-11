@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/enums/race_status_enums.hpp"
+
 #include "nfs/mw05/types.hpp"
 
 #include <cstddef>
@@ -7,14 +9,6 @@
 
 namespace cpa::nfs
 {
-
-enum ERacePlayMode
-{
-    eRPM_Freeroam = 0,
-    eRPM_Racing = 1,
-    eRPM_Unknown = -1
-};
-
 class GRacerInfoView final
 {
 public:
@@ -23,7 +17,7 @@ public:
 
     bool IsValid() const;
     int GetIndex() const;
-    void* GetSimable() const;
+    NFSPluginSDK::MW05::ISimable* GetSimable() const;
 
     bool IsKnockedOut() const;
     bool IsTotalled() const;
@@ -43,7 +37,7 @@ private:
     bool ReadFlag(std::size_t nOffset) const;
     bool WriteFlag(std::size_t nOffset, bool bValue) const;
 
-    void* m_pRaceStatus = nullptr;
+    NFSPluginSDK::MW05::GRaceStatus* m_pRaceStatus = nullptr;
     int m_nIndex = -1;
 };
 
@@ -83,7 +77,6 @@ public:
     bool ContainsRacer(void* pSimable) const;
 
 private:
-    void* m_pNativeStatus = nullptr;
+    NativeType* m_pNativeStatus = nullptr;
 };
-
 } // namespace cpa::nfs

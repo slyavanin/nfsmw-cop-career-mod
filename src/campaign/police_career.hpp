@@ -1,38 +1,37 @@
 #pragma once
 
+#include "campaign/enums/police_career_enums.hpp"
+
+#include "campaign/police_campaign.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
-namespace cpa {
+namespace cpa
+{
+inline constexpr std::uint8_t kPatrolOfficerFinalBin = 13;
 
-enum class PoliceCareerRank : std::uint8_t {
-    PatrolOfficer,
-    SeniorPatrolOfficer,
-    PursuitSpecialist,
-    FederalTaskForce,
-    SergeantMajorCrimes,
-};
+inline constexpr std::size_t kPoliceCareerRankCount = 5;
 
-struct PoliceCareerRankDefinition final {
+struct PoliceCareerRankDefinition final
+{
     PoliceCareerRank rank = PoliceCareerRank::PatrolOfficer;
     const char* localizationKey = nullptr;
-    std::uint8_t entryBin = 16;
-    std::uint8_t finalBin = 13;
+    std::uint8_t entryBin = PoliceCampaignFirstBin;
+    std::uint8_t finalBin = kPatrolOfficerFinalBin;
     std::uint32_t experienceRequired = 0u;
 };
 
-class PoliceCareerProgression final {
+class PoliceCareerProgression final
+{
 public:
-    static const std::array<PoliceCareerRankDefinition, 5>& Ranks();
-    static const PoliceCareerRankDefinition* RankForBin(
-        std::uint8_t currentBin);
+    static const std::array<PoliceCareerRankDefinition, kPoliceCareerRankCount>& Ranks();
+    static const PoliceCareerRankDefinition* RankForBin(std::uint8_t currentBin);
     static const PoliceCareerRankDefinition& RankForExperience(std::uint32_t experience);
     static std::uint32_t ExperienceToNextRank(std::uint32_t experience);
     static std::uint32_t ArrestExperience(float heat);
     static std::uint32_t AddExperience(std::uint32_t experience, std::uint32_t reward);
-    static std::size_t ClosedCaseCount(
-        std::uint8_t currentBin);
+    static std::size_t ClosedCaseCount(std::uint8_t currentBin);
 };
-
-}  // namespace cpa
+} // namespace cpa

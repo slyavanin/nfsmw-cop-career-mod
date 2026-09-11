@@ -1,5 +1,9 @@
 #pragma once
 
+#include "career/constants/career_constants.hpp"
+
+#include "nfs/mw05/constants.hpp"
+
 #include <windows.h>
 
 #include <array>
@@ -11,52 +15,63 @@
 
 namespace cpa::career
 {
-
 // Binds Police Career state to the currently loaded native NFSMW profile.
 // Racer and Police are two branches of one player profile; the versioned
 // sidecar stores the Police branch identity and police-only counters.
 class CPoliceCareerProfile final
 {
 public:
-    using TLog = void(*)(const char* szMessage);
+    using TLog = void (*)(const char* szMessage);
 
     // Native SMSDatum layout. Extended IDs [150,164] live in the Police
     // sidecar, leaving all 150 stock profile slots intact.
-    struct SPhoneMessage final {
-        std::uint8_t id = 255u;
+    struct SPhoneMessage final
+    {
+        std::uint8_t id = kInvalidPhoneMessageId;
         std::uint8_t flags = 0u;
         std::uint16_t order = 0u;
     };
+
     static_assert(sizeof(SPhoneMessage) == 4u);
 
-    struct SVehicleArrests final {
-        std::uint32_t key = 0xFFFFFFFFu;
+    struct SVehicleArrests final
+    {
+        std::uint32_t key = game::car_record::InvalidKey;
         std::uint32_t count = 0u;
     };
+
     static_assert(sizeof(SVehicleArrests) == 8u);
 
     struct SState final : PoliceCampaignState
     {
         std::uint32_t nExperience = 0u;
-        std::uint8_t ServiceBin() const {
+
+        std::uint8_t ServiceBin() const
+        {
             return PoliceCareerProgression::RankForExperience(nExperience).entryBin;
         }
-        std::uint32_t nSelectedServiceCar = 0xFFFFFFFFu;
+
+        std::uint32_t nSelectedServiceCar = game::car_record::InvalidKey;
         // UserProfile::CurrentCar is shared by both branches. Keep the last
         // racer key here while Police Career temporarily owns that native
         // field, so returning to Career restores the exact purchased car.
-        std::uint32_t nSelectedRacerCar = 0xFFFFFFFFu;
+        std::uint32_t nSelectedRacerCar = game::car_record::InvalidKey;
         // Bit zero is the starter cruiser and is considered acknowledged.
         // Later bits are queued exactly when their career threshold is
         // crossed and survive until the native OK dialog is constructed.
         std::uint8_t nPendingFleetNotificationMask = 0u;
-        std::uint8_t nShownFleetNotificationMask = 0x01u;
-        std::array<SPhoneMessage, 15> promotionMessages{};
-        std::array<SVehicleArrests, 200> vehicleArrests{};
+        std::uint8_t nShownFleetNotificationMask = kStarterFleetNotificationMask;
+        std::array<SPhoneMessage, kPromotionMessageCount> promotionMessages{};
+        std::array<SVehicleArrests, kVehicleArrestRecordCount> vehicleArrests{};
     };
 
     bool Install(TLog pLog);
-    bool IsInstalled() const { return m_bInstalled; }
+
+    bool IsInstalled() const
+    {
+        return m_bInstalled;
+    }
+
     bool HasActivePoliceProfile() const;
     SState State() const;
     bool RefreshFromActiveUserProfile();
@@ -66,18 +81,15 @@ public:
     // or replaces the native profile.
     bool EnsureActivePoliceProfile();
 
-    void SynchronizeSelectedCars(
-        std::uint32_t nSelectedRacerCar,
-        std::uint32_t nSelectedServiceCar);
+    void SynchronizeSelectedCars(std::uint32_t nSelectedRacerCar, std::uint32_t nSelectedServiceCar);
     PoliceCampaignResult RecordRaceResult(
         bool bVictory,
         std::uint8_t nArrests,
         std::uint8_t nEscapedSuspects,
-        std::uint32_t nCashReward);
-    bool PendingFleetNotification(
-        std::size_t& nFleetIndex) const;
-    bool MarkFleetNotificationShown(
-        std::size_t nFleetIndex);
+        std::uint32_t nCashReward
+    );
+    bool PendingFleetNotification(std::size_t& nFleetIndex) const;
+    bool MarkFleetNotificationShown(std::size_t nFleetIndex);
     bool FlushActive();
     std::uint32_t VehicleArrests(std::uint32_t key) const;
     std::uint32_t RecordVehicleArrest(std::uint32_t key, float heat);
@@ -89,15 +101,10 @@ public:
 
     // Public for deterministic core tests and executable-profile validation.
     static bool IsNativeProfilePath(const char* szPath);
-    static bool BuildSidecarPath(
-        const char* szNativePath,
-        char* szSidecarPath,
-        std::size_t nSidecarPathSize);
+    static bool BuildSidecarPath(const char* szNativePath, char* szSidecarPath, std::size_t nSidecarPathSize);
 
 private:
-    using TCreateFileA = HANDLE(WINAPI*)(
-        LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES,
-        DWORD, DWORD, HANDLE);
+    using TCreateFileA = HANDLE(WINAPI*)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
     using TCloseHandle = BOOL(WINAPI*)(HANDLE);
 
     struct STrackedFile final
@@ -114,58 +121,46 @@ private:
     };
 
     static HANDLE WINAPI HookCreateFileA(
-        LPCSTR szFileName, DWORD nDesiredAccess,
-        DWORD nShareMode, LPSECURITY_ATTRIBUTES pSecurity,
-        DWORD nCreationDisposition, DWORD nFlags,
-        HANDLE hTemplateFile);
+        LPCSTR szFileName,
+        DWORD nDesiredAccess,
+        DWORD nShareMode,
+        LPSECURITY_ATTRIBUTES pSecurity,
+        DWORD nCreationDisposition,
+        DWORD nFlags,
+        HANDLE hTemplateFile
+    );
     static BOOL WINAPI HookCloseHandle(HANDLE hObject);
 
     HANDLE OnCreateFileA(
-        LPCSTR szFileName, DWORD nDesiredAccess,
-        DWORD nShareMode, LPSECURITY_ATTRIBUTES pSecurity,
-        DWORD nCreationDisposition, DWORD nFlags,
-        HANDLE hTemplateFile);
+        LPCSTR szFileName,
+        DWORD nDesiredAccess,
+        DWORD nShareMode,
+        LPSECURITY_ATTRIBUTES pSecurity,
+        DWORD nCreationDisposition,
+        DWORD nFlags,
+        HANDLE hTemplateFile
+    );
     BOOL OnCloseHandle(HANDLE hObject);
-    void TrackFile(
-        HANDLE hFile, const char* szPath,
-        DWORD nDesiredAccess);
-    bool TakeTrackedFile(
-        HANDLE hFile, STrackedFile& tracked);
-    void ObserveClosedNativeFile(
-        const STrackedFile& tracked, bool bCloseSucceeded);
+    void TrackFile(HANDLE hFile, const char* szPath, DWORD nDesiredAccess);
+    bool TakeTrackedFile(HANDLE hFile, STrackedFile& tracked);
+    void ObserveClosedNativeFile(const STrackedFile& tracked, bool bCloseSucceeded);
     void RememberNativeProfilePath(const char* szNativePath);
-    bool FindObservedProfilePath(
-        const char* szProfileName,
-        char* szNativePath,
-        std::size_t nNativePathSize) const;
-    static bool DiscoverNativeProfilePath(
-        const char* szProfileName,
-        char* szNativePath,
-        std::size_t nNativePathSize);
+    bool FindObservedProfilePath(const char* szProfileName, char* szNativePath, std::size_t nNativePathSize) const;
+    static bool DiscoverNativeProfilePath(const char* szProfileName, char* szNativePath, std::size_t nNativePathSize);
     bool ActivateNativeProfile(const char* szNativePath);
     bool CreatePoliceProfile(const char* szNativePath);
-    bool ReadSidecar(
-        const char* szNativePath,
-        const SNativeFingerprint& fingerprint,
-        SState& state) const;
-    bool WriteSidecar(
-        const char* szNativePath,
-        const SNativeFingerprint& fingerprint,
-        const SState& state) const;
-    static bool FingerprintNativeFile(
-        const char* szNativePath,
-        SNativeFingerprint& fingerprint);
-    static std::uint32_t StateChecksum(
-        const void* pData, std::size_t nSize);
+    bool ReadSidecar(const char* szNativePath, const SNativeFingerprint& fingerprint, SState& state) const;
+    bool WriteSidecar(const char* szNativePath, const SNativeFingerprint& fingerprint, const SState& state) const;
+    static bool FingerprintNativeFile(const char* szNativePath, SNativeFingerprint& fingerprint);
+    static std::uint32_t StateChecksum(const void* pData, std::size_t nSize);
     void Log(const char* szMessage) const;
     void AwardExperienceLocked(std::uint32_t reward);
 
     static CPoliceCareerProfile* s_pInstance;
 
     mutable CRITICAL_SECTION m_lock{};
-    std::array<STrackedFile, 16u> m_trackedFiles{};
-    std::array<std::array<char, MAX_PATH>, 16u>
-        m_observedProfilePaths{};
+    std::array<STrackedFile, kMaximumTrackedProfileFiles> m_trackedFiles{};
+    std::array<std::array<char, MAX_PATH>, kMaximumTrackedProfileFiles> m_observedProfilePaths{};
     TCreateFileA m_pCreateFileA = nullptr;
     TCloseHandle m_pCloseHandle = nullptr;
     TLog m_pLog = nullptr;
@@ -174,5 +169,4 @@ private:
     bool m_bInstalled = false;
     bool m_bActivePoliceProfile = false;
 };
-
 } // namespace cpa::career

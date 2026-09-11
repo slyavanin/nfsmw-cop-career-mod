@@ -7,7 +7,6 @@
 
 namespace cpa
 {
-
 struct SPoliceSuspectObservationUpdate
 {
     bool m_bTargetChanged = false;
@@ -16,8 +15,7 @@ struct SPoliceSuspectObservationUpdate
     float m_fSpeedMetersPerSecond = 0.0f;
     float m_fDeceleration = 0.0f;
     float m_fHeadingDot = 1.0f;
-    nfs::EPoliceSuspectManeuver m_maneuver =
-        nfs::EPoliceSuspectManeuver::Behaviour;
+    nfs::EPoliceSuspectManeuver m_maneuver = nfs::EPoliceSuspectManeuver::Behaviour;
     nfs::SoundAiSuspectManeuverUpdate m_speech{};
 };
 
@@ -37,14 +35,12 @@ public:
         void* pPursuit,
         void* pTargetVehicle,
         bool bPursuitActive,
-        DWORD dwNow);
+        DWORD dwNow
+    );
 
 private:
-    static bool DeadlineReached(
-        DWORD dwDeadline, DWORD dwNow);
-    static float HeadingDot(
-        const Vector3& lhs,
-        const Vector3& rhs);
+    static bool DeadlineReached(DWORD dwDeadline, DWORD dwNow);
+    static float HeadingDot(const Vector3& lhs, const Vector3& rhs);
 
     nfs::SoundAiFacade m_soundAi;
     void* m_pTargetVehicle = nullptr;
@@ -62,5 +58,4 @@ private:
     int m_nSharpTurnSamples = 0;
     bool m_bHasSample = false;
 };
-
 } // namespace cpa

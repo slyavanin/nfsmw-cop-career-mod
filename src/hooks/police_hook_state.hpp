@@ -4,7 +4,6 @@
 
 namespace cpa
 {
-
 struct SPoliceHookState
 {
     void* m_pOffRoadPerpetratorGuard = nullptr;
@@ -27,8 +26,7 @@ struct SPoliceHookState
     hooks::PursuitSupportRequestFn m_pPursuitSupportRequest = nullptr;
     hooks::SoundAiSyncPursuitFn m_pSoundAiSyncPursuit = nullptr;
     hooks::SoundAiSyncPursuitFn m_pSoundAiUpdateVoiceActors = nullptr;
-    hooks::SoundAiUpdatePoliceVehiclesFn
-        m_pSoundAiUpdatePoliceVehicles = nullptr;
+    hooks::SoundAiUpdatePoliceVehiclesFn m_pSoundAiUpdatePoliceVehicles = nullptr;
     hooks::MusicFlowSetControlFn m_pMusicFlowSetControl = nullptr;
     hooks::MusicFlowStopInteractiveFn m_pMusicFlowStopInteractive = nullptr;
     hooks::MusicFlowStartLicensedFn m_pMusicFlowStartLicensed = nullptr;
@@ -77,5 +75,4 @@ struct SPoliceHookState
     bool m_bCarSelectRefreshInstalled = false;
     bool m_bCarSelectNotifyInstalled = false;
 };
-
 } // namespace cpa

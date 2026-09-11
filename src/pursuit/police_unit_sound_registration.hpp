@@ -2,9 +2,10 @@
 
 #include "nfs/sound_ai.hpp"
 
-namespace cpa {
-
-struct SoundAiRegistrationUpdate {
+namespace cpa
+{
+struct SoundAiRegistrationUpdate
+{
     void* previousActivity = nullptr;
     void* previousVehicle = nullptr;
     void* activity = nullptr;
@@ -29,16 +30,18 @@ struct SoundAiRegistrationUpdate {
 
 // Maintains PlayerCar's voice-actor lifetime independently from both
 // AICopManager's AI-owned vehicle roster and AIPursuit membership.
-class PoliceUnitSoundRegistration {
+class PoliceUnitSoundRegistration
+{
 public:
     SoundAiRegistrationUpdate Synchronize(
-        void* copManager, void* playerVehicle,
-        void* playerSimable, bool shouldRegister);
+        void* copManager,
+        void* playerVehicle,
+        void* playerSimable,
+        bool shouldRegister
+    );
 
     bool IsRegistered() const;
-    bool IsRegisteredFor(
-        void* activity, void* vehicle,
-        void* simable) const;
+    bool IsRegisteredFor(void* activity, void* vehicle, void* simable) const;
     void* Activity() const;
     void* Vehicle() const;
     void* Simable() const;
@@ -54,5 +57,4 @@ private:
     void* voiceActor_ = nullptr;
     bool ownsActivityAttachment_ = false;
 };
-
-}  // namespace cpa
+} // namespace cpa

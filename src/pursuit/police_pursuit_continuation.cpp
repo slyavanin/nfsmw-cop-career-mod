@@ -4,25 +4,20 @@
 
 namespace cpa
 {
-
 namespace
 {
-
 bool HasText(const char* szValue)
 {
     return szValue && szValue[0] != '\0';
 }
 
-float DistanceSquared(
-    const SPoliceSuspectSnapshot& snapshot,
-    const float* pPosition)
+float DistanceSquared(const SPoliceSuspectSnapshot& snapshot, const float* pPosition)
 {
     const float dx = snapshot.m_fPositionX - pPosition[0];
     const float dy = snapshot.m_fPositionY - pPosition[1];
     const float dz = snapshot.m_fPositionZ - pPosition[2];
     return dx * dx + dy * dy + dz * dz;
 }
-
 } // namespace
 
 void CPolicePursuitContinuation::Reset()
@@ -41,12 +36,11 @@ void CPolicePursuitContinuation::Observe(
     int nRaceIndex,
     const float* pPosition,
     bool bInSight,
-    bool bEngaged)
+    bool bEngaged
+)
 {
-    if (!pSimable ||
-        m_state == EPolicePursuitContinuationState::Suspended ||
-        m_state == EPolicePursuitContinuationState::Resolving ||
-        m_state == EPolicePursuitContinuationState::JoinPending)
+    if (!pSimable || m_state == EPolicePursuitContinuationState::Suspended || m_state ==
+        EPolicePursuitContinuationState::Resolving || m_state == EPolicePursuitContinuationState::JoinPending)
     {
         return;
     }
@@ -58,10 +52,7 @@ void CPolicePursuitContinuation::Observe(
     m_snapshot.m_bWasEngaged = bEngaged;
     if (HasText(szVehicleName))
     {
-        std::strncpy(
-            m_snapshot.m_szVehicleName,
-            szVehicleName,
-            sizeof(m_snapshot.m_szVehicleName) - 1u);
+        std::strncpy(m_snapshot.m_szVehicleName, szVehicleName, sizeof(m_snapshot.m_szVehicleName) - 1u);
     }
     if (pPosition)
     {
@@ -76,10 +67,10 @@ void CPolicePursuitContinuation::Observe(
 bool CPolicePursuitContinuation::Suspend(
     EPolicePursuitTransitionReason reason,
     std::uint32_t nWorldGeneration,
-    std::uint32_t dwNow)
+    std::uint32_t dwNow
+)
 {
-    if (!HasObservedTarget() ||
-        reason == EPolicePursuitTransitionReason::None)
+    if (!HasObservedTarget() || reason == EPolicePursuitTransitionReason::None)
     {
         return false;
     }
@@ -93,13 +84,9 @@ bool CPolicePursuitContinuation::Suspend(
     return true;
 }
 
-bool CPolicePursuitContinuation::BeginResolve(
-    std::uint32_t nWorldGeneration,
-    std::uint32_t dwNow)
+bool CPolicePursuitContinuation::BeginResolve(std::uint32_t nWorldGeneration, std::uint32_t dwNow)
 {
-    if (!IsSuspended() ||
-        nWorldGeneration == 0 ||
-        nWorldGeneration == m_nSourceWorldGeneration)
+    if (!IsSuspended() || nWorldGeneration == 0 || nWorldGeneration == m_nSourceWorldGeneration)
     {
         return false;
     }
@@ -115,7 +102,8 @@ bool CPolicePursuitContinuation::Matches(
     void* pSimable,
     const char* szVehicleName,
     const float* pPosition,
-    float fMaximumDistanceSquared) const
+    float fMaximumDistanceSquared
+) const
 {
     if (!IsResolving() || !pSimable)
     {
@@ -123,11 +111,10 @@ bool CPolicePursuitContinuation::Matches(
     }
     // Native addresses are recyclable during the race -> Free Roam world
     // transition. Pointer equality is therefore not an identity check here.
-    if (!HasText(m_snapshot.m_szVehicleName) ||
-        !HasText(szVehicleName) ||
-        std::strcmp(
+    if (!HasText(m_snapshot.m_szVehicleName) || !HasText(szVehicleName) || std::strcmp(
             m_snapshot.m_szVehicleName,
-            szVehicleName) != 0)
+            szVehicleName
+        ) != 0)
     {
         return false;
     }
@@ -139,12 +126,10 @@ bool CPolicePursuitContinuation::Matches(
     {
         return true;
     }
-    return DistanceSquared(m_snapshot, pPosition) <=
-        fMaximumDistanceSquared;
+    return DistanceSquared(m_snapshot, pPosition) <= fMaximumDistanceSquared;
 }
 
-bool CPolicePursuitContinuation::MarkJoinPending(
-    void* pResolvedSimable)
+bool CPolicePursuitContinuation::MarkJoinPending(void* pResolvedSimable)
 {
     if (!IsResolving() || !pResolvedSimable)
     {
@@ -155,25 +140,18 @@ bool CPolicePursuitContinuation::MarkJoinPending(
     return true;
 }
 
-bool CPolicePursuitContinuation::IsJoinedTarget(
-    void* pSimable) const
+bool CPolicePursuitContinuation::IsJoinedTarget(void* pSimable) const
 {
-    return IsJoinPending() &&
-        pSimable &&
-        pSimable == m_snapshot.m_pResolvedSimable;
+    return IsJoinPending() && pSimable && pSimable == m_snapshot.m_pResolvedSimable;
 }
 
-bool CPolicePursuitContinuation::HasResolveTimedOut(
-    std::uint32_t dwNow,
-    std::uint32_t dwTimeout) const
+bool CPolicePursuitContinuation::HasResolveTimedOut(std::uint32_t dwNow, std::uint32_t dwTimeout) const
 {
     if (!IsResolving() || m_dwResolveStartedAt == 0)
     {
         return false;
     }
-    return static_cast<std::int32_t>(
-        dwNow - m_dwResolveStartedAt) >=
-        static_cast<std::int32_t>(dwTimeout);
+    return static_cast<std::int32_t>(dwNow - m_dwResolveStartedAt) >= static_cast<std::int32_t>(dwTimeout);
 }
 
 void CPolicePursuitContinuation::ReturnToResolve()
@@ -193,8 +171,7 @@ void CPolicePursuitContinuation::Complete()
 
 bool CPolicePursuitContinuation::HasObservedTarget() const
 {
-    return m_state != EPolicePursuitContinuationState::Inactive &&
-        m_snapshot.m_pTransientSimable != nullptr;
+    return m_state != EPolicePursuitContinuationState::Inactive && m_snapshot.m_pTransientSimable != nullptr;
 }
 
 bool CPolicePursuitContinuation::IsPending() const
@@ -204,32 +181,26 @@ bool CPolicePursuitContinuation::IsPending() const
 
 bool CPolicePursuitContinuation::IsSuspended() const
 {
-    return m_state ==
-        EPolicePursuitContinuationState::Suspended;
+    return m_state == EPolicePursuitContinuationState::Suspended;
 }
 
 bool CPolicePursuitContinuation::IsResolving() const
 {
-    return m_state ==
-        EPolicePursuitContinuationState::Resolving;
+    return m_state == EPolicePursuitContinuationState::Resolving;
 }
 
 bool CPolicePursuitContinuation::IsJoinPending() const
 {
-    return m_state ==
-        EPolicePursuitContinuationState::JoinPending;
+    return m_state == EPolicePursuitContinuationState::JoinPending;
 }
 
-EPolicePursuitTransitionReason
-CPolicePursuitContinuation::GetReason() const
+EPolicePursuitTransitionReason CPolicePursuitContinuation::GetReason() const
 {
     return m_reason;
 }
 
-const SPoliceSuspectSnapshot&
-CPolicePursuitContinuation::GetSnapshot() const
+const SPoliceSuspectSnapshot& CPolicePursuitContinuation::GetSnapshot() const
 {
     return m_snapshot;
 }
-
 } // namespace cpa

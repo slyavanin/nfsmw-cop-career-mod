@@ -7,13 +7,14 @@
 #include "nfs/pursuit.hpp"
 #include "core/vector3.hpp"
 
-namespace cpa::nfs {
-
+namespace cpa::nfs
+{
 class IVehicleView;
 class ISimableView;
 
 // Borrowed MW05::ISimable interface, not the primary Simable object.
-class ISimableView final {
+class ISimableView final
+{
 public:
     using NativeType = NFSPluginSDK::MW05::ISimable;
     ISimableView() = default;
@@ -25,11 +26,12 @@ public:
     bool RequestDespawn() const;
 
 private:
-    void* m_pNativeSimable = nullptr;
+    NativeType* m_pNativeSimable = nullptr;
 };
 
 // Borrowed MW05::IVehicleAI returned by IVehicle::GetAIVehiclePtr.
-class IVehicleAIView final {
+class IVehicleAIView final
+{
 public:
     using NativeType = NFSPluginSDK::MW05::IVehicleAI;
     IVehicleAIView() = default;
@@ -43,12 +45,13 @@ public:
     IVehicleView GetVehicle() const;
 
 private:
-    void* m_pNativeAI = nullptr;
+    NativeType* m_pNativeAI = nullptr;
 };
 
 // Non-owning native IVehicle view. It is safe to copy and never changes game
 // ownership. Vehicle-specific virtual calls are named at this boundary.
-class IVehicleView final {
+class IVehicleView final
+{
 public:
     using NativeType = NFSPluginSDK::MW05::IVehicle;
     IVehicleView() = default;
@@ -72,17 +75,14 @@ public:
     bool IsActive() const;
     IVehicleAIView GetAIVehiclePtr() const;
     void* FindInterface(std::uintptr_t nHandleFunction) const;
-    bool SetGlare(
-        std::uint32_t nLight, bool bEnabled) const;
-    bool SetPoliceLightChannels(
-        std::uint32_t nChannels, bool bEnabled) const;
+    bool SetGlare(std::uint32_t nLight, bool bEnabled) const;
+    bool SetPoliceLightChannels(std::uint32_t nChannels, bool bEnabled) const;
     void SetPoliceLights(bool bEnabled) const;
     bool ForceStopOn() const;
     bool ForceStopOn(std::uint32_t nStopType) const;
     bool CommitRacerBust() const;
 
 private:
-    void* m_pNativeVehicle = nullptr;
+    NativeType* m_pNativeVehicle = nullptr;
 };
-
-}  // namespace cpa::nfs
+} // namespace cpa::nfs

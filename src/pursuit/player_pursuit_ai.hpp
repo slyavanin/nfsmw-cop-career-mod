@@ -9,9 +9,10 @@
 #include <cstdint>
 #include <type_traits>
 
-namespace cpa {
-
-class PlayerPursuitAiAdapter {
+namespace cpa
+{
+class PlayerPursuitAiAdapter
+{
 public:
     using LogSink = void (*)(const char*);
 
@@ -57,7 +58,5 @@ public:
 
 static_assert(std::is_standard_layout_v<PlayerPursuitAiAdapter>);
 static_assert(offsetof(PlayerPursuitAiAdapter, vtable) == 0);
-static_assert(
-    offsetof(PlayerPursuitAiAdapter, comObject) == sizeof(void*));
-
-}  // namespace cpa
+static_assert(offsetof(PlayerPursuitAiAdapter, comObject) == sizeof(void*));
+} // namespace cpa

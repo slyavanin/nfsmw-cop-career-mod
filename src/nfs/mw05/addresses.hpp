@@ -3,14 +3,38 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace game {
-
+namespace game
+{
 // Preferred-image addresses for the supported speed.exe build. Callers must
 // pass these through GameMemory::Rebase() before dereferencing them.
-namespace address {
+namespace address
+{
 inline constexpr std::uintptr_t PreferredImageBase = 0x00400000u;
 
-namespace function {
+namespace function
+{
+inline constexpr std::uintptr_t SetupFlowReset = 0x00700780u;
+inline constexpr std::uintptr_t FlowSetState = 0x00700680u;
+inline constexpr std::uintptr_t CreateYesNoDialog = 0x00598BB0u;
+inline constexpr std::uintptr_t MinimapPoliceVisibilityGate = 0x00579E48u;
+inline constexpr std::uintptr_t QueryRaceVehicleCache = 0x5E8A20;
+inline constexpr std::uintptr_t GetRacerInterfaceHandle = 0x403850;
+
+inline constexpr std::uintptr_t HudHeatMeterSetHeat = 0x005668B0u;
+inline constexpr std::uintptr_t HudHeatMeterSetOverride = 0x005668D0u;
+
+inline constexpr std::uintptr_t UpdateMinimapPoliceVehicle = 0x00579E00u;
+inline constexpr std::uintptr_t EncodeFrontendText = 0x0057E8A0u;
+inline constexpr std::uintptr_t AllocateCarSelectNode = 0x00652AD0u;
+inline constexpr std::uintptr_t FreeCarSelectNode = 0x00652B00u;
+inline constexpr std::uintptr_t SelectCarSelectIndex = 0x007B4E20u;
+inline constexpr std::uintptr_t QueueSmsMessage = 0x005F5120u;
+inline constexpr std::uintptr_t BuildDealerCarList = 0x007BF7B0u;
+inline constexpr std::uintptr_t GetDealerCarPrice = 0x00581730u;
+inline constexpr std::uintptr_t GetSmsMessage = 0x0056D720u;
+inline constexpr std::uintptr_t GetLocalizedString = 0x0056BB80u;
+inline constexpr std::uintptr_t MailboxMessageLimitPatch = 0x00548B30u;
+
 inline constexpr std::uintptr_t CorrectCameraCollision = 0x00470FE0u;
 inline constexpr std::uintptr_t QueryWorldCollision = 0x007854B0u;
 inline constexpr std::uintptr_t CameraColliderAccess = 0x004710B9u;
@@ -46,8 +70,7 @@ inline constexpr std::uintptr_t GetRaceCashReward = 0x005FB920u;
 inline constexpr std::uintptr_t GetRaceMaximumHeatLevel = 0x005FC2C0u;
 // IRacerBustState. ReworkExtras uses this interface to query whether an AI
 // racer is ready to be arrested and to commit the arrest.
-inline constexpr std::uintptr_t GetRacerBustStateInterfaceHandle =
-    0x00405000u;
+inline constexpr std::uintptr_t GetRacerBustStateInterfaceHandle = 0x00405000u;
 inline constexpr std::uintptr_t ConstructAiTarget = 0x00418000u;
 inline constexpr std::uintptr_t DestroyAiTarget = 0x00418070u;
 inline constexpr std::uintptr_t GetPlayerGameElement = 0x00612370u;
@@ -68,8 +91,7 @@ inline constexpr std::uintptr_t ShowWinningPostRaceScreen = 0x0060E240u;
 inline constexpr std::uintptr_t AllocateEvent = 0x00627400u;
 // EShowResults constructor. Result type zero selects PostRace_Results.fng;
 // type one selects PostRace_Pursuit.fng.
-inline constexpr std::uintptr_t ConstructShowResultsEvent =
-    0x00642140u;
+inline constexpr std::uintptr_t ConstructShowResultsEvent = 0x00642140u;
 inline constexpr std::uintptr_t HudWidgetArrayTick = 0x0058CA30u;
 inline constexpr std::uintptr_t HudMinimapTick = 0x0059DB50u;
 inline constexpr std::uintptr_t SetUiObjectColor = 0x005157E0u;
@@ -97,8 +119,7 @@ inline constexpr std::uintptr_t FEngSetObjectCenter = 0x00525050u;
 // FEngLoadPackage name is retained below because the HUD hook already exposes
 // it under that name.
 inline constexpr std::uintptr_t FEngPushNoControlPackage = 0x00516990u;
-inline constexpr std::uintptr_t FEngLoadPackage =
-    FEngPushNoControlPackage;
+inline constexpr std::uintptr_t FEngLoadPackage = FEngPushNoControlPackage;
 // Global ResourceFile entrypoints. CreateResourceFile inserts a descriptor
 // into the global list; StartResourceFile schedules asynchronous reading and
 // eventual decompression/bChunk dispatch.
@@ -140,8 +161,7 @@ inline constexpr std::uintptr_t ConstructIconOption = 0x00586FA0u;
 inline constexpr std::uintptr_t ConstructIconScrollerMenu = 0x0059BC40u;
 inline constexpr std::uintptr_t IconOptionBindObject = 0x00573270u;
 inline constexpr std::uintptr_t IconScrollerAddOption = 0x00573960u;
-inline constexpr std::uintptr_t IconScrollerGetCurrentOptionIndex =
-    0x0050E780u;
+inline constexpr std::uintptr_t IconScrollerGetCurrentOptionIndex = 0x0050E780u;
 inline constexpr std::uintptr_t IconScrollerSetInitialOption = 0x0050E7F0u;
 inline constexpr std::uintptr_t IconScrollerNotify = 0x00587D30u;
 inline constexpr std::uintptr_t IconScrollerRefresh = 0x00573870u;
@@ -169,10 +189,8 @@ inline constexpr std::uintptr_t CareerCarSelectOptionReact = 0x00532080u;
 // stock package loader. Police Career clones option_8 into option_9 before
 // UIMain asks its IconScroller controller to bind the ninth visual slot.
 inline constexpr std::uintptr_t FEPackageFindObjectByHash = 0x005B8550u;
-inline constexpr std::uintptr_t FEPackageConnectObjectResources =
-    0x005B87E0u;
-inline constexpr std::uintptr_t FEPackageBuildMouseObjectStateList =
-    0x005B88F0u;
+inline constexpr std::uintptr_t FEPackageConnectObjectResources = 0x005B87E0u;
+inline constexpr std::uintptr_t FEPackageBuildMouseObjectStateList = 0x005B88F0u;
 // FEPackage::Startup is the common main-thread package activation boundary.
 // The police fleet hook filters it to Car_Select.fng or GarageMain.fng before
 // touching career data, then resumes this exact stock method through a
@@ -227,40 +245,30 @@ inline constexpr std::uintptr_t EaxCopReportArrest = 0x00718B70u;
 // the nearest police-unit distance consumed by the pursuit music producer.
 // PlayerCar is not part of that roster, so the plugin contributes it after
 // the native scan has completed.
-inline constexpr std::uintptr_t SoundAiUpdatePoliceVehicles =
-    0x00720DC0u;
+inline constexpr std::uintptr_t SoundAiUpdatePoliceVehicles = 0x00720DC0u;
 // Native MPerpBusted handler for an AI-controlled offender. Unlike the local
 // player handler, it asks an active EAXCop to report the arrest over radio.
-inline constexpr std::uintptr_t SoundAiMessageAiPerpBusted =
-    0x0070AD10u;
+inline constexpr std::uintptr_t SoundAiMessageAiPerpBusted = 0x0070AD10u;
 // EAXCop::Setup_AttmptVehStp is the initial RADIO report (SetupFlow
 // 0x719D9F). It must not be repeated by the bullhorn controller.
-inline constexpr std::uintptr_t EaxCopAttemptVehicleStop =
-    0x00717DC0u;
+inline constexpr std::uintptr_t EaxCopAttemptVehicleStop = 0x00717DC0u;
 // EAXCop::Setup_Bullhorn. Stock SoundAI calls this through virtual slot
 // +0x12C when an active police unit requests the suspect to stop. It queues
 // the dedicated Setup_Bullhorn speech event and does not advance the
 // dispatcher conversation flow.
-inline constexpr std::uintptr_t EaxCopSetupBullhorn =
-    0x00718DF0u;
+inline constexpr std::uintptr_t EaxCopSetupBullhorn = 0x00718DF0u;
 // Stock EAXCop responses to observations produced by the pursued vehicle.
 // PlayerCar's sound-only police actor is not driven by AICopCar's observation
 // task, so the police-player bridge invokes these exact virtuals after its
 // own target-kinematics classifier recognizes the corresponding maneuver.
-inline constexpr std::uintptr_t EaxCopReportSuspectUTurn =
-    0x00718FF0u;
-inline constexpr std::uintptr_t EaxCopReportSuspectBehaviour =
-    0x00718EE0u;
-inline constexpr std::uintptr_t EaxCopReportSuspectBrake =
-    0x00719420u;
+inline constexpr std::uintptr_t EaxCopReportSuspectUTurn = 0x00718FF0u;
+inline constexpr std::uintptr_t EaxCopReportSuspectBehaviour = 0x00718EE0u;
+inline constexpr std::uintptr_t EaxCopReportSuspectBrake = 0x00719420u;
 // These neighboring methods are retained explicitly to prevent the previous
 // slot/address aliases from being reintroduced.
-inline constexpr std::uintptr_t EaxCopReportFocusChange =
-    0x00719060u;
-inline constexpr std::uintptr_t EaxCopReportSpotted =
-    0x007199D0u;
-inline constexpr std::uintptr_t EaxCopReportCollisionCivilian =
-    0x00719360u;
+inline constexpr std::uintptr_t EaxCopReportFocusChange = 0x00719060u;
+inline constexpr std::uintptr_t EaxCopReportSpotted = 0x007199D0u;
+inline constexpr std::uintptr_t EaxCopReportCollisionCivilian = 0x00719360u;
 // EAXCop::LostVisual, virtual slot 53. This emits the stock "lost target"
 // report and must be suppressed only during atomic arrest/retarget hand-offs.
 inline constexpr std::uintptr_t EaxCopLostVisual = 0x00718BE0u;
@@ -270,8 +278,7 @@ inline constexpr std::uintptr_t EaxCopRegainVisual = 0x00718C50u;
 // Activates the selected EAXCop and assigns it as the primary pursuit unit.
 // The stock StrategyFlow requires this before asking an inactive unit to
 // submit its initial pursuit report.
-inline constexpr std::uintptr_t SoundAiMakeLeader =
-    0x00713310u;
+inline constexpr std::uintptr_t SoundAiMakeLeader = 0x00713310u;
 // SetupFlow::Update dispatches its own state (0x71E413 -> 0x719CC0).
 // SoundAI owns SetupFlow at +0x1FC, distinct from StrategyFlow at +0x200.
 inline constexpr std::uintptr_t SoundAiSetupFlowUpdate = 0x0071E3F0u;
@@ -279,34 +286,27 @@ inline constexpr std::uintptr_t SoundAiSetupFlowUpdate = 0x0071E3F0u;
 inline constexpr std::uintptr_t ClearPoliceSpeechQueue = 0x0070E570u;
 // SetupFlow state 2 asks the dispatcher to acknowledge the reporting unit.
 inline constexpr std::uintptr_t EaxDispatchAcknowledgePursuit = 0x00717500u;
-inline constexpr std::uintptr_t SoundAiRoadblockFlowUpdate =
-    0x00720090u;
+inline constexpr std::uintptr_t SoundAiRoadblockFlowUpdate = 0x00720090u;
 // Native MusicFlow mode transitions. TryStartPursuitMusic is the gameplay
 // controller's complete transition: it validates the current audio state,
 // clears the previous EA Trax/race event, then invokes MusicFlow's
 // StartInteractive virtual. Calling StartInteractive directly leaves the old
 // event latched and can put MusicFlow into a silent mode 1.
-inline constexpr std::uintptr_t MusicFlowTryStartPursuitMusic =
-    0x004E7500u;
+inline constexpr std::uintptr_t MusicFlowTryStartPursuitMusic = 0x004E7500u;
 // StopInteractive releases only mode 1 and lets the gameplay music controller
 // choose the next appropriate mode.
-inline constexpr std::uintptr_t MusicFlowStopInteractive =
-    0x004DF0B0u;
-inline constexpr std::uintptr_t MusicFlowStartLicensed =
-    0x004DF110u;
-inline constexpr std::uintptr_t MusicFlowStartInteractive =
-    0x004DF1C0u;
+inline constexpr std::uintptr_t MusicFlowStopInteractive = 0x004DF0B0u;
+inline constexpr std::uintptr_t MusicFlowStartLicensed = 0x004DF110u;
+inline constexpr std::uintptr_t MusicFlowStartInteractive = 0x004DF1C0u;
 // MusicFlow's native "Control" message receiver. The stock SoundAI pursuit
 // activity publishes a normalized 0..127 value through this receiver every
 // frame. Police-player mode supplies the same signal with the AI racer as
 // the perpetrator and PlayerCar as the pursuing unit.
-inline constexpr std::uintptr_t MusicFlowSetControl =
-    0x004DFB80u;
+inline constexpr std::uintptr_t MusicFlowSetControl = 0x004DFB80u;
 // GRaceStatus::SetActivelyRacing. Completing a police objective does not
 // pass PlayerCar through the normal finish-line trigger, so the objective
 // controller invokes this stock setter after publishing every racer result.
-inline constexpr std::uintptr_t RaceStatusSetActivelyRacing =
-    0x00604050u;
+inline constexpr std::uintptr_t RaceStatusSetActivelyRacing = 0x00604050u;
 // IPursuit::ShouldTerminate. AICopManager calls this before pursuit
 // maintenance and destroys the pursuit when it returns true.
 inline constexpr std::uintptr_t ShouldTerminatePursuit = 0x0040ADC0u;
@@ -317,8 +317,7 @@ inline constexpr std::uintptr_t GetPursuitCopCount = 0x00433C90u;
 // request integer while seeding its first reinforcement; keep the legacy
 // alias until that hook is renamed independently.
 inline constexpr std::uintptr_t RequestPursuitRoadBlock = 0x004194B0u;
-inline constexpr std::uintptr_t GetPursuitSupportRequest =
-    RequestPursuitRoadBlock;
+inline constexpr std::uintptr_t GetPursuitSupportRequest = RequestPursuitRoadBlock;
 // AIPursuit lifecycle and its native per-frame task. Construct returns the
 // primary object; the activity factory returns its Sim::IActivity interface
 // at primary +0x2C, while gameplay APIs consume IPursuit at primary +0x48.
@@ -331,38 +330,26 @@ inline constexpr std::uintptr_t DestroyAiPursuit = 0x00433760u;
 inline constexpr std::uintptr_t CanShowPursuitBusted = 0x00433BE0u;
 // HudPursuitBoard model setters used by the stock HUD dispatcher.
 inline constexpr std::uintptr_t SetPursuitBoardVisible = 0x00568C80u;
-inline constexpr std::uintptr_t SetPursuitBoardSecondaryVisible =
-    0x00568C90u;
-inline constexpr std::uintptr_t SetPursuitBoardAuxiliaryProgress =
-    0x00568CA0u;
-inline constexpr std::uintptr_t SetPursuitBoardArrestProgress =
-    0x00595A40u;
-inline constexpr std::uintptr_t SetPursuitBoardBackupSeconds =
-    0x00568CC0u;
-inline constexpr std::uintptr_t SetPursuitBoardTargetInSight =
-    0x00568CE0u;
-inline constexpr std::uintptr_t SetPursuitBoardElapsedSeconds =
-    0x00568CF0u;
-inline constexpr std::uintptr_t SetPursuitBoardGaugeCurrent =
-    0x00568D30u;
-inline constexpr std::uintptr_t SetPursuitBoardGaugeMaximum =
-    0x00568D50u;
+inline constexpr std::uintptr_t SetPursuitBoardSecondaryVisible = 0x00568C90u;
+inline constexpr std::uintptr_t SetPursuitBoardAuxiliaryProgress = 0x00568CA0u;
+inline constexpr std::uintptr_t SetPursuitBoardArrestProgress = 0x00595A40u;
+inline constexpr std::uintptr_t SetPursuitBoardBackupSeconds = 0x00568CC0u;
+inline constexpr std::uintptr_t SetPursuitBoardTargetInSight = 0x00568CE0u;
+inline constexpr std::uintptr_t SetPursuitBoardElapsedSeconds = 0x00568CF0u;
+inline constexpr std::uintptr_t SetPursuitBoardGaugeCurrent = 0x00568D30u;
+inline constexpr std::uintptr_t SetPursuitBoardGaugeMaximum = 0x00568D50u;
 inline constexpr std::uintptr_t SetPursuitBoardUnitCount = 0x00568D60u;
-inline constexpr std::uintptr_t SetPursuitBoardTakedownCount =
-    0x00595AF0u;
-inline constexpr std::uintptr_t SetPursuitBoardInfractionCount =
-    0x00568E30u;
+inline constexpr std::uintptr_t SetPursuitBoardTakedownCount = 0x00595AF0u;
+inline constexpr std::uintptr_t SetPursuitBoardInfractionCount = 0x00568E30u;
 inline constexpr std::uintptr_t SetPursuitBoardScore = 0x00568E80u;
-inline constexpr std::uintptr_t SetPursuitBoardSpecialUnitPresent =
-    0x00568E90u;
+inline constexpr std::uintptr_t SetPursuitBoardSpecialUnitPresent = 0x00568E90u;
 inline constexpr std::uintptr_t SetPursuitBoardBounty = 0x00568EA0u;
-}  // namespace function
+} // namespace function
 
-namespace callsite {
-inline constexpr std::uintptr_t CorrectCameraCollision[] = {
-    0x00477480u, 0x0047DDCBu, 0x00483935u, 0x0048398Fu};
-inline constexpr std::uintptr_t CameraWorldCollision[] = {
-    0x00470E93u, 0x00472103u};
+namespace callsite
+{
+inline constexpr std::uintptr_t CorrectCameraCollision[] = {0x00477480u, 0x0047DDCBu, 0x00483935u, 0x0048398Fu};
+inline constexpr std::uintptr_t CameraWorldCollision[] = {0x00470E93u, 0x00472103u};
 inline constexpr std::uintptr_t OffRoadTargetInterfaces = 0x00420503u;
 inline constexpr std::uintptr_t OffRoadTargetContinuation = 0x00420508u;
 inline constexpr std::uintptr_t OffRoadDirectionReturn = 0x00420EA6u;
@@ -393,14 +380,22 @@ inline constexpr std::uintptr_t SoundAiUpdateVoiceActors = 0x00721625u;
 // Internal AICopManager::Update call to AIPursuit::AddVehicle. This is a
 // hook site inside UpdateCopManager, not a standalone function entry.
 inline constexpr std::uintptr_t CopManagerAddVehicle = 0x0043EE8Fu;
-}  // namespace callsite
+} // namespace callsite
 
-namespace global {
+namespace global
+{
+inline constexpr std::uintptr_t ActiveVehicleList = 0x92CD18;
+
+inline constexpr std::uintptr_t MinimapShowAllPolice = 0x0091CF00u;
+inline constexpr std::uintptr_t ActiveLanguage = 0x008F41C0u;
+inline constexpr std::uintptr_t ActiveCharacterMap = 0x0091CF84u;
+inline constexpr std::uintptr_t SmsContext = 0x0091E00Cu;
+inline constexpr std::uintptr_t LanguageStringCount = 0x0091CF78u;
+
 inline constexpr std::uintptr_t RaceStatus = 0x0091E000u;
 inline constexpr std::uintptr_t CopManager = 0x0090D5F4u;
 inline constexpr std::uintptr_t ActiveVehicleAudioComponents = 0x00913E74u;
-inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount =
-    0x00913E7Cu;
+inline constexpr std::uintptr_t ActiveVehicleAudioComponentCount = 0x00913E7Cu;
 inline constexpr std::uintptr_t AudioManager = 0x00911FA8u;
 inline constexpr std::uintptr_t SoundControlFlags = 0x00911FE8u;
 // The pair copied into components by AssignDefaultCarSfxMixers.
@@ -428,9 +423,14 @@ inline constexpr std::uintptr_t FEngScreenFactoryTableEnd = 0x008F48B0u;
 // Speech::SoundAI* used by EAXCop report methods.
 inline constexpr std::uintptr_t SoundAi = 0x00993CC8u;
 inline constexpr std::uintptr_t CopSpawnService = 0x0092C67Cu;
-}  // namespace global
+} // namespace global
 
-namespace vtable {
+namespace vtable
+{
+inline constexpr std::uintptr_t RaceVehicleCacheQuerySlot = 0x8A3A68;
+
+inline constexpr std::uintptr_t HudHeatMeter = 0x008A1F50u;
+inline constexpr std::uintptr_t HudHeatMeterInterface = 0x008A1F44u;
 inline constexpr std::uintptr_t HudWidgetArray = 0x008A2538u;
 inline constexpr std::uintptr_t HudMinimap = 0x008A2040u;
 inline constexpr std::uintptr_t HudPursuitBoard = 0x008A2468u;
@@ -473,7 +473,6 @@ inline constexpr std::uintptr_t FEObject = 0x008A2DF0u;
 inline constexpr std::uintptr_t IconOption = 0x0089B8C8u;
 inline constexpr std::uintptr_t IconScrollerMenu = 0x0089E4ACu;
 inline constexpr std::uintptr_t UIMain = 0x0089EAD4u;
-}  // namespace vtable
-}  // namespace address
-
-}  // namespace game
+} // namespace vtable
+} // namespace address
+} // namespace game

@@ -1,4 +1,5 @@
 #include "nfs/frontend_dialog.hpp"
+#include "nfs/mw05/constants.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -12,7 +13,6 @@ namespace cpa::nfs
 {
 namespace
 {
-
 // 0x00598970 is the direct-text ONE-button wrapper (seven fixed args).
 // 0x00598BB0 always builds two buttons; its arguments are not style hashes.
 constexpr std::uint32_t kOkButtonLanguageHash = 0x417B2601u;
@@ -29,28 +29,27 @@ using TCreateDirectGenericDialog = std::uint32_t(CPA_CDECL*)(
     std::uint32_t nButtonResponse,
     std::uint32_t nDismissResponse,
     const char* szFormat,
-    ...);
+    ...
+);
 
 TCreateDirectGenericDialog ResolveFactory()
 {
-    const auto pFactory = reinterpret_cast<const std::uint8_t*>(
-        GameMemory::Rebase(
-            game::address::function::CreateDirectGenericDialog));
-    if (!GameMemory::IsExecutableAddress(pFactory) ||
-        !GameMemory::IsReadable(
+    const auto pFactory = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
+        game::address::function::CreateDirectGenericDialog
+    ));
+    if (!GameMemory::IsExecutableAddress(pFactory) || !GameMemory::IsReadable(
             pFactory,
-            sizeof(profile::kExpectedDirectGenericDialogPrologue)) ||
-        std::memcmp(
+            sizeof(profile::kExpectedDirectGenericDialogPrologue)
+        ) || std::memcmp(
             pFactory,
             profile::kExpectedDirectGenericDialogPrologue,
-            sizeof(profile::kExpectedDirectGenericDialogPrologue)) != 0)
+            sizeof(profile::kExpectedDirectGenericDialogPrologue)
+        ) != 0)
     {
         return nullptr;
     }
-    return reinterpret_cast<TCreateDirectGenericDialog>(
-        const_cast<std::uint8_t*>(pFactory));
+    return reinterpret_cast<TCreateDirectGenericDialog>(const_cast<std::uint8_t*>(pFactory));
 }
-
 } // namespace
 
 bool CFrontendDialog::IsSupported()
@@ -58,17 +57,17 @@ bool CFrontendDialog::IsSupported()
     return ResolveFactory() != nullptr;
 }
 
-bool CFrontendDialog::ShowOk(
-    const char* szOwnerPackage,
-    const char* szText)
+bool CFrontendDialog::ShowOk(const char* szOwnerPackage, const char* szText)
 {
-    if (!szOwnerPackage || !*szOwnerPackage ||
-        !szText || !*szText)
+    if (!szOwnerPackage || !*szOwnerPackage || !szText || !*szText)
     {
         return false;
     }
     const auto createDialog = ResolveFactory();
-    if (!createDialog) return false;
+    if (!createDialog)
+    {
+        return false;
+    }
 
     return createDialog(
                szOwnerPackage,
@@ -78,28 +77,60 @@ bool CFrontendDialog::ShowOk(
                DismissedMessage,
                DismissedMessage,
                "%s",
-               szText) != 0u;
+               szText
+           ) != 0u;
 }
 
-bool CFrontendDialog::ShowYesNo(const char* ownerPackage, const char* text,
-    std::uint32_t yesResponse, std::uint32_t noResponse)
+bool CFrontendDialog::ShowYesNo(
+    const char* ownerPackage,
+    const char* text,
+    std::uint32_t yesResponse,
+    std::uint32_t noResponse
+)
 {
-    if (!ownerPackage || !*ownerPackage || !text || !*text) return false;
-    const auto* code = reinterpret_cast<const std::uint8_t*>(
-        GameMemory::Rebase(0x00598BB0u));
-    constexpr std::uint8_t signature[] = {
-        0x8B,0x4C,0x24,0x28,0x8B,0x54,0x24,0x24,0x8D,0x44,0x24,0x2C};
-    if (!GameMemory::IsExecutableAddress(code) ||
-        !GameMemory::IsReadable(code, sizeof(signature)) ||
-        std::memcmp(code, signature, sizeof(signature))) return false;
+    if (!ownerPackage || !*ownerPackage || !text || !*text)
+    {
+        return false;
+    }
+    const auto* code = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
+        game::address::function::CreateYesNoDialog
+    ));
+    constexpr std::uint8_t signature[] = {0x8B, 0x4C, 0x24, 0x28, 0x8B, 0x54, 0x24, 0x24, 0x8D, 0x44, 0x24, 0x2C};
+    if (!GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(signature)) || std::memcmp(
+            code,
+            signature,
+            sizeof(signature)
+        ))
+    {
+        return false;
+    }
     // Direct-text equivalent of the stock 0x007C1AE5 two-button call.
     // Last fixed integer is the initially selected button (No).
-    using Create = std::uint32_t(CPA_CDECL*)(const char*, const char*,
-        std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t,
-        std::uint32_t, std::uint32_t, std::uint32_t, const char*, ...);
+    using Create = std::uint32_t(CPA_CDECL*)(
+        const char*,
+        const char*,
+        std::uint32_t,
+        std::uint32_t,
+        std::uint32_t,
+        std::uint32_t,
+        std::uint32_t,
+        std::uint32_t,
+        std::uint32_t,
+        const char*,
+        ...
+    );
     return reinterpret_cast<Create>(const_cast<std::uint8_t*>(code))(
-        ownerPackage, "", 1u, 0x70E01038u, 0x417B25E4u,
-        yesResponse, noResponse, noResponse, 1u, "%s", text) != 0u;
+               ownerPackage,
+               "",
+               1u,
+               game::dialog::YesLanguageHash,
+               game::dialog::NoLanguageHash,
+               yesResponse,
+               noResponse,
+               noResponse,
+               1u,
+               "%s",
+               text
+           ) != 0u;
 }
-
 } // namespace cpa::nfs

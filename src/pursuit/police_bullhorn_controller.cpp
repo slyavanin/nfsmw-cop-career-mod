@@ -1,60 +1,60 @@
 #include "pursuit/police_bullhorn_controller.hpp"
 
-namespace cpa {
-namespace {
+namespace cpa
+{
+namespace
+{
+constexpr std::uint32_t kMinimumRepeatIntervalMs = 3000;
 
 constexpr std::uint32_t kUnavailableVoiceRetryMs = 1000;
+} // namespace
 
-}  // namespace
-
-void PoliceBullhornController::Configure(
-    std::uint32_t initialDelayMs,
-    std::uint32_t repeatIntervalMs) {
+void PoliceBullhornController::Configure(std::uint32_t initialDelayMs, std::uint32_t repeatIntervalMs)
+{
     initialDelayMs_ = initialDelayMs;
-    repeatIntervalMs_ =
-        repeatIntervalMs < 3000
-            ? 3000
-            : repeatIntervalMs;
+    repeatIntervalMs_ = repeatIntervalMs < kMinimumRepeatIntervalMs ? kMinimumRepeatIntervalMs : repeatIntervalMs;
 }
 
-void PoliceBullhornController::Clear() {
+void PoliceBullhornController::Clear()
+{
     pursuit_ = nullptr;
     nextRequestAt_ = 0;
 }
 
-bool PoliceBullhornController::DeadlineReached(
-    std::uint32_t deadline, std::uint32_t now) {
-    return static_cast<std::int32_t>(
-               now - deadline) >= 0;
-}
-
-PoliceBullhornUpdate
-PoliceBullhornController::Synchronize(
-    void* soundAiActivity, void* voiceActor,
+PoliceBullhornUpdate PoliceBullhornController::Synchronize(
+    void* soundAiActivity,
+    void* voiceActor,
     void* pursuit,
-    bool pursuitActive, bool commandEligible,
-    std::uint32_t now) {
+    bool pursuitActive,
+    bool commandEligible,
+    std::uint32_t now
+)
+{
     PoliceBullhornUpdate update{};
-    if (!pursuitActive || !pursuit) {
+    if (!pursuitActive || !pursuit)
+    {
         Clear();
         return update;
     }
 
-    if (pursuit_ != pursuit) {
+    if (pursuit_ != pursuit)
+    {
         pursuit_ = pursuit;
         nextRequestAt_ = now + initialDelayMs_;
         update.pursuitChanged = true;
     }
-    if (!commandEligible ||
-        !DeadlineReached(nextRequestAt_, now)) {
+    if (!commandEligible || !DeadlineReached(nextRequestAt_, now))
+    {
         return update;
     }
 
-    update.speech = soundAi_.DispatchBullhorn(
-        soundAiActivity, voiceActor, pursuit);
-    if (update.speech.invoked) {
+    update.speech = soundAi_.DispatchBullhorn(soundAiActivity, voiceActor, pursuit);
+    if (update.speech.invoked)
+    {
         nextRequestAt_ = now + repeatIntervalMs_;
-    } else {
+    }
+    else
+    {
         // Registration and the native pursuit voice context can become ready
         // one or two frames after PlayerCar enters the world. Retry without
         // restarting the longer first-command delay.
@@ -64,4 +64,8 @@ PoliceBullhornController::Synchronize(
     return update;
 }
 
-}  // namespace cpa
+bool PoliceBullhornController::DeadlineReached(std::uint32_t deadline, std::uint32_t now)
+{
+    return static_cast<std::int32_t>(now - deadline) >= 0;
+}
+} // namespace cpa

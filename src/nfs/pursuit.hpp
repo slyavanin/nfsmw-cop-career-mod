@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/enums/pursuit_enums.hpp"
+
 #include "nfs/mw05/types.hpp"
 
 #include <cstddef>
@@ -7,23 +9,16 @@
 
 #include "nfs/mw05/interface_slots.hpp"
 
-namespace cpa::nfs {
-
+namespace cpa::nfs
+{
 // Application status includes Unknown for an unreadable native interface.
 // Values 0..4 match MW05::ePursuitStatus.
-enum class PursuitStatus : int {
-    Unknown = -1,
-    InitialChase = 0,
-    BackupRequested = 1,
-    Cooldown = 2,
-    Busted = 3,
-    Evaded = 4,
-};
 
-struct PursuitRuntimeState {
+struct PursuitRuntimeState
+{
     PursuitStatus status = PursuitStatus::Unknown;
-    void* target = nullptr;
-    void* targetSimable = nullptr;
+    NFSPluginSDK::MW05::AITarget* target = nullptr;
+    NFSPluginSDK::MW05::ISimable* targetSimable = nullptr;
     int currentLevel = 0;
     int copCount = 0;
     int fullyEngagedCopCount = 0;
@@ -50,20 +45,20 @@ struct PursuitRuntimeState {
     bool enterSafehouseOnDone = false;
 };
 
-constexpr bool IsTerminalPursuitStatus(PursuitStatus status) {
-    return status == PursuitStatus::Busted ||
-        status == PursuitStatus::Evaded;
+constexpr bool IsTerminalPursuitStatus(PursuitStatus status)
+{
+    return status == PursuitStatus::Busted || status == PursuitStatus::Evaded;
 }
 
-constexpr bool IsCompletedPursuit(
-    PursuitStatus status, bool perpetratorBusted) {
-    return perpetratorBusted ||
-        IsTerminalPursuitStatus(status);
+constexpr bool IsCompletedPursuit(PursuitStatus status, bool perpetratorBusted)
+{
+    return perpetratorBusted || IsTerminalPursuitStatus(status);
 }
 
 // Non-owning view over the native AITarget embedded in an AIVehicle or
 // returned by AIPursuit. The target's lifetime remains owned by the game.
-class AITargetView final {
+class AITargetView final
+{
 public:
     using NativeType = NFSPluginSDK::MW05::AITarget;
     AITargetView() = default;
@@ -71,20 +66,21 @@ public:
 
     bool IsValid() const;
     NativeType* GetNativeObject() const;
-    void* GetSimable() const;
+    NFSPluginSDK::MW05::ISimable* GetSimable() const;
     bool IsActive() const;
     void Acquire(void* pSimable) const;
     void Clear() const;
 
 private:
-    void* m_pNativeTarget = nullptr;
+    NativeType* m_pNativeTarget = nullptr;
 };
 
 // Non-owning view over MW05::IPursuit, a secondary AIPursuit interface.
 // The constructor accepts IPursuit*, never the primary AIPursuit address.
 // Native methods follow SDK names. Report/Restore/Read/SetHeatRange are local
 // operations over the supported build, not declarations of SDK methods.
-class IPursuitView final {
+class IPursuitView final
+{
 public:
     using NativeType = NFSPluginSDK::MW05::IPursuit;
     IPursuitView() = default;
@@ -93,7 +89,7 @@ public:
     bool IsValid() const;
     NativeType* GetNativeObject() const;
     AITargetView GetTarget() const;
-    void* GetTargetSimable() const;
+    NFSPluginSDK::MW05::ISimable* GetTargetSimable() const;
     int GetNumCops() const;
     int GetNumCopsRemainingInWave() const;
     float GetPursuitDuration() const;
@@ -136,7 +132,6 @@ public:
     void* GetMethodAddress(mw05::IPursuitSlot method) const;
 
 private:
-    void* m_pNativePursuit = nullptr;
+    NativeType* m_pNativePursuit = nullptr;
 };
-
-}  // namespace cpa::nfs
+} // namespace cpa::nfs

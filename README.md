@@ -475,8 +475,9 @@ lifecycle and the rules for adding further archives.
 - `CPolicePursuitMusic` owns the testable police-operation music lifetime;
   `CInteractiveMusicFlow` is the narrow native adapter that publishes only a
   confirmed pursuit to the stock interactive score.
-- `SPoliceConfiguration`, `SPoliceHookState`, and `SPoliceWorld` isolate
-  normalized settings, detour ownership, and cross-hook world lifetime.
+- `SPoliceConfiguration` and `SPoliceHookState` isolate normalized settings
+  and detour ownership. World state belongs to the pursuit, race, backup,
+  audio, and HUD components in their corresponding `types` directories.
 - The classes in `src/nfs` adapt native interfaces and services to the mod.
   Public compatibility facades have been replaced by typed views; supported-build
   metadata lives in `src/nfs/mw05`. Police Career integration lives in `src/career`.
@@ -491,12 +492,15 @@ lifecycle and the rules for adding further archives.
   process memory, configuration, diagnostics, and guarded executable writes.
 - `PlayerPursuitAiNativeApi` contains the raw native vtable thunks, while
   `PlayerPursuitAiAdapter` owns their police-player state.
-- `src/player`, `src/pursuit`, `src/race`, `src/hud`, `src/audio`,
+- `src/player`, `src/pursuit`, `src/race`, `src/hud`, `src/audio`, `src/backup`,
   `src/runtime`, and `src/hooks` contain their corresponding systems.
-- `src/plugin.cpp` starts `runtime::PoliceRuntime`; its scenario implementations
-  live in `src/runtime/police_runtime_*.cpp`. `GameHookInstaller` owns native
-  hook installation and receives application callbacks. `src/dllmain.cpp`
-  contains the Windows DLL entrypoint.
+- `src/plugin.cpp` starts `runtime::PoliceRuntime`, which constructs seven
+  components: pursuit, targeting, race, backup, audio, HUD, and career.
+  Each component owns its domain objects and receives explicit dependencies.
+  Implementations live beside their subsystems in `*_component.*` files;
+  public enums, data types, and constants have dedicated directories there.
+  `GameHookInstaller` owns native hook installation and receives application
+  callbacks. `src/dllmain.cpp` contains the Windows DLL entrypoint.
 
 Build with `CPA_BUILD_LOAD_TEST=ON` to also produce the DLL loading smoke test
 and core lifecycle regression tests.

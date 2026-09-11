@@ -2,13 +2,11 @@
 
 namespace cpa::nfs
 {
-
 class CPoliceVehicleRoster final
 {
 public:
     CPoliceVehicleRoster() = default;
-    CPoliceVehicleRoster(
-        void** pVehicles, int nCapacity, int nCount);
+    CPoliceVehicleRoster(void** pVehicles, int nCapacity, int nCount);
 
     bool IsValid() const;
     void** GetData() const;
@@ -53,5 +51,4 @@ public:
 private:
     void* m_pNativeManager = nullptr;
 };
-
 } // namespace cpa::nfs

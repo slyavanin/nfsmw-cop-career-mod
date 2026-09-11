@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 #include <windows.h>
 
 #include <deque>
@@ -11,17 +13,19 @@ namespace cpa::nfs
 {
 class CHudMinimap;
 class CHudWidgetArray;
-}
+} // namespace cpa::nfs
 
 namespace cpa
 {
-
 struct SPoliceHUDPanelModel
 {
     bool m_bAssignedPursuitTarget = false;
-    char m_szTarget[192]{};
-    char m_szHeat[24]{};
-    char m_szStatus[64]{};
+    static constexpr std::size_t kTargetCapacity = 192;
+    char m_szTarget[kTargetCapacity]{};
+    static constexpr std::size_t kHeatCapacity = 24;
+    char m_szHeat[kHeatCapacity]{};
+    static constexpr std::size_t kStatusCapacity = 64;
+    char m_szStatus[kStatusCapacity]{};
 };
 
 struct SPoliceHUDState
@@ -39,9 +43,12 @@ struct SPoliceHUDState
     bool m_bTargetPanelVisible = false;
     bool m_bCustomPackageLogged = false;
     bool m_bFallbackLogged = false;
-    char m_szTargetText[192]{};
-    char m_szHeatText[24]{};
-    char m_szStatusText[64]{};
+    static constexpr std::size_t kTargetTextCapacity = 192;
+    char m_szTargetText[kTargetTextCapacity]{};
+    static constexpr std::size_t kHeatTextCapacity = 24;
+    char m_szHeatText[kHeatTextCapacity]{};
+    static constexpr std::size_t kStatusTextCapacity = 64;
+    char m_szStatusText[kStatusTextCapacity]{};
     DWORD m_dwNextTelemetry = 0;
     void* m_pLastDebugTarget = nullptr;
 };
@@ -55,16 +62,10 @@ public:
 
     void Reset();
     bool SetPoliceMinimapEnabled(bool bEnabled);
-    bool ApplyPoliceMinimapStyle(
-        nfs::CHudMinimap& minimap,
-        bool bPursuitActive);
-    void HidePlayerPursuitMeters(
-        nfs::CHudWidgetArray& hud);
-    bool UpdateTargetPanel(
-        nfs::CHudWidgetArray& hud,
-        const SPoliceHUDPanelModel& model);
-    void HideTargetPanel(
-        nfs::CHudWidgetArray& hud);
+    bool ApplyPoliceMinimapStyle(nfs::CHudMinimap& minimap, bool bPursuitActive);
+    void HidePlayerPursuitMeters(nfs::CHudWidgetArray& hud);
+    bool UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPanelModel& model);
+    void HideTargetPanel(nfs::CHudWidgetArray& hud);
     // Pause entry can happen after HudWidgetArray has stopped ticking.
     void HideCustomTargetPanel();
     bool UpdatePursuitRequest(const char* target, const char* action);
@@ -85,5 +86,4 @@ private:
     bool m_arrestNoticeVisible = false;
     bool m_arrestNoticeWaiting = false;
 };
-
 } // namespace cpa

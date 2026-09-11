@@ -4,12 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace cpa {
-
+namespace cpa
+{
 // Owns the native AITarget used by AICopManager's one-frame pursuit request.
 // PlayerCar's personal target is managed by the stock player AI and may be
 // rewritten between HUD and manager updates, so it must not back this request.
-class PolicePursuitRequestTarget {
+class PolicePursuitRequestTarget
+{
 public:
     static constexpr std::size_t NativeSize = 0x40u;
 
@@ -26,5 +27,4 @@ private:
     void* owner_ = nullptr;
     bool constructed_ = false;
 };
-
-}  // namespace cpa
+} // namespace cpa

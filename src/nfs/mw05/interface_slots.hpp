@@ -2,12 +2,13 @@
 
 #include <cstddef>
 
-namespace cpa::nfs::mw05 {
-
+namespace cpa::nfs::mw05
+{
 // NFSPluginSDK Game.MW05/Types/{IPursuit,IPursuitAI}.h,
 // revision d238bdffc648498840d17133edb256fa0310d355.
 // Explicit MSVC x86 slots avoid generating a MinGW C++ virtual destructor ABI.
-enum class IPursuitSlot : std::size_t {
+enum class IPursuitSlot : std::size_t
+{
     Destructor = 0,
     IsTarget = 1,
     GetTarget = 2,
@@ -89,10 +90,10 @@ enum class IPursuitSlot : std::size_t {
     LockInPursuitAttribs = 78,
     SetBustedTimerToZero = 79,
     GetPursuitLevelAttrib = 80,
-    Count = 81,
-};
+    Count = 81, };
 
-enum class IPursuitAISlot : std::size_t {
+enum class IPursuitAISlot : std::size_t
+{
     Destructor,
     StartPatrol,
     StartRoadBlock,
@@ -134,5 +135,4 @@ enum class IPursuitAISlot : std::size_t {
 
 static_assert(static_cast<std::size_t>(IPursuitSlot::Count) == 81);
 static_assert(static_cast<std::size_t>(IPursuitAISlot::Count) == 36);
-
-}  // namespace cpa::nfs::mw05
+} // namespace cpa::nfs::mw05

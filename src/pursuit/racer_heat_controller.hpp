@@ -1,18 +1,19 @@
 #pragma once
 
+#include "core/constants/settings_constants.hpp"
+
 #include <cstddef>
 
-#include "pursuit/pursuit_target.hpp"
+#include "pursuit/types/pursuit_target.hpp"
 
 namespace cpa
 {
-
 struct SRacerHeatConfiguration
 {
     bool m_bEnabled = true;
-    float m_fFreeroamMinimum = 3.0f;
-    float m_fRaceMinimum = 3.0f;
-    float m_fFallbackMaximum = 5.0f;
+    float m_fFreeroamMinimum = settings_constant::DefaultMinimumHeatLevel;
+    float m_fRaceMinimum = settings_constant::DefaultMinimumHeatLevel;
+    float m_fFallbackMaximum = settings_constant::DefaultMaximumHeatLevel;
 };
 
 struct SRacerHeatUpdate
@@ -32,19 +33,17 @@ class CRacerHeatController final
 public:
     static constexpr int MaxTrackedRacers = 16;
 
-    void Configure(
-        const SRacerHeatConfiguration& configuration);
+    void Configure(const SRacerHeatConfiguration& configuration);
     void Reset();
 
     SRacerHeatUpdate Synchronize(
         PursuitTarget* pTargets,
         int nTargetCount,
         bool bRaceContext,
-        float fAuthoritativeMaximum);
+        float fAuthoritativeMaximum
+    );
 
-    static float ClampMinimum(
-        float fConfiguredMinimum,
-        float fMaximum);
+    static float ClampMinimum(float fConfiguredMinimum, float fMaximum);
 
 private:
     struct SEntry
@@ -57,12 +56,9 @@ private:
 
     SEntry* FindEntry(void* pSimable);
     SEntry* AllocateEntry(void* pSimable);
-    void Prune(
-        const PursuitTarget* pTargets,
-        int nTargetCount);
+    void Prune(const PursuitTarget* pTargets, int nTargetCount);
 
     SRacerHeatConfiguration m_configuration;
     SEntry m_entries[MaxTrackedRacers]{};
 };
-
 } // namespace cpa
