@@ -28,6 +28,19 @@ constexpr std::size_t kMusicFlowDiscoveryBudget = 1024u * 1024u;
 constexpr DWORD kMusicFlowDiscoverySweepIntervalMs = 1000u;
 constexpr std::uint32_t kDefaultPursuitMusicEvent = 0x016E7282u;
 
+// Discovery reads pointer-sized vtable addresses, so scan only aligned slots.
+constexpr std::uintptr_t AlignUpToPointer(std::uintptr_t address)
+{
+    constexpr std::uintptr_t mask = alignof(void*) - 1;
+    return (address + mask) & ~mask;
+}
+
+constexpr std::uintptr_t AlignDownToPointer(std::uintptr_t address)
+{
+    constexpr std::uintptr_t mask = alignof(void*) - 1;
+    return address & ~mask;
+}
+
 bool IsReadableRegion(const MEMORY_BASIC_INFORMATION& region)
 {
     if (region.State != MEM_COMMIT || (region.Protect & PAGE_GUARD) != 0 || (region.Protect & PAGE_NOACCESS) != 0)
@@ -268,10 +281,11 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
         const std::uintptr_t regionEnd = regionBegin + static_cast<std::uintptr_t>(region.RegionSize);
         if (IsReadableRegion(region) && region.Type == MEM_PRIVATE)
         {
-            std::uintptr_t address = (std::max(cursor, regionBegin) + (alignof(void*) - 1)) & ~(alignof(void*) - 1);
+            const std::uintptr_t scanBegin = AlignUpToPointer(std::max(cursor, regionBegin));
+            std::uintptr_t address = scanBegin;
             const std::uintptr_t scanEnd = std::min(regionEnd, kMusicFlowHeapScanEnd);
             const std::uintptr_t budgetEnd = std::min(scanEnd, address + (kMusicFlowDiscoveryBudget - bytesScanned));
-            const std::uintptr_t alignedBudgetEnd = budgetEnd & ~(alignof(void*) - 1);
+            const std::uintptr_t alignedBudgetEnd = AlignDownToPointer(budgetEnd);
             for (; address + sizeof(void*) <= alignedBudgetEnd; address += alignof(void*))
             {
                 if (*reinterpret_cast<const std::uintptr_t*>(address) != expectedVtable)
@@ -288,8 +302,7 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
                     return m_pMusicFlow;
                 }
             }
-            bytesScanned += alignedBudgetEnd - (std::max(cursor, regionBegin) + (alignof(void*) - 1) & ~(
-                                                    alignof(void*) - 1));
+            bytesScanned += alignedBudgetEnd - scanBegin;
             if (alignedBudgetEnd < scanEnd)
             {
                 m_nMusicFlowDiscoveryCursor = alignedBudgetEnd;
