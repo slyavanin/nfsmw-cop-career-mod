@@ -2,7 +2,7 @@
 
 #include <windows.h>
 
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
 
 namespace cpa
 {

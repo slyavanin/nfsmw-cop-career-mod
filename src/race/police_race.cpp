@@ -169,15 +169,15 @@ void* CPoliceRace::GetFinishedOpponent(int nIndex) const
 PoliceRacePursuitState CPoliceRace::ClassifyPursuit(
     void* pPursuit) const
 {
-    using nfs::CAIPursuit;
+    using nfs::IPursuitView;
     using nfs::PursuitStatus;
 
-    const CAIPursuit pursuit(pPursuit);
+    const IPursuitView pursuit(pPursuit);
     if (!pursuit.IsValid())
     {
         return PoliceRacePursuitState::None;
     }
-    const auto state = pursuit.GetStatus();
+    const auto state = pursuit.GetPursuitStatus();
     if (pursuit.IsPerpBusted() ||
         state == PursuitStatus::Busted)
     {

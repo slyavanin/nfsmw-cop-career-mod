@@ -11,9 +11,9 @@ namespace cpa::nfs {
 // pointers into the outgoing world or temporary GRacerInfo records.
 class CFreeroamRacers final {
 public:
-    void Update(const CIVehicle& player, bool enabled, bool paused,
+    void Update(const IVehicleView& player, bool enabled, bool paused,
                 std::uint32_t now);
-    bool KeepsVehicle(const CIVehicle& vehicle) const;
+    bool KeepsVehicle(const IVehicleView& vehicle) const;
 
 private:
     struct Racer {

@@ -2,57 +2,14 @@
 
 #include <windows.h>
 
+#include "core/vector3.hpp"
+#include "nfs/mw05/interface_slots.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
 
 namespace cpa {
-
-struct Vector3 {
-    float x;
-    float y;
-    float z;
-};
-
-enum class PursuitAiSlot : std::size_t {
-    Destroy,
-    StartPatrol,
-    NoOp02,
-    NoOp03,
-    SetInPursuit,
-    GetInPursuit,
-    StartPursuit,
-    NoOp07,
-    EndPursuit,
-    GetTarget,
-    False10,
-    GetTargetAlias,
-    SetInFormation,
-    GetInFormation,
-    SetInPosition,
-    GetInPosition,
-    SetPursuitOffset,
-    GetPursuitOffset,
-    SetInPositionGoal,
-    GetInPositionGoal,
-    SetInPositionOffset,
-    GetInPositionOffset,
-    SetBreaker,
-    GetBreaker,
-    SetChicken,
-    GetChicken,
-    SetDamagedByPerp,
-    GetDamagedByPerp,
-    GetSirenState,
-    GetTimeSinceTargetSeen,
-    ZeroTimeSinceTargetSeen,
-    CanSeeTarget,
-    GetSupportGoal,
-    SetSupportGoal,
-    SetWithinEngagementRadius,
-    WasWithinEngagementRadius,
-    Count
-};
 
 class PlayerPursuitAiAdapter {
 public:

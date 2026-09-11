@@ -5,7 +5,7 @@
 #include <cstdint>
 
 #include "core/calling_conventions.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
 
 namespace cpa { struct Vector3; }
 

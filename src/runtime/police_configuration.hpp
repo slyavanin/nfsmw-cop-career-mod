@@ -2,7 +2,7 @@
 
 #include <windows.h>
 
-#include "features/police_abilities.hpp"
+#include "contracts/ability_key_binding.hpp"
 
 namespace cpa
 {
@@ -44,7 +44,7 @@ struct SPoliceConfiguration
     DWORD m_dwBackupArrivalMs = 8000;
     char m_szBackupFallbackVehicle[32] = "copmidsize";
 
-    PoliceAbilityBinding m_abilityKeys[4] = {
+    AbilityKeyBinding m_abilityKeys[4] = {
         {'1', VK_NUMPAD8, nullptr},
         {'2', VK_NUMPAD6, nullptr},
         {'3', VK_NUMPAD2, nullptr},

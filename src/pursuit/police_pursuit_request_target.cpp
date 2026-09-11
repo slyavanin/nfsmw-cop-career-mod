@@ -2,7 +2,7 @@
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
 #include "nfs/pursuit.hpp"
 
 namespace cpa {
@@ -44,7 +44,7 @@ void PolicePursuitRequestTarget::Reset() {
     }
 
     void* target = storage_.data();
-    const nfs::CAITarget aiTarget(target);
+    const nfs::AITargetView aiTarget(target);
     if (aiTarget.IsActive()) {
         aiTarget.Clear();
     }

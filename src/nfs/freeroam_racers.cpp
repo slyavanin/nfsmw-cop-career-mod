@@ -9,7 +9,7 @@
 #include "core/code_patch.hpp"
 #include "core/game_memory.hpp"
 #include "core/logger.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
 #include "nfs/race_status.hpp"
 
 namespace cpa::nfs {
@@ -35,9 +35,9 @@ CFreeroamRacers* Population = nullptr;
 using CacheQuery = int(CPA_THISCALL*)(void*, void*, void*);
 
 int CPA_FASTCALL QueryRaceVehicleCache(void* self, void*, void* vehicle, void* requester) {
-    const auto race = CRaceStatus::Get();
+    const auto race = GRaceStatusView::Get();
     if (Population && race.IsFreeroam() && race.IsDrivingSessionActive() &&
-        Population->KeepsVehicle(CIVehicle(vehicle))) {
+        Population->KeepsVehicle(IVehicleView(vehicle))) {
         // VCR_WANT = 0. 6879CCh queries registered caches; a zero return
         // removes this car/model from the eviction candidates before sorting.
         return 0;
@@ -100,7 +100,7 @@ struct KeyNode { KeyNode* next; KeyNode* previous; std::uint32_t key; };
 struct KeyList { std::uint32_t allocator = 0; KeyNode* head = nullptr; std::uint32_t size = 0; };
 static_assert(sizeof(KeyList) == 12);
 
-std::uint32_t GenerateKey(const CIVehicle& player) {
+std::uint32_t GenerateKey(const IVehicleView& player) {
     Vector3 performance{};
     using GetPerformance = bool(CPA_THISCALL*)(void*, Vector3*);
     const auto get = GameMemory::VirtualFunction<GetPerformance>(player.GetNativeObject(), 53);
@@ -123,9 +123,9 @@ float DistanceSquared(const Vector3& a, const Vector3& b) {
     return x*x + y*y + z*z;
 }
 
-bool SpawnPosition(const CIVehicle& player, Vector3& position, Vector3& heading) {
+bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& heading) {
     const auto* origin = player.GetPosition();
-    if (!origin || !player.GetHeading(heading)) return false;
+    if (!origin || !player.ComputeHeading(heading)) return false;
     alignas(16) std::uint8_t nav[0x2F0]{};
     Native<void(CPA_THISCALL*)(void*)>(kConstructRoadNav)(nav);
     game::Field<int>(nav, 0x78) = 2; // kTypeDirection, as in InitRacers.
@@ -172,7 +172,7 @@ struct VehicleParams {
 static_assert(sizeof(SimParam) == 0x10);
 static_assert(sizeof(VehicleParams) == 0x30);
 
-std::uint32_t Handle(const CIVehicle& vehicle) {
+std::uint32_t Handle(const IVehicleView& vehicle) {
     auto* simable = vehicle.GetSimable().GetNativeObject();
     return GameMemory::IsReadable(simable, 12)
         ? game::Field<std::uint32_t>(simable, 8) : 0;
@@ -193,7 +193,7 @@ bool Snapshot(std::array<void*, 512>& vehicles, int& count) {
 
 } // namespace
 
-bool CFreeroamRacers::KeepsVehicle(const CIVehicle& vehicle) const {
+bool CFreeroamRacers::KeepsVehicle(const IVehicleView& vehicle) const {
     const auto handle = Handle(vehicle);
     return handle && std::any_of(m_racers.begin(), m_racers.end(),
         [handle](const Racer& racer) {
@@ -201,9 +201,9 @@ bool CFreeroamRacers::KeepsVehicle(const CIVehicle& vehicle) const {
         });
 }
 
-void CFreeroamRacers::Update(const CIVehicle& player, bool enabled, bool paused,
+void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paused,
                             std::uint32_t now) {
-    const auto race = CRaceStatus::Get();
+    const auto race = GRaceStatusView::Get();
     if (!race.IsValid() || race.IsLoading()) {
         // Native world teardown owns these cars. Handles must not cross a
         // loading boundary, where the next world may reuse their values.
@@ -252,9 +252,9 @@ void CFreeroamRacers::Update(const CIVehicle& player, bool enabled, bool paused,
     }
     for (auto& entry : m_racers) {
         if (!entry.handle) continue;
-        CIVehicle vehicle;
+        IVehicleView vehicle;
         for (int i = 0; i < count; ++i) {
-            const CIVehicle candidate(vehicles[i]);
+            const IVehicleView candidate(vehicles[i]);
             if (Handle(candidate) == entry.handle) { vehicle = candidate; break; }
         }
         if (!vehicle.IsValid()) { entry = {}; continue; }
@@ -283,7 +283,7 @@ void CFreeroamRacers::Update(const CIVehicle& player, bool enabled, bool paused,
             std::uint8_t(CPA_THISCALL*)(void*)>(object, 29);
         // Arrest handling owns its stopped car and its 60-second lifetime.
         const bool stopped = !getStop || getStop(object) != 0;
-        const auto ai = vehicle.GetAI();
+        const auto ai = vehicle.GetAIVehiclePtr();
         // Never retire nearby cars, even if AI startup is delayed. Missing
         // AI is not proof of no pursuit; leave that car protected as well.
         if (!distant || stopped || !ai.IsValid() || ai.GetPursuit().IsValid()) {
@@ -312,7 +312,7 @@ void CFreeroamRacers::Update(const CIVehicle& player, bool enabled, bool paused,
     }
     // Reject occupied locations before construction, including pending cars.
     for (int i = 0; i < count; ++i) {
-        const auto* other = CIVehicle(vehicles[i]).GetPosition();
+        const auto* other = IVehicleView(vehicles[i]).GetPosition();
         if (other && DistanceSquared(position, *other) < 15.0f * 15.0f) {
             Logger::Write("freeroam spawn deferred: road position occupied", true);
             return;
@@ -329,7 +329,7 @@ void CFreeroamRacers::Update(const CIVehicle& player, bool enabled, bool paused,
     params.position = &position;
     params.direction = &heading;
     Native<void(CPA_CDECL*)(void*)>(kInitVehicleParamType)(&params);
-    const CSimable simable(Native<void*(CPA_CDECL*)(SimParam)>(kConstructVehicle)(params.base));
+    const ISimableView simable(Native<void*(CPA_CDECL*)(SimParam)>(kConstructVehicle)(params.base));
     const auto vehicle = simable.GetVehicle();
     const auto handle = Handle(vehicle);
     if (!handle) {

@@ -8,8 +8,8 @@
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
-#include "nfs/executable_profile.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/executable_profile.hpp"
+#include "nfs/mw05/native.hpp"
 #include "nfs/pursuit.hpp"
 
 namespace cpa::nfs
@@ -85,7 +85,7 @@ void CInteractiveMusicFlow::SetStopInteractiveOriginal(
 
 SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     void* pSoundAiActivity,
-    const SPolicePursuitMusicUpdate& update)
+    const contracts::PursuitMusicRequest& update)
 {
     if (update.m_bRelease)
     {
@@ -113,7 +113,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     }
     m_bPreviousRaceWorld = update.m_bRaceWorld;
     if (!pSoundAi ||
-        !CAIPursuit(update.m_pPursuit).IsValid())
+        !IPursuitView(update.m_pPursuit).IsValid())
     {
         return result;
     }
@@ -264,7 +264,7 @@ void CInteractiveMusicFlow::ResetRaceFallback()
 }
 
 void CInteractiveMusicFlow::PublishPursuitControl(
-    const SPolicePursuitMusicUpdate& source,
+    const contracts::PursuitMusicRequest& source,
     SInteractiveMusicFlowUpdate& update)
 {
     (void)source;

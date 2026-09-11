@@ -30,7 +30,7 @@ struct SirenSettings {
     bool enabled = true;
     int activeState = 1;
     bool followGameCarVolume = true;
-    int volumePercent = 100;
+    int volumePercent = 40;
 };
 
 struct BullhornSettings {
@@ -46,8 +46,8 @@ struct TargetSelectionSettings {
 
 struct RacerHeatSettings {
     bool enabled = true;
-    int freeroamMinimumLevel = 3;
-    int raceMinimumLevel = 3;
+    int freeroamMinimumLevel = 1;
+    int raceMinimumLevel = 1;
     int fallbackMaximumLevel = 5;
 };
 

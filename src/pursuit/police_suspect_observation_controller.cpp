@@ -73,7 +73,7 @@ CPoliceSuspectObservationController::Synchronize(
     if (!bPursuitActive ||
         !pPursuit ||
         !pTargetVehicle ||
-        !nfs::CIVehicle(pTargetVehicle).IsValid())
+        !nfs::IVehicleView(pTargetVehicle).IsValid())
     {
         Reset();
         return update;
@@ -97,7 +97,7 @@ CPoliceSuspectObservationController::Synchronize(
         return update;
     }
 
-    nfs::CIVehicle target(pTargetVehicle);
+    nfs::IVehicleView target(pTargetVehicle);
     if (!target.IsActive() || target.IsDestroyed())
     {
         Reset();
@@ -105,7 +105,7 @@ CPoliceSuspectObservationController::Synchronize(
     }
 
     Vector3 heading{};
-    if (!target.GetHeading(heading))
+    if (!target.ComputeHeading(heading))
     {
         return update;
     }

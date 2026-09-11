@@ -63,19 +63,19 @@ void* CPolicePlayer::GetAIObject() const
     return m_pAIObject;
 }
 
-nfs::CSimable CPolicePlayer::GetSimableObject() const
+nfs::ISimableView CPolicePlayer::GetSimableObject() const
 {
-    return nfs::CSimable(m_pSimable);
+    return nfs::ISimableView(m_pSimable);
 }
 
-nfs::CIVehicle CPolicePlayer::GetVehicleObject() const
+nfs::IVehicleView CPolicePlayer::GetVehicleObject() const
 {
-    return nfs::CIVehicle(m_pVehicle);
+    return nfs::IVehicleView(m_pVehicle);
 }
 
-nfs::CAIVehicle CPolicePlayer::GetVehicleAI() const
+nfs::IVehicleAIView CPolicePlayer::GetVehicleAI() const
 {
-    return GetVehicleObject().GetAI();
+    return GetVehicleObject().GetAIVehiclePtr();
 }
 
 void CPolicePlayer::SetAIObject(void* pAIObject)

@@ -6,10 +6,10 @@
 namespace cpa
 {
 
-SPolicePursuitMusicUpdate CPolicePursuitMusic::Synchronize(
+contracts::PursuitMusicRequest CPolicePursuitMusic::Synchronize(
     const SPolicePursuitMusicContext& context)
 {
-    SPolicePursuitMusicUpdate update{};
+    contracts::PursuitMusicRequest update{};
 
     if (!context.m_bRuntimeActive || !context.m_pOperation)
     {
@@ -88,9 +88,9 @@ SPolicePursuitMusicUpdate CPolicePursuitMusic::Synchronize(
     return Stop();
 }
 
-SPolicePursuitMusicUpdate CPolicePursuitMusic::Stop()
+contracts::PursuitMusicRequest CPolicePursuitMusic::Stop()
 {
-    SPolicePursuitMusicUpdate update{};
+    contracts::PursuitMusicRequest update{};
     update.m_pPursuit = m_pPursuit;
     update.m_pTarget = m_pTarget;
     update.m_bRelease = m_bAcquired;

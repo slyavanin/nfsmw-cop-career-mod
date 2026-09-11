@@ -7,8 +7,8 @@
 #include <cstring>
 
 #include "core/game_memory.hpp"
-#include "nfs/executable_profile.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/executable_profile.hpp"
+#include "nfs/mw05/native.hpp"
 
 namespace cpa::nfs
 {

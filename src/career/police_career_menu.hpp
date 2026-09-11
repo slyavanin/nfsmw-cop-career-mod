@@ -1,14 +1,14 @@
 #pragma once
 
 #include "nfs/icon_scroller_menu_framework.hpp"
-#include "nfs/frontend_career.hpp"
+#include "career/frontend_career.hpp"
 #include "nfs/main_menu_framework.hpp"
-#include "nfs/police_career_profile.hpp"
+#include "career/police_career_profile.hpp"
 
-namespace cpa::nfs
+namespace cpa::career
 {
 
-// Police-specific client of CMainMenuFramework. It owns only the route intent
+// Police-specific client of nfs::CMainMenuFramework. It owns only the route intent
 // and delegates all MainMenu construction/presentation to the framework.
 class CPoliceCareerMenu final
 {
@@ -16,8 +16,8 @@ public:
     using TLog = void(*)(const char* szMessage);
 
     bool Register(
-        CMainMenuFramework& framework,
-        CIconScrollerMenuFramework& subMenuFramework,
+        nfs::CMainMenuFramework& framework,
+        nfs::CIconScrollerMenuFramework& subMenuFramework,
         CPoliceCareerProfile& profile,
         CFrontendCareer& frontendCareer,
         TLog pLog);
@@ -25,7 +25,7 @@ public:
     void OnMainMenuPackageStartup();
     bool IsRegistered() const
     {
-        return m_nItem != CMainMenuFramework::InvalidItem;
+        return m_nItem != nfs::CMainMenuFramework::InvalidItem;
     }
     bool HasPoliceCareerIntent() const
     {
@@ -41,29 +41,29 @@ public:
 private:
     static bool Activate(
         void* pContext,
-        const CMainMenuFramework::SAction& action);
+        const nfs::CMainMenuFramework::SAction& action);
     static void Notify(
         void* pContext,
-        const CMainMenuFramework::SNotification& notification);
+        const nfs::CMainMenuFramework::SNotification& notification);
     static bool IsPoliceSubMenuActive(void* pContext);
     static bool ActivateSubMenuItem(
         void* pContext,
-        const CIconScrollerMenuFramework::SAction& action);
+        const nfs::CIconScrollerMenuFramework::SAction& action);
     static void PresentSubMenu(
         void* pContext,
-        const CIconScrollerMenuFramework::SPresentation& presentation);
+        const nfs::CIconScrollerMenuFramework::SPresentation& presentation);
     static void NotifySubMenu(
         void* pContext, std::uint32_t nMessage,
         void* pObject, std::uint32_t nParam1,
         std::uint32_t nParam2);
     bool OnActivate(
-        const CMainMenuFramework::SAction& action);
+        const nfs::CMainMenuFramework::SAction& action);
     void OnNotify(
-        const CMainMenuFramework::SNotification& notification);
+        const nfs::CMainMenuFramework::SNotification& notification);
     bool OnActivateSubMenuItem(
-        const CIconScrollerMenuFramework::SAction& action);
+        const nfs::CIconScrollerMenuFramework::SAction& action);
     void OnPresentSubMenu(
-        const CIconScrollerMenuFramework::SPresentation& presentation);
+        const nfs::CIconScrollerMenuFramework::SPresentation& presentation);
     void OnNotifySubMenu(std::uint32_t nMessage);
     bool OpenPoliceMotorPool();
     bool EnterNativeCareerFrontendMode();
@@ -72,13 +72,13 @@ private:
     void RefreshLocalizedText();
     void Log(const char* szMessage) const;
 
-    CMainMenuFramework* m_pFramework = nullptr;
-    CIconScrollerMenuFramework* m_pSubMenuFramework = nullptr;
+    nfs::CMainMenuFramework* m_pFramework = nullptr;
+    nfs::CIconScrollerMenuFramework* m_pSubMenuFramework = nullptr;
     CPoliceCareerProfile* m_pProfile = nullptr;
     CFrontendCareer* m_pFrontendCareer = nullptr;
     TLog m_pLog = nullptr;
-    CMainMenuFramework::TItemHandle m_nItem =
-        CMainMenuFramework::InvalidItem;
+    nfs::CMainMenuFramework::TItemHandle m_nItem =
+        nfs::CMainMenuFramework::InvalidItem;
     bool m_bPoliceCareerIntent = false;
     bool m_bCareerSwitchPending = false;
     bool m_bSubMenuPresentationLogged = false;
@@ -94,4 +94,4 @@ private:
         "Complete the main Career prologue in the current profile first.";
 };
 
-} // namespace cpa::nfs
+} // namespace cpa::career

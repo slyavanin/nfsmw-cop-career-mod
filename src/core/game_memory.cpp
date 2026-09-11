@@ -1,6 +1,6 @@
 #include "core/game_memory.hpp"
 
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
 
 namespace cpa {
 

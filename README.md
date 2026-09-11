@@ -1,5 +1,8 @@
 # CopPlayerAlly
 
+Code layers, native interface identities and the NFSPluginSDK reference are
+documented in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
 `CopPlayerAlly.asi` enables the police role whenever the local player drives
 a vehicle whose internal name contains `COP`. FREEROAM supports voluntary
 speed-enforcement pursuits. Sprint and Circuit events use a dedicated police
@@ -454,14 +457,14 @@ lifecycle and the rules for adding further archives.
   visibility without
   entering the transient generic-message state machine. Each wrapper
   validates native objects before invoking recovered stock methods.
-- `CRaceStatus` and `CRacerInfo` contain the native race singleton, play mode,
+- `GRaceStatusView` and `GRacerInfoView` contain the native race singleton, play mode,
   racer array, lifecycle flags, and `GetRacerGameElement` handle convention.
   Race gameplay no longer reads `GRaceStatus` offsets directly.
-- `CAIPursuit` and `CAITarget` contain pursuit virtual calls and mutable chase
+- `IPursuitView` and `AITargetView` contain pursuit virtual calls and mutable chase
   state. `CAICopManager` owns the transient pursuit-request contract and
   exposes its native police roster as a deliberately read-only
   `CPoliceVehicleRoster`.
-- `CSimable`, `CIVehicle`, and `CAIVehicle` are non-owning typed references
+- `ISimableView`, `IVehicleView`, and `IVehicleAIView` are non-owning typed references
   used at gameplay boundaries. They make the Simable/vehicle/AI distinction
   explicit without changing native object ownership or inheritance.
 - `CPoliceSiren` owns borrowed CARSFX controller state, mixers, recent
@@ -471,25 +474,26 @@ lifecycle and the rules for adding further archives.
   confirmed pursuit to the stock interactive score.
 - `SPoliceConfiguration`, `SPoliceHookState`, and `SPoliceWorld` isolate
   normalized settings, detour ownership, and cross-hook world lifetime.
-- The classes in `src/nfs` form the supported-executable SDK over recovered
-  addresses and layouts. Compatibility facades remain only for call sites
-  that have not yet crossed a subsystem boundary; new subsystem APIs use
-  typed native views.
-- `CPlayerBarrierFilter::Apply(const CSimable&)` and `Restore(const CSimable&)`
+- The classes in `src/nfs` adapt native interfaces and services to the mod.
+  Public compatibility facades have been replaced by typed views; supported-build
+  metadata lives in `src/nfs/mw05`. Police Career integration lives in `src/career`.
+- `CPlayerBarrierFilter::Apply(const ISimableView&)` and `Restore(const ISimableView&)`
   manage the player's barrier exclusion bit on the gameplay thread. Both guard
   native access with the executable profile; `Apply` returns false when the
   profile or live collision objects are unavailable. Pass the current player
   again on restoration so an old world pointer is never dereferenced. Collision
-  addresses, slots and layouts live in `nfs/game_memory.hpp`, with byte signatures
-  in `nfs/executable_profile.hpp`.
+  addresses, slots and layouts live in `nfs/mw05/native.hpp`, with byte signatures
+  in `nfs/mw05/executable_profile.hpp`.
 - `GameMemory`, `SettingsLoader`, `Logger`, and `CodePatcher` encapsulate
   process memory, configuration, diagnostics, and guarded executable writes.
 - `PlayerPursuitAiNativeApi` contains the raw native vtable thunks, while
   `PlayerPursuitAiAdapter` owns their police-player state.
 - `src/player`, `src/pursuit`, `src/race`, `src/hud`, `src/audio`,
   `src/runtime`, and `src/hooks` contain their corresponding systems.
-- `src/plugin.cpp` implements only cross-system orchestration and hook setup;
-  `src/dllmain.cpp` contains only the Windows DLL entrypoint.
+- `src/plugin.cpp` starts `runtime::PoliceRuntime`; its scenario implementations
+  live in `src/runtime/police_runtime_*.cpp`. `GameHookInstaller` owns native
+  hook installation and receives application callbacks. `src/dllmain.cpp`
+  contains the Windows DLL entrypoint.
 
 Build with `CPA_BUILD_LOAD_TEST=ON` to also produce the DLL loading smoke test
 and core lifecycle regression tests.

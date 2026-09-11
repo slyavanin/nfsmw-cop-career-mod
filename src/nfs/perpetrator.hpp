@@ -1,22 +1,25 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 namespace cpa::nfs
 {
 
-class CIVehicle;
+class IVehicleView;
 
 // Non-owning view over the target-specific IPerpetrator secondary interface.
 // Heat is authoritative here; GRacerInfo::mSavedHeatLevel is only a snapshot.
-class CPerpetrator final
+class IPerpetratorView final
 {
 public:
-    CPerpetrator();
-    explicit CPerpetrator(void* pNativePerpetrator);
+    using NativeType = NFSPluginSDK::MW05::IPerpetrator;
+    IPerpetratorView();
+    explicit IPerpetratorView(void* pNativePerpetrator);
 
-    static CPerpetrator Find(const CIVehicle& vehicle);
+    static IPerpetratorView Find(const IVehicleView& vehicle);
 
     bool IsValid() const;
-    void* GetNativeObject() const;
+    NativeType* GetNativeObject() const;
     float GetHeat() const;
     bool SetHeat(float fHeat) const;
     void* GetEscalationProfile() const;

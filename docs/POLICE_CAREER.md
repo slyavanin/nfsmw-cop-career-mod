@@ -101,7 +101,7 @@ the winner path checks `GRaceStatus+0x1964 == 2` at `0x00611B84`, calls
 result to an integer with `_ftol` at `0x00611BAA`, and credits
 `UserProfile+0xB4` at `0x00611BB9`. The getter either decodes the compact event
 record at `+0x22` or reads attribute `0xD8BAA07B`, returning via ST(0).
-`CRaceStatus::GetCareerCashReward` checks the context and getter signature,
+`GRaceStatusView::GetCareerCashReward` checks the context and getter signature,
 then uses the same positive-value truncation. This is static executable
 analysis; it does not establish that the current police finish bridge actually
 runs the native cash-credit instruction in gameplay.

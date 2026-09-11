@@ -11,12 +11,12 @@
 #include "core/calling_conventions.hpp"
 #include "core/settings.hpp"
 #include "nfs/cop_manager.hpp"
-#include "nfs/executable_profile.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/executable_profile.hpp"
+#include "nfs/mw05/native.hpp"
 #include "nfs/hud_minimap.hpp"
 #include "nfs/hud_widgets.hpp"
 #include "nfs/main_menu_framework.hpp"
-#include "nfs/police_career_profile.hpp"
+#include "career/police_career_profile.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
@@ -54,7 +54,7 @@ bool ActivateTestMainMenuItem(
 
 int main() {
     {
-        using cpa::nfs::CPoliceCareerProfile;
+        using cpa::career::CPoliceCareerProfile;
         Require(CPoliceCareerProfile::IsNativeProfilePath(
             "C:\\users\\dan\\Documents\\NFS Most Wanted\\POLICE\\POLICE"));
         Require(CPoliceCareerProfile::IsNativeProfilePath(
@@ -278,7 +278,7 @@ int main() {
                 Require(PoliceCareerProgression::ExperienceToNextRank(rank.experienceRequired - 1u) == 1u);
             }
         }
-        cpa::nfs::CPoliceCareerProfile::SState state{};
+        cpa::career::CPoliceCareerProfile::SState state{};
         for (unsigned i = 0u; i < 25u; ++i)
             state.nExperience = PoliceCareerProgression::AddExperience(
                 state.nExperience, PoliceCareerProgression::ArrestExperience(1.0f));
@@ -808,7 +808,7 @@ int main() {
     Require(
         game::layout::RacerBustStateProgress == 0x3Cu);
 
-    cpa::nfs::CRaceStatus emptyRaceStatus{};
+    cpa::nfs::GRaceStatusView emptyRaceStatus{};
     Require(!emptyRaceStatus.IsValid());
     Require(!emptyRaceStatus.IsRaceTimerRunning());
     Require(emptyRaceStatus.GetRacerCount() == 0);
@@ -819,7 +819,7 @@ int main() {
 
     alignas(void*) std::uint8_t raceStatusStorage[
         game::layout::RaceActivelyRacing + 1]{};
-    cpa::nfs::CRaceStatus raceStatus(
+    cpa::nfs::GRaceStatusView raceStatus(
         raceStatusStorage);
     game::Field<int>(
         raceStatusStorage,
@@ -845,13 +845,13 @@ int main() {
         cpa::CRacerHeatController::ClampMinimum(
             0.0f, 5.0f) == 1.0f);
 
-    cpa::nfs::CAIPursuit emptyPursuit{};
+    cpa::nfs::IPursuitView emptyPursuit{};
     Require(!emptyPursuit.IsValid());
     Require(emptyPursuit.GetTargetSimable() == nullptr);
     Require(
-        emptyPursuit.GetStatus() ==
+        emptyPursuit.GetPursuitStatus() ==
         cpa::nfs::PursuitStatus::Unknown);
-    cpa::nfs::CAITarget emptyTarget{};
+    cpa::nfs::AITargetView emptyTarget{};
     Require(!emptyTarget.IsValid());
     Require(emptyTarget.GetSimable() == nullptr);
 
@@ -874,18 +874,18 @@ int main() {
     Require(!emptyHud.IsValid());
     Require(!emptyHud.GetPursuitBoard().IsValid());
 
-    cpa::nfs::CSimable emptySimable{};
+    cpa::nfs::ISimableView emptySimable{};
     Require(!emptySimable.IsValid());
     Require(!emptySimable.GetVehicle().IsValid());
-    cpa::nfs::CIVehicle emptyVehicle{};
+    cpa::nfs::IVehicleView emptyVehicle{};
     Require(!emptyVehicle.IsValid());
-    Require(!emptyVehicle.GetAI().IsValid());
+    Require(!emptyVehicle.GetAIVehiclePtr().IsValid());
     {
         void* vehicleVtable[54]{};
         vehicleVtable[game::slot::VehicleForceStopOn] =
             reinterpret_cast<void*>(&RecordForceStop);
         void* vehicleStorage[2]{vehicleVtable, nullptr};
-        cpa::nfs::CIVehicle vehicle(vehicleStorage);
+        cpa::nfs::IVehicleView vehicle(vehicleStorage);
         g_forceStopVehicle = nullptr;
         g_forceStopArgument = 0;
         Require(vehicle.ForceStopOn());
@@ -1070,22 +1070,22 @@ int main() {
         reinterpret_cast<PursuitAiStartFn>(
             pursuitAi.vtable[
                 static_cast<std::size_t>(
-                    cpa::PursuitAiSlot::StartPursuit)]);
+                    cpa::nfs::mw05::IPursuitAISlot::StartPursuit)]);
     const auto pursuitAiPatrol =
         reinterpret_cast<PursuitAiPatrolFn>(
             pursuitAi.vtable[
                 static_cast<std::size_t>(
-                    cpa::PursuitAiSlot::StartPatrol)]);
+                    cpa::nfs::mw05::IPursuitAISlot::StartPatrol)]);
     const auto pursuitAiSetActive =
         reinterpret_cast<PursuitAiSetActiveFn>(
             pursuitAi.vtable[
                 static_cast<std::size_t>(
-                    cpa::PursuitAiSlot::SetInPursuit)]);
+                    cpa::nfs::mw05::IPursuitAISlot::SetInPursuit)]);
     const auto pursuitAiEnd =
         reinterpret_cast<PursuitAiPatrolFn>(
             pursuitAi.vtable[
                 static_cast<std::size_t>(
-                    cpa::PursuitAiSlot::EndPursuit)]);
+                    cpa::nfs::mw05::IPursuitAISlot::EndPursuit)]);
     void* const adapterTarget =
         reinterpret_cast<void*>(0xA000);
     pursuitAiStart(

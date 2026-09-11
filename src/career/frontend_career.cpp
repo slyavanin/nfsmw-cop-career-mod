@@ -1,4 +1,4 @@
-#include "nfs/frontend_career.hpp"
+#include "career/frontend_career.hpp"
 
 #include <array>
 #include <cstring>
@@ -6,9 +6,10 @@
 #include "campaign/police_fleet.hpp"
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
-#include "nfs/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
 
-namespace cpa::nfs {
+namespace cpa::career {
+
 namespace {
 
 constexpr char kCareerGaragePackage[] = "GarageMain.fng";
@@ -1004,4 +1005,4 @@ std::size_t CFrontendCareer::PoliceVehicleIndex(std::uint32_t carKey) {
     return missing;
 }
 
-}  // namespace cpa::nfs
+}  // namespace cpa::career

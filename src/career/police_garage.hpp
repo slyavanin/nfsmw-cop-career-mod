@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace cpa::nfs {
+namespace cpa::career {
 class CPoliceCareerMenu;
 class CPoliceCareerProfile;
 class CFrontendCareer;
