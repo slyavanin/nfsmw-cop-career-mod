@@ -40,10 +40,7 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
         return false;
     }
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1, &jumpBack, sizeof(jumpBack));
+    CodePatcher::WriteRelativeJump(trampoline + stolenSize, target + stolenSize);
     m_hooks.m_pScriptSpawnCopTrampoline = trampoline;
     m_hooks.m_pScriptSpawnCop = reinterpret_cast<ScriptSpawnCopFn>(trampoline);
 
@@ -55,10 +52,7 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookScriptSpawnCop) - reinterpret_cast<
-                                        std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
+    CodePatcher::WriteRelativeJump(target, reinterpret_cast<const void*>(m_callbacks.HookScriptSpawnCop));
     for (std::size_t i = x86::RelativeBranchSize; i < stolenSize; ++i)
     {
         target[i] = x86::Nop;
@@ -96,10 +90,7 @@ bool GameHookInstaller::InstallSetCopGoalDetour()
         return false;
     }
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1, &jumpBack, sizeof(jumpBack));
+    CodePatcher::WriteRelativeJump(trampoline + stolenSize, target + stolenSize);
 
     DWORD oldProtect = 0;
     if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
@@ -107,10 +98,7 @@ bool GameHookInstaller::InstallSetCopGoalDetour()
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookSetCopGoal) - reinterpret_cast<
-                                        std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
+    CodePatcher::WriteRelativeJump(target, reinterpret_cast<const void*>(m_callbacks.HookSetCopGoal));
     for (std::size_t i = x86::RelativeBranchSize; i < stolenSize; ++i)
     {
         target[i] = x86::Nop;
@@ -156,10 +144,7 @@ bool GameHookInstaller::InstallFindInterfaceHook()
         return false;
     }
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1, &jumpBack, sizeof(jumpBack));
+    CodePatcher::WriteRelativeJump(trampoline + stolenSize, target + stolenSize);
     m_hooks.m_pFindInterfaceTrampoline = trampoline;
     m_hooks.m_pFindInterface = reinterpret_cast<FindInterfaceFn>(trampoline);
 
@@ -171,10 +156,7 @@ bool GameHookInstaller::InstallFindInterfaceHook()
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookFindInterface) - reinterpret_cast<
-                                        std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
+    CodePatcher::WriteRelativeJump(target, reinterpret_cast<const void*>(m_callbacks.HookFindInterface));
     for (std::size_t i = x86::RelativeBranchSize; i < stolenSize; ++i)
     {
         target[i] = x86::Nop;
@@ -225,42 +207,22 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
     // PlayerCar adapter. ESI is the newly created pursuit task and the broker
     // keeps the request IVehicle alive until AICopManager::Update returns.
     constexpr std::uint8_t stubTemplate[] = {
-        0x8B,
-        0x06,
-        0x51,
-        0x8B,
-        0xCE,
-        0xFF,
-        0x50,
-        0x78,
-        0x0F,
-        0xB6,
-        0xC0,
-        0x50,
-        0x60,
-        0x8B,
-        0x44,
-        0x24,
-        0x20,
-        0x50,
-        0x56,
-        0xB8,
-        0,
-        0,
-        0,
-        0,
-        0xFF,
-        0xD0,
-        0x83,
-        0xC4,
-        0x08,
-        0x61,
-        0x58,
-        0xE9,
-        0,
-        0,
-        0,
-        0
+        0x8B, 0x06,                   // mov eax, [esi]: task vtable
+        0x51,                         // push ecx: native vehicle argument
+        0x8B, 0xCE,                   // mov ecx, esi: native this = task
+        0xFF, 0x50, 0x78,             // call [eax+78h]: register vehicle
+        0x0F, 0xB6, 0xC0,             // movzx eax, al: normalize native bool
+        0x50,                         // push eax: retain result
+        0x60,                         // pushad: preserve registers around helper
+        0x8B, 0x44, 0x24, 0x20,       // mov eax, [esp+20h]: retained result
+        0x50,                         // push eax: helper result argument
+        0x56,                         // push esi: helper task argument
+        0xB8, 0, 0, 0, 0,             // mov eax, helper (patched below)
+        0xFF, 0xD0,                   // call eax
+        0x83, 0xC4, 0x08,             // add esp, 8: discard helper arguments
+        0x61,                         // popad
+        0x58,                         // pop eax: restore native result
+        0xE9, 0, 0, 0, 0              // jmp native continuation (patched below)
     };
     std::memcpy(stub, stubTemplate, sizeof(stubTemplate));
     const auto helper = reinterpret_cast<std::uintptr_t>(m_callbacks.RegisterPolicePlayerWithNewPursuitTask);
@@ -314,10 +276,7 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
         return false;
     }
     std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1, &jumpBack, sizeof(jumpBack));
+    CodePatcher::WriteRelativeJump(trampoline + stolenSize, target + stolenSize);
     m_hooks.m_pCopManagerUpdateTrampoline = trampoline;
     m_hooks.m_pCopManagerUpdate = reinterpret_cast<CopManagerUpdateFn>(trampoline);
 
@@ -329,10 +288,7 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookCopManagerUpdate) - reinterpret_cast
-                                    <std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
+    CodePatcher::WriteRelativeJump(target, reinterpret_cast<const void*>(m_callbacks.HookCopManagerUpdate));
     for (std::size_t i = x86::RelativeBranchSize; i < stolenSize; ++i)
     {
         target[i] = x86::Nop;
