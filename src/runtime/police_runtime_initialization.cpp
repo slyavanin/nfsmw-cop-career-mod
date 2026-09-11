@@ -165,28 +165,16 @@ bool PoliceRuntime::InstallHudTickHook()
 
 bool PoliceRuntime::InstallFEPackageStartupHook()
 {
-    if (!m_config.m_bPoliceFleetEnabled && !m_config.m_bPoliceCareerMenuEnabled)
-    {
-        return true;
-    }
     return m_hookInstaller.InstallFEPackageStartupHook();
 }
 
 bool PoliceRuntime::InstallCarSelectRefreshHook()
 {
-    if (!m_config.m_bPoliceCareerMenuEnabled)
-    {
-        return true;
-    }
     return m_hookInstaller.InstallCarSelectRefreshHook();
 }
 
 bool PoliceRuntime::InstallCarSelectNotifyHook()
 {
-    if (!m_config.m_bPoliceCareerMenuEnabled)
-    {
-        return true;
-    }
     return m_hookInstaller.InstallCarSelectNotifyHook();
 }
 
@@ -277,14 +265,12 @@ void PoliceRuntime::LoadConfiguration()
 {
     const Settings settings = SettingsLoader::Load();
     m_config.m_bEnabled = settings.general.enabled;
-    m_config.m_bRequirePursuitRaces = settings.general.requirePursuitRaces;
     m_config.m_bDebugLog = settings.general.debugLog;
     m_config.m_bIgnoreTrackBarriers = settings.general.ignoreTrackBarriers;
     m_config.m_bShowTargetInfo = settings.general.showTargetInfo;
     m_config.m_bDebugTargetOverlay = settings.general.debugTargetOverlay;
     m_config.m_dwRetargetInterval = settings.general.retargetIntervalMs;
 
-    m_config.m_bSpeedDetectionEnabled = settings.speedDetection.enabled;
     m_config.m_nPursuitKey = settings.speedDetection.pursuitKey;
     m_config.m_fSpeedLimit = settings.speedDetection.speedLimitMetersPerSecond;
     m_config.m_fDetectionRange = settings.speedDetection.rangeMeters;
@@ -292,9 +278,6 @@ void PoliceRuntime::LoadConfiguration()
     m_config.m_dwDetectionConfirmation = settings.speedDetection.confirmationMs;
     m_config.m_dwPursuitRequestCooldown = settings.speedDetection.requestCooldownMs;
     m_config.m_nNextTargetKey = settings.targetSelection.nextTargetKey;
-    m_config.m_bRacerHeatEnabled = settings.racerHeat.enabled;
-    m_config.m_bPoliceFleetEnabled = settings.policeFleet.enabled;
-    m_config.m_bPoliceCareerMenuEnabled = settings.policeCareer.menuEnabled;
     m_config.m_nFreeroamMinimumHeat = settings.racerHeat.freeroamMinimumLevel;
     m_config.m_nRaceMinimumHeat = settings.racerHeat.raceMinimumLevel;
     m_config.m_nFallbackMaximumHeat = settings.racerHeat.fallbackMaximumLevel;
@@ -305,7 +288,6 @@ void PoliceRuntime::LoadConfiguration()
         sizeof(m_config.m_szBackupFallbackVehicle)
     );
     SRacerHeatConfiguration heatConfiguration{};
-    heatConfiguration.m_bEnabled = m_config.m_bRacerHeatEnabled;
     heatConfiguration.m_fFreeroamMinimum = static_cast<float>(m_config.m_nFreeroamMinimumHeat);
     heatConfiguration.m_fRaceMinimum = static_cast<float>(m_config.m_nRaceMinimumHeat);
     heatConfiguration.m_fFallbackMaximum = static_cast<float>(m_config.m_nFallbackMaximumHeat);
@@ -336,10 +318,6 @@ void PoliceRuntime::LoadConfiguration()
 
 bool PoliceRuntime::ValidateRacerHeatCapability()
 {
-    if (!m_config.m_bRacerHeatEnabled)
-    {
-        return true;
-    }
     const auto* setter = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
         game::address::function::SetPerpetratorHeat
     ));
@@ -349,7 +327,6 @@ bool PoliceRuntime::ValidateRacerHeatCapability()
             sizeof(kExpectedSetPerpetratorHeatPrologue)
         ) != 0)
     {
-        m_config.m_bRacerHeatEnabled = false;
         SRacerHeatConfiguration configuration{};
         configuration.m_bEnabled = false;
         m_targetingComponent.RacerHeat().Configure(configuration);
@@ -370,7 +347,7 @@ DWORD PoliceRuntime::InitializeRuntime()
         DebugWrite("disabled in CopPlayerAlly.ini");
         return 0;
     }
-    if (m_config.m_bPoliceCareerMenuEnabled && !m_careerComponent.PoliceCareerProfile().Install(&LogMessage))
+    if (!m_careerComponent.PoliceCareerProfile().Install(&LogMessage))
     {
         DebugWrite("Police Career native profile persistence could not be installed");
     }
@@ -403,24 +380,21 @@ DWORD PoliceRuntime::InitializeRuntime()
     }
     InstallCarSfxSirenBindHook();
     InstallCarSfxContainerRecorderHook();
-    if (m_config.m_bPoliceCareerMenuEnabled)
+    if (!m_careerComponent.PoliceCareerMenu().Register(
+            m_careerComponent.MainMenuFramework(),
+            m_careerComponent.IconScrollerMenuFramework(),
+            m_careerComponent.PoliceCareerProfile(),
+            m_careerComponent.FrontendCareer(),
+            &LogMessage
+        ) || !m_careerComponent.MainMenuFramework().Install(&LogMessage, &EnsurePoliceCareerIconResource) || !
+        m_careerComponent.IconScrollerMenuFramework().Install(&LogMessage))
     {
-        if (!m_careerComponent.PoliceCareerMenu().Register(
-                m_careerComponent.MainMenuFramework(),
-                m_careerComponent.IconScrollerMenuFramework(),
-                m_careerComponent.PoliceCareerProfile(),
-                m_careerComponent.FrontendCareer(),
-                &LogMessage
-            ) || !m_careerComponent.MainMenuFramework().Install(&LogMessage, &EnsurePoliceCareerIconResource) || !
-            m_careerComponent.IconScrollerMenuFramework().Install(&LogMessage))
-        {
-            DebugWrite("Police Career main-menu entry could not be installed");
-        }
+        DebugWrite("Police Career main-menu entry could not be installed");
     }
     InstallFEPackageStartupHook();
     InstallCarSelectRefreshHook();
     InstallCarSelectNotifyHook();
-    if (m_config.m_bPoliceCareerMenuEnabled && m_config.m_bPoliceFleetEnabled && m_hooks.m_bFEPackageStartupInstalled &&
+    if (m_hooks.m_bFEPackageStartupInstalled &&
         m_hooks.m_bCarSelectRefreshInstalled && m_hooks.m_bCarSelectNotifyInstalled)
     {
         career::CPoliceGarage::Install(

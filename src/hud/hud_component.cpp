@@ -519,8 +519,7 @@ void HudComponent::UpdatePoliceHudPanel(CHudWidgetArray& hud)
                                     ? m_pursuitComponent.Pursuit().FocusTarget() != nullptr
                                     : detection.m_pSpeedingCandidate && GetTickCount() - detection.m_dwCandidateSince >=
                                       m_config.m_dwDetectionConfirmation;
-    if ((raceRequest || m_config.m_bSpeedDetectionEnabled) && !
-        IPursuitView(m_pursuitComponent.Pursuit().NativePursuit()).IsValid() && !m_pursuitComponent.Pursuit().
+    if (!IPursuitView(m_pursuitComponent.Pursuit().NativePursuit()).IsValid() && !m_pursuitComponent.Pursuit().
         GetSession().IsActive() && !m_pursuitComponent.Pursuit().GetSession().IsJoining() && !m_pursuitComponent.
         Pursuit().GetSession().HasJoinFailed() && !detection.m_pAcceptedOffender && candidateReady)
     {

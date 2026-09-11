@@ -49,10 +49,9 @@ police ranks, active cases, warrant operations, commendations and a department
 motor pool. The complete mode design is in
 [`docs/POLICE_CAREER.md`](docs/POLICE_CAREER.md).
 
-The low-level fleet assignment prototype is retained behind
-`[PoliceFleet] Enabled = 0` while profile identity and the separate career
-entry are implemented. It must not touch an ordinary Career profile. Once a
-Police Career profile is confirmed, its motor-pool progression is:
+Police Career and fleet assignment are core functionality. Fleet assignment
+still requires a confirmed Police Career profile and must not touch an ordinary
+Career profile. Its motor-pool progression is:
 
 | Career stage | Service assignment |
 | --- | --- |
@@ -131,7 +130,7 @@ the police-side task through PlayerCar's offender-only `GetPursuit` link.
 message widget. It never writes to the leaderboard, which avoids the malformed
 standings layout produced by the earlier implementation.
 
-With `[SpeedDetection] Enabled = 1`, an AI racer that remains inside the
+An AI racer that remains inside the
 configured view cone and exceeds `SpeedLimitKph` produces the stock HUD
 message `SPEEDING ... - H: PURSUE`. Pressing `H` accepts that exact
 offender for PlayerCar. AI patrols independently enforce the same confirmed
@@ -271,7 +270,7 @@ ceiling is restored once the spawned units have detached.
 
 In a police race, PlayerCar finish and knockout notifications do not decide
 the result. These guards and the arrest objective apply independently of
-`RequirePursuitRaces` and Rework's pursuit-race switch, including Lap Knockout.
+Rework's pursuit-race switch, including Lap Knockout.
 Arresting every opponent wins, regardless of the player's track position. A finished opponent cannot subsequently count as an arrest; once all
 opponents are arrested, finished, or disabled, any non-arrest means defeat.
 The result screen receives the police outcome instead of the player's lap rank.
@@ -284,7 +283,7 @@ behind the results screen. The published police ranking still records defeat.
 
 With `IgnoreTrackBarriers = 1`, the police player receives the native traffic
 collision exclusion bit (`0x40`) after the race timer starts. It is applied to
-all police-player races, independently of `RequirePursuitRaces` and Rework's
+all police-player races, independently of Rework's
 pursuit-race setting. The bit is written to
 both RigidBody and WCollider, with the collision cache invalidated through the
 native cleanup routine. Race barriers remain visible and solid for racers.
@@ -504,3 +503,5 @@ lifecycle and the rules for adding further archives.
 
 Build with `CPA_BUILD_LOAD_TEST=ON` to also produce the DLL loading smoke test
 and core lifecycle regression tests.
+
+Configuration policy and proposed additions: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).

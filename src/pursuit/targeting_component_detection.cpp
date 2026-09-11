@@ -136,7 +136,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(void* playerVehicle, void*
     const bool pursuitKeyPressed = pursuitKeyDown && !m_pursuitComponent.Pursuit().GetDetection().m_bPursuitKeyWasDown;
     m_pursuitComponent.Pursuit().GetDetection().m_bPursuitKeyWasDown = pursuitKeyDown;
 
-    if (!m_config.m_bSpeedDetectionEnabled || m_audioComponent.IsGameAudioPaused())
+    if (m_audioComponent.IsGameAudioPaused())
     {
         m_pursuitComponent.Pursuit().GetDetection().m_pSpeedingCandidate = nullptr;
         m_pursuitComponent.Pursuit().GetDetection().m_nCandidateWorldGeneration = 0;

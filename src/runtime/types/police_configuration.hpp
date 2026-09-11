@@ -13,7 +13,6 @@ namespace cpa
 struct SPoliceConfiguration
 {
     bool m_bEnabled = true;
-    bool m_bRequirePursuitRaces = true;
     bool m_bReworkPursuitRacesEnabled = true;
     bool m_bDebugLog = false;
     bool m_bIgnoreTrackBarriers = true;
@@ -21,11 +20,7 @@ struct SPoliceConfiguration
     bool m_bSirenFollowsGameCarVolume = true;
     bool m_bShowTargetInfo = false;
     bool m_bDebugTargetOverlay = true;
-    bool m_bSpeedDetectionEnabled = true;
     bool m_bBullhornEnabled = true;
-    bool m_bRacerHeatEnabled = true;
-    bool m_bPoliceFleetEnabled = false;
-    bool m_bPoliceCareerMenuEnabled = true;
 
     DWORD m_dwRetargetInterval = settings_constant::DefaultRetargetIntervalMs;
     int m_nPursuitKey = 'H';
@@ -45,6 +40,7 @@ struct SPoliceConfiguration
     int m_nFreeroamMinimumHeat = settings_constant::DefaultMinimumHeatLevel;
     int m_nRaceMinimumHeat = settings_constant::DefaultMinimumHeatLevel;
     int m_nFallbackMaximumHeat = settings_constant::DefaultMaximumHeatLevel;
+
     DWORD m_dwBackupArrivalMs = settings_constant::DefaultBackupArrivalSeconds *
                                 settings_constant::MillisecondsPerSecond;
     static constexpr std::size_t kBackupFallbackVehicleCapacity = 32;

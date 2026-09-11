@@ -135,12 +135,6 @@ Settings SettingsLoader::Load()
 {
     Settings settings{};
     settings.general.enabled = GetPrivateProfileIntA("CopPlayerAlly", "Enabled", 1, kPluginIni) != 0;
-    settings.general.requirePursuitRaces = GetPrivateProfileIntA(
-                                               "CopPlayerAlly",
-                                               "RequirePursuitRaces",
-                                               1,
-                                               kPluginIni
-                                           ) != 0;
     settings.general.debugLog = GetPrivateProfileIntA("CopPlayerAlly", "DebugLog", 0, kPluginIni) != 0;
     settings.general.ignoreTrackBarriers = GetPrivateProfileIntA(
                                                "CopPlayerAlly",
@@ -167,7 +161,6 @@ Settings SettingsLoader::Load()
             ? settings_constant::MinimumRetargetIntervalMs
             : retargetInterval);
 
-    settings.speedDetection.enabled = GetPrivateProfileIntA("SpeedDetection", "Enabled", 1, kPluginIni) != 0;
     settings.speedDetection.pursuitKey = ReadVirtualKey("SpeedDetection", "PursuitKey", "H");
     const int speedLimitKph = GetPrivateProfileIntA(
         "SpeedDetection",
@@ -277,7 +270,6 @@ Settings SettingsLoader::Load()
 
     settings.targetSelection.nextTargetKey = ReadVirtualKey("TargetSelection", "NextTargetKey", "TAB");
 
-    settings.racerHeat.enabled = GetPrivateProfileIntA("RacerHeat", "Enabled", 1, kPluginIni) != 0;
     const auto clampHeatLevel = [](int value, int fallback)
     {
         if (value < 1)
@@ -337,10 +329,6 @@ Settings SettingsLoader::Load()
     {
         lstrcpynA(settings.policeBackup.fallbackVehicle, "copmidsize", sizeof(settings.policeBackup.fallbackVehicle));
     }
-
-    settings.policeFleet.enabled = GetPrivateProfileIntA("PoliceFleet", "Enabled", 0, kPluginIni) != 0;
-
-    settings.policeCareer.menuEnabled = GetPrivateProfileIntA("PoliceCareer", "MenuEnabled", 1, kPluginIni) != 0;
 
     settings.reworkPursuitRacesEnabled = GetPrivateProfileIntA(
                                              "ReworkExtras",

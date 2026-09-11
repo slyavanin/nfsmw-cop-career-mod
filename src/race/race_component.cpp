@@ -79,7 +79,7 @@ bool RaceComponent::PoliceArrestRaceActive()
 
 bool RaceComponent::PoliceRaceFeaturesEnabled()
 {
-    return RaceIsActive() && (!m_config.m_bRequirePursuitRaces || m_config.m_bReworkPursuitRacesEnabled);
+    return RaceIsActive() && m_config.m_bReworkPursuitRacesEnabled;
 }
 
 bool RaceComponent::IsResolvedRaceOpponent(void* racerSimable)

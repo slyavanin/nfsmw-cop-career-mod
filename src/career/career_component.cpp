@@ -61,7 +61,7 @@ bool CareerComponent::OnFEPackageStartup(void* package, void* gameInterface)
             }
         }
     }
-    if (m_config.m_bPoliceFleetEnabled && CFrontendCareer::IsCareerCarListPackage(package))
+    if (CFrontendCareer::IsCareerCarListPackage(package))
     {
         static constexpr std::size_t kLineCapacity = 512;
         char line[kLineCapacity]{};

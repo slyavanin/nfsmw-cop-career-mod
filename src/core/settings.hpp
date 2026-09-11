@@ -15,7 +15,6 @@ namespace cpa
 struct GeneralSettings
 {
     bool enabled = true;
-    bool requirePursuitRaces = true;
     bool debugLog = false;
     bool ignoreTrackBarriers = true;
     bool showTargetInfo = true;
@@ -25,7 +24,6 @@ struct GeneralSettings
 
 struct SpeedDetectionSettings
 {
-    bool enabled = true;
     int pursuitKey = 'H';
     float speedLimitMetersPerSecond = settings_constant::DefaultSpeedLimitKph /
                                       settings_constant::KilometersPerHourPerMeterPerSecond;
@@ -58,7 +56,6 @@ struct TargetSelectionSettings
 
 struct RacerHeatSettings
 {
-    bool enabled = true;
     int freeroamMinimumLevel = 1;
     int raceMinimumLevel = 1;
     int fallbackMaximumLevel = settings_constant::DefaultMaximumHeatLevel;
@@ -71,18 +68,6 @@ struct PoliceBackupSettings
     char fallbackVehicle[kFallbackVehicleCapacity] = "copmidsize";
 };
 
-struct PoliceFleetSettings
-{
-    // Temporary developer gate. The final mode enables assignment only after
-    // the active profile has been positively identified as Police Career.
-    bool enabled = false;
-};
-
-struct PoliceCareerSettings
-{
-    bool menuEnabled = true;
-};
-
 struct Settings
 {
     GeneralSettings general;
@@ -92,8 +77,6 @@ struct Settings
     TargetSelectionSettings targetSelection;
     RacerHeatSettings racerHeat;
     PoliceBackupSettings policeBackup;
-    PoliceFleetSettings policeFleet;
-    PoliceCareerSettings policeCareer;
     std::array<int, AbilityKeyCount> abilityKeys{{'1', '2', '3', '4'}};
     bool reworkPursuitRacesEnabled = false;
 };
