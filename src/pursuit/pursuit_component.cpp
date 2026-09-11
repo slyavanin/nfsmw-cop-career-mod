@@ -880,11 +880,9 @@ SPolicePlayerFrameContext PursuitComponent::CapturePolicePlayerFrame()
             char line[kLineCapacity]{};
             wsprintfA(
                 line,
-                "native race timer started; police runtime enabled after pre-race NIS: mode=%ld pursuitRaces=%ld "
-                "require=%ld",
+                "native race timer started; police runtime enabled after pre-race NIS: mode=%ld pursuitRaces=%ld",
                 raceStatus.GetRaceType(),
-                m_config.m_bReworkPursuitRacesEnabled ? 1L : 0L,
-                m_config.m_bRequirePursuitRaces ? 1L : 0L
+                m_config.m_bReworkPursuitRacesEnabled ? 1L : 0L
             );
             m_log(line);
         }
