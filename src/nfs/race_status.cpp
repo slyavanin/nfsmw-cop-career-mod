@@ -44,7 +44,7 @@ void* GetRacerSimable(int nIndex)
 GRacerInfoView::GRacerInfoView() = default;
 
 GRacerInfoView::GRacerInfoView(void* pRaceStatus, int nIndex) :
-    m_pRaceStatus(pRaceStatus),
+    m_pRaceStatus(static_cast<NFSPluginSDK::MW05::GRaceStatus*>(pRaceStatus)),
     m_nIndex(nIndex)
 {
 }
@@ -55,7 +55,7 @@ bool GRacerInfoView::IsValid() const
     {
         return false;
     }
-    const auto* pInfo = static_cast<const std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
+    const auto* pInfo = reinterpret_cast<const std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
                         game::layout::RaceInfoStride;
     return GameMemory::IsReadable(pInfo, game::layout::RaceInfoStride);
 }
@@ -65,9 +65,9 @@ int GRacerInfoView::GetIndex() const
     return IsValid() ? m_nIndex : -1;
 }
 
-void* GRacerInfoView::GetSimable() const
+NFSPluginSDK::MW05::ISimable* GRacerInfoView::GetSimable() const
 {
-    return IsValid() ? GetRacerSimable(m_nIndex) : nullptr;
+    return IsValid() ? static_cast<NFSPluginSDK::MW05::ISimable*>(GetRacerSimable(m_nIndex)) : nullptr;
 }
 
 bool GRacerInfoView::IsKnockedOut() const
@@ -146,7 +146,7 @@ bool GRacerInfoView::ReadFlag(std::size_t nOffset) const
     {
         return false;
     }
-    const auto* pInfo = static_cast<const std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
+    const auto* pInfo = reinterpret_cast<const std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
                         game::layout::RaceInfoStride;
     return pInfo[nOffset] != 0;
 }
@@ -157,7 +157,7 @@ bool GRacerInfoView::WriteFlag(std::size_t nOffset, bool bValue) const
     {
         return false;
     }
-    auto* pInfo = static_cast<std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
+    auto* pInfo = reinterpret_cast<std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
                   game::layout::RaceInfoStride;
     pInfo[nOffset] = bValue ? 1u : 0u;
     return true;
@@ -166,7 +166,7 @@ bool GRacerInfoView::WriteFlag(std::size_t nOffset, bool bValue) const
 GRaceStatusView::GRaceStatusView() = default;
 
 GRaceStatusView::GRaceStatusView(void* pNativeStatus) :
-    m_pNativeStatus(pNativeStatus)
+    m_pNativeStatus(static_cast<NativeType*>(pNativeStatus))
 {
 }
 
@@ -183,7 +183,7 @@ bool GRaceStatusView::IsValid() const
 
 GRaceStatusView::NativeType* GRaceStatusView::GetNativeObject() const
 {
-    return IsValid() ? static_cast<NativeType*>(m_pNativeStatus) : nullptr;
+    return IsValid() ? m_pNativeStatus : nullptr;
 }
 
 bool GRaceStatusView::IsLoading() const
@@ -275,7 +275,7 @@ bool GRaceStatusView::PublishPoliceResult(void* pPlayer, bool bVictory) const
     int count = 0;
     auto info = [this](int index)
     {
-        return static_cast<std::uint8_t*>(m_pNativeStatus) + game::layout::RaceInfo + index *
+        return reinterpret_cast<std::uint8_t*>(m_pNativeStatus) + game::layout::RaceInfo + index *
                game::layout::RaceInfoStride;
     };
     for (int i = 0; i < GetRacerCount(); ++i)

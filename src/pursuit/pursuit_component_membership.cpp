@@ -69,7 +69,10 @@ bool PursuitComponent::PreparePolicePlayerRequest(void* playerVehicle, void* pla
         return false;
     }
     const bool firstPreparation = !m_player.IsBound();
-    if (m_player.IsBound() && !m_player.IsBoundTo(playerSimable, playerVehicle))
+    if (m_player.IsBound() && !m_player.IsBoundTo(
+        ISimableView(playerSimable).GetNativeObject(),
+        IVehicleView(playerVehicle).GetNativeObject()
+    ))
     {
         ReleasePolicePlayerRequestState();
     }
@@ -85,7 +88,11 @@ bool PursuitComponent::PreparePolicePlayerRequest(void* playerVehicle, void* pla
         m_log("failed to construct dedicated native police pursuit target");
         return false;
     }
-    m_player.Bind(playerSimable, playerVehicle, m_player.GetAIObject());
+    m_player.Bind(
+        ISimableView(playerSimable).GetNativeObject(),
+        IVehicleView(playerVehicle).GetNativeObject(),
+        m_player.GetAIObject()
+    );
     m_pursuit.PlayerTarget() = m_pursuit.GetRequestTarget().Get();
     m_player.GetPursuitAI().pursuitTarget = m_pursuit.PlayerTarget();
     if (firstPreparation)

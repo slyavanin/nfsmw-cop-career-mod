@@ -29,7 +29,7 @@ TFunction ResolveVirtual(void* pObject, std::size_t nSlot)
 IPerpetratorView::IPerpetratorView() = default;
 
 IPerpetratorView::IPerpetratorView(void* pNativePerpetrator) :
-    m_pNativePerpetrator(pNativePerpetrator)
+    m_pNativePerpetrator(static_cast<NativeType*>(pNativePerpetrator))
 {
 }
 
@@ -48,7 +48,7 @@ bool IPerpetratorView::IsValid() const
 
 IPerpetratorView::NativeType* IPerpetratorView::GetNativeObject() const
 {
-    return IsValid() ? static_cast<NativeType*>(m_pNativePerpetrator) : nullptr;
+    return IsValid() ? m_pNativePerpetrator : nullptr;
 }
 
 float IPerpetratorView::GetHeat() const

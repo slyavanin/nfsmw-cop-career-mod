@@ -499,7 +499,7 @@ bool AudioComponent::EnsurePlayerSiren(game::CarSfxContainer* owner, game::Vehic
 
     auto* cursor = owner->ActiveComponents();
     game::CarSfxComponent* tail = nullptr;
-    for (int i = 0; cursor && i < kMaximumSfxComponents; ++i)
+    for (std::size_t i = 0; cursor && i < kMaximumSfxComponents; ++i)
     {
         if (!GameMemory::IsReadable(cursor, game::layout::IntrusiveListLinkSize))
         {

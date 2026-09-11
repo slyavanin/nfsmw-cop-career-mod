@@ -12,7 +12,7 @@
 namespace cpa::nfs
 {
 AITargetView::AITargetView(void* pNativeTarget) :
-    m_pNativeTarget(pNativeTarget)
+    m_pNativeTarget(static_cast<NativeType*>(pNativeTarget))
 {
 }
 
@@ -23,16 +23,16 @@ bool AITargetView::IsValid() const
 
 AITargetView::NativeType* AITargetView::GetNativeObject() const
 {
-    return IsValid() ? static_cast<NativeType*>(m_pNativeTarget) : nullptr;
+    return IsValid() ? m_pNativeTarget : nullptr;
 }
 
-void* AITargetView::GetSimable() const
+NFSPluginSDK::MW05::ISimable* AITargetView::GetSimable() const
 {
     if (!GameMemory::IsReadable(m_pNativeTarget, game::layout::PursuitTargetSimable + sizeof(void*)))
     {
         return nullptr;
     }
-    return *reinterpret_cast<void**>(static_cast<std::uint8_t*>(m_pNativeTarget) + game::layout::PursuitTargetSimable);
+    return static_cast<NFSPluginSDK::MW05::ISimable*>(game::Field<void*>(m_pNativeTarget, game::layout::PursuitTargetSimable));
 }
 
 bool AITargetView::IsActive() const
@@ -69,7 +69,7 @@ void AITargetView::Clear() const
 }
 
 IPursuitView::IPursuitView(void* pNativePursuit) :
-    m_pNativePursuit(pNativePursuit)
+    m_pNativePursuit(static_cast<NativeType*>(pNativePursuit))
 {
 }
 
@@ -81,7 +81,7 @@ bool IPursuitView::IsValid() const
 
 IPursuitView::NativeType* IPursuitView::GetNativeObject() const
 {
-    return IsValid() ? static_cast<NativeType*>(m_pNativePursuit) : nullptr;
+    return IsValid() ? m_pNativePursuit : nullptr;
 }
 
 AITargetView IPursuitView::GetTarget() const
@@ -91,7 +91,7 @@ AITargetView IPursuitView::GetTarget() const
     return AITargetView(function ? function(m_pNativePursuit) : nullptr);
 }
 
-void* IPursuitView::GetTargetSimable() const
+NFSPluginSDK::MW05::ISimable* IPursuitView::GetTargetSimable() const
 {
     return GetTarget().GetSimable();
 }
@@ -330,7 +330,7 @@ bool IPursuitView::ReportPerpSighted() const
     if (GameMemory::IsReadable(target, game::layout::PursuitTargetPosition + sizeof(Vector3)))
     {
         std::memcpy(
-            static_cast<std::uint8_t*>(m_pNativePursuit) + game::layout::PursuitLastKnownLocation,
+            reinterpret_cast<std::uint8_t*>(m_pNativePursuit) + game::layout::PursuitLastKnownLocation,
             static_cast<const std::uint8_t*>(target) + game::layout::PursuitTargetPosition,
             sizeof(Vector3)
         );
@@ -390,7 +390,7 @@ bool IPursuitView::ReadRuntimeState(PursuitRuntimeState& state) const
     state.timeSinceAnyCopSawPerp = game::Field<float>(m_pNativePursuit, game::layout::PursuitTimeSinceAnyCopSawPerp);
     std::memcpy(
         state.lastKnownLocation,
-        static_cast<const std::uint8_t*>(m_pNativePursuit) + game::layout::PursuitLastKnownLocation,
+        reinterpret_cast<const std::uint8_t*>(m_pNativePursuit) + game::layout::PursuitLastKnownLocation,
         sizeof(state.lastKnownLocation)
     );
     state.perpInSight = IsPerpInSight();

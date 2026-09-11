@@ -26,7 +26,7 @@ public:
     bool RequestDespawn() const;
 
 private:
-    void* m_pNativeSimable = nullptr;
+    NativeType* m_pNativeSimable = nullptr;
 };
 
 // Borrowed MW05::IVehicleAI returned by IVehicle::GetAIVehiclePtr.
@@ -45,7 +45,7 @@ public:
     IVehicleView GetVehicle() const;
 
 private:
-    void* m_pNativeAI = nullptr;
+    NativeType* m_pNativeAI = nullptr;
 };
 
 // Non-owning native IVehicle view. It is safe to copy and never changes game
@@ -83,6 +83,6 @@ public:
     bool CommitRacerBust() const;
 
 private:
-    void* m_pNativeVehicle = nullptr;
+    NativeType* m_pNativeVehicle = nullptr;
 };
 } // namespace cpa::nfs

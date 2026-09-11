@@ -7,7 +7,7 @@ CPolicePlayer::CPolicePlayer(PlayerPursuitAiAdapter::LogSink pLogSink) :
 {
 }
 
-void CPolicePlayer::Bind(void* pSimable, void* pVehicle, void* pAIObject)
+void CPolicePlayer::Bind(NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle, void* pAIObject)
 {
     m_pSimable = pSimable;
     m_pVehicle = pVehicle;
@@ -42,17 +42,17 @@ bool CPolicePlayer::IsBound() const
     return m_pSimable != nullptr && m_pVehicle != nullptr;
 }
 
-bool CPolicePlayer::IsBoundTo(void* pSimable, void* pVehicle) const
+bool CPolicePlayer::IsBoundTo(NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle) const
 {
     return m_pSimable == pSimable && m_pVehicle == pVehicle;
 }
 
-void* CPolicePlayer::GetSimable() const
+NFSPluginSDK::MW05::ISimable* CPolicePlayer::GetSimable() const
 {
     return m_pSimable;
 }
 
-void* CPolicePlayer::GetVehicle() const
+NFSPluginSDK::MW05::IVehicle* CPolicePlayer::GetVehicle() const
 {
     return m_pVehicle;
 }

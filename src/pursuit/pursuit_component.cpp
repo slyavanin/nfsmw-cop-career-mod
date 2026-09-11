@@ -403,7 +403,10 @@ void PursuitComponent::UpdateController()
         m_lifecycle.Detach();
         return;
     }
-    if (m_player.IsBound() && !m_player.IsBoundTo(playerSimable, playerVehicle))
+    if (m_player.IsBound() && !m_player.IsBoundTo(
+        ISimableView(playerSimable).GetNativeObject(),
+        IVehicleView(playerVehicle).GetNativeObject()
+    ))
     {
         InterlockedExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L);
         m_audioComponent.StopPolicePursuitMusic(true);

@@ -17,8 +17,8 @@ namespace cpa::nfs
 struct PursuitRuntimeState
 {
     PursuitStatus status = PursuitStatus::Unknown;
-    void* target = nullptr;
-    void* targetSimable = nullptr;
+    NFSPluginSDK::MW05::AITarget* target = nullptr;
+    NFSPluginSDK::MW05::ISimable* targetSimable = nullptr;
     int currentLevel = 0;
     int copCount = 0;
     int fullyEngagedCopCount = 0;
@@ -66,13 +66,13 @@ public:
 
     bool IsValid() const;
     NativeType* GetNativeObject() const;
-    void* GetSimable() const;
+    NFSPluginSDK::MW05::ISimable* GetSimable() const;
     bool IsActive() const;
     void Acquire(void* pSimable) const;
     void Clear() const;
 
 private:
-    void* m_pNativeTarget = nullptr;
+    NativeType* m_pNativeTarget = nullptr;
 };
 
 // Non-owning view over MW05::IPursuit, a secondary AIPursuit interface.
@@ -89,7 +89,7 @@ public:
     bool IsValid() const;
     NativeType* GetNativeObject() const;
     AITargetView GetTarget() const;
-    void* GetTargetSimable() const;
+    NFSPluginSDK::MW05::ISimable* GetTargetSimable() const;
     int GetNumCops() const;
     int GetNumCopsRemainingInWave() const;
     float GetPursuitDuration() const;
@@ -132,6 +132,6 @@ public:
     void* GetMethodAddress(mw05::IPursuitSlot method) const;
 
 private:
-    void* m_pNativePursuit = nullptr;
+    NativeType* m_pNativePursuit = nullptr;
 };
 } // namespace cpa::nfs

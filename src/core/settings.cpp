@@ -53,7 +53,7 @@ int SettingsLoader::ParseVirtualKey(const char* text, int fallback)
 
     constexpr char kNumpadPrefix[] = "NUMPAD";
     bool isNumpad = true;
-    for (int index = 0; index < sizeof(kNumpadPrefix) - 1; ++index)
+    for (unsigned index = 0; index < sizeof(kNumpadPrefix) - 1; ++index)
     {
         char value = text[index];
         if (value >= 'a' && value <= 'z')

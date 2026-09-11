@@ -24,7 +24,7 @@ using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 } // namespace
 
 ISimableView::ISimableView(void* pNativeSimable) :
-    m_pNativeSimable(pNativeSimable)
+    m_pNativeSimable(static_cast<NativeType*>(pNativeSimable))
 {
 }
 
@@ -35,7 +35,7 @@ bool ISimableView::IsValid() const
 
 ISimableView::NativeType* ISimableView::GetNativeObject() const
 {
-    return IsValid() ? static_cast<NativeType*>(m_pNativeSimable) : nullptr;
+    return IsValid() ? m_pNativeSimable : nullptr;
 }
 
 IVehicleView ISimableView::GetVehicle() const
@@ -66,7 +66,7 @@ bool ISimableView::RequestDespawn() const
 }
 
 IVehicleAIView::IVehicleAIView(void* pNativeAI) :
-    m_pNativeAI(pNativeAI)
+    m_pNativeAI(static_cast<NativeType*>(pNativeAI))
 {
 }
 
@@ -77,7 +77,7 @@ bool IVehicleAIView::IsValid() const
 
 IVehicleAIView::NativeType* IVehicleAIView::GetNativeObject() const
 {
-    return IsValid() ? static_cast<NativeType*>(m_pNativeAI) : nullptr;
+    return IsValid() ? m_pNativeAI : nullptr;
 }
 
 bool IVehicleAIView::IsPoliceUnit() const
@@ -101,7 +101,7 @@ IVehicleView IVehicleAIView::GetVehicle() const
 }
 
 IVehicleView::IVehicleView(void* pNativeVehicle) :
-    m_pNativeVehicle(pNativeVehicle)
+    m_pNativeVehicle(static_cast<NativeType*>(pNativeVehicle))
 {
 }
 
@@ -117,7 +117,7 @@ bool IVehicleView::IsValid() const
 
 IVehicleView::NativeType* IVehicleView::GetNativeObject() const
 {
-    return IsValid() ? static_cast<NativeType*>(m_pNativeVehicle) : nullptr;
+    return IsValid() ? m_pNativeVehicle : nullptr;
 }
 
 ISimableView IVehicleView::GetSimable() const

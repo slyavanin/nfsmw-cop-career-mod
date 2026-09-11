@@ -19,14 +19,14 @@ class CPolicePlayer final
 public:
     explicit CPolicePlayer(PlayerPursuitAiAdapter::LogSink pLogSink);
 
-    void Bind(void* pSimable, void* pVehicle, void* pAIObject);
+    void Bind(NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle, void* pAIObject);
     void UnbindWorldObjects();
     void Clear();
     bool IsBound() const;
-    bool IsBoundTo(void* pSimable, void* pVehicle) const;
+    bool IsBoundTo(NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle) const;
 
-    void* GetSimable() const;
-    void* GetVehicle() const;
+    NFSPluginSDK::MW05::ISimable* GetSimable() const;
+    NFSPluginSDK::MW05::IVehicle* GetVehicle() const;
     void* GetAIObject() const;
     nfs::ISimableView GetSimableObject() const;
     nfs::IVehicleView GetVehicleObject() const;
@@ -41,8 +41,8 @@ public:
     SPolicePlayerLights& GetLights();
 
 private:
-    void* m_pSimable = nullptr;
-    void* m_pVehicle = nullptr;
+    NFSPluginSDK::MW05::ISimable* m_pSimable = nullptr;
+    NFSPluginSDK::MW05::IVehicle* m_pVehicle = nullptr;
     void* m_pAIObject = nullptr;
     PlayerPursuitAiAdapter m_pursuitAI;
     PlayerAttachableAdapter m_attachable;

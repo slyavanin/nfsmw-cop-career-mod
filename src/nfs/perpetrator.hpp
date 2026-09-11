@@ -27,6 +27,6 @@ public:
     bool HasPursuitProfiles() const;
 
 private:
-    void* m_pNativePerpetrator = nullptr;
+    NativeType* m_pNativePerpetrator = nullptr;
 };
 } // namespace cpa::nfs
