@@ -58,6 +58,29 @@ std::uint32_t CHudMinimap::GetColorCycle() const
     return IsValid() ? game::Field<std::uint32_t>(m_pNativeMinimap, game::layout::HudMinimapColorCycle) : 0u;
 }
 
+void CHudMinimap::UpdatePoliceVehicle(void* pVehicle, bool bypassPursuitVisibilityGate) const
+{
+    using UpdateFn = void(CPA_THISCALL*)(void*, void*);
+    const auto update = reinterpret_cast<UpdateFn>(GameMemory::Rebase(
+        game::address::function::UpdateMinimapPoliceVehicle
+    ));
+    if (!bypassPursuitVisibilityGate)
+    {
+        update(m_pNativeMinimap, pVehicle);
+        return;
+    }
+
+    // Native marker gates at 579E48h, 579EE5h and before 579FE3h read this byte.
+    // Restore the exact previous value immediately after this drawing call.
+    auto& showAll = *reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
+        game::address::global::MinimapShowAllPolice
+    ));
+    const auto saved = showAll;
+    showAll = 1;
+    update(m_pNativeMinimap, pVehicle);
+    showAll = saved;
+}
+
 bool CHudMinimap::SetPolicePlayerState(EPolicePlayerMinimapState state)
 {
     if (!IsValid())

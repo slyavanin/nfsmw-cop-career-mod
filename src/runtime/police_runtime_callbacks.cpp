@@ -8,6 +8,7 @@
 #include "nfs/mw05/addresses.hpp"
 #include "nfs/mw05/native.hpp"
 #include "nfs/race_status.hpp"
+#include "nfs/hud_minimap.hpp"
 #include "nfs/vehicle.hpp"
 
 #include <algorithm>
@@ -334,22 +335,10 @@ bool CPA_THISCALL PoliceRuntime::HookMinimapRacerIsActive(void* vehicle)
 void CPA_THISCALL PoliceRuntime::HookMinimapUpdatePolice(void* minimap, void* vehicle)
 {
     auto& self = Instance();
-    using UpdateFn = void(CPA_THISCALL*)(void*, void*);
-    const auto update = reinterpret_cast<UpdateFn>(GameMemory::Rebase(game::address::function::UpdateMinimapPoliceVehicle));
-    if (!self.m_hudComponent.Hud().GetState().m_bPoliceMinimapEnabled)
-    {
-        update(minimap, vehicle);
-        return;
-    }
-    // The native police-marker pass reads this byte at 579E48h,
-    // 579EE5h and 579FE3h's preceding gate. It bypasses both the
-    // player's pursuit/cooldown gate and individual cop detection gates.
-    // Scope the override to this drawing call, never the whole HUD tick.
-    auto& showAll = *reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::global::MinimapShowAllPolice));
-    const auto saved = showAll;
-    showAll = 1;
-    update(minimap, vehicle);
-    showAll = saved;
+    nfs::CHudMinimap(minimap).UpdatePoliceVehicle(
+        vehicle,
+        self.m_hudComponent.Hud().GetState().m_bPoliceMinimapEnabled
+    );
 }
 
 GameHookCallbacks PoliceRuntime::CreateHookCallbacks()

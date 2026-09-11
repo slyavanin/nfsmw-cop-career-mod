@@ -19,6 +19,9 @@ public:
     void* GetPlayerMarker(EPlayerMinimapMarker marker) const;
     std::uint32_t GetColorCycle() const;
 
+    // Temporarily bypass the stock pursuit visibility gate for this marker update.
+    void UpdatePoliceVehicle(void* pVehicle, bool bypassPursuitVisibilityGate) const;
+
     bool SetPolicePlayerState(EPolicePlayerMinimapState state);
 
     static std::uint32_t ResolvePolicePlayerColor(EPolicePlayerMinimapState state, std::uint32_t nColorCycle);
