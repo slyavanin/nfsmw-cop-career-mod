@@ -105,6 +105,15 @@ int IPursuitView::GetNumCops() const
                : 0;
 }
 
+int IPursuitView::GetNumCopsDestroyed() const
+{
+    using Function = int(CPA_THISCALL*)(void*);
+    const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitDestroyedCopCount);
+    return IsValid() && function && GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function))
+           ? function(m_pNativePursuit)
+           : 0;
+}
+
 int IPursuitView::GetNumCopsRemainingInWave() const
 {
     using Function = int(CPA_THISCALL*)(void*);

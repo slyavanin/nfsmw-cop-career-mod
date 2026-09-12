@@ -1,6 +1,7 @@
 #include "pursuit/police_radio_controller.hpp"
 
 #include <windows.h>
+#include <cmath>
 
 #include "core/game_memory.hpp"
 #include "nfs/mw05/native.hpp"
@@ -10,7 +11,7 @@ namespace cpa
 {
 namespace
 {
-constexpr std::uint32_t kBustedOutcomeHoldMilliseconds = 3500u;
+constexpr std::uint32_t kBustedOutcomeHoldMilliseconds = 12000u;
 constexpr std::uint32_t kTargetSwitchHoldMilliseconds = 5000u;
 constexpr std::uint32_t kRoadblockReportTimeoutMilliseconds = 2500u;
 constexpr std::uint32_t kRoadblockReportDedupeMilliseconds = 8000u;
@@ -168,6 +169,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
             if (update.startReport.dispatched)
             {
                 startReportPending_ = false;
+                observationSpeechAfter_ = now + 10000u;
             }
         }
         return update;
@@ -193,19 +195,27 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
             ForgetOutcomeState();
             outcomeActivity_ = soundAiActivity;
             outcomePursuit_ = pursuit;
+            void* soundAi = soundAi_.ResolvePrimary(soundAiActivity);
+            outcomeHeat_ = soundAi ? game::Field<int>(soundAi, game::layout::SoundAiHeat) : 1;
+            outcomeHeat_ = outcomeHeat_ >= 1 && outcomeHeat_ <= 10 ? outcomeHeat_ : 1;
+            outcomeDuration_ = nfs::IPursuitView(pursuit).GetPursuitDuration();
+            if (!std::isfinite(outcomeDuration_) || outcomeDuration_ < 0.0f)
+            {
+                outcomeDuration_ = 0.0f;
+            }
             outcomeHoldUntil_ = now + kBustedOutcomeHoldMilliseconds;
             outcomeHoldFinished_ = false;
             update.outcomeHoldStarted = true;
         }
 
+        // Latch the native outcome before detachment or the next SoundAI
+        // update. Waiting for DispatchPendingOutcome lets LostSuspect win
+        // the race against the deferred arrest report.
+        RestoreOutcomeVoiceContext(soundAi_.ResolvePrimary(soundAiActivity), voiceActor);
+
         if (!outcomeHoldFinished_ && DeadlinePending(outcomeHoldUntil_, now))
         {
             SetPursuit(outcomePursuit_, true);
-            if (!outcomeDispatched_)
-            {
-                update.bustedOutcome = soundAi_.DispatchAiPerpBustedOutcome(outcomeActivity_, voiceActor);
-                outcomeDispatched_ = update.bustedOutcome.dispatched;
-            }
             return update;
         }
 
@@ -225,21 +235,20 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
         return update;
     }
 
-    if (outcomePursuit_ && !outcomeHoldFinished_ && DeadlinePending(outcomeHoldUntil_, now) && nfs::IPursuitView(
-            outcomePursuit_
-        ).IsValid())
+    if (outcomePursuit_ && !outcomeHoldFinished_ && DeadlinePending(outcomeHoldUntil_, now))
     {
-        SetPursuit(outcomePursuit_, true);
-        if (!outcomeDispatched_)
-        {
-            update.bustedOutcome = soundAi_.DispatchAiPerpBustedOutcome(outcomeActivity_, voiceActor);
-            outcomeDispatched_ = update.bustedOutcome.dispatched;
-        }
+        SetPursuit(nfs::IPursuitView(outcomePursuit_).IsValid() ? outcomePursuit_ : nullptr, true);
         return update;
     }
 
     if (outcomePursuit_)
     {
+        if (!outcomeHoldFinished_)
+        {
+            outcomeHoldFinished_ = true;
+            update.outcomeHoldFinished = true;
+            update.outcomeWasDispatched = outcomeDispatched_;
+        }
         if (soundAi_.ReferencesPursuit(outcomeActivity_, outcomePursuit_))
         {
             DeactivatePursuit();
@@ -260,6 +269,62 @@ void* PoliceRadioController::Pursuit() const
 bool PoliceRadioController::IsActive() const
 {
     return InterlockedCompareExchange(const_cast<volatile long*>(&active_), 0L, 0L) != 0;
+}
+
+nfs::SoundAiBustedOutcomeUpdate PoliceRadioController::DispatchPendingOutcome(
+void* activity, void* actor, std::uint32_t now
+)
+{
+    if (outcomePursuit_ && !outcomeActivity_ && soundAi_.IsSupportedActivity(activity))
+    {
+        outcomeActivity_ = activity;
+    }
+    if (
+    !outcomePursuit_ || outcomeDispatched_ || outcomeHoldFinished_ || !DeadlinePending(outcomeHoldUntil_, now) ||
+    activity != outcomeActivity_)
+    {
+        return {};
+    }
+    RestoreOutcomeVoiceContext(soundAi_.ResolvePrimary(activity), actor);
+    auto update = soundAi_.DispatchAiPerpBustedOutcome(activity, actor);
+    outcomeDispatched_ = update.dispatched;
+    return update;
+}
+
+void PoliceRadioController::RestoreOutcomeVoiceContext(
+void* soundAi, void* actor
+) const
+{
+    if (
+    !outcomePursuit_ || !soundAi_.IsSupportedPrimary(soundAi) || soundAi_.ResolvePrimary(outcomeActivity_) != soundAi)
+    {
+        return;
+    }
+    game::Field<std::uint32_t>(soundAi, game::layout::SoundAiFlags) |= game::layout::SoundAiFlagBusted;
+    game::Field<int>(soundAi, game::layout::SoundAiFocus) = game::layout::SoundAiFocusTerminal;
+    game::Field<int>(soundAi, game::layout::SoundAiPursuitState) = game::layout::SoundAiPursuitStateInactive;
+    if (outcomeHoldFinished_)
+    {
+        return;
+    }
+    // The stopped offender may already be detached. Keep value snapshots,
+    // rather than reading a destroyed pursuit or the patrol player's zero Heat.
+    game::Field<int>(soundAi, game::layout::SoundAiHeat) = outcomeHeat_;
+    game::Field<float>(soundAi, 0x140) = outcomeDuration_;
+    if (soundAi_.IsSupportedVoiceActor(actor))
+    {
+        game::Field<bool>(actor, game::layout::EaxCopActive) = true;
+        game::Field<bool>(actor, game::layout::EaxCopHasSight) = true;
+    }
+}
+
+bool PoliceRadioController::AllowsObservationSpeech(
+std::uint32_t now
+) const
+{
+    return IsActive() && (!startReportActor_ || !soundAi_.HasPendingSpeech(startReportActor_)) &&
+           !startReportPending_ && !outcomePursuit_ && !targetSwitchPending_ &&
+           !DeadlinePending(observationSpeechAfter_, now);
 }
 
 bool PoliceRadioController::ShouldSuppressLostVisual(std::uint32_t now) const
@@ -371,6 +436,7 @@ void PoliceRadioController::DeactivatePursuit()
     startContextPrepared_ = false;
     pursuitInCooldown_ = false;
     conversationEstablished_ = false;
+    observationSpeechAfter_ = 0;
 }
 
 void PoliceRadioController::ForgetOutcomeState()
@@ -383,6 +449,8 @@ void PoliceRadioController::ForgetOutcomeState()
     outcomeActivity_ = nullptr;
     outcomePursuit_ = nullptr;
     outcomeHoldUntil_ = 0;
+    outcomeHeat_ = 1;
+    outcomeDuration_ = 0.0f;
     outcomeDispatched_ = false;
     outcomeHoldFinished_ = false;
 }

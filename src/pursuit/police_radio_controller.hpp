@@ -64,6 +64,9 @@ public:
 
     void* Pursuit() const;
     bool IsActive() const;
+    nfs::SoundAiBustedOutcomeUpdate DispatchPendingOutcome(void* activity, void* actor, std::uint32_t now);
+    void RestoreOutcomeVoiceContext(void* soundAi, void* actor) const;
+    bool AllowsObservationSpeech(std::uint32_t now) const;
     bool ShouldSuppressLostVisual(std::uint32_t now) const;
 
     PoliceRadioPromotion PromoteAfterNativeSync(void* soundAi);
@@ -76,10 +79,13 @@ private:
     void* outcomePursuit_ = nullptr;
     std::uint32_t outcomeHoldUntil_ = 0;
     bool outcomeDispatched_ = false;
+    int outcomeHeat_ = 1;
+    float outcomeDuration_ = 0.0f;
     bool outcomeHoldFinished_ = false;
     void* startReportPursuit_ = nullptr;
     void* startReportActor_ = nullptr;
     bool startReportPending_ = false;
+    std::uint32_t observationSpeechAfter_ = 0;
     bool startContextPrepared_ = false;
     bool pursuitInCooldown_ = false;
     bool conversationEstablished_ = false;

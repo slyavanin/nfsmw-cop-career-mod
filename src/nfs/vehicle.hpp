@@ -40,6 +40,8 @@ public:
     bool IsValid() const;
     NativeType* GetNativeObject() const;
     bool IsPoliceUnit() const;
+    bool HasGoal(const char* name) const;
+    bool StartPatrol() const;
     IPursuitView GetPursuit() const;
     AITargetView GetTarget() const;
     IVehicleView GetVehicle() const;

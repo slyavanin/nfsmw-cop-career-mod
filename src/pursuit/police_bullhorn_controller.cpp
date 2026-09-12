@@ -18,6 +18,7 @@ void PoliceBullhornController::Configure(std::uint32_t initialDelayMs, std::uint
 void PoliceBullhornController::Clear()
 {
     pursuit_ = nullptr;
+    voiceActor_ = nullptr;
     nextRequestAt_ = 0;
 }
 
@@ -42,6 +43,14 @@ PoliceBullhornUpdate PoliceBullhornController::Synchronize(
         pursuit_ = pursuit;
         nextRequestAt_ = now + initialDelayMs_;
         update.pursuitChanged = true;
+    }
+    if (voiceActor_ != voiceActor)
+    {
+        voiceActor_ = voiceActor;
+        if (!update.pursuitChanged)
+        {
+            nextRequestAt_ = now + kUnavailableVoiceRetryMs;
+        }
     }
     if (!commandEligible || !DeadlineReached(nextRequestAt_, now))
     {

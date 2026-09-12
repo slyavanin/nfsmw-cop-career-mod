@@ -91,6 +91,7 @@ public:
     AITargetView GetTarget() const;
     NFSPluginSDK::MW05::ISimable* GetTargetSimable() const;
     int GetNumCops() const;
+    int GetNumCopsDestroyed() const;
     int GetNumCopsRemainingInWave() const;
     float GetPursuitDuration() const;
     float GetEvadeLevel() const;

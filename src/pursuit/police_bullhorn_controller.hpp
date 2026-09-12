@@ -38,6 +38,7 @@ private:
 
     nfs::SoundAiFacade soundAi_{};
     void* pursuit_ = nullptr;
+    void* voiceActor_ = nullptr;
     std::uint32_t nextRequestAt_ = 0;
     std::uint32_t initialDelayMs_ = settings_constant::DefaultBullhornInitialDelayMs;
     std::uint32_t repeatIntervalMs_ = settings_constant::DefaultBullhornRepeatIntervalMs;

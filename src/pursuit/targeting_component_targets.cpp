@@ -970,11 +970,32 @@ void TargetingComponent::RepairCopTargets(void* playerSimable)
             continue;
         }
         ++policeCount;
+        const IVehicleAIView copAi(ai);
+        if (copAi.HasGoal("AIGoalStaticRoadBlock") || copAi.HasGoal("AIGoalHeliRoadBlock"))
+        {
+            // Native roadblock AI owns formation, release and chase hand-off.
+            continue;
+        }
+        if (copAi.HasGoal("AIGoalPatrol"))
+        {
+            IVehicleView(vehicle).SetPoliceLights(false);
+        }
+
 
         void* personalTarget = IVehicleAIView(ai).GetTarget().GetNativeObject();
         void* assignedSimable = nfs::AITargetView(personalTarget).GetSimable();
         if (!assignedSimable)
         {
+            // A collision reaction may have enabled emergency equipment
+            // without creating a pursuit target. Restore patrol after the
+            // native reaction has returned; StartPatrol alone leaves glare on.
+            if (!copAi.GetPursuit().IsValid())
+            {
+                if (copAi.HasGoal("AIGoalPatrol") || copAi.StartPatrol())
+                {
+                    IVehicleView(vehicle).SetPoliceLights(false);
+                }
+            }
             // Join a nearby active chase, or start enforcement for a
             // confirmed violation. Ordinary traffic never activates a patrol.
             auto* offender = SelectBalancedTarget(vehicle, true);
@@ -1001,7 +1022,11 @@ void TargetingComponent::RepairCopTargets(void* playerSimable)
         }
         else
         {
-            m_pursuitComponent.Clear(personalTarget);
+            // Retire the old pursuit driving goal as well as its target.
+            if (copAi.StartPatrol())
+            {
+                IVehicleView(vehicle).SetPoliceLights(false);
+            }
         }
     }
 

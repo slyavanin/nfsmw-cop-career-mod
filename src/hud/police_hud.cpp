@@ -121,20 +121,37 @@ void CPoliceHUD::HideCustomTargetPanel()
 
 bool CPoliceHUD::UpdatePursuitRequest(const char* target, const char* action)
 {
-    if (!m_package.SetLiteralTextNode(kRequestTargetHash, target) || !m_package.
-        SetLiteralTextNode(kRequestActionHash, action) || !m_package.FitTextWidth(
-            kRequestTargetHash,
-            kRequestTextWidth,
-            1.0f
-        ) || !m_package.FitTextWidth(kRequestActionHash, kRequestTextWidth, 1.0f) || !m_package.SetObjectVisible(
-            kRequestHash,
-            true
-        ))
+    if (
+    IsServiceScreenActive() || !m_package.SetLiteralTextNode(kRequestTargetHash, target) ||
+    !m_package.SetLiteralTextNode(kRequestActionHash, action) ||
+    !m_package.FitTextWidth(kRequestTargetHash, kRequestTextWidth, 1.0f) ||
+    !m_package.FitTextWidth(kRequestActionHash, kRequestTextWidth, 1.0f) ||
+    !m_package.SetObjectVisible(kRequestHash, true))
     {
         HidePursuitRequest();
         return false;
     }
     return true;
+}
+
+bool CPoliceHUD::IsServicePackage(
+const char* name
+)
+{
+    return name &&
+           (lstrcmpiA(name, "Car_Select.fng") == 0 || lstrcmpiA(name, "GarageMain.fng") == 0 || lstrcmpiA(name, "CustomizeMain.fng") == 0 || lstrcmpiA(name, "ShoppingCart.fng") == 0);
+}
+
+bool CPoliceHUD::IsServiceScreenActive()
+{
+    for (const char* name : {"Car_Select.fng", "GarageMain.fng", "CustomizeMain.fng", "ShoppingCart.fng"})
+    {
+        if (nfs::CFEngPackage(name).IsLoaded())
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void CPoliceHUD::HidePursuitRequest()

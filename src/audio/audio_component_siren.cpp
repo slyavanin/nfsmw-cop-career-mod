@@ -9,6 +9,7 @@
 #include "hooks/police_hook_state.hpp"
 #include "hud/hud_component.hpp"
 #include "nfs/mw05/constants.hpp"
+#include "nfs/vehicle.hpp"
 #include "nfs/mw05/executable_profile.hpp"
 #include "nfs/mw05/native.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
@@ -122,9 +123,44 @@ void AudioComponent::UpdatePoliceSirenBackingState()
     // switch the adapter state on when the player actually joins a chase.
     // A busted pursuit remains allocated for its post-arrest sequence, so
     // its terminal state must override the still-live participant adapter.
-    m_siren.GetState().m_nLiveState = PolicePlayerEmergencyEquipmentActive()
-                                          ? m_config.m_nSirenOnState
-                                          : kNativeSirenOff;
+    auto& sirenState = m_siren.GetState();
+    int desiredMode = kNativeSirenOff;
+    if (PolicePlayerEmergencyEquipmentActive())
+    {
+        desiredMode = m_config.m_nSirenOnState == kNativeSirenAlternate
+                          ? kNativeSirenAlternate : kNativeSirenNormal;
+        const nfs::IPursuitView pursuit(m_pursuitComponent.Pursuit().GetSession().activePursuit);
+        const nfs::IVehicleView player(m_pursuitComponent.Player().GetVehicle());
+        const nfs::IVehicleView target = nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle();
+        const Vector3* playerPosition = player.GetPosition();
+        const Vector3* targetPosition = target.GetPosition();
+        if (pursuit.IsValid() && !pursuit.IsInCooldown() && playerPosition && targetPosition)
+        {
+            const float dx = playerPosition->x - targetPosition->x;
+            const float dz = playerPosition->z - targetPosition->z;
+            const float closeRange = sirenState.m_nLiveState == kNativeSirenNormal ? 55.0f : 35.0f;
+            const float fastSpeed = sirenState.m_nLiveState == kNativeSirenAlternate ? 29.0f : 34.0f;
+            if (m_pursuitComponent.Player().GetPursuitAI().canSeeTarget && dx * dx + dz * dz < closeRange * closeRange)
+            {
+                desiredMode = kNativeSirenNormal;
+            }
+            else if (player.GetAbsoluteSpeed() >= fastSpeed)
+            {
+                desiredMode = kNativeSirenAlternate;
+            }
+        }
+    }
+    const DWORD now = GetTickCount();
+    if (
+    desiredMode == kNativeSirenOff || sirenState.m_nLiveState == kNativeSirenOff ||
+    (!IsGameAudioPaused() && now - sirenState.m_dwModeChangedAt >= 2500u))
+    {
+        if (sirenState.m_nLiveState != desiredMode)
+        {
+            sirenState.m_nLiveState = desiredMode;
+            sirenState.m_dwModeChangedAt = now;
+        }
+    }
     if (!m_siren.GetDiagnostics().m_bConfiguredStateLogged)
     {
         m_log("player siren follows native IPursuitAI pursuit state");

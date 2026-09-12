@@ -255,6 +255,9 @@ void PursuitComponent::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     }
     EnforceFreeRoamArrests(now);
     const IVehicleView racerVehicle(target->vehicle);
+    // CommitRacerBust can detach the native offender synchronously. Retain
+    // the terminal radio state before that transition, as in free roam.
+    m_audioComponent.SynchronizePoliceRadioContext();
     if (racerVehicle.CommitRacerBust())
     {
         const bool recorded = m_raceComponent.Race().AddArrestedOpponent(

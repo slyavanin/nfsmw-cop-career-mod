@@ -14,10 +14,8 @@ struct BackupState
     void* m_pBackupPursuit = nullptr;
     bool m_bInitialSupportGranted = false;
     bool m_bBackupSpawnObserved = false;
-    // A support request remains owned by AICopManager. These fields only
-    // measure how long its current request has been pending and arm one
-    // stock ScriptSpawnCop fallback if the road-query spawner cannot find a
-    // valid location before the advertised arrival deadline.
+    // Local initial mobile-unit countdown. Native roadblock requests and
+    // later backup waves remain owned by the game.
     void* m_pPendingBackupPursuit = nullptr;
     DWORD m_dwBackupRequestSince = 0;
     DWORD m_dwBackupFallbackAttemptAt = 0;

@@ -85,6 +85,48 @@ bool IVehicleAIView::IsPoliceUnit() const
     return detail::VehicleAccess::IsPoliceAi(GetNativeObject());
 }
 
+bool IVehicleAIView::HasGoal(
+const char* name
+) const
+{
+    // AICopCar::SetGoal (422480) stores the hash at primary+C4 = IVehicleAI+78.
+    // StartRoadBlock (4234A9) and StartPatrol (423341) use BuildStringHash.
+    const auto address = GameMemory::Rebase(game::address::function::BuildStringHash);
+    static constexpr std::uint8_t signature[] = {0x8B, 0x44, 0x24, 0x04, 0x85, 0xC0};
+    if (
+    !IsPoliceUnit() || !GameMemory::IsReadable(m_pNativeAI, 0x7C) ||
+    !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) ||
+    !GameMemory::IsReadable(reinterpret_cast<void*>(address), sizeof(signature)) ||
+    std::memcmp(reinterpret_cast<void*>(address), signature, sizeof(signature)) != 0)
+    {
+        return false;
+    }
+    const auto hash = reinterpret_cast<std::uint32_t(CPA_CDECL*)(const char*)>(address)(name);
+    return game::Field<std::uint32_t>(m_pNativeAI, 0x78) == hash;
+}
+
+bool IVehicleAIView::StartPatrol() const
+{
+    static constexpr std::uint8_t signature[] = {0x51, 0x56, 0x8B, 0xF1, 0x8B, 0x06, 0x6A, 0x00};
+    const auto address = GameMemory::Rebase(0x00423320u);
+    if (
+    !IsPoliceUnit() || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) ||
+    !GameMemory::IsReadable(reinterpret_cast<void*>(address), sizeof(signature)) ||
+    std::memcmp(reinterpret_cast<void*>(address), signature, sizeof(signature)) != 0)
+    {
+        return false;
+    }
+    // IPursuitAI::StartPatrol clears pursuit state/target and replaces the
+    // active driving goal. Clearing AITarget alone leaves pursuit actions alive.
+    auto* pursuitAi = reinterpret_cast<std::uint8_t*>(m_pNativeAI) + game::layout::AiCopPursuitInterfaceDelta;
+    if (!GameMemory::IsReadable(pursuitAi, sizeof(void*)))
+    {
+        return false;
+    }
+    reinterpret_cast<void(CPA_THISCALL*)(void*)>(address)(pursuitAi);
+    return true;
+}
+
 IPursuitView IVehicleAIView::GetPursuit() const
 {
     return IPursuitView(detail::VehicleAccess::AiPursuit(GetNativeObject()));
