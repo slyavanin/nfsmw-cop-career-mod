@@ -216,8 +216,8 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 }
                 m_log("police boss victory: native event win flag verified before PhotoFinish");
             }
-            // Boss races need the full native post-race entry: PhotoFinish
-            // alone leaves race activity alive when the series menu closes.
+            // The boss scenario must receive its post-race message before
+            // it can consume the rival menu's continuation or outro.
             const auto finishedRace = GRaceStatusView::Get();
             if (finishedRace.GetParameters() == event && player == m_pursuitComponent.PlayerSimable() && finishedRace.
                 FindRacer(player).IsFinished())
@@ -226,7 +226,7 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 m_raceState.m_bVictoryPhotoSeen = false;
                 m_raceState.m_bPostRaceResultsPending = true;
                 const bool queued = m_raceState.m_nBossOpponentBin
-                    ? finishedRace.EnterPostRaceFlow()
+                    ? finishedRace.RequestPostRaceFlow()
                     : finishedRace.ShowWinningPostRaceScreen();
                 if (!queued)
                 {
@@ -250,7 +250,7 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 m_log(
                     queued
                         ? (m_raceState.m_nBossOpponentBin
-                            ? "police boss native post-race flow invoked; awaiting PhotoFinish/series transition"
+                            ? "police boss MEnterPostRaceFlow queued; awaiting native event transition"
                             : "police victory PhotoFinish invoked; awaiting photo close")
                         : "police victory photo unavailable; results pending"
                 );
@@ -270,10 +270,15 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
     if (m_raceState.m_pVictoryPhotoEvent)
     {
         const auto race = GRaceStatusView::Get();
-        if (race.GetParameters() != m_raceState.m_pVictoryPhotoEvent || race.IsFreeroam() || nfs::CFEngPackage(
+        if (race.GetParameters() != m_raceState.m_pVictoryPhotoEvent || race.IsFreeroam() ||
+            (m_raceState.m_nBossOpponentBin && race.IsLoading()) || nfs::CFEngPackage(
                 "PostRace_Results.fng"
             ).IsLoaded())
         {
+            if (m_raceState.m_nBossOpponentBin)
+            {
+                m_log("police boss post-race handoff: native event transition observed");
+            }
             m_raceState.m_pVictoryPhotoEvent = nullptr;
             m_raceState.m_bVictoryPhotoSeen = false;
             m_raceState.m_bPostRaceResultsPending = false;
@@ -292,21 +297,9 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         }
         if (m_raceState.m_nBossOpponentBin)
         {
-            // PhotoFinish may already be gone while the rival-series menu
-            // still owns input. Let its Enter/next-race route finish first.
-            if (
-            nfs::CFEngPackage("InGameRivalChallenge.fng").IsLoaded() || m_audioComponent.IsGameAudioPaused() ||
-            race.IsLoading())
-            {
-                return;
-            }
-            // PhotoFinish/series UI sends MFlowReadyForOutro itself
-            // (5A818B/5A822F). Never replace it with MNotifyRaceAbandoned:
-            // that bypasses successful completion of the rival series.
-            m_raceState.m_pVictoryPhotoEvent = nullptr;
-            m_raceState.m_bVictoryPhotoSeen = false;
-            m_raceState.m_bPostRaceResultsPending = false;
-            m_log("police boss PhotoFinish closed: completion retained by native rival-series flow");
+            // Closing either package is not completion. The native script
+            // must load the selected event or leave racing mode. Keep the
+            // handoff pending until that transition is observed above.
             return;
         }
         m_raceState.m_pVictoryPhotoEvent = nullptr;

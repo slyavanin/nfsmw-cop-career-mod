@@ -110,25 +110,27 @@ native Blacklist race. Police sidecar statistics remain separate.
 Before PhotoFinish, the event's native career-win bit (record+4, mask 2) is
 verified. If missing, native RecordRaceResult (602320) records the outcome after
 restoring the finished player at rank one; the finish notifier and rewards are
-not replayed on retries. Boss victories enter `Game.EnterPostRaceFlow` (611F20,
-registered at 61EA2B), rather than calling only ShowWinningPostRaceScreen (60E240).
-The full entry finalizes racer statistics (6021B0), stops race timers and closes
-activity through 60DEB0, and then opens the native post-race presentation.
-PhotoFinish checks the boss's required event wins at 5A80AC..5A80EA and owns
-continuation of the series. Its native handlers send MFlowReadyForOutro
-(5A818B/5A822F). The mod does not send MNotifyRaceAbandoned after victory or
-replace the rival UI with generic standings. Failed operations retain their
-separate exit path. An unavailable post-race entry keeps the victory pending
-without repeating the finish notifier or its rewards.
+not replayed on retries. Boss victories queue `MEnterPostRaceFlow` for the
+native race script (recipient 20D60DBF), which owns post-race presentation and
+the next selected rival event. Calling `Game.EnterPostRaceFlow` (611F20)
+directly only executes the presentation/cleanup action; it does not move the
+script into the phase that handles the menu's continuation/outro messages.
+The mod neither opens a second PhotoFinish nor abandons a successful race.
+Closing PhotoFinish is no longer treated as proof of race completion.
+An unavailable message entry keeps the result pending without replaying rewards.
 
-The 2026-09-12 log showed both boss arrests recorded as wins, followed by the
-mod's forced free-roam exit. That exit bypassed the successful series flow;
-checking one event's win bit was insufficient evidence of series completion.
-The replacement was checked against the disassembly for installed speed.exe
-SHA256 `325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968`.
-Build, installation and gameplay validation remain outstanding. Verify the
-first race's continuation and the final race's boss completion after arrest,
-including the next Blacklist entry and persistence after saving/reloading.
+Static ABI evidence for installed speed.exe SHA256
+`325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968`:
+625C90 obtains the MEnterPostRaceFlow type; 648A89..648A94 registers its script
+bridge for 20D60DBF. The no-payload message uses the native 16-byte M* header.
+654AF0 dispatches through ESendMessage (62BA50), copying that header into the
+event arena. This replaces the direct 611F20 call introduced in 3e60771.
+
+Runtime validation remains required: arrest in race one, select race two and
+confirm its route/event, then arrest again and confirm the series completes.
+Also verify saving/reloading. A queued message or visible PhotoFinish alone
+does not establish that either gameplay regression is resolved. No build or
+installation was performed for this change.
 
 A suspect finish or disabled patrol vehicle retains the police failure notice
 and return to patrol. Neither case preparation nor a different police case

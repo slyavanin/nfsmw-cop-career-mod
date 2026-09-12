@@ -659,25 +659,37 @@ bool GRaceStatusView::ShowPostRaceResults() const
     return true;
 }
 
-bool GRaceStatusView::EnterPostRaceFlow() const
+bool GRaceStatusView::RequestPostRaceFlow() const
 {
-    // Registered as Game.EnterPostRaceFlow at 61EA2B..61EA35.
-    // 611F20 -> 6021B0 -> 60DEB0 stops race timers and closes activity,
-    // then 60AC20 opens PhotoFinish. Calling 60E240 alone skips that cleanup.
-    constexpr std::uint8_t signature[] = {
-        0x8B, 0x0D, 0x00, 0xE0, 0x91, 0x00, 0x83, 0xEC, 0x14,
-        0x56, 0x57, 0xE8, 0x80, 0x02, 0xFF, 0xFF,
-        0xE8, 0x7B, 0xBF, 0xFF, 0xFF
+    // MEnterPostRaceFlow is registered for the race-flow recipient at
+    // 648A89..648A94. Game.EnterPostRaceFlow (611F20) is only a script
+    // action: calling it directly opens PhotoFinish without advancing the
+    // script that consumes the rival menu's next-event/outro messages.
+    constexpr std::uint8_t typeSignature[] = {
+        0x64, 0xA1, 0x00, 0x00, 0x00, 0x00,
+        0x8A, 0x0D, 0x00, 0x05, 0x92, 0x00
     };
-    const auto address = GameMemory::Rebase(game::address::function::EnterPostRaceFlow);
-    const auto* code = reinterpret_cast<const void*>(address);
+    constexpr std::uint8_t sendSignature[] = {0x6A, 0xFF, 0x68, 0x5F, 0xA0, 0x87, 0x00};
+    const auto typeAddress = GameMemory::Rebase(game::address::function::GetEnterPostRaceFlowMessageType);
+    const auto sendAddress = GameMemory::Rebase(game::address::function::SendRaceFlowMessage);
+    const auto matches = [](std::uintptr_t address, const std::uint8_t* bytes, std::size_t size)
+    {
+        const auto* code = reinterpret_cast<const void*>(address);
+        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, size) &&
+               std::memcmp(code, bytes, size) == 0;
+    };
     if (!IsValid() || !GetParameters() || IsLoading() || GetPlayMode() != eRPM_Racing ||
-        !GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(signature)) ||
-        std::memcmp(code, signature, sizeof(signature)) != 0)
+        !matches(typeAddress, typeSignature, sizeof(typeSignature)) ||
+        !matches(sendAddress, sendSignature, sizeof(sendSignature)))
     {
         return false;
     }
-    reinterpret_cast<void(CPA_CDECL*)()>(address)();
+    // Native M* header: type, recipient, byte size, reserved. The type
+    // getter is cdecl(uint32_t*); Send is thiscall(message, recipient) and
+    // copies the message into its event arena before returning (62BA50).
+    alignas(4) std::uint32_t message[4] = {0u, 0u, 16u, 0u};
+    reinterpret_cast<std::uint32_t*(CPA_CDECL*)(std::uint32_t*)>(typeAddress)(&message[0]);
+    reinterpret_cast<void(CPA_THISCALL*)(void*, std::uint32_t)>(sendAddress)(message, 0x20D60DBFu);
     return true;
 }
 

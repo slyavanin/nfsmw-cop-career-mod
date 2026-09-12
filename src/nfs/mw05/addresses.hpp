@@ -85,8 +85,10 @@ inline constexpr std::uintptr_t NotifyRaceFinished = 0x006119F0u;
 inline constexpr std::uintptr_t ShowRaceOverMessage = 0x006120C0u;
 // Game.ShowWinningPostRaceScreen: cdecl void(), native PhotoFinish entry.
 inline constexpr std::uintptr_t ShowWinningPostRaceScreen = 0x0060E240u;
-// Game.EnterPostRaceFlow: cdecl void(), closes race activity before PhotoFinish.
-inline constexpr std::uintptr_t EnterPostRaceFlow = 0x00611F20u;
+// MEnterPostRaceFlow type getter: cdecl uint32_t*(uint32_t*).
+inline constexpr std::uintptr_t GetEnterPostRaceFlowMessageType = 0x00625C90u;
+// M* message dispatch: thiscall void(message*, uint32_t recipient).
+inline constexpr std::uintptr_t SendRaceFlowMessage = 0x00654AF0u;
 // The game's frame-event arena allocator. Native event producers allocate
 // their variable-sized E* messages here before invoking the event
 // constructor.

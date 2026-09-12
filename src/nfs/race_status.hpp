@@ -77,7 +77,7 @@ public:
     bool ShowRaceOverMessage() const;
     bool ShowPostRaceResults() const;
     bool ShowWinningPostRaceScreen() const;
-    bool EnterPostRaceFlow() const;
+    bool RequestPostRaceFlow() const;
     GRacerInfoView GetRacer(int nIndex) const;
     GRacerInfoView FindRacer(void* pSimable) const;
     bool ContainsRacer(void* pSimable) const;
