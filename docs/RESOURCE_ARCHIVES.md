@@ -25,9 +25,9 @@ Current registry:
 
 | Resource | Native trigger | Context | Late queue |
 | --- | --- | --- | --- |
-| `GLOBAL\\CopPlayerHUD.lzc` | `GLOBAL\\INGAMEB.LZC` | inherited | allowed gameplay fallback |
-| `FRONTEND\\PoliceCareerIcon.bin` | `FRONTEND\\FRONTB.LZC` | fixed raw-TPK context | allowed frontend fallback |
-| `FRONTEND\\CopPlayerFrontend.lzc` | `FRONTEND\\FRONTB.LZC` | inherited | forbidden |
+| `SCRIPTS\\CopPlayerAlly\\Assets\\CopPlayerHUD.lzc` | `GLOBAL\\INGAMEB.LZC` | inherited | allowed gameplay fallback |
+| `SCRIPTS\\CopPlayerAlly\\Assets\\PoliceCareerIcon.bin` | `FRONTEND\\FRONTB.LZC` | fixed raw-TPK context | allowed frontend fallback |
+| `SCRIPTS\\CopPlayerAlly\\Assets\\CopPlayerFrontend.lzc` | `FRONTEND\\FRONTB.LZC` | inherited | forbidden |
 
 `CopPlayerFrontend.lzc` contains `Police_Car_Select.fng`. Before FrontB is
 scheduled, `CFEngScreenFactoryRegistry` registers a stable custom factory

@@ -375,13 +375,14 @@ with `./tools/fng_editor/run.sh /path/to/package.fng`; see
 object properties and the lossless-save guarantees.
 
 Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
-`SCRIPTS` directory, then copy `assets/CopPlayerHUD.lzc` into `GLOBAL`.
-Copy `assets/PoliceCareerIcon.bin` into `FRONTEND`; it contains the dedicated
+`SCRIPTS` directory, then copy `assets/CopPlayerHUD.lzc` into
+`SCRIPTS/CopPlayerAlly/Assets`, beside the mod's `Config` directory.
+Copy `assets/PoliceCareerIcon.bin` into `SCRIPTS/CopPlayerAlly/Assets`; it contains the dedicated
 native-size 64x64 DXT3 `MAIN_ICON_POLICE_CAREER` texture used by the Police
 Career menu option. Its vehicle pixels and 48x48 placement match the shipping
 `MAIN_ICON_CAREER`; only the crown is replaced by the police lightbar. Stock
 `FrontB.lzc` remains untouched.
-Also copy `assets/CopPlayerFrontend.lzc` into `FRONTEND`. It currently
+Also copy `assets/CopPlayerFrontend.lzc` into `SCRIPTS/CopPlayerAlly/Assets`. It currently
 registers the separate `Police_Car_Select.fng` Motor Pool screen; ordinary
 Career continues to load the untouched `Car_Select.fng` from `FrontB.lzc`.
 The plugin installs its declarative `ResourceFile` registry before the normal
