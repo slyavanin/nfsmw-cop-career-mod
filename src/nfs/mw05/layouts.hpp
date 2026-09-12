@@ -406,6 +406,8 @@ inline constexpr std::size_t FrontendScreenPackageName = 0x10u;
 inline constexpr std::size_t FrontendScreenConstructorPayload = 0x14u;
 inline constexpr std::size_t IconScrollerController = 0x2Cu;
 inline constexpr std::size_t IconScrollerCurrentOption = 0x38u;
+// IconScroller::Notify checks this byte before accepting BUTTON_PRESSED.
+inline constexpr std::size_t IconScrollerAcceptEnabled = 0x57u;
 // Controller +0x24 is the one-based number used to format the next option_N
 // image name. Extra Options may consume option_9 before Police Career runs.
 inline constexpr std::size_t IconScrollerNextOptionIndex = 0x50u;
@@ -427,6 +429,7 @@ inline constexpr std::size_t IconOptionNextLink = 0x04u;
 inline constexpr std::size_t IconOptionPreviousLink = 0x08u;
 inline constexpr std::size_t IconOptionCarouselPosition = 0x14u;
 inline constexpr std::size_t IconOptionPackageName = 0x18u;
+inline constexpr std::size_t IconOptionInputBlocked = 0x20u;
 inline constexpr std::size_t IconOptionLabelHash = 0x2Cu;
 inline constexpr std::size_t IconOptionAuxiliaryHash = 0x30u;
 inline constexpr std::size_t IconOptionEnabled = 0x44u;

@@ -380,24 +380,11 @@ const char* CPA_FASTCALL Localized(void* unused, std::uint32_t key)
                     return Text("Service promotion", L"Повышение по службе", buffers[i][part], kPhoneTextCapacity);
                 }
                 const auto bin = static_cast<std::uint8_t>(kPromotionFirstBin - i);
-                const char* rank = bin <= kSergeantEntryBin
-                                       ? "Sergeant, Major Crimes"
-                                       : bin <= kFederalTaskForceEntryBin
-                                       ? "Federal Task Force"
-                                       : bin <= kPursuitSpecialistEntryBin
-                                       ? "Pursuit Specialist"
-                                       : bin <= kSeniorPatrolEntryBin
-                                       ? "Senior Patrol Officer"
-                                       : "Patrol Officer";
-                const wchar_t* rankRu = bin <= kSergeantEntryBin
-                                            ? L"Сержант отдела тяжких преступлений"
-                                            : bin <= kFederalTaskForceEntryBin
-                                            ? L"Федеральная оперативная группа"
-                                            : bin <= kPursuitSpecialistEntryBin
-                                            ? L"Специалист по преследованию"
-                                            : bin <= kSeniorPatrolEntryBin
-                                            ? L"Старший патрульный"
-                                            : L"Патрульный";
+                const auto* definition = PoliceCareerProgression::RankForBin(bin);
+                if (!definition)
+                    return nullptr;
+                const char* rank = definition->displayName;
+                const wchar_t* rankRu = definition->russianDisplayName;
                 static constexpr std::size_t kVehiclesCapacity = 512;
                 char vehicles[kVehiclesCapacity]{};
                 static constexpr std::size_t kVehiclesRuCapacity = 512;

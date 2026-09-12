@@ -1,32 +1,43 @@
 #pragma once
 
-#include "campaign/enums/police_career_enums.hpp"
-
 #include "campaign/police_campaign.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace cpa
 {
-inline constexpr std::uint8_t kPatrolOfficerFinalBin = 13;
-
-inline constexpr std::size_t kPoliceCareerRankCount = 5;
+inline constexpr std::size_t kPoliceCareerRankCount = 16;
 
 struct PoliceCareerRankDefinition final
 {
-    PoliceCareerRank rank = PoliceCareerRank::PatrolOfficer;
-    const char* localizationKey = nullptr;
+    std::uint8_t rank = 1;
+    const char* displayName = nullptr;
+    const wchar_t* russianDisplayName = nullptr;
     std::uint8_t entryBin = PoliceCampaignFirstBin;
-    std::uint8_t finalBin = kPatrolOfficerFinalBin;
+    std::uint8_t finalBin = 1;
     std::uint32_t experienceRequired = 0u;
+};
+
+struct PoliceCareerBalance final
+{
+    PoliceCareerBalance();
+    std::size_t rankCount = 10;
+    std::array<std::uint32_t, kPoliceCareerRankCount> experienceRequired{};
+    std::array<std::array<char, 128>, kPoliceCareerRankCount> names{};
+    std::array<std::array<wchar_t, 128>, kPoliceCareerRankCount> russianNames{};
+    std::uint32_t arrestExperiencePerHeat = 1000;
+    std::uint32_t raceExperiencePercent = 100;
 };
 
 class PoliceCareerProgression final
 {
 public:
-    static const std::array<PoliceCareerRankDefinition, kPoliceCareerRankCount>& Ranks();
+    static bool Configure(const PoliceCareerBalance& balance);
+    static std::uint32_t RaceExperience(std::uint32_t cashReward);
+    static const std::vector<PoliceCareerRankDefinition>& Ranks();
     static const PoliceCareerRankDefinition* RankForBin(std::uint8_t currentBin);
     static const PoliceCareerRankDefinition& RankForExperience(std::uint32_t experience);
     static std::uint32_t ExperienceToNextRank(std::uint32_t experience);

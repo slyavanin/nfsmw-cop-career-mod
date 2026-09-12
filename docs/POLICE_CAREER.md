@@ -82,8 +82,10 @@ is required. Layout and phone delivery still need in-game verification.
 
 `PoliceCampaignDirector` retains 15 independent cases from Sonny through Razor.
 The first four require three regular operations, the next four require four,
-and the remaining seven require five; the following victory closes that case.
-Successful stock police race objectives still fill those declarations in order,
+and the remaining seven require five. Preparation unlocks a warrant; only the
+arrest of that case's Blacklist suspect closes it. An ordinary victory after
+preparation, a different suspect, or a replay of a closed case cannot execute
+the warrant. Successful stock police race objectives fill preparation in order,
 until individual native event hashes are bound to operation IDs. Story progress
 cannot unlock cars or grant a rank. `nCurrentBin` now represents only the story
 case; every fleet adapter uses the XP-derived `SState::ServiceBin()` instead.
@@ -91,6 +93,47 @@ case; every fleet adapter uses the XP-derived `SState::ServiceBin()` instead.
 A police race is won by arresting all required opponents. Crossing the finish
 line as the police player does not complete it; an escaped or otherwise lost
 mandatory opponent prevents victory. Failed operations retain the current case.
+
+### Blacklist races as a police player
+
+Launch an available boss race from its normal event marker. There is no separate
+Warrant operation menu entry, police-case matching gate, or preparation gate.
+The pursuit starts after the countdown; arresting the boss wins that race,
+including arrests made by AI police. Crossing the finish as the police player
+is not a victory. The native rival series still owns its subsequent races.
+
+Victory publishes first place and a finished PlayerCar before the native
+NotifyRaceFinished handoff, which records the event win. The arrested opponent
+remains busted/DNF and never enters the native finish notifier. This replaces
+the separate successful-operation abandonment path, which did not credit the
+native Blacklist race. Police sidecar statistics remain separate.
+Before PhotoFinish, the event's native career-win bit (record+4, mask 2) is
+verified. If missing, native RecordRaceResult (602320) records the outcome after
+restoring the finished player at rank one; the finish notifier and rewards are
+not replayed on retries. Rival PhotoFinish owns continuation of the series;
+the mod does not enqueue generic standings after its closure. Once PhotoFinish
+and InGameRivalChallenge are both closed and gameplay is unpaused, a still-active
+completed event uses the native pause-menu exit sequence (EUnPause followed by
+MNotifyRaceAbandoned), omitting the separate 603220 rival-record erasure. Event
+identity and loading guards protect a newly launched race. The request is sent
+once, and the handler retains pending state until the event changes or free roam
+is observed; a same-event timeout is logged separately.
+
+Live Rider inspection on 2026-09-12 confirmed why the previous outro-only handoff
+was insufficient: after the logged MFlowReadyForOutro request, PlayMode remained
+1, IsLoading was 0, ActivelyRacing was 0, RaceTimerRunning was 1 and RacerCount
+was 2. The replacement exit has not yet been validated in a rebuilt game session.
+
+A suspect finish or disabled patrol vehicle retains the police failure notice
+and return to patrol. Neither case preparation nor a different police case
+ends a race after its introductory scene.
+
+Static evidence for executable SHA256
+`325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968`:
+NotifyRaceFinished calls UpdateRanks at 611A65 and checks first place at 611B11
+before crediting the event. Comparator 5E31D0 ranks a finished participant ahead
+of an unfinished opponent. These are source/ABI observations; arrest, results,
+next rival race and profile reload still require an installed-build check.
 
 ### Native cash prize evidence
 
@@ -156,10 +199,28 @@ from cumulative XP in the Police sidecar; ownership comes from native `FEPlayerC
 Never use the racer's Blacklist bin as a service rank. Retain native capacity
 checks and constructors for both starter issue and a successful purchase.
 
-The fleet declarations use the following internal rank-adapter bins: starter
-`CS_CAR_22`, then `CS_CAR_COPGTO` at service bin 12, `COP_CROSS` at bin 8 and
-`CS_CAR_HENCH` at bin 4. These internal preset identifiers must be resolved to
-the installed vehicle's display name for the dealer and phone message.
+The fleet now uses model IDs from `Config/PoliceCareer/Fleet.ini`, with ten
+stable slots including undercover sedans, GTOs, Corvettes and both SUVs. `Rank`
+refers to `[Rank1]` through `[Rank16]` in `Ranks.ini`; `[Ranks] Count` selects
+1–16 active ranks (ten shipped). Rank names and XP thresholds come from that file.
+Service bins are computed internally as `17 - rank`, and remain separate from
+Blacklist progress. Existing first-four model identities retain their slot bits.
+
+The model adapter follows the stock catalog path at `0x00590FE3..0x00591010`:
+resolve the lowercase model's `pvehicle` collection (class `0x4A97EC8F`) and its
+`ecar` reference (`0x85885722`), initialize a source FECarRecord with native
+`0x005815B0`, then use `CreateNewCareerCar` for ownership. The source record has
+its own stable key and consumes a car-record slot, but no customization record.
+Collection lookup uses `0x00456050` (cdecl, class/key); pvehicle instance creation
+uses `0x004E4EA0` (thiscall, key/context/flags, ret 12); attribute access uses
+`0x00454810` (thiscall, key/index, ret 8), followed by `0x0045A430` destruction.
+The 0x14-byte Attrib instance is never copied. Model dependencies are guarded by
+entrypoint signatures. These ABI observations come from the installed executable;
+issuing, buying, saving and loading all ten vehicles still require gameplay checks.
+
+Sidecar v8 wraps v7 and appends 16-bit pending/shown fleet masks and a checksum.
+Readers for v1–v7 remain available; v7 XP is preserved. v8 is not readable by an
+older mod. Rank notification IDs still fit the existing fifteen promotion slots.
 
 ### Implementation, 2026-09-10
 
@@ -173,7 +234,7 @@ functions. The inspected installed EXE has SHA256
   creates only the missing starter by default. Its explicit purchase index is
   used only after dealer confirmation and current-rank validation. Existing
   cars from older versions remain owned.
-- `PreparePoliceDealerCatalog` creates source presets, not career records.
+- `PreparePoliceDealerCatalog` creates stock model source records, not career records.
   The Police branch of `CCarSelect` list construction at `0x007BF7B0` uses
   four native 16-byte nodes with preset keys at `+8` and lock flags at `+12`.
   Allocation/free uses the same native heap as the stock list. Native selection

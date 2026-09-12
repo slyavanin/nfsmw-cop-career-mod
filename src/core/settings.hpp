@@ -86,6 +86,7 @@ class SettingsLoader final
 public:
     static int ParseVirtualKey(const char* text, int fallback);
     static Settings Load();
+    static void LoadPoliceCareerBalance();
 
 private:
     static int ReadVirtualKey(const char* section, const char* name, const char* fallback);

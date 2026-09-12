@@ -367,6 +367,189 @@ float GRaceStatusView::GetMaximumHeatLevel() const
     return maximum >= 1.0f ? maximum : 0.0f;
 }
 
+bool GRaceStatusView::EnsureBlacklistRaceWin(
+void* player
+) const
+{
+    if (!GetBlacklistOpponentBin() || !FindRacer(player).IsFinished())
+    {
+        return false;
+    }
+    constexpr std::uint8_t hashSignature[] = {0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x04, 0x85, 0xC0};
+    constexpr std::uint8_t recordSignature[] = {0x83, 0xEC, 0x10, 0xA1, 0x00, 0xE0, 0x91, 0x00};
+    const auto matches = [](std::uintptr_t address, const std::uint8_t* bytes, std::size_t size)
+    {
+        const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
+        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, size) &&
+               std::memcmp(code, bytes, size) == 0;
+    };
+    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E004u));
+    if (
+    !matches(0x005FAB40u, hashSignature, sizeof(hashSignature)) ||
+    !matches(0x00602320u, recordSignature, sizeof(recordSignature)) || !GameMemory::IsReadable(slot) ||
+    !GameMemory::IsReadable(*slot, 0x40))
+    {
+        return false;
+    }
+    void* database = *slot;
+    const auto count = game::Field<std::uint32_t>(database, 0);
+    auto* records = game::Field<std::uint8_t*>(database, 0x3C);
+    if (!count || count > 4096u || !GameMemory::IsReadable(records, count * 0x10u))
+    {
+        return false;
+    }
+    const auto hash =
+    reinterpret_cast<std::uint32_t(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x005FAB40u))(GetParameters());
+    if (!hash)
+        return false;
+    bool hasRecordSlot = false;
+    for (std::uint32_t i = 0; i < count; ++i)
+    {
+        const auto key = game::Field<std::uint32_t>(records + i * 0x10u, 0);
+        if (!key || key == hash)
+        {
+            hasRecordSlot = true;
+            break;
+        }
+    }
+    if (!hasRecordSlot)
+        return false;
+    // Read without the native query's create-on-miss side effect (5DCA93).
+    const auto won = [&]()
+    {
+        for (std::uint32_t i = 0; i < count; ++i)
+        {
+            const auto* record = records + i * 0x10u;
+            const auto key = game::Field<std::uint32_t>(record, 0);
+            if (key == hash)
+            {
+                return (game::Field<std::uint32_t>(record, 4) & 2u) != 0;
+            }
+            if (!key)
+                break;
+        }
+        return false;
+    };
+    if (won())
+        return true;
+    // The normal finish path can skip RecordRaceResult. Re-establish the
+    // arrested-opponent outcome before its finished-human-winner lookup
+    // (5EB4E0), then use the same recorder as 611CB4. No rewards are replayed.
+    if (!PublishPoliceResult(player, true))
+        return false;
+    reinterpret_cast<void(CPA_THISCALL*)(void*, bool)>(GameMemory::Rebase(0x00602320u))(database, true);
+    return won();
+}
+
+int GRaceStatusView::GetBlacklistOpponentBin() const
+{
+    void* parameters = GetParameters();
+    if (
+    !IsValid() || game::Field<int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career ||
+    !GameMemory::IsReadable(parameters, game::layout::RaceParametersReadableSize))
+    {
+        return 0;
+    }
+    // The rival PhotoFinish and leaderboard both use this compact-record bit:
+    // 5FBD90..5FBDA3, called at 58E69A and 600752. Never infer a boss from
+    // opponent count, vehicle model, or the player's current career bin.
+    // Frontend-launched races are clones with mIndex == nullptr (602680).
+    // Use the native attribute fallback too; a compact-index-only check
+    // would accidentally send precisely those duels to ordinary standings.
+    constexpr std::uint8_t rivalSignature[] = {0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x04, 0x85, 0xC0};
+    const auto* rivalCode = reinterpret_cast<const void*>(GameMemory::Rebase(0x005FBD90u));
+    void* index = game::Field<void*>(parameters, 4);
+    if (
+    (index && !GameMemory::IsReadable(index, 0x1C)) ||
+    (!index && !GameMemory::IsReadable(game::Field<void*>(parameters, 8), 0x14)) ||
+    !GameMemory::IsExecutableAddress(rivalCode) || !GameMemory::IsReadable(rivalCode, sizeof(rivalSignature)) ||
+    std::memcmp(rivalCode, rivalSignature, sizeof(rivalSignature)))
+    {
+        return 0;
+    }
+    if (!reinterpret_cast<bool(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x005FBD90u))(parameters))
+    {
+        return 0;
+    }
+    constexpr std::uint8_t signature[] = {0x6A, 0, 0x68, 0x62, 0x30, 0xE2, 0x6C};
+    const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(0x005DCEA0u));
+    if (
+    !GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(signature)) ||
+    std::memcmp(code, signature, sizeof(signature)))
+    {
+        return 0;
+    }
+    // Status+196C follows the RACER profile, even when another police case
+    // was selected. Match the event's parent vault instead, as the native
+    // cross-bin check does at 5FDCEF..5FDCF3 (params+0C == bin+14).
+    auto* slot = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E004u));
+    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, 0x28))
+    {
+        return 0;
+    }
+    const auto count = game::Field<std::uint32_t>(*slot, 0x20);
+    auto* bins = game::Field<std::uint8_t*>(*slot, 0x24);
+    void* parent = game::Field<void*>(parameters, 0x0C);
+    if (!parent || !count || count > 32u || !GameMemory::IsReadable(bins, count * 0x1Cu))
+    {
+        return 0;
+    }
+    for (std::uint32_t i = 0; i < count; ++i)
+    {
+        void* bin = bins + i * 0x1Cu;
+        if (game::Field<void*>(bin, 0x14) == parent)
+        {
+            const int number = reinterpret_cast<int(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x005DCEA0u))(bin);
+            return number >= 1 && number <= 15 ? number : 0;
+        }
+    }
+    return 0;
+}
+
+bool GRaceStatusView::CanLeavePoliceOperation() const
+{
+    constexpr std::uint8_t construct[] = {0x51, 0x56, 0x8D, 0x44, 0x24, 0x04, 0x50, 0x8B, 0xF1};
+    constexpr std::uint8_t send[] = {0x6A, 0xFF, 0x68, 0x5F, 0xA0, 0x87, 0};
+    constexpr std::uint8_t unpause[] = {0x8B, 0xC1, 0xC7, 0x40, 0x04, 0x10, 0, 0, 0};
+    const auto matches = [](std::uintptr_t address, const std::uint8_t* bytes, std::size_t size)
+    {
+        const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
+        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, size) &&
+               std::memcmp(code, bytes, size) == 0;
+    };
+    return IsValid() && !IsLoading() && GetPlayMode() == eRPM_Racing &&
+           matches(0x00510840u, construct, sizeof(construct)) && matches(0x00654AF0u, send, sizeof(send)) &&
+           matches(0x00625870u, unpause, sizeof(unpause)) &&
+           matches(
+           game::address::function::AllocateEvent,
+           profile::kExpectedAllocateEventPrologue,
+           sizeof(profile::kExpectedAllocateEventPrologue)
+           );
+}
+
+bool GRaceStatusView::LeavePoliceOperation() const
+{
+    if (!CanLeavePoliceOperation())
+    {
+        return false;
+    }
+    // Pause-menu "quit race to free roam", 550319..550369: EUnPause then
+    // MNotifyRaceAbandoned to the race-flow recipient. The script owns world
+    // teardown. Deliberately omit 603220: it erases the RACER's rival-series
+    // records. Callers have already committed their police outcome or verified
+    // the native boss-event win; neither result is recalculated here.
+    void* event = reinterpret_cast<TAllocateEvent>(GameMemory::Rebase(game::address::function::AllocateEvent))(8u);
+    if (!GameMemory::IsReadable(event, 8u))
+    {
+        return false;
+    }
+    reinterpret_cast<void*(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x00625870u))(event);
+    alignas(4) std::uint32_t message[4]{};
+    reinterpret_cast<void*(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x00510840u))(message);
+    reinterpret_cast<void(CPA_THISCALL*)(void*, std::uint32_t)>(GameMemory::Rebase(0x00654AF0u))(message, 0x20D60DBFu);
+    return true;
+}
+
 std::uint32_t GRaceStatusView::GetCareerCashReward() const
 {
     // Native winner path 0x611B84 requires context 2 (Career), calls

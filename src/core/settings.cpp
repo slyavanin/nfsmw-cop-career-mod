@@ -1,4 +1,11 @@
 #include "core/settings.hpp"
+#include "campaign/police_career.hpp"
+#include "campaign/police_fleet.hpp"
+#include <cstring>
+#include <cwchar>
+#include <cstdio>
+#include <algorithm>
+#include <limits>
 
 #include <cstddef>
 #include "core/constants/settings_constants.hpp"
@@ -13,6 +20,158 @@ constexpr const char* kPluginIni = "SCRIPTS\\CopPlayerAlly.ini";
 constexpr const char* kReworkExtrasIni = "SCRIPTS\\ReworkExtrasSettings.ini";
 constexpr float kPi = 3.14159265358979323846f;
 } // namespace
+
+void SettingsLoader::LoadPoliceCareerBalance()
+{
+    // Immutable during gameplay: changing rank thresholds requires restart.
+    static const bool loaded = []()
+    {
+        constexpr const char* ranksFile = "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Ranks.ini";
+        constexpr const char* rewardsFile = "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Rewards.ini";
+        const auto read = [](const char* file, const char* section, const char* key, std::uint32_t fallback)
+        {
+            char absoluteFile[MAX_PATH]{};
+            const DWORD pathLength = GetFullPathNameA(file, MAX_PATH, absoluteFile, nullptr);
+            if (!pathLength || pathLength >= MAX_PATH)
+                return fallback;
+            char text[64]{};
+            const DWORD length = GetPrivateProfileStringA(section, key, "", text, sizeof(text), absoluteFile);
+            if (!length)
+                return fallback;
+            if (length >= sizeof(text) - 1)
+                return fallback;
+            std::uint64_t value = 0;
+            for (const char* p = text; *p; ++p)
+            {
+                if (*p < '0' || *p > '9')
+                    return fallback;
+                value = value * 10u + static_cast<unsigned>(*p - '0');
+                if (value > std::numeric_limits<std::uint32_t>::max())
+                    return fallback;
+            }
+            return static_cast<std::uint32_t>(value);
+        };
+        const auto readText =
+        [](const char* file, const char* section, const char* key, char* destination, DWORD capacity)
+        {
+            char absoluteFile[MAX_PATH]{};
+            const DWORD pathLength = GetFullPathNameA(file, MAX_PATH, absoluteFile, nullptr);
+            if (!pathLength || pathLength >= MAX_PATH)
+                return false;
+            char value[512]{};
+            const DWORD length = GetPrivateProfileStringA(section, key, "", value, sizeof(value), absoluteFile);
+            if (!length)
+                return true;
+            if (length >= capacity || length >= sizeof(value) - 1)
+                return false;
+            std::memset(destination, 0, capacity);
+            std::memcpy(destination, value, length);
+            return true;
+        };
+        const auto readRussian =
+        [&](const char* file, const char* section, const char* key, wchar_t* destination, int capacity)
+        {
+            char value[512]{};
+            if (!readText(file, section, key, value, sizeof(value)))
+                return false;
+            if (!value[0])
+                return true;
+            std::wmemset(destination, 0, capacity);
+            return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value, -1, destination, capacity) != 0;
+        };
+        PoliceCareerBalance balance{};
+        balance.rankCount = read(ranksFile, "Ranks", "Count", static_cast<std::uint32_t>(balance.rankCount));
+        bool validRanks = balance.rankCount >= 1 && balance.rankCount <= kPoliceCareerRankCount;
+        for (std::size_t i = 0; validRanks && i < balance.rankCount; ++i)
+        {
+            char section[32]{};
+            std::snprintf(section, sizeof(section), "Rank%u", static_cast<unsigned>(i + 1));
+            balance.experienceRequired[i] =
+            read(ranksFile, section, "ExperienceRequired", balance.experienceRequired[i]);
+            validRanks =
+            readText(
+            ranksFile, section, "Name", balance.names[i].data(), static_cast<DWORD>(balance.names[i].size())
+            ) &&
+            readRussian(
+            ranksFile,
+            section,
+            "RussianName",
+            balance.russianNames[i].data(),
+            static_cast<int>(balance.russianNames[i].size())
+            );
+        }
+        balance.arrestExperiencePerHeat = read(rewardsFile, "Arrest", "ExperiencePerHeatLevel", 1000);
+        balance.raceExperiencePercent = read(rewardsFile, "RaceVictory", "ExperiencePercentOfCashReward", 100);
+        if (!validRanks || !PoliceCareerProgression::Configure(balance))
+        {
+            OutputDebugStringA("[CopPlayerAlly] Invalid Ranks.ini; default ranks retained.\n");
+            PoliceCareerBalance defaults{};
+            defaults.arrestExperiencePerHeat = balance.arrestExperiencePerHeat;
+            defaults.raceExperiencePercent = balance.raceExperiencePercent;
+            PoliceCareerProgression::Configure(defaults);
+        }
+        constexpr const char* fleetFile = "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Fleet.ini";
+        auto defaults = PoliceFleetProgression::DefaultConfiguration();
+        for (auto& vehicle : defaults.vehicles)
+            vehicle.rankIndex = static_cast<std::uint8_t>(
+            std::min<std::size_t>(vehicle.rankIndex, PoliceCareerProgression::Ranks().size() - 1)
+            );
+        auto fleet = defaults;
+        bool validFleet = true;
+        for (std::size_t i = 0; i < fleet.vehicles.size(); ++i)
+        {
+            char section[32]{};
+            std::snprintf(section, sizeof(section), "Vehicle%u", static_cast<unsigned>(i + 1));
+            auto& vehicle = fleet.vehicles[i];
+            validFleet =
+            readText(
+            fleetFile, section, "Model", vehicle.modelName.data(), static_cast<DWORD>(vehicle.modelName.size())
+            ) &&
+            validFleet;
+            validFleet = readText(
+                         fleetFile,
+                         section,
+                         "DisplayName",
+                         vehicle.displayName.data(),
+                         static_cast<DWORD>(vehicle.displayName.size())
+                         ) &&
+                         validFleet;
+            validFleet = readRussian(
+                         fleetFile,
+                         section,
+                         "RussianDisplayName",
+                         vehicle.russianDisplayName.data(),
+                         static_cast<int>(vehicle.russianDisplayName.size())
+                         ) &&
+                         validFleet;
+            char rank[32]{};
+            validFleet = readText(fleetFile, section, "Rank", rank, sizeof(rank)) && validFleet;
+            if (rank[0])
+            {
+                bool found = false;
+                for (std::size_t j = 0; j < PoliceCareerProgression::Ranks().size(); ++j)
+                {
+                    char name[32]{};
+                    std::snprintf(name, sizeof(name), "Rank%u", static_cast<unsigned>(j + 1));
+                    if (!std::strcmp(rank, name))
+                    {
+                        vehicle.rankIndex = static_cast<std::uint8_t>(j);
+                        found = true;
+                        break;
+                    }
+                }
+                validFleet = validFleet && found;
+            }
+        }
+        if (!validFleet || !PoliceFleetProgression::Configure(fleet))
+        {
+            OutputDebugStringA("[CopPlayerAlly] Invalid Fleet.ini; default models retained.\n");
+            PoliceFleetProgression::Configure(defaults);
+        }
+        return true;
+    }();
+    (void)loaded;
+}
 
 int SettingsLoader::ParseVirtualKey(const char* text, int fallback)
 {

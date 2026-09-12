@@ -331,6 +331,10 @@ void PursuitComponent::UpdateController()
             m_raceComponent.State().m_pPendingVictoryEvent = nullptr;
             m_raceComponent.State().m_pVictoryPhotoEvent = nullptr;
             m_raceComponent.State().m_bVictoryPhotoSeen = false;
+            m_raceComponent.State().m_nBossOpponentBin = 0;
+            m_raceComponent.State().m_eBossResult = BossOperationResult::None;
+            m_raceComponent.State().m_bBossBriefingPending = false;
+            m_raceComponent.State().m_bBossResultShown = false;
         }
         else
         {

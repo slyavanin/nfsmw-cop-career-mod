@@ -205,5 +205,6 @@ private:
     std::uint32_t m_nMenuCount = 0u;
     std::uint32_t m_nActiveItemCount = 0u;
     bool m_bInstalled = false;
+    bool m_bActivationDispatched = false;
 };
 } // namespace cpa::nfs

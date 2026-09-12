@@ -215,6 +215,11 @@ inline constexpr std::uintptr_t CarSelectNotify = 0x007C1770u;
 inline constexpr std::uintptr_t FEHashUpper = 0x005AF1C0u;
 inline constexpr std::uintptr_t FindFEPresetCar = 0x00748130u;
 inline constexpr std::uintptr_t CreateNewPresetCar = 0x00590A20u;
+// Stock source-record initialization: FEPlayerCarDB constructor 0x590FE3..0x591010.
+inline constexpr std::uintptr_t InitializeFECarRecord = 0x005815B0u;
+inline constexpr std::uintptr_t ConstructPVehicleAttributes = 0x004E4EA0u;
+inline constexpr std::uintptr_t AttributeGet = 0x00454810u;
+inline constexpr std::uintptr_t DestroyAttributeInstance = 0x0045A430u;
 inline constexpr std::uintptr_t CreateNewCareerCar = 0x00599D20u;
 // cFrontendDatabase's native car-stable baseline. GarageMain compares this
 // copy when leaving and routes changes through the ordinary career save path.

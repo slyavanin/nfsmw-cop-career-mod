@@ -8,28 +8,41 @@
 
 namespace cpa
 {
-inline constexpr std::size_t kPoliceFleetVehicleCount = 4;
+inline constexpr std::size_t kPoliceFleetVehicleCount = 10;
+static_assert(kPoliceFleetVehicleCount <= 16, "Fleet notifications use a 16-bit mask");
 
-// A service vehicle becomes purchasable when CurrentBin reaches unlockAtBin. Most
-// Wanted counts down from Blacklist #15 (bin 16) to Razor (bin 1), so smaller
-// values represent later campaign progress.
+// unlockAtBin is resolved from the configured XP rank at startup.
 struct PoliceFleetVehicle final
 {
-    const char* presetName = nullptr;
+    const char* modelName = nullptr;
     const char* assignmentName = nullptr;
     std::uint8_t unlockAtBin = PoliceCampaignFirstBin;
     const char* displayName = nullptr;
     const wchar_t* russianDisplayName = nullptr;
 };
 
+struct PoliceFleetConfiguration final
+{
+    struct Vehicle
+    {
+        std::array<char, 64> modelName{};
+        std::array<char, 128> displayName{};
+        std::array<wchar_t, 128> russianDisplayName{};
+        std::uint8_t rankIndex = 0;
+    };
+    std::array<Vehicle, kPoliceFleetVehicleCount> vehicles{};
+};
+
 class PoliceFleetProgression final
 {
 public:
+    static PoliceFleetConfiguration DefaultConfiguration();
+    static bool Configure(const PoliceFleetConfiguration& configuration);
     static const std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount>& Vehicles();
     static bool IsValidCareerBin(std::uint8_t currentBin);
     static bool IsUnlocked(std::uint8_t currentBin, const PoliceFleetVehicle& vehicle);
     static std::size_t UnlockedVehicleCount(std::uint8_t currentBin);
-    static std::uint8_t UnlockedVehicleMask(std::uint8_t currentBin);
-    static std::uint8_t NewlyUnlockedVehicleMask(std::uint8_t previousBin, std::uint8_t currentBin);
+    static std::uint16_t UnlockedVehicleMask(std::uint8_t currentBin);
+    static std::uint16_t NewlyUnlockedVehicleMask(std::uint8_t previousBin, std::uint8_t currentBin);
 };
 } // namespace cpa

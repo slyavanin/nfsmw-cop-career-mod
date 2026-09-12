@@ -263,6 +263,7 @@ bool PoliceRuntime::InstallCarSfxContainerRecorderHook()
 
 void PoliceRuntime::LoadConfiguration()
 {
+    SettingsLoader::LoadPoliceCareerBalance();
     const Settings settings = SettingsLoader::Load();
     m_config.m_bEnabled = settings.general.enabled;
     m_config.m_bDebugLog = settings.general.debugLog;

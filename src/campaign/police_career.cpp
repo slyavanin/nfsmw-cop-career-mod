@@ -3,25 +3,94 @@
 
 #include <cmath>
 #include <limits>
+#include <cstdio>
+#include <cwchar>
 
 namespace cpa
 {
+PoliceCareerBalance::PoliceCareerBalance()
+{
+    for (std::size_t i = 0; i < kPoliceCareerRankCount; ++i)
+    {
+        experienceRequired[i] = static_cast<std::uint32_t>(i * i * 10000u);
+        std::snprintf(names[i].data(), names[i].size(), "Police rank %u", static_cast<unsigned>(i + 1));
+        std::swprintf(russianNames[i].data(), russianNames[i].size(), L"Ранг полиции %u", static_cast<unsigned>(i + 1));
+    }
+    static constexpr const char* defaults[] = {
+    "Patrol Officer",
+    "Senior Patrol Officer",
+    "Undercover Officer",
+    "Tactical Response Officer",
+    "Pursuit Specialist",
+    "Heavy Response Specialist",
+    "Undercover Pursuit Specialist",
+    "Federal Task Force Officer",
+    "Federal Undercover Officer",
+    "Sergeant, Major Crimes"};
+    static constexpr const wchar_t* russianDefaults[] = {
+    L"Патрульный",
+    L"Старший патрульный",
+    L"Офицер под прикрытием",
+    L"Офицер тактической группы",
+    L"Специалист по преследованию",
+    L"Специалист тяжёлого подкрепления",
+    L"Специалист скрытого преследования",
+    L"Офицер федеральной группы",
+    L"Федеральный офицер под прикрытием",
+    L"Сержант отдела тяжких преступлений"};
+    for (std::size_t i = 0; i < 10; ++i)
+    {
+        std::snprintf(this->names[i].data(), this->names[i].size(), "%s", defaults[i]);
+        std::wcsncpy(russianNames[i].data(), russianDefaults[i], russianNames[i].size() - 1);
+    }
+}
 namespace
 {
-constexpr double kArrestExperiencePerHeatLevel = 1000.0;
-
-constexpr std::array<PoliceCareerRankDefinition, kPoliceCareerRankCount> kRanks{
+PoliceCareerBalance gBalance{};
+std::vector<PoliceCareerRankDefinition> MakeRanks()
+{
+    std::vector<PoliceCareerRankDefinition> result;
+    for (std::size_t i = 0; i < gBalance.rankCount; ++i)
     {
-        {PoliceCareerRank::PatrolOfficer, "POLICE_RANK_PATROL_OFFICER", 16, 13, 0u,},
-        {PoliceCareerRank::SeniorPatrolOfficer, "POLICE_RANK_SENIOR_PATROL", 12, 9, 25000u,},
-        {PoliceCareerRank::PursuitSpecialist, "POLICE_RANK_PURSUIT_SPECIALIST", 8, 5, 100000u,},
-        {PoliceCareerRank::FederalTaskForce, "POLICE_RANK_FEDERAL_TASK_FORCE", 4, 2, 250000u,},
-        {PoliceCareerRank::SergeantMajorCrimes, "POLICE_RANK_SERGEANT_MAJOR_CRIMES", 1, 1, 500000u,},
+        const auto bin = static_cast<std::uint8_t>(16 - i);
+        result.push_back({static_cast<std::uint8_t>(i + 1), gBalance.names[i].data(),
+                          gBalance.russianNames[i].data(), bin,
+                          static_cast<std::uint8_t>(i + 1 == gBalance.rankCount ? 1 : bin),
+                          gBalance.experienceRequired[i]});
     }
-};
+    return result;
+}
+auto kRanks = MakeRanks();
 } // namespace
 
-const std::array<PoliceCareerRankDefinition, kPoliceCareerRankCount>& PoliceCareerProgression::Ranks()
+bool PoliceCareerProgression::Configure(
+const PoliceCareerBalance& balance
+)
+{
+    if (!balance.rankCount || balance.rankCount > kPoliceCareerRankCount || balance.experienceRequired[0])
+        return false;
+    for (std::size_t i = 0; i < balance.rankCount; ++i)
+    {
+        if (
+        (i && balance.experienceRequired[i] <= balance.experienceRequired[i - 1]) || !balance.names[i][0] ||
+        balance.names[i].back() || !balance.russianNames[i][0] || balance.russianNames[i].back())
+            return false;
+    }
+    gBalance = balance;
+    kRanks = MakeRanks();
+    return true;
+}
+
+std::uint32_t PoliceCareerProgression::RaceExperience(
+std::uint32_t cashReward
+)
+{
+    const std::uint64_t reward = static_cast<std::uint64_t>(cashReward) * gBalance.raceExperiencePercent / 100u;
+    const auto maximum = std::numeric_limits<std::uint32_t>::max();
+    return reward >= maximum ? maximum : static_cast<std::uint32_t>(reward);
+}
+
+const std::vector<PoliceCareerRankDefinition>& PoliceCareerProgression::Ranks()
 {
     return kRanks;
 }
@@ -73,7 +142,7 @@ std::uint32_t PoliceCareerProgression::ArrestExperience(float heat)
         return 0u;
     }
     // Heat rises fractionally between pursuit levels. Only a reached level counts.
-    const double reward = std::floor(static_cast<double>(heat)) * kArrestExperiencePerHeatLevel;
+    const double reward = std::floor(static_cast<double>(heat)) * gBalance.arrestExperiencePerHeat;
     constexpr auto maximum = std::numeric_limits<std::uint32_t>::max();
     return reward >= maximum ? maximum : static_cast<std::uint32_t>(reward);
 }

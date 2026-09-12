@@ -118,19 +118,37 @@ bool CPoliceCareerMenu::Register(
     }
 
     const nfs::CIconScrollerMenuFramework::SItemDescriptor subItems[] = {
-        {
-            "continue_police_career",
-            kContinueCareerIconHash,
-            0u,
-            kContinueLanguageHash,
-            0u,
-            m_szContinueLabel,
-            this,
-            &ActivateSubMenuItem,
-        },
-        {"new_police_career", kNewCareerIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true,},
-        {"load_police_career", kLoadCareerIconHash, 0u, 0u, 0u, m_szMotorPoolLabel, this, &ActivateSubMenuItem,},
-        {"save_police_career", kSaveCareerIconHash, 0u, 0u, 0u, nullptr, this, nullptr,},
+    {
+    "continue_police_career",
+    kContinueCareerIconHash,
+    0u,
+    kContinueLanguageHash,
+    0u,
+    m_szContinueLabel,
+    this,
+    &ActivateSubMenuItem,
+    },
+    {"new_police_career", kNewCareerIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
+    {
+    "load_police_career",
+    kLoadCareerIconHash,
+    0u,
+    0u,
+    0u,
+    m_szMotorPoolLabel,
+    this,
+    &ActivateSubMenuItem,
+    },
+    {
+    "save_police_career",
+    kSaveCareerIconHash,
+    0u,
+    0u,
+    0u,
+    nullptr,
+    this,
+    nullptr,
+    },
     };
     nfs::CIconScrollerMenuFramework::SMenuDescriptor subMenu{};
     subMenu.szId = "police_career_submenu";
@@ -337,7 +355,10 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
         return true;
     }
 
-    if (action.nItem == 0u)
+    const auto icon = GameMemory::IsReadable(action.pOption, game::layout::IconOptionSize)
+                      ? game::Field<std::uint32_t>(action.pOption, game::layout::IconOptionIconHash)
+                      : 0u;
+    if (icon == kContinueCareerIconHash)
     {
         if (!m_pProfile->EnsureActivePoliceProfile())
         {
@@ -352,7 +373,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
         Log("Police Continue delegated to the stock resume event");
         return false;
     }
-    if (action.nItem == 1u)
+    if (icon == kLoadCareerIconHash)
     {
         if (!m_pProfile->EnsureActivePoliceProfile())
         {
@@ -381,6 +402,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
     {
         m_pProfile->RefreshFromActiveUserProfile();
     }
+    RefreshLocalizedText();
     const bool bPoliceProfile = m_pProfile && m_pProfile->HasActivePoliceProfile();
     const auto policeState = bPoliceProfile ? m_pProfile->State() : CPoliceCareerProfile::SState{};
     const std::uint8_t nCurrentBin = policeState.ServiceBin();
@@ -409,7 +431,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
     if (bPoliceProfile)
     {
         wsprintfA(szExperience, "%lu XP", static_cast<unsigned long>(policeState.nExperience));
-        wsprintfA(szRank, "%u/5", static_cast<unsigned>(nRank));
+        wsprintfA(szRank, "%u/%u", static_cast<unsigned>(nRank), static_cast<unsigned>(ranks.size()));
         const auto remaining = PoliceCareerProgression::ExperienceToNextRank(policeState.nExperience);
         if (remaining != 0u)
         {
@@ -429,7 +451,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
 
     nfs::CFEngPackage package(kMainMenuSubPackage);
     const bool bExperienceLabel = package.SetTextNode(kCareerLabelObjectHash, m_szExperienceLabel);
-    const bool bRankLabel = package.SetTextNode(kBountyLabelObjectHash, m_szRankLabel);
+    const bool bRankLabel = package.SetLiteralTextNode(kBountyLabelObjectHash, m_szRankLabel);
     const bool bNextRankLabel = package.SetTextNode(kCashLabelObjectHash, m_szNextRankLabel);
     const bool bExperience = package.SetTextNode(kCareerDataObjectHash, szExperience);
     const bool bRank = package.SetTextNode(kBountyDataObjectHash, szRank);
@@ -564,20 +586,18 @@ void CPoliceCareerMenu::RefreshLocalizedText()
         const char* english;
         const wchar_t* russian;
     };
+    const auto rank = m_pProfile && m_pProfile->HasActivePoliceProfile()
+                      ? &PoliceCareerProgression::RankForExperience(m_pProfile->State().nExperience)
+                      : nullptr;
     const SText texts[] = {
-        {m_szEntryLabel, sizeof(m_szEntryLabel), "Police", L"Полиция"},
-        {
-            m_szPrologueWarning,
-            sizeof(m_szPrologueWarning),
-            "Complete the main Career prologue in the current profile first.",
-            L"Сначала пройдите пролог основной карьеры в текущем профиле."
-        },
-        {m_szMenuTitle, sizeof(m_szMenuTitle), "Police menu", L"Меню полиции"},
-        {m_szContinueLabel, sizeof(m_szContinueLabel), "Continue", L"Продолжить"},
-        {m_szMotorPoolLabel, sizeof(m_szMotorPoolLabel), "Motor Pool", L"Автопарк"},
-        {m_szExperienceLabel, sizeof(m_szExperienceLabel), "Experience:", L"Опыт:"},
-        {m_szRankLabel, sizeof(m_szRankLabel), "Rank:", L"Ранг:"},
-        {m_szNextRankLabel, sizeof(m_szNextRankLabel), "To rank (XP):", L"До звания (XP):"},
+    {m_szEntryLabel, sizeof(m_szEntryLabel), "Police", L"Полиция"},
+    {m_szPrologueWarning, sizeof(m_szPrologueWarning), "Complete the main Career prologue in the current profile first.", L"Сначала пройдите пролог основной карьеры в текущем профиле."},
+    {m_szMenuTitle, sizeof(m_szMenuTitle), "Police menu", L"Меню полиции"},
+    {m_szContinueLabel, sizeof(m_szContinueLabel), "Continue", L"Продолжить"},
+    {m_szMotorPoolLabel, sizeof(m_szMotorPoolLabel), "Motor Pool", L"Автопарк"},
+    {m_szExperienceLabel, sizeof(m_szExperienceLabel), "Experience:", L"Опыт:"},
+    {m_szRankLabel, sizeof(m_szRankLabel), rank ? rank->displayName : "Rank:", rank ? rank->russianDisplayName : L"Ранг:"},
+    {m_szNextRankLabel, sizeof(m_szNextRankLabel), "To rank (XP):", L"До звания (XP):"},
     };
     for (const auto& text : texts)
     {

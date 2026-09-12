@@ -63,9 +63,14 @@ public:
     bool IsDrivingSessionActive() const;
     bool SetActivelyRacing(bool bActive) const;
     bool PublishPoliceResult(void* pPlayer, bool bVictory) const;
+    bool EnsureBlacklistRaceWin(void* player) const;
 
     void* GetParameters() const;
     int GetRaceType() const;
+    // Native Blacklist number (15 Sonny .. 1 Razor), zero for other events.
+    int GetBlacklistOpponentBin() const;
+    bool CanLeavePoliceOperation() const;
+    bool LeavePoliceOperation() const;
     float GetMaximumHeatLevel() const;
     std::uint32_t GetCareerCashReward() const;
     int GetRacerCount() const;
