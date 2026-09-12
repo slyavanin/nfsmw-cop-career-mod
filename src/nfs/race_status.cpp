@@ -1,4 +1,5 @@
 #include "nfs/race_status.hpp"
+#include "nfs/activity.hpp"
 #include "nfs/mw05/constants.hpp"
 
 #include <algorithm>
@@ -659,59 +660,30 @@ bool GRaceStatusView::ShowPostRaceResults() const
     return true;
 }
 
-bool GRaceStatusView::NotifyPoliceRacePlacement(void* player, std::uint32_t& activityKey) const
+bool GRaceStatusView::QueueBossRaceVictory(void* player, std::uint32_t& queuedActivityKey) const
 {
-    activityKey = 0u;
-    // The running race subscribes to MNotifyRacePlacement, not to
-    // MNotifyFinished. NotifyRaceFinished records standings/rewards but
-    // does not send placement to the owning gameplay activity.
-    constexpr std::uint8_t resolveSignature[] = {
-        0x8B, 0x01, 0x8B, 0x0D, 0x0C, 0xE0, 0x91, 0x00,
-        0x50, 0xE8, 0x42, 0xAF, 0xFF, 0xFF
-    };
-    constexpr std::uint8_t notifySignature[] = {
-        0x83, 0xEC, 0x20, 0x8B, 0x54, 0x24, 0x24, 0x51,
-        0x8B, 0x4C, 0x24, 0x30, 0x8B, 0xC4
-    };
-    const auto resolveAddress = GameMemory::Rebase(game::address::function::ResolveGameplayActivity);
-    const auto notifyAddress = GameMemory::Rebase(game::address::function::NotifyRacePlacement);
-    const auto matches = [](std::uintptr_t address, const std::uint8_t* bytes, std::size_t size)
-    {
-        const auto* code = reinterpret_cast<const void*>(address);
-        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, size) &&
-               std::memcmp(code, bytes, size) == 0;
-    };
+    constexpr std::size_t COMPACT_RECORD_OFFSET = 0x04u;
+    constexpr int WINNING_PLACE = 1;
+    queuedActivityKey = 0u;
     void* parameters = GetParameters();
-    auto** manager = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E00Cu));
     if (!IsValid() || IsLoading() || GetPlayMode() != eRPM_Racing || !GetBlacklistOpponentBin() ||
-        !FindRacer(player).IsFinished() || !GameMemory::IsReadable(player, 12u) ||
-        !GameMemory::IsReadable(parameters, 8u) || !GameMemory::IsReadable(manager) || !*manager ||
-        !matches(resolveAddress, resolveSignature, sizeof(resolveSignature)) ||
-        !matches(notifyAddress, notifySignature, sizeof(notifySignature)))
+        !FindRacer(player).IsFinished() || !GameMemory::IsReadable(parameters, 8u))
     {
         return false;
     }
-    // Career parameters use the compact record at +4. 600A46..600A89
-    // matches record+0 against the activity key supplied by SetRaceActivity
-    // (6031F0). Record+14, returned by 5FAB40, is the *race win* key and
-    // must not be substituted here. Restrict this adapter to compact bosses.
-    const auto* record = game::Field<const std::uint32_t*>(parameters, 4u);
-    if (!GameMemory::IsReadable(record) || !record[0])
+    // SetRaceActivity (6031F0 -> 600A20) uses compact record+0 as the
+    // activity key. Record+14 is a different key used for career wins.
+    const auto* record = game::Field<const std::uint32_t*>(parameters, COMPACT_RECORD_OFFSET);
+    if (!GameMemory::IsReadable(record))
     {
         return false;
     }
-    std::uint32_t key = record[0];
-    void* activity = reinterpret_cast<void*(CPA_THISCALL*)(const std::uint32_t*)>(resolveAddress)(&key);
-    if (!GameMemory::IsReadable(activity, 12u))
+    const GActivityView activity(record[0]);
+    if (!activity.NotifyRacePlacement(static_cast<NFSPluginSDK::MW05::ISimable*>(player), WINNING_PLACE))
     {
         return false;
     }
-    // Game.NotifyRacePlacement(activity, racer, placement), 60AA00:
-    // 6044C0 constructs a 28-byte message with activity key at +10,
-    // ISimable handle at +14, placement at +18. 654AF0 queues a copy.
-    // Only report the police winner; an arrested boss remains busted/DNF.
-    reinterpret_cast<void(CPA_CDECL*)(void*, void*, int)>(notifyAddress)(activity, player, 1);
-    activityKey = key;
+    queuedActivityKey = activity.GetKey();
     return true;
 }
 

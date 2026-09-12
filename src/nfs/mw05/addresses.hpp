@@ -89,6 +89,8 @@ inline constexpr std::uintptr_t ShowWinningPostRaceScreen = 0x0060E240u;
 inline constexpr std::uintptr_t ResolveGameplayActivity = 0x005E29E0u;
 // Game.NotifyRacePlacement: cdecl void(GActivity*, ISimable*, int placement).
 inline constexpr std::uintptr_t NotifyRacePlacement = 0x0060AA00u;
+// Game.NotifyActivityFinsihed (native spelling): cdecl void(GActivity*).
+inline constexpr std::uintptr_t NotifyActivityFinished = 0x00605420u;
 // The game's frame-event arena allocator. Native event producers allocate
 // their variable-sized E* messages here before invoking the event
 // constructor.

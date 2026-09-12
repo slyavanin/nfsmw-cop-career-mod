@@ -225,9 +225,9 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 m_raceState.m_pVictoryPhotoEvent = event;
                 m_raceState.m_bVictoryPhotoSeen = false;
                 m_raceState.m_bPostRaceResultsPending = true;
-                std::uint32_t activityKey = 0u;
+                std::uint32_t queuedActivityKey = 0u;
                 const bool queued = m_raceState.m_nBossOpponentBin
-                    ? finishedRace.NotifyPoliceRacePlacement(player, activityKey)
+                    ? finishedRace.QueueBossRaceVictory(player, queuedActivityKey)
                     : finishedRace.ShowWinningPostRaceScreen();
                 if (!queued)
                 {
@@ -254,7 +254,7 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                     std::snprintf(
                         line, sizeof(line),
                         "police boss placement queued: activity=%08X player=%p rank=1; awaiting native event transition",
-                        static_cast<unsigned int>(activityKey), player
+                        static_cast<unsigned int>(queuedActivityKey), player
                     );
                     m_log(line);
                     return;

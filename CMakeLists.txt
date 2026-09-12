@@ -120,6 +120,9 @@ add_library(CopPlayerAlly SHARED
     src/hud/police_hud.hpp
     src/hud/types/hud_state.hpp
 
+    src/nfs/activity.cpp
+    src/nfs/activity.hpp
+    src/nfs/mw05/activity.hpp
     src/nfs/collision_filters.cpp
     src/nfs/collision_filters.hpp
     src/nfs/cop_manager.cpp
@@ -299,7 +302,10 @@ if(CPA_BUILD_LOAD_TEST)
         src/nfs/perpetrator.cpp
         src/nfs/pursuit.cpp
         src/nfs/race_status.cpp
-        src/nfs/collision_filters.cpp
+        src/nfs/activity.cpp
+    src/nfs/activity.hpp
+    src/nfs/mw05/activity.hpp
+    src/nfs/collision_filters.cpp
         src/nfs/vehicle.cpp
         src/pursuit/player_attachable.cpp
         src/hooks/player_pursuit_ai_bridge.cpp

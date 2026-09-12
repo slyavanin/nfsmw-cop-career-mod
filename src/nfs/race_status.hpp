@@ -62,7 +62,9 @@ public:
     bool IsRaceTimerRunning() const;
     bool IsDrivingSessionActive() const;
     bool SetActivelyRacing(bool bActive) const;
+    // Publish standings only; this does not advance the native race scenario.
     bool PublishPoliceResult(void* pPlayer, bool bVictory) const;
+    // Verify/record the career win without replaying finish rewards.
     bool EnsureBlacklistRaceWin(void* player) const;
 
     void* GetParameters() const;
@@ -77,7 +79,12 @@ public:
     bool ShowRaceOverMessage() const;
     bool ShowPostRaceResults() const;
     bool ShowWinningPostRaceScreen() const;
-    bool NotifyPoliceRacePlacement(void* player, std::uint32_t& activityKey) const;
+    // After publishing/recording the win, queue first place for the boss
+    // scenario through Game.NotifyRacePlacement. Call once per victory.
+    // true means queued, not that the frontend/world transition has finished.
+    // queuedActivityKey receives the current activity key on success, otherwise
+    // zero. It is diagnostic output, never a caller-supplied event selector.
+    bool QueueBossRaceVictory(void* player, std::uint32_t& queuedActivityKey) const;
     GRacerInfoView GetRacer(int nIndex) const;
     GRacerInfoView FindRacer(void* pSimable) const;
     bool ContainsRacer(void* pSimable) const;
