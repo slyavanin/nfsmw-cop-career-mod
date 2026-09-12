@@ -536,8 +536,7 @@ bool GRaceStatusView::LeavePoliceOperation() const
     // Pause-menu "quit race to free roam", 550319..550369: EUnPause then
     // MNotifyRaceAbandoned to the race-flow recipient. The script owns world
     // teardown. Deliberately omit 603220: it erases the RACER's rival-series
-    // records. Callers have already committed their police outcome or verified
-    // the native boss-event win; neither result is recalculated here.
+    // records. This path is for failed police operations, never boss victories.
     void* event = reinterpret_cast<TAllocateEvent>(GameMemory::Rebase(game::address::function::AllocateEvent))(8u);
     if (!GameMemory::IsReadable(event, 8u))
     {
@@ -657,6 +656,28 @@ bool GRaceStatusView::ShowPostRaceResults() const
     }
 
     reinterpret_cast<TConstructShowResultsEvent>(constructAddress)(pEvent, POST_RACE_RESULTS, RESPECT_FRONTEND_GATE);
+    return true;
+}
+
+bool GRaceStatusView::EnterPostRaceFlow() const
+{
+    // Registered as Game.EnterPostRaceFlow at 61EA2B..61EA35.
+    // 611F20 -> 6021B0 -> 60DEB0 stops race timers and closes activity,
+    // then 60AC20 opens PhotoFinish. Calling 60E240 alone skips that cleanup.
+    constexpr std::uint8_t signature[] = {
+        0x8B, 0x0D, 0x00, 0xE0, 0x91, 0x00, 0x83, 0xEC, 0x14,
+        0x56, 0x57, 0xE8, 0x80, 0x02, 0xFF, 0xFF,
+        0xE8, 0x7B, 0xBF, 0xFF, 0xFF
+    };
+    const auto address = GameMemory::Rebase(game::address::function::EnterPostRaceFlow);
+    const auto* code = reinterpret_cast<const void*>(address);
+    if (!IsValid() || !GetParameters() || IsLoading() || GetPlayMode() != eRPM_Racing ||
+        !GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(signature)) ||
+        std::memcmp(code, signature, sizeof(signature)) != 0)
+    {
+        return false;
+    }
+    reinterpret_cast<void(CPA_CDECL*)()>(address)();
     return true;
 }
 

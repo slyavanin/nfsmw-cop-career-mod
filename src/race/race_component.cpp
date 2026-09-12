@@ -216,8 +216,8 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 }
                 m_log("police boss victory: native event win flag verified before PhotoFinish");
             }
-            // Open the verified native photo entry, then observe its actual
-            // package lifetime before handing off to race results.
+            // Boss races need the full native post-race entry: PhotoFinish
+            // alone leaves race activity alive when the series menu closes.
             const auto finishedRace = GRaceStatusView::Get();
             if (finishedRace.GetParameters() == event && player == m_pursuitComponent.PlayerSimable() && finishedRace.
                 FindRacer(player).IsFinished())
@@ -225,10 +225,23 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 m_raceState.m_pVictoryPhotoEvent = event;
                 m_raceState.m_bVictoryPhotoSeen = false;
                 m_raceState.m_bPostRaceResultsPending = true;
-                const bool queued = finishedRace.ShowWinningPostRaceScreen();
+                const bool queued = m_raceState.m_nBossOpponentBin
+                    ? finishedRace.EnterPostRaceFlow()
+                    : finishedRace.ShowWinningPostRaceScreen();
                 if (!queued)
                 {
                     m_raceState.m_pVictoryPhotoEvent = nullptr;
+                    if (m_raceState.m_nBossOpponentBin)
+                    {
+                        m_raceState.m_pPendingVictoryPlayer = player;
+                        m_raceState.m_pPendingVictoryEvent = event;
+                        if (!m_raceState.m_bBossExitFailureLogged)
+                        {
+                            m_raceState.m_bBossExitFailureLogged = true;
+                            m_log("police boss post-race entry unavailable; victory retained for retry");
+                        }
+                        return;
+                    }
                 }
                 else
                 {
@@ -236,7 +249,9 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 }
                 m_log(
                     queued
-                        ? "police victory PhotoFinish invoked; awaiting photo close"
+                        ? (m_raceState.m_nBossOpponentBin
+                            ? "police boss native post-race flow invoked; awaiting PhotoFinish/series transition"
+                            : "police victory PhotoFinish invoked; awaiting photo close")
                         : "police victory photo unavailable; results pending"
                 );
             }
@@ -259,25 +274,9 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 "PostRace_Results.fng"
             ).IsLoaded())
         {
-            if (m_raceState.m_bBossVictoryExitRequested && race.IsFreeroam())
-            {
-                m_log("police boss exit confirmed: native play mode is free roam");
-            }
-            m_raceState.m_bBossVictoryExitRequested = false;
             m_raceState.m_pVictoryPhotoEvent = nullptr;
             m_raceState.m_bVictoryPhotoSeen = false;
             m_raceState.m_bPostRaceResultsPending = false;
-            return;
-        }
-        if (m_raceState.m_bBossVictoryExitRequested)
-        {
-            if (
-            !race.IsLoading() && GetTickCount() - m_raceState.m_dwBossVictoryExitAt > 5000u &&
-            !m_raceState.m_bBossExitFailureLogged)
-            {
-                m_raceState.m_bBossExitFailureLogged = true;
-                m_log("police boss exit not confirmed: same native race remains after exit request");
-            }
             return;
         }
         if (nfs::CFEngPackage("InGamePhotoMaster.fng").IsLoaded())
@@ -301,16 +300,13 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
             {
                 return;
             }
-            // Same-event identity was checked above. A newly launched race
-            // must never receive the previous event's outro completion.
-            if (!race.LeavePoliceOperation())
-            {
-                return;
-            }
-            m_raceState.m_bBossVictoryExitRequested = true;
-            m_raceState.m_dwBossVictoryExitAt = GetTickCount();
-            m_raceState.m_bBossExitFailureLogged = false;
-            m_log("police boss series menu closed: native free-roam exit requested; recorded race win retained");
+            // PhotoFinish/series UI sends MFlowReadyForOutro itself
+            // (5A818B/5A822F). Never replace it with MNotifyRaceAbandoned:
+            // that bypasses successful completion of the rival series.
+            m_raceState.m_pVictoryPhotoEvent = nullptr;
+            m_raceState.m_bVictoryPhotoSeen = false;
+            m_raceState.m_bPostRaceResultsPending = false;
+            m_log("police boss PhotoFinish closed: completion retained by native rival-series flow");
             return;
         }
         m_raceState.m_pVictoryPhotoEvent = nullptr;
@@ -409,7 +405,6 @@ bool RaceComponent::UpdatePoliceRaceObjective(void* playerVehicle, void* playerS
     {
         m_raceState.m_pCompletedPoliceRaceEvent = nullptr;
         m_raceState.m_bVictoryFinishNotified = false;
-        m_raceState.m_bBossVictoryExitRequested = false;
         m_raceState.m_nBossOpponentBin = GRaceStatusView::Get().GetBlacklistOpponentBin();
         m_raceState.m_eBossResult = BossOperationResult::None;
         m_raceState.m_bBossResultShown = false;

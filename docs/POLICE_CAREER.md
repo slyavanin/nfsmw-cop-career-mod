@@ -110,19 +110,25 @@ native Blacklist race. Police sidecar statistics remain separate.
 Before PhotoFinish, the event's native career-win bit (record+4, mask 2) is
 verified. If missing, native RecordRaceResult (602320) records the outcome after
 restoring the finished player at rank one; the finish notifier and rewards are
-not replayed on retries. Rival PhotoFinish owns continuation of the series;
-the mod does not enqueue generic standings after its closure. Once PhotoFinish
-and InGameRivalChallenge are both closed and gameplay is unpaused, a still-active
-completed event uses the native pause-menu exit sequence (EUnPause followed by
-MNotifyRaceAbandoned), omitting the separate 603220 rival-record erasure. Event
-identity and loading guards protect a newly launched race. The request is sent
-once, and the handler retains pending state until the event changes or free roam
-is observed; a same-event timeout is logged separately.
+not replayed on retries. Boss victories enter `Game.EnterPostRaceFlow` (611F20,
+registered at 61EA2B), rather than calling only ShowWinningPostRaceScreen (60E240).
+The full entry finalizes racer statistics (6021B0), stops race timers and closes
+activity through 60DEB0, and then opens the native post-race presentation.
+PhotoFinish checks the boss's required event wins at 5A80AC..5A80EA and owns
+continuation of the series. Its native handlers send MFlowReadyForOutro
+(5A818B/5A822F). The mod does not send MNotifyRaceAbandoned after victory or
+replace the rival UI with generic standings. Failed operations retain their
+separate exit path. An unavailable post-race entry keeps the victory pending
+without repeating the finish notifier or its rewards.
 
-Live Rider inspection on 2026-09-12 confirmed why the previous outro-only handoff
-was insufficient: after the logged MFlowReadyForOutro request, PlayMode remained
-1, IsLoading was 0, ActivelyRacing was 0, RaceTimerRunning was 1 and RacerCount
-was 2. The replacement exit has not yet been validated in a rebuilt game session.
+The 2026-09-12 log showed both boss arrests recorded as wins, followed by the
+mod's forced free-roam exit. That exit bypassed the successful series flow;
+checking one event's win bit was insufficient evidence of series completion.
+The replacement was checked against the disassembly for installed speed.exe
+SHA256 `325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968`.
+Build, installation and gameplay validation remain outstanding. Verify the
+first race's continuation and the final race's boss completion after arrest,
+including the next Blacklist entry and persistence after saving/reloading.
 
 A suspect finish or disabled patrol vehicle retains the police failure notice
 and return to patrol. Neither case preparation nor a different police case

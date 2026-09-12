@@ -39,8 +39,6 @@ struct RaceState
     void* m_pPendingVictoryPlayer = nullptr;
     void* m_pPendingVictoryEvent = nullptr;
     bool m_bVictoryFinishNotified = false;
-    bool m_bBossVictoryExitRequested = false;
-    DWORD m_dwBossVictoryExitAt = 0;
     bool m_bRaceDefeatMessagePending = false;
     bool m_bRaceDefeatMessageShown = false;
     DWORD m_dwRaceDefeatMessageAt = 0;
