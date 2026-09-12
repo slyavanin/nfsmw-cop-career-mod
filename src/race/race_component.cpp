@@ -216,8 +216,8 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 }
                 m_log("police boss victory: native event win flag verified before PhotoFinish");
             }
-            // The boss scenario must receive its post-race message before
-            // it can consume the rival menu's continuation or outro.
+            // Complete the actual boss activity so the owning scenario can
+            // select its next event and run the post-race presentation.
             const auto finishedRace = GRaceStatusView::Get();
             if (finishedRace.GetParameters() == event && player == m_pursuitComponent.PlayerSimable() && finishedRace.
                 FindRacer(player).IsFinished())
@@ -225,8 +225,9 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 m_raceState.m_pVictoryPhotoEvent = event;
                 m_raceState.m_bVictoryPhotoSeen = false;
                 m_raceState.m_bPostRaceResultsPending = true;
+                std::uint32_t activityKey = 0u;
                 const bool queued = m_raceState.m_nBossOpponentBin
-                    ? finishedRace.RequestPostRaceFlow()
+                    ? finishedRace.NotifyPoliceRacePlacement(player, activityKey)
                     : finishedRace.ShowWinningPostRaceScreen();
                 if (!queued)
                 {
@@ -247,11 +248,20 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 {
                     m_raceState.m_bVictoryPhotoSeen = nfs::CFEngPackage("InGamePhotoMaster.fng").IsLoaded();
                 }
+                if (queued && m_raceState.m_nBossOpponentBin)
+                {
+                    char line[160]{};
+                    std::snprintf(
+                        line, sizeof(line),
+                        "police boss placement queued: activity=%08X player=%p rank=1; awaiting native event transition",
+                        static_cast<unsigned int>(activityKey), player
+                    );
+                    m_log(line);
+                    return;
+                }
                 m_log(
                     queued
-                        ? (m_raceState.m_nBossOpponentBin
-                            ? "police boss MEnterPostRaceFlow queued; awaiting native event transition"
-                            : "police victory PhotoFinish invoked; awaiting photo close")
+                        ? "police victory PhotoFinish invoked; awaiting photo close"
                         : "police victory photo unavailable; results pending"
                 );
             }

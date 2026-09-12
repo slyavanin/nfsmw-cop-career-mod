@@ -77,7 +77,7 @@ public:
     bool ShowRaceOverMessage() const;
     bool ShowPostRaceResults() const;
     bool ShowWinningPostRaceScreen() const;
-    bool RequestPostRaceFlow() const;
+    bool NotifyPoliceRacePlacement(void* player, std::uint32_t& activityKey) const;
     GRacerInfoView GetRacer(int nIndex) const;
     GRacerInfoView FindRacer(void* pSimable) const;
     bool ContainsRacer(void* pSimable) const;

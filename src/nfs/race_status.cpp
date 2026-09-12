@@ -659,37 +659,59 @@ bool GRaceStatusView::ShowPostRaceResults() const
     return true;
 }
 
-bool GRaceStatusView::RequestPostRaceFlow() const
+bool GRaceStatusView::NotifyPoliceRacePlacement(void* player, std::uint32_t& activityKey) const
 {
-    // MEnterPostRaceFlow is registered for the race-flow recipient at
-    // 648A89..648A94. Game.EnterPostRaceFlow (611F20) is only a script
-    // action: calling it directly opens PhotoFinish without advancing the
-    // script that consumes the rival menu's next-event/outro messages.
-    constexpr std::uint8_t typeSignature[] = {
-        0x64, 0xA1, 0x00, 0x00, 0x00, 0x00,
-        0x8A, 0x0D, 0x00, 0x05, 0x92, 0x00
+    activityKey = 0u;
+    // The running race subscribes to MNotifyRacePlacement, not to
+    // MNotifyFinished. NotifyRaceFinished records standings/rewards but
+    // does not send placement to the owning gameplay activity.
+    constexpr std::uint8_t resolveSignature[] = {
+        0x8B, 0x01, 0x8B, 0x0D, 0x0C, 0xE0, 0x91, 0x00,
+        0x50, 0xE8, 0x42, 0xAF, 0xFF, 0xFF
     };
-    constexpr std::uint8_t sendSignature[] = {0x6A, 0xFF, 0x68, 0x5F, 0xA0, 0x87, 0x00};
-    const auto typeAddress = GameMemory::Rebase(game::address::function::GetEnterPostRaceFlowMessageType);
-    const auto sendAddress = GameMemory::Rebase(game::address::function::SendRaceFlowMessage);
+    constexpr std::uint8_t notifySignature[] = {
+        0x83, 0xEC, 0x20, 0x8B, 0x54, 0x24, 0x24, 0x51,
+        0x8B, 0x4C, 0x24, 0x30, 0x8B, 0xC4
+    };
+    const auto resolveAddress = GameMemory::Rebase(game::address::function::ResolveGameplayActivity);
+    const auto notifyAddress = GameMemory::Rebase(game::address::function::NotifyRacePlacement);
     const auto matches = [](std::uintptr_t address, const std::uint8_t* bytes, std::size_t size)
     {
         const auto* code = reinterpret_cast<const void*>(address);
         return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, size) &&
                std::memcmp(code, bytes, size) == 0;
     };
-    if (!IsValid() || !GetParameters() || IsLoading() || GetPlayMode() != eRPM_Racing ||
-        !matches(typeAddress, typeSignature, sizeof(typeSignature)) ||
-        !matches(sendAddress, sendSignature, sizeof(sendSignature)))
+    void* parameters = GetParameters();
+    auto** manager = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E00Cu));
+    if (!IsValid() || IsLoading() || GetPlayMode() != eRPM_Racing || !GetBlacklistOpponentBin() ||
+        !FindRacer(player).IsFinished() || !GameMemory::IsReadable(player, 12u) ||
+        !GameMemory::IsReadable(parameters, 8u) || !GameMemory::IsReadable(manager) || !*manager ||
+        !matches(resolveAddress, resolveSignature, sizeof(resolveSignature)) ||
+        !matches(notifyAddress, notifySignature, sizeof(notifySignature)))
     {
         return false;
     }
-    // Native M* header: type, recipient, byte size, reserved. The type
-    // getter is cdecl(uint32_t*); Send is thiscall(message, recipient) and
-    // copies the message into its event arena before returning (62BA50).
-    alignas(4) std::uint32_t message[4] = {0u, 0u, 16u, 0u};
-    reinterpret_cast<std::uint32_t*(CPA_CDECL*)(std::uint32_t*)>(typeAddress)(&message[0]);
-    reinterpret_cast<void(CPA_THISCALL*)(void*, std::uint32_t)>(sendAddress)(message, 0x20D60DBFu);
+    // Career parameters use the compact record at +4. 600A46..600A89
+    // matches record+0 against the activity key supplied by SetRaceActivity
+    // (6031F0). Record+14, returned by 5FAB40, is the *race win* key and
+    // must not be substituted here. Restrict this adapter to compact bosses.
+    const auto* record = game::Field<const std::uint32_t*>(parameters, 4u);
+    if (!GameMemory::IsReadable(record) || !record[0])
+    {
+        return false;
+    }
+    std::uint32_t key = record[0];
+    void* activity = reinterpret_cast<void*(CPA_THISCALL*)(const std::uint32_t*)>(resolveAddress)(&key);
+    if (!GameMemory::IsReadable(activity, 12u))
+    {
+        return false;
+    }
+    // Game.NotifyRacePlacement(activity, racer, placement), 60AA00:
+    // 6044C0 constructs a 28-byte message with activity key at +10,
+    // ISimable handle at +14, placement at +18. 654AF0 queues a copy.
+    // Only report the police winner; an arrested boss remains busted/DNF.
+    reinterpret_cast<void(CPA_CDECL*)(void*, void*, int)>(notifyAddress)(activity, player, 1);
+    activityKey = key;
     return true;
 }
 

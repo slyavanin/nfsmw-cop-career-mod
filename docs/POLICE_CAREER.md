@@ -110,27 +110,41 @@ native Blacklist race. Police sidecar statistics remain separate.
 Before PhotoFinish, the event's native career-win bit (record+4, mask 2) is
 verified. If missing, native RecordRaceResult (602320) records the outcome after
 restoring the finished player at rank one; the finish notifier and rewards are
-not replayed on retries. Boss victories queue `MEnterPostRaceFlow` for the
-native race script (recipient 20D60DBF), which owns post-race presentation and
-the next selected rival event. Calling `Game.EnterPostRaceFlow` (611F20)
-directly only executes the presentation/cleanup action; it does not move the
-script into the phase that handles the menu's continuation/outro messages.
-The mod neither opens a second PhotoFinish nor abandons a successful race.
-Closing PhotoFinish is no longer treated as proof of race completion.
-An unavailable message entry keeps the result pending without replaying rewards.
+not replayed on retries. Boss victories send the player's winning placement
+through `Game.NotifyRacePlacement(activity, player, 1)` after recording the
+result. The activity is resolved from the current race parameters. This is
+separate from NotifyRaceFinished, which writes standings/rewards but does not
+send MNotifyRacePlacement. The native scenario owns post-race presentation and
+the next rival event. The mod does not directly open PhotoFinish or abandon a
+successful race.
 
-Static ABI evidence for installed speed.exe SHA256
+Live debugger evidence, 2026-09-13, speed.exe PID 418473:
+- After arrest, GRaceStatus still had play mode 1, active flag 1 and timer
+  running 1, despite player rank 1/Finished and opponent rank 2/Busted.
+- The script subscription map rooted at global 91E0D0 had zero subscribers for
+  MNotifyFinished (type 0EF58DC9). Thus the previous activity-finished message
+  could not advance this state. MEnterPostRaceFlow was also absent.
+- MNotifyRacePlacement (122C89F1) had two live subscribers, including the
+  current boss activity resolved from key DCB04C3E. The player simable's
+  handle was 1. The replacement reports that activity, racer and placement.
+
+Static evidence for speed.exe SHA256
 `325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968`:
-625C90 obtains the MEnterPostRaceFlow type; 648A89..648A94 registers its script
-bridge for 20D60DBF. The no-payload message uses the native 16-byte M* header.
-654AF0 dispatches through ESendMessage (62BA50), copying that header into the
-event arena. This replaces the direct 611F20 call introduced in 3e60771.
+- SetRaceActivity (604ED0 -> 6031F0 -> 600A20) matches the activity key at
+  compact record+0. The career win key at record+14, returned by 5FAB40,
+  is a different identifier. Gameplay handle resolver 5E29E0 uses 5DD930.
+- Game.NotifyRacePlacement is registered at 61E992..61E99C. Its cdecl sender
+  at 60AA00..60AA41 takes (activity, ISimable, placement), constructs a
+  28-byte message via 6044C0 and queues it with 654AF0. Payload offsets:
+  +10 activity handle, +14 racer handle, +18 placement (hex offsets).
+- A missing compact record/live activity defers handoff without repeating
+  NotifyRaceFinished or rewards. Loading resets the prior event's state.
 
-Runtime validation remains required: arrest in race one, select race two and
-confirm its route/event, then arrest again and confirm the series completes.
-Also verify saving/reloading. A queued message or visible PhotoFinish alone
-does not establish that either gameplay regression is resolved. No build or
-installation was performed for this change.
+The replacement builds with mingw-release. On 2026-09-13 the developer
+confirmed in-game that completion after arrest and starting the second boss
+race both work normally. Saving/reloading was not separately confirmed.
+The debugger subscription snapshot above explains the failed notifications;
+the developer's gameplay check confirms the working transition.
 
 A suspect finish or disabled patrol vehicle retains the police failure notice
 and return to patrol. Neither case preparation nor a different police case
