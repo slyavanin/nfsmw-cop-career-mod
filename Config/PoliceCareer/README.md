@@ -65,13 +65,14 @@ ExperienceRequired = 0
 
 ```ini
 [Vehicle6]
-Model = COPGHOST
+Model = cs_viper_copghost
 Rank = Rank3
 DisplayName = Undercover patrol sedan
 RussianDisplayName = Патрульный седан под прикрытием
 ```
 
-- `Model`: ID модели, соответствующий существующей коллекции `pvehicle` в игре.
+- `Model`: имя существующей коллекции `pvehicle` в игре, включая `cs_*`.
+  Это не имя frontend-пресета; связанную `ecar` мод получает из атрибутов.
 - `Rank`: секция из `Ranks.ini`, начиная с `Rank1`.
 - `DisplayName`, `RussianDisplayName`: названия в автопарке и уведомлениях.
 
@@ -85,19 +86,23 @@ RussianDisplayName = Патрульный седан под прикрытием
 
 | Ранг | Модель | Слот |
 |---|---|---|
-| Rank1 | `COPMIDSIZE` | Vehicle1 |
+| Rank1 | `cs_viper_copmidsize` | Vehicle1 |
 | Rank2 | `COPMIDSIZEINT` | Vehicle5 |
-| Rank3 | `COPGHOST` | Vehicle6 |
-| Rank4 | `COPSUVL` | Vehicle7 |
-| Rank5 | `COPGTO` | Vehicle2 |
-| Rank6 | `COPSUV` | Vehicle8 |
-| Rank7 | `COPGTOGHOST` | Vehicle9 |
-| Rank8 | `COPSPORTHENCH` | Vehicle4 |
-| Rank9 | `COPSPORTGHOST` | Vehicle10 |
-| Rank10 | `COPSPORT` | Vehicle3 |
+| Rank3 | `cs_viper_copghost` | Vehicle6 |
+| Rank4 | `cs_mustang_copsuvl` | Vehicle7 |
+| Rank5 | `cs_gto_copgto` | Vehicle2 |
+| Rank6 | `cs_mustang_copsuv` | Vehicle8 |
+| Rank7 | `cs_gto_copgtoghost` | Vehicle9 |
+| Rank8 | `cs_c6_copsporthench` | Vehicle4 |
+| Rank9 | `cs_c6_copsportghost` | Vehicle10 |
+| Rank10 | `cs_c6_copsport` | Vehicle3 |
 
-Включены все десять найденных полицейских автомобильных моделей, включая
-`COPGHOST`, `COPGTOGHOST`, `COPSPORTGHOST`. Вертолёт `COPHELI` не является
+Девять слотов используют игровые записи `cs_*` из Rockport Finest
+`STOCK/InstallMe.nfsms`. Они требуют загрузки соответствующих атрибутов
+`db` и `frontend` из `ModAttributes.bin`. Изменение поля `CollectionName`
+в скрипте не заменяет ключ коллекции: в `Model` указывается именно `cs_*`.
+Для `COPMIDSIZEINT` скрипт не содержит варианта `cs_*`, поэтому Vehicle5
+сохраняет прежнюю запись; если её нет в базе, слот будет неподдерживаемым. Вертолёт `COPHELI` не является
 автомобилем и в гараж не добавляется. Назначение варианта `COPMIDSIZEINT` и
 управляемость всех моделей требуют отдельной проверки в игре.
 
@@ -105,8 +110,10 @@ RussianDisplayName = Патрульный седан под прикрытием
 Неверная ссылка на ранг, повтор модели или некорректная строка возвращают
 стандартный автопарк; его ранги ограничиваются последним загруженным рангом.
 Ключ `Preset` больше не используется. Уже выданная машина не заменяется при
-изменении `Model`. Первые четыре слота сохраняют модели старой конфигурации,
-поэтому их порядок оставлен прежним, хотя ранги выдачи теперь другие.
+изменении `Model`. Порядок слотов и ранги сохранены. Машины со старыми `pvehicle` не совпадают
+с новыми `cs_*` по идентификатору: стартер выдаётся обычным путём, остальные
+новые варианты приобретаются в служебном магазине. Автоматической миграции
+уже купленных автомобилей и их тюнинга эта конфигурация не выполняет.
 
 Сохранение полицейской карьеры записывается в формате v8 с 16-битными масками
 уведомлений. Чтение v1–v7 сохранено; накопленный XP из v7 переносится без изменений.
