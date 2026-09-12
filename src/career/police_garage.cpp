@@ -256,8 +256,8 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*)
         return;
     }
     // Same 16-byte intrusive nodes and allocator as 0x007BF7B0. Build the new
-    // list completely before releasing old nodes. A failure leaves an empty
-    // dealer instead of exposing the native civilian purchase path.
+    // list before releasing old nodes. Missing models are independent entries;
+    // they must not discard the rest of the police catalog.
     struct Node
     {
         Node* next;
@@ -276,9 +276,16 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*)
     const auto bin = profile->State().ServiceBin();
     std::array<Node*, kPoliceFleetVehicleCount> nodes{};
     bool ready = true;
+    std::size_t availableCount = 0;
+    std::uint32_t missingMask = 0;
     for (std::size_t i = 0; i < nodes.size(); ++i)
     {
-        if (keys[i] == invalidKey || !(nodes[i] = static_cast<Node*>(alloc(sizeof(Node)))))
+        if (keys[i] == invalidKey)
+        {
+            missingMask |= 1u << i;
+            continue;
+        }
+        if (!(nodes[i] = static_cast<Node*>(alloc(sizeof(Node)))))
         {
             ready = false;
             break;
@@ -286,6 +293,7 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*)
         *nodes[i] = {};
         nodes[i]->key = keys[i];
         nodes[i]->locked = !PoliceFleetProgression::IsUnlocked(bin, PoliceFleetProgression::Vehicles()[i]);
+        ++availableCount;
     }
     while (sentinel->next != sentinel)
     {
@@ -306,23 +314,41 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*)
         }
         if (logMessage)
         {
-            logMessage("Police dealer unavailable: complete catalog could not be created");
+            logMessage("Police dealer unavailable: catalog node allocation failed");
         }
         return;
     }
     for (auto* node : nodes)
     {
+        if (!node)
+            continue;
         node->previous = sentinel->previous;
         node->next = sentinel;
         sentinel->previous->next = node;
         sentinel->previous = node;
     }
-    // Native selection/model startup, including the first showroom render.
+    if (logMessage)
+    {
+        char message[160]{};
+        std::snprintf(
+        message,
+        sizeof(message),
+        "Police dealer catalog: available=%u missingMask=%X serviceBin=%u",
+        static_cast<unsigned>(availableCount),
+        static_cast<unsigned>(missingMask),
+        static_cast<unsigned>(bin)
+        );
+        logMessage(message);
+    }
+    // An older profile/previous visit may remember an index beyond this list.
+    // Never ask native selection to render an absent node.
+    auto& selection = Field<int>(screen, game::layout::CarSelectSelectionIndex);
+    if (selection < 0 || static_cast<std::size_t>(selection) >= availableCount)
+        selection = 0;
+    if (!availableCount)
+        return;
     using Select = void(CPA_THISCALL*)(void*, int);
-    Function<Select>(game::address::function::SelectCarSelectIndex)(
-        screen,
-        Field<int>(screen, game::layout::CarSelectSelectionIndex)
-    );
+    Function<Select>(game::address::function::SelectCarSelectIndex)(screen, selection);
 }
 
 void* CPA_FASTCALL Sms(void* nativeCareer, void*, unsigned id)

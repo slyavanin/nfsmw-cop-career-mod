@@ -206,6 +206,14 @@ refers to `[Rank1]` through `[Rank16]` in `Ranks.ini`; `[Ranks] Count` selects
 Service bins are computed internally as `17 - rank`, and remain separate from
 Blacklist progress. Existing first-four model identities retain their slot bits.
 
+The dealer builds rows for every successfully resolved model independently. A
+missing model leaves only that slot out; it must not discard valid catalog rows.
+The installed log reproduced this with a matched old sidecar, an owned starter,
+and unsupported mask `0x10`, followed by the former complete-catalog failure.
+Native selection is clamped to the resulting row count, including remembered
+indices from older profiles. An empty catalog never invokes native selection.
+This correction does not reset career progress or rewrite the profile.
+
 The model adapter follows the stock catalog path at `0x00590FE3..0x00591010`:
 resolve the lowercase model's `pvehicle` collection (class `0x4A97EC8F`) and its
 `ecar` reference (`0x85885722`), initialize a source FECarRecord with native
