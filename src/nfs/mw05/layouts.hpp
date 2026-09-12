@@ -78,6 +78,7 @@ inline constexpr std::size_t CarSelectSize = 0x1B0u;
 inline constexpr std::size_t CarSelectSelectionIndex = 0x1A8u;
 inline constexpr std::size_t CarSelectNodeSize = 16u;
 inline constexpr std::size_t CarSelectNodeKey = 8u;
+inline constexpr std::size_t CarSelectNodeLocked = 12u;
 inline constexpr std::size_t FrontendDatabaseModeExtent = 0x130u;
 inline constexpr std::size_t AudioManagerSettings = 0x24;
 inline constexpr std::size_t AudioManagerSettingsExtent = 0x28;

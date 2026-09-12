@@ -721,6 +721,23 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
     return true;
 }
 
+void CPoliceGarage::PrepareRefresh(void* screen)
+{
+    if (!installed || !Active() || !Package(screen) ||
+        !GameMemory::IsReadable(screen, game::layout::CarSelectSelectedNodeExtent))
+        return;
+    const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));
+    if (index >= kPoliceFleetVehicleCount)
+        return;
+    auto* node = Field<void*>(screen, game::layout::CarSelectSelectedNode);
+    if (!GameMemory::IsReadable(node, game::layout::CarSelectNodeSize))
+        return;
+    // UIQRCarSelect::Refresh reads node+0x0C at 0x7ADD3A before choosing
+    // the Blacklist unlock message. Service cars use service ranks instead.
+    Field<std::uint8_t>(node, game::layout::CarSelectNodeLocked) =
+        !PoliceFleetProgression::IsUnlocked(profile->State().ServiceBin(), PoliceFleetProgression::Vehicles()[index]);
+}
+
 void CPoliceGarage::OnRefresh(void* screen)
 {
     if (!installed)
@@ -745,24 +762,19 @@ void CPoliceGarage::OnRefresh(void* screen)
     {
         pendingKey = invalidKey;
     }
+    nfs::CFEngPackage package(packageName);
     if (Dealer())
-    {
-        nfs::CFEngPackage package(Package(screen));
-        // 0x007ADF2D is the price field; 0x1930B057 is the player's wallet.
         package.SetLiteralTextNode(game::garage_widget::DealerPrice, "0");
-        const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));
-        if (index < kPoliceFleetVehicleCount && !PoliceFleetProgression::IsUnlocked(
-                profile->State().ServiceBin(),
-                PoliceFleetProgression::Vehicles()[index]
-            ))
-        {
-            static constexpr std::size_t kTextCapacity = 256;
-            char text[kTextCapacity]{};
-            package.SetLiteralTextNode(
-                game::garage_widget::DealerUnlockText,
-                Text("Unlocks after a service promotion", L"Открывается после повышения по службе", text, sizeof(text))
-            );
-        }
+    const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));
+    if (index < kPoliceFleetVehicleCount)
+    {
+        const bool locked = !PoliceFleetProgression::IsUnlocked(
+            profile->State().ServiceBin(), PoliceFleetProgression::Vehicles()[index]);
+        char text[256]{};
+        package.SetLiteralTextNode(
+            game::garage_widget::DealerUnlockText,
+            locked ? Text("Unlocks after a service promotion", L"Открывается после повышения по службе", text, sizeof(text)) : ""
+        );
     }
 }
 
