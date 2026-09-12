@@ -9,6 +9,7 @@
 #include "core/x86.hpp"
 #include "nfs/language.hpp"
 
+#include <algorithm>
 #include <array>
 #include <iterator>
 #include <cstdio>
@@ -318,8 +319,19 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*)
         }
         return;
     }
-    for (auto* node : nodes)
+    // Slot identities are persisted in fleet masks and must stay unchanged.
+    // Sort only the dealer's presentation; lower service ranks have higher bins.
+    std::array<std::size_t, kPoliceFleetVehicleCount> order{};
+    for (std::size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    const auto& vehicles = PoliceFleetProgression::Vehicles();
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t left, std::size_t right)
     {
+        return vehicles[left].unlockAtBin > vehicles[right].unlockAtBin;
+    });
+    for (const auto index : order)
+    {
+        auto* node = nodes[index];
         if (!node)
             continue;
         node->previous = sentinel->previous;
