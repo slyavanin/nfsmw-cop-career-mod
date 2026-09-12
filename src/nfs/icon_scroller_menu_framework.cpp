@@ -304,7 +304,7 @@ std::uint32_t CIconScrollerMenuFramework::OnReactItem(
     }
     const std::uint32_t nItem = FindActiveItemIndex(pOption);
     bool bConsumed = false;
-    if (nMessage == game::feng_message::ButtonPressed && pItem->pDescriptor->pActivate)
+    if (!m_bActivationDispatched && nMessage == game::feng_message::ButtonPressed && pItem->pDescriptor->pActivate)
     {
         SAction action{};
         action.nItem = nItem;
@@ -331,10 +331,42 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
     {
         m_pActiveMenu->descriptor.pNotify(m_pActiveMenu->descriptor.pContext, nMessage, pObject, nParam1, nParam2);
     }
-    if (m_pPreviousNotify)
+    // IconScroller::Notify starts the exit animation before the option's
+    // React callback can consume the press. Decide at the screen boundary.
+    bool consumed = false;
+    bool dispatched = false;
+    if (
+    pScreen == m_pActiveScreen && nMessage == game::feng_message::ButtonPressed &&
+    GameMemory::IsReadable(pScreen, game::layout::IconScrollerAcceptEnabled + 1u) &&
+    game::Field<std::uint8_t>(pScreen, game::layout::IconScrollerAcceptEnabled))
+    {
+        void* option = game::Field<void*>(pScreen, game::layout::IconScrollerCurrentOption);
+        auto* item = FindActiveItem(option);
+        if (
+        item && item->pDescriptor->pActivate && GameMemory::IsReadable(option, game::layout::IconOptionSize) &&
+        !game::Field<std::uint8_t>(option, game::layout::IconOptionInputBlocked) &&
+        !game::Field<std::uint8_t>(option, game::layout::IconOptionLocked) &&
+        game::Field<void*>(option, game::layout::IconOptionBoundObject) == pObject)
+        {
+            SAction action{};
+            action.nItem = FindActiveItemIndex(option);
+            action.pOption = option;
+            action.szPackageName = game::Field<const char*>(pScreen, game::layout::FrontendScreenPackageName);
+            action.nMessage = nMessage;
+            action.pObject = pObject;
+            action.nParam1 = nParam1;
+            action.nParam2 = nParam2;
+            consumed = item->pDescriptor->pActivate(item->pDescriptor->pContext, action);
+            dispatched = true;
+        }
+    }
+    const bool previousDispatch = m_bActivationDispatched;
+    m_bActivationDispatched = previousDispatch || dispatched;
+    if (!consumed && m_pPreviousNotify)
     {
         m_pPreviousNotify(pScreen, nMessage, pObject, nParam1, nParam2);
     }
+    m_bActivationDispatched = previousDispatch;
     RefreshPresentation(pScreen);
 }
 

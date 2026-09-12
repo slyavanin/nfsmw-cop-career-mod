@@ -104,8 +104,72 @@ bool RaceComponent::RacerInfoAllowsTarget(void* simable)
 
 void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
 {
+    if (m_raceState.m_bBossBriefingPending && !m_raceState.m_bPostRaceResultsPending)
+    {
+        m_raceState.m_bBossBriefingPending = !hud.GetGenericMessage().RequestLocalized(
+        "ARREST THE SUSPECT BEFORE THE FINISH LINE.", L"Задержите подозреваемого до финиша.", 1
+        );
+    }
     if (!m_raceState.m_bPostRaceResultsPending)
     {
+        return;
+    }
+
+    if (m_raceState.m_eBossResult != BossOperationResult::None)
+    {
+        const auto race = GRaceStatusView::Get();
+        if (race.GetParameters() != m_raceState.m_pCompletedPoliceRaceEvent || race.IsLoading() || race.IsFreeroam())
+        {
+            m_raceState.m_bPostRaceResultsPending = false;
+            m_raceState.m_eBossResult = BossOperationResult::None;
+            return;
+        }
+        if (m_audioComponent.IsGameAudioPaused())
+        {
+            return;
+        }
+        const DWORD now = GetTickCount();
+        if (!m_raceState.m_bBossResultShown)
+        {
+            const char* english = "SUSPECT IN CUSTODY. OPERATION COMPLETE.";
+            const wchar_t* russian = L"Подозреваемый задержан. Операция завершена.";
+            switch (m_raceState.m_eBossResult)
+            {
+            case BossOperationResult::Escaped:
+                english = "SUSPECT EVADED. OPERATION FAILED.";
+                russian = L"Подозреваемый скрылся. Операция провалена.";
+                break;
+            case BossOperationResult::UnitDisabled:
+                english = "PATROL VEHICLE DISABLED. OPERATION FAILED.";
+                russian = L"Патрульный автомобиль выведен из строя. Операция провалена.";
+                break;
+            default:
+                break;
+            }
+            if (!hud.GetGenericMessage().RequestLocalized(english, russian, std::numeric_limits<int>::max()))
+            {
+                return;
+            }
+            m_raceState.m_bBossResultShown = true;
+            m_raceState.m_dwBossResultAt = now;
+            return;
+        }
+        if (now - m_raceState.m_dwBossResultAt < 5000u)
+        {
+            return;
+        }
+        // Commit happened once in FinalizePoliceRace. Never recalculate the
+        // result or replay awards when the frontend transition needs a retry.
+        if (race.LeavePoliceOperation())
+        {
+            m_raceState.m_bPostRaceResultsPending = false;
+            m_log("police boss operation: return to patrol requested; native rival standings bypassed");
+        }
+        else if (!m_raceState.m_bBossExitFailureLogged)
+        {
+            m_raceState.m_bBossExitFailureLogged = true;
+            m_log("police boss operation: native exit unavailable; result retained");
+        }
         return;
     }
 
@@ -120,10 +184,40 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         if (race.GetParameters() == event && player == m_pursuitComponent.PlayerSimable() && race.FindRacer(player).
             IsValid() && m_hooks.m_pNotifyRaceFinished)
         {
-            m_log("police victory dispatched through native player finish");
-            m_hooks.m_pNotifyRaceFinished(player);
-            // Open the verified native photo entry, then observe its actual
-            // package lifetime before handing off to race results.
+            if (m_raceState.m_nBossOpponentBin && !race.PublishPoliceResult(player, true))
+            {
+                m_raceState.m_pPendingVictoryPlayer = player;
+                m_raceState.m_pPendingVictoryEvent = event;
+                m_raceState.m_bPostRaceResultsPending = true;
+                return;
+            }
+            if (!m_raceState.m_bVictoryFinishNotified)
+            {
+                m_raceState.m_bVictoryFinishNotified = true;
+                m_log("police victory dispatched through native player finish");
+                m_hooks.m_pNotifyRaceFinished(player);
+            }
+            if (m_raceState.m_nBossOpponentBin && race.GetParameters() == event)
+            {
+                if (!race.EnsureBlacklistRaceWin(player))
+                {
+                    if (!m_raceState.m_bBossExitFailureLogged)
+                    {
+                        m_raceState.m_bBossExitFailureLogged = true;
+                        m_log(
+                        "police boss victory deferred: native event win flag is missing; finish/rewards will not be "
+                        "replayed"
+                        );
+                    }
+                    m_raceState.m_pPendingVictoryPlayer = player;
+                    m_raceState.m_pPendingVictoryEvent = event;
+                    m_raceState.m_bPostRaceResultsPending = true;
+                    return;
+                }
+                m_log("police boss victory: native event win flag verified before PhotoFinish");
+            }
+            // Complete the actual boss activity so the owning scenario can
+            // select its next event and run the post-race presentation.
             const auto finishedRace = GRaceStatusView::Get();
             if (finishedRace.GetParameters() == event && player == m_pursuitComponent.PlayerSimable() && finishedRace.
                 FindRacer(player).IsFinished())
@@ -131,14 +225,39 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 m_raceState.m_pVictoryPhotoEvent = event;
                 m_raceState.m_bVictoryPhotoSeen = false;
                 m_raceState.m_bPostRaceResultsPending = true;
-                const bool queued = finishedRace.ShowWinningPostRaceScreen();
+                std::uint32_t queuedActivityKey = 0u;
+                const bool queued = m_raceState.m_nBossOpponentBin
+                    ? finishedRace.QueueBossRaceVictory(player, queuedActivityKey)
+                    : finishedRace.ShowWinningPostRaceScreen();
                 if (!queued)
                 {
                     m_raceState.m_pVictoryPhotoEvent = nullptr;
+                    if (m_raceState.m_nBossOpponentBin)
+                    {
+                        m_raceState.m_pPendingVictoryPlayer = player;
+                        m_raceState.m_pPendingVictoryEvent = event;
+                        if (!m_raceState.m_bBossExitFailureLogged)
+                        {
+                            m_raceState.m_bBossExitFailureLogged = true;
+                            m_log("police boss post-race entry unavailable; victory retained for retry");
+                        }
+                        return;
+                    }
                 }
                 else
                 {
                     m_raceState.m_bVictoryPhotoSeen = nfs::CFEngPackage("InGamePhotoMaster.fng").IsLoaded();
+                }
+                if (queued && m_raceState.m_nBossOpponentBin)
+                {
+                    char line[160]{};
+                    std::snprintf(
+                        line, sizeof(line),
+                        "police boss placement queued: activity=%08X player=%p rank=1; awaiting native event transition",
+                        static_cast<unsigned int>(queuedActivityKey), player
+                    );
+                    m_log(line);
+                    return;
                 }
                 m_log(
                     queued
@@ -161,10 +280,15 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
     if (m_raceState.m_pVictoryPhotoEvent)
     {
         const auto race = GRaceStatusView::Get();
-        if (race.GetParameters() != m_raceState.m_pVictoryPhotoEvent || race.IsFreeroam() || nfs::CFEngPackage(
+        if (race.GetParameters() != m_raceState.m_pVictoryPhotoEvent || race.IsFreeroam() ||
+            (m_raceState.m_nBossOpponentBin && race.IsLoading()) || nfs::CFEngPackage(
                 "PostRace_Results.fng"
             ).IsLoaded())
         {
+            if (m_raceState.m_nBossOpponentBin)
+            {
+                m_log("police boss post-race handoff: native event transition observed");
+            }
             m_raceState.m_pVictoryPhotoEvent = nullptr;
             m_raceState.m_bVictoryPhotoSeen = false;
             m_raceState.m_bPostRaceResultsPending = false;
@@ -179,6 +303,13 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         // Wait for a loaded -> unloaded transition, never a guessed delay.
         if (!m_raceState.m_bVictoryPhotoSeen)
         {
+            return;
+        }
+        if (m_raceState.m_nBossOpponentBin)
+        {
+            // Closing either package is not completion. The native script
+            // must load the selected event or leave racing mode. Keep the
+            // handoff pending until that transition is observed above.
             return;
         }
         m_raceState.m_pVictoryPhotoEvent = nullptr;
@@ -222,7 +353,7 @@ bool RaceComponent::UpdatePoliceRaceObjective(void* playerVehicle, void* playerS
     const int raceMode = raceActive
                              ? (nativeRaceMode >= 0 ? nativeRaceMode : static_cast<int>(PoliceRaceMode::NativeOther))
                              : -1;
-    if (raceActive)
+    if (raceActive && !GRaceStatusView::Get().GetBlacklistOpponentBin())
     {
         ResolveLastKnockoutRacer(playerSimable);
     }
@@ -276,6 +407,12 @@ bool RaceComponent::UpdatePoliceRaceObjective(void* playerVehicle, void* playerS
     if (update.started)
     {
         m_raceState.m_pCompletedPoliceRaceEvent = nullptr;
+        m_raceState.m_bVictoryFinishNotified = false;
+        m_raceState.m_nBossOpponentBin = GRaceStatusView::Get().GetBlacklistOpponentBin();
+        m_raceState.m_eBossResult = BossOperationResult::None;
+        m_raceState.m_bBossResultShown = false;
+        m_raceState.m_bBossExitFailureLogged = false;
+        m_raceState.m_bBossBriefingPending = m_raceState.m_nBossOpponentBin != 0;
         m_race.GetRuntime().m_bFinishSuppressionLogged = false;
         m_race.GetRuntime().m_dwNextPursuit = now;
         static constexpr std::size_t kLineCapacity = 160;
@@ -296,6 +433,17 @@ bool RaceComponent::UpdatePoliceRaceObjective(void* playerVehicle, void* playerS
             roster.disabledWithoutArrest
         );
         m_log(line);
+    }
+    if (
+    m_raceState.m_nBossOpponentBin &&
+    (m_raceState.m_eBossResult != BossOperationResult::None || GRaceStatusView::Get().FindRacer(playerSimable).IsDisabled()))
+    {
+        if (m_raceState.m_eBossResult == BossOperationResult::None)
+        {
+            m_raceState.m_eBossResult = BossOperationResult::UnitDisabled;
+        }
+        FinalizePoliceRace(playerSimable, false);
+        return true;
     }
     if (update.finalizeVictory || update.finalizeFailure)
     {
@@ -338,7 +486,7 @@ bool RaceComponent::UpdatePoliceRaceObjective(void* playerVehicle, void* playerS
     }
 
     m_pursuitComponent.Pursuit().FocusTarget() = target->simable;
-    if (!keyPressed)
+    if (!keyPressed && !m_raceState.m_nBossOpponentBin)
     {
         return false;
     }
@@ -351,11 +499,12 @@ bool RaceComponent::UpdatePoliceRaceObjective(void* playerVehicle, void* playerS
     static constexpr std::size_t kLineCapacity = 192;
     char line[kLineCapacity]{};
     wsprintfA(
-        line,
-        "police race pursuit dispatched by pursuit key: " "target=%p race=%ld unit=%p",
-        target->simable,
-        target->raceIndex + 1,
-        playerVehicle
+    line,
+    "police race pursuit dispatched: source=%s target=%p race=%ld unit=%p",
+    m_raceState.m_nBossOpponentBin ? "warrant" : "pursuit key",
+    target->simable,
+    target->raceIndex + 1,
+    playerVehicle
     );
     m_log(line);
     return false;
@@ -498,9 +647,22 @@ PoliceRaceRoster RaceComponent::ReadPoliceRaceRoster(void* playerSimable)
 
 void RaceComponent::FinalizePoliceRace(void* playerSimable, bool victory)
 {
-    if (!GameMemory::IsReadable(playerSimable) || !GRaceStatusView::Get().FindRacer(playerSimable).IsValid() || m_race.
-        GetRuntime().m_bResolutionInProgress || !m_race.GetRules().IsRunning() || (
-            victory && !m_hooks.m_pNotifyRaceFinished))
+    // A successful arrest uses the ordinary native rival-series victory.
+    // Only failures retain the police notice and return-to-patrol path.
+    const bool bossOperation = m_raceState.m_nBossOpponentBin != 0 && !victory;
+    if (bossOperation && !GRaceStatusView::Get().CanLeavePoliceOperation())
+    {
+        if (!m_raceState.m_bBossExitFailureLogged)
+        {
+            m_raceState.m_bBossExitFailureLogged = true;
+            m_log("police boss operation finalization deferred: unsupported native exit");
+        }
+        return;
+    }
+    if (
+    !GameMemory::IsReadable(playerSimable) || !GRaceStatusView::Get().FindRacer(playerSimable).IsValid() ||
+    m_race.GetRuntime().m_bResolutionInProgress || !m_race.GetRules().IsRunning() ||
+    (victory && !bossOperation && !m_hooks.m_pNotifyRaceFinished))
     {
         return;
     }
@@ -521,7 +683,10 @@ void RaceComponent::FinalizePoliceRace(void* playerSimable, bool victory)
     {
         m_pursuitComponent.DetachPlayerFromPursuit();
     }
-    m_pursuitComponent.Pursuit().GetRadio().Clear();
+    if (!victory)
+    {
+        m_pursuitComponent.Pursuit().GetRadio().Clear();
+    }
     m_pursuitComponent.Pursuit().GetBullhorn().Clear();
     m_audioComponent.UpdatePlayerPoliceLights(m_pursuitComponent.Player().GetLights().m_pVehicle, false);
 
@@ -549,6 +714,12 @@ void RaceComponent::FinalizePoliceRace(void* playerSimable, bool victory)
             m_race.AddArrestedOpponent(raceStatus.GetParameters(), simable);
             if (racer.PublishBustedDidNotFinish())
             {
+                if (m_raceState.m_nBossOpponentBin)
+                {
+                    // The native comparator prioritizes Finished before
+                    // busted/DNF. An arrested boss must remain unfinished.
+                    racer.PublishDidNotFinish();
+                }
                 ++publishedArrests;
             }
         }
@@ -562,32 +733,43 @@ void RaceComponent::FinalizePoliceRace(void* playerSimable, bool victory)
             ++publishedFinishers;
         }
     }
-    // Victory must pass through the player finish notifier to credit the
-    // native career. The winning post-race flow is a separate script action,
+    // Every victory, including a boss arrest, passes through the player
+    // finish notifier to credit the native event and rival series.
+    // The ordinary winning post-race flow is a separate script action,
     // dispatched afterwards at HUD handoff. Busted opponents must never enter
     // the finish notifier.
-    const bool playerPublished = !victory && raceStatus.PublishPoliceResult(playerSimable, false);
-    const bool raceClosed = !victory && playerPublished && raceStatus.SetActivelyRacing(false);
-    if (!victory && !raceClosed)
+    const bool directResult = bossOperation || !victory;
+    // Keep PlayerCar unfinished in a boss operation. Publishing Finished
+    // would let AllRacersDone enter the stock standings during our notice.
+    const bool playerPublished =
+    bossOperation || (directResult && raceStatus.PublishPoliceResult(playerSimable, victory));
+    const bool raceClosed = directResult && playerPublished && raceStatus.SetActivelyRacing(false);
+    if (directResult && !raceClosed)
     {
         m_race.GetRuntime().m_bResolutionInProgress = false;
         m_log("police result publication failed; completion deferred");
         return;
     }
     m_raceState.m_pCompletedPoliceRaceEvent = raceStatus.GetParameters();
-    m_raceState.m_pPendingVictoryPlayer = victory ? playerSimable : nullptr;
-    m_raceState.m_pPendingVictoryEvent = victory ? raceStatus.GetParameters() : nullptr;
+    m_raceState.m_pPendingVictoryPlayer = victory && !bossOperation ? playerSimable : nullptr;
+    m_raceState.m_pPendingVictoryEvent = victory && !bossOperation ? raceStatus.GetParameters() : nullptr;
 
+    if (bossOperation && m_raceState.m_eBossResult == BossOperationResult::None)
+    {
+        m_raceState.m_eBossResult = victory ? BossOperationResult::Arrested : BossOperationResult::Escaped;
+    }
+    m_raceState.m_bBossBriefingPending = false;
     PoliceCampaignResult campaignResult{};
     if (m_careerComponent.PoliceCareerMenu().HasActivePoliceCareer())
     {
         const int arrestedCount = m_race.GetRules().ArrestedCount();
         const int escapedCount = m_race.GetFinishedOpponentCount();
         campaignResult = m_careerComponent.PoliceCareerProfile().RecordRaceResult(
-            victory,
-            static_cast<std::uint8_t>(std::min(std::max(arrestedCount, 0), kMaximumCampaignResultCount)),
-            static_cast<std::uint8_t>(std::min(std::max(escapedCount, 0), kMaximumCampaignResultCount)),
-            victory ? raceStatus.GetCareerCashReward() : 0u
+        victory,
+        static_cast<std::uint8_t>(std::min(std::max(arrestedCount, 0), kMaximumCampaignResultCount)),
+        static_cast<std::uint8_t>(std::min(std::max(escapedCount, 0), kMaximumCampaignResultCount)),
+        victory ? raceStatus.GetCareerCashReward() : 0u,
+        static_cast<std::uint8_t>(m_raceState.m_nBossOpponentBin)
         );
         if (campaignResult.bChanged)
         {
@@ -610,7 +792,7 @@ void RaceComponent::FinalizePoliceRace(void* playerSimable, bool victory)
             m_log(campaignLine);
         }
     }
-    m_raceState.m_bRaceDefeatMessagePending = !victory;
+    m_raceState.m_bRaceDefeatMessagePending = !victory && !bossOperation;
     m_raceState.m_bRaceDefeatMessageShown = false;
     m_raceState.m_dwRaceDefeatMessageAt = 0;
     m_raceState.m_bPostRaceResultsPending = true;
@@ -624,18 +806,21 @@ void RaceComponent::FinalizePoliceRace(void* playerSimable, bool victory)
     static constexpr std::size_t kLineCapacity = 352;
     char line[kLineCapacity]{};
     wsprintfA(
-        line,
-        "police %s objective handed to native race finish: " "player=%p nativeVictoryPending=%ld "
-        "playerPublished=%ld raceClosed=%ld " "publishedArrests=%ld publishedFinishers=%ld " "arrested=%ld/%ld",
-        victory ? "victory" : "failure",
-        playerSimable,
-        victory ? 1L : 0L,
-        playerPublished ? 1L : 0L,
-        raceClosed ? 1L : 0L,
-        publishedArrests,
-        publishedFinishers,
-        m_race.GetRules().ArrestedCount(),
-        m_race.GetRules().OpponentCount()
+    line,
+    "police %s objective finalized: "
+    "player=%p nativeVictoryPending=%ld "
+    "playerPublished=%ld raceClosed=%ld "
+    "publishedArrests=%ld publishedFinishers=%ld "
+    "arrested=%ld/%ld",
+    victory ? "victory" : "failure",
+    playerSimable,
+    victory && !bossOperation ? 1L : 0L,
+    playerPublished ? 1L : 0L,
+    raceClosed ? 1L : 0L,
+    publishedArrests,
+    publishedFinishers,
+    m_race.GetRules().ArrestedCount(),
+    m_race.GetRules().OpponentCount()
     );
     m_log(line);
 }

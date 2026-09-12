@@ -9,6 +9,7 @@
 #include "core/x86.hpp"
 #include "nfs/language.hpp"
 
+#include <algorithm>
 #include <array>
 #include <iterator>
 #include <cstdio>
@@ -256,8 +257,8 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*)
         return;
     }
     // Same 16-byte intrusive nodes and allocator as 0x007BF7B0. Build the new
-    // list completely before releasing old nodes. A failure leaves an empty
-    // dealer instead of exposing the native civilian purchase path.
+    // list before releasing old nodes. Missing models are independent entries;
+    // they must not discard the rest of the police catalog.
     struct Node
     {
         Node* next;
@@ -276,9 +277,16 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*)
     const auto bin = profile->State().ServiceBin();
     std::array<Node*, kPoliceFleetVehicleCount> nodes{};
     bool ready = true;
+    std::size_t availableCount = 0;
+    std::uint32_t missingMask = 0;
     for (std::size_t i = 0; i < nodes.size(); ++i)
     {
-        if (keys[i] == invalidKey || !(nodes[i] = static_cast<Node*>(alloc(sizeof(Node)))))
+        if (keys[i] == invalidKey)
+        {
+            missingMask |= 1u << i;
+            continue;
+        }
+        if (!(nodes[i] = static_cast<Node*>(alloc(sizeof(Node)))))
         {
             ready = false;
             break;
@@ -286,6 +294,7 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*)
         *nodes[i] = {};
         nodes[i]->key = keys[i];
         nodes[i]->locked = !PoliceFleetProgression::IsUnlocked(bin, PoliceFleetProgression::Vehicles()[i]);
+        ++availableCount;
     }
     while (sentinel->next != sentinel)
     {
@@ -306,23 +315,52 @@ void CPA_FASTCALL BuildDealerList(void* screen, void*)
         }
         if (logMessage)
         {
-            logMessage("Police dealer unavailable: complete catalog could not be created");
+            logMessage("Police dealer unavailable: catalog node allocation failed");
         }
         return;
     }
-    for (auto* node : nodes)
+    // Slot identities are persisted in fleet masks and must stay unchanged.
+    // Sort only the dealer's presentation; lower service ranks have higher bins.
+    std::array<std::size_t, kPoliceFleetVehicleCount> order{};
+    for (std::size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    const auto& vehicles = PoliceFleetProgression::Vehicles();
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t left, std::size_t right)
     {
+        return vehicles[left].unlockAtBin > vehicles[right].unlockAtBin;
+    });
+    for (const auto index : order)
+    {
+        auto* node = nodes[index];
+        if (!node)
+            continue;
         node->previous = sentinel->previous;
         node->next = sentinel;
         sentinel->previous->next = node;
         sentinel->previous = node;
     }
-    // Native selection/model startup, including the first showroom render.
+    if (logMessage)
+    {
+        char message[160]{};
+        std::snprintf(
+        message,
+        sizeof(message),
+        "Police dealer catalog: available=%u missingMask=%X serviceBin=%u",
+        static_cast<unsigned>(availableCount),
+        static_cast<unsigned>(missingMask),
+        static_cast<unsigned>(bin)
+        );
+        logMessage(message);
+    }
+    // An older profile/previous visit may remember an index beyond this list.
+    // Never ask native selection to render an absent node.
+    auto& selection = Field<int>(screen, game::layout::CarSelectSelectionIndex);
+    if (selection < 0 || static_cast<std::size_t>(selection) >= availableCount)
+        selection = 0;
+    if (!availableCount)
+        return;
     using Select = void(CPA_THISCALL*)(void*, int);
-    Function<Select>(game::address::function::SelectCarSelectIndex)(
-        screen,
-        Field<int>(screen, game::layout::CarSelectSelectionIndex)
-    );
+    Function<Select>(game::address::function::SelectCarSelectIndex)(screen, selection);
 }
 
 void* CPA_FASTCALL Sms(void* nativeCareer, void*, unsigned id)
@@ -380,24 +418,11 @@ const char* CPA_FASTCALL Localized(void* unused, std::uint32_t key)
                     return Text("Service promotion", L"Повышение по службе", buffers[i][part], kPhoneTextCapacity);
                 }
                 const auto bin = static_cast<std::uint8_t>(kPromotionFirstBin - i);
-                const char* rank = bin <= kSergeantEntryBin
-                                       ? "Sergeant, Major Crimes"
-                                       : bin <= kFederalTaskForceEntryBin
-                                       ? "Federal Task Force"
-                                       : bin <= kPursuitSpecialistEntryBin
-                                       ? "Pursuit Specialist"
-                                       : bin <= kSeniorPatrolEntryBin
-                                       ? "Senior Patrol Officer"
-                                       : "Patrol Officer";
-                const wchar_t* rankRu = bin <= kSergeantEntryBin
-                                            ? L"Сержант отдела тяжких преступлений"
-                                            : bin <= kFederalTaskForceEntryBin
-                                            ? L"Федеральная оперативная группа"
-                                            : bin <= kPursuitSpecialistEntryBin
-                                            ? L"Специалист по преследованию"
-                                            : bin <= kSeniorPatrolEntryBin
-                                            ? L"Старший патрульный"
-                                            : L"Патрульный";
+                const auto* definition = PoliceCareerProgression::RankForBin(bin);
+                if (!definition)
+                    return nullptr;
+                const char* rank = definition->displayName;
+                const wchar_t* rankRu = definition->russianDisplayName;
                 static constexpr std::size_t kVehiclesCapacity = 512;
                 char vehicles[kVehiclesCapacity]{};
                 static constexpr std::size_t kVehiclesRuCapacity = 512;
@@ -708,6 +733,23 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
     return true;
 }
 
+void CPoliceGarage::PrepareRefresh(void* screen)
+{
+    if (!installed || !Active() || !Package(screen) ||
+        !GameMemory::IsReadable(screen, game::layout::CarSelectSelectedNodeExtent))
+        return;
+    const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));
+    if (index >= kPoliceFleetVehicleCount)
+        return;
+    auto* node = Field<void*>(screen, game::layout::CarSelectSelectedNode);
+    if (!GameMemory::IsReadable(node, game::layout::CarSelectNodeSize))
+        return;
+    // UIQRCarSelect::Refresh reads node+0x0C at 0x7ADD3A before choosing
+    // the Blacklist unlock message. Service cars use service ranks instead.
+    Field<std::uint8_t>(node, game::layout::CarSelectNodeLocked) =
+        !PoliceFleetProgression::IsUnlocked(profile->State().ServiceBin(), PoliceFleetProgression::Vehicles()[index]);
+}
+
 void CPoliceGarage::OnRefresh(void* screen)
 {
     if (!installed)
@@ -732,24 +774,19 @@ void CPoliceGarage::OnRefresh(void* screen)
     {
         pendingKey = invalidKey;
     }
+    nfs::CFEngPackage package(packageName);
     if (Dealer())
-    {
-        nfs::CFEngPackage package(Package(screen));
-        // 0x007ADF2D is the price field; 0x1930B057 is the player's wallet.
         package.SetLiteralTextNode(game::garage_widget::DealerPrice, "0");
-        const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));
-        if (index < kPoliceFleetVehicleCount && !PoliceFleetProgression::IsUnlocked(
-                profile->State().ServiceBin(),
-                PoliceFleetProgression::Vehicles()[index]
-            ))
-        {
-            static constexpr std::size_t kTextCapacity = 256;
-            char text[kTextCapacity]{};
-            package.SetLiteralTextNode(
-                game::garage_widget::DealerUnlockText,
-                Text("Unlocks after a service promotion", L"Открывается после повышения по службе", text, sizeof(text))
-            );
-        }
+    const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));
+    if (index < kPoliceFleetVehicleCount)
+    {
+        const bool locked = !PoliceFleetProgression::IsUnlocked(
+            profile->State().ServiceBin(), PoliceFleetProgression::Vehicles()[index]);
+        char text[256]{};
+        package.SetLiteralTextNode(
+            game::garage_widget::DealerUnlockText,
+            locked ? Text("Unlocks after a service promotion", L"Открывается после повышения по службе", text, sizeof(text)) : ""
+        );
     }
 }
 

@@ -63,6 +63,15 @@ void* CPA_FASTCALL PoliceRuntime::HookHudPackageLoad(
 
 bool CPA_FASTCALL PoliceRuntime::HookFEPackageStartup(void* package, void*, void* gameInterface)
 {
+    if (GameMemory::IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
+    {
+        const char* name = game::Field<const char*>(package, game::layout::FEPackageName);
+        if (GameMemory::IsReadable(name, 32) && CPoliceHUD::IsServicePackage(name))
+        {
+            // The service frontend may stop HUD ticks immediately on entry.
+            Instance().m_hudComponent.Hud().HideCustomTargetPanel();
+        }
+    }
     return Instance().m_careerComponent.OnFEPackageStartup(package, gameInterface);
 }
 

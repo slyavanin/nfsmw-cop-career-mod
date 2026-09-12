@@ -4,8 +4,23 @@
 
 namespace cpa::runtime
 {
+enum class BossOperationResult
+{
+    None,
+    Arrested,
+    Escaped,
+    UnitDisabled
+};
+
 struct RaceState
 {
+    int m_nBossOpponentBin = 0;
+    bool m_bBossBriefingPending = false;
+    BossOperationResult m_eBossResult = BossOperationResult::None;
+    bool m_bBossResultShown = false;
+    DWORD m_dwBossResultAt = 0;
+    bool m_bBossExitFailureLogged = false;
+
     // GRaceStatus publishes racing mode before the pre-race NIS is finished.
     // Keep the readiness bit latched for the event after the native race timer
     // starts, so pausing a live race does not tear down police activities.
@@ -23,6 +38,7 @@ struct RaceState
     bool m_bVictoryPhotoSeen = false;
     void* m_pPendingVictoryPlayer = nullptr;
     void* m_pPendingVictoryEvent = nullptr;
+    bool m_bVictoryFinishNotified = false;
     bool m_bRaceDefeatMessagePending = false;
     bool m_bRaceDefeatMessageShown = false;
     DWORD m_dwRaceDefeatMessageAt = 0;

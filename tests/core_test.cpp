@@ -127,36 +127,22 @@ int main() {
         !cpa::PoliceFleetProgression::IsValidCareerBin(17));
     Require(
         cpa::PoliceFleetProgression::UnlockedVehicleCount(16) == 1);
-    Require(
-        cpa::PoliceFleetProgression::UnlockedVehicleCount(13) == 1);
-    Require(
-        cpa::PoliceFleetProgression::UnlockedVehicleCount(12) == 2);
-    Require(
-        cpa::PoliceFleetProgression::UnlockedVehicleCount(8) == 3);
-    Require(
-        cpa::PoliceFleetProgression::UnlockedVehicleCount(4) == 4);
-    Require(
-        cpa::PoliceFleetProgression::UnlockedVehicleCount(1) == 4);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(13) == 4);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(12) == 5);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(8) == 9);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(4) == 10);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(1) == 10);
     Require(
         cpa::PoliceFleetProgression::UnlockedVehicleMask(16) == 0x01u);
-    Require(
-        cpa::PoliceFleetProgression::UnlockedVehicleMask(12) == 0x03u);
-    Require(
-        cpa::PoliceFleetProgression::UnlockedVehicleMask(8) == 0x07u);
-    Require(
-        cpa::PoliceFleetProgression::UnlockedVehicleMask(4) == 0x0Fu);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(12) == 0x073u);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(8) == 0x3FBu);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(4) == 0x3FFu);
     Require(
         cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(13, 12) ==
         0x02u);
-    Require(
-        cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(9, 8) ==
-        0x04u);
-    Require(
-        cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(5, 4) ==
-        0x08u);
-    Require(
-        cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(12, 11) ==
-        0u);
+    Require(cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(9, 8) == 0x200u);
+    Require(cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(5, 4) == 0u);
+    Require(cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(12, 11) == 0x080u);
     Require(
         cpa::PoliceCareerProgression::ClosedCaseCount(16) == 0);
     Require(
@@ -167,21 +153,11 @@ int main() {
         cpa::PoliceCareerProgression::RankForBin(0) == nullptr);
     Require(
         cpa::PoliceCareerProgression::RankForBin(17) == nullptr);
-    Require(
-        cpa::PoliceCareerProgression::RankForBin(16)->rank ==
-        cpa::PoliceCareerRank::PatrolOfficer);
-    Require(
-        cpa::PoliceCareerProgression::RankForBin(12)->rank ==
-        cpa::PoliceCareerRank::SeniorPatrolOfficer);
-    Require(
-        cpa::PoliceCareerProgression::RankForBin(8)->rank ==
-        cpa::PoliceCareerRank::PursuitSpecialist);
-    Require(
-        cpa::PoliceCareerProgression::RankForBin(4)->rank ==
-        cpa::PoliceCareerRank::FederalTaskForce);
-    Require(
-        cpa::PoliceCareerProgression::RankForBin(1)->rank ==
-        cpa::PoliceCareerRank::SergeantMajorCrimes);
+    Require(cpa::PoliceCareerProgression::RankForBin(16)->rank == 1u);
+    Require(cpa::PoliceCareerProgression::RankForBin(12)->rank == 5u);
+    Require(cpa::PoliceCareerProgression::RankForBin(8)->rank == 9u);
+    Require(cpa::PoliceCareerProgression::RankForBin(4)->rank == 10u);
+    Require(cpa::PoliceCareerProgression::RankForBin(1)->rank == 10u);
     {
         using cpa::PoliceCampaignDirector;
         cpa::PoliceCampaignState state{};
@@ -210,14 +186,25 @@ int main() {
         Require(PoliceCampaignDirector::IsWarrantUnlocked(state));
         Require(state.nServicePoints == 0u);
 
-        const auto warrant = PoliceCampaignDirector::RecordRaceResult(
-            state, true, 1u, 0u);
+        // Only this case's arrested boss can execute the warrant. Ordinary
+        // wins, a different boss and a failed attempt retain preparation.
+        const auto preparedMask = state.nCompletedOperationMasks[0];
+        Require(!PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u).bCaseClosed);
+        Require(!PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u, 14u).bCaseClosed);
+        Require(!PoliceCampaignDirector::RecordRaceResult(state, false, 0u, 1u, 15u).bCaseClosed);
+        Require(state.nCompletedOperationMasks[0] == preparedMask);
+        Require(state.nCurrentBin == 16u);
+
+        const auto warrant = PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u, 15u);
         Require(warrant.bWarrantCompleted);
         Require(warrant.bCaseClosed);
         Require(!warrant.bCampaignCompleted);
         Require(state.nCurrentBin == 15u);
         Require(state.nClosedCases == 1u);
         Require(state.nCompletedOperations == 4u);
+        Require(!PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u, 15u).bCaseClosed);
+        Require(state.nCurrentBin == 15u);
+        Require(state.nCompletedOperationMasks[1] == 0u);
         Require(state.nServicePoints == 0u);
         Require(lstrcmpA(
             PoliceCampaignDirector::ActiveCase(state)->szSuspectId,
@@ -254,9 +241,9 @@ int main() {
                         campaign, true, 1u, 0u);
                 Require(result.bRegularOperationCompleted);
             }
-            const auto warrant =
-                cpa::PoliceCampaignDirector::RecordRaceResult(
-                    campaign, true, 1u, 0u);
+            const auto warrant = cpa::PoliceCampaignDirector::RecordRaceResult(
+            campaign, true, 1u, 0u, static_cast<std::uint8_t>(campaign.nCurrentBin - 1u)
+            );
             Require(warrant.bWarrantCompleted);
         }
         Require(campaign.nCurrentBin == 1u);
@@ -282,11 +269,11 @@ int main() {
         for (unsigned i = 0u; i < 25u; ++i)
             state.nExperience = PoliceCareerProgression::AddExperience(
                 state.nExperience, PoliceCareerProgression::ArrestExperience(1.0f));
-        Require(state.ServiceBin() == 12u);
+        Require(state.ServiceBin() == 15u);
         Require(state.nClosedCases == 0u && state.nCurrentBin == 16u);
-        Require(PoliceCareerProgression::ExperienceToNextRank(state.nExperience) == 75000u);
-        state.nExperience = 500000u;
-        Require(state.ServiceBin() == 1u);
+        Require(PoliceCareerProgression::ExperienceToNextRank(state.nExperience) == 15000u);
+        state.nExperience = 810000u;
+        Require(state.ServiceBin() == 7u);
         Require(PoliceCareerProgression::ExperienceToNextRank(state.nExperience) == 0u);
         // A completed story alone cannot promote a new XP career.
         state.nExperience = 0u;
@@ -296,10 +283,10 @@ int main() {
     }
     const auto& fleet =
         cpa::PoliceFleetProgression::Vehicles();
-    Require(lstrcmpiA(fleet[0].presetName, "CS_CAR_22") == 0);
-    Require(lstrcmpiA(fleet[1].presetName, "CS_CAR_COPGTO") == 0);
-    Require(lstrcmpiA(fleet[2].presetName, "COP_CROSS") == 0);
-    Require(lstrcmpiA(fleet[3].presetName, "CS_CAR_HENCH") == 0);
+    Require(lstrcmpiA(fleet[0].modelName, "COPMIDSIZE") == 0);
+    Require(lstrcmpiA(fleet[1].modelName, "COPGTO") == 0);
+    Require(lstrcmpiA(fleet[2].modelName, "COPSPORT") == 0);
+    Require(lstrcmpiA(fleet[3].modelName, "COPSPORTHENCH") == 0);
     Require(
         game::address::function::FEngSetFormattedText ==
         0x005253B0u);

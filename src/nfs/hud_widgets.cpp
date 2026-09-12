@@ -198,14 +198,21 @@ bool CHudGenericMessage::Request(const char* szText, int nPriority, std::uint32_
 
 bool CHudGenericMessage::RequestPoliceRaceDefeat() const
 {
+    return RequestLocalized(
+    "TARGETS ESCAPED. RACE LOST.", L"Вы упустили цели. Заезд проигран.", std::numeric_limits<int>::max()
+    );
+}
+
+bool CHudGenericMessage::RequestLocalized(
+const char* english, const wchar_t* russian, int priority
+) const
+{
     // Same language/character-map contract as the Police Career menu.
     constexpr std::uintptr_t activeLanguage = game::address::global::ActiveLanguage;
     constexpr std::uintptr_t characterMap = game::address::global::ActiveCharacterMap;
     constexpr std::uintptr_t encodeText = game::address::function::EncodeFrontendText;
     // A terminal outcome supersedes the preceding racer-knockout notice.
     // The native widget owns the priority/timer reset after displaying it.
-    constexpr int priority = std::numeric_limits<int>::max();
-    constexpr char english[] = "TARGETS ESCAPED. RACE LOST.";
     const auto* language = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(activeLanguage));
     const auto* map = reinterpret_cast<void* const*>(GameMemory::Rebase(characterMap));
     const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(encodeText));
@@ -237,9 +244,9 @@ bool CHudGenericMessage::RequestPoliceRaceDefeat() const
     static constexpr std::size_t kTextCapacity = 256;
     char text[kTextCapacity]{};
     const auto encode = reinterpret_cast<TEncode>(GameMemory::Rebase(encodeText));
-    return encode(text, sizeof(text) - game::frontend_language::TerminatorReserve, L"Вы упустили цели. Заезд проигран.")
-               ? Request(text, priority)
-               : Request(english, priority);
+    return encode(text, sizeof(text) - game::frontend_language::TerminatorReserve, russian)
+           ? Request(text, priority)
+           : Request(english, priority);
 }
 
 CFEText CHudGenericMessage::GetPersistentTextAnchor() const

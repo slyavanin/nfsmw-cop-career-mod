@@ -88,7 +88,7 @@ private:
     char m_szMotorPoolLabel[kMotorPoolLabelCapacity] = "Motor Pool";
     static constexpr std::size_t kExperienceLabelCapacity = 64;
     char m_szExperienceLabel[kExperienceLabelCapacity] = "Experience:";
-    static constexpr std::size_t kRankLabelCapacity = 64;
+    static constexpr std::size_t kRankLabelCapacity = 128;
     char m_szRankLabel[kRankLabelCapacity] = "Rank:";
     static constexpr std::size_t kNextRankLabelCapacity = 64;
     char m_szNextRankLabel[kNextRankLabelCapacity] = "To rank (XP):";

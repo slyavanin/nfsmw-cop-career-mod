@@ -68,6 +68,7 @@ public:
     bool DispatchNativeCopToSpeedingRacer(void* playerVehicle, void* playerSimable, PursuitTargetContext& offender);
     void UpdateSpeedingRacerDetection(void* playerVehicle, void* playerSimable, DWORD now);
     PursuitTargetContext* FindPursuitTarget(void* simable);
+    bool IsUsableRacer(void* wantedSimable);
     void ObservePoliceRacePursuitContinuation();
     bool SuspendPoliceRacePursuit(EPolicePursuitTransitionReason reason, DWORD now);
     bool UpdateContinuedPursuit(void* playerVehicle, void* playerSimable, DWORD now);
@@ -86,7 +87,6 @@ public:
     void RetargetAllCops(void* playerVehicle, void* playerSimable, void* racer);
 
 private:
-    bool IsUsableRacer(void* wantedSimable);
     void* ResolveExistingPursuitForTarget(PursuitTargetContext& offender);
     bool JoinExistingPursuitTarget(void* playerVehicle, void* playerSimable, PursuitTargetContext& offender, DWORD now);
     PursuitTargetContext* ResolveContinuedPursuitTarget();

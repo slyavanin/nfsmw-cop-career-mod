@@ -331,6 +331,10 @@ void PursuitComponent::UpdateController()
             m_raceComponent.State().m_pPendingVictoryEvent = nullptr;
             m_raceComponent.State().m_pVictoryPhotoEvent = nullptr;
             m_raceComponent.State().m_bVictoryPhotoSeen = false;
+            m_raceComponent.State().m_nBossOpponentBin = 0;
+            m_raceComponent.State().m_eBossResult = BossOperationResult::None;
+            m_raceComponent.State().m_bBossBriefingPending = false;
+            m_raceComponent.State().m_bBossResultShown = false;
         }
         else
         {
@@ -612,26 +616,18 @@ void PursuitComponent::OnSetCopGoal(void* self, void* requestedTarget, void* req
         m_hooks.m_pSetCopGoal(self, requestedTarget, requestedSimable);
         return;
     }
-    if (m_pursuit.TargetCount() == 0)
-    {
-        m_targetingComponent.RefreshPursuitTargets(playerVehicle, playerSimable);
-    }
     auto* ai = static_cast<std::uint8_t*>(self) - game::layout::AiCopPursuitInterfaceDelta;
-    auto* replacement = IVehicleAIView(ai).IsPoliceUnit()
-                            ? m_targetingComponent.SelectBalancedTarget(
-                                IVehicleAIView(ai).GetVehicle().GetNativeObject()
-                            )
-                            : m_targetingComponent.FindPursuitTarget(
-                                m_targetingComponent.SelectStableRacer(playerVehicle)
-                            );
-    if (replacement)
+    const IVehicleAIView copAi(ai);
+    // Contact with a fellow officer is not a new enforcement request. Keep
+    // an existing offender assignment; the regular dispatcher owns new ones.
+    void* currentTarget = nfs::AITargetView(copAi.GetTarget().GetNativeObject()).GetSimable();
+    if (currentTarget && currentTarget != playerSimable && m_targetingComponent.IsUsableRacer(currentTarget))
     {
-        ++replacement->assignedCops;
-        m_hooks.m_pSetCopGoal(self, nullptr, replacement->simable);
+        return;
     }
-    else
+    if (copAi.StartPatrol())
     {
-        ClearLegacyPersonalTarget(self);
+        copAi.GetVehicle().SetPoliceLights(false);
     }
 }
 

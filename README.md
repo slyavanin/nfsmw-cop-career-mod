@@ -301,8 +301,10 @@ checked against the local executable; camera behavior was confirmed in-game
 by the developer.
 
 With `[PoliceSiren] Enabled = 1`, the player uses the game's native spatial
-police siren mode. `ActiveState` selects the native audio-state value from `0`
-through `3`. The final per-frame audio snapshot supplies that value to the
+police siren mode. `ActiveState` selects the default tone (`0` or `1`); other
+values fall back to `1`. Dynamic switching uses only those two ordinary modes,
+based on target distance and speed, with a minimum interval of 2.5 seconds.
+The final per-frame audio snapshot supplies the selected value to the
 player vehicle. Once its CARSFX container is fully initialized, the plugin
 adds one siren component to the native component list and asks the game to
 assign its fallback mixers. This keeps the voice under native pause, menu,
@@ -373,13 +375,14 @@ with `./tools/fng_editor/run.sh /path/to/package.fng`; see
 object properties and the lossless-save guarantees.
 
 Copy `build/CopPlayerAlly.asi` and `CopPlayerAlly.ini` into the game's
-`SCRIPTS` directory, then copy `assets/CopPlayerHUD.lzc` into `GLOBAL`.
-Copy `assets/PoliceCareerIcon.bin` into `FRONTEND`; it contains the dedicated
+`SCRIPTS` directory, then copy `assets/CopPlayerHUD.lzc` into
+`SCRIPTS/CopPlayerAlly/Assets`, beside the mod's `Config` directory.
+Copy `assets/PoliceCareerIcon.bin` into `SCRIPTS/CopPlayerAlly/Assets`; it contains the dedicated
 native-size 64x64 DXT3 `MAIN_ICON_POLICE_CAREER` texture used by the Police
 Career menu option. Its vehicle pixels and 48x48 placement match the shipping
 `MAIN_ICON_CAREER`; only the crown is replaced by the police lightbar. Stock
 `FrontB.lzc` remains untouched.
-Also copy `assets/CopPlayerFrontend.lzc` into `FRONTEND`. It currently
+Also copy `assets/CopPlayerFrontend.lzc` into `SCRIPTS/CopPlayerAlly/Assets`. It currently
 registers the separate `Police_Car_Select.fng` Motor Pool screen; ordinary
 Career continues to load the untouched `Car_Select.fng` from `FrontB.lzc`.
 The plugin installs its declarative `ResourceFile` registry before the normal
@@ -505,3 +508,10 @@ Build with `CPA_BUILD_LOAD_TEST=ON` to also produce the DLL loading smoke test
 and core lifecycle regression tests.
 
 Configuration policy and proposed additions: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+
+### Police career balance files
+
+Up to 16 named ranks, rank XP thresholds, ten service vehicle models and their required ranks, and XP rewards are configured in
+[`Config/PoliceCareer`](Config/PoliceCareer/README.md). Install that directory
+as `SCRIPTS/CopPlayerAlly/Config/PoliceCareer` and restart the game after edits.
+The shipped values preserve the default balance; missing files use defaults.

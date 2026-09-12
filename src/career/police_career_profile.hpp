@@ -59,8 +59,8 @@ public:
         // Bit zero is the starter cruiser and is considered acknowledged.
         // Later bits are queued exactly when their career threshold is
         // crossed and survive until the native OK dialog is constructed.
-        std::uint8_t nPendingFleetNotificationMask = 0u;
-        std::uint8_t nShownFleetNotificationMask = kStarterFleetNotificationMask;
+        std::uint16_t nPendingFleetNotificationMask = 0u;
+        std::uint16_t nShownFleetNotificationMask = kStarterFleetNotificationMask;
         std::array<SPhoneMessage, kPromotionMessageCount> promotionMessages{};
         std::array<SVehicleArrests, kVehicleArrestRecordCount> vehicleArrests{};
     };
@@ -83,10 +83,11 @@ public:
 
     void SynchronizeSelectedCars(std::uint32_t nSelectedRacerCar, std::uint32_t nSelectedServiceCar);
     PoliceCampaignResult RecordRaceResult(
-        bool bVictory,
-        std::uint8_t nArrests,
-        std::uint8_t nEscapedSuspects,
-        std::uint32_t nCashReward
+    bool bVictory,
+    std::uint8_t nArrests,
+    std::uint8_t nEscapedSuspects,
+    std::uint32_t nCashReward,
+    std::uint8_t nBlacklistOpponentBin = 0u
     );
     bool PendingFleetNotification(std::size_t& nFleetIndex) const;
     bool MarkFleetNotificationShown(std::size_t nFleetIndex);

@@ -39,9 +39,9 @@ constexpr std::size_t kFngChunkSizeOffset = 4u;
 
 constexpr char kInGameArchive[] = "GLOBAL\\INGAMEB.LZC";
 constexpr char kFrontEndArchive[] = "FRONTEND\\FRONTB.LZC";
-constexpr char kPoliceHudArchive[] = "GLOBAL\\CopPlayerHUD.lzc";
-constexpr char kPoliceCareerIconPack[] = "FRONTEND\\PoliceCareerIcon.bin";
-constexpr char kPoliceFrontendArchive[] = "FRONTEND\\CopPlayerFrontend.lzc";
+constexpr char kPoliceHudArchive[] = "SCRIPTS\\CopPlayerAlly\\Assets\\CopPlayerHUD.lzc";
+constexpr char kPoliceCareerIconPack[] = "SCRIPTS\\CopPlayerAlly\\Assets\\PoliceCareerIcon.bin";
+constexpr char kPoliceFrontendArchive[] = "SCRIPTS\\CopPlayerAlly\\Assets\\CopPlayerFrontend.lzc";
 
 constexpr std::uint32_t kGlobalPhase = 1u;
 constexpr std::uint32_t kGlobalMemoryClass = 0u;

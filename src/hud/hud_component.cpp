@@ -610,6 +610,15 @@ void HudComponent::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
         return;
     }
 
+    const bool validPursuit =
+    nativePursuit.IsValid() &&
+    GameMemory::IsReadable(pursuit, game::layout::PursuitRecentCopDestroyedType + sizeof(std::uint32_t));
+    board.SetTakedownCount(
+    nativePursuit.GetNumCopsDestroyed(),
+    validPursuit ? game::Field<std::uint32_t>(pursuit, game::layout::PursuitRecentCopDestroyedType) : 0u,
+    validPursuit ? game::Field<int>(pursuit, game::layout::PursuitCopDestroyedBonusMultiplier) : 0,
+    validPursuit ? game::Field<int>(pursuit, game::layout::PursuitRecentCopDestroyedRepPoints) : 0
+    );
     board.SetTargetInSight(active && nativePursuit.IsPerpInSight());
     board.SetElapsedSeconds(active ? nativePursuit.GetPursuitDuration() : 0.0f);
     board.SetGaugeCurrent(active ? nativePursuit.GetCoolDownTimeRemaining() : 0.0f);
@@ -650,8 +659,9 @@ void HudComponent::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
 
 void HudComponent::ApplyPursuitHud(CHudWidgetArray& hud)
 {
-    if (!m_pursuitComponent.PolicePlayerMode(nullptr, nullptr) || !m_pursuitComponent.PolicePlayerDrivingSessionActive()
-        || m_audioComponent.IsGameAudioPaused())
+    if (
+    !m_pursuitComponent.PolicePlayerMode(nullptr, nullptr) || !m_pursuitComponent.PolicePlayerDrivingSessionActive() ||
+    m_audioComponent.IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive())
     {
         m_hud.HideTargetPanel(hud);
         return;

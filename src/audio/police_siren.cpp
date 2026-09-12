@@ -9,6 +9,7 @@ void CPoliceSiren::Reset()
     m_state = {};
     m_state.m_bMixerMuted = true;
     m_state.m_nLiveState = -1;
+    m_state.m_dwModeChangedAt = 0;
     m_diagnostics = {};
 }
 
@@ -21,6 +22,7 @@ void CPoliceSiren::ResetController()
     m_state.m_activeMixer = {};
     m_state.m_bMixerMuted = true;
     m_state.m_nLiveState = -1;
+    m_state.m_dwModeChangedAt = 0;
     m_state.m_nBasePitchCents = 0;
     m_state.m_nPitchCents = 0;
 }

@@ -158,8 +158,11 @@ public:
     int VoiceActorCount(void* activity) const;
     bool HasVoiceActor(void* activity, std::uint32_t actorId, void* expectedActor = nullptr) const;
     SoundAiVoiceActorUpdate AddPoliceVoiceActor(void* activity, void* vehicle) const;
+    bool SynchronizeVehicleVoice(void* activity, void* actor, void* vehicle) const;
+    bool HasPendingSpeech(void* actor) const;
     bool RemovePoliceVoiceActor(void* activity, std::uint32_t actorId) const;
     SoundAiPursuitStartReportUpdate DispatchPursuitStartReport(void* activity, void* actor, void* pursuit) const;
+    bool DispatchLocationReport(void* activity, void* actor, void* pursuit) const;
     SoundAiBullhornUpdate DispatchBullhorn(void* activity, void* actor, void* pursuit) const;
     SoundAiSuspectManeuverUpdate DispatchSuspectManeuver(
         void* activity,

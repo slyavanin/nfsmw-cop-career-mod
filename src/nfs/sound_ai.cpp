@@ -238,6 +238,41 @@ bool SoundAiFacade::SynchronizePlayerContext(
     game::Field<float>(soundAi, game::layout::SoundAiPerpSpeedMph) =
     speed * game::sound_ai::MilesPerHourPerMeterPerSecond;
 
+    // UpdatePerpVehicle (71D0CB..71D103) resolves this navigation interface,
+    // reads its RoadNav at slot 18, then obtains the street speech ID.
+    // Use the selected offender rather than LocalPlayer for the same lookup.
+    Vector3 heading{};
+    game::Field<int>(soundAi, 0x1A4) = 0;
+    if (target.ComputeHeading(heading) && std::isfinite(heading.x) && std::isfinite(heading.z))
+    {
+        game::Field<Vector3>(soundAi, 0x10C) = *targetPosition;
+        game::Field<Vector3>(soundAi, 0x124) = heading;
+        // Native direction encoding from 7011FF..70126F.
+        game::Field<int>(soundAi, 0x1A4) =
+        std::fabs(heading.x) > std::fabs(heading.z) ? (heading.x > 0.0f ? 4 : 8) : (heading.z > 0.0f ? 1 : 2);
+    }
+    game::Field<int>(soundAi, 0x1A8) = 0;
+    void* navigation = target.FindInterface(0x00403700u);
+    using GetRoadNavFn = void*(CPA_THISCALL*)(void*);
+    const auto getRoadNav = GameMemory::VirtualFunction<GetRoadNavFn>(navigation, 18);
+    static constexpr std::uint8_t streetBytes[] = {0x66, 0x8B, 0x89, 0x8E, 0, 0, 0};
+    if (
+    getRoadNav &&
+    reinterpret_cast<std::uintptr_t>(getRoadNav) != GameMemory::Rebase(game::address::function::PureCall) &&
+    GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getRoadNav)) &&
+    IsSupportedNativeFunction(0x00766130u, streetBytes, sizeof(streetBytes)))
+    {
+        void* nav = getRoadNav(navigation);
+        if (GameMemory::IsReadable(nav, 0x90))
+        {
+            const int street = reinterpret_cast<int(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x00766130u))(nav);
+            if (street > 0 && street < 81)
+            {
+                game::Field<int>(soundAi, 0x1A8) = street;
+            }
+        }
+    }
+
     const float dx = targetPosition->x - playerPosition->x;
     const float dy = targetPosition->y - playerPosition->y;
     const float dz = targetPosition->z - playerPosition->z;
@@ -491,6 +526,111 @@ SoundAiVoiceActorUpdate SoundAiFacade::AddPoliceVoiceActor(void* activity, void*
     return update;
 }
 
+bool SoundAiFacade::SynchronizeVehicleVoice(
+void* activity, void* actor, void* vehicle
+) const
+{
+    const char* name = IVehicleView(vehicle).GetVehicleName();
+    void* soundAi = ResolvePrimary(activity);
+    if (!name || lstrcmpiA(name, "copcross") != 0 || !soundAi || !IsSupportedVoiceActor(actor))
+    {
+        return false;
+    }
+    // SoundAI::GetVoiceID(3), 70DBD7, reserves voice 9 for Cross. EAXCop's
+    // constructor stores that ID at +0C (707926); this is not a tactical state.
+    auto& voice = game::Field<int>(actor, game::layout::EaxCopState);
+    if (voice == 9)
+    {
+        return true;
+    }
+    if (HasPendingSpeech(actor))
+    {
+        return false;
+    }
+    auto* first = game::Field<int*>(soundAi, 0x6C);
+    auto* last = game::Field<int*>(soundAi, 0x70);
+    const auto bytes = reinterpret_cast<std::uintptr_t>(last) - reinterpret_cast<std::uintptr_t>(first);
+    if (voice <= 0 || !first || bytes > 64u || bytes % sizeof(int) || !GameMemory::IsReadable(first, bytes))
+    {
+        return false;
+    }
+    static constexpr std::uint8_t registerBytes[] = {0x53, 0x8B, 0x59, 0x04, 0x85, 0xDB};
+    static constexpr std::uint8_t unregisterBytes[] = {0x51, 0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x04};
+    void* registry = reinterpret_cast<void*>(GameMemory::Rebase(0x009922C8u));
+    if (
+    !GameMemory::IsReadable(registry, 8) || !game::Field<void*>(registry, 4) ||
+    !IsSupportedNativeFunction(0x00712B70u, registerBytes, sizeof(registerBytes)) ||
+    !IsSupportedNativeFunction(0x0070C490u, unregisterBytes, sizeof(unregisterBytes)))
+    {
+        return false;
+    }
+    // Exchange with the free voice pool, preserving ownership and capacity.
+    // Never take voice 9 from an actor already using it.
+    for (auto* item = first; item != last; ++item)
+    {
+        if (*item == 9)
+        {
+            using RegisterVoiceFn = void(CPA_THISCALL*)(void*, int);
+            reinterpret_cast<RegisterVoiceFn>(GameMemory::Rebase(0x0070C490u))(registry, voice);
+            *item = voice;
+            voice = 9;
+            reinterpret_cast<RegisterVoiceFn>(GameMemory::Rebase(0x00712B70u))(registry, voice);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SoundAiFacade::HasPendingSpeech(
+void* actor
+) const
+{
+    if (!actor)
+    {
+        return false;
+    }
+    // Native queued event vectors (709D90/713BC8), event speaker at +0C.
+    for (std::uintptr_t offset = 0; offset < 0x50; offset += 0x14)
+    {
+        auto* queue = reinterpret_cast<void*>(GameMemory::Rebase(0x00993398u + offset));
+        if (!GameMemory::IsReadable(queue, 8))
+        {
+            return true;
+        }
+        auto* first = game::Field<void**>(queue, 0);
+        auto* last = game::Field<void**>(queue, 4);
+        const auto bytes = reinterpret_cast<std::uintptr_t>(last) - reinterpret_cast<std::uintptr_t>(first);
+        if (!bytes)
+        {
+            continue;
+        }
+        if (bytes > 4096u || bytes % sizeof(void*) || !GameMemory::IsReadable(first, bytes))
+        {
+            return true;
+        }
+        for (auto* item = first; item != last; ++item)
+        {
+            if (GameMemory::IsReadable(*item, 0x10) && game::Field<void*>(*item, 0x0C) == actor)
+            {
+                return true;
+            }
+        }
+    }
+    auto* slot = reinterpret_cast<void**>(GameMemory::Rebase(0x0099225Cu));
+    if (GameMemory::IsReadable(slot) && GameMemory::IsReadable(*slot, 0x10) && game::Field<void*>(*slot, 0x0C) == actor)
+    {
+        return true;
+    }
+    // Currently playing event: the same owner path cleared by 709DEA.
+    auto* runtimeSlot = reinterpret_cast<void**>(GameMemory::Rebase(0x00992230u));
+    if (!GameMemory::IsReadable(runtimeSlot) || !GameMemory::IsReadable(*runtimeSlot, 0x8C))
+    {
+        return false;
+    }
+    void* playing = game::Field<void*>(*runtimeSlot, 0x88);
+    return GameMemory::IsReadable(playing, 0x10) && game::Field<void*>(playing, 0x0C) == actor;
+}
+
 bool SoundAiFacade::RemovePoliceVoiceActor(void* activity, std::uint32_t actorId) const
 {
     void* soundAi = ResolvePrimary(activity);
@@ -669,12 +809,37 @@ SoundAiPursuitStartReportUpdate SoundAiFacade::DispatchPursuitStartReport(
     return update;
 }
 
+bool SoundAiFacade::DispatchLocationReport(
+void* activity, void* actor, void* pursuit
+) const
+{
+    void* soundAi = ResolvePrimary(activity);
+    static constexpr std::uint8_t signature[] = {0xA1, 0xC8, 0x3C, 0x99, 0x00, 0x83, 0xEC, 0x20};
+    constexpr std::uintptr_t address = 0x00718390u;
+    if (
+    !soundAi || !IsSupportedVoiceActor(actor) || !IPursuitView(pursuit).IsValid() ||
+    game::Field<void*>(soundAi, game::layout::SoundAiPursuit) != pursuit ||
+    game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit) != pursuit ||
+    !game::Field<bool>(actor, game::layout::EaxCopHasSight) ||
+    game::Field<int>(soundAi, game::layout::SoundAiFocus) != game::layout::SoundAiFocusStrategy ||
+    game::Field<int>(soundAi, 0x1A8) <= 0 || game::Field<int>(soundAi, 0x1A8) >= 81 ||
+    game::Field<int>(soundAi, 0x1A4) <= 0 || GetVoiceMethodAddress(actor, 35) != GameMemory::Rebase(address) ||
+    !IsSupportedNativeFunction(address, signature, sizeof(signature)))
+    {
+        return false;
+    }
+    // No parameters: native Setup_LocationReport includes street, heading and
+    // singular/plural context. The scheduler owns the actual playback queue.
+    reinterpret_cast<void(CPA_THISCALL*)(void*)>(GameMemory::Rebase(address))(actor);
+    return true;
+}
+
 SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(void* activity, void* actor, void* pursuit) const
 {
     SoundAiBullhornUpdate update{};
     update.actor = actor;
     void* soundAi = ResolvePrimary(activity);
-    if (!soundAi || !GameMemory::IsReadable(actor, sizeof(void*)))
+    if (!soundAi || !IsSupportedVoiceActor(actor))
     {
         return update;
     }
@@ -760,6 +925,16 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(void* activity, void* acto
             profile::kExpectedEaxCopSetupBullhornPrologue,
             sizeof(profile::kExpectedEaxCopSetupBullhornPrologue)
         ))
+    {
+        return update;
+    }
+    // Setup_Bullhorn returns void even when its first predicate rejects the
+    // current vehicle context. Do not count that no-op as a spoken request.
+    static constexpr std::uint8_t eligibleBytes[] = {0x64, 0xA1, 0, 0, 0, 0, 0x6A, 0xFF};
+    constexpr std::uintptr_t eligibleAddress = 0x007050D0u;
+    if (
+    !IsSupportedNativeFunction(eligibleAddress, eligibleBytes, sizeof(eligibleBytes)) ||
+    !reinterpret_cast<bool(CPA_CDECL*)()>(GameMemory::Rebase(eligibleAddress))())
     {
         return update;
     }
@@ -1121,10 +1296,18 @@ SoundAiBustedOutcomeUpdate SoundAiFacade::DispatchAiPerpBustedOutcome(void* acti
         return update;
     }
 
+    // Wait for the player's current report to finish. A void EAX call is not
+    // evidence that the scheduler accepted the event.
+    if (HasPendingSpeech(actor))
+    {
+        return update;
+    }
+    game::Field<bool>(actor, game::layout::EaxCopActive) = true;
+    game::Field<bool>(actor, game::layout::EaxCopHasSight) = true;
     update.attempted = true;
     reinterpret_cast<ReportSuspectManeuverFn>(GameMemory::Rebase(game::address::function::EaxCopReportArrest))(actor);
 
-    update.dispatched = true;
+    update.dispatched = HasPendingSpeech(actor);
     return update;
 }
 

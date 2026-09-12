@@ -35,6 +35,7 @@ public:
     // Returns the native acceptance result; lower-priority messages may be rejected.
     bool Request(const char* szText, int nPriority = 0, std::uint32_t nColor = 0u) const;
     bool RequestPoliceRaceDefeat() const;
+    bool RequestLocalized(const char* english, const wchar_t* russian, int priority) const;
     CFEText GetPersistentTextAnchor() const;
 
 private:

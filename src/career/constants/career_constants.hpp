@@ -13,10 +13,6 @@ inline constexpr unsigned kPhoneTextPartCount = 3u;
 inline constexpr unsigned kPhoneSenderPart = 1u;
 inline constexpr unsigned kPhoneSubjectPart = 2u;
 inline constexpr int kPhoneTextCapacity = 1024;
-inline constexpr unsigned kSeniorPatrolEntryBin = 12u;
-inline constexpr unsigned kPursuitSpecialistEntryBin = 8u;
-inline constexpr unsigned kFederalTaskForceEntryBin = 4u;
-inline constexpr unsigned kSergeantEntryBin = 1u;
 inline constexpr unsigned kLastBlacklistBin = 15u;
 inline constexpr std::size_t kGarageDetourCapacity = 16;
 

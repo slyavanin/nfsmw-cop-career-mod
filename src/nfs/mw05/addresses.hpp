@@ -85,6 +85,12 @@ inline constexpr std::uintptr_t NotifyRaceFinished = 0x006119F0u;
 inline constexpr std::uintptr_t ShowRaceOverMessage = 0x006120C0u;
 // Game.ShowWinningPostRaceScreen: cdecl void(), native PhotoFinish entry.
 inline constexpr std::uintptr_t ShowWinningPostRaceScreen = 0x0060E240u;
+// Gameplay handle resolution: thiscall GActivity*(const uint32_t* key).
+inline constexpr std::uintptr_t ResolveGameplayActivity = 0x005E29E0u;
+// Game.NotifyRacePlacement: cdecl void(GActivity*, ISimable*, int placement).
+inline constexpr std::uintptr_t NotifyRacePlacement = 0x0060AA00u;
+// Game.NotifyActivityFinsihed (native spelling): cdecl void(GActivity*).
+inline constexpr std::uintptr_t NotifyActivityFinished = 0x00605420u;
 // The game's frame-event arena allocator. Native event producers allocate
 // their variable-sized E* messages here before invoking the event
 // constructor.
@@ -215,6 +221,11 @@ inline constexpr std::uintptr_t CarSelectNotify = 0x007C1770u;
 inline constexpr std::uintptr_t FEHashUpper = 0x005AF1C0u;
 inline constexpr std::uintptr_t FindFEPresetCar = 0x00748130u;
 inline constexpr std::uintptr_t CreateNewPresetCar = 0x00590A20u;
+// Stock source-record initialization: FEPlayerCarDB constructor 0x590FE3..0x591010.
+inline constexpr std::uintptr_t InitializeFECarRecord = 0x005815B0u;
+inline constexpr std::uintptr_t ConstructPVehicleAttributes = 0x004E4EA0u;
+inline constexpr std::uintptr_t AttributeGet = 0x00454810u;
+inline constexpr std::uintptr_t DestroyAttributeInstance = 0x0045A430u;
 inline constexpr std::uintptr_t CreateNewCareerCar = 0x00599D20u;
 // cFrontendDatabase's native car-stable baseline. GarageMain compares this
 // copy when leaving and routes changes through the ordinary career save path.

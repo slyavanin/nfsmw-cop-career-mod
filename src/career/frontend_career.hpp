@@ -64,7 +64,7 @@ public:
         std::uint32_t nPreferredRacerCar,
         std::size_t purchaseIndex = static_cast<std::size_t>(-1)
     );
-    // Catalog records are presets, not owned career cars.
+    // Catalog records are stock model sources; ownership uses separate career records.
     std::array<std::uint32_t, kPoliceFleetVehicleCount> PreparePoliceDealerCatalog();
     static std::size_t PoliceVehicleIndex(std::uint32_t carKey);
     PoliceFleetHideResult HidePoliceFleetFromCareer(

@@ -19,7 +19,7 @@ constexpr DWORD kTargetSwitchRequestTimeoutMs = 3000;
 constexpr DWORD kPursuitContinuationResolveTimeoutMs = 12000;
 constexpr float kPursuitContinuationResolveRangeMeters = 350.0f;
 constexpr std::uint32_t kStableFreeRoamTargetRefreshes = 2;
-constexpr int kMaximumAutomaticallyAssignedCopsPerTarget = 2;
+constexpr int kMaximumAutomaticallyAssignedCopsPerTarget = 5;
 
 namespace mode_gate
 {

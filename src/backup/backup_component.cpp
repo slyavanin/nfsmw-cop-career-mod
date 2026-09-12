@@ -145,30 +145,28 @@ void BackupComponent::SynchronizePoliceBackup(void* nativeManager, bool mayDispa
     const int liveUnits = IPursuitView(pursuit).GetNumCops();
     const auto roster = manager.GetPoliceVehicleRoster();
     const int managedUnits = roster.IsValid() ? roster.GetCount() : -1;
-    const int supportRequest = manager.GetSupportRequestCount();
-    const bool requestPending = supportRequest > 0 && manager.GetSupportRequestPursuit() == pursuit;
     const DWORD now = GetTickCount();
-
-    if (requestPending && m_backupState.m_pPendingBackupPursuit != pursuit)
+    const auto status = IPursuitView(pursuit).GetPursuitStatus();
+    if (!m_backupState.m_bInitialSupportGranted)
     {
-        BeginBackupCountdown(pursuit, liveUnits, now);
+        m_backupState.m_bInitialSupportGranted = true;
+        if (liveUnits == 1 && status == PursuitStatus::InitialChase)
+        {
+            BeginBackupCountdown(pursuit, liveUnits, now);
+        }
     }
-
-    const bool trackedRequestCompleted = m_backupState.m_pPendingBackupPursuit == pursuit && liveUnits > m_backupState.
-                                         m_nBackupLiveUnitsAtRequest;
-    if (trackedRequestCompleted && requestPending && m_backupState.m_nBackupFallbackAttempts > 0 && manager.
-        ClearSupportRequestIf(pursuit))
-    {
-        m_log("scripted backup joined pursuit; cleared its superseded native request");
-    }
-
-    if (trackedRequestCompleted || (!requestPending && m_backupState.m_pPendingBackupPursuit == pursuit))
+    // The manager's roadblock queue is independent of this mobile unit.
+    // Do not consume or cancel a roadblock when a mobile cop joins.
+    const bool trackedRequestCompleted =
+    m_backupState.m_pPendingBackupPursuit == pursuit && liveUnits > m_backupState.m_nBackupLiveUnitsAtRequest;
+    if (trackedRequestCompleted || nfs::IsCompletedPursuit(status, IPursuitView(pursuit).IsPerpBusted()))
     {
         ResetPendingBackupCountdown();
     }
-    else if (requestPending && mayDispatchFallback && m_backupState.m_nBackupFallbackAttempts <
-             kBackupFallbackMaximumAttempts && static_cast<LONG>(now - m_backupState.m_dwBackupFallbackAttemptAt) >= 0
-             && m_config.m_szBackupFallbackVehicle[0])
+    else if (
+    m_backupState.m_pPendingBackupPursuit == pursuit && mayDispatchFallback && !IPursuitView(pursuit).IsInCooldown() &&
+    m_backupState.m_nBackupFallbackAttempts < kBackupFallbackMaximumAttempts &&
+    static_cast<LONG>(now - m_backupState.m_dwBackupFallbackAttemptAt) >= 0 && m_config.m_szBackupFallbackVehicle[0])
     {
         void* target = nfs::AITargetView(IPursuitView(pursuit).GetTarget().GetNativeObject()).GetSimable();
         if (target && target == m_pursuitComponent.Pursuit().GetSession().activeTarget)
@@ -219,53 +217,9 @@ void BackupComponent::SynchronizePoliceBackup(void* nativeManager, bool mayDispa
 
 int BackupComponent::OnPursuitSupportRequest(void* pursuit)
 {
-    const int nativeRequest = m_hooks.m_pPursuitSupportRequest ? m_hooks.m_pPursuitSupportRequest(pursuit) : 0;
-    if (nativeRequest > 0)
-    {
-        if (pursuit == m_pursuitComponent.Pursuit().NativePursuit() && m_pursuitComponent.Pursuit().GetSession().
-            OwnsPursuit(pursuit))
-        {
-            m_backupState.m_bInitialSupportGranted = true;
-            BeginBackupCountdown(pursuit, IPursuitView(pursuit).GetNumCops(), GetTickCount());
-        }
-        return nativeRequest;
-    }
-
-    // AICopManager owns its +B8/+BC support queue. Returning the request
-    // through the stock IPursuit contract lets the manager publish, retry
-    // and clear it atomically. The former out-of-band field writes could
-    // leave a destroyed AIPursuit pointer in +BC after a race transition.
-    // One unit needs only one valid road spawn and cannot deadlock the
-    // request behind the race route's four-candidate requirement. Once it
-    // is attached, the stock support profile remains free to schedule the
-    // normal larger waves.
-    constexpr int kInitialNativeSupportRequest = 1;
-    if (!m_pursuitComponent.PoliceRuntimeHooksActive() || !IPursuitView(pursuit).IsValid() || pursuit !=
-        m_pursuitComponent.Pursuit().NativePursuit() || !m_pursuitComponent.Pursuit().GetSession().OwnsPursuit(pursuit)
-        || m_backupState.m_bInitialSupportGranted || IPursuitView(pursuit).GetPursuitStatus() !=
-        PursuitStatus::InitialChase || IPursuitView(pursuit).GetNumCops() != 1)
-    {
-        return nativeRequest;
-    }
-
-    if (m_backupState.m_pBackupPursuit != pursuit)
-    {
-        m_backupState.m_pBackupPursuit = pursuit;
-        m_backupState.m_bBackupSpawnObserved = false;
-    }
-    m_backupState.m_bInitialSupportGranted = true;
-    BeginBackupCountdown(pursuit, IPursuitView(pursuit).GetNumCops(), GetTickCount());
-    static constexpr std::size_t kLineCapacity = 208;
-    char line[kLineCapacity]{};
-    wsprintfA(
-        line,
-        "native IPursuit initial support granted: " "pursuit=%p request=%ld mode=%s",
-        pursuit,
-        kInitialNativeSupportRequest,
-        m_raceComponent.PoliceArrestRaceActive() ? "race" : "freeroam"
-    );
-    m_log(line);
-    return kInitialNativeSupportRequest;
+    // This hook is IPursuit::RequestRoadBlock, not the mobile support queue.
+    // Never synthesize a roadblock to seed the first reinforcement.
+    return m_hooks.m_pPursuitSupportRequest ? m_hooks.m_pPursuitSupportRequest(pursuit) : 0;
 }
 
 void BackupComponent::BeginBackupCountdown(void* pursuit, int liveUnits, DWORD now)

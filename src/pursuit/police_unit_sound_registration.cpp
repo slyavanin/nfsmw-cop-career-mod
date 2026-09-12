@@ -25,6 +25,7 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
             playerSimable
         ))
     {
+        soundAi_.SynchronizeVehicleVoice(activity_, voiceActor_, vehicle_);
         update.activity = activity_;
         update.vehicle = vehicle_;
         return update;
@@ -85,6 +86,10 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
         update.voiceActorId = voiceActor.actorId;
         update.voiceActor = voiceActor.actor;
         update.attachSucceeded = voiceActor.succeeded;
+        if (voiceActor.succeeded)
+        {
+            soundAi_.SynchronizeVehicleVoice(desiredActivity, voiceActor.actor, playerVehicle);
+        }
     }
     if (update.attachSucceeded)
     {

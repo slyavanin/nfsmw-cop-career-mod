@@ -9,6 +9,7 @@
 #include "hooks/game_hooks.hpp"
 #include "hooks/police_hook_state.hpp"
 #include "nfs/mw05/constants.hpp"
+#include "nfs/frontend_dialog.hpp"
 #include "nfs/mw05/native.hpp"
 #include "runtime/types/police_configuration.hpp"
 
@@ -165,6 +166,7 @@ bool CareerComponent::OnFEPackageStartup(void* package, void* gameInterface)
         const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
         if (GameMemory::IsReadable(name, sizeof("Car_Select.fng")))
         {
+            nfs::CFrontendDialog::OnPackageReady(name);
             career::CPoliceGarage::OnPackageReady(name);
         }
     }
@@ -177,6 +179,7 @@ bool CareerComponent::OnFEPackageStartup(void* package, void* gameInterface)
 
 void CareerComponent::OnCarSelectRefresh(void* self)
 {
+    career::CPoliceGarage::PrepareRefresh(self);
     if (m_hooks.m_pCarSelectRefresh)
     {
         m_hooks.m_pCarSelectRefresh(self);

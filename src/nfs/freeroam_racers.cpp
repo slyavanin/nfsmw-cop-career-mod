@@ -50,7 +50,7 @@ constexpr std::uintptr_t kAdvanceRoadNav = 0x77BBA0;
 constexpr std::uintptr_t kConstructVehicle = 0x689820;
 constexpr std::uintptr_t kInitVehicleParamType = 0x4040F0;
 constexpr std::uintptr_t kStartRacer = 0x423010;
-constexpr std::uint32_t kSpawnInterval = 60000;
+constexpr std::uint32_t kSpawnInterval = 30000;
 CFreeroamRacers* Population = nullptr;
 
 using CacheQuery = int(CPA_THISCALL*)(void*, void*, void*);
@@ -334,7 +334,7 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
         m_nextSpawn = now + kSpawnInterval;
         m_nextUpdate = now;
         m_wasReady = true;
-        Logger::Write("freeroam racer population active; spawn interval 60 seconds", true);
+        Logger::Write("freeroam racer population active; spawn interval 30 seconds", true);
     }
     if (static_cast<std::int32_t>(now - m_nextUpdate) < 0)
     {

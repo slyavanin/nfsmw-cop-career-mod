@@ -36,6 +36,7 @@ struct SPoliceSirenState
     game::SirenMixerControls m_primaryMixer{};
     game::SirenMixerControls m_activeMixer{};
     int m_nLiveState = -1;
+    DWORD m_dwModeChangedAt = 0;
     int m_nBasePitchCents = 0;
     int m_nPitchCents = 0;
 };
