@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hooks/game_hook_callbacks.hpp"
+#include "hooks/garage_hooks.hpp"
 #include "hooks/police_hook_state.hpp"
 
 namespace cpa::hooks
@@ -10,6 +11,8 @@ namespace cpa::hooks
 class GameHookInstaller final
 {
 public:
+    GarageHooks& Garage() { return m_garage; }
+
     using LogSink = void (*)(const char*);
 
     GameHookInstaller(SPoliceHookState& originals, const GameHookCallbacks& callbacks, LogSink log) :
@@ -52,6 +55,7 @@ public:
     bool InstallCarSfxContainerRecorderHook();
 
 private:
+    GarageHooks m_garage;
     void DebugWrite(const char* message) const
     {
         if (m_log)

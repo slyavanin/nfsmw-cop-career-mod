@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio/sound_system.hpp"
+#include "nfs/phone.hpp"
 #include "career/career_system.hpp"
 #include "frontend/frontend_system.hpp"
 #include "hud/hud_system.hpp"
@@ -26,6 +27,7 @@ class CGame final
     nfs::CPhysicsSystem m_physics;
     nfs::CAISystem m_ai;
     CPlayerSystem m_player;
+    nfs::Phone m_phone;
     runtime::CSoundSystem m_sound;
     runtime::CHudSystem m_hud;
     runtime::CCareerSystem m_career;
@@ -44,6 +46,7 @@ public:
     nfs::CPhysicsSystem* const pPhysics = &m_physics;
     nfs::CAISystem* const pAI = &m_ai;
     CPlayerSystem* const pPlayer = &m_player;
+    nfs::Phone* const pPhone = &m_phone;
     runtime::CSoundSystem* const pSound = &m_sound;
     runtime::CHudSystem* const pHUD = &m_hud;
     runtime::CCareerSystem* const pCareer = &m_career;

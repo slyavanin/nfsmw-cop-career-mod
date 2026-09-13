@@ -55,7 +55,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
     }
     if (started)
     {
-        g_pGame->pCareer->pGarage->DeliverPromotionMail();
+        g_pGame->pCareer->PromotionMessages().Update();
     }
     return started;
 }

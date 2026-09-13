@@ -72,6 +72,7 @@ set(CPA_GAME_SOURCES
         src/career/frontend_career.hpp
         src/career/police_career_menu.cpp
         src/career/police_career_menu.hpp
+        src/career/promotion_messages.cpp
         src/career/police_profile_codec.cpp
         src/career/police_career_profile.cpp
         src/career/police_career_profile.hpp
@@ -100,6 +101,7 @@ set(CPA_GAME_SOURCES
 
 
         src/hooks/install_resources.cpp
+        src/hooks/install_garage.cpp
         src/hooks/ability_key_patcher.cpp
         src/hooks/ability_key_patcher.hpp
         src/hooks/game_hook_callbacks.hpp

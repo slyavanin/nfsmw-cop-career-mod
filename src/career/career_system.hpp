@@ -5,6 +5,7 @@
 #include "campaign/police_fleet.hpp"
 
 #include "career/police_garage.hpp"
+#include "career/promotion_messages.hpp"
 
 #include "career/frontend_career.hpp"
 #include "career/police_career_profile.hpp"
@@ -35,6 +36,8 @@ public:
     CCareerSystem(const CCareerSystem&) = delete;
     CCareerSystem& operator=(const CCareerSystem&) = delete;
 
+    career::CareerPromotionMessages& PromotionMessages() { return m_promotionMessages; }
+
     CFrontendCareer& FrontendCareer()
     {
         return m_frontendCareer;
@@ -62,5 +65,6 @@ public:
 private:
     CFrontendCareer m_frontendCareer;
     CPoliceCareerProfile m_policeCareerProfile;
+    career::CareerPromotionMessages m_promotionMessages;
 };
 } // namespace cpa::runtime
