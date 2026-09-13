@@ -53,7 +53,6 @@ set(CPA_GAME_SOURCES
 
         src/pursuit/backup/backup_component.cpp
         src/pursuit/backup/backup_component.hpp
-        src/pursuit/backup/constants/backup_constants.hpp
         src/pursuit/backup/types/backup_state.hpp
 
         src/campaign/enums/police_campaign_enums.hpp
