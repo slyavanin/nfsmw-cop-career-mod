@@ -197,6 +197,8 @@ set(CPA_GAME_SOURCES
         src/nfs/player_car_database.cpp
         src/nfs/car_sfx.cpp
         src/nfs/vehicle_perception.cpp
+        src/nfs/vehicle_customization.cpp
+        src/nfs/racer_factory.cpp
         src/nfs/opponent_generator.cpp
         src/nfs/racer_catchup.cpp
         src/nfs/vehicle_interface_handles.cpp
