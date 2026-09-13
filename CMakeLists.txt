@@ -107,6 +107,7 @@ set(CPA_GAME_SOURCES
         src/hooks/game_hook_installer.hpp
         src/hooks/game_hooks.hpp
         src/hooks/install_audio.cpp
+        src/hooks/install_police_notifications.cpp
         src/hooks/install_frontend.cpp
         src/hooks/install_pursuit.cpp
         src/hooks/install_race.cpp

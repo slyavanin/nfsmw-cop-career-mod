@@ -36,6 +36,7 @@ public:
     bool InstallMusicFlowStartLicensedDetour();
     bool InstallEaxCopLostVisualHook();
     bool InstallSetCopGoalDetour();
+    bool InstallPoliceTakedownNotificationHook();
     bool InstallHudTickHook();
     bool InstallFEPackageStartupHook();
     bool InstallCarSelectRefreshHook();
