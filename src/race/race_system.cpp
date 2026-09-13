@@ -543,6 +543,90 @@ void CRaceSystem::OnKnockoutRacer(native::ISimable* racerSimable)
     g_pGame->pPlatform->Hooks().m_pKnockoutRacer(racerSimable);
 }
 
+void CRaceSystem::ClearFinishedVehicles()
+{
+    m_finishedVehicles = {};
+}
+
+bool CRaceSystem::IsCurrentFinishedVehicle(const FinishedVehicle& entry) const
+{
+    if (!entry.simable || !entry.vehicle || !entry.worldGeneration ||
+        entry.worldGeneration != g_pGame->pPlayer->Lifecycle().GetWorldGeneration())
+    {
+        return false;
+    }
+    const auto components = g_pGame->pSound->GetVehicleAudio();
+    for (int index = 0; index < components.GetCount(); ++index)
+    {
+        if (components.GetSimable(index) == entry.simable)
+        {
+            // Prove world membership before dereferencing a retained identity.
+            const auto vehicle = g_pGame->pVehicles->GetSimable(entry.simable).GetVehicle();
+            return vehicle.IsValid() && vehicle.GetNativeObject() == entry.vehicle && vehicle.IsActive();
+        }
+    }
+    return false;
+}
+
+bool CRaceSystem::IsStoppedFinishedVehicle(native::IVehicle* vehicle) const
+{
+    for (const auto& entry : m_finishedVehicles)
+    {
+        if (entry.vehicle == vehicle && IsCurrentFinishedVehicle(entry))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void CRaceSystem::StopFinishedVehicle(native::ISimable* simable)
+{
+    const auto vehicle = g_pGame->pVehicles->GetSimable(simable).GetVehicle();
+    if (!vehicle.IsValid())
+    {
+        return;
+    }
+    for (auto& entry : m_finishedVehicles)
+    {
+        if (entry.simable == simable && IsCurrentFinishedVehicle(entry))
+        {
+            return;
+        }
+        if (!IsCurrentFinishedVehicle(entry))
+        {
+            entry = {simable, vehicle.GetNativeObject(),
+                     g_pGame->pPlayer->Lifecycle().GetWorldGeneration(), GetTickCount(), false};
+            vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
+            return;
+        }
+    }
+}
+
+void CRaceSystem::UpdateFinishedVehicles(DWORD now)
+{
+    for (auto& entry : m_finishedVehicles)
+    {
+        if (!IsCurrentFinishedVehicle(entry))
+        {
+            entry = {};
+            continue;
+        }
+        if (entry.despawnRequested)
+        {
+            continue;
+        }
+        if (now - entry.finishedAt >= kFinishedVehicleDespawnDelayMs &&
+            g_pGame->pVehicles->GetSimable(entry.simable).RequestDespawn())
+        {
+            entry.despawnRequested = true;
+            g_pGame->pPlatform->LogMessage("finished racer queued for native despawn after 30 seconds");
+            continue;
+        }
+        g_pGame->pVehicles->GetVehicle(entry.vehicle).ForceStopOn(game::vehicle_stop::ForceStop);
+    }
+}
+
 int CRaceSystem::OnNotifyRaceFinished(native::ISimable* racerSimable)
 {
     if (!g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
@@ -587,6 +671,7 @@ int CRaceSystem::OnNotifyRaceFinished(native::ISimable* racerSimable)
     if (m_race.AddFinishedOpponent(race.GetParameters(), racerSimable))
     {
         racer.PublishFinished();
+        StopFinishedVehicle(racerSimable);
         g_pGame->pPlatform->LogMessage("racer finished; removed from police targets; objective continues");
     }
     // The original sends event 4 to the racing script, which can eliminate

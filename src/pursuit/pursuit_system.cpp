@@ -266,6 +266,14 @@ void CPursuitSystem::UpdateController()
     native::ISimable* playerSimable = frame.m_pSimable;
     const bool policeMode = frame.m_bPoliceVehicle;
     const bool drivingSessionActive = g_pGame->pPlayer->Lifecycle().ShouldRun(frame);
+    if (frame.m_bLoading)
+    {
+        g_pGame->pRace->ClearFinishedVehicles();
+    }
+    else
+    {
+        g_pGame->pRace->UpdateFinishedVehicles(GetTickCount());
+    }
     if (!drivingSessionActive)
     {
         if (frame.m_bLoading)

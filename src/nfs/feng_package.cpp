@@ -1,6 +1,7 @@
 #include "nfs/feng_package.hpp"
 
 #include <cmath>
+#include <cstring>
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
@@ -11,6 +12,28 @@ namespace cpa::nfs
 CFEngPackage::CFEngPackage(const char* szPackageName) :
     m_szPackageName(szPackageName)
 {
+}
+
+void* CFEngPackage::Load(void* manager, std::uint32_t category) const
+{
+    if (!manager || !m_szPackageName)
+    {
+        return nullptr;
+    }
+    using LoadPackage = void*(CPA_THISCALL*)(void*, const char*, std::uint32_t);
+    const auto load = GameMemory::RebasedFunction<LoadPackage>(game::address::function::FEngLoadPackage);
+    return load ? load(manager, m_szPackageName, category) : nullptr;
+}
+
+bool CFEngPackage::MatchesNativePackage(const void* package) const
+{
+    if (!m_szPackageName || !GameMemory::IsReadable(package, game::layout::FEPackageName + sizeof(void*)))
+    {
+        return false;
+    }
+    const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
+    return GameMemory::IsReadable(name, std::strlen(m_szPackageName) + 1u) &&
+           lstrcmpiA(name, m_szPackageName) == 0;
 }
 
 bool CFEngPackage::IsLoaded() const

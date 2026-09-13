@@ -518,7 +518,7 @@ bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
 
 bool CPoliceCareerMenu::SwitchToPoliceBranch()
 {
-    if (!CPoliceGarage::IsReady())
+    if (!g_pGame->pCareer->pGarage->IsReady())
     {
         Log("Police Career blocked: garage/dealer adapters are unavailable");
         return false;

@@ -25,7 +25,6 @@ public:
     CFreeroamRacers* const pFreeroamRacers = &m_freeroamRacers;
 
     // Resolve on each access; never retain the returned view across loading.
-    void UpdateRacerDriveTask(void* task, float dt) const;
     CAICopManager GetCopManager() const;
 
     CAICopManager GetCopManager(native::AICopManager* object) const

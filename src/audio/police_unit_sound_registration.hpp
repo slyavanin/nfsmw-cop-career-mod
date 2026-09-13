@@ -32,9 +32,12 @@ struct SoundAiRegistrationUpdate
 
 // Maintains PlayerCar's voice-actor lifetime independently from both
 // AICopManager's AI-owned vehicle roster and AIPursuit membership.
-class PoliceUnitSoundRegistration
+class PoliceUnitSoundRegistration final
 {
 public:
+    explicit PoliceUnitSoundRegistration(const nfs::SoundAiFacade& speech) : m_speech(speech) {}
+    PoliceUnitSoundRegistration(const PoliceUnitSoundRegistration&) = delete;
+    PoliceUnitSoundRegistration& operator=(const PoliceUnitSoundRegistration&) = delete;
     SoundAiRegistrationUpdate Synchronize(
         native::AICopManager* copManager,
         native::IVehicle* playerVehicle,
@@ -51,6 +54,7 @@ public:
     native::IActivity* ResolveActivity(native::AICopManager* copManager) const;
 
 private:
+    const nfs::SoundAiFacade& m_speech;
     native::IActivity* activity_ = nullptr;
     native::IVehicle* vehicle_ = nullptr;
     native::ISimable* simable_ = nullptr;

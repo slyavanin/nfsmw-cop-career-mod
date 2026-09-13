@@ -1,11 +1,18 @@
 #include "audio/police_siren.hpp"
 
+#include "core/game_memory.hpp"
+
 namespace cpa
 {
 CPoliceSiren::CPoliceSiren() = default;
 
 void CPoliceSiren::Reset()
 {
+    m_containerWriteIndex = 0;
+    for (auto& container : m_recentContainers)
+    {
+        container = nullptr;
+    }
     m_state = {};
     m_state.m_bMixerMuted = true;
     m_state.m_nLiveState = -1;
@@ -16,6 +23,7 @@ void CPoliceSiren::Reset()
 void CPoliceSiren::ResetController()
 {
     m_state.m_pController = nullptr;
+    m_state.m_pPendingInitialization = nullptr;
     m_state.m_pOwner = nullptr;
     m_state.m_pPlayerSimable = nullptr;
     m_state.m_primaryMixer = {};
@@ -27,30 +35,31 @@ void CPoliceSiren::ResetController()
     m_state.m_nPitchCents = 0;
 }
 
-void CPoliceSiren::RecordContainer(void* pContainer)
+void CPoliceSiren::RecordContainer(game::CARSFX_Container* container)
 {
-    if (!pContainer)
+    if (!container)
     {
         return;
     }
-    const LONG index = InterlockedIncrement(&m_state.m_nContainerWriteIndex) - 1;
-    m_state.m_pRecentContainers[static_cast<unsigned>(index) % SPoliceSirenState::MAX_RECENT_CONTAINERS] = pContainer;
+    const LONG index = InterlockedIncrement(&m_containerWriteIndex) - 1;
+    m_recentContainers[static_cast<unsigned>(index) % MaximumRecentContainers] = container;
 }
 
-bool CPoliceSiren::HasRecordedContainer(void* pContainer) const
+game::CARSFX_Container* CPoliceSiren::FindContainer(const game::VehicleAudioState* state) const
 {
-    if (!pContainer)
+    if (!state)
     {
-        return false;
+        return nullptr;
     }
-    for (void* pRecorded : m_state.m_pRecentContainers)
+    for (auto* container : m_recentContainers)
     {
-        if (pRecorded == pContainer)
+        if (GameMemory::IsReadable(container, game::CARSFX_Container::MinimumReadableSize) &&
+            container->State() == state)
         {
-            return true;
+            return container;
         }
     }
-    return false;
+    return nullptr;
 }
 
 SPoliceSirenState& CPoliceSiren::GetState()

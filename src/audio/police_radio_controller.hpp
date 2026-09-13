@@ -49,9 +49,12 @@ struct PoliceRadioStateUpdate
 // drives dispatch/conversation exclusively from mPursuit (the local offender
 // slot). This controller promotes only the pursuit selected by CopPlayerAlly,
 // immediately after native SyncPursuit has completed.
-class PoliceRadioController
+class PoliceRadioController final
 {
 public:
+    explicit PoliceRadioController(const nfs::SoundAiFacade& speech) : m_speech(speech) {}
+    PoliceRadioController(const PoliceRadioController&) = delete;
+    PoliceRadioController& operator=(const PoliceRadioController&) = delete;
     void SetPursuit(native::IPursuit* pursuit, bool active);
     void BeginTargetSwitch(native::IPursuit* currentPursuit, std::uint32_t now);
     void QueueRoadblockReport(native::IPursuit* pursuit, std::uint32_t now);
@@ -76,6 +79,7 @@ public:
     PoliceRadioPromotion PromoteAfterNativeSync(void* soundAi);
 
 private:
+    const nfs::SoundAiFacade& m_speech;
     AtomicPointer<native::IPursuit> pursuit_;
     volatile long active_ = 0;
     native::IActivity* outcomeActivity_ = nullptr;

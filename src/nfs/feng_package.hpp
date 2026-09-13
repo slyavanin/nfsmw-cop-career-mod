@@ -14,7 +14,12 @@ class CFEngPackage final
 public:
     explicit CFEngPackage(const char* szPackageName);
 
+    // Load through the caller's current FEng context. The returned package is
+    // game-owned and may be invalidated by the next frontend transition.
+    void* Load(void* manager, std::uint32_t category) const;
     bool IsLoaded() const;
+    // Compare the name of a borrowed native package with this package name.
+    bool MatchesNativePackage(const void* package) const;
     CFEText ResolveTextNode(std::uint32_t nObjectHash) const;
     bool SetTextNode(std::uint32_t nObjectHash, const char* szText) const;
     bool SetLiteralTextNode(std::uint32_t nObjectHash, const char* szText) const;

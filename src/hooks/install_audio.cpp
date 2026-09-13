@@ -340,7 +340,7 @@ bool GameHookInstaller::InstallCarSfxSirenBindHook()
     {
         return true;
     }
-    auto** table = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::CarSfxSiren));
+    auto** table = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::CARSFX_Siren));
     auto** slot = table + game::slot::CarSfxBind;
     auto** updateSlot = table + game::slot::CarSfxUpdateSound;
     auto* updateTarget = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(

@@ -14,6 +14,7 @@
 #include "hooks/game_hooks.hpp"
 #include "hooks/police_hook_state.hpp"
 #include "hud/constants/hud_constants.hpp"
+#include "nfs/feng_package.hpp"
 #include "nfs/hud_minimap.hpp"
 #include "nfs/hud_widgets.hpp"
 #include "nfs/mw05/constants.hpp"
@@ -114,7 +115,7 @@ void CHudSystem::OnHudTick(void* self, std::uint32_t argument1, std::uint32_t ar
     g_pGame->pSound->UpdatePlayerSirenMixer();
     UpdateNativePolicePursuitBoardModel(hud);
     g_pGame->pPlatform->Hooks().m_pHudTick(self, argument1, argument2);
-    g_pGame->pCareer->pGarage->DeliverPromotionMail();
+    g_pGame->pCareer->PromotionMessages().Update();
     // The stock HUD dispatcher looks up the local player's pursuit. Bind
     // the board back to the focused AI racer's pursuit after that pass too;
     // the corrected model is then consumed at the start of the next frame.
@@ -153,16 +154,12 @@ void CHudSystem::OnHudTick(void* self, std::uint32_t argument1, std::uint32_t ar
 
 void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::uint32_t category)
 {
-    using hooks::FEngLoadPackageFn;
-    const auto loadPackage = reinterpret_cast<FEngLoadPackageFn>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::function::FEngLoadPackage
-    ));
     const bool singleRaceHud = packageName && lstrcmpiA(packageName, "HUD_SingleRace.fng") == 0;
     if (singleRaceHud)
     {
         g_pGame->pPlatform->LogMessage("loading stock HUD_SingleRace.fng at native constructor callsite");
     }
-    void* const stockPackage = loadPackage(manager, packageName, category);
+    void* const stockPackage = nfs::CFEngPackage(packageName).Load(manager, category);
     if (!singleRaceHud)
     {
         return stockPackage;
@@ -181,10 +178,10 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
         return stockPackage;
     }
 
-    if (g_pGame->pResources->IsInstalled() && !g_pGame->pResources->Loader().IsPoliceHudReady())
+    if (g_pGame->pResources->IsInstalled() && !g_pGame->pResources->IsPoliceHudReady())
     {
-        g_pGame->pResources->Loader().EnsurePoliceHudQueued();
-        if (!g_pGame->pResources->Loader().IsPoliceHudReady())
+        g_pGame->pResources->EnsurePoliceHudQueued();
+        if (!g_pGame->pResources->IsPoliceHudReady())
         {
             m_pendingPoliceHudManager = manager;
             m_pendingPoliceHudCategory = game::hud::ResourceCategory;
@@ -711,19 +708,12 @@ bool CHudSystem::ActivatePoliceHudPackage(void* manager, std::uint32_t category)
         return true;
     }
 
-    const auto loadPackage = reinterpret_cast<FEngLoadPackageFn>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::function::FEngLoadPackage
-    ));
-    if (!loadPackage)
-    {
-        return false;
-    }
-    return loadPackage(manager, policeHud.GetName(), category) != nullptr;
+    return policeHud.Load(manager, category) != nullptr;
 }
 
 void CHudSystem::TryActivatePendingPoliceHud()
 {
-    if (!m_pendingPoliceHudManager || !g_pGame->pResources->Loader().IsPoliceHudReady())
+    if (!m_pendingPoliceHudManager || !g_pGame->pResources->IsPoliceHudReady())
     {
         return;
     }

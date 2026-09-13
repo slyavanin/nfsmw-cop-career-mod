@@ -20,9 +20,12 @@ struct PoliceBullhornUpdate
 // Owns only the timing of PlayerCar loudspeaker requests. The actual voice is
 // the native EAXCop actor registered by PoliceUnitSoundRegistration; no
 // artificial AI police vehicle or AICopManager roster entry is created.
-class PoliceBullhornController
+class PoliceBullhornController final
 {
 public:
+    explicit PoliceBullhornController(const nfs::SoundAiFacade& speech) : m_speech(speech) {}
+    PoliceBullhornController(const PoliceBullhornController&) = delete;
+    PoliceBullhornController& operator=(const PoliceBullhornController&) = delete;
     void Configure(std::uint32_t initialDelayMs, std::uint32_t repeatIntervalMs);
     void Clear();
 
@@ -36,6 +39,7 @@ public:
     );
 
 private:
+    const nfs::SoundAiFacade& m_speech;
     static bool DeadlineReached(std::uint32_t deadline, std::uint32_t now);
 
     native::IPursuit* pursuit_ = nullptr;

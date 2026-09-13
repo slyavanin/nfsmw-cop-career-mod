@@ -72,6 +72,8 @@ set(CPA_GAME_SOURCES
         src/career/frontend_career.hpp
         src/career/police_career_menu.cpp
         src/career/police_career_menu.hpp
+        src/career/promotion_messages.cpp
+        src/career/police_profile_codec.cpp
         src/career/police_career_profile.cpp
         src/career/police_career_profile.hpp
         src/career/police_garage.cpp
@@ -80,6 +82,7 @@ set(CPA_GAME_SOURCES
         src/contracts/ability_key_binding.hpp
         src/contracts/pursuit_music_request.hpp
 
+        src/core/save_game_file.cpp
         src/core/calling_conventions.hpp
         src/core/code_patch.cpp
         src/core/code_patch.hpp
@@ -97,6 +100,8 @@ set(CPA_GAME_SOURCES
         src/core/vector3.hpp
 
 
+        src/hooks/install_resources.cpp
+        src/hooks/install_garage.cpp
         src/hooks/ability_key_patcher.cpp
         src/hooks/ability_key_patcher.hpp
         src/hooks/game_hook_callbacks.hpp
@@ -132,7 +137,8 @@ set(CPA_GAME_SOURCES
         src/player/player_system.cpp
         src/player/player_system.hpp
         src/physics/physics_system.hpp
-        src/physics/physics_system.cpp
+        src/nfs/racer_drive_task.cpp
+        src/nfs/rigid_body.cpp
         src/resources/resource_system.hpp
         src/vehicles/vehicle_system.hpp
         src/nfs/ai_system.cpp
@@ -181,6 +187,17 @@ set(CPA_GAME_SOURCES
         src/nfs/race_parameters.cpp
         src/nfs/race_status.hpp
         src/nfs/sound_ai.cpp
+        src/nfs/audio_manager.cpp
+        src/nfs/simulation_clock.cpp
+        src/nfs/phone.cpp
+        src/nfs/language.cpp
+        src/nfs/frontend_database.cpp
+        src/nfs/car_select.cpp
+        src/nfs/car_model_attributes.cpp
+        src/nfs/player_car_database.cpp
+        src/nfs/car_sfx.cpp
+        src/nfs/vehicle_perception.cpp
+        src/nfs/vehicle_interface_handles.cpp
         src/nfs/vehicle_audio.cpp
         src/nfs/sound_ai.hpp
         src/nfs/vehicle.cpp
@@ -240,6 +257,7 @@ set(CPA_GAME_SOURCES
         src/race/types/police_race_types.hpp
         src/race/types/race_state.hpp
 
+        src/resources/resource_system.cpp
         src/resources/lzc_resource_loader.cpp
         src/resources/lzc_resource_loader.hpp
 

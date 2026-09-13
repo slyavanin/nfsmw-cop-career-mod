@@ -12,6 +12,7 @@
 #include "hooks/police_hook_state.hpp"
 #include "hud/hud_system.hpp"
 #include "nfs/vehicle.hpp"
+#include "nfs/vehicle_perception.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/types/pursuit_target.hpp"
@@ -34,45 +35,11 @@ using namespace cpa::hooks;
 
 bool TargetingComponent::IsRacerDetected(native::IVehicle* playerVehicle, const PursuitTargetContext& target)
 {
-    const auto player = g_pGame->pVehicles->GetVehicle(playerVehicle);
-    const auto racer = g_pGame->pVehicles->GetVehicle(target.vehicle);
-    const Vector3* playerPosition = player.GetPosition();
-    const Vector3* targetPosition = racer.GetPosition();
-    if (!playerPosition || !targetPosition)
-    {
-        return false;
-    }
-
-    // Target contexts are refreshed on the retarget interval, but pursuit
-    // perception is sampled every frame.  Never reject a newly selected
-    // visible target using the previous refresh's cached distance.
-    const float distanceSquared = DistanceSquared(*playerPosition, *targetPosition);
-    const float maximumDistanceSquared = g_pGame->pPlatform->Configuration().m_fDetectionRange * g_pGame->pPlatform->
-                                         Configuration().m_fDetectionRange;
-    if (distanceSquared > maximumDistanceSquared)
-    {
-        return false;
-    }
-    if (distanceSquared <= kCloseRangeDetectionMeters * kCloseRangeDetectionMeters)
-    {
-        return true;
-    }
-
-    Vector3 heading{};
-    if (!player.ComputeHeading(heading))
-    {
-        return false;
-    }
-    const float dx = targetPosition->x - playerPosition->x;
-    const float dz = targetPosition->z - playerPosition->z;
-    const float horizontalDistanceSquared = dx * dx + dz * dz;
-    if (horizontalDistanceSquared < numeric::MinimumHeadingLengthSquared)
-    {
-        return true;
-    }
-    const float inverseDistance = 1.0f / std::sqrt(horizontalDistanceSquared);
-    const float directionDot = heading.x * dx * inverseDistance + heading.z * dz * inverseDistance;
-    return directionDot >= g_pGame->pPlatform->Configuration().m_fDetectionFOVCosine;
+    const auto& configuration = g_pGame->pPlatform->Configuration();
+    return nfs::VehiclePerception::CanObserve(
+        nfs::IVehicleView(playerVehicle), nfs::IVehicleView(target.vehicle),
+        configuration.m_fDetectionRange, kCloseRangeDetectionMeters,
+        configuration.m_fDetectionFOVCosine);
 }
 
 void TargetingComponent::UpdatePlayerPursuitObservation(native::IVehicle* playerVehicle, DWORD now)

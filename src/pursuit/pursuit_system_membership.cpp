@@ -1,3 +1,4 @@
+#include "nfs/vehicle_interface_handles.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
@@ -589,24 +590,9 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
 
 bool CPursuitSystem::PreparePlayerInterfaceHandles()
 {
-    const auto getHandle = reinterpret_cast<GetInterfaceHandleFn>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::function::GetPursuitAiInterfaceHandle
-    ));
-    g_pGame->pPlayer->PolicePlayer().GetInterfaces().m_pPursuitAI = getHandle ? getHandle() : nullptr;
-    const auto getAttachableHandle = reinterpret_cast<GetInterfaceHandleFn>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::function::GetAttachableInterfaceHandle
-    ));
-    g_pGame->pPlayer->PolicePlayer().GetInterfaces().m_pAttachable = getAttachableHandle
-                                                                         ? getAttachableHandle()
-                                                                         : nullptr;
-    const auto getPerpetratorHandle = reinterpret_cast<GetInterfaceHandleFn>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::function::GetPerpetratorInterfaceHandle
-    ));
-    g_pGame->pPlayer->PolicePlayer().GetInterfaces().m_pPerpetrator = getPerpetratorHandle
-                                                                          ? getPerpetratorHandle()
-                                                                          : nullptr;
-    if (!g_pGame->pPlayer->PolicePlayer().GetInterfaces().m_pPursuitAI || !g_pGame->pPlayer->PolicePlayer().
-        GetInterfaces().m_pAttachable || !g_pGame->pPlayer->PolicePlayer().GetInterfaces().m_pPerpetrator)
+    auto& interfaces = g_pGame->pPlayer->PolicePlayer().GetInterfaces();
+    interfaces = nfs::VehicleInterfaceHandles::Resolve();
+    if (!interfaces.IsValid())
     {
         g_pGame->pPlatform->LogMessage("police-player interface handle unavailable; " "player interface hook disabled");
         return false;

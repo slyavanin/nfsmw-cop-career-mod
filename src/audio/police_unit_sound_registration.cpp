@@ -1,5 +1,4 @@
 #include "audio/police_unit_sound_registration.hpp"
-#include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include "core/game_memory.hpp"
@@ -15,10 +14,9 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
 {
     SoundAiRegistrationUpdate update{};
     native::IActivity* desiredActivity = shouldRegister
-                                             ? g_pGame->pSound->pSpeech->ResolveActivity(copManager)
+                                             ? m_speech.ResolveActivity(copManager)
                                              : nullptr;
-    const bool validIdentity = g_pGame->pPlatform->pMemory->IsReadable(playerVehicle) && g_pGame->pPlatform->pMemory->
-                               IsReadable(playerSimable);
+    const bool validIdentity = GameMemory::IsReadable(playerVehicle) && GameMemory::IsReadable(playerSimable);
 
     if (shouldRegister && !desiredActivity)
     {
@@ -30,7 +28,7 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
             playerSimable
         ))
     {
-        g_pGame->pSound->pSpeech->SynchronizeVehicleVoice(activity_, voiceActor_, vehicle_);
+        m_speech.SynchronizeVehicleVoice(activity_, voiceActor_, vehicle_);
         update.activity = activity_;
         update.vehicle = vehicle_;
         return update;
@@ -40,27 +38,25 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
     {
         update.previousActivity = activity_;
         update.previousVehicle = vehicle_;
-        if (g_pGame->pSound->pSpeech->IsSupportedActivity(activity_))
+        if (m_speech.IsSupportedActivity(activity_))
         {
             update.voiceActorRemoveAttempted = true;
-            update.voiceActorRemoveSucceeded = g_pGame->pSound->pSpeech->RemovePoliceVoiceActor(
+            update.voiceActorRemoveSucceeded = m_speech.RemovePoliceVoiceActor(
                 activity_,
                 voiceActorId_
             );
         }
-        if (ownsActivityAttachment_ && g_pGame->pSound->pSpeech->IsSupportedActivity(activity_) && g_pGame->pPlatform->
-            pMemory->IsReadable(vehicle_))
+        if (ownsActivityAttachment_ && m_speech.IsSupportedActivity(activity_) && GameMemory::IsReadable(vehicle_))
         {
             update.detachAttempted = true;
-            update.detachSucceeded = g_pGame->pSound->pSpeech->DetachObject(activity_, vehicle_);
+            update.detachSucceeded = m_speech.DetachObject(activity_, vehicle_);
         }
         else
         {
             // A stock PlayerCar is already attached to SoundAI through its
             // native IAttachable. The voice registration borrows that graph
             // edge and must not detach an attachment owned by the game.
-            update.staleRegistrationForgotten = !g_pGame->pSound->pSpeech->IsSupportedActivity(activity_) || !g_pGame->
-                                                pPlatform->pMemory->IsReadable(vehicle_);
+            update.staleRegistrationForgotten = !m_speech.IsSupportedActivity(activity_) || !GameMemory::IsReadable(vehicle_);
         }
         activity_ = nullptr;
         vehicle_ = nullptr;
@@ -78,15 +74,15 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
     update.attachAttempted = true;
     update.activity = desiredActivity;
     update.vehicle = playerVehicle;
-    update.activityAlreadyAttached = g_pGame->pSound->pSpeech->IsObjectAttached(desiredActivity, playerVehicle);
-    update.activityAttachSucceeded = update.activityAlreadyAttached || g_pGame->pSound->pSpeech->AttachObject(
+    update.activityAlreadyAttached = m_speech.IsObjectAttached(desiredActivity, playerVehicle);
+    update.activityAttachSucceeded = update.activityAlreadyAttached || m_speech.AttachObject(
                                          desiredActivity,
                                          playerVehicle
                                      );
     const bool ownsActivityAttachment = update.activityAttachSucceeded && !update.activityAlreadyAttached;
     if (update.activityAttachSucceeded)
     {
-        const auto voiceActor = g_pGame->pSound->pSpeech->AddPoliceVoiceActor(desiredActivity, playerVehicle);
+        const auto voiceActor = m_speech.AddPoliceVoiceActor(desiredActivity, playerVehicle);
         update.voiceActorAddAttempted = voiceActor.attempted;
         update.voiceActorAddSucceeded = voiceActor.succeeded;
         update.voiceActorsBefore = voiceActor.actorsBefore;
@@ -96,7 +92,7 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
         update.attachSucceeded = voiceActor.succeeded;
         if (voiceActor.succeeded)
         {
-            g_pGame->pSound->pSpeech->SynchronizeVehicleVoice(desiredActivity, voiceActor.actor, playerVehicle);
+            m_speech.SynchronizeVehicleVoice(desiredActivity, voiceActor.actor, playerVehicle);
         }
     }
     if (update.attachSucceeded)
@@ -115,11 +111,11 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
         // and the caller suppresses retries until either object changes.
         if (update.voiceActorAddSucceeded)
         {
-            g_pGame->pSound->pSpeech->RemovePoliceVoiceActor(desiredActivity, update.voiceActorId);
+            m_speech.RemovePoliceVoiceActor(desiredActivity, update.voiceActorId);
         }
         if (ownsActivityAttachment)
         {
-            g_pGame->pSound->pSpeech->DetachObject(desiredActivity, playerVehicle);
+            m_speech.DetachObject(desiredActivity, playerVehicle);
         }
     }
     return update;
@@ -137,7 +133,7 @@ bool PoliceUnitSoundRegistration::IsRegisteredFor(
 ) const
 {
     return IsRegistered() && activity_ == activity && vehicle_ == vehicle && simable_ == simable && voiceActorId_ != 0
-           && g_pGame->pSound->pSpeech->HasVoiceActor(activity_, voiceActorId_, voiceActor_);
+           && m_speech.HasVoiceActor(activity_, voiceActorId_, voiceActor_);
 }
 
 native::IActivity* PoliceUnitSoundRegistration::Activity() const
@@ -162,6 +158,6 @@ void* PoliceUnitSoundRegistration::VoiceActor() const
 
 native::IActivity* PoliceUnitSoundRegistration::ResolveActivity(native::AICopManager* copManager) const
 {
-    return g_pGame->pSound->pSpeech->ResolveActivity(copManager);
+    return m_speech.ResolveActivity(copManager);
 }
 } // namespace cpa

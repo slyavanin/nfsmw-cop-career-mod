@@ -1,4 +1,5 @@
-#include "physics/physics_system.hpp"
+#include "nfs/rigid_body.hpp"
+#include "core/vector3.hpp"
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
@@ -6,8 +7,9 @@
 
 namespace cpa::nfs
 {
-bool CPhysicsSystem::StopRigidBody(void* body) const
+bool RigidBodyView::StopMotion() const
 {
+    void* body = m_body;
     using SetVectorFn = void(CPA_THISCALL*)(void*, const Vector3*);
     const auto setAngular = GameMemory::VirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetAngularVelocity);
     const auto setLinear = GameMemory::VirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetLinearVelocity);

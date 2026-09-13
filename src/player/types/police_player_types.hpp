@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nfs/mw05/types.hpp"
+#include "nfs/vehicle_interface_handles.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -8,12 +9,7 @@
 
 namespace cpa
 {
-struct SPolicePlayerInterfaces
-{
-    void* m_pAttachable = nullptr;
-    void* m_pPursuitAI = nullptr;
-    void* m_pPerpetrator = nullptr;
-};
+using SPolicePlayerInterfaces = nfs::VehicleInterfaceHandles;
 
 struct SPolicePlayerDiagnostics
 {

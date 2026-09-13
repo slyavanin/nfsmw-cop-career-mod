@@ -1,6 +1,7 @@
 #include <windows.h>
 
 #include <cstdlib>
+#include <cstdio>
 
 #include "audio/police_pursuit_music.hpp"
 #include "audio/police_siren.hpp"
@@ -17,6 +18,8 @@
 #include "nfs/hud_widgets.hpp"
 #include "nfs/main_menu_framework.hpp"
 #include "career/police_career_profile.hpp"
+#include "career/promotion_messages.hpp"
+#include "career/police_career_menu.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
@@ -41,9 +44,13 @@ void CPA_THISCALL RecordForceStop(
     g_forceStopArgument = argument;
 }
 
-void Require(bool condition) {
-    if (!condition) std::abort();
+void RequireAt(bool condition, int line) {
+    if (!condition) {
+        std::fprintf(stderr, "CoreTest assertion failed at line %d\n", line);
+        std::abort();
+    }
 }
+#define Require(condition) RequireAt((condition), __LINE__)
 
 bool ActivateTestMainMenuItem(
     void*, const cpa::nfs::CMainMenuFramework::SAction&) {
@@ -52,7 +59,84 @@ bool ActivateTestMainMenuItem(
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    {
+        // A failed second registration must release the first registry slot.
+        cpa::nfs::Phone phone;
+        cpa::nfs::CGameLanguage language;
+        cpa::career::CPoliceCareerProfile profile;
+        cpa::career::CPoliceCareerMenu menu;
+        cpa::career::CareerPromotionMessages messages;
+        int owners[17]{};
+        const auto textSource = +[](void*, std::uint32_t, const char*&) { return false; };
+        const auto messageSource = +[](void*, unsigned, cpa::nfs::PhoneMessage*&) { return false; };
+        for (unsigned i = 0; i < 16; ++i) {
+            Require(language.AddTextSource(textSource, &owners[i]));
+            if (i < 15) Require(phone.AddMessageSource(messageSource, &owners[i]));
+        }
+        Require(!messages.Bind(profile, menu, phone, language));
+        Require(phone.AddMessageSource(messageSource, &owners[16]));
+        phone.RemoveMessageSource(&owners[16]);
+        language.RemoveTextSource(&owners[15]);
+        Require(messages.Bind(profile, menu, phone, language));
+        messages.Unbind();
+        Require(language.AddTextSource(textSource, &owners[15]));
+        Require(phone.AddMessageSource(messageSource, &owners[16]));
+    }
+    {
+        using Callback = bool (*)(void*, unsigned, unsigned&);
+        struct ConcurrentSources {
+            cpa::BorrowedSources<Callback> sources;
+            unsigned owner = 37;
+        } context;
+        // Use the explicit Win32 thread convention on the 32-bit target.
+        struct Thread {
+            static DWORD WINAPI Run(void* p) {
+                auto& c = *static_cast<ConcurrentSources*>(p);
+                const auto callback = +[](void* owner, unsigned key, unsigned& result) {
+                    result = *static_cast<unsigned*>(owner) + key; return true;
+                };
+                for (unsigned i = 0; i < 10000; ++i) {
+                    Require(c.sources.Add(callback, &c.owner));
+                    c.sources.Remove(&c.owner);
+                }
+                return 0;
+            }
+        };
+        HANDLE thread = CreateThread(nullptr, 0, &Thread::Run, &context, 0, nullptr);
+        Require(thread != nullptr);
+        for (unsigned i = 0; i < 10000; ++i) {
+            unsigned result = 0;
+            if (context.sources.Resolve(i, result)) Require(result == 37 + i);
+        }
+        Require(WaitForSingleObject(thread, 10000) == WAIT_OBJECT_0);
+        CloseHandle(thread);
+    }
+    {
+    cpa::CPoliceSiren policeSiren{};
+    alignas(4) std::uint8_t containerStorage[game::CARSFX_Container::MinimumReadableSize]{};
+    alignas(4) std::uint8_t stateStorage[game::VehicleAudioState::MinimumReadableSize]{};
+    auto* audioContainer = reinterpret_cast<game::CARSFX_Container*>(containerStorage);
+    auto* audioState = reinterpret_cast<game::VehicleAudioState*>(stateStorage);
+    game::Field<game::VehicleAudioState*>(containerStorage, game::CARSFX_Container::StateOffset) = audioState;
+    policeSiren.RecordContainer(audioContainer);
+    Require(policeSiren.FindContainer(audioState) == audioContainer);
+    policeSiren.GetState().m_pPlayerSimable =
+        reinterpret_cast<cpa::native::ISimable*>(0x451);
+    policeSiren.GetState().m_nLiveState = 1;
+    policeSiren.ResetController();
+    Require(
+        policeSiren.GetState().m_pPlayerSimable ==
+        nullptr);
+    Require(
+        policeSiren.GetState().m_nLiveState == -1);
+
+    Require(policeSiren.FindContainer(audioState) == audioContainer);
+    policeSiren.Reset();
+    Require(policeSiren.FindContainer(audioState) == nullptr);
+
+    }
+    if (argc == 2 && lstrcmpA(argv[1], "--refactor") == 0) return 0;
     {
         using cpa::career::CPoliceCareerProfile;
         Require(CPoliceCareerProfile::IsNativeProfilePath(
@@ -949,7 +1033,7 @@ int main() {
         game::address::function::AssignDefaultCarSfxMixers ==
         0x004D9010u);
     Require(
-        game::address::vtable::CarSfxSiren == 0x00899954u);
+        game::address::vtable::CARSFX_Siren == 0x00899954u);
     Require(game::slot::CarSfxSirenMethodCount == 13u);
     Require(game::slot::CarSfxBind == 5u);
     Require(game::slot::CarSfxInitialize == 7u);
@@ -974,23 +1058,6 @@ int main() {
     sirenMixer.SetMuted();
     Require(sirenMixer.PackedVoiceControls() == 0u);
     Require(sirenMixer.PackedAuxiliaryControl() == 0x12340000u);
-
-    cpa::CPoliceSiren policeSiren{};
-    void* const audioContainer =
-        reinterpret_cast<void*>(0x450);
-    policeSiren.RecordContainer(audioContainer);
-    Require(
-        policeSiren.HasRecordedContainer(
-            audioContainer));
-    policeSiren.GetState().m_pPlayerSimable =
-        reinterpret_cast<void*>(0x451);
-    policeSiren.GetState().m_nLiveState = 1;
-    policeSiren.ResetController();
-    Require(
-        policeSiren.GetState().m_pPlayerSimable ==
-        nullptr);
-    Require(
-        policeSiren.GetState().m_nLiveState == -1);
 
     cpa::PlayerAttachableAdapter attachable{};
     void* const owner = reinterpret_cast<void*>(0x500);

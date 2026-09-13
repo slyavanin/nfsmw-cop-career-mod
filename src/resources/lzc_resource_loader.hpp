@@ -18,13 +18,10 @@ public:
     using ResourcePrepareFn = bool (*)();
     using ResourceReadyFn = void (*)();
 
-    bool Install(
-        LogFn log,
-        ResourceReadyFn policeCareerIconReady = nullptr,
-        ResourcePrepareFn policeFrontendPrepare = nullptr,
-        ResourceReadyFn policeFrontendReady = nullptr
-    );
-
+    CLzcResourceLoader() = default;
+    CLzcResourceLoader(const CLzcResourceLoader&) = delete;
+    CLzcResourceLoader& operator=(const CLzcResourceLoader&) = delete;
+    bool Install(LogFn log);
     // Explicit requests are supported only by descriptors that declare a
     // safe live phase. Phase-bound frontend archives intentionally have no
     // explicit late-load entrypoint.
@@ -33,11 +30,33 @@ public:
         return m_installed;
     }
 
-    bool EnsurePoliceHudQueued();
-    bool EnsurePoliceCareerIconQueued();
-    bool IsPoliceHudReady() const;
-    bool IsPoliceCareerIconReady() const;
-    bool IsPoliceFrontendReady() const;
+    using ResourceId = std::size_t;
+    static constexpr ResourceId InvalidResource = static_cast<ResourceId>(-1);
+    bool EnsureQueued(ResourceId resource);
+    bool IsReady(ResourceId resource) const;
+
+    enum class EFormat : std::uint8_t
+    {
+        Jdlz, TexturePack,
+    };
+
+    struct SDescriptor final
+    {
+        const char* id = nullptr;
+        const char* path = nullptr;
+        const char* nativeParent = nullptr;
+        EFormat format = EFormat::Jdlz;
+        bool inheritParentContext = true;
+        bool allowExplicitQueue = false;
+        std::uint32_t explicitPhase = 0;
+        std::uint32_t explicitMemoryClass = 0;
+        ResourcePrepareFn prepare = nullptr;
+        ResourceReadyFn ready = nullptr;
+    };
+
+    // Descriptor strings and callbacks must outlive this loader. Registration
+    // precedes installation so native callback addresses remain stable.
+    ResourceId Register(const SDescriptor& descriptor);
 
 private:
     using CreateResourceFileFn = void*(CPA_CDECL*)(
@@ -58,32 +77,6 @@ private:
         Ready = 3,
         Failed = 4, };
 
-    enum class EFormat : std::uint8_t
-    {
-        Jdlz, TexturePack,
-    };
-
-    enum class EResource : std::size_t
-    {
-        PoliceHud = 0,
-        PoliceCareerIcon,
-        PoliceFrontend,
-        Count, };
-
-    struct SDescriptor final
-    {
-        const char* id = nullptr;
-        const char* path = nullptr;
-        const char* nativeParent = nullptr;
-        EFormat format = EFormat::Jdlz;
-        bool inheritParentContext = true;
-        bool allowExplicitQueue = false;
-        std::uint32_t explicitPhase = 0;
-        std::uint32_t explicitMemoryClass = 0;
-        ResourcePrepareFn prepare = nullptr;
-        ResourceReadyFn ready = nullptr;
-    };
-
     struct SRuntime final
     {
         CLzcResourceLoader* owner = nullptr;
@@ -102,11 +95,6 @@ private:
     );
     static void CPA_CDECL OnResourceReady(void* context);
 
-    void ConfigureResources(
-        ResourceReadyFn policeCareerIconReady,
-        ResourcePrepareFn policeFrontendPrepare,
-        ResourceReadyFn policeFrontendReady
-    );
     void QueueFollowers(const char* nativePath, std::uint32_t phase, std::uint32_t memoryClass);
     bool QueueResource(
         std::size_t index,
@@ -114,7 +102,6 @@ private:
         std::uint32_t inheritedMemoryClass,
         bool explicitRequest
     );
-    bool IsReady(EResource resource) const;
     bool ValidateResource(const SDescriptor& descriptor) const;
     bool ValidateArchive(const char* path) const;
     bool ValidateTexturePack(const char* path) const;
@@ -128,14 +115,15 @@ private:
     void Log(const char* message) const;
 
     static CLzcResourceLoader* s_instance;
-    static constexpr std::size_t kResourceCount = static_cast<std::size_t>(EResource::Count);
+    static constexpr std::size_t MaximumResources = 32;
+    std::size_t m_resourceCount = 0;
 
     LogFn m_log = nullptr;
     CreateResourceFileFn m_createOriginal = nullptr;
     StartResourceFileFn m_startResourceFile = nullptr;
     void* m_trampoline = nullptr;
-    std::array<SDescriptor, kResourceCount> m_descriptors{};
-    std::array<SRuntime, kResourceCount> m_runtime{};
+    std::array<SDescriptor, MaximumResources> m_descriptors{};
+    std::array<SRuntime, MaximumResources> m_runtime{};
     bool m_installed = false;
 };
 } // namespace cpa

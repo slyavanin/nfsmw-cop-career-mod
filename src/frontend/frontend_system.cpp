@@ -36,7 +36,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
             // ResourceFile list from the ASI initialization thread.
             if (g_pGame->pResources->IsInstalled())
             {
-                g_pGame->pResources->Loader().EnsurePoliceCareerIconQueued();
+                g_pGame->pResources->EnsurePoliceCareerIconQueued();
             }
         }
     }
@@ -55,7 +55,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
     }
     if (started)
     {
-        g_pGame->pCareer->pGarage->DeliverPromotionMail();
+        g_pGame->pCareer->PromotionMessages().Update();
     }
     return started;
 }

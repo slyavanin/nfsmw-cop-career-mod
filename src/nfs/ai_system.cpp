@@ -1,17 +1,9 @@
 #include "nfs/ai_system.hpp"
 
 #include "core/game_memory.hpp"
-#include "core/calling_conventions.hpp"
-#include "nfs/mw05/addresses.hpp"
 
 namespace cpa::nfs
 {
-void CAISystem::UpdateRacerDriveTask(void* task, float dt) const
-{
-    using UpdateFn = void(CPA_THISCALL*)(void*, float);
-    GameMemory::RebasedFunction<UpdateFn>(game::address::function::RacerDriveTaskUpdate)(task, dt);
-}
-
 CAICopManager CAISystem::GetCopManager() const
 {
     return GameMemory::ImageBase() ? CAICopManager::Get() : CAICopManager{};
