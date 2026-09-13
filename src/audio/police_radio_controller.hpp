@@ -86,6 +86,7 @@ private:
     native::IPursuit* outcomePursuit_ = nullptr;
     std::uint32_t outcomeHoldUntil_ = 0;
     bool outcomeDispatched_ = false;
+    std::uint32_t outcomeNextAttempt_ = 0;
     int outcomeHeat_ = 1;
     float outcomeDuration_ = 0.0f;
     bool outcomeHoldFinished_ = false;

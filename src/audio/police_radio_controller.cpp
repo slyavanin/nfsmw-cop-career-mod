@@ -221,6 +221,10 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
         if (!outcomeHoldFinished_ && DeadlinePending(outcomeHoldUntil_, now))
         {
             SetPursuit(outcomePursuit_, true);
+            // BUSTED (SoundAI +54h bit 80h) skips UpdateVoiceActors at
+            // 7215FD..721602, so its hook cannot deliver this report.
+            // The independent native speech scheduler still runs at 721676.
+            update.bustedOutcome = DispatchPendingOutcome(soundAiActivity, voiceActor, now);
             return update;
         }
 
@@ -243,6 +247,9 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
     if (outcomePursuit_ && !outcomeHoldFinished_ && DeadlinePending(outcomeHoldUntil_, now))
     {
         SetPursuit(nfs::IPursuitView(outcomePursuit_).IsValid() ? outcomePursuit_ : nullptr, true);
+        // Membership may already be gone. The retained activity/Heat/duration
+        // are sufficient; never dereference the arrested racer for speech.
+        update.bustedOutcome = DispatchPendingOutcome(soundAiActivity, voiceActor, now);
         return update;
     }
 
@@ -287,13 +294,20 @@ nfs::SoundAiBustedOutcomeUpdate PoliceRadioController::DispatchPendingOutcome(
         outcomeActivity_ = activity;
     }
     if (!outcomePursuit_ || outcomeDispatched_ || outcomeHoldFinished_ || !DeadlinePending(outcomeHoldUntil_, now) ||
-        activity != outcomeActivity_)
+        activity != outcomeActivity_ || DeadlinePending(outcomeNextAttempt_, now))
     {
         return {};
     }
+    outcomeNextAttempt_ = now + 1000u;
     RestoreOutcomeVoiceContext(m_speech.ResolvePrimary(activity), actor);
     auto update = m_speech.DispatchAiPerpBustedOutcome(activity, actor);
     outcomeDispatched_ = update.dispatched;
+    if (update.dispatched)
+    {
+        // Give the accepted arrest event its own playback window instead of
+        // spending that window waiting behind the player's previous report.
+        outcomeHoldUntil_ = now + kBustedOutcomeHoldMilliseconds;
+    }
     return update;
 }
 
@@ -456,6 +470,7 @@ void PoliceRadioController::ForgetOutcomeState()
     outcomeHeat_ = 1;
     outcomeDuration_ = 0.0f;
     outcomeDispatched_ = false;
+    outcomeNextAttempt_ = 0;
     outcomeHoldFinished_ = false;
 }
 

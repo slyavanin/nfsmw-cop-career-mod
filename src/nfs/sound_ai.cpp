@@ -581,19 +581,26 @@ bool SoundAiFacade::SynchronizeVehicleVoice(native::IActivity* activity, void* a
     return false;
 }
 
-bool SoundAiFacade::HasPendingSpeech(void* actor) const
+bool SoundAiFacade::HasPendingSpeech(void* actor, std::uintptr_t eventDescriptor) const
 {
     if (!actor)
     {
         return false;
     }
+    // 713CEE stores the event descriptor at +0 and 713CFA the actor at +0C.
+    // An arrest must match Arrest_Arrest, not an unrelated queued observation.
+    const auto matches = [actor, eventDescriptor](void* event)
+    {
+        return GameMemory::IsReadable(event, 0x10) && game::Field<void*>(event, 0x0C) == actor &&
+            (!eventDescriptor || game::Field<std::uintptr_t>(event, 0) == GameMemory::Rebase(eventDescriptor));
+    };
     // Native queued event vectors (709D90/713BC8), event speaker at +0C.
     for (std::uintptr_t offset = 0; offset < 0x50; offset += 0x14)
     {
         auto* queue = reinterpret_cast<void*>(GameMemory::Rebase(0x00993398u + offset));
         if (!GameMemory::IsReadable(queue, 8))
         {
-            return true;
+            return eventDescriptor == 0;
         }
         auto* first = game::Field<void**>(queue, 0);
         auto* last = game::Field<void**>(queue, 4);
@@ -604,18 +611,18 @@ bool SoundAiFacade::HasPendingSpeech(void* actor) const
         }
         if (bytes > 4096u || bytes % sizeof(void*) || !GameMemory::IsReadable(first, bytes))
         {
-            return true;
+            return eventDescriptor == 0;
         }
         for (auto* item = first; item != last; ++item)
         {
-            if (GameMemory::IsReadable(*item, 0x10) && game::Field<void*>(*item, 0x0C) == actor)
+            if (matches(*item))
             {
                 return true;
             }
         }
     }
     auto* slot = reinterpret_cast<void**>(GameMemory::Rebase(0x0099225Cu));
-    if (GameMemory::IsReadable(slot) && GameMemory::IsReadable(*slot, 0x10) && game::Field<void*>(*slot, 0x0C) == actor)
+    if (GameMemory::IsReadable(slot) && matches(*slot))
     {
         return true;
     }
@@ -626,7 +633,7 @@ bool SoundAiFacade::HasPendingSpeech(void* actor) const
         return false;
     }
     void* playing = game::Field<void*>(*runtimeSlot, 0x88);
-    return GameMemory::IsReadable(playing, 0x10) && game::Field<void*>(playing, 0x0C) == actor;
+    return matches(playing);
 }
 
 bool SoundAiFacade::RemovePoliceVoiceActor(native::IActivity* activity, std::uint32_t actorId) const
@@ -1150,6 +1157,7 @@ SoundAiVisualContactUpdate SoundAiFacade::DispatchRegainVisual(
 SoundAiBustedOutcomeUpdate SoundAiFacade::DispatchAiPerpBustedOutcome(native::IActivity* activity, void* actor) const
 {
     SoundAiBustedOutcomeUpdate update{};
+    update.inspected = true;
     void* soundAi = ResolvePrimary(activity);
     if (!soundAi)
     {
@@ -1181,28 +1189,32 @@ SoundAiBustedOutcomeUpdate SoundAiFacade::DispatchAiPerpBustedOutcome(native::IA
             registered = true;
         }
     }
-    if (!registered || GetVoiceMethodAddress(actor, game::slot::EaxCopReportArrest) != GameMemory::Rebase(
-            game::address::function::EaxCopReportArrest
-        ) || !GameMemory::MatchesCode(
-            game::address::function::EaxCopReportArrest,
-            profile::kExpectedEaxCopReportArrest
-        ))
+    update.actorRegistered = registered;
+    update.methodSupported = GetVoiceMethodAddress(actor, game::slot::EaxCopReportArrest) == GameMemory::Rebase(
+        game::address::function::EaxCopReportArrest) && GameMemory::MatchesCode(
+        game::address::function::EaxCopReportArrest, profile::kExpectedEaxCopReportArrest);
+    if (!update.actorRegistered || !update.methodSupported)
     {
         return update;
     }
 
-    // Wait for the player's current report to finish. A void EAX call is not
-    // evidence that the scheduler accepted the event.
-    if (HasPendingSpeech(actor))
+    constexpr std::uintptr_t arrestEvent = 0x901D94u;
+    if (HasPendingSpeech(actor, arrestEvent))
     {
+        update.dispatched = true;
         return update;
     }
+    // Queue the terminal report even if an observation is queued/playing.
+    // BUSTED suspends the normal actor flows; waiting for all their events
+    // can exhaust the outcome deadline without ever requesting Arrest_Arrest.
+    // Native 713B20 owns priority and duplicate handling; do not flush other
+    // actors' speech or use a lost-suspect/bullhorn event as a substitute.
     game::Field<bool>(actor, game::layout::EaxCopActive) = true;
     game::Field<bool>(actor, game::layout::EaxCopHasSight) = true;
     update.attempted = true;
     reinterpret_cast<ReportSuspectManeuverFn>(GameMemory::Rebase(game::address::function::EaxCopReportArrest))(actor);
 
-    update.dispatched = HasPendingSpeech(actor);
+    update.dispatched = HasPendingSpeech(actor, arrestEvent);
     return update;
 }
 

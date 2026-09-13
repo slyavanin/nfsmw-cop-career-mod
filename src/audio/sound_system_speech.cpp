@@ -248,13 +248,23 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         char line[kLineCapacity]{};
         wsprintfA(
             line,
-            "native PlayerCar arrest radio event requested: " "pursuit=%p previousState=%ld previousFocus=%ld "
+            "PlayerCar Arrest_Arrest accepted by native speech queue: " "pursuit=%p previousState=%ld previousFocus=%ld "
             "actors=%ld",
             pursuit,
             update.bustedOutcome.previousState,
             update.bustedOutcome.previousFocus,
             update.bustedOutcome.voiceActorCount
         );
+        g_pGame->pPlatform->LogMessage(line);
+    }
+    if (update.bustedOutcome.inspected && !update.bustedOutcome.dispatched)
+    {
+        char line[256]{};
+        wsprintfA(line,
+            "PlayerCar Arrest_Arrest retry: actor=%p registered=%ld method=%ld invoked=%ld actors=%ld",
+            voiceActor, update.bustedOutcome.actorRegistered ? 1L : 0L,
+            update.bustedOutcome.methodSupported ? 1L : 0L,
+            update.bustedOutcome.attempted ? 1L : 0L, update.bustedOutcome.voiceActorCount);
         g_pGame->pPlatform->LogMessage(line);
     }
     if (update.roadblock.invoked)
@@ -336,7 +346,7 @@ void CSoundSystem::SynchronizePoliceRadioContext()
     {
         g_pGame->pPlatform->LogMessage(
             update.outcomeWasDispatched
-                ? "police radio busted outcome playback completed; " "terminal state remains latched"
+                ? "police radio arrest report hold finished after queue acceptance; " "terminal state remains latched"
                 : "police radio busted outcome unavailable; " "no native voice actor accepted the report"
         );
     }
@@ -761,8 +771,9 @@ void CSoundSystem::OnSoundAiUpdateVoiceActors(void* soundAi)
     {
         SynchronizePlayerSpeechContext(soundAi);
         Radio().RestoreOutcomeVoiceContext(soundAi, PlayerVoice().VoiceActor());
-        // Queue the outcome after native terminal cleanup and actor refresh,
-        // immediately before SoundAI runs its speech scheduler.
+        // This is an additional opportunity before the scheduler. BUSTED
+        // skips this entire native pass; Radio::Synchronize owns delivery
+        // independently of UpdateVoiceActors once arrest is latched.
         const auto outcome = Radio().DispatchPendingOutcome(
             PlayerVoice().Activity(),
             PlayerVoice().VoiceActor(),

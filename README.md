@@ -106,6 +106,12 @@ Scripted `SpawnCop` requests that use the police player as their origin are
 redirected to the focused racer before the game calculates the road-valid
 spawn position.
 
+Arrest reports use the native `Arrest_Arrest` event. The retained arrest outcome
+retries delivery from the regular radio update, including after player pursuit
+membership ends: native `BUSTED` skips the voice-actor update hook. Once accepted,
+the report gets a fresh twelve-second hold while the terminal arrest state prevents
+a contradictory lost-suspect report.
+
 The police player's own `IVehicle` is deliberately kept out of
 `AICopManager::mIVehicleList`. Calling the normal `OnAttached` path transfers
 the vehicle into the AI-owned update roster, which hides a local `PlayerCar`
