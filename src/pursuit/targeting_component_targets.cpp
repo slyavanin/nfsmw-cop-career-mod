@@ -931,13 +931,13 @@ void TargetingComponent::ObserveRaceCopAssignments()
     }
 }
 
-bool TargetingComponent::DispatchRaceCop(native::IVehicle* vehicle, PursuitTargetContext& target)
+bool TargetingComponent::DispatchCopToTarget(native::IVehicle* vehicle, PursuitTargetContext& target)
 {
     const auto cop = g_pGame->pVehicles->GetVehicle(vehicle);
     const auto ai = cop.GetAIVehiclePtr();
     const auto manager = g_pGame->pAI->GetCopManager();
-    if (!ai.IsPoliceCar() || !IsCurrentWorldTarget(target) || target.source != EPursuitTargetSource::Race ||
-        !g_pGame->pRace->RacerInfoAllowsTarget(target.simable))
+    if (!ai.IsPoliceCar() || !IsCurrentWorldTarget(target) || target.arrestedInFreeRoam ||
+        (target.source == EPursuitTargetSource::Race && !g_pGame->pRace->RacerInfoAllowsTarget(target.simable)))
     {
         return false;
     }
@@ -949,6 +949,10 @@ bool TargetingComponent::DispatchRaceCop(native::IVehicle* vehicle, PursuitTarge
         return false;
     }
     const auto previous = ai.GetPursuit();
+    if (next.IsValid() && previous.GetNativeObject() == next.GetNativeObject())
+    {
+        return true; // Already counted by RepairCopTargets; do not add twice.
+    }
     if (previous.IsValid() && previous.GetNativeObject() != next.GetNativeObject() && !previous.RemoveVehicle(vehicle))
     {
         return false;
@@ -978,20 +982,6 @@ bool TargetingComponent::DispatchRaceCop(native::IVehicle* vehicle, PursuitTarge
     return false; // queued is not joined; retain the hand-off until confirmed
 }
 
-void TargetingComponent::AssignCopGoal(native::IVehicleAI* ai, PursuitTargetContext* target)
-{
-    if (!ai || !target || !g_pGame->pPlatform->Hooks().m_pSetCopGoal || !IsCurrentWorldTarget(*target))
-    {
-        return;
-    }
-    ++target->assignedCops;
-    g_pGame->pAI->GetVehicleAI(ai).GetPursuitAI().StartPursuit(
-        g_pGame->pPlatform->Hooks().m_pSetCopGoal,
-        nullptr,
-        target->simable
-    );
-}
-
 void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
 {
     ObserveRaceCopAssignments();
@@ -1019,9 +1009,9 @@ void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
         {
             continue;
         }
-        native::ISimable* assignedSimable = g_pGame->pAI->GetTarget(
-            g_pGame->pAI->GetVehicleAI(ai).GetTarget().GetNativeObject()
-        ).GetSimable();
+        const auto pursuit = g_pGame->pAI->GetVehicleAI(ai).GetPursuit();
+        // A personal AITarget (and flashing lights) does not prove membership.
+        native::ISimable* assignedSimable = pursuit.IsValid() ? pursuit.GetTargetSimable() : nullptr;
         auto* assigned = FindPursuitTarget(assignedSimable);
         if (assigned)
         {
@@ -1067,7 +1057,7 @@ void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
             if (replacement && replacement->source == EPursuitTargetSource::Race &&
                 g_pGame->pRace->RacerInfoAllowsTarget(replacement->simable))
             {
-                if (DispatchRaceCop(vehicle, *replacement))
+                if (DispatchCopToTarget(vehicle, *replacement))
                 {
                     handoff->target = replacement->worldVehicle;
                     handoff->awaitingReplacement = false;
@@ -1113,13 +1103,20 @@ void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
             auto* offender = SelectBalancedTarget(vehicle, true);
             if (offender)
             {
-                AssignCopGoal(ai, offender);
+                DispatchCopToTarget(vehicle, *offender);
             }
             continue;
         }
-        const auto* assignedTarget = FindPursuitTarget(assignedSimable);
+        auto* assignedTarget = FindPursuitTarget(assignedSimable);
         if (assignedTarget && !assignedTarget->arrestedInFreeRoam)
         {
+            const auto pursuit = copAi.GetPursuit();
+            if (!pursuit.IsValid() || pursuit.GetTargetSimable() != assignedSimable)
+            {
+                // Retry goal-only assignments until the native manager has
+                // actually registered this unit in the offender's pursuit.
+                DispatchCopToTarget(vehicle, *assignedTarget);
+            }
             continue;
         }
         if (!assignedTarget && assignedSimable != playerSimable && IsUsableRacer(assignedSimable))
@@ -1130,7 +1127,7 @@ void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
         auto* replacement = SelectBalancedTarget(vehicle);
         if (replacement)
         {
-            AssignCopGoal(ai, replacement);
+            DispatchCopToTarget(vehicle, *replacement);
         }
         else
         {

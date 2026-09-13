@@ -86,7 +86,7 @@ private:
         WorldVehicleRef target;
         bool awaitingReplacement = false;
     };
-    bool DispatchRaceCop(native::IVehicle* vehicle, PursuitTargetContext& target);
+    bool DispatchCopToTarget(native::IVehicle* vehicle, PursuitTargetContext& target);
     std::vector<RaceCopAssignment> m_raceCopAssignments;
     native::GRaceParameters* m_copAssignmentRace = nullptr;
     std::uint32_t m_copAssignmentGeneration = 0;
@@ -106,7 +106,6 @@ private:
     );
     bool VehicleCanBePursued(native::IVehicle* vehicle);
     bool IsPoliceVehicle(native::IVehicle* vehicle, native::IVehicleAI* ai);
-    void AssignCopGoal(native::IVehicleAI* ai, PursuitTargetContext* target);
     void RepairCopTargets(native::ISimable* playerSimable);
 
     CRacerHeatController m_racerHeat;
