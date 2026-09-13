@@ -74,6 +74,15 @@ IVehicleView ISimableView::GetVehicle() const
     return IVehicleView(static_cast<IVehicle*>(findInterface(comObject, getHandle())));
 }
 
+std::uint32_t ISimableView::GetHandle() const
+{
+    // Installed EXE 325304a2...: 0x67E8B5 passes ISimable+8 to 0x679720.
+    // That constructor increments global 0x92C688 and registers (serial, ISimable).
+    // This is a native serial, not an address or an invented salt layout.
+    return GameMemory::IsReadable(m_pNativeSimable, game::layout::SimableHandleExtent)
+               ? game::Field<const std::uint32_t>(m_pNativeSimable, game::layout::SimableHandle) : 0;
+}
+
 bool ISimableView::RequestDespawn() const
 {
     using KillFn = void(CPA_THISCALL*)(ISimable*);

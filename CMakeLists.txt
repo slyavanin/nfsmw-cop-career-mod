@@ -200,6 +200,7 @@ set(CPA_GAME_SOURCES
         src/nfs/vehicle_interface_handles.cpp
         src/nfs/vehicle_audio.cpp
         src/nfs/sound_ai.hpp
+        src/nfs/vehicle_list.cpp
         src/nfs/vehicle.cpp
         src/nfs/pursuit_ai.cpp
         src/nfs/vehicle.hpp

@@ -26,6 +26,7 @@ public:
     bool IsValid() const;
     NativeType* GetNativeObject() const;
     IVehicleView GetVehicle() const;
+    std::uint32_t GetHandle() const;
     bool RequestDespawn() const;
 
 private:
