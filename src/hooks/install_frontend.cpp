@@ -45,7 +45,7 @@ bool GameHookInstaller::InstallPoliceMinimapVisibilityHook()
     const auto* gateAddress = reinterpret_cast<const void*>(GameMemory::Rebase(
         game::address::function::MinimapPoliceVisibilityGate
     ));
-    if (!GameMemory::IsReadable(gateAddress, sizeof(gate)) || std::memcmp(gateAddress, gate, sizeof(gate)) != 0)
+    if (!GameMemory::MatchesBytes(gateAddress, gate))
     {
         DebugWrite("police minimap visibility signature mismatch; override disabled");
         return false;
@@ -107,53 +107,19 @@ bool GameHookInstaller::InstallFEPackageStartupHook()
     }
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::FEPackageStartup));
     constexpr std::size_t stolenSize = sizeof(kExpectedFEPackageStartupPrologue);
-    if (!GameMemory::IsReadable(target, stolenSize) || std::memcmp(
-            target,
-            kExpectedFEPackageStartupPrologue,
-            stolenSize
-        ) != 0)
+    if (!GameMemory::MatchesBytes(target, kExpectedFEPackageStartupPrologue, stolenSize))
     {
         DebugWrite("FEPackage Startup signature mismatch; frontend extensions disabled");
         return false;
     }
 
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
-    if (!trampoline)
+    if (!CodePatcher::InstallDetour(
+            target, stolenSize, m_callbacks.HookFEPackageStartup,
+            m_hooks.m_pFEPackageStartup, m_hooks.m_pFEPackageStartupTrampoline
+        ))
     {
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1u, &jumpBack, sizeof(jumpBack));
-    m_hooks.m_pFEPackageStartupTrampoline = trampoline;
-    m_hooks.m_pFEPackageStartup = reinterpret_cast<FEPackageStartupFn>(trampoline);
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
-    {
-        m_hooks.m_pFEPackageStartup = nullptr;
-        m_hooks.m_pFEPackageStartupTrampoline = nullptr;
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookFEPackageStartup) - reinterpret_cast
-                                    <std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1u, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t index = x86::RelativeBranchSize; index < stolenSize; ++index)
-    {
-        target[index] = x86::Nop;
-    }
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     m_hooks.m_bFEPackageStartupInstalled = true;
     DebugWrite("frontend package Startup hook installed");
@@ -168,53 +134,19 @@ bool GameHookInstaller::InstallCarSelectRefreshHook()
     }
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::CarSelectRefresh));
     constexpr std::size_t stolenSize = sizeof(kExpectedCarSelectRefreshPrologue);
-    if (!GameMemory::IsReadable(target, stolenSize) || std::memcmp(
-            target,
-            kExpectedCarSelectRefreshPrologue,
-            stolenSize
-        ) != 0)
+    if (!GameMemory::MatchesBytes(target, kExpectedCarSelectRefreshPrologue, stolenSize))
     {
         DebugWrite("Car Select refresh signature mismatch; Police Motor Pool presentation disabled");
         return false;
     }
 
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
-    if (!trampoline)
+    if (!CodePatcher::InstallDetour(
+            target, stolenSize, m_callbacks.HookCarSelectRefresh,
+            m_hooks.m_pCarSelectRefresh, m_hooks.m_pCarSelectRefreshTrampoline
+        ))
     {
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1u, &jumpBack, sizeof(jumpBack));
-    m_hooks.m_pCarSelectRefreshTrampoline = trampoline;
-    m_hooks.m_pCarSelectRefresh = reinterpret_cast<CarSelectRefreshFn>(trampoline);
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
-    {
-        m_hooks.m_pCarSelectRefresh = nullptr;
-        m_hooks.m_pCarSelectRefreshTrampoline = nullptr;
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookCarSelectRefresh) - reinterpret_cast
-                                    <std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1u, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t index = x86::RelativeBranchSize; index < stolenSize; ++index)
-    {
-        target[index] = x86::Nop;
-    }
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     m_hooks.m_bCarSelectRefreshInstalled = true;
     DebugWrite("Police Motor Pool Car Select refresh hook installed");
@@ -229,31 +161,17 @@ bool GameHookInstaller::InstallCarSelectNotifyHook()
     }
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::CarSelectNotify));
     constexpr std::size_t stolenSize = sizeof(kExpectedCarSelectNotifyPrologue);
-    if (!GameMemory::IsReadable(target, stolenSize) || std::memcmp(
-            target,
-            kExpectedCarSelectNotifyPrologue,
-            stolenSize
-        ) != 0)
+    if (!GameMemory::MatchesBytes(target, kExpectedCarSelectNotifyPrologue, stolenSize))
     {
         DebugWrite("Car Select Notify signature mismatch; Police Motor Pool Sell guard disabled");
         return false;
     }
 
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
+    auto* trampoline = CodePatcher::CreateTrampoline(target, stolenSize);
     if (!trampoline)
     {
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1u, &jumpBack, sizeof(jumpBack));
     m_hooks.m_pCarSelectNotifyTrampoline = trampoline;
     m_hooks.m_pCarSelectNotify = reinterpret_cast<CarSelectNotifyFn>(trampoline);
 
@@ -265,10 +183,8 @@ bool GameHookInstaller::InstallCarSelectNotifyHook()
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookCarSelectNotify) - reinterpret_cast<
-                                        std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1u, &jumpToHook, sizeof(jumpToHook));
+    // Preserve the sixth prologue byte; this hook patches only the rel32 jump.
+    CodePatcher::WriteRelativeJump(target, reinterpret_cast<const void*>(m_callbacks.HookCarSelectNotify));
     DWORD ignored = 0;
     VirtualProtect(target, stolenSize, oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
@@ -285,11 +201,7 @@ bool GameHookInstaller::InstallHudPackageLoadHook()
         return true;
     }
     auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::callsite::HudPackageLoad));
-    if (!GameMemory::IsReadable(call, sizeof(kExpectedHudPackageLoadCall)) || std::memcmp(
-            call,
-            kExpectedHudPackageLoadCall,
-            sizeof(kExpectedHudPackageLoadCall)
-        ) != 0)
+    if (!GameMemory::MatchesBytes(call, kExpectedHudPackageLoadCall))
     {
         DebugWrite("HUD package-load callsite mismatch; " "custom police panel disabled");
         return false;

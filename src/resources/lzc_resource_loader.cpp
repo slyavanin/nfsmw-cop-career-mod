@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/game_memory.hpp"
+#include "core/code_patch.hpp"
 #include "nfs/mw05/executable_profile.hpp"
 #include "nfs/mw05/native.hpp"
 
@@ -83,22 +84,12 @@ bool CLzcResourceLoader::Install(
         return false;
     }
 
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
+    auto* trampoline = CodePatcher::CreateTrampoline(target, stolenSize);
     if (!trampoline)
     {
         Log("could not allocate ResourceFile factory trampoline");
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const auto jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>(
-                              trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1u, &jumpBack, sizeof(jumpBack));
 
     const auto start = reinterpret_cast<StartResourceFileFn>(GameMemory::Rebase(
         game::address::function::StartResourceFile
@@ -129,10 +120,7 @@ bool CLzcResourceLoader::Install(
     m_createOriginal = reinterpret_cast<CreateResourceFileFn>(trampoline);
     m_startResourceFile = start;
     s_instance = this;
-    target[0] = x86::JumpRelative;
-    const auto jumpToHook = reinterpret_cast<std::intptr_t>(&HookCreateResourceFile) - reinterpret_cast<std::intptr_t>(
-                                target + x86::RelativeBranchSize);
-    std::memcpy(target + 1u, &jumpToHook, sizeof(jumpToHook));
+    CodePatcher::WriteRelativeJump(target, reinterpret_cast<const void*>(&HookCreateResourceFile));
     for (std::size_t index = x86::RelativeBranchSize; index < stolenSize; ++index)
     {
         target[index] = x86::Nop;

@@ -22,6 +22,38 @@ public:
     static bool IsExecutableAddress(const void* address);
     static bool IsExternalExecutableAddress(const void* address);
 
+    // Raw bytes use a resolved pointer; native code rebases a preferred
+    // address and additionally requires an executable page.
+    static bool MatchesBytes(const void* address, const std::uint8_t* expected, std::size_t size);
+    static bool MatchesCode(std::uintptr_t preferredAddress, const std::uint8_t* expected, std::size_t size);
+
+    template <std::size_t Size>
+    static bool MatchesBytes(const void* address, const std::uint8_t (&expected)[Size])
+    {
+        return MatchesBytes(address, expected, Size);
+    }
+
+    template <std::size_t Size>
+    static bool MatchesCode(std::uintptr_t preferredAddress, const std::uint8_t (&expected)[Size])
+    {
+        return MatchesCode(preferredAddress, expected, Size);
+    }
+
+    template <typename Function>
+    static Function RebasedFunction(std::uintptr_t preferredAddress)
+    {
+        return reinterpret_cast<Function>(Rebase(preferredAddress));
+    }
+
+    // Use where the caller requires executable code as well as a readable
+    // vtable. Object-specific checks (e.g. _purecall) still belong to its view.
+    template <typename Function>
+    static Function ExecutableVirtualFunction(void* object, std::size_t slot)
+    {
+        const auto function = VirtualFunction<Function>(object, slot);
+        return function && IsExecutableAddress(reinterpret_cast<const void*>(function)) ? function : nullptr;
+    }
+
     template <typename Function>
     static Function VirtualFunction(void* object, std::size_t slot)
     {

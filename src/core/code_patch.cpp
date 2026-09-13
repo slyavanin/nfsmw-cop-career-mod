@@ -9,6 +9,49 @@
 
 namespace cpa
 {
+std::uint8_t* CodePatcher::CreateTrampoline(std::uint8_t* target, std::size_t stolenSize)
+{
+    if (stolenSize < x86::RelativeBranchSize || !GameMemory::IsReadable(target, stolenSize))
+    {
+        return nullptr;
+    }
+    const auto size = stolenSize + x86::RelativeBranchSize;
+    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
+        nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE
+    ));
+    if (trampoline)
+    {
+        std::memcpy(trampoline, target, stolenSize);
+        WriteRelativeJump(trampoline + stolenSize, target + stolenSize);
+        FlushInstructionCache(GetCurrentProcess(), trampoline, size);
+    }
+    return trampoline;
+}
+
+void CodePatcher::ReleaseTrampoline(std::uint8_t* trampoline)
+{
+    VirtualFree(trampoline, 0, MEM_RELEASE);
+}
+
+bool CodePatcher::RedirectJump(std::uint8_t* target, const void* destination, std::size_t size)
+{
+    if (size < x86::RelativeBranchSize)
+    {
+        return false;
+    }
+    DWORD oldProtect = 0;
+    if (!VirtualProtect(target, size, PAGE_EXECUTE_READWRITE, &oldProtect))
+    {
+        return false;
+    }
+    WriteRelativeJump(target, destination);
+    std::memset(target + x86::RelativeBranchSize, x86::Nop, size - x86::RelativeBranchSize);
+    DWORD ignored = 0;
+    VirtualProtect(target, size, oldProtect, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), target, size);
+    return true;
+}
+
 void CodePatcher::WriteRelativeJump(std::uint8_t* instruction, const void* destination)
 {
     instruction[0] = x86::JumpRelative;
@@ -28,7 +71,7 @@ bool CodePatcher::Patch(
     auto* address = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(preferredAddress));
     const auto* required = restoring ? replacement : expected;
     const auto* value = restoring ? expected : replacement;
-    if (!GameMemory::IsReadable(address, size) || std::memcmp(address, required, size) != 0)
+    if (!GameMemory::MatchesBytes(address, required, size))
     {
         return false;
     }

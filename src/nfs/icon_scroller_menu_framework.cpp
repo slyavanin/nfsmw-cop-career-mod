@@ -24,17 +24,6 @@ constexpr std::size_t kNotifySlot = 1u;
 constexpr std::size_t kRefreshSlot = 3u;
 constexpr std::uint32_t kMaximumOptionTraversal = 32u;
 
-template <typename TFunction>
-TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
-{
-    return reinterpret_cast<TFunction>(GameMemory::Rebase(nPreferredAddress));
-}
-
-bool IsExecutableFunction(const void* pFunction)
-{
-    return GameMemory::IsExecutableAddress(pFunction);
-}
-
 bool BuildRelativeCall(
     std::uintptr_t nPreferredAddress,
     const void* pDestination,
@@ -136,16 +125,16 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
             break;
         }
     }
-    if (!pFactoryField || !IsExecutableFunction(reinterpret_cast<const void*>(*pFactoryField)))
+    if (!pFactoryField || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(*pFactoryField)))
     {
         Log("IconScroller menu framework unavailable: package factory missing");
         return false;
     }
 
     m_pPreviousFactory = *pFactoryField;
-    m_pAddOption = RebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
+    m_pAddOption = GameMemory::RebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
     std::uint8_t replacementCall[x86::RelativeBranchSize]{};
-    if (!IsExecutableFunction(reinterpret_cast<const void*>(m_pAddOption)) || !BuildRelativeCall(
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(m_pAddOption)) || !BuildRelativeCall(
             game::address::callsite::CareerNewAddOption,
             reinterpret_cast<const void*>(&AddCareerNewOption),
             replacementCall
@@ -396,7 +385,7 @@ void* CIconScrollerMenuFramework::OnAddCareerNewOption(void* pScreen, void* pOpt
         return m_pAddOption(pScreen, pOption);
     }
     auto** const pVTable = *reinterpret_cast<void***>(pOption);
-    if (!GameMemory::IsReadable(pVTable, sizeof(void*)) || !IsExecutableFunction(pVTable[0]))
+    if (!GameMemory::IsReadable(pVTable, sizeof(void*)) || !GameMemory::IsExecutableAddress(pVTable[0]))
     {
         return m_pAddOption(pScreen, pOption);
     }
@@ -434,7 +423,7 @@ bool CIconScrollerMenuFramework::ShouldSuppressOption(void* pOption) const
 bool CIconScrollerMenuFramework::ApplyMenu(void* pScreen, SRegisteredMenu& menu)
 {
     using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
-    const auto pSetTexture = RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
+    const auto pSetTexture = GameMemory::RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
 
     m_pActiveMenu = &menu;
     m_pActiveScreen = pScreen;
@@ -468,7 +457,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(void* pScreen, SRegisteredMenu& menu)
         }
         auto** const pVTable = *reinterpret_cast<void***>(pOption);
         if (!GameMemory::IsReadable(pVTable, game::slot::IconOptionVirtualCount * sizeof(void*)) || !
-            IsExecutableFunction(pVTable[0]) || !IsExecutableFunction(pVTable[1]))
+            GameMemory::IsExecutableAddress(pVTable[0]) || !GameMemory::IsExecutableAddress(pVTable[1]))
         {
             continue;
         }
@@ -486,7 +475,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(void* pScreen, SRegisteredMenu& menu)
         {
             game::Field<std::uint32_t>(pOption, game::layout::IconOptionIconHash) = descriptor.nIconHash;
             void* const pObject = game::Field<void*>(pOption, game::layout::IconOptionBoundObject);
-            if (GameMemory::IsReadable(pObject, game::layout::FEObjectSize) && IsExecutableFunction(
+            if (GameMemory::IsReadable(pObject, game::layout::FEObjectSize) && GameMemory::IsExecutableAddress(
                     reinterpret_cast<const void*>(pSetTexture)
                 ))
             {
@@ -532,7 +521,7 @@ bool CIconScrollerMenuFramework::ReplaceScreenVTable(void* pScreen)
     }
     for (std::size_t nSlot = 0u; nSlot < kScreenVirtualCount; ++nSlot)
     {
-        if (!IsExecutableFunction(pVTable[nSlot]))
+        if (!GameMemory::IsExecutableAddress(pVTable[nSlot]))
         {
             return false;
         }
@@ -559,14 +548,14 @@ void CIconScrollerMenuFramework::RefreshPresentation(void* pScreen)
         const char* szFormat,
         ...
     );
-    const auto pSetText = RebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
-    const auto pSetNamedText = RebasedFunction<TSetNamedText>(game::address::function::FEngSetNamedFormattedText);
+    const auto pSetText = GameMemory::RebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
+    const auto pSetNamedText = GameMemory::RebasedFunction<TSetNamedText>(game::address::function::FEngSetNamedFormattedText);
     const char* const szPackageName = game::Field<const char*>(pScreen, game::layout::FrontendScreenPackageName);
     void* const pCurrentOption = game::Field<void*>(pScreen, game::layout::IconScrollerCurrentOption);
     const std::uint32_t nSelectedItem = FindActiveItemIndex(pCurrentOption);
 
     if (nSelectedItem != InvalidItem && m_activeItems[nSelectedItem].pDescriptor->szSelectedLabel &&
-        IsExecutableFunction(reinterpret_cast<const void*>(pSetText)))
+        GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pSetText)))
     {
         void* const pText = game::Field<void*>(pScreen, game::layout::IconScrollerPrimaryText);
         if (GameMemory::IsReadable(pText, game::layout::FEObjectRenderState + sizeof(void*)))
@@ -576,7 +565,7 @@ void CIconScrollerMenuFramework::RefreshPresentation(void* pScreen)
     }
 
     const auto& descriptor = m_pActiveMenu->descriptor;
-    if (descriptor.szTitle && IsExecutableFunction(reinterpret_cast<const void*>(pSetNamedText)))
+    if (descriptor.szTitle && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pSetNamedText)))
     {
         if (descriptor.nTitleObjectHash1 != 0u)
         {

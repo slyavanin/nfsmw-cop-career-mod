@@ -176,29 +176,17 @@ bool GameHookInstaller::InstallVehicleForceStopOffHook()
     constexpr auto address = game::address::function::VehicleForceStopOff;
     constexpr auto size = sizeof(kExpectedVehicleForceStopOffPrologue);
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(address));
-    if (!GameMemory::IsExecutableAddress(target) || !GameMemory::IsReadable(target, size) || std::memcmp(
-            target,
-            kExpectedVehicleForceStopOffPrologue,
-            size
-        ) != 0)
+    if (!GameMemory::IsExecutableAddress(target) || !GameMemory::MatchesBytes(target, kExpectedVehicleForceStopOffPrologue, size))
     {
         DebugWrite("unsupported ForceStopOff signature; arrest stop guard disabled");
         return false;
     }
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        size + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
+    // Two whole MOV instructions, with no relative operands.
+    auto* trampoline = CodePatcher::CreateTrampoline(target, size);
     if (!trampoline)
     {
         return false;
     }
-    // Two whole MOV instructions, with no relative operands.
-    std::memcpy(trampoline, target, size);
-    CodePatcher::WriteRelativeJump(trampoline + size, target + size);
-    FlushInstructionCache(GetCurrentProcess(), trampoline, size + x86::RelativeBranchSize);
     std::uint8_t replacement[size];
     std::memset(replacement, x86::Nop, size);
     replacement[0] = x86::JumpRelative;
@@ -226,28 +214,16 @@ bool GameHookInstaller::InstallKnockoutRacerDetour()
     constexpr auto address = game::address::function::KnockoutRacer;
     constexpr std::size_t size = sizeof(kExpectedKnockoutRacerPrologue);
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(address));
-    if (!GameMemory::IsExecutableAddress(target) || !GameMemory::IsReadable(target, size) || std::memcmp(
-            target,
-            kExpectedKnockoutRacerPrologue,
-            size
-        ) != 0)
+    if (!GameMemory::IsExecutableAddress(target) || !GameMemory::MatchesBytes(target, kExpectedKnockoutRacerPrologue, size))
     {
         DebugWrite("KnockoutRacer signature mismatch; police elimination guard disabled");
         return false;
     }
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        size + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
+    auto* trampoline = CodePatcher::CreateTrampoline(target, size);
     if (!trampoline)
     {
         return false;
     }
-    std::memcpy(trampoline, target, size);
-    CodePatcher::WriteRelativeJump(trampoline + size, target + size);
-    FlushInstructionCache(GetCurrentProcess(), trampoline, size + x86::RelativeBranchSize);
     std::uint8_t replacement[size];
     std::memset(replacement, x86::Nop, size);
     replacement[0] = x86::JumpRelative;
@@ -272,11 +248,7 @@ bool GameHookInstaller::InstallNotifyRaceFinishedDetour()
         return true;
     }
     auto* getRaceType = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::GetRaceType));
-    if (!GameMemory::IsReadable(getRaceType, sizeof(kExpectedGetRaceTypePrologue)) || std::memcmp(
-            getRaceType,
-            kExpectedGetRaceTypePrologue,
-            sizeof(kExpectedGetRaceTypePrologue)
-        ) != 0)
+    if (!GameMemory::MatchesBytes(getRaceType, kExpectedGetRaceTypePrologue))
     {
         DebugWrite("race type resolver signature mismatch; " "police Sprint/Circuit rules disabled");
         return false;
@@ -284,53 +256,19 @@ bool GameHookInstaller::InstallNotifyRaceFinishedDetour()
 
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::NotifyRaceFinished));
     constexpr std::size_t stolenSize = sizeof(kExpectedNotifyRaceFinishedPrologue);
-    if (!GameMemory::IsReadable(target, stolenSize) || std::memcmp(
-            target,
-            kExpectedNotifyRaceFinishedPrologue,
-            stolenSize
-        ) != 0)
+    if (!GameMemory::MatchesBytes(target, kExpectedNotifyRaceFinishedPrologue, stolenSize))
     {
         DebugWrite("NotifyRaceFinished signature mismatch; " "police race finish rules disabled");
         return false;
     }
 
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
-    if (!trampoline)
+    if (!CodePatcher::InstallDetour(
+            target, stolenSize, m_callbacks.HookNotifyRaceFinished,
+            m_hooks.m_pNotifyRaceFinished, m_hooks.m_pNotifyRaceFinishedTrampoline
+        ))
     {
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1, &jumpBack, sizeof(jumpBack));
-    m_hooks.m_pNotifyRaceFinishedTrampoline = trampoline;
-    m_hooks.m_pNotifyRaceFinished = reinterpret_cast<NotifyRaceFinishedFn>(trampoline);
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
-    {
-        m_hooks.m_pNotifyRaceFinished = nullptr;
-        m_hooks.m_pNotifyRaceFinishedTrampoline = nullptr;
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookNotifyRaceFinished) -
-                                    reinterpret_cast<std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t index = x86::RelativeBranchSize; index < stolenSize; ++index)
-    {
-        target[index] = x86::Nop;
-    }
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     m_hooks.m_bNotifyRaceFinishedInstalled = true;
     DebugWrite("police Sprint/Circuit finish-rule hook installed");

@@ -1,10 +1,23 @@
 #include "core/game_memory.hpp"
 #include "core/constants/platform_constants.hpp"
 
+#include <cstring>
+
 #include "nfs/mw05/native.hpp"
 
 namespace cpa
 {
+bool GameMemory::MatchesBytes(const void* address, const std::uint8_t* expected, std::size_t size)
+{
+    return expected && IsReadable(address, size) && std::memcmp(address, expected, size) == 0;
+}
+
+bool GameMemory::MatchesCode(std::uintptr_t preferredAddress, const std::uint8_t* expected, std::size_t size)
+{
+    const auto* address = reinterpret_cast<const void*>(Rebase(preferredAddress));
+    return expected && size > 0 && IsExecutableAddress(address) && MatchesBytes(address, expected, size);
+}
+
 void GameMemory::Initialize(HMODULE executable)
 {
     Instance().imageBase_ = reinterpret_cast<std::uintptr_t>(executable);
