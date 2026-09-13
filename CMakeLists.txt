@@ -185,6 +185,12 @@ set(CPA_GAME_SOURCES
         src/nfs/race_status.cpp
         src/nfs/race_parameters.cpp
         src/nfs/race_status.hpp
+        src/nfs/police_speech_events.cpp
+        src/nfs/police_speech_events.hpp
+        src/audio/police_report_queue.hpp
+        src/audio/police_radio_events.cpp
+        src/audio/police_radio_rollover.cpp
+        src/audio/police_radio_native_events.cpp
         src/nfs/sound_ai.cpp
         src/nfs/audio_manager.cpp
         src/nfs/simulation_clock.cpp
@@ -319,6 +325,19 @@ if (MINGW)
 endif ()
 
 if (CPA_BUILD_LOAD_TEST)
+    add_executable(CopPlayerPoliceReportTest
+            tests/police_report_queue_test.cpp
+            src/nfs/police_speech_events.cpp
+    )
+    target_include_directories(CopPlayerPoliceReportTest PRIVATE src)
+    set_target_properties(CopPlayerPoliceReportTest PROPERTIES
+            CXX_STANDARD 17
+            CXX_STANDARD_REQUIRED YES
+    )
+    if (MINGW)
+        target_compile_options(CopPlayerPoliceReportTest PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_link_options(CopPlayerPoliceReportTest PRIVATE -static -static-libgcc -static-libstdc++)
+    endif ()
     add_executable(CopPlayerAllyLoadTest tests/load_test.cpp)
     add_executable(CopPlayerAllyCoreTest tests/core_test.cpp ${CPA_GAME_SOURCES})
     target_compile_definitions(CopPlayerAllyCoreTest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

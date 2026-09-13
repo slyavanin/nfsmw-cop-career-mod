@@ -7,6 +7,7 @@
 #include "nfs/cop_manager.hpp"
 #include "game/game.hpp"
 #include "nfs/pursuit.hpp"
+#include "audio/sound_system.hpp"
 #include "nfs/vehicle.hpp"
 #include "pursuit/pursuit_system.hpp"
 
@@ -144,6 +145,9 @@ void BackupComponent::ObserveParticipants(const IPursuitView& pursuit, bool base
         }
         if (!baseline && !previouslyAttached)
         {
+            if (vehicle.GetAIVehiclePtr().IsPoliceCar())
+                g_pGame->pSound->Radio().QueueReport(nfs::PoliceSpeechEvent::BackupArrived,
+                    pursuit.GetNativeObject(), GetTickCount());
             char line[224]{};
             std::snprintf(line, sizeof(line),
                           "native police participant joined: pursuit=%p vehicle=%p serial=%u generation=%u",
@@ -278,6 +282,12 @@ void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManage
         return;
     }
     ObserveParticipants(pursuit, baseline);
+    const auto status = pursuit.GetPursuitStatus();
+    if (!baseline && status == PursuitStatus::BackupRequested &&
+        m_backupState.speechStatus != PursuitStatus::BackupRequested)
+        g_pGame->pSound->Radio().QueueReport(nfs::PoliceSpeechEvent::InitialBackup,
+            pursuit.GetNativeObject(), GetTickCount());
+    m_backupState.speechStatus = status;
     if (m_backupState.observingManagerUpdate)
     {
         LogNativeSpawnResult(CAICopManager(nativeManager), pursuit);
@@ -289,9 +299,12 @@ int BackupComponent::OnPursuitSupportRequest(native::IPursuit* pursuit)
 {
     // This hook is IPursuit::RequestRoadBlock, not the mobile support queue.
     // Never synthesize a roadblock to seed the first reinforcement.
-    return g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest
+    const int result = g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest
                ? g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest(pursuit)
                : 0;
+    if (result)
+        g_pGame->pSound->Radio().QueueReport(nfs::PoliceSpeechEvent::RoadblockRequest, pursuit, GetTickCount());
+    return result;
 }
 
 } // namespace cpa::runtime

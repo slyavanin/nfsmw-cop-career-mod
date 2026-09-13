@@ -170,16 +170,18 @@ void CSoundSystem::SynchronizePoliceRadioContext()
     // Heat/sight. The next start-report tick then sees this pursuit's data.
     const bool contextReady = SynchronizePlayerSpeechContext(soundAi);
     const DWORD reportNow = GetTickCount();
+    Radio().InstallNativeReportObservers();
+    if (contextReady && active && playerHasSight && !cooldown && !offenderBusted)
+    {
+        Radio().QueueVehicleReport(soundActivity, reportNow);
+    }
+    if (update.targetSwitchReacquired)
+        Radio().QueueReport(nfs::PoliceSpeechEvent::PrimaryEngage, pursuit, reportNow);
+    Radio().SynchronizeReports(soundActivity, voiceActor, reportNow, playerHasSight);
     if (contextReady && active && Radio().DispatchPoliceTactic(soundActivity, voiceActor, reportNow))
     {
         State().m_dwNextLocationReport = reportNow + 10000u;
         g_pGame->pPlatform->LogMessage("PlayerCar native police tactic report accepted by speech queue");
-    }
-    if (contextReady && active && playerHasSight && !cooldown && !offenderBusted &&
-        Radio().DispatchVehicleReport(soundActivity, voiceActor, reportNow))
-    {
-        State().m_dwNextLocationReport = reportNow + 15000u;
-        g_pGame->pPlatform->LogMessage("PlayerCar vehicle make/colour report accepted by native speech queue");
     }
     if (!active)
     {
@@ -774,6 +776,11 @@ void CSoundSystem::OnSoundAiUpdateVoiceActors(void* soundAi)
     }
     // Native actor updates may report a lost suspect as soon as the target
     // disappears. Publish a retained arrest before that pass, not only after.
+    // UpdatePerpVehicle has just published LocalPlayer speed/position. Native
+    // reports can be emitted during this pass, so replacing telemetry only
+    // afterwards lets a stationary police car select the stopped-perp variant.
+    if (pSpeech->ResolvePrimary(PlayerVoice().Activity()) == soundAi)
+        SynchronizePlayerSpeechContext(soundAi);
     Radio().RestoreOutcomeVoiceContext(soundAi, nullptr);
     g_pGame->pPlatform->Hooks().m_pSoundAiUpdateVoiceActors(soundAi);
     // LocalPlayer telemetry and the AI-only actor pass have now finished.

@@ -3,6 +3,7 @@
 #include "nfs/mw05/types.hpp"
 
 #include "nfs/enums/sound_ai_enums.hpp"
+#include "nfs/police_speech_events.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -179,7 +180,9 @@ public:
         native::IPursuit* pursuit
     ) const;
     bool DispatchPoliceTactic(native::IActivity* activity, void* actor, native::IPursuit* pursuit, bool executing) const;
-    bool DispatchVehicleReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
+    SpeechDelivery DispatchPoliceReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit,
+        PoliceSpeechEvent event, std::uint32_t argument = 0, std::uint32_t secondArgument = 0) const;
+    bool HasPoliceReport(void* actor, PoliceSpeechEvent event) const;
     bool DispatchLocationReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
     SoundAiBullhornUpdate DispatchBullhorn(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
     SoundAiSuspectManeuverUpdate DispatchSuspectManeuver(

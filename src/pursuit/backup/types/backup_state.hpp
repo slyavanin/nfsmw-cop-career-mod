@@ -14,6 +14,7 @@ struct BackupState
     WorldVehicleRef target;
     std::array<WorldVehicleRef, 20> participants{};
     int participantCount = 0;
+    nfs::PursuitStatus speechStatus = nfs::PursuitStatus::Unknown;
     bool observingManagerUpdate = false;
     bool requestObserved = false;
     bool modelReturned = false;

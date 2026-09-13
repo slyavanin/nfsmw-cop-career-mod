@@ -861,27 +861,65 @@ bool SoundAiFacade::DispatchPoliceTactic(
     return HasPendingSpeech(actor);
 }
 
-bool SoundAiFacade::DispatchVehicleReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const
+bool SoundAiFacade::HasPoliceReport(void* actor, PoliceSpeechEvent event) const
 {
+    return HasPendingSpeech(actor, GetPoliceSpeechSpec(event).descriptor) ||
+        (event == PoliceSpeechEvent::InitialBackup && HasPendingSpeech(actor, 0x901C7Cu));
+}
+
+SpeechDelivery SoundAiFacade::DispatchPoliceReport(native::IActivity* activity, void* actor,
+    native::IPursuit* pursuit, PoliceSpeechEvent event, std::uint32_t argument, std::uint32_t secondArgument) const
+{
+    if (event >= PoliceSpeechEvent::Count) return SpeechDelivery::Unsupported;
+    const auto& report = GetPoliceSpeechSpec(event);
     void* soundAi = ResolvePrimary(activity);
     const IPursuitView selected(pursuit);
-    static constexpr std::uint8_t signature[] = {0xA1, 0x90, 0xCF, 0x91, 0x00, 0x83, 0xEC, 0x18};
-    constexpr std::uintptr_t address = 0x718150u; // EAXCop::Setup_VehicleReport, slot 33
     if (!soundAi || !IsCurrentPrimary(soundAi) || !IsSupportedVoiceActor(actor) ||
         !ContainsVoiceActor(activity, actor) || !selected.IsValid() || selected.IsPerpBusted() ||
-        selected.IsInCooldown() || game::Field<void*>(soundAi, game::layout::SoundAiPursuit) != pursuit ||
-        game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit) != pursuit ||
-        !game::Field<bool>(actor, game::layout::EaxCopHasSight) ||
-        game::Field<int>(soundAi, game::layout::SoundAiFocus) != game::layout::SoundAiFocusStrategy ||
-        HasPendingSpeech(actor) || GetVoiceMethodAddress(actor, 33) != GameMemory::Rebase(address) ||
-        !GameMemory::MatchesCode(address, signature))
+        game::Field<void*>(soundAi, game::layout::SoundAiPursuit) != pursuit ||
+        game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit) != pursuit)
+        return SpeechDelivery::ContextNotReady;
+    if (HasPoliceReport(actor, event))
     {
-        return false;
+        // The actor survives A -> B -> A. A descriptor alone cannot identify
+        // which target an older vehicle report describes. Wait for that exact
+        // event to drain, then submit a fresh report with this target's data.
+        return event == PoliceSpeechEvent::VehicleDescription
+            ? SpeechDelivery::QueueBusy : SpeechDelivery::Accepted;
     }
-    // The native report checks known model/colour and copies both identifiers
-    // into its speech event. Unknown addon models keep the native rejection.
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(address)(actor);
-    return HasPendingSpeech(actor);
+    if (!GameMemory::MatchesBytes(reinterpret_cast<void*>(GameMemory::Rebase(report.method)),
+                                   report.signature.data(), report.signature.size()))
+        return SpeechDelivery::Unsupported;
+    if (selected.IsInCooldown() && report.priority != 0) return SpeechDelivery::ContextNotReady;
+    if (report.priority >= 3 && !game::Field<bool>(actor, game::layout::EaxCopHasSight))
+        return SpeechDelivery::ContextNotReady;
+    if (event == PoliceSpeechEvent::VehicleDescription)
+    {
+        if (!game::Field<bool>(actor, game::layout::EaxCopHasSight))
+            return SpeechDelivery::ContextNotReady;
+        void* description = game::Field<void*>(soundAi, 0x230);
+        void* attributes = game::Field<void*>(soundAi, 0x170);
+        if (!GameMemory::IsReadable(description, 8) || !GameMemory::IsReadable(attributes, 0x44))
+            return SpeechDelivery::ContextNotReady;
+        static constexpr std::uint8_t modelCheck[] = {0x64,0xa1,0,0,0,0,0x6a,0xff};
+        if (!GameMemory::MatchesCode(0x7050D0u, modelCheck)) return SpeechDelivery::Unsupported;
+        // The same native model predicate used at 71818E. Do not substitute
+        // an unrelated car name when this vehicle has no speech attributes.
+        if (!game::Field<std::uint32_t>(description, 0) ||
+            !GameMemory::RebasedFunction<bool(CPA_CDECL*)()>(0x7050D0u)())
+            return SpeechDelivery::MissingSpeechData;
+    }
+    else if (report.priority > 0 && HasPendingSpeech(actor))
+        return SpeechDelivery::QueueBusy;
+    // The report table contains verified value-only thiscall boundaries.
+    if (report.arguments == 0)
+        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(report.method)(actor);
+    else if (report.arguments == 1)
+        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t)>(report.method)(actor, argument);
+    else
+        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t)>(
+            report.method)(actor, argument, secondArgument);
+    return HasPoliceReport(actor, event) ? SpeechDelivery::Accepted : SpeechDelivery::NativeRejected;
 }
 
 bool SoundAiFacade::DispatchLocationReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const

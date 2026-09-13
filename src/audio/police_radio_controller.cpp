@@ -46,9 +46,9 @@ void PoliceRadioController::BeginTargetSwitch(native::IPursuit* currentPursuit, 
     targetSwitchSourcePursuit_ = currentPursuit;
     targetSwitchDeadline_ = now + kTargetSwitchHoldMilliseconds;
     targetSwitchPending_ = true;
+    ResetReports();
     tacticPursuit_ = nullptr;
     describedVehicleHandle_ = 0;
-    nextDescriptionAttempt_ = now + 2000u;
     startReportPursuit_ = nullptr;
     startReportActor_ = nullptr;
     startReportPending_ = false;
@@ -390,32 +390,6 @@ bool PoliceRadioController::DispatchPoliceTactic(native::IActivity* activity, vo
     return true;
 }
 
-bool PoliceRadioController::DispatchVehicleReport(native::IActivity* activity, void* actor, std::uint32_t now)
-{
-    if (!AllowsObservationSpeech(now) || DeadlinePending(nextDescriptionAttempt_, now))
-    {
-        return false;
-    }
-    const nfs::IPursuitView pursuit(Pursuit());
-    if (!pursuit.IsValid() || pursuit.IsPerpBusted() || pursuit.IsInCooldown())
-    {
-        return false;
-    }
-    const auto handle = nfs::ISimableView(pursuit.GetTargetSimable()).GetHandle();
-    if (!handle || handle == describedVehicleHandle_)
-    {
-        return false;
-    }
-    nextDescriptionAttempt_ = now + 1000u;
-    if (!m_speech.DispatchVehicleReport(activity, actor, Pursuit()))
-    {
-        return false;
-    }
-    describedVehicleHandle_ = handle;
-    observationSpeechAfter_ = now + 8000u;
-    return true;
-}
-
 bool PoliceRadioController::ShouldSuppressLostVisual(std::uint32_t now) const
 {
     return (targetSwitchPending_ && DeadlinePending(targetSwitchDeadline_, now)) ||
@@ -518,6 +492,7 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(void* soundAi
 
 void PoliceRadioController::DeactivatePursuit()
 {
+    ResetReports();
     tacticPursuit_ = nullptr;
     InterlockedExchange(&active_, 0L);
     pursuit_.Exchange(nullptr);
@@ -529,7 +504,6 @@ void PoliceRadioController::DeactivatePursuit()
     conversationEstablished_ = false;
     observationSpeechAfter_ = 0;
     describedVehicleHandle_ = 0;
-    nextDescriptionAttempt_ = 0;
 }
 
 void PoliceRadioController::ForgetOutcomeState()
@@ -565,7 +539,6 @@ void PoliceRadioController::ForgetRoadblockReport()
 void PoliceRadioController::QueuePursuitStartReport(native::IPursuit* pursuit, void* voiceActor)
 {
     describedVehicleHandle_ = 0;
-    nextDescriptionAttempt_ = 0;
     startReportPursuit_ = pursuit;
     startReportActor_ = voiceActor;
     conversationEstablished_ = false;

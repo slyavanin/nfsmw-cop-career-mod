@@ -106,12 +106,14 @@ Scripted `SpawnCop` requests that use the police player as their origin are
 redirected to the focused racer before the game calculates the road-valid
 spawn position.
 
-The police player requests a native vehicle-description report after the initial
-radio exchange, once per selected target. Model speech attributes and the native
+The police player requests a native vehicle-description report as part of the
+opening radio exchange, once per selected target. Model speech attributes and the native
 paint-description cache refer to that offender, including generated customization.
 A target switch enables another report without restarting the pursuit exchange;
-reports wait for sight and an available voice queue, and stop after arrest or in
-cooldown. Models or paint without native speech support retain the game's rejection.
+reports wait for sight and completed start setup, retry until the exact
+Setup_VehicleReport event is accepted, and stop after arrest or in cooldown.
+Description requests precede optional tactic chatter and do not wait for Strategy
+focus, an empty speech queue, or the periodic observation delay. Models or paint without native speech support stop retrying with a missing-speech-data diagnostic.
 Queue acceptance is logged; audible playback still requires in-game validation.
 
 Arrest reports use the native `Arrest_Arrest` event. The retained arrest outcome
@@ -127,6 +129,23 @@ pause between accepted reports. This observes police AI tactics; it does not inf
 a player-requested PIT or ram from proximity alone. Target hand-offs and pursuit
 teardown clear the report state. Validate formation changes and repeated execution
 in-game; a queued report is not proof of audible playback.
+
+Additional police reports use a target-scoped queue and validated EAXCop methods.
+Native report observers retain failed PlayerCar requests for backup, positioning,
+strategy outcomes, roadblocks, collisions, emergency/disabled units, and suspect
+observations. They preserve the original speaker and arguments for other units;
+these observers do not manufacture an event that the native caller never raised.
+Backup requests and new ground-police participants also feed the player queue from
+BackupComponent. A completed target handoff requests PrimaryEngage. Sustained
+changes in the visible offender's heading request the native direction report.
+A destroyed player vehicle requests UnitDisabled while its pursuit context is live.
+
+Pending reports expire, emergencies precede the opening description, and target/world
+changes discard old reports. Formation changes discard stale tactic outcomes.
+Cooldown retains the mandatory description for renewed sight while dropping optional
+observations. Delivery diagnostics distinguish a busy queue, unavailable context,
+unsupported native method, missing speech data, rejection, and exact event acceptance.
+See [police radio implementation and validation](docs/POLICE_RADIO.md).
 
 The police player's own `IVehicle` is deliberately kept out of
 `AICopManager::mIVehicleList`. Calling the normal `OnAttached` path transfers
