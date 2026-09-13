@@ -134,8 +134,13 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     if (bNewPursuit)
     {
         nFlags &= ~game::layout::SoundAiFlagBusted;
-        nFocus = game::layout::SoundAiFocusPursuit;
-        if (nState == game::layout::SoundAiPursuitStateInactive)
+        // A rebind can select a racer already in cooldown. Keep the native
+        // search phase; its producer owns both intensity and stem transitions.
+        if (!update.m_bPursuitInCooldown)
+        {
+            nFocus = game::layout::SoundAiFocusPursuit;
+        }
+        if (!update.m_bPursuitInCooldown && nState == game::layout::SoundAiPursuitStateInactive)
         {
             nState = game::layout::SoundAiPursuitStateActive;
         }

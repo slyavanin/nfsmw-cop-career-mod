@@ -152,7 +152,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
             }
         }
 
-        if (startReportPending_ && startReportActor_ && startReportPursuit_ == pursuit)
+        if (!pursuitInCooldown && startReportPending_ && startReportActor_ && startReportPursuit_ == pursuit)
         {
             if (!startContextPrepared_)
             {
@@ -161,7 +161,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
             }
         }
 
-        if (startReportPending_ && startContextPrepared_ && startReportPursuit_ == pursuit && startReportActor_)
+        if (!pursuitInCooldown && startReportPending_ && startContextPrepared_ && startReportPursuit_ == pursuit && startReportActor_)
         {
             update.startReport = m_speech.DispatchPursuitStartReport(
                 soundAiActivity,
@@ -397,8 +397,10 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(void* soundAi
         // processing suspect braking, U-turns and behaviour changes. Resetting
         // it to zero after every native SyncPursuit call starves those machines
         // and suppresses their radio reports.
+        const nfs::IPursuitView selected(selectedPursuit);
+        const bool cooldown = selected.IsInCooldown();
         bool normalized = false;
-        if (state == game::layout::SoundAiPursuitStateInactive)
+        if (!cooldown && state == game::layout::SoundAiPursuitStateInactive)
         {
             state = game::layout::SoundAiPursuitStateActive;
             normalized = true;
@@ -407,8 +409,9 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(void* soundAi
         {
             conversationEstablished_ = true;
         }
-        if ((conversationEstablished_ && focus == game::layout::SoundAiFocusPursuit) || focus ==
-            game::layout::SoundAiFocusLost || focus == game::layout::SoundAiFocusTerminal)
+        if (!cooldown && ((conversationEstablished_ && focus == game::layout::SoundAiFocusPursuit) ||
+            (focus == game::layout::SoundAiFocusLost && selected.IsPerpInSight()) ||
+            focus == game::layout::SoundAiFocusTerminal))
         {
             // A race-to-freeroam reset is not a new pursuit. Once native
             // SetupFlow has completed, recover the established radio phase.
