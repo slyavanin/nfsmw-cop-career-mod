@@ -362,6 +362,8 @@ inline constexpr std::uintptr_t SetPursuitBoardBounty = 0x00568EA0u;
 
 namespace callsite
 {
+// Helicopter visibility: optional IPerpetrator level-profile lookup.
+inline constexpr std::uintptr_t HelicopterTargetLevelProfile = 0x00417135u;
 inline constexpr std::uintptr_t PursuitContingentPolicy = 0x00424110u;
 inline constexpr std::uintptr_t CorrectCameraCollision[] = {0x00477480u, 0x0047DDCBu, 0x00483935u, 0x0048398Fu};
 inline constexpr std::uintptr_t CameraWorldCollision[] = {0x00470E93u, 0x00472103u};

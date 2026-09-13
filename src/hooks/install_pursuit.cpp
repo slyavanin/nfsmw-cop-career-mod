@@ -6,10 +6,52 @@
 #include "core/code_patch.hpp"
 #include "core/game_memory.hpp"
 #include "nfs/mw05/executable_profile.hpp"
+#include "nfs/perpetrator.hpp"
+#include "core/calling_conventions.hpp"
+#include <array>
 
 namespace cpa::hooks
 {
 using namespace cpa::profile;
+
+namespace
+{
+native::Attrib::Gen::pursuitlevels* CPA_FASTCALL HelicopterTargetLevelProfile(
+    nfs::IPerpetratorView::NativeType* perpetrator, void*)
+{
+    // A helicopter may observe a police/civilian object or a detached target.
+    // A live helicopter pursuit does not imply that this object has IPerpetrator.
+    return nfs::IPerpetratorView(perpetrator).GetLevelProfile();
+}
+}
+
+bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
+{
+    static bool installed = false;
+    if (installed) return true;
+    constexpr auto address = game::address::callsite::HelicopterTargetLevelProfile;
+    // mov eax,[esi]; mov ecx,esi; call [eax+10h]. Replace all three whole
+    // instructions with mov ecx,esi; call fastcall(perp, unused). Both calls
+    // have no stack arguments and return the profile in EAX. The existing
+    // null-result branch at 41713E selects the native 250-unit default range.
+    constexpr std::uint8_t expected[] = {0x8B,0x06,0x8B,0xCE,0xFF,0x50,0x10};
+    constexpr std::uint8_t continuation[] = {0x85,0xC0,0x74,0x1B,0x8B,0x48,0x08};
+    if (!GameMemory::MatchesCode(address + sizeof(expected), continuation))
+    {
+        DebugWrite("helicopter visibility guard: unsupported native continuation");
+        return false;
+    }
+    std::array<std::uint8_t, sizeof(expected)> replacement{0x8B,0xCE,0xE8};
+    const auto displacement = static_cast<std::int32_t>(
+        reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) -
+        GameMemory::Rebase(address) - replacement.size());
+    std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
+    installed = CodePatcher::Patch(address, expected, replacement.data(), replacement.size(), false);
+    DebugWrite(installed ? "helicopter visibility guard installed: absent perpetrator uses native default range"
+                         : "helicopter visibility guard installation failed");
+    return installed;
+}
+
 
 bool GameHookInstaller::InstallScriptSpawnCopDetour()
 {
@@ -211,6 +253,10 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
 
 bool GameHookInstaller::InstallCopManagerUpdateHook()
 {
+    if (!InstallHelicopterPerpetratorGuard())
+    {
+        return false;
+    }
     if (!InstallPursuitContingentPolicy())
     {
         return false;
