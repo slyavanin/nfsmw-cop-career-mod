@@ -538,7 +538,7 @@ void CSoundSystem::SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DW
                              )
                              : nullptr;
     if (activeTarget && !g_pGame->pAI->GetPursuit(pursuit).IsInCooldown() && g_pGame->pPursuit->pTargeting->
-        IsRacerDetected(playerVehicle, *activeTarget))
+        IsRacerDetected(activeTarget->vehicle))
     {
         targetVehicle = activeTarget->vehicle;
         const Vector3* playerPosition = g_pGame->pVehicles->GetVehicle(playerVehicle).GetPosition();
@@ -1008,7 +1008,7 @@ bool CSoundSystem::PlayerHasPursuitSight(native::IPursuit* pursuit)
     const auto nativePursuit = g_pGame->pAI->GetPursuit(pursuit);
     // The stock pursuit board already consumes these two native fields.
     // Use the same observation for radio and music, while retaining the
-    // close-range/FOV bridge as an early positive signal between native
+    // shared minimap visibility as an early positive signal between native
     // pursuit updates.
     return g_pGame->pPlayer->PolicePlayer().GetPursuitAI().canSeeTarget || nativePursuit.IsPerpInSight();
 }

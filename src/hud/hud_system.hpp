@@ -63,7 +63,6 @@ public:
     void SetPolicePlayerMinimapClassification(bool enabled);
     void OnHudTick(void* self, std::uint32_t argument1, std::uint32_t argument2);
     void* OnHudPackageLoad(void* manager, const char* packageName, std::uint32_t category);
-    bool AnyPoliceHasDirectViewOf(native::IVehicle* vehicle);
     void OnMinimapTick(void* self, void* player);
 
 private:

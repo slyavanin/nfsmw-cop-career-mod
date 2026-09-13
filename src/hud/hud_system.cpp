@@ -58,19 +58,11 @@ bool CHudSystem::OnMinimapRacerIsActive(native::IVehicle* vehicle)
     {
         return false;
     }
-    for (int i = 0; i < g_pGame->pPursuit->Pursuit().TargetCount(); ++i)
-    {
-        const auto& target = g_pGame->pPursuit->Pursuit().GetTargets()[i];
-        if (target.vehicle == vehicle && target.arrestedInFreeRoam && g_pGame->pWorld->ResolveVehicle(target.worldVehicle).GetNativeObject() == vehicle)
-        {
-            return false;
-        }
-    }
     if (!Hud().GetState().m_bPoliceMinimapEnabled)
     {
         return true;
     }
-    const bool visible = AnyPoliceHasDirectViewOf(vehicle);
+    const bool visible = g_pGame->pPursuit->pTargeting->IsRacerDetected(vehicle);
     if (g_pGame->pVehicles->GetVehicle(vehicle).GetSimable().GetNativeObject() == g_pGame->pPlayer->Session().
         activeTarget)
     {
@@ -204,35 +196,6 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
             : "failed to load CopPlayerHUD.fng beside HUD_SingleRace.fng"
     );
     return stockPackage;
-}
-
-bool CHudSystem::AnyPoliceHasDirectViewOf(native::IVehicle* vehicle)
-{
-    const auto racer = g_pGame->pVehicles->GetVehicle(vehicle);
-    const auto player = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->PolicePlayer().GetVehicle());
-    if (player.IsValid() && player.IsActive() && !player.IsDestroyed() && g_pGame->pPhysics->HasDirectViewOf(
-            player,
-            racer
-        ))
-    {
-        return true;
-    }
-
-    const auto vehicles = g_pGame->pWorld->GetVehicles();
-    for (int i = 0; i < vehicles.GetCount(); ++i)
-    {
-        const auto cop = vehicles.GetVehicle(i);
-        if (!cop.IsValid() || cop.GetNativeObject() == vehicle || cop.GetNativeObject() == player.GetNativeObject() || !
-            cop.IsPoliceVehicle() || !cop.IsActive() || cop.IsDestroyed())
-        {
-            continue;
-        }
-        if (g_pGame->pPhysics->HasDirectViewOf(cop, racer))
-        {
-            return true;
-        }
-    }
-    return false;
 }
 
 void CHudSystem::OnMinimapTick(void* self, void* player)
@@ -509,7 +472,7 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
                                      g_pGame->pPursuit->Pursuit().GetDetection().m_pSpeedingCandidate == target->simable
                                      && now - g_pGame->pPursuit->Pursuit().GetDetection().m_dwCandidateSince >= g_pGame
                                      ->pPlatform->Configuration().m_dwDetectionConfirmation);
-    if (promptConfirmed)
+    if (promptConfirmed && g_pGame->pPursuit->pTargeting->IsRacerDetected(target->vehicle))
     {
         if (g_pGame->pPursuit->Pursuit().GetDetection().m_pAcceptedOffender)
         {
@@ -525,8 +488,9 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
         return true;
     }
 
-    if (g_pGame->pPlatform->Configuration().m_bShowTargetInfo || g_pGame->pPlatform->Configuration().
-                                                                          m_bDebugTargetOverlay)
+    if ((g_pGame->pPlatform->Configuration().m_bShowTargetInfo || g_pGame->pPlatform->Configuration().
+                                                                          m_bDebugTargetOverlay) &&
+        g_pGame->pPursuit->pTargeting->IsRacerDetected(target->vehicle))
     {
         wsprintfA(text, "TARGET %ld: %.24s", target->raceIndex + 1, vehicleName);
         return true;
@@ -555,7 +519,8 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
                                                                            IsSelectablePursuitTarget(*candidate, true)
                                                                 : candidate->worldGeneration == detection.
                                                                   m_nCandidateWorldGeneration) && g_pGame->pPursuit->
-            pTargeting->IsCurrentWorldTarget(*candidate))
+            pTargeting->IsCurrentWorldTarget(*candidate) && (raceRequest ||
+            g_pGame->pPursuit->pTargeting->IsRacerDetected(candidate->vehicle)))
         {
             m_hud.HideTargetPanel(hud);
             static constexpr std::size_t kNameCapacity = 192;

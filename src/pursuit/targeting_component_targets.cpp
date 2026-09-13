@@ -658,7 +658,7 @@ PursuitTargetContext* TargetingComponent::SelectBalancedTarget(
         const float distance = copPosition && targetPosition
                                    ? DistanceSquared(*copPosition, *targetPosition)
                                    : target.distanceToPlayerSquared;
-        if (actionableViolationOnly && distance > maximumDistanceSquared)
+        if (actionableViolationOnly && (distance > maximumDistanceSquared || !IsRacerDetected(target.vehicle)))
         {
             continue;
         }

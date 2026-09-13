@@ -187,9 +187,16 @@ selected racer, and `IPursuitAI::StartPursuit` confirms PlayerCar as a police
 participant. Existing pursuits are reused rather than recreated. With several
 racers, the nearest confirmed violation is offered first and the accepted
 target remains stable throughout the join.
-`RangeMeters`, `FieldOfViewDegrees`, `ConfirmationMs`, and
-`RequestCooldownMs` tune detection. Racers within 20 metres are detected
-regardless of view direction.
+Racer minimap markers and detection share `TargetingComponent::IsRacerDetected`:
+an active, non-destroyed, non-arrested racer is visible when the player or
+any active AI police vehicle has an unobstructed native collision ray to it.
+There is no separate player FOV/range test or grace period for hidden racers.
+Driving ahead of a racer does not lose contact: clear sight behind the police
+car contributes to native pursuit sight and resets its unseen-target timer.
+`ConfirmationMs` still confirms speeding, and `RequestCooldownMs` spaces
+pursuit requests. A pending request is cancelled if shared visibility is lost
+before dispatch. `RangeMeters` still limits automatic AI patrol assignment;
+the legacy `FieldOfViewDegrees` setting no longer affects detection.
 
 The active police-player session reads pursuit sight/cooldown state directly
 from the offender's native task, without exposing that task to LocalPlayer's
@@ -214,7 +221,7 @@ pursuit; target switching does not create a second music channel. Because a
 PlayerCar police unit never receives the stock local-perpetrator music
 reference, the adapter leases `AudioManager`'s pursuit-score gate for the
 confirmed pursuit in both race and FREE ROAM and releases only its own lease.
-Intensity is driven by the police player's FOV/range observation and is
+Intensity is driven by the shared police visibility observation and is
 published through the native `MusicFlow::Control` receiver; the written
 `MusicFlow + 0x138` value is read back for diagnostics.
 

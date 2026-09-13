@@ -12,7 +12,6 @@
 #include "hooks/police_hook_state.hpp"
 #include "hud/hud_system.hpp"
 #include "nfs/vehicle.hpp"
-#include "nfs/vehicle_perception.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/types/pursuit_target.hpp"
@@ -33,16 +32,51 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-bool TargetingComponent::IsRacerDetected(native::IVehicle* playerVehicle, const PursuitTargetContext& target)
+bool TargetingComponent::IsRacerDetected(native::IVehicle* vehicle)
 {
-    const auto& configuration = g_pGame->pPlatform->Configuration();
-    return nfs::VehiclePerception::CanObserve(
-        nfs::IVehicleView(playerVehicle), nfs::IVehicleView(target.vehicle),
-        configuration.m_fDetectionRange, kCloseRangeDetectionMeters,
-        configuration.m_fDetectionFOVCosine);
+    const auto racer = g_pGame->pVehicles->GetVehicle(vehicle);
+    if (!racer.IsValid() || !racer.IsActive() || racer.IsDestroyed())
+    {
+        return false;
+    }
+    for (int i = 0; i < g_pGame->pPursuit->Pursuit().TargetCount(); ++i)
+    {
+        const auto& target = g_pGame->pPursuit->Pursuit().GetTargets()[i];
+        if (target.vehicle == vehicle && target.arrestedInFreeRoam &&
+            g_pGame->pWorld->ResolveVehicle(target.worldVehicle).GetNativeObject() == vehicle)
+        {
+            return false;
+        }
+    }
+    // Passing the racer must not turn clear rearward contact into an escape.
+    // Like the minimap, use unobstructed sight regardless of vehicle heading.
+    const auto player = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->PolicePlayer().GetVehicle());
+    if (player.IsValid() && player.IsActive() && !player.IsDestroyed() && g_pGame->pPhysics->HasDirectViewOf(
+            player,
+            racer
+        ))
+    {
+        return true;
+    }
+
+    const auto vehicles = g_pGame->pWorld->GetVehicles();
+    for (int i = 0; i < vehicles.GetCount(); ++i)
+    {
+        const auto cop = vehicles.GetVehicle(i);
+        if (!cop.IsValid() || cop.GetNativeObject() == vehicle || cop.GetNativeObject() == player.GetNativeObject() || !
+            cop.IsPoliceVehicle() || !cop.IsActive() || cop.IsDestroyed())
+        {
+            continue;
+        }
+        if (g_pGame->pPhysics->HasDirectViewOf(cop, racer))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
-void TargetingComponent::UpdatePlayerPursuitObservation(native::IVehicle* playerVehicle, DWORD now)
+void TargetingComponent::UpdatePlayerPursuitObservation(DWORD now)
 {
     auto& pursuitAi = g_pGame->pPlayer->PolicePlayer().GetPursuitAI();
     native::ISimable* observedTarget = g_pGame->pPlayer->Session().IsActive()
@@ -56,7 +90,7 @@ void TargetingComponent::UpdatePlayerPursuitObservation(native::IVehicle* player
         directTarget.vehicle = g_pGame->pVehicles->GetSimable(observedTarget).GetVehicle().GetNativeObject();
         target = directTarget.vehicle ? &directTarget : nullptr;
     }
-    pursuitAi.canSeeTarget = pursuitAi.inPursuit && target && IsRacerDetected(playerVehicle, *target);
+    pursuitAi.canSeeTarget = pursuitAi.inPursuit && target && IsRacerDetected(target->vehicle);
     if (pursuitAi.canSeeTarget)
     {
         pursuitAi.targetSeenAt = now;

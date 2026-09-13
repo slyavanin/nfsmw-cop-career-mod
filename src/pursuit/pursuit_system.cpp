@@ -328,7 +328,6 @@ void CPursuitSystem::UpdateController()
             m_pursuit.GetDetection().m_pSpeedingCandidate = nullptr;
             m_pursuit.GetDetection().m_nCandidateWorldGeneration = 0;
             m_pursuit.GetDetection().m_dwCandidateSince = 0;
-            m_pursuit.GetDetection().m_dwCandidateLastSeen = 0;
             m_pursuit.GetDetection().m_pAcceptedOffender = nullptr;
             m_pursuit.GetDetection().m_nAcceptedWorldGeneration = 0;
             m_pursuit.GetDetection().m_bPursuitKeyWasDown = false;
@@ -434,7 +433,6 @@ void CPursuitSystem::UpdateController()
         m_pursuit.GetDetection().m_pSpeedingCandidate = nullptr;
         m_pursuit.GetDetection().m_nCandidateWorldGeneration = 0;
         m_pursuit.GetDetection().m_dwCandidateSince = 0;
-        m_pursuit.GetDetection().m_dwCandidateLastSeen = 0;
         m_pursuit.GetDetection().m_pAcceptedOffender = nullptr;
         m_pursuit.GetDetection().m_nAcceptedWorldGeneration = 0;
         m_pursuit.GetDetection().m_bPursuitKeyWasDown = false;
@@ -495,7 +493,6 @@ void CPursuitSystem::UpdateController()
         m_pursuit.GetDetection().m_pSpeedingCandidate = nullptr;
         m_pursuit.GetDetection().m_nCandidateWorldGeneration = 0;
         m_pursuit.GetDetection().m_dwCandidateSince = 0;
-        m_pursuit.GetDetection().m_dwCandidateLastSeen = 0;
         m_pursuit.GetDetection().m_pAcceptedOffender = nullptr;
         m_pursuit.GetDetection().m_nAcceptedWorldGeneration = 0;
         if (raceFinalized)
@@ -524,7 +521,7 @@ void CPursuitSystem::UpdateController()
         // AddVehicle changes the target's native contingent immediately.
         m_targeting.RefreshNativePursuitState();
     }
-    m_targeting.UpdatePlayerPursuitObservation(playerVehicle, now);
+    m_targeting.UpdatePlayerPursuitObservation(now);
     if (refreshDue)
     {
         LogPlayerPursuitTelemetry(now);

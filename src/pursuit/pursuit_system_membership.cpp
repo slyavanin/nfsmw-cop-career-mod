@@ -585,7 +585,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
         const DWORD now = GetTickCount();
         ReconcilePolicePlayerPursuitMembership(g_pGame->pPlayer->PolicePlayer().GetVehicle());
         SynchronizePolicePlayerPursuit(g_pGame->pPlayer->PolicePlayer().GetVehicle(), now);
-        m_targeting.UpdatePlayerPursuitObservation(g_pGame->pPlayer->PolicePlayer().GetVehicle(), now);
+        m_targeting.UpdatePlayerPursuitObservation(now);
     }
     g_pGame->pSound->SynchronizePoliceRadioContext();
 }

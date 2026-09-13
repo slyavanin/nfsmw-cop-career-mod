@@ -34,8 +34,9 @@ public:
         return m_racerHeat;
     }
 
-    bool IsRacerDetected(native::IVehicle* playerVehicle, const PursuitTargetContext& target);
-    void UpdatePlayerPursuitObservation(native::IVehicle* playerVehicle, DWORD now);
+    // Shared police visibility policy for detection, pursuit observation and racer markers.
+    bool IsRacerDetected(native::IVehicle* vehicle);
+    void UpdatePlayerPursuitObservation(DWORD now);
     bool DispatchNativeCopToSpeedingRacer(
         native::IVehicle* playerVehicle,
         native::ISimable* playerSimable,
