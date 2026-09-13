@@ -122,14 +122,19 @@ add_library(CopPlayerAlly SHARED
 
     src/nfs/activity.cpp
     src/nfs/activity.hpp
+    src/nfs/ai_target.cpp
+    src/nfs/ai_target.hpp
     src/nfs/mw05/activity.hpp
     src/nfs/collision_filters.cpp
     src/nfs/collision_filters.hpp
+    src/nfs/game.cpp
+    src/nfs/game.hpp
+    src/nfs/ai_system.cpp
+    src/nfs/ai_system.hpp
     src/nfs/cop_manager.cpp
     src/nfs/cop_manager.hpp
     src/nfs/cop_spawn_service.cpp
     src/nfs/cop_spawn_service.hpp
-    src/nfs/detail/vehicle_access.hpp
     src/nfs/enums/hud_minimap_enums.hpp
     src/nfs/enums/pursuit_enums.hpp
     src/nfs/enums/race_status_enums.hpp
@@ -196,8 +201,6 @@ add_library(CopPlayerAlly SHARED
     src/pursuit/police_pursuit.hpp
     src/pursuit/police_pursuit_continuation.cpp
     src/pursuit/police_pursuit_continuation.hpp
-    src/nfs/owned_ai_target.cpp
-    src/nfs/owned_ai_target.hpp
     src/pursuit/police_radio_controller.cpp
     src/pursuit/police_radio_controller.hpp
     src/pursuit/police_suspect_observation_controller.cpp
@@ -295,6 +298,9 @@ if(CPA_BUILD_LOAD_TEST)
         src/audio/siren_math.cpp
         src/core/game_memory.cpp
         src/core/settings.cpp
+        src/nfs/game.cpp
+        src/nfs/ai_system.cpp
+        src/nfs/vehicle_audio.cpp
         src/nfs/cop_manager.cpp
         src/nfs/feng_package.cpp
         src/nfs/frontend_dialog.cpp
@@ -303,6 +309,7 @@ if(CPA_BUILD_LOAD_TEST)
         src/nfs/main_menu_framework.cpp
         src/career/police_career_profile.cpp
         src/nfs/perpetrator.cpp
+        src/nfs/ai_target.cpp
         src/nfs/pursuit.cpp
         src/nfs/race_status.cpp
         src/nfs/race_parameters.cpp

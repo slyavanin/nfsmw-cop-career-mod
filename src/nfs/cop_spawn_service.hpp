@@ -8,12 +8,12 @@ namespace cpa::nfs
 class CopSpawnService final
 {
 public:
-    static bool Enqueue(
+    bool Enqueue(
         const Vector3& position,
         const Vector3& heading,
         const char* vehicleName,
         bool inPursuit,
         bool roadblock
-    );
+    ) const;
 };
 } // namespace cpa::nfs

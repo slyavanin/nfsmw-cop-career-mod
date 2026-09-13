@@ -44,16 +44,6 @@ public:
     TargetingComponent(const TargetingComponent&) = delete;
     TargetingComponent& operator=(const TargetingComponent&) = delete;
 
-    nfs::CFreeroamRacers& FreeroamRacers()
-    {
-        return m_freeroamRacers;
-    }
-
-    const nfs::CFreeroamRacers& FreeroamRacers() const
-    {
-        return m_freeroamRacers;
-    }
-
     CRacerHeatController& RacerHeat()
     {
         return m_racerHeat;
@@ -105,7 +95,6 @@ private:
     PursuitComponent& m_pursuitComponent;
     RaceComponent& m_raceComponent;
 
-    nfs::CFreeroamRacers m_freeroamRacers;
     CRacerHeatController m_racerHeat;
 };
 } // namespace cpa::runtime

@@ -19,7 +19,7 @@ constexpr int MAX_POLICE_VEHICLES = 128;
 constexpr int MAX_POLICE_ROSTER_CAPACITY = 4096;
 } // namespace
 
-CPoliceVehicleRoster::CPoliceVehicleRoster(native::IVehicle** pVehicles, int nCapacity, int nCount) :
+CAICopManager::PoliceVehicleRoster::PoliceVehicleRoster(native::IVehicle** pVehicles, int nCapacity, int nCount) :
     m_pVehicles(pVehicles),
     m_nCapacity(nCapacity),
     m_nCount(nCount)
@@ -28,32 +28,32 @@ CPoliceVehicleRoster::CPoliceVehicleRoster(native::IVehicle** pVehicles, int nCa
                    nCount == 0 || GameMemory::IsReadable(pVehicles, static_cast<std::size_t>(nCount) * sizeof(void*)));
 }
 
-bool CPoliceVehicleRoster::IsValid() const
+bool CAICopManager::PoliceVehicleRoster::IsValid() const
 {
     return m_bValid;
 }
 
-native::IVehicle** CPoliceVehicleRoster::GetData() const
+native::IVehicle** CAICopManager::PoliceVehicleRoster::GetData() const
 {
     return IsValid() ? m_pVehicles : nullptr;
 }
 
-int CPoliceVehicleRoster::GetCapacity() const
+int CAICopManager::PoliceVehicleRoster::GetCapacity() const
 {
     return IsValid() ? m_nCapacity : -1;
 }
 
-int CPoliceVehicleRoster::GetCount() const
+int CAICopManager::PoliceVehicleRoster::GetCount() const
 {
     return IsValid() ? m_nCount : -1;
 }
 
-native::IVehicle* CPoliceVehicleRoster::GetVehicle(int nIndex) const
+native::IVehicle* CAICopManager::PoliceVehicleRoster::GetVehicle(int nIndex) const
 {
     return IsValid() && nIndex >= 0 && nIndex < m_nCount ? m_pVehicles[nIndex] : nullptr;
 }
 
-bool CPoliceVehicleRoster::Contains(native::IVehicle* pVehicle) const
+bool CAICopManager::PoliceVehicleRoster::Contains(native::IVehicle* pVehicle) const
 {
     if (!pVehicle || !IsValid())
     {
@@ -203,13 +203,13 @@ bool CAICopManager::ClearPursuitRequestVehicleIf(native::IVehicle* pVehicle) con
     return true;
 }
 
-CPoliceVehicleRoster CAICopManager::GetPoliceVehicleRoster() const
+CAICopManager::PoliceVehicleRoster CAICopManager::GetPoliceVehicleRoster() const
 {
     if (!IsValid())
     {
         return {};
     }
-    return CPoliceVehicleRoster(
+    return PoliceVehicleRoster(
         game::Field<native::IVehicle**>(m_pNativeManager, game::layout::CopManagerPoliceRosterData),
         game::Field<int>(m_pNativeManager, game::layout::CopManagerPoliceRosterCapacity),
         game::Field<int>(m_pNativeManager, game::layout::CopManagerPoliceRosterCount)

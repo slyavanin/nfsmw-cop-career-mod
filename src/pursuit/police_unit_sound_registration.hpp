@@ -51,7 +51,6 @@ public:
     native::IActivity* ResolveActivity(native::AICopManager* copManager) const;
 
 private:
-    nfs::SoundAiFacade soundAi_{};
     native::IActivity* activity_ = nullptr;
     native::IVehicle* vehicle_ = nullptr;
     native::ISimable* simable_ = nullptr;

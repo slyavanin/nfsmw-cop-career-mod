@@ -838,21 +838,21 @@ int main() {
     Require(
         emptyPursuit.GetPursuitStatus() ==
         cpa::nfs::PursuitStatus::Unknown);
-    cpa::nfs::AITargetView emptyTarget{};
+    cpa::nfs::CAITarget emptyTarget{};
     Require(!emptyTarget.IsValid());
     Require(emptyTarget.GetSimable() == nullptr);
 
     cpa::native::IVehicle* policeVehicles[2] = {
         reinterpret_cast<cpa::native::IVehicle*>(0x1010),
         reinterpret_cast<cpa::native::IVehicle*>(0x2020)};
-    cpa::nfs::CPoliceVehicleRoster policeRoster(
+    cpa::nfs::CAICopManager::PoliceVehicleRoster policeRoster(
         policeVehicles, 2, 2);
     Require(policeRoster.IsValid());
     Require(policeRoster.GetCount() == 2);
     Require(policeRoster.Contains(policeVehicles[1]));
     Require(!policeRoster.Contains(
         reinterpret_cast<cpa::native::IVehicle*>(0x3030)));
-    cpa::nfs::CPoliceVehicleRoster expandedPoliceRoster(
+    cpa::nfs::CAICopManager::PoliceVehicleRoster expandedPoliceRoster(
         policeVehicles, 2048, 2);
     Require(expandedPoliceRoster.IsValid());
     Require(expandedPoliceRoster.GetCount() == 2);

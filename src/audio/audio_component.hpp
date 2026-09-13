@@ -21,8 +21,6 @@ struct SoundAiRegistrationUpdate;
 
 namespace cpa::runtime
 {
-using nfs::CInteractiveMusicFlow;
-using nfs::SoundAiFacade;
 
 class HudComponent;
 class PursuitComponent;
@@ -53,16 +51,6 @@ public:
     const CPoliceSiren& Siren() const
     {
         return m_siren;
-    }
-
-    CInteractiveMusicFlow& InteractiveMusic()
-    {
-        return m_interactiveMusic;
-    }
-
-    const CInteractiveMusicFlow& InteractiveMusic() const
-    {
-        return m_interactiveMusic;
     }
 
     AudioState& State()
@@ -131,8 +119,6 @@ private:
     TargetingComponent& m_targetingComponent;
 
     CPoliceSiren m_siren;
-    SoundAiFacade m_soundAi;
-    CInteractiveMusicFlow m_interactiveMusic;
     AudioState m_audioState;
 };
 } // namespace cpa::runtime

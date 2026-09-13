@@ -1,4 +1,5 @@
 #include "runtime/police_runtime.hpp"
+#include "nfs/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include "core/calling_conventions.hpp"
@@ -202,7 +203,7 @@ void CPA_CDECL PoliceRuntime::HookScriptSpawnCop(
 bool PoliceRuntime::CameraBarrierFilterEnabled()
 {
     auto& self = Instance();
-    return self.m_config.m_bIgnoreTrackBarriers && self.m_pursuitComponent.BarrierFilter().IsAppliedTo(
+    return self.m_config.m_bIgnoreTrackBarriers && g_pGame->pPlayerBarrierFilter->IsAppliedTo(
                ISimableView(self.m_pursuitComponent.PlayerSimable())
            );
 }
@@ -395,6 +396,6 @@ bool PoliceRuntime::PrepareInterfaces()
 void PoliceRuntime::OnMusicStopOriginalReady()
 {
     auto& self = Instance();
-    self.m_audioComponent.InteractiveMusic().SetStopInteractiveOriginal(self.m_hooks.m_pMusicFlowStopInteractive);
+    g_pGame->pMusic->SetStopInteractiveOriginal(self.m_hooks.m_pMusicFlowStopInteractive);
 }
 } // namespace cpa::runtime

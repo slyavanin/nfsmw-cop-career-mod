@@ -44,7 +44,6 @@ private:
     static bool DeadlineReached(DWORD dwDeadline, DWORD dwNow);
     static float HeadingDot(const Vector3& lhs, const Vector3& rhs);
 
-    nfs::SoundAiFacade m_soundAi;
     native::IVehicle* m_pTargetVehicle = nullptr;
     DWORD m_dwLastSample = 0;
     DWORD m_dwObservationReadyAt = 0;

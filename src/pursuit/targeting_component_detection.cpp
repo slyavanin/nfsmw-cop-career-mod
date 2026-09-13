@@ -1,4 +1,5 @@
 #include "pursuit/targeting_component.hpp"
+#include "nfs/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
@@ -63,7 +64,7 @@ bool TargetingComponent::DispatchNativeCopToSpeedingRacer(
         return false;
     }
 
-    const CAICopManager copManager = CAICopManager::Get();
+    const CAICopManager copManager = g_pGame->pAI->GetCopManager();
     if (!copManager.AllowsNewPursuits())
     {
         return false;
@@ -77,7 +78,7 @@ bool TargetingComponent::DispatchNativeCopToSpeedingRacer(
         return false;
     }
 
-    native::AITarget* nativeTarget = m_pursuitComponent.Pursuit().GetRequestTarget().Get();
+    native::AITarget* nativeTarget = m_pursuitComponent.Pursuit().GetRequestTarget().GetNativeObject();
     if (!GameMemory::IsReadable(nativeTarget))
     {
         return false;
@@ -87,7 +88,7 @@ bool TargetingComponent::DispatchNativeCopToSpeedingRacer(
     m_pursuitComponent.Player().GetPursuitAI().targetSimable = offender.simable;
     m_pursuitComponent.Player().GetPursuitAI().targetVehicle = offender.vehicle;
     m_pursuitComponent.Acquire(nativeTarget, offender.simable);
-    if (!nfs::AITargetView(nativeTarget).IsActive() || nfs::AITargetView(nativeTarget).GetSimable() != offender.simable)
+    if (!nfs::CAITarget(nativeTarget).IsActive() || nfs::CAITarget(nativeTarget).GetSimable() != offender.simable)
     {
         return false;
     }
@@ -242,7 +243,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(native::IVehicle* playerVe
             // reject the exact target already owned by this PlayerCar
             // session.
             const bool alreadyRegisteredTarget =
-            IPursuitView(m_pursuitComponent.Pursuit().NativePursuit()).IsValid() && nfs::AITargetView(
+            IPursuitView(m_pursuitComponent.Pursuit().NativePursuit()).IsValid() && nfs::CAITarget(
                 IPursuitView(m_pursuitComponent.Pursuit().NativePursuit()).GetTarget().GetNativeObject()
             ).GetSimable() == target.simable;
             if (alreadyRegisteredTarget || target.arrestedInFreeRoam || IVehicleView(target.vehicle).GetAbsoluteSpeed()
@@ -323,7 +324,7 @@ native::IPursuit* TargetingComponent::ResolveExistingPursuitForTarget(PursuitTar
     native::IPursuit* candidates[]{livePursuit, offender.pursuit};
     for (native::IPursuit* pursuit : candidates)
     {
-        if (!IPursuitView(pursuit).IsValid() || nfs::AITargetView(IPursuitView(pursuit).GetTarget().GetNativeObject()).
+        if (!IPursuitView(pursuit).IsValid() || nfs::CAITarget(IPursuitView(pursuit).GetTarget().GetNativeObject()).
             GetSimable() != offender.simable || cpa::nfs::IsCompletedPursuit(
                 IPursuitView(pursuit).GetPursuitStatus(),
                 IPursuitView(pursuit).IsPerpBusted()
@@ -354,7 +355,7 @@ bool TargetingComponent::JoinExistingPursuitTarget(
     }
 
     native::AITarget* pursuitTarget = IPursuitView(pursuit).GetTarget().GetNativeObject();
-    if (!GameMemory::IsReadable(pursuitTarget) || nfs::AITargetView(pursuitTarget).GetSimable() != offender.simable)
+    if (!GameMemory::IsReadable(pursuitTarget) || nfs::CAITarget(pursuitTarget).GetSimable() != offender.simable)
     {
         return false;
     }

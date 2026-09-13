@@ -1,4 +1,5 @@
 #include "pursuit/police_suspect_observation_controller.hpp"
+#include "nfs/game.hpp"
 #include "nfs/mw05/types.hpp"
 #include "core/constants/numeric_constants.hpp"
 
@@ -161,7 +162,7 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
 
     if (update.m_bManeuverDetected)
     {
-        update.m_speech = m_soundAi.DispatchSuspectManeuver(pSoundAiActivity, pVoiceActor, pPursuit, update.m_maneuver);
+        update.m_speech = g_pGame->pAI->pSoundAI->DispatchSuspectManeuver(pSoundAiActivity, pVoiceActor, pPursuit, update.m_maneuver);
         if (update.m_speech.invoked)
         {
             m_dwNextObservation = dwNow + kSpeechSeparationMs;

@@ -1,4 +1,5 @@
 #include "race/race_component.hpp"
+#include "nfs/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
@@ -60,12 +61,12 @@ RaceComponent::RaceComponent(
 
 bool RaceComponent::RaceIsActive()
 {
-    return GRaceStatusView::Get().IsRacing();
+    return g_pGame->GetRaceStatus().IsRacing();
 }
 
 native::GRaceParameters* RaceComponent::RaceParameters()
 {
-    return GRaceStatusView::Get().GetParameters();
+    return g_pGame->GetRaceStatus().GetParameters();
 }
 
 bool RaceComponent::PoliceArrestRaceActive()
@@ -91,7 +92,7 @@ bool RaceComponent::IsResolvedRaceOpponent(native::ISimable* racerSimable)
 
 bool RaceComponent::RacerInfoAllowsTarget(native::ISimable* simable)
 {
-    const GRaceStatusView race = GRaceStatusView::Get();
+    const GRaceStatusView race = g_pGame->GetRaceStatus();
     if (m_race.IsArrestedOpponent(race.GetParameters(), simable) || m_race.IsFinishedOpponent(
             race.GetParameters(),
             simable
@@ -118,7 +119,7 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
 
     if (m_raceState.m_eBossResult != BossOperationResult::None)
     {
-        const auto race = GRaceStatusView::Get();
+        const auto race = g_pGame->GetRaceStatus();
         if (race.GetParameters() != m_raceState.m_pCompletedPoliceRaceEvent || race.IsLoading() || race.IsFreeroam())
         {
             m_raceState.m_bPostRaceResultsPending = false;
@@ -181,7 +182,7 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         m_raceState.m_pPendingVictoryPlayer = nullptr;
         m_raceState.m_pPendingVictoryEvent = nullptr;
         m_raceState.m_bPostRaceResultsPending = false;
-        const auto race = GRaceStatusView::Get();
+        const auto race = g_pGame->GetRaceStatus();
         if (race.GetParameters() == event && player == m_pursuitComponent.PlayerSimable() && race.FindRacer(player).
             IsValid() && m_hooks.m_pNotifyRaceFinished)
         {
@@ -219,7 +220,7 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
             }
             // Complete the actual boss activity so the owning scenario can
             // select its next event and run the post-race presentation.
-            const auto finishedRace = GRaceStatusView::Get();
+            const auto finishedRace = g_pGame->GetRaceStatus();
             if (finishedRace.GetParameters() == event && player == m_pursuitComponent.PlayerSimable() && finishedRace.
                 FindRacer(player).IsFinished())
             {
@@ -280,7 +281,7 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
 
     if (m_raceState.m_pVictoryPhotoEvent)
     {
-        const auto race = GRaceStatusView::Get();
+        const auto race = g_pGame->GetRaceStatus();
         if (race.GetParameters() != m_raceState.m_pVictoryPhotoEvent || race.IsFreeroam() ||
             (m_raceState.m_nBossOpponentBin && race.IsLoading()) || nfs::CFEngPackage(
                 "PostRace_Results.fng"
@@ -338,7 +339,7 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
     // Clear first: EShowResults changes the frontend package immediately
     // and may prevent this HUD widget from receiving another tick.
     m_raceState.m_bPostRaceResultsPending = false;
-    const bool shown = GRaceStatusView::Get().ShowPostRaceResults();
+    const bool shown = g_pGame->GetRaceStatus().ShowPostRaceResults();
     m_log(shown ? "native PostRace_Results frontend opened" : "failed to construct native EShowResults event");
 }
 
@@ -354,7 +355,7 @@ bool RaceComponent::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, n
     const int raceMode = raceActive
                              ? (nativeRaceMode >= 0 ? nativeRaceMode : static_cast<int>(PoliceRaceMode::NativeOther))
                              : -1;
-    if (raceActive && !GRaceStatusView::Get().GetBlacklistOpponentBin())
+    if (raceActive && !g_pGame->GetRaceStatus().GetBlacklistOpponentBin())
     {
         ResolveLastKnockoutRacer(playerSimable);
     }
@@ -409,7 +410,7 @@ bool RaceComponent::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, n
     {
         m_raceState.m_pCompletedPoliceRaceEvent = nullptr;
         m_raceState.m_bVictoryFinishNotified = false;
-        m_raceState.m_nBossOpponentBin = GRaceStatusView::Get().GetBlacklistOpponentBin();
+        m_raceState.m_nBossOpponentBin = g_pGame->GetRaceStatus().GetBlacklistOpponentBin();
         m_raceState.m_eBossResult = BossOperationResult::None;
         m_raceState.m_bBossResultShown = false;
         m_raceState.m_bBossExitFailureLogged = false;
@@ -437,7 +438,7 @@ bool RaceComponent::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, n
     }
     if (
     m_raceState.m_nBossOpponentBin &&
-    (m_raceState.m_eBossResult != BossOperationResult::None || GRaceStatusView::Get().FindRacer(playerSimable).IsDisabled()))
+    (m_raceState.m_eBossResult != BossOperationResult::None || g_pGame->GetRaceStatus().FindRacer(playerSimable).IsDisabled()))
     {
         if (m_raceState.m_eBossResult == BossOperationResult::None)
         {
@@ -557,7 +558,7 @@ int RaceComponent::OnNotifyRaceFinished(native::ISimable* racerSimable)
         }
         return 0;
     }
-    const auto race = GRaceStatusView::Get();
+    const auto race = g_pGame->GetRaceStatus();
     const auto racer = race.FindRacer(racerSimable);
     if (!racer.IsValid())
     {
@@ -579,7 +580,7 @@ int RaceComponent::OnNotifyRaceFinished(native::ISimable* racerSimable)
 
 int RaceComponent::CurrentRaceType()
 {
-    return GRaceStatusView::Get().GetRaceType();
+    return g_pGame->GetRaceStatus().GetRaceType();
 }
 
 bool RaceComponent::IsRaceOpponent(native::ISimable* racerSimable, native::ISimable* playerSimable)
@@ -588,13 +589,13 @@ bool RaceComponent::IsRaceOpponent(native::ISimable* racerSimable, native::ISima
     {
         return false;
     }
-    return GRaceStatusView::Get().ContainsRacer(racerSimable);
+    return g_pGame->GetRaceStatus().ContainsRacer(racerSimable);
 }
 
 PoliceRaceRoster RaceComponent::ReadPoliceRaceRoster(native::ISimable* playerSimable)
 {
     PoliceRaceRoster roster{};
-    const GRaceStatusView race = GRaceStatusView::Get();
+    const GRaceStatusView race = g_pGame->GetRaceStatus();
     for (int index = 0; index < race.GetRacerCount(); ++index)
     {
         const auto info = race.GetRacer(index);
@@ -651,7 +652,7 @@ void RaceComponent::FinalizePoliceRace(native::ISimable* playerSimable, bool vic
     // A successful arrest uses the ordinary native rival-series victory.
     // Only failures retain the police notice and return-to-patrol path.
     const bool bossOperation = m_raceState.m_nBossOpponentBin != 0 && !victory;
-    if (bossOperation && !GRaceStatusView::Get().CanLeavePoliceOperation())
+    if (bossOperation && !g_pGame->GetRaceStatus().CanLeavePoliceOperation())
     {
         if (!m_raceState.m_bBossExitFailureLogged)
         {
@@ -661,7 +662,7 @@ void RaceComponent::FinalizePoliceRace(native::ISimable* playerSimable, bool vic
         return;
     }
     if (
-    !GameMemory::IsReadable(playerSimable) || !GRaceStatusView::Get().FindRacer(playerSimable).IsValid() ||
+    !GameMemory::IsReadable(playerSimable) || !g_pGame->GetRaceStatus().FindRacer(playerSimable).IsValid() ||
     m_race.GetRuntime().m_bResolutionInProgress || !m_race.GetRules().IsRunning() ||
     (victory && !bossOperation && !m_hooks.m_pNotifyRaceFinished))
     {
@@ -699,7 +700,7 @@ void RaceComponent::FinalizePoliceRace(native::ISimable* playerSimable, bool vic
     // operation and crashes after this function returns.
     int publishedArrests = 0;
     int publishedFinishers = 0;
-    const GRaceStatusView raceStatus = GRaceStatusView::Get();
+    const GRaceStatusView raceStatus = g_pGame->GetRaceStatus();
     // Native bust flags can arrive before our active-pursuit callback.
     // Publish the same roster that the objective used to decide victory.
     for (int index = 0; index < raceStatus.GetRacerCount(); ++index)
@@ -828,7 +829,7 @@ void RaceComponent::FinalizePoliceRace(native::ISimable* playerSimable, bool vic
 
 void RaceComponent::ResolveLastKnockoutRacer(native::ISimable* playerSimable)
 {
-    const auto race = GRaceStatusView::Get();
+    const auto race = g_pGame->GetRaceStatus();
     if (!race.IsRaceTimerRunning() || !race.FindRacer(playerSimable).IsValid())
     {
         return;

@@ -76,7 +76,6 @@ public:
     PoliceRadioPromotion PromoteAfterNativeSync(void* soundAi);
 
 private:
-    nfs::SoundAiFacade soundAi_{};
     AtomicPointer<native::IPursuit> pursuit_;
     volatile long active_ = 0;
     native::IActivity* outcomeActivity_ = nullptr;

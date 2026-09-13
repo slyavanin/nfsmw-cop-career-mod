@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/ai_target.hpp"
+
 #include "nfs/enums/pursuit_enums.hpp"
 
 #include "nfs/mw05/types.hpp"
@@ -55,26 +57,6 @@ constexpr bool IsCompletedPursuit(PursuitStatus status, bool perpetratorBusted)
     return perpetratorBusted || IsTerminalPursuitStatus(status);
 }
 
-// Non-owning view over the native AITarget embedded in an AIVehicle or
-// returned by AIPursuit. The target's lifetime remains owned by the game.
-class AITargetView final
-{
-public:
-    using NativeType = NFSPluginSDK::MW05::AITarget;
-    AITargetView() = default;
-    explicit AITargetView(NativeType* pNativeTarget);
-
-    bool IsValid() const;
-    NativeType* GetNativeObject() const;
-    NFSPluginSDK::MW05::ISimable* GetSimable() const;
-    bool IsActive() const;
-    void Acquire(native::ISimable* pSimable) const;
-    void Clear() const;
-
-private:
-    NativeType* m_pNativeTarget = nullptr;
-};
-
 // Non-owning view over MW05::IPursuit, a secondary AIPursuit interface.
 // The constructor accepts IPursuit*, never the primary AIPursuit address.
 // Native methods follow SDK names. Report/Restore/Read/SetHeatRange are local
@@ -88,7 +70,7 @@ public:
 
     bool IsValid() const;
     NativeType* GetNativeObject() const;
-    AITargetView GetTarget() const;
+    CAITarget GetTarget() const;
     NFSPluginSDK::MW05::ISimable* GetTargetSimable() const;
     int GetNumCops() const;
     int GetNumCopsDestroyed() const;

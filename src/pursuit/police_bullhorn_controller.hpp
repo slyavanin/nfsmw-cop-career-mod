@@ -38,7 +38,6 @@ public:
 private:
     static bool DeadlineReached(std::uint32_t deadline, std::uint32_t now);
 
-    nfs::SoundAiFacade soundAi_{};
     native::IPursuit* pursuit_ = nullptr;
     void* voiceActor_ = nullptr;
     std::uint32_t nextRequestAt_ = 0;

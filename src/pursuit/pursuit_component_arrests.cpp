@@ -1,4 +1,5 @@
 #include "pursuit/pursuit_component.hpp"
+#include "nfs/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
@@ -78,7 +79,7 @@ void PursuitComponent::EnforceFreeRoamArrests(DWORD now)
         }
 
         target.nextArrestStopEnforcement = now + kBustedVehicleForceStopRefreshMs;
-        if (now - target.arrestedAt >= kArrestedVehicleDespawnDelayMs && GRaceStatusView::Get().IsFreeroam())
+        if (now - target.arrestedAt >= kArrestedVehicleDespawnDelayMs && g_pGame->GetRaceStatus().IsFreeroam())
         {
             target.despawnRequested = true;
             if (ISimableView(target.simable).RequestDespawn())
@@ -137,7 +138,7 @@ void PursuitComponent::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
 {
     // Retain physical arrests independently of the active pursuit. Native
     // GRacerInfo may already be busted when target selection detaches it.
-    const auto race = GRaceStatusView::Get();
+    const auto race = g_pGame->GetRaceStatus();
     for (int index = 0; index < m_pursuit.TargetCount(); ++index)
     {
         auto& target = m_pursuit.GetTargets()[index];

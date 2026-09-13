@@ -76,7 +76,6 @@ private:
     bool AcquirePursuitAudioGate(SInteractiveMusicFlowUpdate& update);
     void ReleasePursuitAudioGate(SInteractiveMusicFlowUpdate* pUpdate = nullptr);
 
-    SoundAiFacade m_soundAi;
     StopInteractiveMusicFn m_pStopInteractiveOriginal = nullptr;
     void* m_pPublishedSoundAi = nullptr;
     native::IPursuit* m_pPublishedPursuit = nullptr;

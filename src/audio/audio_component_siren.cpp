@@ -1,4 +1,5 @@
 #include "audio/audio_component.hpp"
+#include "nfs/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include "audio/constants/audio_constants.hpp"
@@ -169,7 +170,7 @@ void AudioComponent::UpdatePoliceSirenBackingState()
         m_siren.GetDiagnostics().m_bConfiguredStateLogged = true;
     }
 
-    const auto activeAudio = nfs::ActiveVehicleAudioList::Get();
+    const auto activeAudio = g_pGame->GetVehicleAudio();
     const int count = activeAudio.GetCount();
     for (int i = 0; i < count; ++i)
     {

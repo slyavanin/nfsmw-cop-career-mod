@@ -9,7 +9,7 @@
 #include "audio/police_pursuit_music.hpp"
 #include "pursuit/police_bullhorn_controller.hpp"
 #include "pursuit/police_player_session.hpp"
-#include "nfs/owned_ai_target.hpp"
+#include "nfs/ai_target.hpp"
 #include "pursuit/police_radio_controller.hpp"
 #include "pursuit/police_suspect_observation_controller.hpp"
 #include "pursuit/police_target_selector.hpp"
@@ -63,7 +63,7 @@ public:
     void ReplaceTargets(const PursuitTarget* targets, int count);
 
     PolicePlayerPursuitSession& GetSession();
-    nfs::OwnedAITarget& GetRequestTarget();
+    nfs::CAITarget& GetRequestTarget();
     PoliceRadioController& GetRadio();
     PoliceBullhornController& GetBullhorn();
     CPoliceSuspectObservationController& GetSuspectObservations();
@@ -92,7 +92,7 @@ public:
 
 private:
     PolicePlayerPursuitSession m_session;
-    nfs::OwnedAITarget m_requestTarget;
+    nfs::CAITarget m_requestTarget;
     PoliceRadioController m_radio;
     PoliceBullhornController m_bullhorn;
     CPoliceSuspectObservationController m_suspectObservations;

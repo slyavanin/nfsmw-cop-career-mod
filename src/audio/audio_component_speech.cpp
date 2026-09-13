@@ -1,4 +1,5 @@
 #include "audio/audio_component.hpp"
+#include "nfs/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include "audio/constants/audio_constants.hpp"
@@ -138,11 +139,11 @@ void AudioComponent::SynchronizePoliceRadioContext()
     const bool cooldown = active && pursuit && IPursuitView(pursuit).IsInCooldown() && !playerHasSight;
     const bool offenderBusted = pursuit && (IPursuitView(pursuit).IsPerpBusted() || IPursuitView(pursuit).
                                             GetPursuitStatus() == PursuitStatus::Busted);
-    SynchronizePlayerSpeechContext(m_soundAi.ResolvePrimary(soundActivity));
+    SynchronizePlayerSpeechContext(g_pGame->pAI->pSoundAI->ResolvePrimary(soundActivity));
     if (offenderBusted)
     {
         const auto* target = m_targetingComponent.FindPursuitTarget(IPursuitView(pursuit).GetTargetSimable());
-        void* soundAi = m_soundAi.ResolvePrimary(soundActivity);
+        void* soundAi = g_pGame->pAI->pSoundAI->ResolvePrimary(soundActivity);
         if (soundAi && target && target->lastPursuitHeat >= 1.0f)
         {
             game::Field<int>(soundAi, game::layout::SoundAiHeat) = static_cast<int>(target->lastPursuitHeat);
@@ -165,7 +166,7 @@ void AudioComponent::SynchronizePoliceRadioContext()
     // to promote PlayerCar's selected target. Maintain the two native
     // slots here every gameplay frame, immediately before MusicFlow reads
     // them below.
-    void* soundAi = m_soundAi.ResolvePrimary(soundActivity);
+    void* soundAi = g_pGame->pAI->pSoundAI->ResolvePrimary(soundActivity);
     const auto promotion = m_pursuitComponent.Pursuit().GetRadio().PromoteAfterNativeSync(soundAi);
     // The new pursuit must own both native slots before publishing offender
     // Heat/sight. The next start-report tick then sees this pursuit's data.
@@ -185,7 +186,7 @@ void AudioComponent::SynchronizePoliceRadioContext()
     playerHasSight && !cooldown && !offenderBusted &&
     static_cast<LONG>(reportNow - State().m_dwNextLocationReport) >= 0)
     {
-        const bool invoked = m_soundAi.DispatchLocationReport(soundActivity, voiceActor, pursuit);
+        const bool invoked = g_pGame->pAI->pSoundAI->DispatchLocationReport(soundActivity, voiceActor, pursuit);
         State().m_dwNextLocationReport = reportNow + (invoked ? 20000u : 1000u);
         if (invoked)
         {
@@ -217,7 +218,7 @@ void AudioComponent::SynchronizePoliceRadioContext()
 
     if ((update.targetReacquired || update.targetSwitchReacquired) && promotion.promoted)
     {
-        const auto visual = m_soundAi.DispatchRegainVisual(soundActivity, voiceActor, pursuit);
+        const auto visual = g_pGame->pAI->pSoundAI->DispatchRegainVisual(soundActivity, voiceActor, pursuit);
         static constexpr std::size_t kLineCapacity = 512;
         char line[kLineCapacity]{};
         wsprintfA(
@@ -385,7 +386,7 @@ void AudioComponent::StopPolicePursuitMusic(bool preserveContinuation)
         return;
     }
     const auto update = m_pursuitComponent.Pursuit().GetMusic().Stop();
-    const auto nativeUpdate = m_interactiveMusic.Synchronize(
+    const auto nativeUpdate = g_pGame->pMusic->Synchronize(
         m_pursuitComponent.Player().GetSoundRegistration().Activity(),
         update
     );
@@ -436,7 +437,7 @@ void AudioComponent::SynchronizePolicePursuitMusic(native::IVehicle* playerVehic
     context.m_bRaceOperation = policeArrestRace;
     // Ordinary races still classify PlayerCar as a racer. Their exit can
     // replace the score even when the police-only race rules are disabled.
-    context.m_bRaceWorld = !GRaceStatusView::Get().IsFreeroam();
+    context.m_bRaceWorld = !g_pGame->GetRaceStatus().IsFreeroam();
     if (pursuit && target)
     {
         const IPursuitView nativePursuit(pursuit);
@@ -468,7 +469,7 @@ void AudioComponent::SynchronizePolicePursuitMusic(native::IVehicle* playerVehic
     }
 
     const auto update = m_pursuitComponent.Pursuit().GetMusic().Synchronize(context);
-    const auto nativeUpdate = m_interactiveMusic.Synchronize(
+    const auto nativeUpdate = g_pGame->pMusic->Synchronize(
         m_pursuitComponent.Player().GetSoundRegistration().Activity(),
         update
     );
@@ -752,7 +753,7 @@ void AudioComponent::OnSoundAiUpdateVoiceActors(void* soundAi)
     m_hooks.m_pSoundAiUpdateVoiceActors(soundAi);
     // LocalPlayer telemetry and the AI-only actor pass have now finished.
     // Publish the selected offender before the native speech scheduler.
-    if (m_soundAi.ResolvePrimary(m_pursuitComponent.Player().GetSoundRegistration().Activity()) == soundAi)
+    if (g_pGame->pAI->pSoundAI->ResolvePrimary(m_pursuitComponent.Player().GetSoundRegistration().Activity()) == soundAi)
     {
         SynchronizePlayerSpeechContext(soundAi);
         m_pursuitComponent.Pursuit().GetRadio().RestoreOutcomeVoiceContext(
@@ -839,7 +840,7 @@ void AudioComponent::OnMusicFlowSetControl(void* musicFlow, const void* message)
     }
     std::uint8_t overridden[game::layout::MusicControlMessageSize]{};
     const void* effectiveMessage = message;
-    if (m_interactiveMusic.OverridePursuitControl(musicFlow, message, overridden, sizeof(overridden)))
+    if (g_pGame->pMusic->OverridePursuitControl(musicFlow, message, overridden, sizeof(overridden)))
     {
         effectiveMessage = overridden;
     }
@@ -852,7 +853,7 @@ void AudioComponent::OnMusicFlowStopInteractive(void* musicFlow)
     {
         return;
     }
-    if (m_interactiveMusic.ShouldHoldInteractiveScore(musicFlow))
+    if (g_pGame->pMusic->ShouldHoldInteractiveScore(musicFlow))
     {
         m_log("blocked native MusicFlow pursuit-score stop during active police pursuit");
         return;
@@ -866,7 +867,7 @@ void AudioComponent::OnMusicFlowStartLicensed(void* musicFlow, std::uint32_t eve
     {
         return;
     }
-    if (m_interactiveMusic.ShouldHoldInteractiveScore(musicFlow))
+    if (g_pGame->pMusic->ShouldHoldInteractiveScore(musicFlow))
     {
         static constexpr std::size_t kLineCapacity = 176;
         char line[kLineCapacity]{};
@@ -1005,7 +1006,7 @@ bool AudioComponent::PlayerHasPursuitSight(native::IPursuit* pursuit)
 void AudioComponent::SynchronizePlayerSpeechContext(void* soundAi)
 {
     if (!m_pursuitComponent.PoliceRuntimeHooksActive() || !m_pursuitComponent.Pursuit().GetRadio().IsActive() || !
-        soundAi || m_soundAi.ResolvePrimary(m_pursuitComponent.Player().GetSoundRegistration().Activity()) != soundAi)
+        soundAi || g_pGame->pAI->pSoundAI->ResolvePrimary(m_pursuitComponent.Player().GetSoundRegistration().Activity()) != soundAi)
     {
         return;
     }
@@ -1026,7 +1027,7 @@ void AudioComponent::SynchronizePlayerSpeechContext(void* soundAi)
     }
     auto& flags = game::Field<std::uint32_t>(soundAi, game::layout::SoundAiFlags);
     flags = nearbyRacers > 1 ? flags | 0x800u : flags & ~0x800u;
-    m_soundAi.SynchronizePlayerContext(
+    g_pGame->pAI->pSoundAI->SynchronizePlayerContext(
         m_pursuitComponent.Player().GetSoundRegistration().Activity(),
         m_pursuitComponent.Player().GetSoundRegistration().VoiceActor(),
         pursuit,

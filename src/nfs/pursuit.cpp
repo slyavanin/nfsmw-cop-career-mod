@@ -11,63 +11,6 @@
 
 namespace cpa::nfs
 {
-AITargetView::AITargetView(NativeType* pNativeTarget) :
-    m_pNativeTarget(pNativeTarget)
-{
-}
-
-bool AITargetView::IsValid() const
-{
-    return GameMemory::IsReadable(m_pNativeTarget, game::layout::PursuitTargetActive + sizeof(std::uint8_t));
-}
-
-AITargetView::NativeType* AITargetView::GetNativeObject() const
-{
-    return IsValid() ? m_pNativeTarget : nullptr;
-}
-
-NFSPluginSDK::MW05::ISimable* AITargetView::GetSimable() const
-{
-    if (!GameMemory::IsReadable(m_pNativeTarget, game::layout::PursuitTargetSimable + sizeof(void*)))
-    {
-        return nullptr;
-    }
-    return game::Field<native::ISimable*>(m_pNativeTarget, game::layout::PursuitTargetSimable);
-}
-
-bool AITargetView::IsActive() const
-{
-    return IsValid() && game::Field<std::uint8_t>(m_pNativeTarget, game::layout::PursuitTargetActive) != 0;
-}
-
-void AITargetView::Acquire(native::ISimable* pSimable) const
-{
-    if (!IsValid() || !pSimable || GetSimable() == pSimable)
-    {
-        return;
-    }
-    using Function = void(CPA_THISCALL*)(native::AITarget*, native::ISimable*);
-    const auto function = reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::AcquirePursuitTarget));
-    if (GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
-    {
-        function(m_pNativeTarget, pSimable);
-    }
-}
-
-void AITargetView::Clear() const
-{
-    if (!IsValid())
-    {
-        return;
-    }
-    using Function = void(CPA_THISCALL*)(native::AITarget*);
-    const auto function = reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::ClearPursuitTarget));
-    if (GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
-    {
-        function(m_pNativeTarget);
-    }
-}
-
 IPursuitView::IPursuitView(NativeType* pNativePursuit) :
     m_pNativePursuit(pNativePursuit)
 {
@@ -84,11 +27,11 @@ IPursuitView::NativeType* IPursuitView::GetNativeObject() const
     return IsValid() ? m_pNativePursuit : nullptr;
 }
 
-AITargetView IPursuitView::GetTarget() const
+CAITarget IPursuitView::GetTarget() const
 {
     using Function = native::AITarget*(CPA_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitTarget);
-    return AITargetView(function ? function(m_pNativePursuit) : nullptr);
+    return CAITarget(function ? function(m_pNativePursuit) : nullptr);
 }
 
 NFSPluginSDK::MW05::ISimable* IPursuitView::GetTargetSimable() const

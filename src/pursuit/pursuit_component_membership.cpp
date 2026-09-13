@@ -94,7 +94,7 @@ bool PursuitComponent::PreparePolicePlayerRequest(native::IVehicle* playerVehicl
         IVehicleView(playerVehicle).GetNativeObject(),
         m_player.GetAIObject()
     );
-    m_pursuit.PlayerTarget() = m_pursuit.GetRequestTarget().Get();
+    m_pursuit.PlayerTarget() = m_pursuit.GetRequestTarget().GetNativeObject();
     m_player.GetPursuitAI().pursuitTarget = m_pursuit.PlayerTarget();
     if (firstPreparation)
     {
@@ -169,7 +169,7 @@ void PursuitComponent::SynchronizePolicePlayerPursuit(native::IVehicle* playerVe
         native::IPursuit* targetPursuit = GameMemory::IsReadable(targetAi)
                                   ? IVehicleAIView(targetAi).GetPursuit().GetNativeObject()
                                   : nullptr;
-        if (m_player.GetPursuitAI().inPursuit && IPursuitView(targetPursuit).IsValid() && nfs::AITargetView(
+        if (m_player.GetPursuitAI().inPursuit && IPursuitView(targetPursuit).IsValid() && nfs::CAITarget(
                 IPursuitView(targetPursuit).GetTarget().GetNativeObject()
             ).GetSimable() == m_pursuit.GetSession().candidateTarget)
         {
@@ -246,7 +246,7 @@ void PursuitComponent::SynchronizePolicePlayerPursuit(native::IVehicle* playerVe
         return;
     }
 
-    native::ISimable* target = nfs::AITargetView(IPursuitView(nativePursuit).GetTarget().GetNativeObject()).GetSimable();
+    native::ISimable* target = nfs::CAITarget(IPursuitView(nativePursuit).GetTarget().GetNativeObject()).GetSimable();
     void* expected = m_pursuit.GetSession().IsJoining()
                          ? m_pursuit.GetSession().candidateTarget
                          : m_pursuit.GetSession().activeTarget;
@@ -382,7 +382,7 @@ void PursuitComponent::AcceptNativePolicePlayerRegistration(
         return;
     }
 
-    native::ISimable* taskTarget = nfs::AITargetView(IPursuitView(pursuitTask).GetTarget().GetNativeObject()).GetSimable();
+    native::ISimable* taskTarget = nfs::CAITarget(IPursuitView(pursuitTask).GetTarget().GetNativeObject()).GetSimable();
     native::ISimable* expectedTarget = m_pursuit.GetSession().IsJoining() ? m_pursuit.GetSession().candidateTarget : nullptr;
     static constexpr std::size_t kResultLineCapacity = 256;
     char resultLine[kResultLineCapacity]{};
@@ -395,7 +395,7 @@ void PursuitComponent::AcceptNativePolicePlayerRegistration(
         nativeAddSucceeded ? 1 : 0,
         expectedTarget,
         taskTarget,
-        nfs::AITargetView(m_pursuit.PlayerTarget()).GetSimable(),
+        nfs::CAITarget(m_pursuit.PlayerTarget()).GetSimable(),
         m_player.GetPursuitAI().inPursuit ? 1 : 0
     );
     m_log(resultLine);
@@ -448,7 +448,7 @@ void PursuitComponent::AcceptNativePolicePlayerRegistration(
             "police player accepted through native pursuit add path: " "task=%p vehicle=%p target=%p",
             pursuitTask,
             playerVehicle,
-            nfs::AITargetView(IPursuitView(pursuitTask).GetTarget().GetNativeObject()).GetSimable()
+            nfs::CAITarget(IPursuitView(pursuitTask).GetTarget().GetNativeObject()).GetSimable()
         );
         m_log(line);
     }

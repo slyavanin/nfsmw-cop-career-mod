@@ -50,16 +50,6 @@ public:
     PursuitComponent(const PursuitComponent&) = delete;
     PursuitComponent& operator=(const PursuitComponent&) = delete;
 
-    nfs::CPlayerBarrierFilter& BarrierFilter()
-    {
-        return m_barrierFilter;
-    }
-
-    const nfs::CPlayerBarrierFilter& BarrierFilter() const
-    {
-        return m_barrierFilter;
-    }
-
     CPolicePlayerLifecycle& Lifecycle()
     {
         return m_lifecycle;
@@ -162,7 +152,6 @@ private:
     RaceComponent& m_raceComponent;
     TargetingComponent& m_targetingComponent;
 
-    nfs::CPlayerBarrierFilter m_barrierFilter;
     CPolicePlayerLifecycle m_lifecycle;
     CPolicePlayer m_player;
     CPolicePursuit m_pursuit;

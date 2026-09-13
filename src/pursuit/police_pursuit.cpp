@@ -58,7 +58,7 @@ PolicePlayerPursuitSession& CPolicePursuit::GetSession()
     return m_session;
 }
 
-nfs::OwnedAITarget& CPolicePursuit::GetRequestTarget()
+nfs::CAITarget& CPolicePursuit::GetRequestTarget()
 {
     return m_requestTarget;
 }

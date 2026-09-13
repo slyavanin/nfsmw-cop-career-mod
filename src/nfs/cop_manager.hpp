@@ -4,32 +4,33 @@
 
 namespace cpa::nfs
 {
-class CPoliceVehicleRoster final
-{
-public:
-    CPoliceVehicleRoster() = default;
-    CPoliceVehicleRoster(native::IVehicle** pVehicles, int nCapacity, int nCount);
-
-    bool IsValid() const;
-    native::IVehicle** GetData() const;
-    int GetCapacity() const;
-    int GetCount() const;
-    native::IVehicle* GetVehicle(int nIndex) const;
-    bool Contains(native::IVehicle* pVehicle) const;
-
-private:
-    native::IVehicle** m_pVehicles = nullptr;
-    int m_nCapacity = -1;
-    int m_nCount = -1;
-    bool m_bValid = false;
-};
-
 // Non-owning view over the global AICopManager. It deliberately exposes the
 // stock police roster as read-only: PlayerCar is registered with pursuit and
 // SoundAI separately and must never be transferred to AI vehicle ownership.
 class CAICopManager final
 {
 public:
+    // Snapshot of this manager's roster; it borrows the current world storage.
+    class PoliceVehicleRoster final
+    {
+    public:
+        PoliceVehicleRoster() = default;
+        PoliceVehicleRoster(native::IVehicle** pVehicles, int nCapacity, int nCount);
+
+        bool IsValid() const;
+        native::IVehicle** GetData() const;
+        int GetCapacity() const;
+        int GetCount() const;
+        native::IVehicle* GetVehicle(int nIndex) const;
+        bool Contains(native::IVehicle* pVehicle) const;
+
+    private:
+        native::IVehicle** m_pVehicles = nullptr;
+        int m_nCapacity = -1;
+        int m_nCount = -1;
+        bool m_bValid = false;
+    };
+
     CAICopManager() = default;
     explicit CAICopManager(native::AICopManager* pNativeManager);
 
@@ -47,7 +48,7 @@ public:
     native::IVehicle* GetPursuitRequestVehicle() const;
     bool SetPursuitRequestVehicle(native::IVehicle* pVehicle) const;
     bool ClearPursuitRequestVehicleIf(native::IVehicle* pVehicle) const;
-    CPoliceVehicleRoster GetPoliceVehicleRoster() const;
+    PoliceVehicleRoster GetPoliceVehicleRoster() const;
     native::IActivity* GetSpeechActivity() const;
 
 private:

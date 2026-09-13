@@ -47,7 +47,7 @@ public:
     bool StartPatrol() const;
     IPursuitAIView GetPursuitAI() const;
     IPursuitView GetPursuit() const;
-    AITargetView GetTarget() const;
+    CAITarget GetTarget() const;
     IVehicleView GetVehicle() const;
 
 private:

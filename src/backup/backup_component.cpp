@@ -8,7 +8,7 @@
 #include "hooks/game_hooks.hpp"
 #include "hooks/police_hook_state.hpp"
 #include "nfs/cop_manager.hpp"
-#include "nfs/cop_spawn_service.hpp"
+#include "nfs/game.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/vehicle.hpp"
 #include "pursuit/pursuit_component.hpp"
@@ -169,7 +169,7 @@ void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManage
     m_backupState.m_nBackupFallbackAttempts < kBackupFallbackMaximumAttempts &&
     static_cast<LONG>(now - m_backupState.m_dwBackupFallbackAttemptAt) >= 0 && m_config.m_szBackupFallbackVehicle[0])
     {
-        native::ISimable* target = nfs::AITargetView(IPursuitView(pursuit).GetTarget().GetNativeObject()).GetSimable();
+        native::ISimable* target = nfs::CAITarget(IPursuitView(pursuit).GetTarget().GetNativeObject()).GetSimable();
         if (target && target == m_pursuitComponent.Pursuit().GetSession().activeTarget)
         {
             const int attempt = m_backupState.m_nBackupFallbackAttempts;
@@ -371,6 +371,6 @@ bool BackupComponent::DispatchPoliceBackupAtSafeTransform(native::ISimable* targ
     // This is the exact pair of native calls made by ScriptSpawnCop, but
     // with a collision-free point on the target's current road direction
     // instead of asking the service to materialize a cop on the racer.
-    return nfs::CopSpawnService::Enqueue(spawnPosition, heading, m_config.m_szBackupFallbackVehicle, true, false);
+    return g_pGame->pAI->pCopSpawn->Enqueue(spawnPosition, heading, m_config.m_szBackupFallbackVehicle, true, false);
 }
 } // namespace cpa::runtime

@@ -1,4 +1,5 @@
 #include "hud/hud_component.hpp"
+#include "nfs/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
@@ -189,7 +190,7 @@ bool HudComponent::AnyPoliceHasDirectViewOf(native::IVehicle* vehicle)
         return true;
     }
 
-    const auto components = nfs::ActiveVehicleAudioList::Get();
+    const auto components = g_pGame->GetVehicleAudio();
     for (int i = 0; i < components.GetCount(); ++i)
     {
         const auto cop = ISimableView(components.GetSimable(i)).GetVehicle();
@@ -260,7 +261,7 @@ void HudComponent::LogFocusedTarget(const PursuitTargetContext* target)
             target->vehicleAi,
             target->pursuit,
             GameMemory::IsReadable(target->pursuit) ? *reinterpret_cast<void**>(target->pursuit) : nullptr,
-            nfs::AITargetView(IPursuitView(target->pursuit).GetTarget().GetNativeObject()).GetSimable(),
+            nfs::CAITarget(IPursuitView(target->pursuit).GetTarget().GetNativeObject()).GetSimable(),
             target->assignedCops,
             target->nativeCopCount,
             static_cast<int>(target->cooldownSecondsRemaining + numeric::PositiveIntegerRoundingBias),

@@ -1,4 +1,5 @@
 #include "pursuit/pursuit_component.hpp"
+#include "nfs/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
@@ -42,7 +43,6 @@ using nfs::IPursuitView;
 using nfs::ISimableView;
 using nfs::IVehicleAIView;
 using nfs::IVehicleView;
-using nfs::SoundAiFacade;
 
 using namespace cpa::hooks;
 
@@ -124,7 +124,7 @@ void PursuitComponent::DetachPlayerFromPursuit(bool preserveTargetSwitch)
                          : nullptr;
     if (IPursuitView(pursuit).IsValid())
     {
-        if (CAICopManager::Get().ClearSupportRequestIf(pursuit))
+        if (g_pGame->pAI->GetCopManager().ClearSupportRequestIf(pursuit))
         {
             m_log("cancelled native reinforcement request " "before police-player pursuit detach");
         }
@@ -159,22 +159,22 @@ void PursuitComponent::DetachPlayerFromPursuit(bool preserveTargetSwitch)
 
 void PursuitComponent::Acquire(native::AITarget* target, native::ISimable* simable)
 {
-    nfs::AITargetView(target).Acquire(simable);
+    nfs::CAITarget(target).Acquire(simable);
 }
 
 void PursuitComponent::Clear(native::AITarget* target)
 {
-    nfs::AITargetView(target).Clear();
+    nfs::CAITarget(target).Clear();
 }
 
 native::ISimable* PursuitComponent::PlayerSimable()
 {
-    return ISimableView::GetPlayer().GetNativeObject();
+    return g_pGame->GetPlayer().GetNativeObject();
 }
 
 bool PursuitComponent::PolicePlayerDrivingSessionActive()
 {
-    return GRaceStatusView::Get().IsDrivingSessionActive();
+    return g_pGame->GetRaceStatus().IsDrivingSessionActive();
 }
 
 bool PursuitComponent::PoliceRuntimeHooksActive()
@@ -258,7 +258,7 @@ bool PursuitComponent::PolicePlayerMode(native::IVehicle** playerVehicleOut, nat
 
 native::AICopManager* PursuitComponent::CopManager()
 {
-    return CAICopManager::Get().GetNativeObject();
+    return g_pGame->pAI->GetCopManager().GetNativeObject();
 }
 
 bool PursuitComponent::ReadCopManagerPoliceRoster(native::AICopManager* manager, native::IVehicle*** data, int* capacity, int* count)
@@ -307,7 +307,7 @@ void PursuitComponent::UpdateController()
     // Sample even outside gameplay, so holding Y through a transition does
     // not arrest the next target when the driving session resumes.
     m_pursuitState.m_bDebugArrestKeyWasDown = debugArrestKeyDown;
-    m_targetingComponent.FreeroamRacers().Update(
+    g_pGame->pAI->pFreeroamRacers->Update(
         ISimableView(PlayerSimable()).GetVehicle(),
         m_config.m_bEnabled,
         m_audioComponent.IsGameAudioPaused(),
@@ -492,7 +492,7 @@ void PursuitComponent::UpdateController()
         m_pursuit.GetDetection().m_dwNextRequest = 0;
         m_pursuit.PendingVehicle().Exchange(nullptr);
         m_hudComponent.SetPolicePlayerMinimapClassification(true);
-        if (GRaceStatusView::Get().IsFreeroam() && m_pursuitContinuation.IsSuspended())
+        if (g_pGame->GetRaceStatus().IsFreeroam() && m_pursuitContinuation.IsSuspended())
         {
             m_pursuitContinuation.BeginResolve(m_lifecycle.GetWorldGeneration(), GetTickCount());
         }
@@ -607,7 +607,7 @@ void PursuitComponent::OnSetCopGoal(native::IPursuitAI* self, native::AITarget* 
     native::ISimable* candidate = requestedSimable;
     if (!candidate)
     {
-        candidate = nfs::AITargetView(requestedTarget).GetSimable();
+        candidate = nfs::CAITarget(requestedTarget).GetSimable();
     }
     if (candidate != playerSimable)
     {
@@ -691,7 +691,7 @@ void PursuitComponent::LogPlayerPursuitTelemetry(DWORD now)
         m_pursuit.RegisteredVehicle(),
         nullptr
     );
-    const auto soundState = SoundAiFacade().ReadRuntimeState(m_player.GetSoundRegistration().Activity());
+    const auto soundState = g_pGame->pAI->pSoundAI->ReadRuntimeState(m_player.GetSoundRegistration().Activity());
     if (soundState.readable && GameMemory::IsReadable(
             soundState.primary,
             game::layout::SoundAiPursuitState + sizeof(int)
@@ -725,7 +725,7 @@ void PursuitComponent::LogPlayerPursuitTelemetry(DWORD now)
             cooldown = IPursuitView(pursuit).IsInCooldown() ? 1 : 0;
             perpBusted = IPursuitView(pursuit).IsPerpBusted() ? 1 : 0;
         }
-        nativeTarget = nfs::AITargetView(IPursuitView(pursuit).GetTarget().GetNativeObject()).GetSimable();
+        nativeTarget = nfs::CAITarget(IPursuitView(pursuit).GetTarget().GetNativeObject()).GetSimable();
         canShowBusted = IPursuitView(pursuit).PursuitMeterCanShowBusted() ? 1 : 0;
         arrestProgressPermille = static_cast<int>(IPursuitView(pursuit).GetArrestProgress() * kDiagnosticFractionScale);
         liveCopCount = IPursuitView(pursuit).GetNumCops();
@@ -835,24 +835,24 @@ void PursuitComponent::ApplyPlayerBarrierFilter()
         RestorePlayerBarrierFilter();
         return;
     }
-    const auto race = GRaceStatusView::Get();
+    const auto race = g_pGame->GetRaceStatus();
     if (!m_pursuitState.m_bBarrierFilterSupported || !race.IsRaceTimerRunning() || !race.GetParameters())
     {
         return;
     }
-    m_barrierFilter.Apply(ISimableView(PlayerSimable()));
+    g_pGame->pPlayerBarrierFilter->Apply(ISimableView(PlayerSimable()));
 }
 
 void PursuitComponent::RestorePlayerBarrierFilter()
 {
-    m_barrierFilter.Restore(ISimableView(PlayerSimable()));
+    g_pGame->pPlayerBarrierFilter->Restore(ISimableView(PlayerSimable()));
 }
 
 SPolicePlayerFrameContext PursuitComponent::CapturePolicePlayerFrame()
 {
     SPolicePlayerFrameContext frame{};
     frame.m_bPoliceVehicle = PolicePlayerMode(&frame.m_pVehicle, &frame.m_pSimable);
-    const GRaceStatusView raceStatus = GRaceStatusView::Get();
+    const GRaceStatusView raceStatus = g_pGame->GetRaceStatus();
     frame.m_bLoading = raceStatus.IsLoading();
     frame.m_bFreeroam = raceStatus.IsFreeroam();
     frame.m_bRaceActive = raceStatus.IsRacing();
