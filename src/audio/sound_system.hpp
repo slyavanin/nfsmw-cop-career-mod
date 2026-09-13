@@ -32,10 +32,10 @@ class CSoundSystem final
 {
     nfs::SoundAiFacade m_soundAI;
     nfs::CInteractiveMusicFlow m_interactiveMusic;
-    PoliceRadioController m_radio;
-    PoliceBullhornController m_bullhorn;
+    PoliceRadioController m_radio{m_soundAI};
+    PoliceBullhornController m_bullhorn{m_soundAI};
     CPolicePursuitMusic m_pursuitMusic;
-    PoliceUnitSoundRegistration m_playerVoice;
+    PoliceUnitSoundRegistration m_playerVoice{m_soundAI};
 
 public:
     nfs::SoundAiFacade* const pSpeech = &m_soundAI;
@@ -120,17 +120,14 @@ private:
     void DebugAudioState(const char* owner, const game::VehicleAudioState* state);
     void DebugSirenController(
         const char* label,
-        const game::CarSfxSiren* controller,
-        const game::CarSfxContainer* owner
+        const game::CARSFX_Siren* controller,
+        const game::CARSFX_Container* owner
     );
     void DebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice);
     void LogPlayerSoundAiRegistration(const SoundAiRegistrationUpdate& update, int rosterBefore, int rosterAfter);
     bool PlayerHasPursuitSight(native::IPursuit* pursuit);
     void SynchronizePlayerSpeechContext(void* soundAi);
-    bool IsCarSfxSiren(const game::CarSfxComponent* component);
-    game::CarSfxContainer* FindPlayerCarSfxContainer(game::VehicleAudioState* audioState);
-    std::uint32_t BuildCarSfxComponentKey(int ownerType, int channel, int componentBit);
-    bool EnsurePlayerSiren(game::CarSfxContainer* owner, game::VehicleAudioState* audioState);
+    bool EnsurePlayerSiren(game::CARSFX_Container* owner, game::VehicleAudioState* audioState);
     void SubmitPlayerSirenMixer();
     void SetPlayerSirenMixerMuted(bool shouldMute);
     int PlayerSirenVolumePercent();

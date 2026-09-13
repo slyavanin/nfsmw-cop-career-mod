@@ -949,7 +949,7 @@ int main() {
         game::address::function::AssignDefaultCarSfxMixers ==
         0x004D9010u);
     Require(
-        game::address::vtable::CarSfxSiren == 0x00899954u);
+        game::address::vtable::CARSFX_Siren == 0x00899954u);
     Require(game::slot::CarSfxSirenMethodCount == 13u);
     Require(game::slot::CarSfxBind == 5u);
     Require(game::slot::CarSfxInitialize == 7u);
@@ -976,14 +976,15 @@ int main() {
     Require(sirenMixer.PackedAuxiliaryControl() == 0x12340000u);
 
     cpa::CPoliceSiren policeSiren{};
-    void* const audioContainer =
-        reinterpret_cast<void*>(0x450);
+    alignas(4) std::uint8_t containerStorage[game::CARSFX_Container::MinimumReadableSize]{};
+    alignas(4) std::uint8_t stateStorage[game::VehicleAudioState::MinimumReadableSize]{};
+    auto* audioContainer = reinterpret_cast<game::CARSFX_Container*>(containerStorage);
+    auto* audioState = reinterpret_cast<game::VehicleAudioState*>(stateStorage);
+    game::Field<game::VehicleAudioState*>(containerStorage, game::CARSFX_Container::StateOffset) = audioState;
     policeSiren.RecordContainer(audioContainer);
-    Require(
-        policeSiren.HasRecordedContainer(
-            audioContainer));
+    Require(policeSiren.FindContainer(audioState) == audioContainer);
     policeSiren.GetState().m_pPlayerSimable =
-        reinterpret_cast<void*>(0x451);
+        reinterpret_cast<cpa::native::ISimable*>(0x451);
     policeSiren.GetState().m_nLiveState = 1;
     policeSiren.ResetController();
     Require(
@@ -991,6 +992,10 @@ int main() {
         nullptr);
     Require(
         policeSiren.GetState().m_nLiveState == -1);
+
+    Require(policeSiren.FindContainer(audioState) == audioContainer);
+    policeSiren.Reset();
+    Require(policeSiren.FindContainer(audioState) == nullptr);
 
     cpa::PlayerAttachableAdapter attachable{};
     void* const owner = reinterpret_cast<void*>(0x500);

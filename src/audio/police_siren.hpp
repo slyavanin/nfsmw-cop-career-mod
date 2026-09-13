@@ -26,14 +26,12 @@ struct SPoliceSirenDiagnostics
 
 struct SPoliceSirenState
 {
-    static constexpr int MAX_RECENT_CONTAINERS = 256;
-
     bool m_bMixerMuted = true;
     volatile LONG m_nBindCount = 0;
-    volatile LONG m_nContainerWriteIndex = 0;
-    void* m_pRecentContainers[MAX_RECENT_CONTAINERS]{};
-    game::CarSfxSiren* m_pController = nullptr;
-    game::CarSfxContainer* m_pOwner = nullptr;
+    game::CARSFX_Siren* m_pController = nullptr;
+    // Attached through our creation path, but mixer setup/Initialize is pending.
+    game::CARSFX_Siren* m_pPendingInitialization = nullptr;
+    game::CARSFX_Container* m_pOwner = nullptr;
     native::ISimable* m_pPlayerSimable = nullptr;
     game::SirenMixerControls m_primaryMixer{};
     game::SirenMixerControls m_activeMixer{};
@@ -52,13 +50,19 @@ public:
 
     void Reset();
     void ResetController();
-    void RecordContainer(void* pContainer);
-    bool HasRecordedContainer(void* pContainer) const;
+    void RecordContainer(game::CARSFX_Container* container);
+    game::CARSFX_Container* FindContainer(const game::VehicleAudioState* state) const;
 
     SPoliceSirenState& GetState();
     SPoliceSirenDiagnostics& GetDiagnostics();
 
 private:
+    // Observed addresses only: recording does not extend native lifetime.
+    // FindContainer rechecks readability and the current audio-state identity.
+    static constexpr unsigned MaximumRecentContainers = 256;
+    volatile LONG m_containerWriteIndex = 0;
+    game::CARSFX_Container* m_recentContainers[MaximumRecentContainers]{};
+
     SPoliceSirenState m_state;
     SPoliceSirenDiagnostics m_diagnostics;
 };

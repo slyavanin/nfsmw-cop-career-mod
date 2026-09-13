@@ -1,5 +1,4 @@
 #include "audio/police_bullhorn_controller.hpp"
-#include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 namespace cpa
@@ -59,7 +58,7 @@ PoliceBullhornUpdate PoliceBullhornController::Synchronize(
         return update;
     }
 
-    update.speech = g_pGame->pSound->pSpeech->DispatchBullhorn(soundAiActivity, voiceActor, pursuit);
+    update.speech = m_speech.DispatchBullhorn(soundAiActivity, voiceActor, pursuit);
     if (update.speech.invoked)
     {
         nextRequestAt_ = now + repeatIntervalMs_;

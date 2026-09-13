@@ -449,7 +449,7 @@ inline constexpr std::uintptr_t HudPursuitBoardInterface = 0x008A2428u;
 inline constexpr std::uintptr_t PlayerVehicle = 0x008AC06Cu;
 inline constexpr std::uintptr_t CopVehicle = 0x008AC0B4u;
 inline constexpr std::uintptr_t AiVehicle = 0x008AC0FCu;
-inline constexpr std::uintptr_t CarSfxSiren = 0x00899954u;
+inline constexpr std::uintptr_t CARSFX_Siren = 0x00899954u;
 // AICopCar is a multiple-inheritance object. VehicleAI() returns its
 // secondary AIVehicle interface at object +0x4C, not the primary object.
 inline constexpr std::uintptr_t AiCopCarPrimary = 0x00892560u;

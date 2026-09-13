@@ -40,6 +40,9 @@ public:
 class SimulationClock
 {
 public:
+    // Borrowed current clock; resolve again after world transitions.
+    static SimulationClock* Get();
+
     static constexpr std::size_t FrameSecondsOffset = 0x18u;
     static constexpr std::size_t ScaledFrameSecondsOffset = 0x1Cu;
     static constexpr std::size_t TimeScaleOffset = 0x24u;
@@ -131,7 +134,7 @@ public:
     }
 };
 
-class CarSfxContext
+class CARSFX_Context
 {
 public:
     static constexpr std::size_t MinimumReadableSize = 0x10u;
@@ -143,7 +146,9 @@ public:
     }
 };
 
-class CarSfxComponent
+// Native CARSFX objects are borrowed from the game; never allocate these
+// partial declarations with C++ new or destroy them with delete.
+class CARSFX_Component
 {
 public:
     static constexpr std::size_t NextOffset = 0x04u;
@@ -351,11 +356,16 @@ public:
     }
 };
 
-class CarSfxContainer;
+class CARSFX_Container;
 
-class CarSfxSiren : public CarSfxComponent
+class CARSFX_Siren : public CARSFX_Component
 {
 public:
+    static bool IsInstance(const CARSFX_Component* component);
+    // Invoke the recovered native initialization slot after mixer assignment.
+    bool Initialize();
+    bool UpdateSound();
+
     static constexpr std::size_t ActiveOffset = 0x08u;
     static constexpr std::size_t PrimaryMixerOffset = 0x0Cu;
     static constexpr std::size_t ActiveMixerOffset = 0x10u;
@@ -399,24 +409,24 @@ public:
         return Field<SirenMixerControls*>(this, ActiveMixerOffset);
     }
 
-    CarSfxContainer*& Owner()
+    CARSFX_Container*& Owner()
     {
-        return Field<CarSfxContainer*>(this, OwnerOffset);
+        return Field<CARSFX_Container*>(this, OwnerOffset);
     }
 
-    CarSfxContainer* Owner() const
+    CARSFX_Container* Owner() const
     {
-        return Field<CarSfxContainer*>(this, OwnerOffset);
+        return Field<CARSFX_Container*>(this, OwnerOffset);
     }
 
-    CarSfxContainer*& ActiveOwner()
+    CARSFX_Container*& ActiveOwner()
     {
-        return Field<CarSfxContainer*>(this, ActiveOwnerOffset);
+        return Field<CARSFX_Container*>(this, ActiveOwnerOffset);
     }
 
-    CarSfxContainer* ActiveOwner() const
+    CARSFX_Container* ActiveOwner() const
     {
-        return Field<CarSfxContainer*>(this, ActiveOwnerOffset);
+        return Field<CARSFX_Container*>(this, ActiveOwnerOffset);
     }
 
     AudioVoice*& Voice()
@@ -450,9 +460,24 @@ public:
     }
 };
 
-class CarSfxContainer
+class CARSFX_Container
 {
 public:
+    enum class SirenPreparationStatus
+    {
+        Existing,
+        Created,
+        InvalidState,
+        UnsupportedMixers,
+        UnsupportedFactory
+    };
+
+    // Local composition operation over recovered native calls, not an EA symbol.
+    // A newly attached siren still requires mixer assignment and Initialize().
+    SirenPreparationStatus PrepareSiren(CARSFX_Siren*& siren);
+    // Local classification using the recovered context/state type fields.
+    bool IsPlayerAudio() const;
+
     static constexpr std::size_t ContextOffset = 0x0Cu;
     static constexpr std::size_t ChannelOffset = 0x10u;
     static constexpr std::size_t OwnerTypeOffset = 0x14u;
@@ -465,9 +490,9 @@ public:
     static constexpr std::size_t AudioFrameSecondsOffset = 0x40u;
     static constexpr std::size_t MinimumReadableSize = 0x44u;
 
-    CarSfxContext* Context() const
+    CARSFX_Context* Context() const
     {
-        return Field<CarSfxContext*>(this, ContextOffset);
+        return Field<CARSFX_Context*>(this, ContextOffset);
     }
 
     int Channel() const
@@ -480,24 +505,24 @@ public:
         return Field<int>(this, OwnerTypeOffset);
     }
 
-    CarSfxComponent*& PrimaryComponents()
+    CARSFX_Component*& PrimaryComponents()
     {
-        return Field<CarSfxComponent*>(this, PrimaryComponentsOffset);
+        return Field<CARSFX_Component*>(this, PrimaryComponentsOffset);
     }
 
-    CarSfxComponent* PrimaryComponents() const
+    CARSFX_Component* PrimaryComponents() const
     {
-        return Field<CarSfxComponent*>(this, PrimaryComponentsOffset);
+        return Field<CARSFX_Component*>(this, PrimaryComponentsOffset);
     }
 
-    CarSfxComponent*& ActiveComponents()
+    CARSFX_Component*& ActiveComponents()
     {
-        return Field<CarSfxComponent*>(this, ActiveComponentsOffset);
+        return Field<CARSFX_Component*>(this, ActiveComponentsOffset);
     }
 
-    CarSfxComponent* ActiveComponents() const
+    CARSFX_Component* ActiveComponents() const
     {
-        return Field<CarSfxComponent*>(this, ActiveComponentsOffset);
+        return Field<CARSFX_Component*>(this, ActiveComponentsOffset);
     }
 
     int& ActiveComponentCount()

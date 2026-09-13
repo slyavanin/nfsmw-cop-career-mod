@@ -15,6 +15,7 @@
 #include "nfs/perpetrator.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
+#include "nfs/racer_drive_task.hpp"
 #include "nfs/vehicle.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
 #include "pursuit/targeting_component.hpp"
@@ -57,11 +58,10 @@ void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint3
 
 void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
 {
-    // 0x418DF0 stores IVehicle at task+0x3C; 0x42EEAC stores
-    // Simable::GetRigidBody() at task+0x48. No task pointers are retained.
-    if (g_pGame->pPlatform->pMemory->IsReadable(task, game::layout::RacerDriveTaskReadableSize))
+    const nfs::RacerDriveTaskView driveTask(task);
+    if (driveTask.IsValid())
     {
-        native::IVehicle* vehicle = game::Field<native::IVehicle*>(task, game::layout::RacerDriveTaskVehicle);
+        native::IVehicle* vehicle = driveTask.GetVehicle();
         for (int i = 0; i < Pursuit().TargetCount(); ++i)
         {
             auto& target = Pursuit().GetTargets()[i];
@@ -76,8 +76,8 @@ void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
             // ForceStop's InstantStop consumer is InputPlayer, not this AI.
             // Apply the same native rigid-body operations explicitly and
             // omit the driving calculation that would accelerate the racer.
-            void* body = game::Field<void*>(task, game::layout::RacerDriveTaskRigidBody);
-            if (g_pGame->pPhysics->StopRigidBody(body))
+            const auto body = driveTask.GetRigidBody();
+            if (body.StopMotion())
             {
                 if (!target.arrestPhysicsApplied)
                 {
@@ -88,7 +88,7 @@ void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
                         "FREE ROAM arrest physics applied: vehicle=%p task=%p body=%p; driving task suppressed",
                         vehicle,
                         task,
-                        body
+                        body.GetNativeObject()
                     );
                     g_pGame->pPlatform->LogMessage(line);
                     target.arrestPhysicsApplied = true;
@@ -97,7 +97,7 @@ void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
             return;
         }
     }
-    g_pGame->pAI->UpdateRacerDriveTask(task, dt);
+    driveTask.Update(dt);
 }
 
 void CPursuitSystem::ResetBustedAiStopState()

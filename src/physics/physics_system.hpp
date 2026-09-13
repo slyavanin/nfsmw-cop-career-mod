@@ -16,7 +16,6 @@ public:
 
     CPlayerBarrierFilter* const pPlayerBarriers = &m_playerBarriers;
     CCameraBarrierFilter* const pCameraBarriers = &m_cameraBarriers;
-    bool StopRigidBody(void* body) const;
     bool HasDirectViewOf(const IVehicleView& observer, const IVehicleView& target) const;
 };
 } // namespace cpa::nfs

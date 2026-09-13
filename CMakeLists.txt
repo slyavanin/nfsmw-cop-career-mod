@@ -134,7 +134,8 @@ set(CPA_GAME_SOURCES
         src/player/player_system.cpp
         src/player/player_system.hpp
         src/physics/physics_system.hpp
-        src/physics/physics_system.cpp
+        src/nfs/racer_drive_task.cpp
+        src/nfs/rigid_body.cpp
         src/resources/resource_system.hpp
         src/vehicles/vehicle_system.hpp
         src/nfs/ai_system.cpp
@@ -183,8 +184,17 @@ set(CPA_GAME_SOURCES
         src/nfs/race_parameters.cpp
         src/nfs/race_status.hpp
         src/nfs/sound_ai.cpp
+        src/nfs/audio_manager.cpp
+        src/nfs/simulation_clock.cpp
         src/nfs/phone.cpp
         src/nfs/language.cpp
+        src/nfs/frontend_database.cpp
+        src/nfs/car_select.cpp
+        src/nfs/car_model_attributes.cpp
+        src/nfs/player_car_database.cpp
+        src/nfs/car_sfx.cpp
+        src/nfs/vehicle_perception.cpp
+        src/nfs/vehicle_interface_handles.cpp
         src/nfs/vehicle_audio.cpp
         src/nfs/sound_ai.hpp
         src/nfs/vehicle.cpp

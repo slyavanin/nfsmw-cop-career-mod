@@ -4,7 +4,6 @@
 
 #include "audio/constants/audio_constants.hpp"
 #include "audio/siren_math.hpp"
-#include "core/calling_conventions.hpp"
 #include "core/constants/numeric_constants.hpp"
 #include "core/game_memory.hpp"
 #include "hooks/game_hooks.hpp"
@@ -13,7 +12,7 @@
 #include "nfs/mw05/constants.hpp"
 #include "nfs/vehicle.hpp"
 #include "nfs/vehicle_audio.hpp"
-#include "nfs/mw05/executable_profile.hpp"
+#include "nfs/audio_manager.hpp"
 #include "nfs/mw05/native.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
 #include "pursuit/pursuit_system.hpp"
@@ -22,7 +21,6 @@
 #include "runtime/types/police_configuration.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -30,23 +28,10 @@
 namespace cpa::runtime
 {
 using namespace cpa::hooks;
-using namespace cpa::profile;
 
 bool CSoundSystem::IsGameAudioPaused()
 {
-    const auto* soundControlFlags = reinterpret_cast<const std::uint32_t*>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::global::SoundControlFlags
-    ));
-    if (!g_pGame->pPlatform->pMemory->IsReadable(soundControlFlags, sizeof(*soundControlFlags)))
-    {
-        return false;
-    }
-
-    // AudioManager::Paused also becomes true for non-menu audio modes,
-    // including Speedbreaker. The dedicated sound-control bit is the
-    // authoritative pause-menu state; the setter hook below applies its
-    // transition even when regular HUD/audio ticks have already stopped.
-    return (*soundControlFlags & game::sound_control_flag::PauseMenu) != 0;
+    return game::AudioManager::IsMenuPaused();
 }
 
 void CSoundSystem::UpdatePlayerSirenMixer()
@@ -199,7 +184,7 @@ void CSoundSystem::UpdatePoliceSirenBackingState()
         {
             continue;
         }
-        auto* currentOwner = FindPlayerCarSfxContainer(audioState);
+        auto* currentOwner = m_siren.FindContainer(audioState);
         if (currentOwner)
         {
             EnsurePlayerSiren(currentOwner, audioState);
@@ -223,11 +208,11 @@ void CSoundSystem::UpdatePoliceSirenBackingState()
 
             const bool hasPlayerController = g_pGame->pPlatform->pMemory->IsReadable(
                                                  m_siren.GetState().m_pController,
-                                                 game::CarSfxSiren::Size
+                                                 game::CARSFX_Siren::Size
                                              ) && g_pGame->pPlatform->pMemory->IsReadable(
                                                  m_siren.GetState().m_pOwner,
-                                                 game::CarSfxContainer::MinimumReadableSize
-                                             ) && IsCarSfxSiren(m_siren.GetState().m_pController) && m_siren.GetState().
+                                                 game::CARSFX_Container::MinimumReadableSize
+                                             ) && game::CARSFX_Siren::IsInstance(m_siren.GetState().m_pController) && m_siren.GetState().
                                              m_pOwner->State() == audioState;
             if (hasPlayerController)
             {
@@ -318,20 +303,20 @@ bool CSoundSystem::OnBuildVehicleAudioSnapshot(
 void CSoundSystem::OnInitializeCarSfxContainer(void* self, std::uint32_t componentMask)
 {
     g_pGame->pPlatform->Hooks().m_pInitializeCarSfxContainer(self, componentMask);
-    if (!g_pGame->pPlatform->pMemory->IsReadable(self, game::CarSfxContainer::MinimumReadableSize))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(self, game::CARSFX_Container::MinimumReadableSize))
     {
         return;
     }
-    m_siren.RecordContainer(self);
+    m_siren.RecordContainer(static_cast<game::CARSFX_Container*>(self));
 }
 
 void CSoundSystem::OnCarSfxSirenBind(void* self, void* owner)
 {
     g_pGame->pPlatform->Hooks().m_pCarSfxSirenBind(self, owner);
-    auto* siren = static_cast<game::CarSfxSiren*>(self);
-    auto* container = static_cast<game::CarSfxContainer*>(owner);
-    if (!g_pGame->pPlatform->pMemory->IsReadable(siren, game::CarSfxSiren::Size) || !g_pGame->pPlatform->pMemory->
-        IsReadable(container, game::CarSfxContainer::MinimumReadableSize))
+    auto* siren = static_cast<game::CARSFX_Siren*>(self);
+    auto* container = static_cast<game::CARSFX_Container*>(owner);
+    if (!g_pGame->pPlatform->pMemory->IsReadable(siren, game::CARSFX_Siren::Size) || !g_pGame->pPlatform->pMemory->
+        IsReadable(container, game::CARSFX_Container::MinimumReadableSize))
     {
         return;
     }
@@ -342,15 +327,7 @@ void CSoundSystem::OnCarSfxSirenBind(void* self, void* owner)
     // while its VehicleAudioState has type 0. BindCarSfxSiren already
     // populates ActiveOwner for owner types 2, 3, 4, 5 and 12, so preserve
     // that native relationship instead of overwriting it here.
-    auto* context = container->Context();
-    auto* audioState = container->State();
-    const bool isPlayerSiren = (g_pGame->pPlatform->pMemory->
-                                         IsReadable(context, game::CarSfxContext::MinimumReadableSize) && context->
-                                OwnerType() == 0) || (g_pGame->pPlatform->pMemory->IsReadable(
-                                                          audioState,
-                                                          game::VehicleAudioState::MinimumReadableSize
-                                                      ) && audioState->Type() == 0);
-    if (!isPlayerSiren)
+    if (!container->IsPlayerAudio())
     {
         return;
     }
@@ -404,12 +381,12 @@ void CSoundSystem::DebugAudioState(const char* owner, const game::VehicleAudioSt
 
 void CSoundSystem::DebugSirenController(
     const char* label,
-    const game::CarSfxSiren* controller,
-    const game::CarSfxContainer* owner
+    const game::CARSFX_Siren* controller,
+    const game::CARSFX_Container* owner
 )
 {
-    if (!label || !g_pGame->pPlatform->pMemory->IsReadable(controller, game::CarSfxSiren::Size) || !g_pGame->pPlatform->
-        pMemory->IsReadable(owner, game::CarSfxContainer::MinimumReadableSize))
+    if (!label || !g_pGame->pPlatform->pMemory->IsReadable(controller, game::CARSFX_Siren::Size) || !g_pGame->pPlatform->
+        pMemory->IsReadable(owner, game::CARSFX_Container::MinimumReadableSize))
     {
         return;
     }
@@ -485,155 +462,59 @@ void CSoundSystem::DebugSirenMixer(const game::SirenMixerControls* mixer, const 
     g_pGame->pPlatform->LogMessage(line);
 }
 
-bool CSoundSystem::IsCarSfxSiren(const game::CarSfxComponent* component)
+bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::VehicleAudioState* audioState)
 {
-    return g_pGame->pPlatform->pMemory->IsReadable(component) && *reinterpret_cast<void* const*>(component) ==
-           reinterpret_cast<void*>(g_pGame->pPlatform->pMemory->Rebase(game::address::vtable::CarSfxSiren));
-}
-
-game::CarSfxContainer* CSoundSystem::FindPlayerCarSfxContainer(game::VehicleAudioState* audioState)
-{
-    if (!audioState)
-    {
-        return nullptr;
-    }
-    for (void* candidate : m_siren.GetState().m_pRecentContainers)
-    {
-        auto* container = static_cast<game::CarSfxContainer*>(candidate);
-        if (g_pGame->pPlatform->pMemory->IsReadable(container, game::CarSfxContainer::MinimumReadableSize) && container
-            ->State() == audioState)
-        {
-            return container;
-        }
-    }
-    return nullptr;
-}
-
-std::uint32_t CSoundSystem::BuildCarSfxComponentKey(int ownerType, int channel, int componentBit)
-{
-    std::uint32_t key = (static_cast<std::uint32_t>(ownerType) << game::car_sfx_key::ChannelBits) | static_cast<
-                            std::uint32_t>(channel);
-    key = (key << game::car_sfx_key::ComponentBits) | static_cast<std::uint32_t>(componentBit);
-    return key << game::car_sfx_key::ReservedBits;
-}
-
-bool CSoundSystem::EnsurePlayerSiren(game::CarSfxContainer* owner, game::VehicleAudioState* audioState)
-{
-    if (!g_pGame->pPlatform->pMemory->IsReadable(owner, game::CarSfxContainer::MinimumReadableSize) || owner->State() !=
+    if (!g_pGame->pPlatform->pMemory->IsReadable(owner, game::CARSFX_Container::MinimumReadableSize) || owner->State() !=
         audioState)
     {
         return false;
     }
-    if (IsCarSfxSiren(m_siren.GetState().m_pController) && g_pGame->pPlatform->pMemory->IsReadable(
+    if (m_siren.GetState().m_pController != m_siren.GetState().m_pPendingInitialization &&
+        game::CARSFX_Siren::IsInstance(m_siren.GetState().m_pController) && g_pGame->pPlatform->pMemory->IsReadable(
             m_siren.GetState().m_pOwner,
-            game::CarSfxContainer::MinimumReadableSize
+            game::CARSFX_Container::MinimumReadableSize
         ) && m_siren.GetState().m_pOwner->State() == audioState)
     {
         return true;
     }
 
-    auto* cursor = owner->ActiveComponents();
-    game::CarSfxComponent* tail = nullptr;
-    for (std::size_t i = 0; cursor && i < kMaximumSfxComponents; ++i)
+    game::CARSFX_Siren* siren = nullptr;
+    const auto preparation = owner->PrepareSiren(siren);
+    using Status = game::CARSFX_Container::SirenPreparationStatus;
+    if (preparation == Status::Existing && siren != m_siren.GetState().m_pPendingInitialization)
     {
-        if (!g_pGame->pPlatform->pMemory->IsReadable(cursor, game::layout::IntrusiveListLinkSize))
+        m_siren.GetState().m_pController = siren;
+        m_siren.GetState().m_pOwner = owner;
+        return true;
+    }
+    if (preparation != Status::Created && preparation != Status::Existing)
+    {
+        if (preparation == Status::UnsupportedMixers)
         {
-            return false;
+            g_pGame->pPlatform->LogMessage("unsupported speed.exe: CARSFX fallback mixer mismatch");
         }
-        if (IsCarSfxSiren(cursor))
+        else if (preparation == Status::UnsupportedFactory)
         {
-            m_siren.GetState().m_pController = static_cast<game::CarSfxSiren*>(cursor);
-            m_siren.GetState().m_pOwner = owner;
-            return true;
+            g_pGame->pPlatform->LogMessage("unsupported speed.exe: CARSFX_Siren factory mismatch");
         }
-        tail = cursor;
-        cursor = static_cast<game::CarSfxComponent*>(cursor->Next());
-    }
-    if (cursor)
-    {
         return false;
     }
-
-    auto* context = owner->Context();
-    if (!g_pGame->pPlatform->pMemory->IsReadable(context, game::CarSfxContext::MinimumReadableSize))
-    {
-        return false;
-    }
-    auto* assignDefaultMixersTarget = reinterpret_cast<std::uint8_t*>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::function::AssignDefaultCarSfxMixers
-    ));
-    if (!g_pGame->pPlatform->pMemory->IsReadable(
-            assignDefaultMixersTarget,
-            sizeof(kExpectedAssignDefaultCarSfxMixersPrologue)
-        ) || std::memcmp(
-            assignDefaultMixersTarget,
-            kExpectedAssignDefaultCarSfxMixersPrologue,
-            sizeof(kExpectedAssignDefaultCarSfxMixersPrologue)
-        ) != 0)
-    {
-        g_pGame->pPlatform->LogMessage("unsupported speed.exe: CARSFX fallback mixer mismatch");
-        return false;
-    }
-    auto* createSirenTarget = reinterpret_cast<std::uint8_t*>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::function::CreateCarSfxSiren
-    ));
-    if (!g_pGame->pPlatform->pMemory->IsReadable(createSirenTarget, sizeof(kExpectedCreateCarSfxSirenPrologue)) ||
-        std::memcmp(
-            createSirenTarget,
-            kExpectedCreateCarSfxSirenPrologue,
-            sizeof(kExpectedCreateCarSfxSirenPrologue)
-        ) != 0)
-    {
-        g_pGame->pPlatform->LogMessage("unsupported speed.exe: CARSFX_Siren factory mismatch");
-        return false;
-    }
-    const auto createSiren = reinterpret_cast<CreateCarSfxSirenFn>(createSirenTarget);
-    auto* siren = static_cast<game::CarSfxSiren*>(createSiren(0));
-    if (!g_pGame->pPlatform->pMemory->IsReadable(siren, game::CarSfxSiren::Size) || !IsCarSfxSiren(siren))
-    {
-        return false;
-    }
-
-    siren->Key() = BuildCarSfxComponentKey(context->OwnerType(), owner->Channel(), game::CarSfxSiren::ComponentBit);
-    using BindFn = void(CPA_THISCALL*)(void*, void*);
-    const auto bind = g_pGame->pPlatform->pMemory->VirtualFunction<BindFn>(siren, game::slot::CarSfxBind);
-    using InitializeFn = void(CPA_THISCALL*)(void*);
-    const auto initialize = g_pGame->pPlatform->pMemory->VirtualFunction<InitializeFn>(
-        siren,
-        game::slot::CarSfxInitialize
-    );
-    if (!bind || !initialize)
-    {
-        return false;
-    }
-    bind(siren, owner);
-
-    siren->Next() = nullptr;
-    if (tail)
-    {
-        tail->Next() = siren;
-    }
-    else
-    {
-        owner->ActiveComponents() = siren;
-    }
-    ++owner->ActiveComponentCount();
-
-    // The normal player mask has no siren route, but the game provides a
-    // safe fallback pass for components without explicit mixers. It assigns
-    // the same global controls used by native CARSFX and marks them dirty so
-    // pause/menu/master-volume changes continue to propagate.
-    const auto assignDefaultMixers = reinterpret_cast<AssignDefaultCarSfxMixersFn>(assignDefaultMixersTarget);
-    assignDefaultMixers(owner);
+    // The native bind callback can already publish m_pController. Keep this
+    // separate readiness marker until both mixer assignment and Initialize succeed.
+    m_siren.GetState().m_pPendingInitialization = siren;
     if (!g_pGame->pPlatform->pMemory->IsReadable(siren->PrimaryMixer(), sizeof(m_siren.GetState().m_primaryMixer)) || !
         g_pGame->pPlatform->pMemory->IsReadable(siren->ActiveMixer(), sizeof(m_siren.GetState().m_activeMixer)))
     {
         return false;
     }
-    std::memcpy(&m_siren.GetState().m_primaryMixer, siren->PrimaryMixer(), sizeof(m_siren.GetState().m_primaryMixer));
-    std::memcpy(&m_siren.GetState().m_activeMixer, siren->ActiveMixer(), sizeof(m_siren.GetState().m_activeMixer));
-    m_siren.GetState().m_nBasePitchCents = m_siren.GetState().m_activeMixer.PitchCents();
-    m_siren.GetState().m_nPitchCents = m_siren.GetState().m_nBasePitchCents;
+    if (siren->PrimaryMixer() != &m_siren.GetState().m_primaryMixer ||
+        siren->ActiveMixer() != &m_siren.GetState().m_activeMixer)
+    {
+        std::memcpy(&m_siren.GetState().m_primaryMixer, siren->PrimaryMixer(), sizeof(m_siren.GetState().m_primaryMixer));
+        std::memcpy(&m_siren.GetState().m_activeMixer, siren->ActiveMixer(), sizeof(m_siren.GetState().m_activeMixer));
+        m_siren.GetState().m_nBasePitchCents = m_siren.GetState().m_activeMixer.PitchCents();
+        m_siren.GetState().m_nPitchCents = m_siren.GetState().m_nBasePitchCents;
+    }
     m_siren.GetState().m_activeMixer.SetSirenVolumePercent(PlayerSirenVolumePercent());
     m_siren.GetState().m_bMixerMuted = m_siren.GetState().m_nLiveState == kNativeSirenOff || !g_pGame->pPursuit->
                                        PolicePlayerMode(nullptr, nullptr);
@@ -643,8 +524,12 @@ bool CSoundSystem::EnsurePlayerSiren(game::CarSfxContainer* owner, game::Vehicle
     }
     siren->PrimaryMixer() = &m_siren.GetState().m_primaryMixer;
     siren->ActiveMixer() = &m_siren.GetState().m_activeMixer;
-    initialize(siren);
+    if (!siren->Initialize())
+    {
+        return false;
+    }
 
+    m_siren.GetState().m_pPendingInitialization = nullptr;
     m_siren.GetState().m_pController = siren;
     m_siren.GetState().m_pOwner = owner;
     if (!m_siren.GetDiagnostics().m_bDeferredCreatedLogged)
@@ -658,7 +543,8 @@ bool CSoundSystem::EnsurePlayerSiren(game::CarSfxContainer* owner, game::Vehicle
 void CSoundSystem::SubmitPlayerSirenMixer()
 {
     auto* siren = m_siren.GetState().m_pController;
-    if (!g_pGame->pPlatform->pMemory->IsReadable(siren, game::CarSfxSiren::Size) || !IsCarSfxSiren(siren) || siren->
+    if (siren == m_siren.GetState().m_pPendingInitialization ||
+        !g_pGame->pPlatform->pMemory->IsReadable(siren, game::CARSFX_Siren::Size) || !game::CARSFX_Siren::IsInstance(siren) || siren->
         ActiveMixer() != &m_siren.GetState().m_activeMixer)
     {
         return;
@@ -667,15 +553,7 @@ void CSoundSystem::SubmitPlayerSirenMixer()
     // During pause the normal CARSFX frame pass is suspended. Submit one
     // update to the already existing voice so the gain transition is applied
     // immediately. Voice() remains intact, so this cannot create a duplicate.
-    using UpdateSoundFn = void(CPA_THISCALL*)(void*);
-    const auto updateSound = g_pGame->pPlatform->pMemory->VirtualFunction<UpdateSoundFn>(
-        siren,
-        game::slot::CarSfxUpdateSound
-    );
-    if (updateSound)
-    {
-        updateSound(siren);
-    }
+    siren->UpdateSound();
 }
 
 void CSoundSystem::SetPlayerSirenMixerMuted(bool shouldMute)
@@ -704,28 +582,11 @@ int CSoundSystem::PlayerSirenVolumePercent()
         return g_pGame->pPlatform->Configuration().m_nSirenVolumePercent;
     }
 
-    // AOCarVol::OnChange (0x50F320) writes UserProfile +0x64 and
-    // publishes its audio block at +0x4C through 0x4AECB0. AudioManager
-    // stores that block at +0x24; car volume is the float at block +0x18.
-    // The added PlayerCar siren uses a fallback mixer, which has no
-    // car-volume input. Read the live setting instead of assuming routing.
-    auto** managerSlot = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::global::AudioManager
-    ));
-    if (!g_pGame->pPlatform->pMemory->IsReadable(managerSlot) || !g_pGame->pPlatform->pMemory->IsReadable(
-            *managerSlot,
-            game::layout::AudioManagerSettingsExtent
-        ))
-    {
-        return 0;
-    }
-    void* settings = game::Field<void*>(*managerSlot, game::layout::AudioManagerSettings);
-    if (!g_pGame->pPlatform->pMemory->IsReadable(settings, game::layout::AudioSettingsCarVolumeExtent))
-    {
-        return 0;
-    }
-    const float volume = game::Field<float>(settings, game::layout::AudioSettingsCarVolume);
-    if (!std::isfinite(volume))
+    // The fallback siren mixer has no native car-volume input. Convert the
+    // live game setting here, where the police siren's volume policy belongs.
+    const auto* manager = game::AudioManager::Get();
+    float volume = 0.0f;
+    if (!manager || !manager->ReadCarVolume(volume))
     {
         return 0;
     }
@@ -735,18 +596,8 @@ int CSoundSystem::PlayerSirenVolumePercent()
 
 float CSoundSystem::PlayerSirenTimeScale()
 {
-    auto** clockSlot = reinterpret_cast<game::SimulationClock**>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::global::SimulationClock
-    ));
-    if (!g_pGame->pPlatform->pMemory->IsReadable(clockSlot) || !*clockSlot || !g_pGame->pPlatform->pMemory->IsReadable(
-            *clockSlot,
-            game::SimulationClock::MinimumReadableSize
-        ))
-    {
-        return 1.0f;
-    }
-
-    return SirenMath::ClampTimeScale((*clockSlot)->TimeScale());
+    const auto* clock = game::SimulationClock::Get();
+    return clock ? SirenMath::ClampTimeScale(clock->TimeScale()) : 1.0f;
 }
 
 bool CSoundSystem::UpdatePlayerSirenPitch()
