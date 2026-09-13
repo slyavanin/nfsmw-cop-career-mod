@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include <windows.h>
 
 #include "nfs/mw05/native.hpp"
@@ -32,7 +34,7 @@ struct SPoliceSirenState
     void* m_pRecentContainers[MAX_RECENT_CONTAINERS]{};
     game::CarSfxSiren* m_pController = nullptr;
     game::CarSfxContainer* m_pOwner = nullptr;
-    void* m_pPlayerSimable = nullptr;
+    native::ISimable* m_pPlayerSimable = nullptr;
     game::SirenMixerControls m_primaryMixer{};
     game::SirenMixerControls m_activeMixer{};
     int m_nLiveState = -1;

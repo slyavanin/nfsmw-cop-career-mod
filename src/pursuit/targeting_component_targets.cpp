@@ -1,4 +1,5 @@
 #include "pursuit/targeting_component.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
 #include "audio/constants/audio_constants.hpp"
@@ -14,6 +15,7 @@
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
+#include "nfs/vehicle_audio.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/pursuit_component.hpp"
@@ -42,6 +44,21 @@ using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
 
+namespace
+{
+void RefreshTargetVehicleContext(PursuitTarget& target, const IVehicleView& vehicle, const Vector3* playerPosition)
+{
+    const auto ai = vehicle.GetAIVehiclePtr();
+    target.vehicleAi = ai.GetNativeObject();
+    target.pursuit = ai.GetPursuit().GetNativeObject();
+    const auto* position = vehicle.GetPosition();
+    if (playerPosition && position)
+    {
+        target.distanceToPlayerSquared = DistanceSquared(*playerPosition, *position);
+    }
+}
+} // namespace
+
 void TargetingComponent::ObservePoliceRacePursuitContinuation()
 {
     if (!m_raceComponent.PoliceArrestRaceActive() || (
@@ -51,7 +68,7 @@ void TargetingComponent::ObservePoliceRacePursuitContinuation()
         return;
     }
 
-    void* targetSimable = m_pursuitComponent.Pursuit().GetSession().IsActive()
+    native::ISimable* targetSimable = m_pursuitComponent.Pursuit().GetSession().IsActive()
                               ? m_pursuitComponent.Pursuit().GetSession().activeTarget
                               : m_pursuitComponent.Pursuit().GetSession().candidateTarget;
     if (!GameMemory::IsReadable(targetSimable))
@@ -95,7 +112,7 @@ bool TargetingComponent::SuspendPoliceRacePursuit(EPolicePursuitTransitionReason
     return true;
 }
 
-bool TargetingComponent::UpdateContinuedPursuit(void* playerVehicle, void* playerSimable, DWORD now)
+bool TargetingComponent::UpdateContinuedPursuit(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now)
 {
     const GRaceStatusView raceStatus = GRaceStatusView::Get();
     if (!raceStatus.IsFreeroam() || !m_pursuitComponent.PursuitContinuation().IsPending())
@@ -229,9 +246,9 @@ bool TargetingComponent::IsSelectablePursuitTarget(const PursuitTargetContext& t
 }
 
 void TargetingComponent::RestorePreviousPursuitTarget(
-    void* playerVehicle,
-    void* playerSimable,
-    void* previousTarget,
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
+    native::ISimable* previousTarget,
     bool policeRace
 )
 {
@@ -258,8 +275,8 @@ void TargetingComponent::RestorePreviousPursuitTarget(
 }
 
 void TargetingComponent::UpdatePursuitTargetSelection(
-    void* playerVehicle,
-    void* playerSimable,
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
     bool policeRace,
     DWORD now
 )
@@ -283,7 +300,7 @@ void TargetingComponent::UpdatePursuitTargetSelection(
         }
         else if (auto* nextTarget = SelectNextPursuitTarget(policeRace))
         {
-            void* previousTarget = m_pursuitComponent.Pursuit().GetSession().activeTarget;
+            native::ISimable* previousTarget = m_pursuitComponent.Pursuit().GetSession().activeTarget;
             if (selector.RequestSwitch(previousTarget, nextTarget->simable, now))
             {
                 m_audioComponent.State().m_dwSuppressLostVisualUntil = now + kLostVisualHandoffSuppressionMs;
@@ -337,7 +354,7 @@ void TargetingComponent::UpdatePursuitTargetSelection(
 
     void* existingPursuit = ResolveExistingPursuitForTarget(*requested);
     const CAICopManager copManager = CAICopManager::Get();
-    void* nativeRequest = copManager.GetPursuitRequestVehicle();
+    native::IVehicle* nativeRequest = copManager.GetPursuitRequestVehicle();
     if (!existingPursuit && (!copManager.AllowsNewPursuits() || (nativeRequest && nativeRequest != playerVehicle)))
     {
         // Preserve the old pursuit until the stock one-frame request
@@ -350,8 +367,8 @@ void TargetingComponent::UpdatePursuitTargetSelection(
         return;
     }
 
-    void* previousTarget = selector.GetPreviousTarget();
-    void* previousPursuit = m_pursuitComponent.Pursuit().NativePursuit();
+    native::ISimable* previousTarget = selector.GetPreviousTarget();
+    native::IPursuit* previousPursuit = m_pursuitComponent.Pursuit().NativePursuit();
     m_pursuitComponent.Pursuit().GetRadio().BeginTargetSwitch(previousPursuit, now);
     m_pursuitComponent.Pursuit().GetBullhorn().Clear();
     m_pursuitComponent.Pursuit().GetDiagnostics().m_pRadioPromotedPursuit = nullptr;
@@ -367,7 +384,7 @@ void TargetingComponent::UpdatePursuitTargetSelection(
     if (!dispatched)
     {
         copManager.ClearPursuitRequestVehicleIf(playerVehicle);
-        InterlockedExchangePointer(&m_pursuitComponent.Pursuit().PendingVehicle(), nullptr);
+        m_pursuitComponent.Pursuit().PendingVehicle().Exchange(nullptr);
         m_pursuitComponent.DetachPlayerFromPursuit();
         selector.CancelSwitch();
         RestorePreviousPursuitTarget(playerVehicle, playerSimable, previousTarget, policeRace);
@@ -379,7 +396,7 @@ void TargetingComponent::UpdatePursuitTargetSelection(
     m_log("police-player detached from previous pursuit " "and dispatched to selected target");
 }
 
-void TargetingComponent::RefreshPursuitTargets(void* playerVehicle, void* playerSimable)
+void TargetingComponent::RefreshPursuitTargets(native::IVehicle* playerVehicle, native::ISimable* playerSimable)
 {
     PursuitTargetContext refreshed[kMaxRaceEntries]{};
     int refreshedCount = 0;
@@ -397,7 +414,7 @@ void TargetingComponent::RefreshPursuitTargets(void* playerVehicle, void* player
     for (int i = 0; i < count; ++i)
     {
         const auto racer = race.GetRacer(i);
-        void* simable = racer.GetSimable();
+        native::ISimable* simable = racer.GetSimable();
         if (!simable || simable == playerSimable)
         {
             continue;
@@ -419,12 +436,7 @@ void TargetingComponent::RefreshPursuitTargets(void* playerVehicle, void* player
         const auto* previous = PreviousTarget(simable, target.vehicle, worldGeneration);
         if (previous)
         {
-            target.arrestedInFreeRoam = previous->arrestedInFreeRoam;
-            target.arrestedAt = previous->arrestedAt;
-            target.despawnRequested = previous->despawnRequested;
-            target.arrestStopApplied = previous->arrestStopApplied;
-            target.arrestPhysicsApplied = previous->arrestPhysicsApplied;
-            target.nextArrestStopEnforcement = previous->nextArrestStopEnforcement;
+            target.RetainArrestState(*previous);
         }
         target.stableRefreshCount = previous && previous->source == EPursuitTargetSource::Race
                                         ? previous->stableRefreshCount + 1u
@@ -434,21 +446,10 @@ void TargetingComponent::RefreshPursuitTargets(void* playerVehicle, void* player
             target.lastPursuitHeat = previous->lastPursuitHeat;
         }
         target.raceIndex = i;
-        const IVehicleAIView ai = vehicle.GetAIVehiclePtr();
-        target.vehicleAi = ai.GetNativeObject();
-        target.pursuit = ai.GetPursuit().GetNativeObject();
-        const Vector3* position = vehicle.GetPosition();
-        if (playerPosition && position)
-        {
-            target.distanceToPlayerSquared = DistanceSquared(*playerPosition, *position);
-        }
+        RefreshTargetVehicleContext(target, vehicle, playerPosition);
     }
 
-    for (int i = 0; i < kMaxRaceEntries; ++i)
-    {
-        m_pursuitComponent.Pursuit().GetTargets()[i] = i < refreshedCount ? refreshed[i] : PursuitTargetContext{};
-    }
-    m_pursuitComponent.Pursuit().TargetCount() = refreshedCount;
+    m_pursuitComponent.Pursuit().ReplaceTargets(refreshed, refreshedCount);
 
     if (!FindPursuitTarget(m_pursuitComponent.Pursuit().FocusTarget()))
     {
@@ -473,7 +474,7 @@ void TargetingComponent::RefreshPursuitTargets(void* playerVehicle, void* player
     }
 }
 
-void* TargetingComponent::SelectStableRacer(void* playerVehicle)
+native::ISimable* TargetingComponent::SelectStableRacer(native::IVehicle* playerVehicle)
 {
     if (FindPursuitTarget(m_pursuitComponent.Pursuit().FocusTarget()))
     {
@@ -483,56 +484,16 @@ void* TargetingComponent::SelectStableRacer(void* playerVehicle)
     return m_pursuitComponent.Pursuit().FocusTarget();
 }
 
-game::ActiveVehicleAudioComponent** TargetingComponent::ActiveVehicleComponents(int* countOut)
-{
-    if (countOut)
-    {
-        *countOut = 0;
-    }
-    auto* listSlot = reinterpret_cast<std::uintptr_t*>(GameMemory::Rebase(
-        game::address::global::ActiveVehicleAudioComponents
-    ));
-    auto* countSlot = reinterpret_cast<int*>(GameMemory::Rebase(
-        game::address::global::ActiveVehicleAudioComponentCount
-    ));
-    if (!GameMemory::IsReadable(listSlot) || !GameMemory::IsReadable(countSlot))
-    {
-        return nullptr;
-    }
-    const int count = *countSlot;
-    auto** components = reinterpret_cast<game::ActiveVehicleAudioComponent**>(*listSlot);
-    if (!components || count <= 0 || count > kMaxActiveVehicleComponents || !GameMemory::IsReadable(
-            components,
-            static_cast<std::size_t>(count) * sizeof(void*)
-        ))
-    {
-        return nullptr;
-    }
-    if (countOut)
-    {
-        *countOut = count;
-    }
-    return components;
-}
-
 bool TargetingComponent::IsTargetPresentInCurrentComponents(const PursuitTargetContext& target)
 {
     if (!target.simable || !target.vehicle)
     {
         return false;
     }
-    int componentCount = 0;
-    auto** components = ActiveVehicleComponents(&componentCount);
-    for (int index = 0; components && index < componentCount; ++index)
+    const auto components = nfs::ActiveVehicleAudioList::Get();
+    for (int index = 0; index < components.GetCount(); ++index)
     {
-        auto* component = components[index];
-        if (!GameMemory::IsReadable(component, game::ActiveVehicleAudioComponent::MinimumReadableSize))
-        {
-            continue;
-        }
-        auto* body = component->Vehicle();
-        if (!GameMemory::IsReadable(body, game::PhysicsVehicle::MinimumReadableSize) || body->Simable() != target.
-            simable)
+        if (components.GetSimable(index) != target.simable)
         {
             continue;
         }
@@ -558,28 +519,17 @@ bool TargetingComponent::IsCurrentWorldTarget(const PursuitTargetContext& target
     return IsTargetPresentInCurrentComponents(target);
 }
 
-void TargetingComponent::RefreshFreeRoamTargets(void* playerVehicle, void* playerSimable)
+void TargetingComponent::RefreshFreeRoamTargets(native::IVehicle* playerVehicle, native::ISimable* playerSimable)
 {
     PursuitTargetContext refreshed[kMaxRaceEntries]{};
     int refreshedCount = 0;
     const DWORD now = GetTickCount();
     const std::uint32_t worldGeneration = m_pursuitComponent.Lifecycle().GetWorldGeneration();
-    int componentCount = 0;
-    auto** components = ActiveVehicleComponents(&componentCount);
+    const auto components = nfs::ActiveVehicleAudioList::Get();
     const Vector3* playerPosition = IVehicleView(playerVehicle).GetPosition();
-    for (int i = 0; components && i < componentCount && refreshedCount < kMaxRaceEntries; ++i)
+    for (int i = 0; i < components.GetCount() && refreshedCount < kMaxRaceEntries; ++i)
     {
-        auto* component = components[i];
-        if (!GameMemory::IsReadable(component, game::ActiveVehicleAudioComponent::MinimumReadableSize))
-        {
-            continue;
-        }
-        auto* body = component->Vehicle();
-        if (!GameMemory::IsReadable(body, game::PhysicsVehicle::MinimumReadableSize))
-        {
-            continue;
-        }
-        void* simable = body->Simable();
+        native::ISimable* simable = components.GetSimable(i);
         if (!simable || simable == playerSimable)
         {
             continue;
@@ -616,12 +566,7 @@ void TargetingComponent::RefreshFreeRoamTargets(void* playerVehicle, void* playe
         if (previous)
         {
             target.lastPursuitHeat = previous->lastPursuitHeat;
-            target.arrestedInFreeRoam = previous->arrestedInFreeRoam;
-            target.arrestStopApplied = previous->arrestStopApplied;
-            target.arrestPhysicsApplied = previous->arrestPhysicsApplied;
-            target.arrestedAt = previous->arrestedAt;
-            target.despawnRequested = previous->despawnRequested;
-            target.nextArrestStopEnforcement = previous->nextArrestStopEnforcement;
+            target.RetainArrestState(*previous);
         }
         const float speed = IVehicleView(target.vehicle).GetAbsoluteSpeed();
         if (!target.arrestedInFreeRoam && std::isfinite(speed) && speed >= m_config.m_fSpeedLimit)
@@ -632,22 +577,11 @@ void TargetingComponent::RefreshFreeRoamTargets(void* playerVehicle, void* playe
                                          speedingSince >= m_config.m_dwDetectionConfirmation;
         }
         target.raceIndex = refreshedCount;
-        const IVehicleAIView ai = vehicle.GetAIVehiclePtr();
-        target.vehicleAi = ai.GetNativeObject();
-        target.pursuit = ai.GetPursuit().GetNativeObject();
-        const Vector3* position = vehicle.GetPosition();
-        if (playerPosition && position)
-        {
-            target.distanceToPlayerSquared = DistanceSquared(*playerPosition, *position);
-        }
+        RefreshTargetVehicleContext(target, vehicle, playerPosition);
         ++refreshedCount;
     }
 
-    for (int i = 0; i < kMaxRaceEntries; ++i)
-    {
-        m_pursuitComponent.Pursuit().GetTargets()[i] = i < refreshedCount ? refreshed[i] : PursuitTargetContext{};
-    }
-    m_pursuitComponent.Pursuit().TargetCount() = refreshedCount;
+    m_pursuitComponent.Pursuit().ReplaceTargets(refreshed, refreshedCount);
     const auto* focused = FindPursuitTarget(m_pursuitComponent.Pursuit().FocusTarget());
     if (!focused || focused->arrestedInFreeRoam)
     {
@@ -684,7 +618,7 @@ void TargetingComponent::SynchronizeRacerHeat()
     }
 }
 
-PursuitTargetContext* TargetingComponent::SelectBalancedTarget(void* copVehicle, bool actionableViolationOnly)
+PursuitTargetContext* TargetingComponent::SelectBalancedTarget(native::IVehicle* copVehicle, bool actionableViolationOnly)
 {
     const Vector3* copPosition = IVehicleView(copVehicle).GetPosition();
     PursuitTargetContext* best = nullptr;
@@ -772,13 +706,13 @@ void TargetingComponent::RefreshNativePursuitState()
     }
 }
 
-void TargetingComponent::RetargetAllCops(void* playerVehicle, void* playerSimable, void* racer)
+void TargetingComponent::RetargetAllCops(native::IVehicle* playerVehicle, native::ISimable* playerSimable, native::ISimable* racer)
 {
     (void)playerVehicle;
-    void* pursuit = IPursuitView(m_pursuitComponent.Pursuit().NativePursuit()).IsValid()
+    native::IPursuit* pursuit = IPursuitView(m_pursuitComponent.Pursuit().NativePursuit()).IsValid()
                         ? m_pursuitComponent.Pursuit().NativePursuit()
                         : nullptr;
-    void* globalTarget = pursuit ? IPursuitView(pursuit).GetTarget().GetNativeObject() : nullptr;
+    native::AITarget* globalTarget = pursuit ? IPursuitView(pursuit).GetTarget().GetNativeObject() : nullptr;
     if (racer)
     {
         m_pursuitComponent.Acquire(globalTarget, racer);
@@ -843,7 +777,7 @@ PursuitTargetContext* TargetingComponent::SelectNextPursuitTarget(bool policeRac
         return nullptr;
     }
 
-    void* anchor = m_pursuitComponent.Pursuit().GetTargetSelector().HasRequest()
+    native::ISimable* anchor = m_pursuitComponent.Pursuit().GetTargetSelector().HasRequest()
                        ? m_pursuitComponent.Pursuit().GetTargetSelector().GetRequestedTarget()
                        : m_pursuitComponent.Pursuit().GetSession().activeTarget;
     int anchorIndex = -1;
@@ -872,8 +806,8 @@ PursuitTargetContext* TargetingComponent::SelectNextPursuitTarget(bool policeRac
 }
 
 const PursuitTargetContext* TargetingComponent::PreviousTarget(
-    void* simable,
-    void* vehicle,
+    native::ISimable* simable,
+    native::IVehicle* vehicle,
     std::uint32_t worldGeneration
 )
 {
@@ -883,65 +817,50 @@ const PursuitTargetContext* TargetingComponent::PreviousTarget(
                : nullptr;
 }
 
-bool TargetingComponent::VehicleCanBePursued(void* vehicle)
+bool TargetingComponent::VehicleCanBePursued(native::IVehicle* vehicle)
 {
-    return IVehicleView(vehicle).FindInterface(game::address::function::GetPerpetratorInterfaceHandle) != nullptr;
+    return IVehicleView(vehicle).GetPerpetrator() != nullptr;
 }
 
-bool TargetingComponent::IsPoliceVehicle(void* vehicle, void* ai)
+bool TargetingComponent::IsPoliceVehicle(native::IVehicle* vehicle, native::IVehicleAI* ai)
 {
     return ai && (IVehicleAIView(ai).IsPoliceUnit() || IVehicleView::IsPoliceName(
                       IVehicleView(vehicle).GetVehicleName()
                   ));
 }
 
-void TargetingComponent::AssignCopGoal(void* ai, PursuitTargetContext* target)
+void TargetingComponent::AssignCopGoal(native::IVehicleAI* ai, PursuitTargetContext* target)
 {
     if (!ai || !target || !m_hooks.m_pSetCopGoal || !IsCurrentWorldTarget(*target))
     {
         return;
     }
     ++target->assignedCops;
-    auto* goal = static_cast<std::uint8_t*>(ai) + game::layout::AiCopPursuitInterfaceDelta;
-    m_hooks.m_pSetCopGoal(goal, nullptr, target->simable);
+    IVehicleAIView(ai).GetPursuitAI().StartPursuit(
+        m_hooks.m_pSetCopGoal, nullptr, target->simable
+    );
 }
 
-void TargetingComponent::RepairCopTargets(void* playerSimable)
+void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
 {
     for (int i = 0; i < m_pursuitComponent.Pursuit().TargetCount(); ++i)
     {
         m_pursuitComponent.Pursuit().GetTargets()[i].assignedCops = 0;
     }
 
-    int componentCount = 0;
-    auto** components = ActiveVehicleComponents(&componentCount);
-    if (!components)
-    {
-        return;
-    }
-
+    const auto components = nfs::ActiveVehicleAudioList::Get();
     // Count valid native assignments first. This makes new/incorrect cops
     // choose the least-covered racer instead of all selecting racer zero.
-    for (int i = 0; i < componentCount; ++i)
+    for (int i = 0; i < components.GetCount(); ++i)
     {
-        auto* component = components[i];
-        if (!GameMemory::IsReadable(component, game::ActiveVehicleAudioComponent::MinimumReadableSize))
-        {
-            continue;
-        }
-        auto* body = component->Vehicle();
-        if (!GameMemory::IsReadable(body, game::PhysicsVehicle::MinimumReadableSize))
-        {
-            continue;
-        }
-        void* simable = body->Simable();
-        void* vehicle = IVehicleView::Find(ISimableView(simable)).GetNativeObject();
-        void* ai = vehicle ? IVehicleView(vehicle).GetAIVehiclePtr().GetNativeObject() : nullptr;
+        native::ISimable* simable = components.GetSimable(i);
+        native::IVehicle* vehicle = IVehicleView::Find(ISimableView(simable)).GetNativeObject();
+        native::IVehicleAI* ai = vehicle ? IVehicleView(vehicle).GetAIVehiclePtr().GetNativeObject() : nullptr;
         if (simable == playerSimable || !IsPoliceVehicle(vehicle, ai))
         {
             continue;
         }
-        void* assignedSimable = nfs::AITargetView(IVehicleAIView(ai).GetTarget().GetNativeObject()).GetSimable();
+        native::ISimable* assignedSimable = nfs::AITargetView(IVehicleAIView(ai).GetTarget().GetNativeObject()).GetSimable();
         auto* assigned = FindPursuitTarget(assignedSimable);
         if (assigned)
         {
@@ -950,21 +869,11 @@ void TargetingComponent::RepairCopTargets(void* playerSimable)
     }
 
     int policeCount = 0;
-    for (int i = 0; i < componentCount; ++i)
+    for (int i = 0; i < components.GetCount(); ++i)
     {
-        auto* component = components[i];
-        if (!GameMemory::IsReadable(component, game::ActiveVehicleAudioComponent::MinimumReadableSize))
-        {
-            continue;
-        }
-        auto* body = component->Vehicle();
-        if (!GameMemory::IsReadable(body, game::PhysicsVehicle::MinimumReadableSize))
-        {
-            continue;
-        }
-        void* simable = body->Simable();
-        void* vehicle = IVehicleView::Find(ISimableView(simable)).GetNativeObject();
-        void* ai = vehicle ? IVehicleView(vehicle).GetAIVehiclePtr().GetNativeObject() : nullptr;
+        native::ISimable* simable = components.GetSimable(i);
+        native::IVehicle* vehicle = IVehicleView::Find(ISimableView(simable)).GetNativeObject();
+        native::IVehicleAI* ai = vehicle ? IVehicleView(vehicle).GetAIVehiclePtr().GetNativeObject() : nullptr;
         if (simable == playerSimable || !IsPoliceVehicle(vehicle, ai))
         {
             continue;
@@ -982,8 +891,8 @@ void TargetingComponent::RepairCopTargets(void* playerSimable)
         }
 
 
-        void* personalTarget = IVehicleAIView(ai).GetTarget().GetNativeObject();
-        void* assignedSimable = nfs::AITargetView(personalTarget).GetSimable();
+        native::AITarget* personalTarget = IVehicleAIView(ai).GetTarget().GetNativeObject();
+        native::ISimable* assignedSimable = nfs::AITargetView(personalTarget).GetSimable();
         if (!assignedSimable)
         {
             // A collision reaction may have enabled emergency equipment

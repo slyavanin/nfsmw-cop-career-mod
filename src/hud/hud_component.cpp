@@ -1,4 +1,5 @@
 #include "hud/hud_component.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
 #include "backup/backup_component.hpp"
@@ -19,6 +20,7 @@
 #include "nfs/perpetrator.hpp"
 #include "nfs/pursuit.hpp"
 #include "nfs/vehicle.hpp"
+#include "nfs/vehicle_audio.hpp"
 #include "pursuit/pursuit_component.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "pursuit/types/pursuit_target.hpp"
@@ -178,7 +180,7 @@ void* HudComponent::OnHudPackageLoad(void* manager, const char* packageName, std
     return stockPackage;
 }
 
-bool HudComponent::AnyPoliceHasDirectViewOf(void* vehicle)
+bool HudComponent::AnyPoliceHasDirectViewOf(native::IVehicle* vehicle)
 {
     const IVehicleView racer(vehicle);
     const IVehicleView player(m_pursuitComponent.Player().GetVehicle());
@@ -187,25 +189,10 @@ bool HudComponent::AnyPoliceHasDirectViewOf(void* vehicle)
         return true;
     }
 
-    int count = 0;
-    auto** components = m_targetingComponent.ActiveVehicleComponents(&count);
-    if (!components)
+    const auto components = nfs::ActiveVehicleAudioList::Get();
+    for (int i = 0; i < components.GetCount(); ++i)
     {
-        return false;
-    }
-    for (int i = 0; i < count; ++i)
-    {
-        const auto* component = components[i];
-        if (!GameMemory::IsReadable(component, game::ActiveVehicleAudioComponent::MinimumReadableSize))
-        {
-            continue;
-        }
-        auto* body = component->Vehicle();
-        if (!GameMemory::IsReadable(body, game::PhysicsVehicle::MinimumReadableSize))
-        {
-            continue;
-        }
-        const auto cop = ISimableView(body->Simable()).GetVehicle();
+        const auto cop = ISimableView(components.GetSimable(i)).GetVehicle();
         if (!cop.IsValid() || cop.GetNativeObject() == vehicle || cop.GetNativeObject() == player.GetNativeObject() || !
             cop.IsPoliceVehicle() || !cop.IsActive() || cop.IsDestroyed())
         {
@@ -302,7 +289,7 @@ bool HudComponent::BuildPoliceHudPanelText(char* text, int textCapacity, Pursuit
         return false;
     }
 
-    void* targetSimable = nullptr;
+    native::ISimable* targetSimable = nullptr;
     if (m_pursuitComponent.Pursuit().GetSession().IsActive())
     {
         targetSimable = m_pursuitComponent.Pursuit().GetSession().activeTarget;
@@ -388,7 +375,7 @@ bool HudComponent::BuildPoliceHudPanelText(char* text, int textCapacity, Pursuit
 
     if (m_pursuitComponent.Pursuit().GetSession().IsActive())
     {
-        void* pursuit = m_pursuitComponent.Pursuit().GetSession().activePursuit;
+        native::IPursuit* pursuit = m_pursuitComponent.Pursuit().GetSession().activePursuit;
         const int unitCount = IPursuitView(pursuit).IsValid()
                                   ? IPursuitView(pursuit).GetNumCops()
                                   : target->nativeCopCount;
@@ -587,7 +574,7 @@ void HudComponent::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
         return;
     }
     const auto board = hud.GetPursuitBoard();
-    void* pursuit = m_pursuitComponent.Pursuit().GetSession().activePursuit;
+    native::IPursuit* pursuit = m_pursuitComponent.Pursuit().GetSession().activePursuit;
     const bool active = m_pursuitComponent.PolicePlayerMode(nullptr, nullptr) && m_pursuitComponent.
                         PlayerPursuitPresentationActive();
     int unitCount = active ? IPursuitView(pursuit).GetNumCops() : 0;

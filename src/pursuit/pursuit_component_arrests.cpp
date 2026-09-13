@@ -1,4 +1,5 @@
 #include "pursuit/pursuit_component.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
 #include "audio/constants/audio_constants.hpp"
@@ -154,7 +155,7 @@ void PursuitComponent::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         }
     }
     EnforceFreeRoamArrests(now);
-    void* pursuit = m_pursuit.GetSession().activePursuit;
+    native::IPursuit* pursuit = m_pursuit.GetSession().activePursuit;
     const bool busted = m_pursuit.GetSession().IsActive() && IPursuitView(pursuit).IsValid() && (
                             debugArrest || IPursuitView(pursuit).IsPerpBusted() || IPursuitView(pursuit).
                             GetPursuitStatus() == PursuitStatus::Busted);
@@ -222,7 +223,7 @@ void PursuitComponent::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         // leaves detection blocked by an otherwise valid terminal task.
         m_audioComponent.SynchronizePoliceRadioContext();
         DetachPlayerFromPursuit();
-        InterlockedExchangePointer(&m_pursuit.PendingVehicle(), nullptr);
+        m_pursuit.PendingVehicle().Exchange(nullptr);
         m_pursuit.FocusTarget() = nullptr;
         m_pursuit.GetDetection() = {};
         m_pursuit.GetDetection().m_bPursuitKeyWasDown =

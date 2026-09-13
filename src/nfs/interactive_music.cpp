@@ -77,7 +77,7 @@ void CInteractiveMusicFlow::SetStopInteractiveOriginal(StopInteractiveMusicFn or
 }
 
 SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
-    void* pSoundAiActivity,
+    native::IActivity* pSoundAiActivity,
     const contracts::PursuitMusicRequest& update
 )
 {
@@ -173,7 +173,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     return result;
 }
 
-SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(void* pSoundAiActivity)
+SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(native::IActivity* pSoundAiActivity)
 {
     SInteractiveMusicFlowUpdate result{};
     void* pSoundAi = m_soundAi.ResolvePrimary(pSoundAiActivity);

@@ -1,22 +1,24 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 namespace cpa::nfs
 {
 class CPoliceVehicleRoster final
 {
 public:
     CPoliceVehicleRoster() = default;
-    CPoliceVehicleRoster(void** pVehicles, int nCapacity, int nCount);
+    CPoliceVehicleRoster(native::IVehicle** pVehicles, int nCapacity, int nCount);
 
     bool IsValid() const;
-    void** GetData() const;
+    native::IVehicle** GetData() const;
     int GetCapacity() const;
     int GetCount() const;
-    void* GetVehicle(int nIndex) const;
-    bool Contains(void* pVehicle) const;
+    native::IVehicle* GetVehicle(int nIndex) const;
+    bool Contains(native::IVehicle* pVehicle) const;
 
 private:
-    void** m_pVehicles = nullptr;
+    native::IVehicle** m_pVehicles = nullptr;
     int m_nCapacity = -1;
     int m_nCount = -1;
     bool m_bValid = false;
@@ -29,26 +31,26 @@ class CAICopManager final
 {
 public:
     CAICopManager() = default;
-    explicit CAICopManager(void* pNativeManager);
+    explicit CAICopManager(native::AICopManager* pNativeManager);
 
     static CAICopManager Get();
 
     bool IsValid() const;
-    void* GetNativeObject() const;
+    native::AICopManager* GetNativeObject() const;
     bool AllowsNewPursuits() const;
     int GetActivePoliceCount() const;
     int GetMaximumPoliceCount() const;
     bool SetMaximumPoliceCount(int nMaximum) const;
     int GetSupportRequestCount() const;
-    void* GetSupportRequestPursuit() const;
-    bool ClearSupportRequestIf(void* pPursuit) const;
-    void* GetPursuitRequestVehicle() const;
-    bool SetPursuitRequestVehicle(void* pVehicle) const;
-    bool ClearPursuitRequestVehicleIf(void* pVehicle) const;
+    native::IPursuit* GetSupportRequestPursuit() const;
+    bool ClearSupportRequestIf(native::IPursuit* pPursuit) const;
+    native::IVehicle* GetPursuitRequestVehicle() const;
+    bool SetPursuitRequestVehicle(native::IVehicle* pVehicle) const;
+    bool ClearPursuitRequestVehicleIf(native::IVehicle* pVehicle) const;
     CPoliceVehicleRoster GetPoliceVehicleRoster() const;
-    void* GetSpeechActivity() const;
+    native::IActivity* GetSpeechActivity() const;
 
 private:
-    void* m_pNativeManager = nullptr;
+    native::AICopManager* m_pNativeManager = nullptr;
 };
 } // namespace cpa::nfs

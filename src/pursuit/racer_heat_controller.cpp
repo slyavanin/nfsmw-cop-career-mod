@@ -1,4 +1,5 @@
 #include "pursuit/racer_heat_controller.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,7 @@ namespace
 {
 constexpr float kHeatUpdateTolerance = 0.01f;
 
-bool ContainsTarget(const PursuitTarget* pTargets, int nTargetCount, void* pSimable)
+bool ContainsTarget(const PursuitTarget* pTargets, int nTargetCount, native::ISimable* pSimable)
 {
     for (int index = 0; pTargets && index < nTargetCount; ++index)
     {
@@ -192,7 +193,7 @@ float CRacerHeatController::ClampMinimum(float fConfiguredMinimum, float fMaximu
     return fConfiguredMinimum > fMaximum ? fMaximum : fConfiguredMinimum;
 }
 
-CRacerHeatController::SEntry* CRacerHeatController::FindEntry(void* pSimable)
+CRacerHeatController::SEntry* CRacerHeatController::FindEntry(native::ISimable* pSimable)
 {
     for (auto& entry : m_entries)
     {
@@ -204,7 +205,7 @@ CRacerHeatController::SEntry* CRacerHeatController::FindEntry(void* pSimable)
     return nullptr;
 }
 
-CRacerHeatController::SEntry* CRacerHeatController::AllocateEntry(void* pSimable)
+CRacerHeatController::SEntry* CRacerHeatController::AllocateEntry(native::ISimable* pSimable)
 {
     if (SEntry* entry = FindEntry(pSimable))
     {

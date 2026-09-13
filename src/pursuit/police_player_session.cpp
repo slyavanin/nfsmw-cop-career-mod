@@ -14,7 +14,7 @@ void PolicePlayerPursuitSession::Reset()
     joinStartedAt = 0;
 }
 
-void PolicePlayerPursuitSession::SelectCandidate(void* targetSimable, std::uint32_t targetWorldGeneration)
+void PolicePlayerPursuitSession::SelectCandidate(native::ISimable* targetSimable, std::uint32_t targetWorldGeneration)
 {
     if (IsActive() || IsJoining() || HasJoinFailed())
     {
@@ -26,8 +26,8 @@ void PolicePlayerPursuitSession::SelectCandidate(void* targetSimable, std::uint3
 }
 
 void PolicePlayerPursuitSession::BeginJoin(
-    void* vehicle,
-    void* targetSimable,
+    native::IVehicle* vehicle,
+    native::ISimable* targetSimable,
     std::uint32_t timestamp,
     std::uint32_t targetWorldGeneration
 )
@@ -42,7 +42,7 @@ void PolicePlayerPursuitSession::BeginJoin(
     phase = PolicePursuitPhase::JoinPending;
 }
 
-bool PolicePlayerPursuitSession::Activate(void* pursuit, void* targetSimable, std::uint32_t targetWorldGeneration)
+bool PolicePlayerPursuitSession::Activate(native::IPursuit* pursuit, native::ISimable* targetSimable, std::uint32_t targetWorldGeneration)
 {
     if (!pursuit || !targetSimable)
     {
@@ -105,7 +105,7 @@ bool PolicePlayerPursuitSession::IsActive() const
     return phase == PolicePursuitPhase::Active || phase == PolicePursuitPhase::Cooldown;
 }
 
-bool PolicePlayerPursuitSession::OwnsPursuit(void* pursuit) const
+bool PolicePlayerPursuitSession::OwnsPursuit(native::IPursuit* pursuit) const
 {
     return IsActive() && activePursuit == pursuit;
 }

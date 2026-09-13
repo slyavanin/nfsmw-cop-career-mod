@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nfs/mw05/types.hpp"
+#include "nfs/pursuit_ai.hpp"
 
 #include <cstdint>
 
@@ -18,7 +19,9 @@ class ISimableView final
 public:
     using NativeType = NFSPluginSDK::MW05::ISimable;
     ISimableView() = default;
-    explicit ISimableView(void* pNativeSimable);
+    explicit ISimableView(NativeType* pNativeSimable);
+
+    static ISimableView GetPlayer();
 
     bool IsValid() const;
     NativeType* GetNativeObject() const;
@@ -35,13 +38,14 @@ class IVehicleAIView final
 public:
     using NativeType = NFSPluginSDK::MW05::IVehicleAI;
     IVehicleAIView() = default;
-    explicit IVehicleAIView(void* pNativeAI);
+    explicit IVehicleAIView(native::IVehicleAI* pNativeAI);
 
     bool IsValid() const;
     NativeType* GetNativeObject() const;
     bool IsPoliceUnit() const;
     bool HasGoal(const char* name) const;
     bool StartPatrol() const;
+    IPursuitAIView GetPursuitAI() const;
     IPursuitView GetPursuit() const;
     AITargetView GetTarget() const;
     IVehicleView GetVehicle() const;
@@ -57,7 +61,7 @@ class IVehicleView final
 public:
     using NativeType = NFSPluginSDK::MW05::IVehicle;
     IVehicleView() = default;
-    explicit IVehicleView(void* pNativeVehicle);
+    explicit IVehicleView(NativeType* pNativeVehicle);
 
     static IVehicleView Find(const ISimableView& simable);
 
@@ -76,6 +80,7 @@ public:
     bool IsDestroyed() const;
     bool IsActive() const;
     IVehicleAIView GetAIVehiclePtr() const;
+    native::IPerpetrator* GetPerpetrator() const;
     void* FindInterface(std::uintptr_t nHandleFunction) const;
     bool SetGlare(std::uint32_t nLight, bool bEnabled) const;
     bool SetPoliceLightChannels(std::uint32_t nChannels, bool bEnabled) const;

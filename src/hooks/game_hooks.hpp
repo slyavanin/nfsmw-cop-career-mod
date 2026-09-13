@@ -1,5 +1,8 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+#include "nfs/pursuit_ai.hpp"
+
 #include <windows.h>
 
 #include <cstdint>
@@ -14,17 +17,13 @@ struct Vector3;
 
 namespace cpa::hooks
 {
-using VehicleForceStopOffFn = void(CPA_THISCALL*)(void*, std::uint32_t);
+using VehicleForceStopOffFn = void(CPA_THISCALL*)(native::IVehicle*, std::uint32_t);
 
-using SetCopGoalFn = void(CPA_THISCALL*)(void*, void*, void*);
-using TargetFn = void(CPA_THISCALL*)(void*, void*);
-using ClearTargetFn = void(CPA_THISCALL*)(void*);
+using SetCopGoalFn = nfs::IPursuitAIView::StartPursuitFunction;
 using GetInterfaceHandleFn = void*(CPA_CDECL*)();
 using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
-using GetGameElementFn = void*(CPA_CDECL*)(int);
-using GetRaceTypeFn = int(CPA_THISCALL*)(void*);
-using KnockoutRacerFn = void(CPA_CDECL*)(void*);
-using NotifyRaceFinishedFn = int(CPA_CDECL*)(void*);
+using KnockoutRacerFn = void(CPA_CDECL*)(native::ISimable*);
+using NotifyRaceFinishedFn = int(CPA_CDECL*)(native::ISimable*);
 using HudTickFn = void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
 using FEngLoadPackageFn = void*(CPA_THISCALL*)(void*, const char*, std::uint32_t);
 using FEPackageStartupFn = bool(CPA_THISCALL*)(void*, void*);
@@ -51,10 +50,8 @@ using GenericMessageFn = void(CPA_THISCALL*)(
     std::uint32_t
 );
 using ScriptSpawnCopFn = void(CPA_CDECL*)(void*, const char*, bool, bool);
-using ConstructAiTargetFn = void*(CPA_THISCALL*)(void*, void*);
-using CopManagerUpdateFn = void(CPA_THISCALL*)(void*);
-using PursuitSupportRequestFn = int(CPA_THISCALL*)(void*);
-using PursuitShouldTerminateFn = bool(CPA_THISCALL*)(void*);
+using CopManagerUpdateFn = void(CPA_THISCALL*)(native::AICopManager*);
+using PursuitSupportRequestFn = int(CPA_THISCALL*)(native::IPursuit*);
 using SoundAiSyncPursuitFn = void(CPA_THISCALL*)(void*);
 using SoundAiUpdatePoliceVehiclesFn = void(CPA_THISCALL*)(void*);
 using MusicFlowSetControlFn = void(CPA_THISCALL*)(void*, const void*);

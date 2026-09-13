@@ -1,4 +1,5 @@
 #include "nfs/cop_manager.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -18,7 +19,7 @@ constexpr int MAX_POLICE_VEHICLES = 128;
 constexpr int MAX_POLICE_ROSTER_CAPACITY = 4096;
 } // namespace
 
-CPoliceVehicleRoster::CPoliceVehicleRoster(void** pVehicles, int nCapacity, int nCount) :
+CPoliceVehicleRoster::CPoliceVehicleRoster(native::IVehicle** pVehicles, int nCapacity, int nCount) :
     m_pVehicles(pVehicles),
     m_nCapacity(nCapacity),
     m_nCount(nCount)
@@ -32,7 +33,7 @@ bool CPoliceVehicleRoster::IsValid() const
     return m_bValid;
 }
 
-void** CPoliceVehicleRoster::GetData() const
+native::IVehicle** CPoliceVehicleRoster::GetData() const
 {
     return IsValid() ? m_pVehicles : nullptr;
 }
@@ -47,12 +48,12 @@ int CPoliceVehicleRoster::GetCount() const
     return IsValid() ? m_nCount : -1;
 }
 
-void* CPoliceVehicleRoster::GetVehicle(int nIndex) const
+native::IVehicle* CPoliceVehicleRoster::GetVehicle(int nIndex) const
 {
     return IsValid() && nIndex >= 0 && nIndex < m_nCount ? m_pVehicles[nIndex] : nullptr;
 }
 
-bool CPoliceVehicleRoster::Contains(void* pVehicle) const
+bool CPoliceVehicleRoster::Contains(native::IVehicle* pVehicle) const
 {
     if (!pVehicle || !IsValid())
     {
@@ -68,14 +69,14 @@ bool CPoliceVehicleRoster::Contains(void* pVehicle) const
     return false;
 }
 
-CAICopManager::CAICopManager(void* pNativeManager) :
+CAICopManager::CAICopManager(native::AICopManager* pNativeManager) :
     m_pNativeManager(pNativeManager)
 {
 }
 
 CAICopManager CAICopManager::Get()
 {
-    auto** ppManager = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::CopManager));
+    auto** ppManager = reinterpret_cast<native::AICopManager**>(GameMemory::Rebase(game::address::global::CopManager));
     return GameMemory::IsReadable(ppManager) ? CAICopManager(*ppManager) : CAICopManager();
 }
 
@@ -87,7 +88,7 @@ bool CAICopManager::IsValid() const
            ));
 }
 
-void* CAICopManager::GetNativeObject() const
+native::AICopManager* CAICopManager::GetNativeObject() const
 {
     return IsValid() ? m_pNativeManager : nullptr;
 }
@@ -141,19 +142,19 @@ int CAICopManager::GetSupportRequestCount() const
     return request >= 0 && request <= MAX_POLICE_VEHICLES ? request : -1;
 }
 
-void* CAICopManager::GetSupportRequestPursuit() const
+native::IPursuit* CAICopManager::GetSupportRequestPursuit() const
 {
-    return IsValid() ? game::Field<void*>(m_pNativeManager, game::layout::CopManagerSupportRequestPursuit) : nullptr;
+    return IsValid() ? game::Field<native::IPursuit*>(m_pNativeManager, game::layout::CopManagerSupportRequestPursuit) : nullptr;
 }
 
-bool CAICopManager::ClearSupportRequestIf(void* pPursuit) const
+bool CAICopManager::ClearSupportRequestIf(native::IPursuit* pPursuit) const
 {
     if (!IsValid() || !pPursuit)
     {
         return false;
     }
 
-    void*& pursuit = game::Field<void*>(m_pNativeManager, game::layout::CopManagerSupportRequestPursuit);
+    native::IPursuit*& pursuit = game::Field<native::IPursuit*>(m_pNativeManager, game::layout::CopManagerSupportRequestPursuit);
     if (pursuit != pPursuit)
     {
         return false;
@@ -167,18 +168,18 @@ bool CAICopManager::ClearSupportRequestIf(void* pPursuit) const
     return true;
 }
 
-void* CAICopManager::GetPursuitRequestVehicle() const
+native::IVehicle* CAICopManager::GetPursuitRequestVehicle() const
 {
-    return IsValid() ? game::Field<void*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle) : nullptr;
+    return IsValid() ? game::Field<native::IVehicle*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle) : nullptr;
 }
 
-bool CAICopManager::SetPursuitRequestVehicle(void* pVehicle) const
+bool CAICopManager::SetPursuitRequestVehicle(native::IVehicle* pVehicle) const
 {
     if (!IsValid() || !pVehicle)
     {
         return false;
     }
-    void*& pRequest = game::Field<void*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle);
+    native::IVehicle*& pRequest = game::Field<native::IVehicle*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle);
     if (pRequest && pRequest != pVehicle)
     {
         return false;
@@ -187,13 +188,13 @@ bool CAICopManager::SetPursuitRequestVehicle(void* pVehicle) const
     return true;
 }
 
-bool CAICopManager::ClearPursuitRequestVehicleIf(void* pVehicle) const
+bool CAICopManager::ClearPursuitRequestVehicleIf(native::IVehicle* pVehicle) const
 {
     if (!IsValid() || !pVehicle)
     {
         return false;
     }
-    void*& pRequest = game::Field<void*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle);
+    native::IVehicle*& pRequest = game::Field<native::IVehicle*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle);
     if (pRequest != pVehicle)
     {
         return false;
@@ -209,14 +210,14 @@ CPoliceVehicleRoster CAICopManager::GetPoliceVehicleRoster() const
         return {};
     }
     return CPoliceVehicleRoster(
-        game::Field<void**>(m_pNativeManager, game::layout::CopManagerPoliceRosterData),
+        game::Field<native::IVehicle**>(m_pNativeManager, game::layout::CopManagerPoliceRosterData),
         game::Field<int>(m_pNativeManager, game::layout::CopManagerPoliceRosterCapacity),
         game::Field<int>(m_pNativeManager, game::layout::CopManagerPoliceRosterCount)
     );
 }
 
-void* CAICopManager::GetSpeechActivity() const
+native::IActivity* CAICopManager::GetSpeechActivity() const
 {
-    return IsValid() ? game::Field<void*>(m_pNativeManager, game::layout::CopManagerSpeechActivity) : nullptr;
+    return IsValid() ? game::Field<native::IActivity*>(m_pNativeManager, game::layout::CopManagerSpeechActivity) : nullptr;
 }
 } // namespace cpa::nfs

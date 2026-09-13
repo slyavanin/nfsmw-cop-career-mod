@@ -1,4 +1,5 @@
 #include "runtime/police_player_lifecycle.hpp"
+#include "nfs/mw05/types.hpp"
 
 namespace cpa
 {
@@ -27,7 +28,7 @@ bool CPolicePlayerLifecycle::ShouldRun(const SPolicePlayerFrameContext& frame) c
            m_pSimable && frame.m_pVehicle;
 }
 
-bool CPolicePlayerLifecycle::BeginBinding(void* pSimable, void* pVehicle)
+bool CPolicePlayerLifecycle::BeginBinding(native::ISimable* pSimable, native::IVehicle* pVehicle)
 {
     if (!IsCoreReady() || !pSimable || !pVehicle)
     {
@@ -99,7 +100,7 @@ void CPolicePlayerLifecycle::SetRaceActive(bool bActive)
     m_bRaceActive = bActive;
 }
 
-bool CPolicePlayerLifecycle::IsBoundTo(void* pSimable, void* pVehicle) const
+bool CPolicePlayerLifecycle::IsBoundTo(native::ISimable* pSimable, native::IVehicle* pVehicle) const
 {
     return m_pSimable == pSimable && m_pVehicle == pVehicle;
 }

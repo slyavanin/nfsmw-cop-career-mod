@@ -1,4 +1,5 @@
 #include "runtime/police_runtime.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
@@ -97,17 +98,17 @@ void* CPA_THISCALL PoliceRuntime::HookFindInterface(void* interfaceList, void* h
     return Instance().m_pursuitComponent.OnFindInterface(interfaceList, handle);
 }
 
-void CPA_CDECL PoliceRuntime::RegisterPolicePlayerWithNewPursuitTask(void* pursuitTask, std::uint32_t nativeAddResult)
+void CPA_CDECL PoliceRuntime::RegisterPolicePlayerWithNewPursuitTask(native::IPursuit* pursuitTask, std::uint32_t nativeAddResult)
 {
     Instance().m_pursuitComponent.OnRegisterPolicePlayerWithNewPursuitTask(pursuitTask, nativeAddResult);
 }
 
-void CPA_THISCALL PoliceRuntime::HookCopManagerUpdate(void* manager)
+void CPA_THISCALL PoliceRuntime::HookCopManagerUpdate(native::AICopManager* manager)
 {
     Instance().m_pursuitComponent.OnCopManagerUpdate(manager);
 }
 
-int CPA_THISCALL PoliceRuntime::HookPursuitSupportRequest(void* pursuit)
+int CPA_THISCALL PoliceRuntime::HookPursuitSupportRequest(native::IPursuit* pursuit)
 {
     return Instance().m_backupComponent.OnPursuitSupportRequest(pursuit);
 }
@@ -152,19 +153,17 @@ void CPA_THISCALL PoliceRuntime::HookMinimapTick(void* self, void* player)
     Instance().m_hudComponent.OnMinimapTick(self, player);
 }
 
-void CPA_THISCALL PoliceRuntime::HookRacerBustedUpdateRanks(void* nativeStatus)
+void CPA_THISCALL PoliceRuntime::HookRacerBustedUpdateRanks(native::GRaceStatus* nativeStatus)
 {
     // Race -> freeroam can leave racers in GRaceStatus after its parameters
     // are cleared. Native 0x005FDEB5 dereferences those parameters unchecked.
     // This tail-jump hook runs AFTER native bust flags and timer updates;
     // returning still lets AIPursuit execute its native ForceStop call.
-    if (!GRaceStatusView(nativeStatus).GetParameters())
+    if (!GRaceStatusView(nativeStatus).UpdateRanks())
     {
         Instance().DebugWrite("racer busted: skipped race rank update without race parameters");
         return;
     }
-    using UpdateRanksFn = void(CPA_THISCALL*)(void*);
-    reinterpret_cast<UpdateRanksFn>(GameMemory::Rebase(game::address::function::RaceStatusUpdateRanks))(nativeStatus);
 }
 
 bool CPA_THISCALL PoliceRuntime::HookBuildVehicleAudioSnapshot(
@@ -185,7 +184,7 @@ void CPA_THISCALL PoliceRuntime::HookCarSfxSirenBind(void* self, void* owner)
     Instance().m_audioComponent.OnCarSfxSirenBind(self, owner);
 }
 
-void CPA_THISCALL PoliceRuntime::HookSetCopGoal(void* self, void* requestedTarget, void* requestedSimable)
+void CPA_THISCALL PoliceRuntime::HookSetCopGoal(native::IPursuitAI* self, native::AITarget* requestedTarget, native::ISimable* requestedSimable)
 {
     Instance().m_pursuitComponent.OnSetCopGoal(self, requestedTarget, requestedSimable);
 }
@@ -208,12 +207,12 @@ bool PoliceRuntime::CameraBarrierFilterEnabled()
            );
 }
 
-void CPA_CDECL PoliceRuntime::HookKnockoutRacer(void* racerSimable)
+void CPA_CDECL PoliceRuntime::HookKnockoutRacer(native::ISimable* racerSimable)
 {
     Instance().m_raceComponent.OnKnockoutRacer(racerSimable);
 }
 
-int CPA_CDECL PoliceRuntime::HookNotifyRaceFinished(void* racerSimable)
+int CPA_CDECL PoliceRuntime::HookNotifyRaceFinished(native::ISimable* racerSimable)
 {
     return Instance().m_raceComponent.OnNotifyRaceFinished(racerSimable);
 }
@@ -225,7 +224,7 @@ void CPA_THISCALL PoliceRuntime::HookRacerDriveTaskUpdate(void* task, float dt)
     // Simable::GetRigidBody() at task+0x48. No task pointers are retained.
     if (GameMemory::IsReadable(task, game::layout::RacerDriveTaskReadableSize))
     {
-        void* vehicle = game::Field<void*>(task, game::layout::RacerDriveTaskVehicle);
+        native::IVehicle* vehicle = game::Field<native::IVehicle*>(task, game::layout::RacerDriveTaskVehicle);
         for (int i = 0; i < self.m_pursuitComponent.Pursuit().TargetCount(); ++i)
         {
             auto& target = self.m_pursuitComponent.Pursuit().GetTargets()[i];
@@ -277,7 +276,7 @@ void CPA_THISCALL PoliceRuntime::HookRacerDriveTaskUpdate(void* task, float dt)
     reinterpret_cast<UpdateFn>(GameMemory::Rebase(game::address::function::RacerDriveTaskUpdate))(task, dt);
 }
 
-void CPA_THISCALL PoliceRuntime::HookVehicleForceStopOff(void* vehicle, std::uint32_t flags)
+void CPA_THISCALL PoliceRuntime::HookVehicleForceStopOff(native::IVehicle* vehicle, std::uint32_t flags)
 {
     auto& self = Instance();
     for (int i = 0; i < self.m_pursuitComponent.Pursuit().TargetCount(); ++i)
@@ -297,7 +296,7 @@ void CPA_THISCALL PoliceRuntime::HookVehicleForceStopOff(void* vehicle, std::uin
     self.m_hooks.m_pVehicleForceStopOff(vehicle, flags);
 }
 
-bool CPA_THISCALL PoliceRuntime::HookMinimapRacerIsActive(void* vehicle)
+bool CPA_THISCALL PoliceRuntime::HookMinimapRacerIsActive(native::IVehicle* vehicle)
 {
     auto& self = Instance();
     if (!IVehicleView(vehicle).IsActive())
@@ -341,7 +340,7 @@ bool CPA_THISCALL PoliceRuntime::HookMinimapRacerIsActive(void* vehicle)
     return visible;
 }
 
-void CPA_THISCALL PoliceRuntime::HookMinimapUpdatePolice(void* minimap, void* vehicle)
+void CPA_THISCALL PoliceRuntime::HookMinimapUpdatePolice(void* minimap, native::IVehicle* vehicle)
 {
     auto& self = Instance();
     nfs::CHudMinimap(minimap).UpdatePoliceVehicle(

@@ -1,4 +1,5 @@
 #include "audio/audio_component.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "audio/constants/audio_constants.hpp"
 #include "audio/siren_math.hpp"
@@ -10,6 +11,7 @@
 #include "hud/hud_component.hpp"
 #include "nfs/mw05/constants.hpp"
 #include "nfs/vehicle.hpp"
+#include "nfs/vehicle_audio.hpp"
 #include "nfs/mw05/executable_profile.hpp"
 #include "nfs/mw05/native.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
@@ -106,7 +108,7 @@ void AudioComponent::UpdatePoliceSirenBackingState()
         m_siren.GetState().m_nLiveState = kNativeSirenOff;
         return;
     }
-    void* playerSimable = nullptr;
+    native::ISimable* playerSimable = nullptr;
     if (!m_pursuitComponent.PolicePlayerMode(nullptr, &playerSimable))
     {
         m_siren.GetState().m_nLiveState = kNativeSirenOff;
@@ -167,22 +169,12 @@ void AudioComponent::UpdatePoliceSirenBackingState()
         m_siren.GetDiagnostics().m_bConfiguredStateLogged = true;
     }
 
-    auto** components = reinterpret_cast<game::ActiveVehicleAudioComponent**>(*reinterpret_cast<std::uintptr_t*>(
-        GameMemory::Rebase(game::address::global::ActiveVehicleAudioComponents)));
-    const int count = *reinterpret_cast<int*>(GameMemory::Rebase(
-        game::address::global::ActiveVehicleAudioComponentCount
-    ));
-    if (!components || count <= 0 || count > kMaxActiveVehicleComponents || !GameMemory::IsReadable(
-            components,
-            static_cast<std::size_t>(count) * sizeof(void*)
-        ))
-    {
-        return;
-    }
+    const auto activeAudio = nfs::ActiveVehicleAudioList::Get();
+    const int count = activeAudio.GetCount();
     for (int i = 0; i < count; ++i)
     {
-        auto* component = components[i];
-        if (!GameMemory::IsReadable(component, game::ActiveVehicleAudioComponent::MinimumReadableSize))
+        auto* component = activeAudio.GetComponent(i);
+        if (!component)
         {
             continue;
         }
@@ -293,7 +285,7 @@ bool AudioComponent::OnBuildVehicleAudioSnapshot(
     {
         return built;
     }
-    void* activePlayerSimable = nullptr;
+    native::ISimable* activePlayerSimable = nullptr;
     const bool policeMode = m_pursuitComponent.PolicePlayerMode(nullptr, &activePlayerSimable);
     void* sirenOwnerSimable = policeMode ? activePlayerSimable : m_siren.GetState().m_pPlayerSimable;
     if (!sirenOwnerSimable || vehicle->Simable() != sirenOwnerSimable)

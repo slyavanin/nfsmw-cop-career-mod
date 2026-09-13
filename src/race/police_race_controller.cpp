@@ -12,7 +12,7 @@ bool PoliceRaceController::SupportsMode(int raceMode)
 }
 
 PoliceRaceUpdate PoliceRaceController::Synchronize(
-    void* eventIdentity,
+    native::GRaceParameters* eventIdentity,
     int raceMode,
     bool raceActive,
     const PoliceRaceRoster& roster,

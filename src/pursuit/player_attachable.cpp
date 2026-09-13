@@ -27,7 +27,7 @@ void PlayerAttachableAdapter::Reset()
     comObject = nullptr;
 }
 
-bool PlayerAttachableAdapter::AttachActivity(void* activity)
+bool PlayerAttachableAdapter::AttachActivity(native::IActivity* activity)
 {
     if (!activity || !comObject)
     {
@@ -45,7 +45,7 @@ bool PlayerAttachableAdapter::AttachActivity(void* activity)
     return true;
 }
 
-bool PlayerAttachableAdapter::DetachActivity(void* activity)
+bool PlayerAttachableAdapter::DetachActivity(native::IActivity* activity)
 {
     if (!activity)
     {
@@ -63,7 +63,7 @@ bool PlayerAttachableAdapter::DetachActivity(void* activity)
     return true;
 }
 
-bool PlayerAttachableAdapter::ContainsActivity(void* activity) const
+bool PlayerAttachableAdapter::ContainsActivity(native::IActivity* activity) const
 {
     const auto end = activities_.begin() + static_cast<std::ptrdiff_t>(activityCount_);
     return activity && std::find(activities_.begin(), end, activity) != end;
@@ -79,17 +79,17 @@ void* CPA_THISCALL PlayerAttachableAdapter::DestroyNative(PlayerAttachableAdapte
     return self;
 }
 
-bool CPA_THISCALL PlayerAttachableAdapter::AttachNative(PlayerAttachableAdapter* self, void* activity)
+bool CPA_THISCALL PlayerAttachableAdapter::AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->AttachActivity(activity);
 }
 
-bool CPA_THISCALL PlayerAttachableAdapter::DetachNative(PlayerAttachableAdapter* self, void* activity)
+bool CPA_THISCALL PlayerAttachableAdapter::DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->DetachActivity(activity);
 }
 
-bool CPA_THISCALL PlayerAttachableAdapter::ContainsNative(PlayerAttachableAdapter* self, void* activity)
+bool CPA_THISCALL PlayerAttachableAdapter::ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->ContainsActivity(activity);
 }

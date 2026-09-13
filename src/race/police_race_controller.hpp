@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "race/types/police_race_types.hpp"
 
 #include "race/enums/police_race_controller_enums.hpp"
@@ -17,7 +19,7 @@ public:
     static bool SupportsMode(int raceMode);
 
     PoliceRaceUpdate Synchronize(
-        void* eventIdentity,
+        native::GRaceParameters* eventIdentity,
         int raceMode,
         bool raceActive,
         const PoliceRaceRoster& roster,
@@ -36,7 +38,7 @@ public:
     int ArrestedCount() const;
 
 private:
-    void* eventIdentity_ = nullptr;
+    native::GRaceParameters* eventIdentity_ = nullptr;
     int mode_ = static_cast<int>(PoliceRaceMode::None);
     PoliceRaceOutcome outcome_ = PoliceRaceOutcome::Inactive;
     int opponentCount_ = 0;

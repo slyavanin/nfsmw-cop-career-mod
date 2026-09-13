@@ -167,10 +167,13 @@ add_library(CopPlayerAlly SHARED
     src/nfs/pursuit.cpp
     src/nfs/pursuit.hpp
     src/nfs/race_status.cpp
+    src/nfs/race_parameters.cpp
     src/nfs/race_status.hpp
     src/nfs/sound_ai.cpp
+    src/nfs/vehicle_audio.cpp
     src/nfs/sound_ai.hpp
     src/nfs/vehicle.cpp
+    src/nfs/pursuit_ai.cpp
     src/nfs/vehicle.hpp
 
     src/player/police_player.cpp
@@ -193,8 +196,8 @@ add_library(CopPlayerAlly SHARED
     src/pursuit/police_pursuit.hpp
     src/pursuit/police_pursuit_continuation.cpp
     src/pursuit/police_pursuit_continuation.hpp
-    src/pursuit/police_pursuit_request_target.cpp
-    src/pursuit/police_pursuit_request_target.hpp
+    src/nfs/owned_ai_target.cpp
+    src/nfs/owned_ai_target.hpp
     src/pursuit/police_radio_controller.cpp
     src/pursuit/police_radio_controller.hpp
     src/pursuit/police_suspect_observation_controller.cpp
@@ -302,11 +305,13 @@ if(CPA_BUILD_LOAD_TEST)
         src/nfs/perpetrator.cpp
         src/nfs/pursuit.cpp
         src/nfs/race_status.cpp
+        src/nfs/race_parameters.cpp
         src/nfs/activity.cpp
     src/nfs/activity.hpp
     src/nfs/mw05/activity.hpp
     src/nfs/collision_filters.cpp
         src/nfs/vehicle.cpp
+        src/nfs/pursuit_ai.cpp
         src/pursuit/player_attachable.cpp
         src/hooks/player_pursuit_ai_bridge.cpp
         src/pursuit/player_pursuit_ai.cpp

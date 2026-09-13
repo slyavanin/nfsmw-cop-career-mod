@@ -1,4 +1,5 @@
 #include "backup/backup_component.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "backup/constants/backup_constants.hpp"
 #include "core/code_patch.hpp"
@@ -57,7 +58,7 @@ void BackupComponent::ResetPoliceBackupObservation()
     m_backupState.m_nBackupFallbackAttempts = 0;
 }
 
-float BackupComponent::BackupCountdownSeconds(void* pursuit, DWORD now) const
+float BackupComponent::BackupCountdownSeconds(native::IPursuit* pursuit, DWORD now) const
 {
     const IPursuitView nativePursuit(pursuit);
     // IPursuit slot 70 returns a shared state timer (+21Ch). Only state 1
@@ -86,7 +87,7 @@ float BackupComponent::BackupCountdownSeconds(void* pursuit, DWORD now) const
     return static_cast<float>(m_config.m_dwBackupArrivalMs - elapsed) / numeric::MillisecondsPerSecond;
 }
 
-void BackupComponent::AppendBackupCountdownToHudText(char* text, int textCapacity, void* pursuit, DWORD now) const
+void BackupComponent::AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit, DWORD now) const
 {
     if (!text || textCapacity <= 1)
     {
@@ -109,7 +110,7 @@ void BackupComponent::AppendBackupCountdownToHudText(char* text, int textCapacit
     lstrcpynA(text + length, suffix, textCapacity - length);
 }
 
-void BackupComponent::SynchronizePoliceBackup(void* nativeManager, bool mayDispatchFallback)
+void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManager, bool mayDispatchFallback)
 {
     const CAICopManager manager(nativeManager);
     if (!m_pursuitComponent.PoliceRuntimeHooksActive())
@@ -127,7 +128,7 @@ void BackupComponent::SynchronizePoliceBackup(void* nativeManager, bool mayDispa
     {
         ReleasePoliceBackupCapacityLease();
     }
-    void* pursuit = m_pursuitComponent.Pursuit().NativePursuit();
+    native::IPursuit* pursuit = m_pursuitComponent.Pursuit().NativePursuit();
     if (!IPursuitView(pursuit).IsValid())
     {
         ResetPoliceBackupObservation();
@@ -168,7 +169,7 @@ void BackupComponent::SynchronizePoliceBackup(void* nativeManager, bool mayDispa
     m_backupState.m_nBackupFallbackAttempts < kBackupFallbackMaximumAttempts &&
     static_cast<LONG>(now - m_backupState.m_dwBackupFallbackAttemptAt) >= 0 && m_config.m_szBackupFallbackVehicle[0])
     {
-        void* target = nfs::AITargetView(IPursuitView(pursuit).GetTarget().GetNativeObject()).GetSimable();
+        native::ISimable* target = nfs::AITargetView(IPursuitView(pursuit).GetTarget().GetNativeObject()).GetSimable();
         if (target && target == m_pursuitComponent.Pursuit().GetSession().activeTarget)
         {
             const int attempt = m_backupState.m_nBackupFallbackAttempts;
@@ -215,14 +216,14 @@ void BackupComponent::SynchronizePoliceBackup(void* nativeManager, bool mayDispa
     }
 }
 
-int BackupComponent::OnPursuitSupportRequest(void* pursuit)
+int BackupComponent::OnPursuitSupportRequest(native::IPursuit* pursuit)
 {
     // This hook is IPursuit::RequestRoadBlock, not the mobile support queue.
     // Never synthesize a roadblock to seed the first reinforcement.
     return m_hooks.m_pPursuitSupportRequest ? m_hooks.m_pPursuitSupportRequest(pursuit) : 0;
 }
 
-void BackupComponent::BeginBackupCountdown(void* pursuit, int liveUnits, DWORD now)
+void BackupComponent::BeginBackupCountdown(native::IPursuit* pursuit, int liveUnits, DWORD now)
 {
     if (!IPursuitView(pursuit).IsValid() || m_backupState.m_pPendingBackupPursuit == pursuit)
     {
@@ -293,7 +294,7 @@ bool BackupComponent::EnsurePoliceBackupCapacity(const CAICopManager& manager)
         return false;
     }
 
-    void* nativeManager = manager.GetNativeObject();
+    native::AICopManager* nativeManager = manager.GetNativeObject();
     if (m_backupState.m_pBackupLeaseManager && m_backupState.m_pBackupLeaseManager != nativeManager)
     {
         if (!ReleasePoliceBackupCapacityLease())
@@ -337,7 +338,7 @@ bool BackupComponent::EnsurePoliceBackupCapacity(const CAICopManager& manager)
     return true;
 }
 
-bool BackupComponent::DispatchPoliceBackupAtSafeTransform(void* targetSimable, int attempt)
+bool BackupComponent::DispatchPoliceBackupAtSafeTransform(native::ISimable* targetSimable, int attempt)
 {
     if (!targetSimable || !m_config.m_szBackupFallbackVehicle[0])
     {

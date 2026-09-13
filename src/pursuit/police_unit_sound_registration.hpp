@@ -1,15 +1,17 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "nfs/sound_ai.hpp"
 
 namespace cpa
 {
 struct SoundAiRegistrationUpdate
 {
-    void* previousActivity = nullptr;
-    void* previousVehicle = nullptr;
-    void* activity = nullptr;
-    void* vehicle = nullptr;
+    native::IActivity* previousActivity = nullptr;
+    native::IVehicle* previousVehicle = nullptr;
+    native::IActivity* activity = nullptr;
+    native::IVehicle* vehicle = nullptr;
     bool detachAttempted = false;
     bool detachSucceeded = false;
     bool voiceActorRemoveAttempted = false;
@@ -34,25 +36,25 @@ class PoliceUnitSoundRegistration
 {
 public:
     SoundAiRegistrationUpdate Synchronize(
-        void* copManager,
-        void* playerVehicle,
-        void* playerSimable,
+        native::AICopManager* copManager,
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
         bool shouldRegister
     );
 
     bool IsRegistered() const;
-    bool IsRegisteredFor(void* activity, void* vehicle, void* simable) const;
-    void* Activity() const;
-    void* Vehicle() const;
-    void* Simable() const;
+    bool IsRegisteredFor(native::IActivity* activity, native::IVehicle* vehicle, native::ISimable* simable) const;
+    native::IActivity* Activity() const;
+    native::IVehicle* Vehicle() const;
+    native::ISimable* Simable() const;
     void* VoiceActor() const;
-    void* ResolveActivity(void* copManager) const;
+    native::IActivity* ResolveActivity(native::AICopManager* copManager) const;
 
 private:
     nfs::SoundAiFacade soundAi_{};
-    void* activity_ = nullptr;
-    void* vehicle_ = nullptr;
-    void* simable_ = nullptr;
+    native::IActivity* activity_ = nullptr;
+    native::IVehicle* vehicle_ = nullptr;
+    native::ISimable* simable_ = nullptr;
     std::uint32_t voiceActorId_ = 0;
     void* voiceActor_ = nullptr;
     bool ownsActivityAttachment_ = false;

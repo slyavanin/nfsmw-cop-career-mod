@@ -1,4 +1,5 @@
 #include "pursuit/police_bullhorn_controller.hpp"
+#include "nfs/mw05/types.hpp"
 
 namespace cpa
 {
@@ -23,9 +24,9 @@ void PoliceBullhornController::Clear()
 }
 
 PoliceBullhornUpdate PoliceBullhornController::Synchronize(
-    void* soundAiActivity,
+    native::IActivity* soundAiActivity,
     void* voiceActor,
-    void* pursuit,
+    native::IPursuit* pursuit,
     bool pursuitActive,
     bool commandEligible,
     std::uint32_t now

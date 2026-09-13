@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "audio/audio_component.hpp"
 #include "backup/backup_component.hpp"
 #include "career/career_component.hpp"
@@ -48,9 +50,9 @@ private:
         std::uint32_t param2
     );
     static void* CPA_THISCALL HookFindInterface(void* interfaceList, void* handle);
-    static void CPA_CDECL RegisterPolicePlayerWithNewPursuitTask(void* pursuitTask, std::uint32_t nativeAddResult);
-    static void CPA_THISCALL HookCopManagerUpdate(void* manager);
-    static int CPA_THISCALL HookPursuitSupportRequest(void* pursuit);
+    static void CPA_CDECL RegisterPolicePlayerWithNewPursuitTask(native::IPursuit* pursuitTask, std::uint32_t nativeAddResult);
+    static void CPA_THISCALL HookCopManagerUpdate(native::AICopManager* manager);
+    static int CPA_THISCALL HookPursuitSupportRequest(native::IPursuit* pursuit);
     static void CPA_THISCALL HookSoundAiSyncPursuit(void* soundAi);
     static void CPA_THISCALL HookSoundAiUpdateVoiceActors(void* soundAi);
     static void CPA_THISCALL HookSoundAiUpdatePoliceVehicles(void* soundAi);
@@ -59,14 +61,14 @@ private:
     static void CPA_THISCALL HookMusicFlowStartLicensed(void* musicFlow, std::uint32_t eventId);
     static void CPA_THISCALL HookEaxCopLostVisual(void* eaxCop);
     static void CPA_THISCALL HookMinimapTick(void* self, void* player);
-    static void CPA_THISCALL HookRacerBustedUpdateRanks(void* nativeStatus);
+    static void CPA_THISCALL HookRacerBustedUpdateRanks(native::GRaceStatus* nativeStatus);
     static bool CPA_THISCALL HookBuildVehicleAudioSnapshot(
         game::ActiveVehicleAudioComponent* component,
         game::VehicleAudioSnapshot* snapshot
     );
     static void CPA_THISCALL HookInitializeCarSfxContainer(void* self, std::uint32_t componentMask);
     static void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner);
-    static void CPA_THISCALL HookSetCopGoal(void* self, void* requestedTarget, void* requestedSimable);
+    static void CPA_THISCALL HookSetCopGoal(native::IPursuitAI* self, native::AITarget* requestedTarget, native::ISimable* requestedSimable);
     static void CPA_CDECL HookScriptSpawnCop(
         void* requestedElement,
         const char* vehicleName,
@@ -74,16 +76,16 @@ private:
         bool roadBlock
     );
     static bool CameraBarrierFilterEnabled();
-    static void CPA_CDECL HookKnockoutRacer(void* racerSimable);
-    static int CPA_CDECL HookNotifyRaceFinished(void* racerSimable);
+    static void CPA_CDECL HookKnockoutRacer(native::ISimable* racerSimable);
+    static int CPA_CDECL HookNotifyRaceFinished(native::ISimable* racerSimable);
     static void CPA_THISCALL HookRacerDriveTaskUpdate(void* task, float dt);
     bool InstallOffRoadPerpetratorGuard();
     bool InstallRacerDriveTaskArrestHook();
-    static void CPA_THISCALL HookVehicleForceStopOff(void* vehicle, std::uint32_t flags);
+    static void CPA_THISCALL HookVehicleForceStopOff(native::IVehicle* vehicle, std::uint32_t flags);
     bool InstallVehicleForceStopOffHook();
-    static bool CPA_THISCALL HookMinimapRacerIsActive(void* vehicle);
+    static bool CPA_THISCALL HookMinimapRacerIsActive(native::IVehicle* vehicle);
     bool InstallArrestedRacerMinimapHook();
-    static void CPA_THISCALL HookMinimapUpdatePolice(void* minimap, void* vehicle);
+    static void CPA_THISCALL HookMinimapUpdatePolice(void* minimap, native::IVehicle* vehicle);
     bool InstallPoliceMinimapVisibilityHook();
     bool InstallKnockoutRacerDetour();
     bool InstallNotifyRaceFinishedDetour();

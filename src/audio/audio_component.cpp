@@ -1,4 +1,5 @@
 #include "audio/audio_component.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "core/code_patch.hpp"
 #include "core/constants/numeric_constants.hpp"
@@ -46,7 +47,7 @@ AudioComponent::AudioComponent(
 {
 }
 
-void AudioComponent::UpdatePlayerPoliceLights(void* playerVehicle, bool active)
+void AudioComponent::UpdatePlayerPoliceLights(native::IVehicle* playerVehicle, bool active)
 {
     if (m_pursuitComponent.Player().GetLights().m_pVehicle != playerVehicle)
     {

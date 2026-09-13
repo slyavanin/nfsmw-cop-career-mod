@@ -1,18 +1,19 @@
 #include "pursuit/police_unit_sound_registration.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "core/game_memory.hpp"
 
 namespace cpa
 {
 SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
-    void* copManager,
-    void* playerVehicle,
-    void* playerSimable,
+    native::AICopManager* copManager,
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
     bool shouldRegister
 )
 {
     SoundAiRegistrationUpdate update{};
-    void* desiredActivity = shouldRegister ? soundAi_.ResolveActivity(copManager) : nullptr;
+    native::IActivity* desiredActivity = shouldRegister ? soundAi_.ResolveActivity(copManager) : nullptr;
     const bool validIdentity = GameMemory::IsReadable(playerVehicle) && GameMemory::IsReadable(playerSimable);
 
     if (shouldRegister && !desiredActivity)
@@ -122,23 +123,23 @@ bool PoliceUnitSoundRegistration::IsRegistered() const
     return activity_ && vehicle_ && simable_;
 }
 
-bool PoliceUnitSoundRegistration::IsRegisteredFor(void* activity, void* vehicle, void* simable) const
+bool PoliceUnitSoundRegistration::IsRegisteredFor(native::IActivity* activity, native::IVehicle* vehicle, native::ISimable* simable) const
 {
     return IsRegistered() && activity_ == activity && vehicle_ == vehicle && simable_ == simable && voiceActorId_ != 0
            && soundAi_.HasVoiceActor(activity_, voiceActorId_, voiceActor_);
 }
 
-void* PoliceUnitSoundRegistration::Activity() const
+native::IActivity* PoliceUnitSoundRegistration::Activity() const
 {
     return activity_;
 }
 
-void* PoliceUnitSoundRegistration::Vehicle() const
+native::IVehicle* PoliceUnitSoundRegistration::Vehicle() const
 {
     return vehicle_;
 }
 
-void* PoliceUnitSoundRegistration::Simable() const
+native::ISimable* PoliceUnitSoundRegistration::Simable() const
 {
     return simable_;
 }
@@ -148,7 +149,7 @@ void* PoliceUnitSoundRegistration::VoiceActor() const
     return voiceActor_;
 }
 
-void* PoliceUnitSoundRegistration::ResolveActivity(void* copManager) const
+native::IActivity* PoliceUnitSoundRegistration::ResolveActivity(native::AICopManager* copManager) const
 {
     return soundAi_.ResolveActivity(copManager);
 }

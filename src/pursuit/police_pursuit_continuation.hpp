@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "pursuit/types/police_suspect_snapshot.hpp"
 
 #include "pursuit/enums/police_pursuit_continuation_enums.hpp"
@@ -20,7 +22,7 @@ public:
     void Reset();
 
     void Observe(
-        void* pSimable,
+        native::ISimable* pSimable,
         const char* szVehicleName,
         int nRaceIndex,
         const float* pPosition,
@@ -31,13 +33,13 @@ public:
     bool Suspend(EPolicePursuitTransitionReason reason, std::uint32_t nWorldGeneration, std::uint32_t dwNow);
     bool BeginResolve(std::uint32_t nWorldGeneration, std::uint32_t dwNow);
     bool Matches(
-        void* pSimable,
+        native::ISimable* pSimable,
         const char* szVehicleName,
         const float* pPosition,
         float fMaximumDistanceSquared
     ) const;
-    bool MarkJoinPending(void* pResolvedSimable);
-    bool IsJoinedTarget(void* pSimable) const;
+    bool MarkJoinPending(native::ISimable* pResolvedSimable);
+    bool IsJoinedTarget(native::ISimable* pSimable) const;
     bool HasResolveTimedOut(std::uint32_t dwNow, std::uint32_t dwTimeout) const;
     void ReturnToResolve();
     void Complete();

@@ -1,4 +1,5 @@
 #include "race/race_component.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
 #include "career/career_component.hpp"
@@ -62,7 +63,7 @@ bool RaceComponent::RaceIsActive()
     return GRaceStatusView::Get().IsRacing();
 }
 
-void* RaceComponent::RaceParameters()
+native::GRaceParameters* RaceComponent::RaceParameters()
 {
     return GRaceStatusView::Get().GetParameters();
 }
@@ -82,13 +83,13 @@ bool RaceComponent::PoliceRaceFeaturesEnabled()
     return RaceIsActive() && m_config.m_bReworkPursuitRacesEnabled;
 }
 
-bool RaceComponent::IsResolvedRaceOpponent(void* racerSimable)
+bool RaceComponent::IsResolvedRaceOpponent(native::ISimable* racerSimable)
 {
-    void* const event = RaceParameters();
+    native::GRaceParameters* const event = RaceParameters();
     return m_race.IsArrestedOpponent(event, racerSimable) || m_race.IsFinishedOpponent(event, racerSimable);
 }
 
-bool RaceComponent::RacerInfoAllowsTarget(void* simable)
+bool RaceComponent::RacerInfoAllowsTarget(native::ISimable* simable)
 {
     const GRaceStatusView race = GRaceStatusView::Get();
     if (m_race.IsArrestedOpponent(race.GetParameters(), simable) || m_race.IsFinishedOpponent(
@@ -175,8 +176,8 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
 
     if (m_raceState.m_pPendingVictoryPlayer)
     {
-        void* player = m_raceState.m_pPendingVictoryPlayer;
-        void* event = m_raceState.m_pPendingVictoryEvent;
+        native::ISimable* player = m_raceState.m_pPendingVictoryPlayer;
+        native::GRaceParameters* event = m_raceState.m_pPendingVictoryEvent;
         m_raceState.m_pPendingVictoryPlayer = nullptr;
         m_raceState.m_pPendingVictoryEvent = nullptr;
         m_raceState.m_bPostRaceResultsPending = false;
@@ -341,7 +342,7 @@ void RaceComponent::ShowPendingPostRaceResults(CHudWidgetArray& hud)
     m_log(shown ? "native PostRace_Results frontend opened" : "failed to construct native EShowResults event");
 }
 
-bool RaceComponent::UpdatePoliceRaceObjective(void* playerVehicle, void* playerSimable, DWORD now)
+bool RaceComponent::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now)
 {
     // Observe the edge even while joining/active or paused: holding H
     // must not start another pursuit when the current target disappears.
@@ -372,14 +373,14 @@ bool RaceComponent::UpdatePoliceRaceObjective(void* playerVehicle, void* playerS
         }
     }
 
-    void* pursuitTarget = m_pursuitComponent.Pursuit().GetSession().activeTarget;
+    native::ISimable* pursuitTarget = m_pursuitComponent.Pursuit().GetSession().activeTarget;
     if (IsResolvedRaceOpponent(pursuitTarget))
     {
         // A finish notification is authoritative even when
         // GRacerInfo::mFinishedRacing is published later in the frame.
         // End only this unit's pursuit; the police race remains active
         // and will select another unresolved opponent.
-        InterlockedExchangePointer(&m_pursuitComponent.Pursuit().PendingVehicle(), nullptr);
+        m_pursuitComponent.Pursuit().PendingVehicle().Exchange(nullptr);
         m_pursuitComponent.Pursuit().RequestInFlightVehicle() = nullptr;
         m_pursuitComponent.DetachPlayerFromPursuit();
         m_pursuitComponent.ResetBustedAiStopState();
@@ -389,7 +390,7 @@ bool RaceComponent::UpdatePoliceRaceObjective(void* playerVehicle, void* playerS
         m_log("finished racer detached from police pursuit; " "race objective continues");
     }
 
-    void* pursuit = m_pursuitComponent.Pursuit().GetSession().activePursuit;
+    native::IPursuit* pursuit = m_pursuitComponent.Pursuit().GetSession().activePursuit;
     PoliceRacePursuitState pursuitState = PoliceRacePursuitState::None;
     if (m_pursuitComponent.Pursuit().GetSession().IsActive() && IPursuitView(pursuit).IsValid())
     {
@@ -510,9 +511,9 @@ bool RaceComponent::UpdatePoliceRaceObjective(void* playerVehicle, void* playerS
     return false;
 }
 
-void RaceComponent::OnKnockoutRacer(void* racerSimable)
+void RaceComponent::OnKnockoutRacer(native::ISimable* racerSimable)
 {
-    void* player = nullptr;
+    native::ISimable* player = nullptr;
     if (!m_race.GetRuntime().m_bResolutionInProgress && PoliceArrestRaceActive() && m_pursuitComponent.PolicePlayerMode(
             nullptr,
             &player
@@ -525,7 +526,7 @@ void RaceComponent::OnKnockoutRacer(void* racerSimable)
     m_hooks.m_pKnockoutRacer(racerSimable);
 }
 
-int RaceComponent::OnNotifyRaceFinished(void* racerSimable)
+int RaceComponent::OnNotifyRaceFinished(native::ISimable* racerSimable)
 {
     if (!m_hooks.m_pNotifyRaceFinished)
     {
@@ -540,7 +541,7 @@ int RaceComponent::OnNotifyRaceFinished(void* racerSimable)
         m_log("ignored late finish notification for completed police race");
         return 0;
     }
-    void* playerSimable = nullptr;
+    native::ISimable* playerSimable = nullptr;
     if (m_race.GetRuntime().m_bResolutionInProgress || !PoliceArrestRaceActive() || !m_pursuitComponent.
         PolicePlayerMode(nullptr, &playerSimable))
     {
@@ -581,7 +582,7 @@ int RaceComponent::CurrentRaceType()
     return GRaceStatusView::Get().GetRaceType();
 }
 
-bool RaceComponent::IsRaceOpponent(void* racerSimable, void* playerSimable)
+bool RaceComponent::IsRaceOpponent(native::ISimable* racerSimable, native::ISimable* playerSimable)
 {
     if (!racerSimable || racerSimable == playerSimable)
     {
@@ -590,14 +591,14 @@ bool RaceComponent::IsRaceOpponent(void* racerSimable, void* playerSimable)
     return GRaceStatusView::Get().ContainsRacer(racerSimable);
 }
 
-PoliceRaceRoster RaceComponent::ReadPoliceRaceRoster(void* playerSimable)
+PoliceRaceRoster RaceComponent::ReadPoliceRaceRoster(native::ISimable* playerSimable)
 {
     PoliceRaceRoster roster{};
     const GRaceStatusView race = GRaceStatusView::Get();
     for (int index = 0; index < race.GetRacerCount(); ++index)
     {
         const auto info = race.GetRacer(index);
-        void* simable = info.GetSimable();
+        native::ISimable* simable = info.GetSimable();
         if (!simable || simable == playerSimable)
         {
             continue;
@@ -626,7 +627,7 @@ PoliceRaceRoster RaceComponent::ReadPoliceRaceRoster(void* playerSimable)
     // table before the final HUD tick. Event records remain authoritative.
     for (int i = 0; i < m_race.GetArrestedOpponentCount(); ++i)
     {
-        void* racer = m_race.GetArrestedOpponent(i);
+        native::ISimable* racer = m_race.GetArrestedOpponent(i);
         if (m_race.IsArrestedOpponent(race.GetParameters(), racer) && !race.ContainsRacer(racer))
         {
             ++roster.opponents;
@@ -635,7 +636,7 @@ PoliceRaceRoster RaceComponent::ReadPoliceRaceRoster(void* playerSimable)
     }
     for (int i = 0; i < m_race.GetFinishedOpponentCount(); ++i)
     {
-        void* racer = m_race.GetFinishedOpponent(i);
+        native::ISimable* racer = m_race.GetFinishedOpponent(i);
         if (m_race.IsFinishedOpponent(race.GetParameters(), racer) && !race.ContainsRacer(racer))
         {
             ++roster.opponents;
@@ -645,7 +646,7 @@ PoliceRaceRoster RaceComponent::ReadPoliceRaceRoster(void* playerSimable)
     return roster;
 }
 
-void RaceComponent::FinalizePoliceRace(void* playerSimable, bool victory)
+void RaceComponent::FinalizePoliceRace(native::ISimable* playerSimable, bool victory)
 {
     // A successful arrest uses the ordinary native rival-series victory.
     // Only failures retain the police notice and return-to-patrol path.
@@ -704,7 +705,7 @@ void RaceComponent::FinalizePoliceRace(void* playerSimable, bool victory)
     for (int index = 0; index < raceStatus.GetRacerCount(); ++index)
     {
         const auto racer = raceStatus.GetRacer(index);
-        void* simable = racer.GetSimable();
+        native::ISimable* simable = racer.GetSimable();
         if (!simable || simable == playerSimable)
         {
             continue;
@@ -726,7 +727,7 @@ void RaceComponent::FinalizePoliceRace(void* playerSimable, bool victory)
     }
     for (int index = 0; index < m_race.GetFinishedOpponentCount(); ++index)
     {
-        void* finisher = m_race.GetFinishedOpponent(index);
+        native::ISimable* finisher = m_race.GetFinishedOpponent(index);
         const auto racer = raceStatus.FindRacer(finisher);
         if (racer.PublishFinished())
         {
@@ -825,7 +826,7 @@ void RaceComponent::FinalizePoliceRace(void* playerSimable, bool victory)
     m_log(line);
 }
 
-void RaceComponent::ResolveLastKnockoutRacer(void* playerSimable)
+void RaceComponent::ResolveLastKnockoutRacer(native::ISimable* playerSimable)
 {
     const auto race = GRaceStatusView::Get();
     if (!race.IsRaceTimerRunning() || !race.FindRacer(playerSimable).IsValid())
@@ -833,7 +834,7 @@ void RaceComponent::ResolveLastKnockoutRacer(void* playerSimable)
         return;
     }
 
-    void* survivor = nullptr;
+    native::ISimable* survivor = nullptr;
     bool hasKnockedOutOpponent = false;
     for (int index = 0; index < race.GetRacerCount(); ++index)
     {
@@ -842,7 +843,7 @@ void RaceComponent::ResolveLastKnockoutRacer(void* playerSimable)
         {
             return;
         }
-        void* simable = racer.GetSimable();
+        native::ISimable* simable = racer.GetSimable();
         if (simable == playerSimable)
         {
             continue;

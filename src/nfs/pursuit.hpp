@@ -62,13 +62,13 @@ class AITargetView final
 public:
     using NativeType = NFSPluginSDK::MW05::AITarget;
     AITargetView() = default;
-    explicit AITargetView(void* pNativeTarget);
+    explicit AITargetView(NativeType* pNativeTarget);
 
     bool IsValid() const;
     NativeType* GetNativeObject() const;
     NFSPluginSDK::MW05::ISimable* GetSimable() const;
     bool IsActive() const;
-    void Acquire(void* pSimable) const;
+    void Acquire(native::ISimable* pSimable) const;
     void Clear() const;
 
 private:
@@ -84,7 +84,7 @@ class IPursuitView final
 public:
     using NativeType = NFSPluginSDK::MW05::IPursuit;
     IPursuitView() = default;
-    explicit IPursuitView(void* pNativePursuit);
+    explicit IPursuitView(NativeType* pNativePursuit);
 
     bool IsValid() const;
     NativeType* GetNativeObject() const;
@@ -105,11 +105,11 @@ public:
     PursuitStatus GetPursuitStatus() const;
     bool IsInCooldown() const;
     bool ShouldEnd() const;
-    bool AddVehicle(void* pVehicle) const;
-    bool RemoveVehicle(void* pVehicle) const;
-    bool AddRoadBlock(void* pRoadBlock) const;
+    bool AddVehicle(native::IVehicle* pVehicle) const;
+    bool RemoveVehicle(native::IVehicle* pVehicle) const;
+    bool AddRoadBlock(native::IRoadBlock* pRoadBlock) const;
     int RequestRoadBlock() const;
-    void* RequestGroundSupport() const;
+    native::GroundSupportRequest* RequestGroundSupport() const;
     void ClearGroundSupportRequest() const;
     void EndCurrentFormation() const;
     void BailPursuit() const;

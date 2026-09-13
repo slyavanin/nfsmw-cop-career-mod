@@ -1,4 +1,5 @@
 #include "pursuit/targeting_component.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
 #include "core/constants/core_constants.hpp"
@@ -35,8 +36,8 @@ using nfs::IVehicleView;
 using namespace cpa::hooks;
 
 bool TargetingComponent::DispatchNativeCopToSpeedingRacer(
-    void* playerVehicle,
-    void* playerSimable,
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
     PursuitTargetContext& offender
 )
 {
@@ -50,7 +51,7 @@ bool TargetingComponent::DispatchNativeCopToSpeedingRacer(
         return false;
     }
 
-    void* playerAi = IVehicleView(playerVehicle).GetAIVehiclePtr().GetNativeObject();
+    native::IVehicleAI* playerAi = IVehicleView(playerVehicle).GetAIVehiclePtr().GetNativeObject();
     if (!GameMemory::IsReadable(playerAi))
     {
         return false;
@@ -67,7 +68,7 @@ bool TargetingComponent::DispatchNativeCopToSpeedingRacer(
     {
         return false;
     }
-    void* nativeRequest = copManager.GetPursuitRequestVehicle();
+    native::IVehicle* nativeRequest = copManager.GetPursuitRequestVehicle();
     if (nativeRequest && nativeRequest != playerVehicle)
     {
         // Another native unit owns this one-frame request slot. Keep the
@@ -76,7 +77,7 @@ bool TargetingComponent::DispatchNativeCopToSpeedingRacer(
         return false;
     }
 
-    void* nativeTarget = m_pursuitComponent.Pursuit().GetRequestTarget().Get();
+    native::AITarget* nativeTarget = m_pursuitComponent.Pursuit().GetRequestTarget().Get();
     if (!GameMemory::IsReadable(nativeTarget))
     {
         return false;
@@ -109,13 +110,13 @@ bool TargetingComponent::DispatchNativeCopToSpeedingRacer(
     m_pursuitComponent.Pursuit().JoinFailureUntil() = 0;
     m_pursuitComponent.Pursuit().GetDiagnostics().m_bBrokerRearmed = false;
     m_pursuitComponent.Pursuit().GetDiagnostics().m_bBrokerDeferred = false;
-    InterlockedExchangePointer(&m_pursuitComponent.Pursuit().PendingVehicle(), playerVehicle);
+    m_pursuitComponent.Pursuit().PendingVehicle().Exchange(playerVehicle);
     if (!copManager.SetPursuitRequestVehicle(playerVehicle))
     {
         m_pursuitComponent.Clear(nativeTarget);
         m_pursuitComponent.Pursuit().PlayerTarget() = nullptr;
         m_pursuitComponent.Pursuit().GetSession().FailJoin();
-        InterlockedExchangePointer(&m_pursuitComponent.Pursuit().PendingVehicle(), nullptr);
+        m_pursuitComponent.Pursuit().PendingVehicle().Exchange(nullptr);
         return false;
     }
     static constexpr std::size_t kLineCapacity = 192;
@@ -130,7 +131,7 @@ bool TargetingComponent::DispatchNativeCopToSpeedingRacer(
     return true;
 }
 
-void TargetingComponent::UpdateSpeedingRacerDetection(void* playerVehicle, void* playerSimable, DWORD now)
+void TargetingComponent::UpdateSpeedingRacerDetection(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now)
 {
     const bool pursuitKeyDown = (GetAsyncKeyState(m_config.m_nPursuitKey) & platform::KeyDownMask) != 0;
     const bool pursuitKeyPressed = pursuitKeyDown && !m_pursuitComponent.Pursuit().GetDetection().m_bPursuitKeyWasDown;
@@ -309,18 +310,18 @@ void TargetingComponent::UpdateSpeedingRacerDetection(void* playerVehicle, void*
     }
 }
 
-PursuitTargetContext* TargetingComponent::FindPursuitTarget(void* simable)
+PursuitTargetContext* TargetingComponent::FindPursuitTarget(native::ISimable* simable)
 {
     return m_pursuitComponent.Pursuit().FindTarget(simable);
 }
 
-void* TargetingComponent::ResolveExistingPursuitForTarget(PursuitTargetContext& offender)
+native::IPursuit* TargetingComponent::ResolveExistingPursuitForTarget(PursuitTargetContext& offender)
 {
-    void* livePursuit = GameMemory::IsReadable(offender.vehicleAi)
+    native::IPursuit* livePursuit = GameMemory::IsReadable(offender.vehicleAi)
                             ? IVehicleAIView(offender.vehicleAi).GetPursuit().GetNativeObject()
                             : nullptr;
-    void* candidates[]{livePursuit, offender.pursuit,};
-    for (void* pursuit : candidates)
+    native::IPursuit* candidates[]{livePursuit, offender.pursuit};
+    for (native::IPursuit* pursuit : candidates)
     {
         if (!IPursuitView(pursuit).IsValid() || nfs::AITargetView(IPursuitView(pursuit).GetTarget().GetNativeObject()).
             GetSimable() != offender.simable || cpa::nfs::IsCompletedPursuit(
@@ -337,13 +338,13 @@ void* TargetingComponent::ResolveExistingPursuitForTarget(PursuitTargetContext& 
 }
 
 bool TargetingComponent::JoinExistingPursuitTarget(
-    void* playerVehicle,
-    void* playerSimable,
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
     PursuitTargetContext& offender,
     DWORD now
 )
 {
-    void* pursuit = ResolveExistingPursuitForTarget(offender);
+    native::IPursuit* pursuit = ResolveExistingPursuitForTarget(offender);
     if (!pursuit || !m_pursuitComponent.PreparePolicePlayerRequest(playerVehicle, playerSimable) || m_pursuitComponent.
         Pursuit().GetSession().IsJoining() || m_pursuitComponent.Pursuit().GetSession().IsActive() || IPursuitView(
             m_pursuitComponent.Pursuit().NativePursuit()
@@ -352,7 +353,7 @@ bool TargetingComponent::JoinExistingPursuitTarget(
         return false;
     }
 
-    void* pursuitTarget = IPursuitView(pursuit).GetTarget().GetNativeObject();
+    native::AITarget* pursuitTarget = IPursuitView(pursuit).GetTarget().GetNativeObject();
     if (!GameMemory::IsReadable(pursuitTarget) || nfs::AITargetView(pursuitTarget).GetSimable() != offender.simable)
     {
         return false;
@@ -366,7 +367,7 @@ bool TargetingComponent::JoinExistingPursuitTarget(
     m_pursuitComponent.Pursuit().GetSession().BeginJoin(playerVehicle, offender.simable, now, offender.worldGeneration);
     m_pursuitComponent.Pursuit().NativeJoinFailed() = false;
     m_pursuitComponent.Pursuit().JoinFailureUntil() = 0;
-    InterlockedExchangePointer(&m_pursuitComponent.Pursuit().PendingVehicle(), nullptr);
+    m_pursuitComponent.Pursuit().PendingVehicle().Exchange(nullptr);
 
     const bool added = IPursuitView(pursuit).AddVehicle(playerVehicle);
     m_pursuitComponent.AcceptNativePolicePlayerRegistration(pursuit, playerVehicle, added);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "hooks/ability_key_patcher.hpp"
 #include "hud/police_hud.hpp"
 #include "hud/types/hud_state.hpp"
@@ -72,7 +74,7 @@ public:
     void SetPolicePlayerMinimapClassification(bool enabled);
     void OnHudTick(void* self, std::uint32_t argument1, std::uint32_t argument2);
     void* OnHudPackageLoad(void* manager, const char* packageName, std::uint32_t category);
-    bool AnyPoliceHasDirectViewOf(void* vehicle);
+    bool AnyPoliceHasDirectViewOf(native::IVehicle* vehicle);
     void OnMinimapTick(void* self, void* player);
 
 private:

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "nfs/mw05/virtual_slots.hpp"
 
 #include <array>
@@ -23,16 +25,16 @@ public:
     void SetComObject(void* owner);
     void Reset();
 
-    bool AttachActivity(void* activity);
-    bool DetachActivity(void* activity);
-    bool ContainsActivity(void* activity) const;
+    bool AttachActivity(native::IActivity* activity);
+    bool DetachActivity(native::IActivity* activity);
+    bool ContainsActivity(native::IActivity* activity) const;
     std::size_t ActivityCount() const;
 
 private:
     static void* CPA_THISCALL DestroyNative(PlayerAttachableAdapter* self, unsigned flags);
-    static bool CPA_THISCALL AttachNative(PlayerAttachableAdapter* self, void* activity);
-    static bool CPA_THISCALL DetachNative(PlayerAttachableAdapter* self, void* activity);
-    static bool CPA_THISCALL ContainsNative(PlayerAttachableAdapter* self, void* activity);
+    static bool CPA_THISCALL AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
+    static bool CPA_THISCALL DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
+    static bool CPA_THISCALL ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity);
     static std::array<void*, game::slot::AttachableVirtualCount>& NativeVtable();
 
 public:
@@ -42,7 +44,7 @@ public:
 
     // Internal bookkeeping follows the ABI prefix. Keep all data members at
     // one access level so the type remains standard-layout.
-    std::array<void*, MaximumActivities> activities_{};
+    std::array<native::IActivity*, MaximumActivities> activities_{};
     std::size_t activityCount_ = 0;
 };
 

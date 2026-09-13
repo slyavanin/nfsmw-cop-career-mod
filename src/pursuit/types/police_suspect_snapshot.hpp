@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -7,8 +9,8 @@ namespace cpa
 {
 struct SPoliceSuspectSnapshot
 {
-    void* m_pTransientSimable = nullptr;
-    void* m_pResolvedSimable = nullptr;
+    native::ISimable* m_pTransientSimable = nullptr;
+    native::ISimable* m_pResolvedSimable = nullptr;
     static constexpr std::size_t kVehicleNameCapacity = 32;
     char m_szVehicleName[kVehicleNameCapacity]{};
     int m_nRaceIndex = -1;

@@ -1,4 +1,5 @@
 #include "pursuit/police_suspect_observation_controller.hpp"
+#include "nfs/mw05/types.hpp"
 #include "core/constants/numeric_constants.hpp"
 
 #include <cstdint>
@@ -47,10 +48,10 @@ void CPoliceSuspectObservationController::Reset()
 }
 
 SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize(
-    void* pSoundAiActivity,
+    native::IActivity* pSoundAiActivity,
     void* pVoiceActor,
-    void* pPursuit,
-    void* pTargetVehicle,
+    native::IPursuit* pPursuit,
+    native::IVehicle* pTargetVehicle,
     bool bPursuitActive,
     DWORD dwNow
 )

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "audio/police_siren.hpp"
 #include "audio/types/audio_state.hpp"
 #include "nfs/interactive_music.hpp"
@@ -73,11 +75,11 @@ public:
         return m_audioState;
     }
 
-    void SynchronizePlayerSoundAiRegistration(void* playerVehicle, void* playerSimable, bool registrationAllowed);
+    void SynchronizePlayerSoundAiRegistration(native::IVehicle* playerVehicle, native::ISimable* playerSimable, bool registrationAllowed);
     void SynchronizePoliceRadioContext();
     void StopPolicePursuitMusic(bool preserveContinuation = false);
-    void SynchronizePolicePursuitMusic(void* playerVehicle, bool policeArrestRace);
-    void SynchronizePoliceBullhorn(void* playerVehicle, DWORD now);
+    void SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle, bool policeArrestRace);
+    void SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DWORD now);
     void SynchronizeSuspectObservations(DWORD now);
     void OnSoundAiSyncPursuit(void* soundAi);
     void OnSoundAiUpdateVoiceActors(void* soundAi);
@@ -86,7 +88,7 @@ public:
     void OnMusicFlowStopInteractive(void* musicFlow);
     void OnMusicFlowStartLicensed(void* musicFlow, std::uint32_t eventId);
     void OnEaxCopLostVisual(void* eaxCop);
-    void UpdatePlayerPoliceLights(void* playerVehicle, bool active);
+    void UpdatePlayerPoliceLights(native::IVehicle* playerVehicle, bool active);
     bool PolicePlayerEmergencyEquipmentActive();
     bool IsGameAudioPaused();
     void UpdatePlayerSirenMixer();
@@ -108,7 +110,7 @@ private:
     );
     void DebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice);
     void LogPlayerSoundAiRegistration(const SoundAiRegistrationUpdate& update, int rosterBefore, int rosterAfter);
-    bool PlayerHasPursuitSight(void* pursuit);
+    bool PlayerHasPursuitSight(native::IPursuit* pursuit);
     void SynchronizePlayerSpeechContext(void* soundAi);
     bool IsCarSfxSiren(const game::CarSfxComponent* component);
     game::CarSfxContainer* FindPlayerCarSfxContainer(game::VehicleAudioState* audioState);

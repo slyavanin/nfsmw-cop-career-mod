@@ -1,19 +1,20 @@
-#include "pursuit/police_pursuit_request_target.hpp"
+#include "nfs/owned_ai_target.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
 #include "nfs/mw05/native.hpp"
 #include "nfs/pursuit.hpp"
 
-namespace cpa
+namespace cpa::nfs
 {
 namespace
 {
-using ConstructAiTargetFn = void*(CPA_THISCALL*)(void*, void*);
-using DestroyAiTargetFn = void(CPA_THISCALL*)(void*);
+using ConstructAiTargetFn = native::AITarget*(CPA_THISCALL*)(native::AITarget*, native::ISimable*);
+using DestroyAiTargetFn = void(CPA_THISCALL*)(native::AITarget*);
 } // namespace
 
-bool PolicePursuitRequestTarget::BindOwner(void* playerSimable)
+bool OwnedAITarget::BindOwner(native::ISimable* playerSimable)
 {
     if (!GameMemory::IsReadable(playerSimable))
     {
@@ -33,7 +34,7 @@ bool PolicePursuitRequestTarget::BindOwner(void* playerSimable)
         return false;
     }
 
-    void* target = storage_.data();
+    auto* target = reinterpret_cast<native::AITarget*>(storage_.data());
     if (construct(target, playerSimable) != target)
     {
         return false;
@@ -43,7 +44,7 @@ bool PolicePursuitRequestTarget::BindOwner(void* playerSimable)
     return true;
 }
 
-void PolicePursuitRequestTarget::Reset()
+void OwnedAITarget::Reset()
 {
     if (!constructed_)
     {
@@ -51,8 +52,8 @@ void PolicePursuitRequestTarget::Reset()
         return;
     }
 
-    void* target = storage_.data();
-    const nfs::AITargetView aiTarget(target);
+    auto* target = reinterpret_cast<native::AITarget*>(storage_.data());
+    const AITargetView aiTarget(target);
     if (aiTarget.IsActive())
     {
         aiTarget.Clear();
@@ -69,23 +70,23 @@ void PolicePursuitRequestTarget::Reset()
     constructed_ = false;
 }
 
-void* PolicePursuitRequestTarget::Get()
+native::AITarget* OwnedAITarget::Get()
 {
-    return constructed_ ? storage_.data() : nullptr;
+    return constructed_ ? reinterpret_cast<native::AITarget*>(storage_.data()) : nullptr;
 }
 
-const void* PolicePursuitRequestTarget::Get() const
+const native::AITarget* OwnedAITarget::Get() const
 {
-    return constructed_ ? storage_.data() : nullptr;
+    return constructed_ ? reinterpret_cast<const native::AITarget*>(storage_.data()) : nullptr;
 }
 
-void* PolicePursuitRequestTarget::Owner() const
+native::ISimable* OwnedAITarget::Owner() const
 {
     return owner_;
 }
 
-bool PolicePursuitRequestTarget::IsBoundTo(void* playerSimable) const
+bool OwnedAITarget::IsBoundTo(native::ISimable* playerSimable) const
 {
     return constructed_ && owner_ == playerSimable;
 }
-} // namespace cpa
+} // namespace cpa::nfs

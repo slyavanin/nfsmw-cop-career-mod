@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "nfs/mw05/types.hpp"
+
 namespace game
 {
 template <typename T>
@@ -24,14 +26,14 @@ public:
 
     static constexpr std::size_t MinimumReadableSize = 0x38u;
 
-    void*& Simable()
+    NFSPluginSDK::MW05::ISimable*& Simable()
     {
-        return Field<void*>(this, SimableOffset);
+        return Field<NFSPluginSDK::MW05::ISimable*>(this, SimableOffset);
     }
 
-    void* Simable() const
+    NFSPluginSDK::MW05::ISimable* Simable() const
     {
-        return Field<void*>(this, SimableOffset);
+        return Field<NFSPluginSDK::MW05::ISimable*>(this, SimableOffset);
     }
 };
 

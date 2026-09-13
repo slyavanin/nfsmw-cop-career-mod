@@ -15,7 +15,7 @@ void PlayerPursuitAiAdapter::StartPatrol()
     setInPursuitLogged = false;
 }
 
-void PlayerPursuitAiAdapter::StartPursuit(void* target)
+void PlayerPursuitAiAdapter::StartPursuit(native::AITarget* target)
 {
     if (target)
     {

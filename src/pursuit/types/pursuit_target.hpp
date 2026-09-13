@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "pursuit/enums/pursuit_target_enums.hpp"
 
 #include <cstdint>
@@ -8,10 +10,10 @@ namespace cpa
 {
 struct PursuitTarget
 {
-    void* simable = nullptr;
-    void* vehicle = nullptr;
-    void* vehicleAi = nullptr;
-    void* pursuit = nullptr;
+    native::ISimable* simable = nullptr;
+    native::IVehicle* vehicle = nullptr;
+    native::IVehicleAI* vehicleAi = nullptr;
+    native::IPursuit* pursuit = nullptr;
     std::uint32_t worldGeneration = 0;
     EPursuitTargetSource source = EPursuitTargetSource::Unknown;
     std::uint32_t stableRefreshCount = 0;
@@ -35,5 +37,17 @@ struct PursuitTarget
     bool arrestedInFreeRoam = false;
     bool arrestStopApplied = false;
     bool arrestPhysicsApplied = false;
+
+    // Carry the physical arrest across refreshes of the same world identity.
+    // Heat and violation history have source-specific retention rules.
+    void RetainArrestState(const PursuitTarget& previous)
+    {
+        arrestedInFreeRoam = previous.arrestedInFreeRoam;
+        arrestedAt = previous.arrestedAt;
+        despawnRequested = previous.despawnRequested;
+        arrestStopApplied = previous.arrestStopApplied;
+        arrestPhysicsApplied = previous.arrestPhysicsApplied;
+        nextArrestStopEnforcement = previous.nextArrestStopEnforcement;
+    }
 };
 } // namespace cpa

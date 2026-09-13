@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "core/constants/settings_constants.hpp"
 
 #include <cstdint>
@@ -25,9 +27,9 @@ public:
     void Clear();
 
     PoliceBullhornUpdate Synchronize(
-        void* soundAiActivity,
+        native::IActivity* soundAiActivity,
         void* voiceActor,
-        void* pursuit,
+        native::IPursuit* pursuit,
         bool pursuitActive,
         bool commandEligible,
         std::uint32_t now
@@ -37,7 +39,7 @@ private:
     static bool DeadlineReached(std::uint32_t deadline, std::uint32_t now);
 
     nfs::SoundAiFacade soundAi_{};
-    void* pursuit_ = nullptr;
+    native::IPursuit* pursuit_ = nullptr;
     void* voiceActor_ = nullptr;
     std::uint32_t nextRequestAt_ = 0;
     std::uint32_t initialDelayMs_ = settings_constant::DefaultBullhornInitialDelayMs;

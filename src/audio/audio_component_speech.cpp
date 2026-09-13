@@ -1,4 +1,5 @@
 #include "audio/audio_component.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "audio/constants/audio_constants.hpp"
 #include "audio/police_pursuit_music.hpp"
@@ -37,15 +38,15 @@ using nfs::PursuitStatus;
 using namespace cpa::hooks;
 
 void AudioComponent::SynchronizePlayerSoundAiRegistration(
-    void* playerVehicle,
-    void* playerSimable,
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
     bool registrationAllowed
 )
 {
     const bool shouldRegister = registrationAllowed && m_pursuitComponent.PolicePlayerDrivingSessionActive();
     const DWORD now = GetTickCount();
-    void* manager = m_pursuitComponent.CopManager();
-    void* desiredActivity = shouldRegister
+    native::AICopManager* manager = m_pursuitComponent.CopManager();
+    native::IActivity* desiredActivity = shouldRegister
                                 ? m_pursuitComponent.Player().GetSoundRegistration().ResolveActivity(manager)
                                 : nullptr;
     const bool sameRejectedIdentity = shouldRegister && !m_pursuitComponent.Player().GetSoundRegistration().
@@ -127,9 +128,9 @@ void AudioComponent::SynchronizePlayerSoundAiRegistration(
 
 void AudioComponent::SynchronizePoliceRadioContext()
 {
-    void* soundActivity = m_pursuitComponent.Player().GetSoundRegistration().Activity();
+    native::IActivity* soundActivity = m_pursuitComponent.Player().GetSoundRegistration().Activity();
     void* voiceActor = m_pursuitComponent.Player().GetSoundRegistration().VoiceActor();
-    void* pursuit = IPursuitView(m_pursuitComponent.Pursuit().NativePursuit()).IsValid()
+    native::IPursuit* pursuit = IPursuitView(m_pursuitComponent.Pursuit().NativePursuit()).IsValid()
                         ? m_pursuitComponent.Pursuit().NativePursuit()
                         : nullptr;
     const bool active = m_pursuitComponent.PlayerPursuitPresentationActive();
@@ -410,7 +411,7 @@ void AudioComponent::StopPolicePursuitMusic(bool preserveContinuation)
     }
 }
 
-void AudioComponent::SynchronizePolicePursuitMusic(void* playerVehicle, bool policeArrestRace)
+void AudioComponent::SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle, bool policeArrestRace)
 {
     if (m_pursuitComponent.PursuitContinuation().IsPending())
     {
@@ -419,10 +420,10 @@ void AudioComponent::SynchronizePolicePursuitMusic(void* playerVehicle, bool pol
         return;
     }
     const bool pursuitActive = m_pursuitComponent.PlayerPursuitPresentationActive();
-    void* pursuit = pursuitActive && IPursuitView(m_pursuitComponent.Pursuit().GetSession().activePursuit).IsValid()
+    native::IPursuit* pursuit = pursuitActive && IPursuitView(m_pursuitComponent.Pursuit().GetSession().activePursuit).IsValid()
                         ? m_pursuitComponent.Pursuit().GetSession().activePursuit
                         : nullptr;
-    void* target = pursuit ? m_pursuitComponent.Pursuit().GetSession().activeTarget : nullptr;
+    native::ISimable* target = pursuit ? m_pursuitComponent.Pursuit().GetSession().activeTarget : nullptr;
 
     SPolicePursuitMusicContext context{};
     context.m_pOperation = policeArrestRace ? m_raceComponent.RaceParameters() : playerVehicle;
@@ -451,7 +452,7 @@ void AudioComponent::SynchronizePolicePursuitMusic(void* playerVehicle, bool pol
         const Vector3* policePosition = policeVehicle.GetPosition();
         const Vector3* targetPosition = targetVehicle.GetPosition();
         context.m_fDistanceToTargetSquared = policePosition && targetPosition
-                                                 ? m_targetingComponent.DistanceSquared(
+                                                 ? DistanceSquared(
                                                      *policePosition,
                                                      *targetPosition
                                                  )
@@ -515,15 +516,15 @@ void AudioComponent::SynchronizePolicePursuitMusic(void* playerVehicle, bool pol
     }
 }
 
-void AudioComponent::SynchronizePoliceBullhorn(void* playerVehicle, DWORD now)
+void AudioComponent::SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DWORD now)
 {
-    void* pursuit = IPursuitView(m_pursuitComponent.Pursuit().GetSession().activePursuit).IsValid()
+    native::IPursuit* pursuit = IPursuitView(m_pursuitComponent.Pursuit().GetSession().activePursuit).IsValid()
                         ? m_pursuitComponent.Pursuit().GetSession().activePursuit
                         : nullptr;
     const bool pursuitActive =
     m_config.m_bBullhornEnabled && m_pursuitComponent.PlayerPursuitPresentationActive() && pursuit;
 
-    void* targetVehicle = nullptr;
+    native::IVehicle* targetVehicle = nullptr;
     float distanceSquared = 0.0f;
     bool commandEligible = false;
     auto* activeTarget = pursuitActive
@@ -541,7 +542,7 @@ void AudioComponent::SynchronizePoliceBullhorn(void* playerVehicle, DWORD now)
         if (targetVehicle && IVehicleView(targetVehicle).IsActive() && !IVehicleView(targetVehicle).IsDestroyed() &&
             playerPosition && targetPosition)
         {
-            distanceSquared = m_targetingComponent.DistanceSquared(*playerPosition, *targetPosition);
+            distanceSquared = DistanceSquared(*playerPosition, *targetPosition);
             commandEligible = distanceSquared <= m_config.m_fBullhornRange * m_config.m_fBullhornRange;
         }
     }
@@ -611,7 +612,7 @@ void AudioComponent::SynchronizePoliceBullhorn(void* playerVehicle, DWORD now)
 
 void AudioComponent::SynchronizeSuspectObservations(DWORD now)
 {
-    void* pursuit = IPursuitView(m_pursuitComponent.Pursuit().GetSession().activePursuit).IsValid()
+    native::IPursuit* pursuit = IPursuitView(m_pursuitComponent.Pursuit().GetSession().activePursuit).IsValid()
                         ? m_pursuitComponent.Pursuit().GetSession().activePursuit
                         : nullptr;
     const bool pursuitActive = m_pursuitComponent.PlayerPursuitPresentationActive() && pursuit &&
@@ -788,7 +789,7 @@ void AudioComponent::OnSoundAiUpdatePoliceVehicles(void* soundAi)
         return;
     }
 
-    void* pursuit = m_pursuitComponent.Pursuit().GetSession().activePursuit;
+    native::IPursuit* pursuit = m_pursuitComponent.Pursuit().GetSession().activePursuit;
     const void* soundPursuit = game::Field<void*>(soundAi, game::layout::SoundAiPursuit);
     const void* soundAiPursuit = game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit);
     if ((pursuit != soundPursuit && pursuit != soundAiPursuit) || !IPursuitView(pursuit).IsValid())
@@ -805,7 +806,7 @@ void AudioComponent::OnSoundAiUpdatePoliceVehicles(void* soundAi)
         return;
     }
 
-    const float playerDistance = std::sqrt(m_targetingComponent.DistanceSquared(*playerPosition, *targetPosition));
+    const float playerDistance = std::sqrt(DistanceSquared(*playerPosition, *targetPosition));
     if (!std::isfinite(playerDistance))
     {
         return;
@@ -889,7 +890,7 @@ void AudioComponent::OnEaxCopLostVisual(void* eaxCop)
     const DWORD now = GetTickCount();
     const bool explicitHold = m_audioState.m_dwSuppressLostVisualUntil != 0 && static_cast<LONG>(
                                   m_audioState.m_dwSuppressLostVisualUntil - now) > 0;
-    void* pursuit = m_pursuitComponent.Pursuit().NativePursuit();
+    native::IPursuit* pursuit = m_pursuitComponent.Pursuit().NativePursuit();
     const bool busted = IPursuitView(pursuit).IsValid() && (
                             IPursuitView(pursuit).IsPerpBusted() || IPursuitView(pursuit).GetPursuitStatus() ==
                             PursuitStatus::Busted);
@@ -987,7 +988,7 @@ void AudioComponent::LogPlayerSoundAiRegistration(
     }
 }
 
-bool AudioComponent::PlayerHasPursuitSight(void* pursuit)
+bool AudioComponent::PlayerHasPursuitSight(native::IPursuit* pursuit)
 {
     if (!IPursuitView(pursuit).IsValid())
     {
@@ -1008,7 +1009,7 @@ void AudioComponent::SynchronizePlayerSpeechContext(void* soundAi)
     {
         return;
     }
-    void* pursuit = m_pursuitComponent.Pursuit().GetRadio().Pursuit();
+    native::IPursuit* pursuit = m_pursuitComponent.Pursuit().GetRadio().Pursuit();
     // Native UpdatePoliceVehicles counts LocalPlayer among the racers. The
     // 0x800 flag selects singular/plural at 717EC8 and 7183C4.
     int nearbyRacers = 0;

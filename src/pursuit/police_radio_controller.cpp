@@ -1,4 +1,5 @@
 #include "pursuit/police_radio_controller.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include <windows.h>
 #include <cmath>
@@ -22,13 +23,13 @@ bool DeadlinePending(std::uint32_t deadline, std::uint32_t now)
 }
 } // namespace
 
-void PoliceRadioController::SetPursuit(void* pursuit, bool active)
+void PoliceRadioController::SetPursuit(native::IPursuit* pursuit, bool active)
 {
-    InterlockedExchangePointer(&pursuit_, pursuit);
+    pursuit_.Exchange(pursuit);
     InterlockedExchange(&active_, active && pursuit ? 1L : 0L);
 }
 
-void PoliceRadioController::BeginTargetSwitch(void* currentPursuit, std::uint32_t now)
+void PoliceRadioController::BeginTargetSwitch(native::IPursuit* currentPursuit, std::uint32_t now)
 {
     if (!nfs::IPursuitView(currentPursuit).IsValid())
     {
@@ -50,7 +51,7 @@ void PoliceRadioController::BeginTargetSwitch(void* currentPursuit, std::uint32_
     startContextPrepared_ = false;
 }
 
-void PoliceRadioController::QueueRoadblockReport(void* pursuit, std::uint32_t now)
+void PoliceRadioController::QueueRoadblockReport(native::IPursuit* pursuit, std::uint32_t now)
 {
     if (!nfs::IPursuitView(pursuit).IsValid())
     {
@@ -76,9 +77,9 @@ void PoliceRadioController::Clear()
 }
 
 PoliceRadioStateUpdate PoliceRadioController::Synchronize(
-    void* soundAiActivity,
+    native::IActivity* soundAiActivity,
     void* voiceActor,
-    void* pursuit,
+    native::IPursuit* pursuit,
     bool pursuitActive,
     bool pursuitInCooldown,
     bool offenderBusted,
@@ -261,9 +262,9 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
     return update;
 }
 
-void* PoliceRadioController::Pursuit() const
+native::IPursuit* PoliceRadioController::Pursuit() const
 {
-    return InterlockedCompareExchangePointer(const_cast<void* volatile*>(&pursuit_), nullptr, nullptr);
+    return pursuit_.Load();
 }
 
 bool PoliceRadioController::IsActive() const
@@ -272,7 +273,7 @@ bool PoliceRadioController::IsActive() const
 }
 
 nfs::SoundAiBustedOutcomeUpdate PoliceRadioController::DispatchPendingOutcome(
-void* activity, void* actor, std::uint32_t now
+native::IActivity* activity, void* actor, std::uint32_t now
 )
 {
     if (outcomePursuit_ && !outcomeActivity_ && soundAi_.IsSupportedActivity(activity))
@@ -345,7 +346,7 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(void* soundAi
         return result;
     }
 
-    void* selectedPursuit = Pursuit();
+    native::IPursuit* selectedPursuit = Pursuit();
     if (!nfs::IPursuitView(selectedPursuit).IsValid())
     {
         return result;
@@ -353,15 +354,12 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(void* soundAi
 
     result.attempted = true;
     result.selectedPursuit = selectedPursuit;
-    result.previousPursuit = game::Field<void*>(soundAi, game::layout::SoundAiPursuit);
+    result.previousPursuit = game::Field<native::IPursuit*>(soundAi, game::layout::SoundAiPursuit);
     result.nativeAiPursuit = game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit);
     result.previousState = game::Field<int>(soundAi, game::layout::SoundAiPursuitState);
     result.focus = game::Field<int>(soundAi, game::layout::SoundAiFocus);
-    result.voiceActorCount = soundAi_.VoiceActorCount(
-        static_cast<std::uint8_t*>(soundAi) + game::layout::SoundAiActivityInterface
-    );
-
-    void* activity = static_cast<std::uint8_t*>(soundAi) + game::layout::SoundAiActivityInterface;
+    native::IActivity* activity = soundAi_.ResolveActivityFromPrimary(soundAi);
+    result.voiceActorCount = soundAi_.VoiceActorCount(activity);
     result.selectedPursuitAlreadyAttached = soundAi_.IsObjectAttached(activity, selectedPursuit);
     if (!result.selectedPursuitAlreadyAttached)
     {
@@ -429,7 +427,7 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(void* soundAi
 void PoliceRadioController::DeactivatePursuit()
 {
     InterlockedExchange(&active_, 0L);
-    InterlockedExchangePointer(&pursuit_, nullptr);
+    pursuit_.Exchange(nullptr);
     startReportPursuit_ = nullptr;
     startReportActor_ = nullptr;
     startReportPending_ = false;
@@ -468,7 +466,7 @@ void PoliceRadioController::ForgetRoadblockReport()
     pendingRoadblockUntil_ = 0;
 }
 
-void PoliceRadioController::QueuePursuitStartReport(void* pursuit, void* voiceActor)
+void PoliceRadioController::QueuePursuitStartReport(native::IPursuit* pursuit, void* voiceActor)
 {
     startReportPursuit_ = pursuit;
     startReportActor_ = voiceActor;

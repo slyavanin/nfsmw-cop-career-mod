@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include <windows.h>
 
 #include "core/vector3.hpp"
@@ -19,7 +21,7 @@ public:
     explicit PlayerPursuitAiAdapter(LogSink logSink);
 
     void StartPatrol();
-    void StartPursuit(void* target);
+    void StartPursuit(native::AITarget* target);
     void EndPursuit();
     void SetNativePursuitRetention(bool enabled);
     bool DeferNativePursuitEnd();
@@ -31,9 +33,9 @@ public:
     // vtable and COM owner as the first two 32-bit fields.
     void** vtable = nullptr;
     void* comObject = nullptr;
-    void* pursuitTarget = nullptr;
-    void* targetSimable = nullptr;
-    void* targetVehicle = nullptr;
+    native::AITarget* pursuitTarget = nullptr;
+    native::ISimable* targetSimable = nullptr;
+    native::IVehicle* targetVehicle = nullptr;
     bool inPursuit = false;
     bool inFormation = false;
     bool inPosition = false;

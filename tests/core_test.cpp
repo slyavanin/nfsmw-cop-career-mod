@@ -33,10 +33,10 @@
 namespace {
 
 std::uint32_t g_forceStopArgument = 0;
-void* g_forceStopVehicle = nullptr;
+cpa::native::IVehicle* g_forceStopVehicle = nullptr;
 
 void CPA_THISCALL RecordForceStop(
-    void* vehicle, std::uint32_t argument) {
+    cpa::native::IVehicle* vehicle, std::uint32_t argument) {
     g_forceStopVehicle = vehicle;
     g_forceStopArgument = argument;
 }
@@ -807,7 +807,7 @@ int main() {
     alignas(void*) std::uint8_t raceStatusStorage[
         game::layout::RaceActivelyRacing + 1]{};
     cpa::nfs::GRaceStatusView raceStatus(
-        raceStatusStorage);
+        reinterpret_cast<cpa::native::GRaceStatus*>(raceStatusStorage));
     game::Field<int>(
         raceStatusStorage,
         game::layout::RacePlayMode) =
@@ -842,16 +842,16 @@ int main() {
     Require(!emptyTarget.IsValid());
     Require(emptyTarget.GetSimable() == nullptr);
 
-    void* policeVehicles[2] = {
-        reinterpret_cast<void*>(0x1010),
-        reinterpret_cast<void*>(0x2020)};
+    cpa::native::IVehicle* policeVehicles[2] = {
+        reinterpret_cast<cpa::native::IVehicle*>(0x1010),
+        reinterpret_cast<cpa::native::IVehicle*>(0x2020)};
     cpa::nfs::CPoliceVehicleRoster policeRoster(
         policeVehicles, 2, 2);
     Require(policeRoster.IsValid());
     Require(policeRoster.GetCount() == 2);
     Require(policeRoster.Contains(policeVehicles[1]));
     Require(!policeRoster.Contains(
-        reinterpret_cast<void*>(0x3030)));
+        reinterpret_cast<cpa::native::IVehicle*>(0x3030)));
     cpa::nfs::CPoliceVehicleRoster expandedPoliceRoster(
         policeVehicles, 2048, 2);
     Require(expandedPoliceRoster.IsValid());
@@ -872,11 +872,11 @@ int main() {
         vehicleVtable[game::slot::VehicleForceStopOn] =
             reinterpret_cast<void*>(&RecordForceStop);
         void* vehicleStorage[2]{vehicleVtable, nullptr};
-        cpa::nfs::IVehicleView vehicle(vehicleStorage);
+        cpa::nfs::IVehicleView vehicle(reinterpret_cast<cpa::native::IVehicle*>(vehicleStorage));
         g_forceStopVehicle = nullptr;
         g_forceStopArgument = 0;
         Require(vehicle.ForceStopOn());
-        Require(g_forceStopVehicle == vehicleStorage);
+        Require(g_forceStopVehicle == vehicle.GetNativeObject());
         Require(
             g_forceStopArgument ==
             game::vehicle_stop::ForceStop);
@@ -994,10 +994,10 @@ int main() {
 
     cpa::PlayerAttachableAdapter attachable{};
     void* const owner = reinterpret_cast<void*>(0x500);
-    void* const pursuitActivity =
-        reinterpret_cast<void*>(0x600);
-    void* const soundActivity =
-        reinterpret_cast<void*>(0x700);
+    cpa::native::IActivity* const pursuitActivity =
+        reinterpret_cast<cpa::native::IActivity*>(0x600);
+    cpa::native::IActivity* const soundActivity =
+        reinterpret_cast<cpa::native::IActivity*>(0x700);
     attachable.SetComObject(owner);
     using AttachableActivityFn =
         bool(CPA_THISCALL*)(
@@ -1025,10 +1025,10 @@ int main() {
     Require(!attachable.ContainsActivity(soundActivity));
 
     cpa::PoliceTargetSelector targetSelector{};
-    void* const firstTarget =
-        reinterpret_cast<void*>(0x900);
-    void* const secondTarget =
-        reinterpret_cast<void*>(0xA00);
+    cpa::native::ISimable* const firstTarget =
+        reinterpret_cast<cpa::native::ISimable*>(0x900);
+    cpa::native::ISimable* const secondTarget =
+        reinterpret_cast<cpa::native::ISimable*>(0xA00);
     Require(!targetSelector.ObserveNextKey(false));
     Require(targetSelector.ObserveNextKey(true));
     Require(!targetSelector.ObserveNextKey(true));
@@ -1105,10 +1105,10 @@ int main() {
     Require(!pursuitAi.inPursuit);
 
     cpa::PolicePlayerPursuitSession pursuit{};
-    void* const player = reinterpret_cast<void*>(0x1000);
-    void* const racer = reinterpret_cast<void*>(0x2000);
-    void* const otherRacer = reinterpret_cast<void*>(0x3000);
-    void* const nativePursuit = reinterpret_cast<void*>(0x4000);
+    cpa::native::IVehicle* const player = reinterpret_cast<cpa::native::IVehicle*>(0x1000);
+    cpa::native::ISimable* const racer = reinterpret_cast<cpa::native::ISimable*>(0x2000);
+    cpa::native::ISimable* const otherRacer = reinterpret_cast<cpa::native::ISimable*>(0x3000);
+    cpa::native::IPursuit* const nativePursuit = reinterpret_cast<cpa::native::IPursuit*>(0x4000);
     pursuit.SelectCandidate(racer, 7u);
     Require(
         pursuit.phase ==
@@ -1181,9 +1181,9 @@ int main() {
 
     cpa::CPolicePlayerLifecycle lifecycle{};
     cpa::SPolicePlayerFrameContext playerFrame{};
-    playerFrame.m_pSimable = player;
+    playerFrame.m_pSimable = reinterpret_cast<cpa::native::ISimable*>(0x1000);
     playerFrame.m_pVehicle =
-        reinterpret_cast<void*>(0x1100);
+        reinterpret_cast<cpa::native::IVehicle*>(0x1100);
     playerFrame.m_bPoliceVehicle = true;
     playerFrame.m_bDrivingSessionActive = true;
     Require(!lifecycle.ShouldRun(playerFrame));
@@ -1232,8 +1232,8 @@ int main() {
     cpa::PoliceRaceController policeRace{};
     cpa::PoliceRaceRoster roster{};
     roster.opponents = 3;
-    void* const event =
-        reinterpret_cast<void*>(0x9000);
+    cpa::native::GRaceParameters* const event =
+        reinterpret_cast<cpa::native::GRaceParameters*>(0x9000);
     auto raceUpdate = policeRace.Synchronize(
         event,
         static_cast<int>(cpa::PoliceRaceMode::Sprint),
@@ -1361,8 +1361,8 @@ int main() {
     Require(!cpa::PoliceRaceController::SupportsMode(-1));
 
     cpa::CPoliceRace raceEntity{};
-    void* const secondEvent =
-        reinterpret_cast<void*>(0x9100);
+    cpa::native::GRaceParameters* const secondEvent =
+        reinterpret_cast<cpa::native::GRaceParameters*>(0x9100);
     Require(
         raceEntity.AddArrestedOpponent(
             event, otherRacer));
@@ -1414,8 +1414,8 @@ int main() {
     cpa::SPolicePursuitMusicContext musicContext{};
     void* const musicOperation =
         reinterpret_cast<void*>(0xB000);
-    void* const secondNativePursuit =
-        reinterpret_cast<void*>(0xC000);
+    cpa::native::IPursuit* const secondNativePursuit =
+        reinterpret_cast<cpa::native::IPursuit*>(0xC000);
     musicContext.m_pOperation = musicOperation;
     musicContext.m_pPursuit = nativePursuit;
     musicContext.m_pTarget = racer;

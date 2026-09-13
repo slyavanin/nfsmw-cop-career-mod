@@ -1,5 +1,9 @@
 #pragma once
 
+#include "core/atomic_pointer.hpp"
+
+#include "nfs/mw05/types.hpp"
+
 #include <cstdint>
 
 #include "nfs/sound_ai.hpp"
@@ -9,9 +13,9 @@ namespace cpa
 struct PoliceRadioPromotion
 {
     void* soundAi = nullptr;
-    void* previousPursuit = nullptr;
+    native::IPursuit* previousPursuit = nullptr;
     void* nativeAiPursuit = nullptr;
-    void* selectedPursuit = nullptr;
+    native::IPursuit* selectedPursuit = nullptr;
     int previousState = -1;
     int focus = -1;
     int voiceActorCount = -1;
@@ -48,23 +52,23 @@ struct PoliceRadioStateUpdate
 class PoliceRadioController
 {
 public:
-    void SetPursuit(void* pursuit, bool active);
-    void BeginTargetSwitch(void* currentPursuit, std::uint32_t now);
-    void QueueRoadblockReport(void* pursuit, std::uint32_t now);
+    void SetPursuit(native::IPursuit* pursuit, bool active);
+    void BeginTargetSwitch(native::IPursuit* currentPursuit, std::uint32_t now);
+    void QueueRoadblockReport(native::IPursuit* pursuit, std::uint32_t now);
     void Clear();
     PoliceRadioStateUpdate Synchronize(
-        void* soundAiActivity,
+        native::IActivity* soundAiActivity,
         void* voiceActor,
-        void* pursuit,
+        native::IPursuit* pursuit,
         bool pursuitActive,
         bool pursuitInCooldown,
         bool offenderBusted,
         std::uint32_t now
     );
 
-    void* Pursuit() const;
+    native::IPursuit* Pursuit() const;
     bool IsActive() const;
-    nfs::SoundAiBustedOutcomeUpdate DispatchPendingOutcome(void* activity, void* actor, std::uint32_t now);
+    nfs::SoundAiBustedOutcomeUpdate DispatchPendingOutcome(native::IActivity* activity, void* actor, std::uint32_t now);
     void RestoreOutcomeVoiceContext(void* soundAi, void* actor) const;
     bool AllowsObservationSpeech(std::uint32_t now) const;
     bool ShouldSuppressLostVisual(std::uint32_t now) const;
@@ -73,34 +77,34 @@ public:
 
 private:
     nfs::SoundAiFacade soundAi_{};
-    void* volatile pursuit_ = nullptr;
+    AtomicPointer<native::IPursuit> pursuit_;
     volatile long active_ = 0;
-    void* outcomeActivity_ = nullptr;
-    void* outcomePursuit_ = nullptr;
+    native::IActivity* outcomeActivity_ = nullptr;
+    native::IPursuit* outcomePursuit_ = nullptr;
     std::uint32_t outcomeHoldUntil_ = 0;
     bool outcomeDispatched_ = false;
     int outcomeHeat_ = 1;
     float outcomeDuration_ = 0.0f;
     bool outcomeHoldFinished_ = false;
-    void* startReportPursuit_ = nullptr;
+    native::IPursuit* startReportPursuit_ = nullptr;
     void* startReportActor_ = nullptr;
     bool startReportPending_ = false;
     std::uint32_t observationSpeechAfter_ = 0;
     bool startContextPrepared_ = false;
     bool pursuitInCooldown_ = false;
     bool conversationEstablished_ = false;
-    void* targetSwitchSourcePursuit_ = nullptr;
+    native::IPursuit* targetSwitchSourcePursuit_ = nullptr;
     std::uint32_t targetSwitchDeadline_ = 0;
     bool targetSwitchPending_ = false;
-    void* pendingRoadblockPursuit_ = nullptr;
+    native::IPursuit* pendingRoadblockPursuit_ = nullptr;
     std::uint32_t pendingRoadblockUntil_ = 0;
-    void* lastRoadblockPursuit_ = nullptr;
+    native::IPursuit* lastRoadblockPursuit_ = nullptr;
     std::uint32_t lastRoadblockReportAt_ = 0;
 
     void DeactivatePursuit();
     void ForgetOutcomeState();
     void ForgetTargetSwitch();
     void ForgetRoadblockReport();
-    void QueuePursuitStartReport(void* pursuit, void* voiceActor);
+    void QueuePursuitStartReport(native::IPursuit* pursuit, void* voiceActor);
 };
 } // namespace cpa

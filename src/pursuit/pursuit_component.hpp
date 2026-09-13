@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "nfs/collision_filters.hpp"
 #include "player/police_player.hpp"
 #include "pursuit/police_pursuit.hpp"
@@ -110,46 +112,45 @@ public:
 
     void SynchronizePlayerPursuitSight();
     void DetachPlayerFromPursuit(bool preserveTargetSwitch = false);
-    void Acquire(void* target, void* simable);
-    void Clear(void* target);
-    void* PlayerSimable();
+    void Acquire(native::AITarget* target, native::ISimable* simable);
+    void Clear(native::AITarget* target);
+    native::ISimable* PlayerSimable();
     bool PolicePlayerDrivingSessionActive();
     bool PoliceRuntimeHooksActive();
-    bool PolicePlayerMode(void** playerVehicleOut, void** playerSimableOut);
-    void* CopManager();
-    bool ReadCopManagerPoliceRoster(void* manager, void*** data, int* capacity, int* count);
-    bool ClearPlayerLocalOffenderPursuitLink(void* playerVehicle);
-    bool PreparePolicePlayerRequest(void* playerVehicle, void* playerSimable);
-    void SynchronizePolicePlayerPursuit(void* playerVehicle, DWORD now);
+    bool PolicePlayerMode(native::IVehicle** playerVehicleOut, native::ISimable** playerSimableOut);
+    native::AICopManager* CopManager();
+    bool ReadCopManagerPoliceRoster(native::AICopManager* manager, native::IVehicle*** data, int* capacity, int* count);
+    bool ClearPlayerLocalOffenderPursuitLink(native::IVehicle* playerVehicle);
+    bool PreparePolicePlayerRequest(native::IVehicle* playerVehicle, native::ISimable* playerSimable);
+    void SynchronizePolicePlayerPursuit(native::IVehicle* playerVehicle, DWORD now);
     void ResetBustedAiStopState();
     void FormatPoliceTargetLabel(const PursuitTargetContext& target, char* text, std::size_t size);
     bool PlayerPursuitPresentationActive();
     void UpdateController();
     void* OnFindInterface(void* interfaceList, void* handle);
-    void AcceptNativePolicePlayerRegistration(void* pursuitTask, void* playerVehicle, bool nativeAddSucceeded);
-    void OnRegisterPolicePlayerWithNewPursuitTask(void* pursuitTask, std::uint32_t nativeAddResult);
-    void OnCopManagerUpdate(void* manager);
-    void OnSetCopGoal(void* self, void* requestedTarget, void* requestedSimable);
+    void AcceptNativePolicePlayerRegistration(native::IPursuit* pursuitTask, native::IVehicle* playerVehicle, bool nativeAddSucceeded);
+    void OnRegisterPolicePlayerWithNewPursuitTask(native::IPursuit* pursuitTask, std::uint32_t nativeAddResult);
+    void OnCopManagerUpdate(native::AICopManager* manager);
+    void OnSetCopGoal(native::IPursuitAI* self, native::AITarget* requestedTarget, native::ISimable* requestedSimable);
     void OnScriptSpawnCop(void* requestedElement, const char* vehicleName, bool inPursuit, bool roadBlock);
     bool PreparePlayerInterfaceHandles();
 
 private:
     void LogPlayerPursuitTelemetry(DWORD now);
-    void CancelOutgoingPolicePlayerPursuitRequest(void* manager);
+    void CancelOutgoingPolicePlayerPursuitRequest(native::AICopManager* manager);
     void CompletePoliceWorldTransitionCleanup();
     void ApplyPlayerBarrierFilter();
     void RestorePlayerBarrierFilter();
     SPolicePlayerFrameContext CapturePolicePlayerFrame();
-    bool IsVehicleInCopManagerPoliceRoster(void* manager, void* vehicle, int* rosterCount = nullptr);
-    bool ValidatePolicePlayerOwnership(void* playerVehicle);
+    bool IsVehicleInCopManagerPoliceRoster(native::AICopManager* manager, native::IVehicle* vehicle, int* rosterCount = nullptr);
+    bool ValidatePolicePlayerOwnership(native::IVehicle* playerVehicle);
     void ReleasePolicePlayerRequestState();
-    bool ShouldRetainPolicePlayerPursuitMembership(void* playerVehicle);
-    void ReconcilePolicePlayerPursuitMembership(void* playerVehicle);
+    bool ShouldRetainPolicePlayerPursuitMembership(native::IVehicle* playerVehicle);
+    void ReconcilePolicePlayerPursuitMembership(native::IVehicle* playerVehicle);
     void EnforceFreeRoamArrests(DWORD now);
     float ArrestRewardHeat(const PursuitTargetContext& target);
     void RecordPlayerArrest(const PursuitTargetContext& target, float heat);
     void UpdateBustedAiRacerControl(DWORD now, bool debugArrest = false);
-    void ClearLegacyPersonalTarget(void* copGoalThis);
 
     void (*m_log)(const char*);
     const SPoliceConfiguration& m_config;

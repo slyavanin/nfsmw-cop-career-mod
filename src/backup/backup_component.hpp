@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "backup/types/backup_state.hpp"
 #include "nfs/cop_manager.hpp"
 
@@ -35,17 +37,17 @@ public:
     BackupComponent& operator=(const BackupComponent&) = delete;
 
     void ResetPoliceBackupObservation();
-    float BackupCountdownSeconds(void* pursuit, DWORD now) const;
-    void AppendBackupCountdownToHudText(char* text, int textCapacity, void* pursuit, DWORD now) const;
-    void SynchronizePoliceBackup(void* nativeManager, bool mayDispatchFallback = false);
-    int OnPursuitSupportRequest(void* pursuit);
+    float BackupCountdownSeconds(native::IPursuit* pursuit, DWORD now) const;
+    void AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit, DWORD now) const;
+    void SynchronizePoliceBackup(native::AICopManager* nativeManager, bool mayDispatchFallback = false);
+    int OnPursuitSupportRequest(native::IPursuit* pursuit);
 
 private:
-    void BeginBackupCountdown(void* pursuit, int liveUnits, DWORD now);
+    void BeginBackupCountdown(native::IPursuit* pursuit, int liveUnits, DWORD now);
     void ResetPendingBackupCountdown();
     bool ReleasePoliceBackupCapacityLease();
     bool EnsurePoliceBackupCapacity(const CAICopManager& manager);
-    bool DispatchPoliceBackupAtSafeTransform(void* targetSimable, int attempt);
+    bool DispatchPoliceBackupAtSafeTransform(native::ISimable* targetSimable, int attempt);
 
     void (*m_log)(const char*);
     const SPoliceConfiguration& m_config;

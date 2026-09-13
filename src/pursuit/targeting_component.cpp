@@ -1,4 +1,5 @@
 #include "pursuit/targeting_component.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "audio/audio_component.hpp"
 #include "core/code_patch.hpp"
@@ -49,15 +50,7 @@ TargetingComponent::TargetingComponent(
 {
 }
 
-float TargetingComponent::DistanceSquared(const Vector3& a, const Vector3& b)
-{
-    const float dx = a.x - b.x;
-    const float dy = a.y - b.y;
-    const float dz = a.z - b.z;
-    return dx * dx + dy * dy + dz * dz;
-}
-
-bool TargetingComponent::IsRacerDetected(void* playerVehicle, const PursuitTargetContext& target)
+bool TargetingComponent::IsRacerDetected(native::IVehicle* playerVehicle, const PursuitTargetContext& target)
 {
     const IVehicleView player(playerVehicle);
     const IVehicleView racer(target.vehicle);
@@ -99,10 +92,10 @@ bool TargetingComponent::IsRacerDetected(void* playerVehicle, const PursuitTarge
     return directionDot >= m_config.m_fDetectionFOVCosine;
 }
 
-void TargetingComponent::UpdatePlayerPursuitObservation(void* playerVehicle, DWORD now)
+void TargetingComponent::UpdatePlayerPursuitObservation(native::IVehicle* playerVehicle, DWORD now)
 {
     auto& pursuitAi = m_pursuitComponent.Player().GetPursuitAI();
-    void* observedTarget = m_pursuitComponent.Pursuit().GetSession().IsActive()
+    native::ISimable* observedTarget = m_pursuitComponent.Pursuit().GetSession().IsActive()
                                ? m_pursuitComponent.Pursuit().GetSession().activeTarget
                                : m_pursuitComponent.Pursuit().FocusTarget();
     auto* target = FindPursuitTarget(observedTarget);
@@ -121,7 +114,7 @@ void TargetingComponent::UpdatePlayerPursuitObservation(void* playerVehicle, DWO
     m_pursuitComponent.SynchronizePlayerPursuitSight();
 }
 
-bool TargetingComponent::IsUsableRacer(void* wantedSimable)
+bool TargetingComponent::IsUsableRacer(native::ISimable* wantedSimable)
 {
     if (!wantedSimable || !m_raceComponent.RacerInfoAllowsTarget(wantedSimable))
     {

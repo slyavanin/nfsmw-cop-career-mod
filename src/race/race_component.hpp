@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "nfs/hud_widgets.hpp"
 #include "race/police_race.hpp"
 #include "race/police_race_controller.hpp"
@@ -61,22 +63,22 @@ public:
     }
 
     bool RaceIsActive();
-    void* RaceParameters();
+    native::GRaceParameters* RaceParameters();
     bool PoliceArrestRaceActive();
     bool PoliceRaceFeaturesEnabled();
-    bool IsResolvedRaceOpponent(void* racerSimable);
-    bool RacerInfoAllowsTarget(void* simable);
+    bool IsResolvedRaceOpponent(native::ISimable* racerSimable);
+    bool RacerInfoAllowsTarget(native::ISimable* simable);
     void ShowPendingPostRaceResults(CHudWidgetArray& hud);
-    bool UpdatePoliceRaceObjective(void* playerVehicle, void* playerSimable, DWORD now);
-    void OnKnockoutRacer(void* racerSimable);
-    int OnNotifyRaceFinished(void* racerSimable);
+    bool UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now);
+    void OnKnockoutRacer(native::ISimable* racerSimable);
+    int OnNotifyRaceFinished(native::ISimable* racerSimable);
 
 private:
     int CurrentRaceType();
-    bool IsRaceOpponent(void* racerSimable, void* playerSimable);
-    PoliceRaceRoster ReadPoliceRaceRoster(void* playerSimable);
-    void FinalizePoliceRace(void* playerSimable, bool victory);
-    void ResolveLastKnockoutRacer(void* playerSimable);
+    bool IsRaceOpponent(native::ISimable* racerSimable, native::ISimable* playerSimable);
+    PoliceRaceRoster ReadPoliceRaceRoster(native::ISimable* playerSimable);
+    void FinalizePoliceRace(native::ISimable* playerSimable, bool victory);
+    void ResolveLastKnockoutRacer(native::ISimable* playerSimable);
 
     void (*m_log)(const char*);
     const SPoliceConfiguration& m_config;
