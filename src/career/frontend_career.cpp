@@ -23,6 +23,33 @@ constexpr std::uint32_t kRecordCategoryMask = 0x000F0000u;
 constexpr std::uint32_t kCareerRecordBit = 0x00000002u;
 constexpr std::uint32_t kRecordSubtypeMask = 0x0000FFFFu;
 
+// Borrowed only for the current frontend operation. Neither pointer survives
+// profile changes; resolving the car database always validates the same extent.
+struct CareerCarContext
+{
+    std::uint8_t* frontendDatabase = nullptr;
+    std::uint8_t* userProfile = nullptr;
+};
+
+CareerCarContext ResolveCareerCarContext()
+{
+    auto** slot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(game::address::global::FrontendDatabase));
+    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(
+            *slot, game::layout::FrontendDatabaseMinimumReadableSize
+        ))
+    {
+        return {};
+    }
+    auto* profile = game::Field<std::uint8_t*>(*slot, game::layout::FrontendDatabaseUserProfile);
+    if (!GameMemory::IsReadable(
+            profile, game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
+        ))
+    {
+        return {};
+    }
+    return {*slot, profile};
+}
+
 bool SelectCurrentCar(std::uint8_t* frontendDatabase, std::uint8_t* userProfile, std::uint32_t carKey)
 {
     if (carKey == kUnusedCarRecord || !GameMemory::IsReadable(
@@ -447,30 +474,14 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
 {
     PoliceFleetIssueResult result{};
 
-    auto** frontendDatabaseSlot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(
-        game::address::global::FrontendDatabase
-    ));
-    if (!GameMemory::IsReadable(frontendDatabaseSlot, sizeof(*frontendDatabaseSlot)))
+    const auto context = ResolveCareerCarContext();
+    if (!context.userProfile)
     {
         result.profileUnavailable = true;
         return result;
     }
-    auto* frontendDatabase = *frontendDatabaseSlot;
-    if (!GameMemory::IsReadable(frontendDatabase, game::layout::FrontendDatabaseMinimumReadableSize))
-    {
-        result.profileUnavailable = true;
-        return result;
-    }
-
-    auto* userProfile = game::Field<std::uint8_t*>(frontendDatabase, game::layout::FrontendDatabaseUserProfile);
-    if (!GameMemory::IsReadable(
-        userProfile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
-    ))
-    {
-        result.profileUnavailable = true;
-        return result;
-    }
+    auto* frontendDatabase = context.frontendDatabase;
+    auto* userProfile = context.userProfile;
 
     // Police progression belongs to the sidecar branch. Reading the native
     // CurrentBin here would silently mirror (and later overwrite) the racer's
@@ -749,22 +760,12 @@ std::array<std::uint32_t, kPoliceFleetVehicleCount> CFrontendCareer::PreparePoli
 {
     std::array<std::uint32_t, kPoliceFleetVehicleCount> keys{};
     keys.fill(kUnusedCarRecord);
-    auto** slot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(game::address::global::FrontendDatabase));
-    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(
-            *slot,
-            game::layout::FrontendDatabaseMinimumReadableSize
-        ))
+    const auto context = ResolveCareerCarContext();
+    if (!context.userProfile)
     {
         return keys;
     }
-    auto* profile = game::Field<std::uint8_t*>(*slot, game::layout::FrontendDatabaseUserProfile);
-    if (!GameMemory::IsReadable(
-        profile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
-    ))
-    {
-        return keys;
-    }
+    auto* profile = context.userProfile;
     auto* database = profile + game::layout::UserProfilePlayerCarDatabase;
     const PlayerCarDatabaseView records(database);
     using Capture = void(CPA_THISCALL*)(void*);
@@ -780,7 +781,7 @@ std::array<std::uint32_t, kPoliceFleetVehicleCount> CFrontendCareer::PreparePoli
         {
             if (!records.FreeCarRecordCount())
                 continue;
-            capture(*slot);
+            capture(context.frontendDatabase);
         }
         if (EnsureModelSource(records, model))
             keys[i] = model.sourceKey;
@@ -791,22 +792,12 @@ std::array<std::uint32_t, kPoliceFleetVehicleCount> CFrontendCareer::PreparePoli
 std::size_t CFrontendCareer::PoliceVehicleIndex(std::uint32_t carKey)
 {
     constexpr auto missing = static_cast<std::size_t>(-1);
-    auto** slot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(game::address::global::FrontendDatabase));
-    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(
-            *slot,
-            game::layout::FrontendDatabaseMinimumReadableSize
-        ))
+    const auto context = ResolveCareerCarContext();
+    if (!context.userProfile)
     {
         return missing;
     }
-    auto* profile = game::Field<std::uint8_t*>(*slot, game::layout::FrontendDatabaseUserProfile);
-    if (!GameMemory::IsReadable(
-        profile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
-    ))
-    {
-        return missing;
-    }
+    auto* profile = context.userProfile;
     const PlayerCarDatabaseView records(profile + game::layout::UserProfilePlayerCarDatabase);
     auto* record = records.FindCarRecordByKey(carKey);
     if (!record)
@@ -833,29 +824,14 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
 {
     PoliceFleetHideResult result{};
 
-    auto** frontendDatabaseSlot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(
-        game::address::global::FrontendDatabase
-    ));
-    if (!GameMemory::IsReadable(frontendDatabaseSlot, sizeof(*frontendDatabaseSlot)))
+    const auto context = ResolveCareerCarContext();
+    if (!context.userProfile)
     {
         result.profileUnavailable = true;
         return result;
     }
-    auto* frontendDatabase = *frontendDatabaseSlot;
-    if (!GameMemory::IsReadable(frontendDatabase, game::layout::FrontendDatabaseMinimumReadableSize))
-    {
-        result.profileUnavailable = true;
-        return result;
-    }
-    auto* userProfile = game::Field<std::uint8_t*>(frontendDatabase, game::layout::FrontendDatabaseUserProfile);
-    if (!GameMemory::IsReadable(
-        userProfile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
-    ))
-    {
-        result.profileUnavailable = true;
-        return result;
-    }
+    auto* frontendDatabase = context.frontendDatabase;
+    auto* userProfile = context.userProfile;
 
     using CaptureCarStableFn = void(CPA_THISCALL*)(void*);
     const auto captureCarStable = reinterpret_cast<CaptureCarStableFn>(GameMemory::Rebase(
