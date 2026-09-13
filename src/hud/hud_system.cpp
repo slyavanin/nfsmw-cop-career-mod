@@ -472,7 +472,7 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
                                      g_pGame->pPursuit->Pursuit().GetDetection().m_pSpeedingCandidate == target->simable
                                      && now - g_pGame->pPursuit->Pursuit().GetDetection().m_dwCandidateSince >= g_pGame
                                      ->pPlatform->Configuration().m_dwDetectionConfirmation);
-    if (promptConfirmed && g_pGame->pPursuit->pTargeting->IsRacerDetected(target->vehicle))
+    if (promptConfirmed && g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(target->vehicle))
     {
         if (g_pGame->pPursuit->Pursuit().GetDetection().m_pAcceptedOffender)
         {
@@ -519,8 +519,8 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
                                                                            IsSelectablePursuitTarget(*candidate, true)
                                                                 : candidate->worldGeneration == detection.
                                                                   m_nCandidateWorldGeneration) && g_pGame->pPursuit->
-            pTargeting->IsCurrentWorldTarget(*candidate) && (raceRequest ||
-            g_pGame->pPursuit->pTargeting->IsRacerDetected(candidate->vehicle)))
+            pTargeting->IsCurrentWorldTarget(*candidate) &&
+            g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(candidate->vehicle))
         {
             m_hud.HideTargetPanel(hud);
             static constexpr std::size_t kNameCapacity = 192;

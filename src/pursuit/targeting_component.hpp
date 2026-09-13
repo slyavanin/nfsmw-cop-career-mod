@@ -37,6 +37,7 @@ public:
 
     // Shared police visibility policy for detection, pursuit observation and racer markers.
     bool IsRacerDetected(native::IVehicle* vehicle);
+    bool IsRacerVisibleToPlayer(native::IVehicle* vehicle);
     void UpdatePlayerPursuitObservation(DWORD now);
     bool DispatchNativeCopToSpeedingRacer(
         native::IVehicle* playerVehicle,

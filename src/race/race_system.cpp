@@ -487,7 +487,13 @@ bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, nat
     PursuitTargetContext* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(
         g_pGame->pPursuit->Pursuit().FocusTarget()
     );
-    if (target && !g_pGame->pPursuit->pTargeting->IsSelectablePursuitTarget(*target, true))
+    const auto canRequestPursuit = [this](const PursuitTargetContext& candidate)
+    {
+        return g_pGame->pPursuit->pTargeting->IsSelectablePursuitTarget(candidate, true) &&
+            (m_raceState.m_nBossOpponentBin ||
+             g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(candidate.vehicle));
+    };
+    if (target && !canRequestPursuit(*target))
     {
         target = nullptr;
         g_pGame->pPursuit->Pursuit().FocusTarget() = nullptr;
@@ -497,10 +503,7 @@ bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, nat
         float nearest = std::numeric_limits<float>::max();
         for (int index = 0; index < g_pGame->pPursuit->Pursuit().TargetCount(); ++index)
         {
-            if (!g_pGame->pPursuit->pTargeting->IsSelectablePursuitTarget(
-                g_pGame->pPursuit->Pursuit().GetTargets()[index],
-                true
-            ))
+            if (!canRequestPursuit(g_pGame->pPursuit->Pursuit().GetTargets()[index]))
             {
                 continue;
             }

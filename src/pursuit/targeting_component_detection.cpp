@@ -186,7 +186,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
                                                                m_nAcceptedWorldGeneration || accepted->
             arrestedInFreeRoam || !IsCurrentWorldTarget(*accepted) || g_pGame->pVehicles->GetVehicle(accepted->vehicle).
                                                                                GetAbsoluteSpeed() < g_pGame->pPlatform->
-            Configuration().m_fSpeedLimit || !IsRacerDetected(accepted->vehicle))
+            Configuration().m_fSpeedLimit || !IsRacerVisibleToPlayer(accepted->vehicle))
         {
             g_pGame->pPlatform->LogMessage("accepted speeding offender is no longer eligible");
             g_pGame->pPursuit->Pursuit().GetDetection().m_pAcceptedOffender = nullptr;
@@ -237,7 +237,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
     if (tracked && tracked->worldGeneration == g_pGame->pPursuit->Pursuit().GetDetection().m_nCandidateWorldGeneration
         && !tracked->arrestedInFreeRoam && IsCurrentWorldTarget(*tracked) && g_pGame->pVehicles->
         GetVehicle(tracked->vehicle).GetAbsoluteSpeed() >= g_pGame->pPlatform->Configuration().m_fSpeedLimit &&
-        IsRacerDetected(tracked->vehicle))
+        IsRacerVisibleToPlayer(tracked->vehicle))
     {
         // Do not switch between two nearby racers every refresh. Once a
         // violation is confirmed, retain that offender while it remains
@@ -259,7 +259,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
             ).GetSimable() == target.simable;
             if (alreadyRegisteredTarget || target.arrestedInFreeRoam || !IsCurrentWorldTarget(target) ||
                 g_pGame->pVehicles->GetVehicle(target.vehicle).
-                GetAbsoluteSpeed() < g_pGame->pPlatform->Configuration().m_fSpeedLimit || !IsRacerDetected(target.vehicle))
+                GetAbsoluteSpeed() < g_pGame->pPlatform->Configuration().m_fSpeedLimit || !IsRacerVisibleToPlayer(target.vehicle))
             {
                 continue;
             }
@@ -273,8 +273,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
 
     if (!best)
     {
-        // Losing shared police visibility immediately removes the action,
-        // just as it removes the minimap marker.
+        // Losing personal contact removes the invitation and restarts confirmation.
         g_pGame->pPursuit->Pursuit().GetDetection().m_pSpeedingCandidate = nullptr;
         g_pGame->pPursuit->Pursuit().GetDetection().m_nCandidateWorldGeneration = 0;
         g_pGame->pPursuit->Pursuit().GetDetection().m_dwCandidateSince = 0;
