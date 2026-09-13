@@ -477,7 +477,7 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
                     vehicleName
                 );
             }
-            g_pGame->pPursuit->pBackup->AppendBackupCountdownToHudText(text, textCapacity, pursuit, GetTickCount());
+            g_pGame->pPursuit->pBackup->AppendBackupCountdownToHudText(text, textCapacity, pursuit);
             return true;
         }
         if (busted)
@@ -500,7 +500,7 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
         {
             wsprintfA(text, "TARGET %.16s - %s U%ld", vehicleName, inSight ? "PURSUED" : "EVADING", unitCount);
         }
-        g_pGame->pPursuit->pBackup->AppendBackupCountdownToHudText(text, textCapacity, pursuit, GetTickCount());
+        g_pGame->pPursuit->pBackup->AppendBackupCountdownToHudText(text, textCapacity, pursuit);
         return true;
     }
 
@@ -624,7 +624,7 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
     const auto nativePursuit = g_pGame->pAI->GetPursuit(active ? pursuit : nullptr);
     // Use the same source for the native board, text overlay and diagnostics.
     const float backupSeconds = active
-                                    ? g_pGame->pPursuit->pBackup->BackupCountdownSeconds(pursuit, GetTickCount())
+                                    ? g_pGame->pPursuit->pBackup->BackupCountdownSeconds(pursuit)
                                     : 0.0f;
 
     // Override the stock model after its dispatcher. Board slot 5 is the

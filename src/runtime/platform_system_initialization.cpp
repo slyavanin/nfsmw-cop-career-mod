@@ -75,12 +75,6 @@ void CPlatformSystem::LoadConfiguration()
     m_config.m_nFreeroamMinimumHeat = settings.racerHeat.freeroamMinimumLevel;
     m_config.m_nRaceMinimumHeat = settings.racerHeat.raceMinimumLevel;
     m_config.m_nFallbackMaximumHeat = settings.racerHeat.fallbackMaximumLevel;
-    m_config.m_dwBackupArrivalMs = settings.policeBackup.arrivalMs;
-    lstrcpynA(
-        m_config.m_szBackupFallbackVehicle,
-        settings.policeBackup.fallbackVehicle,
-        sizeof(m_config.m_szBackupFallbackVehicle)
-    );
     SRacerHeatConfiguration heatConfiguration{};
     heatConfiguration.m_fFreeroamMinimum = static_cast<float>(m_config.m_nFreeroamMinimumHeat);
     heatConfiguration.m_fRaceMinimum = static_cast<float>(m_config.m_nRaceMinimumHeat);

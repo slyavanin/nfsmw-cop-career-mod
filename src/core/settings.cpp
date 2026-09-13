@@ -309,35 +309,6 @@ Settings SettingsLoader::Load()
         settings_constant::DefaultMaximumHeatLevel
     );
 
-    int backupArrivalSeconds = GetPrivateProfileIntA(
-        "PoliceBackup",
-        "ArrivalSeconds",
-        settings_constant::DefaultBackupArrivalSeconds,
-        kPluginIni
-    );
-    if (backupArrivalSeconds < settings_constant::MinimumBackupArrivalSeconds)
-    {
-        backupArrivalSeconds = settings_constant::MinimumBackupArrivalSeconds;
-    }
-    if (backupArrivalSeconds > settings_constant::MaximumBackupArrivalSeconds)
-    {
-        backupArrivalSeconds = settings_constant::MaximumBackupArrivalSeconds;
-    }
-    settings.policeBackup.arrivalMs = static_cast<DWORD>(
-        backupArrivalSeconds * settings_constant::MillisecondsPerSecond);
-    GetPrivateProfileStringA(
-        "PoliceBackup",
-        "FallbackVehicle",
-        "copmidsize",
-        settings.policeBackup.fallbackVehicle,
-        sizeof(settings.policeBackup.fallbackVehicle),
-        kPluginIni
-    );
-    if (!settings.policeBackup.fallbackVehicle[0])
-    {
-        lstrcpynA(settings.policeBackup.fallbackVehicle, "copmidsize", sizeof(settings.policeBackup.fallbackVehicle));
-    }
-
     settings.reworkPursuitRacesEnabled = GetPrivateProfileIntA(
                                              "ReworkExtras",
                                              "EnablePursuitRaces",

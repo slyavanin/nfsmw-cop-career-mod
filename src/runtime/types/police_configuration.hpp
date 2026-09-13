@@ -41,11 +41,6 @@ struct SPoliceConfiguration
     int m_nRaceMinimumHeat = settings_constant::DefaultMinimumHeatLevel;
     int m_nFallbackMaximumHeat = settings_constant::DefaultMaximumHeatLevel;
 
-    DWORD m_dwBackupArrivalMs = settings_constant::DefaultBackupArrivalSeconds *
-                                settings_constant::MillisecondsPerSecond;
-    static constexpr std::size_t kBackupFallbackVehicleCapacity = 32;
-    char m_szBackupFallbackVehicle[kBackupFallbackVehicleCapacity] = "copmidsize";
-
     AbilityKeyBinding m_abilityKeys[AbilityKeyCount] = {
         {'1', VK_NUMPAD8, nullptr},
         {'2', VK_NUMPAD6, nullptr},

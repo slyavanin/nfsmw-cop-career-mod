@@ -236,37 +236,18 @@ reasserts the native flag every 500 ms until the vehicle leaves the world;
 arrested vehicles are excluded from speeding detection, target switching and
 new police assignments.
 
-The stock pursuit board receives a real countdown for the focused manager
-support request. In this executable `IPursuit` slot 6 is total elapsed pursuit
-time; stock board slot 5 instead receives the current pursuit-state timer from
-`IPursuit` slot 70. The plugin overrides board slot 5 after the stock dispatcher
-with the native wave countdown while the pursuit is in `BackupRequested`.
-A pending manager request does not mask that countdown. When no positive native
-wave timer exists, the initial support bridge uses its manager-request deadline;
-`[PoliceBackup] ArrivalSeconds` defines that fallback deadline. The text overlay
-and diagnostic countdown use the same selection. Accepted roadblock spawns
-queue one validated update of SoundAI's native `RoadblockFlow`, with an
-eight-second per-pursuit deduplication window.
+Reinforcement composition uses the current pursuit target's Heat profile in
+police mode. The contingent calculation bypasses the stock two/three-car AI
+pursuit cap at its own callsite; it does not change global IsPlayerPursuit
+classification or the manager's active-vehicle budget. Vehicle creation,
+placement, retry timing, roadblocks and helicopters remain native.
 
-The `UNITS` field uses `IPursuit::GetCopCount`, so it reports police vehicles
-that are actually attached to the chase instead of the cumulative dispatch
-budget. Before a police-race pursuit is created, the plugin temporarily raises
-`AICopManager`'s AI-unit ceiling to three. It never writes the `AIPursuit`
-state or its timers. Because a police-player pursuit begins without the AI
-units that an ordinary racer pursuit already has, the plugin returns one
-initial support value from the stock `IPursuit::GetSupportRequest` virtual
-instead of waiting for the offender profile's 25-second first-wave delay.
-`AICopManager` itself publishes and retries its request queue, then spawns,
-attaches, and removes those units; later waves and all pursuit transitions
-remain native. If its road query still has no valid spawn after the displayed
-deadline, the plugin submits one stock `ScriptSpawnCop` for the focused racer
-with `inPursuit=true`. The fallback vehicle therefore enters the same manager,
-pursuit, SoundAI and despawn lifecycle; the pending manager request is cleared
-only after a larger live pursuit count confirms arrival. A plugin-driven target switch or race exit cancels only a
-still-pending request that belongs to the pursuit being detached, preventing
-that pointer from surviving into FREEROAM. The same one-shot bridge remains
-available when the pursuit continues there. The original race-only manager
-ceiling is restored once the spawned units have detached.
+The pursuit board and text overlay display only the native wave countdown
+while the selected pursuit is in BackupRequested. Changing targets reads the
+other pursuit's state without starting a new timer. Ordinary replenishment can
+precede the next wave. No plugin deadline, capacity lease or scripted fallback
+spawn is used; legacy PoliceBackup settings are ignored. UNITS reports the
+vehicles attached to this pursuit rather than cumulative dispatches.
 
 In a police race, PlayerCar finish and knockout notifications do not decide
 the result. These guards and the arrest objective apply independently of

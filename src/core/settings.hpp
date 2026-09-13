@@ -61,13 +61,6 @@ struct RacerHeatSettings
     int fallbackMaximumLevel = settings_constant::DefaultMaximumHeatLevel;
 };
 
-struct PoliceBackupSettings
-{
-    DWORD arrivalMs = settings_constant::DefaultBackupArrivalSeconds * settings_constant::MillisecondsPerSecond;
-    static constexpr std::size_t kFallbackVehicleCapacity = 32;
-    char fallbackVehicle[kFallbackVehicleCapacity] = "copmidsize";
-};
-
 struct Settings
 {
     GeneralSettings general;
@@ -76,7 +69,6 @@ struct Settings
     BullhornSettings bullhorn;
     TargetSelectionSettings targetSelection;
     RacerHeatSettings racerHeat;
-    PoliceBackupSettings policeBackup;
     std::array<int, AbilityKeyCount> abilityKeys{{'1', '2', '3', '4'}};
     bool reworkPursuitRacesEnabled = false;
 };

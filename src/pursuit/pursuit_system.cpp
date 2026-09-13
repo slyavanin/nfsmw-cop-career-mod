@@ -686,7 +686,7 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
             g_pGame->pAI->GetPursuit(pursuit).GetArrestProgress() * kDiagnosticFractionScale);
         liveCopCount = g_pGame->pAI->GetPursuit(pursuit).GetNumCops();
         dispatchedHudCount = g_pGame->pAI->GetPursuit(pursuit).GetNumCopsRemainingInWave();
-        backupCountdownMs = static_cast<int>(m_backup.BackupCountdownSeconds(pursuit, now) * kDiagnosticFractionScale);
+        backupCountdownMs = static_cast<int>(m_backup.BackupCountdownSeconds(pursuit) * kDiagnosticFractionScale);
     }
 
     static constexpr std::size_t kLineCapacity = 896;
