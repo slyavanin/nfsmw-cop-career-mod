@@ -181,10 +181,10 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
         return stockPackage;
     }
 
-    if (g_pGame->pResources->IsInstalled() && !g_pGame->pResources->Loader().IsPoliceHudReady())
+    if (g_pGame->pResources->IsInstalled() && !g_pGame->pResources->IsPoliceHudReady())
     {
-        g_pGame->pResources->Loader().EnsurePoliceHudQueued();
-        if (!g_pGame->pResources->Loader().IsPoliceHudReady())
+        g_pGame->pResources->EnsurePoliceHudQueued();
+        if (!g_pGame->pResources->IsPoliceHudReady())
         {
             m_pendingPoliceHudManager = manager;
             m_pendingPoliceHudCategory = game::hud::ResourceCategory;
@@ -723,7 +723,7 @@ bool CHudSystem::ActivatePoliceHudPackage(void* manager, std::uint32_t category)
 
 void CHudSystem::TryActivatePendingPoliceHud()
 {
-    if (!m_pendingPoliceHudManager || !g_pGame->pResources->Loader().IsPoliceHudReady())
+    if (!m_pendingPoliceHudManager || !g_pGame->pResources->IsPoliceHudReady())
     {
         return;
     }

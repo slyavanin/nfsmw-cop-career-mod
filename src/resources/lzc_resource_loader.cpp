@@ -1,5 +1,4 @@
 #include "resources/lzc_resource_loader.hpp"
-#include "game/game.hpp"
 #include "core/x86.hpp"
 
 #include <windows.h>
@@ -39,16 +38,6 @@ constexpr std::size_t kJdlzLongDistanceBias = 17u;
 constexpr std::size_t kFngChunkHeaderSize = 8u;
 constexpr std::size_t kFngChunkSizeOffset = 4u;
 
-constexpr char kInGameArchive[] = "GLOBAL\\INGAMEB.LZC";
-constexpr char kFrontEndArchive[] = "FRONTEND\\FRONTB.LZC";
-constexpr char kPoliceHudArchive[] = "SCRIPTS\\CopPlayerAlly\\Assets\\CopPlayerHUD.lzc";
-constexpr char kPoliceCareerIconPack[] = "SCRIPTS\\CopPlayerAlly\\Assets\\PoliceCareerIcon.bin";
-constexpr char kPoliceFrontendArchive[] = "SCRIPTS\\CopPlayerAlly\\Assets\\CopPlayerFrontend.lzc";
-
-constexpr std::uint32_t kGlobalPhase = 1u;
-constexpr std::uint32_t kGlobalMemoryClass = 0u;
-constexpr std::uint32_t kInGamePhase = 3u;
-constexpr std::uint32_t kCompressedMemoryClass = 9u;
 constexpr std::size_t kJdlzHeaderSize = 0x10u;
 
 std::uint32_t ReadU32(const std::uint8_t* bytes)
@@ -59,105 +48,23 @@ std::uint32_t ReadU32(const std::uint8_t* bytes)
 }
 } // namespace
 
-bool CLzcResourceLoader::Install(
-    LogFn log,
-    ResourceReadyFn policeCareerIconReady,
-    ResourcePrepareFn policeFrontendPrepare,
-    ResourceReadyFn policeFrontendReady
-)
+
+bool CLzcResourceLoader::EnsureQueued(ResourceId resource)
 {
-    if (m_installed)
-    {
-        return s_instance == this;
-    }
-    m_log = log;
-    ConfigureResources(policeCareerIconReady, policeFrontendPrepare, policeFrontendReady);
-
-    auto* target = reinterpret_cast<std::uint8_t*>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::function::CreateResourceFile
-    ));
-    constexpr std::size_t stolenSize = sizeof(profile::kExpectedCreateResourceFilePrologue);
-    if (!g_pGame->pPlatform->pMemory->IsReadable(target, stolenSize) || std::memcmp(
-            target,
-            profile::kExpectedCreateResourceFilePrologue,
-            stolenSize
-        ) != 0)
-    {
-        Log("ResourceFile factory signature mismatch; custom resources disabled");
-        return false;
-    }
-
-    auto* trampoline = g_pGame->pPlatform->pPatches->CreateTrampoline(target, stolenSize);
-    if (!trampoline)
-    {
-        Log("could not allocate ResourceFile factory trampoline");
-        return false;
-    }
-
-    const auto start = reinterpret_cast<StartResourceFileFn>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::function::StartResourceFile
-    ));
-    if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(start)) || !g_pGame->pPlatform->
-        pMemory->IsReadable(reinterpret_cast<const void*>(start), sizeof(profile::kExpectedStartResourceFilePrologue))
-        || std::memcmp(
-            reinterpret_cast<const void*>(start),
-            profile::kExpectedStartResourceFilePrologue,
-            sizeof(profile::kExpectedStartResourceFilePrologue)
-        ) != 0)
-    {
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        Log("ResourceFile start method unavailable");
-        return false;
-    }
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
-    {
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        Log("could not make ResourceFile factory writable");
-        return false;
-    }
-
-    m_trampoline = trampoline;
-    m_createOriginal = reinterpret_cast<CreateResourceFileFn>(trampoline);
-    m_startResourceFile = start;
-    s_instance = this;
-    g_pGame->pPlatform->pPatches->WriteRelativeJump(target, reinterpret_cast<const void*>(&HookCreateResourceFile));
-    for (std::size_t index = x86::RelativeBranchSize; index < stolenSize; ++index)
-    {
-        target[index] = x86::Nop;
-    }
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
-    m_installed = true;
-    Log("declarative ResourceFile registry installed before native archive phases");
-    return true;
+    return resource < m_resourceCount && QueueResource(resource, 0u, 0u, true);
 }
 
-bool CLzcResourceLoader::EnsurePoliceHudQueued()
+CLzcResourceLoader::ResourceId CLzcResourceLoader::Register(const SDescriptor& descriptor)
 {
-    return QueueResource(static_cast<std::size_t>(EResource::PoliceHud), 0u, 0u, true);
-}
-
-bool CLzcResourceLoader::EnsurePoliceCareerIconQueued()
-{
-    return QueueResource(static_cast<std::size_t>(EResource::PoliceCareerIcon), 0u, 0u, true);
-}
-
-bool CLzcResourceLoader::IsPoliceHudReady() const
-{
-    return IsReady(EResource::PoliceHud);
-}
-
-bool CLzcResourceLoader::IsPoliceCareerIconReady() const
-{
-    return IsReady(EResource::PoliceCareerIcon);
-}
-
-bool CLzcResourceLoader::IsPoliceFrontendReady() const
-{
-    return IsReady(EResource::PoliceFrontend);
+    if (m_installed || m_resourceCount == MaximumResources || !descriptor.id || !descriptor.path)
+    {
+        return InvalidResource;
+    }
+    const auto index = m_resourceCount++;
+    m_descriptors[index] = descriptor;
+    m_runtime[index].owner = this;
+    m_runtime[index].index = index;
+    return index;
 }
 
 void* CPA_CDECL CLzcResourceLoader::HookCreateResourceFile(
@@ -184,7 +91,7 @@ void* CPA_CDECL CLzcResourceLoader::HookCreateResourceFile(
 void CPA_CDECL CLzcResourceLoader::OnResourceReady(void* context)
 {
     auto* runtime = static_cast<SRuntime*>(context);
-    if (!runtime || !runtime->owner || runtime->index >= kResourceCount)
+    if (!runtime || !runtime->owner || runtime->index >= runtime->owner->m_resourceCount)
     {
         return;
     }
@@ -201,62 +108,13 @@ void CPA_CDECL CLzcResourceLoader::OnResourceReady(void* context)
     }
 }
 
-void CLzcResourceLoader::ConfigureResources(
-    ResourceReadyFn policeCareerIconReady,
-    ResourcePrepareFn policeFrontendPrepare,
-    ResourceReadyFn policeFrontendReady
-)
-{
-    m_descriptors[static_cast<std::size_t>(EResource::PoliceHud)] = {
-        "police_hud",
-        kPoliceHudArchive,
-        kInGameArchive,
-        EFormat::Jdlz,
-        true,
-        true,
-        kInGamePhase,
-        kCompressedMemoryClass,
-        nullptr,
-        nullptr,
-    };
-    m_descriptors[static_cast<std::size_t>(EResource::PoliceCareerIcon)] = {
-        "police_career_icon",
-        kPoliceCareerIconPack,
-        kFrontEndArchive,
-        EFormat::TexturePack,
-        false,
-        true,
-        kGlobalPhase,
-        kGlobalMemoryClass,
-        nullptr,
-        policeCareerIconReady,
-    };
-    m_descriptors[static_cast<std::size_t>(EResource::PoliceFrontend)] = {
-        "police_frontend",
-        kPoliceFrontendArchive,
-        kFrontEndArchive,
-        EFormat::Jdlz,
-        true,
-        false,
-        0u,
-        0u,
-        policeFrontendPrepare,
-        policeFrontendReady,
-    };
-    for (std::size_t index = 0; index < kResourceCount; ++index)
-    {
-        m_runtime[index].owner = this;
-        m_runtime[index].index = index;
-    }
-}
-
 void CLzcResourceLoader::QueueFollowers(const char* nativePath, std::uint32_t phase, std::uint32_t memoryClass)
 {
     if (!nativePath)
     {
         return;
     }
-    for (std::size_t index = 0; index < kResourceCount; ++index)
+    for (std::size_t index = 0; index < m_resourceCount; ++index)
     {
         const SDescriptor& descriptor = m_descriptors[index];
         if (descriptor.nativeParent && lstrcmpiA(nativePath, descriptor.nativeParent) == 0)
@@ -273,7 +131,7 @@ bool CLzcResourceLoader::QueueResource(
     bool explicitRequest
 )
 {
-    if (!m_installed || index >= kResourceCount || !m_createOriginal || !m_startResourceFile)
+    if (!m_installed || index >= m_resourceCount || !m_createOriginal || !m_startResourceFile)
     {
         return false;
     }
@@ -355,9 +213,9 @@ bool CLzcResourceLoader::QueueResource(
     return true;
 }
 
-bool CLzcResourceLoader::IsReady(EResource resource) const
+bool CLzcResourceLoader::IsReady(ResourceId resource) const
 {
-    return m_runtime[static_cast<std::size_t>(resource)].state == static_cast<long>(EState::Ready);
+    return resource < m_resourceCount && m_runtime[resource].state == static_cast<long>(EState::Ready);
 }
 
 bool CLzcResourceLoader::ValidateResource(const SDescriptor& descriptor) const

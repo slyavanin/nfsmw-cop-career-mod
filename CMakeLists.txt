@@ -99,6 +99,7 @@ set(CPA_GAME_SOURCES
         src/core/vector3.hpp
 
 
+        src/hooks/install_resources.cpp
         src/hooks/ability_key_patcher.cpp
         src/hooks/ability_key_patcher.hpp
         src/hooks/game_hook_callbacks.hpp
@@ -254,6 +255,7 @@ set(CPA_GAME_SOURCES
         src/race/types/police_race_types.hpp
         src/race/types/race_state.hpp
 
+        src/resources/resource_system.cpp
         src/resources/lzc_resource_loader.cpp
         src/resources/lzc_resource_loader.hpp
 

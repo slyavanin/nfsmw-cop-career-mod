@@ -34,7 +34,7 @@ void CPlatformSystem::LogMessage(const char* message)
 
 bool CPlatformSystem::EnsurePoliceCareerIconResource()
 {
-    return g_pGame->pResources->IsInstalled() && g_pGame->pResources->Loader().EnsurePoliceCareerIconQueued();
+    return g_pGame->pResources->IsInstalled() && g_pGame->pResources->EnsurePoliceCareerIconQueued();
 }
 
 void CPlatformSystem::OnPoliceCareerIconResourceReady()
