@@ -1,4 +1,6 @@
 #include "pursuit/racer_heat_controller.hpp"
+#include "game/game.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +15,7 @@ namespace
 {
 constexpr float kHeatUpdateTolerance = 0.01f;
 
-bool ContainsTarget(const PursuitTarget* pTargets, int nTargetCount, void* pSimable)
+bool ContainsTarget(const PursuitTarget* pTargets, int nTargetCount, native::ISimable* pSimable)
 {
     for (int index = 0; pTargets && index < nTargetCount; ++index)
     {
@@ -86,7 +88,9 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        const nfs::IPerpetratorView perpetrator = nfs::IPerpetratorView::Find(nfs::IVehicleView(target.vehicle));
+        const nfs::IPerpetratorView perpetrator = g_pGame->pAI->FindPerpetrator(
+            g_pGame->pVehicles->GetVehicle(target.vehicle)
+        );
         if (!perpetrator.IsValid())
         {
             ++update.m_nUnavailable;
@@ -108,7 +112,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
         }
 
         float targetMinimum = minimum;
-        const nfs::IPursuitView pursuit(target.pursuit);
+        const auto pursuit = g_pGame->pAI->GetPursuit(target.pursuit);
         if (pursuit.IsValid())
         {
             nfs::PursuitRuntimeState state{};
@@ -192,7 +196,7 @@ float CRacerHeatController::ClampMinimum(float fConfiguredMinimum, float fMaximu
     return fConfiguredMinimum > fMaximum ? fMaximum : fConfiguredMinimum;
 }
 
-CRacerHeatController::SEntry* CRacerHeatController::FindEntry(void* pSimable)
+CRacerHeatController::SEntry* CRacerHeatController::FindEntry(native::ISimable* pSimable)
 {
     for (auto& entry : m_entries)
     {
@@ -204,7 +208,7 @@ CRacerHeatController::SEntry* CRacerHeatController::FindEntry(void* pSimable)
     return nullptr;
 }
 
-CRacerHeatController::SEntry* CRacerHeatController::AllocateEntry(void* pSimable)
+CRacerHeatController::SEntry* CRacerHeatController::AllocateEntry(native::ISimable* pSimable)
 {
     if (SEntry* entry = FindEntry(pSimable))
     {

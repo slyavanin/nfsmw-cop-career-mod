@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include <windows.h>
 
 namespace cpa::runtime
@@ -10,7 +12,7 @@ struct AudioState
     // the police-player bridge is atomically handing off targets or retaining
     // a completed arrest outcome.
     DWORD m_dwSuppressLostVisualUntil = 0;
-    void* m_pLocationPursuit = nullptr;
+    native::IPursuit* m_pLocationPursuit = nullptr;
     DWORD m_dwNextLocationReport = 0;
 };
 } // namespace cpa::runtime

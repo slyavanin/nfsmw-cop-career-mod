@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include <windows.h>
 
 namespace cpa::runtime
@@ -24,7 +26,7 @@ struct RaceState
     // GRaceStatus publishes racing mode before the pre-race NIS is finished.
     // Keep the readiness bit latched for the event after the native race timer
     // starts, so pausing a live race does not tear down police activities.
-    void* m_pRaceStartEvent = nullptr;
+    native::GRaceParameters* m_pRaceStartEvent = nullptr;
     bool m_bRaceGameplayReady = false;
     bool m_bRaceStartDeferredLogged = false;
     // EShowResults changes frontend packages synchronously. FinalizePoliceRace
@@ -33,11 +35,11 @@ struct RaceState
     bool m_bPostRaceResultsPending = false;
     // Survives objective reset while the completed event remains in the
     // world. Late finish-line callbacks must not overwrite police results.
-    void* m_pCompletedPoliceRaceEvent = nullptr;
-    void* m_pVictoryPhotoEvent = nullptr;
+    native::GRaceParameters* m_pCompletedPoliceRaceEvent = nullptr;
+    native::GRaceParameters* m_pVictoryPhotoEvent = nullptr;
     bool m_bVictoryPhotoSeen = false;
-    void* m_pPendingVictoryPlayer = nullptr;
-    void* m_pPendingVictoryEvent = nullptr;
+    native::ISimable* m_pPendingVictoryPlayer = nullptr;
+    native::GRaceParameters* m_pPendingVictoryEvent = nullptr;
     bool m_bVictoryFinishNotified = false;
     bool m_bRaceDefeatMessagePending = false;
     bool m_bRaceDefeatMessageShown = false;

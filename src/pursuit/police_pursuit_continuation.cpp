@@ -1,4 +1,6 @@
 #include "pursuit/police_pursuit_continuation.hpp"
+#include "nfs/mw05/types.hpp"
+#include "core/vector3.hpp"
 
 #include <cstring>
 
@@ -9,14 +11,6 @@ namespace
 bool HasText(const char* szValue)
 {
     return szValue && szValue[0] != '\0';
-}
-
-float DistanceSquared(const SPoliceSuspectSnapshot& snapshot, const float* pPosition)
-{
-    const float dx = snapshot.m_fPositionX - pPosition[0];
-    const float dy = snapshot.m_fPositionY - pPosition[1];
-    const float dz = snapshot.m_fPositionZ - pPosition[2];
-    return dx * dx + dy * dy + dz * dz;
 }
 } // namespace
 
@@ -31,7 +25,7 @@ void CPolicePursuitContinuation::Reset()
 }
 
 void CPolicePursuitContinuation::Observe(
-    void* pSimable,
+    native::ISimable* pSimable,
     const char* szVehicleName,
     int nRaceIndex,
     const float* pPosition,
@@ -99,7 +93,7 @@ bool CPolicePursuitContinuation::BeginResolve(std::uint32_t nWorldGeneration, st
 }
 
 bool CPolicePursuitContinuation::Matches(
-    void* pSimable,
+    native::ISimable* pSimable,
     const char* szVehicleName,
     const float* pPosition,
     float fMaximumDistanceSquared
@@ -126,10 +120,13 @@ bool CPolicePursuitContinuation::Matches(
     {
         return true;
     }
-    return DistanceSquared(m_snapshot, pPosition) <= fMaximumDistanceSquared;
+    return DistanceSquared(
+               {m_snapshot.m_fPositionX, m_snapshot.m_fPositionY, m_snapshot.m_fPositionZ},
+               {pPosition[0], pPosition[1], pPosition[2]}
+           ) <= fMaximumDistanceSquared;
 }
 
-bool CPolicePursuitContinuation::MarkJoinPending(void* pResolvedSimable)
+bool CPolicePursuitContinuation::MarkJoinPending(native::ISimable* pResolvedSimable)
 {
     if (!IsResolving() || !pResolvedSimable)
     {
@@ -140,7 +137,7 @@ bool CPolicePursuitContinuation::MarkJoinPending(void* pResolvedSimable)
     return true;
 }
 
-bool CPolicePursuitContinuation::IsJoinedTarget(void* pSimable) const
+bool CPolicePursuitContinuation::IsJoinedTarget(native::ISimable* pSimable) const
 {
     return IsJoinPending() && pSimable && pSimable == m_snapshot.m_pResolvedSimable;
 }

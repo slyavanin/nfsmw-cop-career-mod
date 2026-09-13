@@ -13,6 +13,14 @@ struct Vector3
     float z;
 };
 
+constexpr float DistanceSquared(const Vector3& a, const Vector3& b)
+{
+    const float dx = a.x - b.x;
+    const float dy = a.y - b.y;
+    const float dz = a.z - b.z;
+    return dx * dx + dy * dy + dz * dz;
+}
+
 static_assert(std::is_standard_layout_v<Vector3>);
 static_assert(sizeof(Vector3) == 12);
 static_assert(alignof(Vector3) == alignof(float));

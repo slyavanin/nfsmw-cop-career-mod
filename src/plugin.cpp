@@ -1,7 +1,7 @@
 #include "plugin.hpp"
-#include "runtime/police_runtime.hpp"
+#include "game/game.hpp"
 
 DWORD WINAPI cpa::InitializePlugin(void*)
 {
-    return runtime::PoliceRuntime::Instance().Initialize();
+    return g_pGame->Initialize();
 }

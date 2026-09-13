@@ -1,0 +1,64 @@
+#pragma once
+
+#include "nfs/mw05/types.hpp"
+
+#include <windows.h>
+
+#include "core/vector3.hpp"
+#include "nfs/mw05/interface_slots.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <type_traits>
+
+namespace cpa
+{
+class PlayerPursuitAiAdapter
+{
+public:
+    using LogSink = void (*)(const char*);
+
+    explicit PlayerPursuitAiAdapter(LogSink logSink);
+
+    void StartPatrol();
+    void StartPursuit(native::AITarget* target);
+    void EndPursuit();
+    void SetNativePursuitRetention(bool enabled);
+    bool DeferNativePursuitEnd();
+    bool NativePursuitEndDeferred() const;
+    void ClearDeferredNativePursuitEnd();
+    void Log(const char* message) const;
+
+    // This layout is consumed through the native IPursuitAI vtable. Keep the
+    // vtable and COM owner as the first two 32-bit fields.
+    void** vtable = nullptr;
+    void* comObject = nullptr;
+    native::AITarget* pursuitTarget = nullptr;
+    native::ISimable* targetSimable = nullptr;
+    native::IVehicle* targetVehicle = nullptr;
+    bool inPursuit = false;
+    bool inFormation = false;
+    bool inPosition = false;
+    bool breaker = false;
+    bool chicken = false;
+    bool damagedByPerp = false;
+    bool withinEngagementRadius = false;
+    bool canSeeTarget = false;
+    Vector3 pursuitOffset{};
+    Vector3 inPositionOffset{};
+    std::uint32_t inPositionGoal = 0;
+    std::uint32_t supportGoal = 0;
+    DWORD targetSeenAt = 0;
+    bool requestReturnedLogged = false;
+    bool startPursuitLogged = false;
+    bool setInPursuitLogged = false;
+    bool retainNativePursuit = false;
+    bool nativePursuitEndDeferred = false;
+    bool nativePursuitEndDeferredLogged = false;
+    LogSink logSink = nullptr;
+};
+
+static_assert(std::is_standard_layout_v<PlayerPursuitAiAdapter>);
+static_assert(offsetof(PlayerPursuitAiAdapter, vtable) == 0);
+static_assert(offsetof(PlayerPursuitAiAdapter, comObject) == sizeof(void*));
+} // namespace cpa

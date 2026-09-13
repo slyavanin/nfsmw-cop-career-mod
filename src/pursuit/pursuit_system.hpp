@@ -1,0 +1,118 @@
+#pragma once
+
+#include "pursuit/backup/backup_component.hpp"
+#include "pursuit/targeting_component.hpp"
+
+#include "nfs/mw05/types.hpp"
+
+#include "runtime/types/police_player_context.hpp"
+#include "pursuit/police_pursuit.hpp"
+#include "pursuit/police_pursuit_continuation.hpp"
+#include "pursuit/types/pursuit_state.hpp"
+#include "pursuit/types/pursuit_target.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <windows.h>
+
+namespace cpa::runtime
+{
+using PursuitTargetContext = PursuitTarget;
+
+// Owns pursuit rules, target selection, backup and world-transition cleanup.
+// Coordinates the gameplay update in the native callback order.
+class CPursuitSystem final
+{
+    TargetingComponent m_targeting;
+    BackupComponent m_backup;
+
+public:
+    TargetingComponent* const pTargeting = &m_targeting;
+    BackupComponent* const pBackup = &m_backup;
+    CPursuitSystem() = default;
+    void Reset();
+    void ResetNativeRegistration();
+    void OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint32_t flags);
+    void OnRacerDriveTaskUpdate(void* task, float dt);
+    CPursuitSystem(const CPursuitSystem&) = delete;
+    CPursuitSystem& operator=(const CPursuitSystem&) = delete;
+
+    CPolicePursuit& Pursuit()
+    {
+        return m_pursuit;
+    }
+
+    const CPolicePursuit& Pursuit() const
+    {
+        return m_pursuit;
+    }
+
+    CPolicePursuitContinuation& PursuitContinuation()
+    {
+        return m_pursuitContinuation;
+    }
+
+    const CPolicePursuitContinuation& PursuitContinuation() const
+    {
+        return m_pursuitContinuation;
+    }
+
+    PursuitState& State()
+    {
+        return m_pursuitState;
+    }
+
+    const PursuitState& State() const
+    {
+        return m_pursuitState;
+    }
+
+    void SynchronizePlayerPursuitSight();
+    void DetachPlayerFromPursuit(bool preserveTargetSwitch = false);
+    bool PoliceRuntimeHooksActive();
+    bool PolicePlayerMode(native::IVehicle** playerVehicleOut, native::ISimable** playerSimableOut);
+    bool ClearPlayerLocalOffenderPursuitLink(native::IVehicle* playerVehicle);
+    bool PreparePolicePlayerRequest(native::IVehicle* playerVehicle, native::ISimable* playerSimable);
+    void SynchronizePolicePlayerPursuit(native::IVehicle* playerVehicle, DWORD now);
+    void ResetBustedAiStopState();
+    void FormatPoliceTargetLabel(const PursuitTargetContext& target, char* text, std::size_t size);
+    bool PlayerPursuitPresentationActive();
+    void UpdateController();
+    void* OnFindInterface(void* interfaceList, void* handle);
+    void AcceptNativePolicePlayerRegistration(
+        native::IPursuit* pursuitTask,
+        native::IVehicle* playerVehicle,
+        bool nativeAddSucceeded
+    );
+    void OnRegisterPolicePlayerWithNewPursuitTask(native::IPursuit* pursuitTask, std::uint32_t nativeAddResult);
+    void OnCopManagerUpdate(native::AICopManager* manager);
+    void OnSetCopGoal(native::IPursuitAI* self, native::AITarget* requestedTarget, native::ISimable* requestedSimable);
+    void OnScriptSpawnCop(void* requestedElement, const char* vehicleName, bool inPursuit, bool roadBlock);
+    bool PreparePlayerInterfaceHandles();
+
+private:
+    void LogPlayerPursuitTelemetry(DWORD now);
+    void CancelOutgoingPolicePlayerPursuitRequest(native::AICopManager* manager);
+    void CompletePoliceWorldTransitionCleanup();
+    void ApplyPlayerBarrierFilter();
+    void RestorePlayerBarrierFilter();
+    SPolicePlayerFrameContext CapturePolicePlayerFrame();
+    bool IsVehicleInCopManagerPoliceRoster(
+        native::AICopManager* manager,
+        native::IVehicle* vehicle,
+        int* rosterCount = nullptr
+    );
+    bool ValidatePolicePlayerOwnership(native::IVehicle* playerVehicle);
+    void ReleasePolicePlayerRequestState();
+    bool ShouldRetainPolicePlayerPursuitMembership(native::IVehicle* playerVehicle);
+    void ReconcilePolicePlayerPursuitMembership(native::IVehicle* playerVehicle);
+    void EnforceFreeRoamArrests(DWORD now);
+    float ArrestRewardHeat(const PursuitTargetContext& target);
+    void RecordPlayerArrest(const PursuitTargetContext& target, float heat);
+    void UpdateBustedAiRacerControl(DWORD now, bool debugArrest = false);
+
+    CPolicePursuit m_pursuit;
+    CPolicePursuitContinuation m_pursuitContinuation;
+    PursuitState m_pursuitState;
+};
+} // namespace cpa::runtime

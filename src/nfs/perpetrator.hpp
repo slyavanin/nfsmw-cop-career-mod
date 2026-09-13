@@ -13,7 +13,7 @@ class IPerpetratorView final
 public:
     using NativeType = NFSPluginSDK::MW05::IPerpetrator;
     IPerpetratorView();
-    explicit IPerpetratorView(void* pNativePerpetrator);
+    explicit IPerpetratorView(NativeType* pNativePerpetrator);
 
     static IPerpetratorView Find(const IVehicleView& vehicle);
 
@@ -21,9 +21,9 @@ public:
     NativeType* GetNativeObject() const;
     float GetHeat() const;
     bool SetHeat(float fHeat) const;
-    void* GetEscalationProfile() const;
-    void* GetLevelProfile() const;
-    void* GetSupportProfile() const;
+    native::Attrib::Gen::pursuitescalation* GetEscalationProfile() const;
+    native::Attrib::Gen::pursuitlevels* GetLevelProfile() const;
+    native::Attrib::Gen::pursuitsupport* GetSupportProfile() const;
     bool HasPursuitProfiles() const;
 
 private:

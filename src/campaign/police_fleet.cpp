@@ -1,4 +1,5 @@
 #include "campaign/police_fleet.hpp"
+#include "game/game.hpp"
 #include "campaign/police_campaign.hpp"
 #include "campaign/police_career.hpp"
 #include <cstring>
@@ -9,20 +10,26 @@ namespace cpa
 {
 namespace
 {
-constexpr std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount> kDefaultPoliceFleet{{
-{"COPMIDSIZE", "service vehicle", 16, "Patrol sedan", L"Патрульный седан"},
-{"COPGTO", "service vehicle", 12, "Pontiac GTO police interceptor", L"Полицейский Pontiac GTO"},
-{"COPSPORT", "service vehicle", 7, "Cross Corvette", L"Corvette Кросса"},
-{"COPSPORTHENCH", "service vehicle", 9, "Federal Corvette", L"Федеральный Corvette"},
-{"COPMIDSIZEINT", "service vehicle", 15, "Patrol sedan INT", L"Патрульный седан INT"},
-{"COPGHOST", "service vehicle", 14, "Undercover patrol sedan", L"Патрульный седан под прикрытием"},
-{"COPSUVL", "service vehicle", 13, "Light Rhino", L"Лёгкий Rhino"},
-{"COPSUV", "service vehicle", 11, "Rhino", L"Rhino"},
-{"COPGTOGHOST", "service vehicle", 10, "Undercover Pontiac GTO", L"Pontiac GTO под прикрытием"},
-{"COPSPORTGHOST", "service vehicle", 8, "Undercover Corvette", L"Corvette под прикрытием"},
-}};
-auto kPoliceFleet = kDefaultPoliceFleet;
+constexpr std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount> kDefaultPoliceFleet{
+    {
+        {"COPMIDSIZE", "service vehicle", 16, "Patrol sedan", L"Патрульный седан"},
+        {"COPGTO", "service vehicle", 12, "Pontiac GTO police interceptor", L"Полицейский Pontiac GTO"},
+        {"COPSPORT", "service vehicle", 7, "Cross Corvette", L"Corvette Кросса"},
+        {"COPSPORTHENCH", "service vehicle", 9, "Federal Corvette", L"Федеральный Corvette"},
+        {"COPMIDSIZEINT", "service vehicle", 15, "Patrol sedan INT", L"Патрульный седан INT"},
+        {"COPGHOST", "service vehicle", 14, "Undercover patrol sedan", L"Патрульный седан под прикрытием"},
+        {"COPSUVL", "service vehicle", 13, "Light Rhino", L"Лёгкий Rhino"},
+        {"COPSUV", "service vehicle", 11, "Rhino", L"Rhino"},
+        {"COPGTOGHOST", "service vehicle", 10, "Undercover Pontiac GTO", L"Pontiac GTO под прикрытием"},
+        {"COPSPORTGHOST", "service vehicle", 8, "Undercover Corvette", L"Corvette под прикрытием"},
+    }
+};
 } // namespace
+
+PoliceFleetProgression::PoliceFleetProgression() :
+    m_vehicles(kDefaultPoliceFleet)
+{
+}
 
 PoliceFleetConfiguration PoliceFleetProgression::DefaultConfiguration()
 {
@@ -33,35 +40,38 @@ PoliceFleetConfiguration PoliceFleetProgression::DefaultConfiguration()
         std::strncpy(vehicle.modelName.data(), kDefaultPoliceFleet[i].modelName, vehicle.modelName.size() - 1);
         std::strncpy(vehicle.displayName.data(), kDefaultPoliceFleet[i].displayName, vehicle.displayName.size() - 1);
         std::wcsncpy(
-        vehicle.russianDisplayName.data(),
-        kDefaultPoliceFleet[i].russianDisplayName,
-        vehicle.russianDisplayName.size() - 1
+            vehicle.russianDisplayName.data(),
+            kDefaultPoliceFleet[i].russianDisplayName,
+            vehicle.russianDisplayName.size() - 1
         );
         vehicle.rankIndex = static_cast<std::uint8_t>(16 - kDefaultPoliceFleet[i].unlockAtBin);
     }
     return result;
 }
 
-bool PoliceFleetProgression::Configure(
-const PoliceFleetConfiguration& configuration
-)
+bool PoliceFleetProgression::Configure(const PoliceFleetConfiguration& configuration)
 {
     // Slot identities are persisted as bits in the sidecar. Keep their order,
     // and retain an immediately available starter vehicle in slot zero.
     if (configuration.vehicles[0].rankIndex != 0)
+    {
         return false;
+    }
     for (std::size_t i = 0; i < configuration.vehicles.size(); ++i)
     {
         const auto& vehicle = configuration.vehicles[i];
-        if (
-        vehicle.rankIndex >= PoliceCareerProgression::Ranks().size() || !vehicle.modelName[0] ||
-        vehicle.modelName.back() || !vehicle.displayName[0] || vehicle.displayName.back() ||
-        !vehicle.russianDisplayName[0] || vehicle.russianDisplayName.back())
+        if (vehicle.rankIndex >= PoliceCareerProgression::Ranks().size() || !vehicle.modelName[0] || vehicle.modelName.
+            back() || !vehicle.displayName[0] || vehicle.displayName.back() || !vehicle.russianDisplayName[0] || vehicle
+            .russianDisplayName.back())
+        {
             return false;
+        }
         for (const char* p = vehicle.modelName.data(); *p; ++p)
         {
             if (!std::isalnum(static_cast<unsigned char>(*p)) && *p != '_')
+            {
                 return false;
+            }
         }
         for (std::size_t j = 0; j < i; ++j)
         {
@@ -69,36 +79,40 @@ const PoliceFleetConfiguration& configuration
             bool equal = true;
             for (std::size_t k = 0; k < vehicle.modelName.size(); ++k)
             {
-                if (
-                std::tolower(static_cast<unsigned char>(vehicle.modelName[k])) !=
-                std::tolower(static_cast<unsigned char>(other[k])))
+                if (std::tolower(static_cast<unsigned char>(vehicle.modelName[k])) != std::tolower(
+                        static_cast<unsigned char>(other[k])
+                    ))
                 {
                     equal = false;
                     break;
                 }
                 if (!vehicle.modelName[k])
+                {
                     break;
+                }
             }
             if (equal)
+            {
                 return false;
+            }
         }
     }
-    static PoliceFleetConfiguration storage{};
+    auto& storage = Instance().m_configuration;
     storage = configuration;
-    for (std::size_t i = 0; i < kPoliceFleet.size(); ++i)
+    for (std::size_t i = 0; i < Instance().m_vehicles.size(); ++i)
     {
         const auto& vehicle = storage.vehicles[i];
-        kPoliceFleet[i].modelName = vehicle.modelName.data();
-        kPoliceFleet[i].displayName = vehicle.displayName.data();
-        kPoliceFleet[i].russianDisplayName = vehicle.russianDisplayName.data();
-        kPoliceFleet[i].unlockAtBin = PoliceCareerProgression::Ranks()[vehicle.rankIndex].entryBin;
+        Instance().m_vehicles[i].modelName = vehicle.modelName.data();
+        Instance().m_vehicles[i].displayName = vehicle.displayName.data();
+        Instance().m_vehicles[i].russianDisplayName = vehicle.russianDisplayName.data();
+        Instance().m_vehicles[i].unlockAtBin = PoliceCareerProgression::Ranks()[vehicle.rankIndex].entryBin;
     }
     return true;
 }
 
 const std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount>& PoliceFleetProgression::Vehicles()
 {
-    return kPoliceFleet;
+    return Instance().m_vehicles;
 }
 
 bool PoliceFleetProgression::IsValidCareerBin(std::uint8_t currentBin)
@@ -124,9 +138,7 @@ std::size_t PoliceFleetProgression::UnlockedVehicleCount(std::uint8_t currentBin
     return count;
 }
 
-std::uint16_t PoliceFleetProgression::UnlockedVehicleMask(
-std::uint8_t currentBin
-)
+std::uint16_t PoliceFleetProgression::UnlockedVehicleMask(std::uint8_t currentBin)
 {
     std::uint16_t mask = 0u;
     for (std::size_t index = 0u; index < Vehicles().size(); ++index)
@@ -139,10 +151,13 @@ std::uint8_t currentBin
     return mask;
 }
 
-std::uint16_t PoliceFleetProgression::NewlyUnlockedVehicleMask(
-std::uint8_t previousBin, std::uint8_t currentBin
-)
+std::uint16_t PoliceFleetProgression::NewlyUnlockedVehicleMask(std::uint8_t previousBin, std::uint8_t currentBin)
 {
     return static_cast<std::uint16_t>(UnlockedVehicleMask(currentBin) & ~UnlockedVehicleMask(previousBin));
+}
+
+PoliceFleetProgression& PoliceFleetProgression::Instance()
+{
+    return *g_pGame->pCareer->pFleet;
 }
 } // namespace cpa

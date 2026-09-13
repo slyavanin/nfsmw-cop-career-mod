@@ -1,4 +1,5 @@
 #include "player/police_player.hpp"
+#include "game/game.hpp"
 
 namespace cpa
 {
@@ -7,7 +8,11 @@ CPolicePlayer::CPolicePlayer(PlayerPursuitAiAdapter::LogSink pLogSink) :
 {
 }
 
-void CPolicePlayer::Bind(NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle, void* pAIObject)
+void CPolicePlayer::Bind(
+    NFSPluginSDK::MW05::ISimable* pSimable,
+    NFSPluginSDK::MW05::IVehicle* pVehicle,
+    void* pAIObject
+)
 {
     m_pSimable = pSimable;
     m_pVehicle = pVehicle;
@@ -64,12 +69,12 @@ void* CPolicePlayer::GetAIObject() const
 
 nfs::ISimableView CPolicePlayer::GetSimableObject() const
 {
-    return nfs::ISimableView(m_pSimable);
+    return g_pGame->pVehicles->GetSimable(m_pSimable);
 }
 
 nfs::IVehicleView CPolicePlayer::GetVehicleObject() const
 {
-    return nfs::IVehicleView(m_pVehicle);
+    return g_pGame->pVehicles->GetVehicle(m_pVehicle);
 }
 
 nfs::IVehicleAIView CPolicePlayer::GetVehicleAI() const
@@ -92,11 +97,6 @@ PlayerPursuitAiAdapter& CPolicePlayer::GetPursuitAI()
 PlayerAttachableAdapter& CPolicePlayer::GetAttachable()
 {
     return m_attachable;
-}
-
-PoliceUnitSoundRegistration& CPolicePlayer::GetSoundRegistration()
-{
-    return m_soundRegistration;
 }
 
 SPolicePlayerInterfaces& CPolicePlayer::GetInterfaces()

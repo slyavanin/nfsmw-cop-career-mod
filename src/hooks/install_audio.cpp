@@ -18,11 +18,7 @@ bool GameHookInstaller::InstallMusicFlowSetControlDetour()
         return true;
     }
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::MusicFlowSetControl));
-    if (!GameMemory::IsReadable(target, sizeof(kExpectedMusicFlowSetControlPrologue)) || std::memcmp(
-            target,
-            kExpectedMusicFlowSetControlPrologue,
-            sizeof(kExpectedMusicFlowSetControlPrologue)
-        ) != 0)
+    if (!GameMemory::MatchesBytes(target, kExpectedMusicFlowSetControlPrologue))
     {
         DebugWrite("MusicFlow Control signature mismatch; pursuit stem arbitration disabled");
         return false;
@@ -31,43 +27,16 @@ bool GameHookInstaller::InstallMusicFlowSetControlDetour()
     // mov eax,[absolute] + test eax,eax. Stop before the relative JE so
     // the trampoline contains no relocated branch.
     constexpr std::size_t stolenSize = 7u;
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
-    if (!trampoline)
+    if (!CodePatcher::InstallDetour(
+        target,
+        stolenSize,
+        m_callbacks.HookMusicFlowSetControl,
+        m_hooks.m_pMusicFlowSetControl,
+        m_hooks.m_pMusicFlowSetControlTrampoline
+    ))
     {
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1u, &jumpBack, sizeof(jumpBack));
-    m_hooks.m_pMusicFlowSetControlTrampoline = trampoline;
-    m_hooks.m_pMusicFlowSetControl = reinterpret_cast<MusicFlowSetControlFn>(trampoline);
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
-    {
-        m_hooks.m_pMusicFlowSetControl = nullptr;
-        m_hooks.m_pMusicFlowSetControlTrampoline = nullptr;
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookMusicFlowSetControl) -
-                                    reinterpret_cast<std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1u, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t index = x86::RelativeBranchSize; index < stolenSize; ++index)
-    {
-        target[index] = x86::Nop;
-    }
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     m_hooks.m_bMusicFlowSetControlInstalled = true;
     DebugWrite("MusicFlow Control arbitration hook installed");
@@ -84,11 +53,7 @@ bool GameHookInstaller::InstallMusicFlowStopInteractiveDetour()
         game::address::function::MusicFlowStopInteractive
     ));
     constexpr std::size_t stolenSize = sizeof(kExpectedMusicFlowStopInteractivePrologue);
-    if (!GameMemory::IsReadable(target, stolenSize) || std::memcmp(
-            target,
-            kExpectedMusicFlowStopInteractivePrologue,
-            stolenSize
-        ) != 0)
+    if (!GameMemory::MatchesBytes(target, kExpectedMusicFlowStopInteractivePrologue, stolenSize))
     {
         DebugWrite("MusicFlow StopInteractive signature mismatch; pursuit score hold disabled");
         return false;
@@ -97,43 +62,16 @@ bool GameHookInstaller::InstallMusicFlowStopInteractiveDetour()
     // push ebx; push esi; mov esi,ecx; mov eax,[esi+148h].  The copied
     // instructions have no relative operands and can execute unchanged in
     // the trampoline.
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
-    if (!trampoline)
+    if (!CodePatcher::InstallDetour(
+        target,
+        stolenSize,
+        m_callbacks.HookMusicFlowStopInteractive,
+        m_hooks.m_pMusicFlowStopInteractive,
+        m_hooks.m_pMusicFlowStopInteractiveTrampoline
+    ))
     {
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1u, &jumpBack, sizeof(jumpBack));
-    m_hooks.m_pMusicFlowStopInteractiveTrampoline = trampoline;
-    m_hooks.m_pMusicFlowStopInteractive = reinterpret_cast<MusicFlowStopInteractiveFn>(trampoline);
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
-    {
-        m_hooks.m_pMusicFlowStopInteractive = nullptr;
-        m_hooks.m_pMusicFlowStopInteractiveTrampoline = nullptr;
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookMusicFlowStopInteractive) -
-                                    reinterpret_cast<std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1u, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t index = x86::RelativeBranchSize; index < stolenSize; ++index)
-    {
-        target[index] = x86::Nop;
-    }
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     m_hooks.m_bMusicFlowStopInteractiveInstalled = true;
     m_callbacks.OnMusicStopOriginalReady();
@@ -149,11 +87,7 @@ bool GameHookInstaller::InstallMusicFlowStartLicensedDetour()
     }
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::MusicFlowStartLicensed));
     constexpr std::size_t stolenSize = sizeof(kExpectedMusicFlowStartLicensedPrologue);
-    if (!GameMemory::IsReadable(target, stolenSize) || std::memcmp(
-            target,
-            kExpectedMusicFlowStartLicensedPrologue,
-            stolenSize
-        ) != 0)
+    if (!GameMemory::MatchesBytes(target, kExpectedMusicFlowStartLicensedPrologue, stolenSize))
     {
         DebugWrite("MusicFlow StartLicensed signature mismatch; licensed takeover guard disabled");
         return false;
@@ -161,43 +95,16 @@ bool GameHookInstaller::InstallMusicFlowStartLicensedDetour()
 
     // push esi; mov esi,ecx; mov eax,[esi+148h].  This is the complete
     // branch-free prologue preceding the mode-2 write.
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
-    if (!trampoline)
+    if (!CodePatcher::InstallDetour(
+        target,
+        stolenSize,
+        m_callbacks.HookMusicFlowStartLicensed,
+        m_hooks.m_pMusicFlowStartLicensed,
+        m_hooks.m_pMusicFlowStartLicensedTrampoline
+    ))
     {
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1u, &jumpBack, sizeof(jumpBack));
-    m_hooks.m_pMusicFlowStartLicensedTrampoline = trampoline;
-    m_hooks.m_pMusicFlowStartLicensed = reinterpret_cast<MusicFlowStartLicensedFn>(trampoline);
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
-    {
-        m_hooks.m_pMusicFlowStartLicensed = nullptr;
-        m_hooks.m_pMusicFlowStartLicensedTrampoline = nullptr;
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookMusicFlowStartLicensed) -
-                                    reinterpret_cast<std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1u, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t index = x86::RelativeBranchSize; index < stolenSize; ++index)
-    {
-        target[index] = x86::Nop;
-    }
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     m_hooks.m_bMusicFlowStartLicensedInstalled = true;
     DebugWrite("MusicFlow active-pursuit StartLicensed guard installed");
@@ -246,7 +153,7 @@ bool GameHookInstaller::InstallSoundAiSyncPursuitHook()
     }
     auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::callsite::SoundAiSyncPursuit));
     constexpr std::size_t callSize = sizeof(kExpectedSoundAiSyncPursuitCall);
-    if (!GameMemory::IsReadable(call, callSize) || std::memcmp(call, kExpectedSoundAiSyncPursuitCall, callSize) != 0)
+    if (!GameMemory::MatchesBytes(call, kExpectedSoundAiSyncPursuitCall, callSize))
     {
         DebugWrite("SoundAI SyncPursuit call mismatch; " "native police radio disabled");
         return false;
@@ -288,11 +195,7 @@ bool GameHookInstaller::InstallSoundAiUpdateVoiceActorsHook()
     }
     auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::callsite::SoundAiUpdateVoiceActors));
     constexpr std::size_t callSize = sizeof(kExpectedSoundAiUpdateVoiceActorsCall);
-    if (!GameMemory::IsReadable(call, callSize) || std::memcmp(
-            call,
-            kExpectedSoundAiUpdateVoiceActorsCall,
-            callSize
-        ) != 0)
+    if (!GameMemory::MatchesBytes(call, kExpectedSoundAiUpdateVoiceActorsCall, callSize))
     {
         DebugWrite("SoundAI UpdateVoiceActors call mismatch; " "selected-offender context bridge disabled");
         return false;
@@ -336,53 +239,22 @@ bool GameHookInstaller::InstallSoundAiUpdatePoliceVehiclesHook()
         game::address::function::SoundAiUpdatePoliceVehicles
     ));
     constexpr std::size_t stolenSize = sizeof(kExpectedSoundAiUpdatePoliceVehiclesPrologue);
-    if (!GameMemory::IsReadable(target, stolenSize) || std::memcmp(
-            target,
-            kExpectedSoundAiUpdatePoliceVehiclesPrologue,
-            stolenSize
-        ) != 0)
+    if (!GameMemory::MatchesBytes(target, kExpectedSoundAiUpdatePoliceVehiclesPrologue, stolenSize))
     {
         DebugWrite("SoundAI police-observation signature mismatch; " "PlayerCar pursuit-music input disabled");
         return false;
     }
 
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
-    if (!trampoline)
+    if (!CodePatcher::InstallDetour(
+        target,
+        stolenSize,
+        m_callbacks.HookSoundAiUpdatePoliceVehicles,
+        m_hooks.m_pSoundAiUpdatePoliceVehicles,
+        m_hooks.m_pSoundAiUpdatePoliceVehiclesTrampoline
+    ))
     {
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1u, &jumpBack, sizeof(jumpBack));
-    m_hooks.m_pSoundAiUpdatePoliceVehiclesTrampoline = trampoline;
-    m_hooks.m_pSoundAiUpdatePoliceVehicles = reinterpret_cast<SoundAiUpdatePoliceVehiclesFn>(trampoline);
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
-    {
-        m_hooks.m_pSoundAiUpdatePoliceVehicles = nullptr;
-        m_hooks.m_pSoundAiUpdatePoliceVehiclesTrampoline = nullptr;
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookSoundAiUpdatePoliceVehicles) -
-                                    reinterpret_cast<std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1u, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t index = x86::RelativeBranchSize; index < stolenSize; ++index)
-    {
-        target[index] = x86::Nop;
-    }
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     m_hooks.m_bSoundAiUpdatePoliceVehiclesInstalled = true;
     DebugWrite("PlayerCar added to native SoundAI police-observation aggregate");
@@ -399,11 +271,7 @@ bool GameHookInstaller::InstallFinalAudioSnapshotHook()
     auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
         game::address::callsite::BuildVehicleAudioSnapshot
     ));
-    if (!GameMemory::IsReadable(call, sizeof(kExpectedBuildAudioSnapshotCall)) || std::memcmp(
-            call,
-            kExpectedBuildAudioSnapshotCall,
-            sizeof(kExpectedBuildAudioSnapshotCall)
-        ) != 0)
+    if (!GameMemory::MatchesBytes(call, kExpectedBuildAudioSnapshotCall))
     {
         DebugWrite("unsupported speed.exe: final audio snapshot call mismatch; " "player siren state hook disabled");
         return false;
@@ -441,11 +309,7 @@ bool GameHookInstaller::InstallSoundControlFlagHook()
     // Also owns HUD visibility on pause, including with sirens disabled.
 
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::SetSoundControlFlag));
-    if (!GameMemory::IsReadable(target, sizeof(kExpectedSetSoundControlFlagPrologue)) || std::memcmp(
-            target,
-            kExpectedSetSoundControlFlagPrologue,
-            sizeof(kExpectedSetSoundControlFlagPrologue)
-        ) != 0)
+    if (!GameMemory::MatchesBytes(target, kExpectedSetSoundControlFlagPrologue))
     {
         DebugWrite(
             "unsupported speed.exe: sound-control flag signature mismatch; " "pause-transition HUD/siren hook disabled"
@@ -454,39 +318,16 @@ bool GameHookInstaller::InstallSoundControlFlagHook()
     }
 
     constexpr std::size_t stolenSize = sizeof(kExpectedSetSoundControlFlagPrologue);
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
-    if (!trampoline)
+    if (!CodePatcher::InstallDetour(
+        target,
+        stolenSize,
+        m_callbacks.HookSetSoundControlFlag,
+        m_hooks.m_pSetSoundControlFlag,
+        m_hooks.m_pSetSoundControlFlagTrampoline
+    ))
     {
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1, &jumpBack, sizeof(jumpBack));
-    m_hooks.m_pSetSoundControlFlagTrampoline = trampoline;
-    m_hooks.m_pSetSoundControlFlag = reinterpret_cast<SetSoundControlFlagFn>(trampoline);
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
-    {
-        m_hooks.m_pSetSoundControlFlag = nullptr;
-        m_hooks.m_pSetSoundControlFlagTrampoline = nullptr;
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookSetSoundControlFlag) -
-                                    reinterpret_cast<std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     m_hooks.m_bSoundControlFlagInstalled = true;
     DebugWrite("sound-control pause transition hook installed");
@@ -553,54 +394,23 @@ bool GameHookInstaller::InstallCarSfxContainerRecorderHook()
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
         game::address::function::InitializeCarSfxContainer
     ));
-    if (!GameMemory::IsReadable(target, sizeof(kExpectedInitializeCarSfxPrologue)) || std::memcmp(
-            target,
-            kExpectedInitializeCarSfxPrologue,
-            sizeof(kExpectedInitializeCarSfxPrologue)
-        ) != 0)
+    if (!GameMemory::MatchesBytes(target, kExpectedInitializeCarSfxPrologue))
     {
         DebugWrite("unsupported speed.exe: CARSFX container initializer mismatch; " "late player siren disabled");
         return false;
     }
 
     constexpr std::size_t stolenSize = sizeof(kExpectedInitializeCarSfxPrologue);
-    auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr,
-        stolenSize + x86::RelativeBranchSize,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE
-    ));
-    if (!trampoline)
+    if (!CodePatcher::InstallDetour(
+        target,
+        stolenSize,
+        m_callbacks.HookInitializeCarSfxContainer,
+        m_hooks.m_pInitializeCarSfxContainer,
+        m_hooks.m_pCarSfxContainerTrampoline
+    ))
     {
         return false;
     }
-    std::memcpy(trampoline, target, stolenSize);
-    trampoline[stolenSize] = x86::JumpRelative;
-    const std::int32_t jumpBack = reinterpret_cast<std::intptr_t>(target + stolenSize) - reinterpret_cast<std::intptr_t>
-                                  (trampoline + stolenSize + x86::RelativeBranchSize);
-    std::memcpy(trampoline + stolenSize + 1, &jumpBack, sizeof(jumpBack));
-    m_hooks.m_pCarSfxContainerTrampoline = trampoline;
-    m_hooks.m_pInitializeCarSfxContainer = reinterpret_cast<InitializeCarSfxContainerFn>(trampoline);
-
-    DWORD oldProtect = 0;
-    if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
-    {
-        m_hooks.m_pInitializeCarSfxContainer = nullptr;
-        m_hooks.m_pCarSfxContainerTrampoline = nullptr;
-        VirtualFree(trampoline, 0, MEM_RELEASE);
-        return false;
-    }
-    target[0] = x86::JumpRelative;
-    const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookInitializeCarSfxContainer) -
-                                    reinterpret_cast<std::intptr_t>(target + x86::RelativeBranchSize);
-    std::memcpy(target + 1, &jumpToHook, sizeof(jumpToHook));
-    for (std::size_t i = x86::RelativeBranchSize; i < stolenSize; ++i)
-    {
-        target[i] = x86::Nop;
-    }
-    DWORD ignored = 0;
-    VirtualProtect(target, stolenSize, oldProtect, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     m_hooks.m_bCarSfxContainerInstalled = true;
     DebugWrite("CARSFX completed-container recorder hook installed");

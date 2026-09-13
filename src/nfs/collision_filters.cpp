@@ -1,4 +1,5 @@
 #include "nfs/collision_filters.hpp"
+#include "physics/physics_system.hpp"
 #include "nfs/mw05/constants.hpp"
 #include "core/x86.hpp"
 #include "core/constants/platform_constants.hpp"
@@ -26,13 +27,6 @@ namespace
 // flags intersect the query mask. Live BARRIER_SPLINE_500/501/502/505/520/2021
 // instances have C0h; traffic uses 40h, while PlayerCar and racers use zero.
 constexpr std::uint32_t kBarrierExclusion = 0x40;
-
-template <std::size_t N>
-bool MatchesCode(std::uintptr_t address, const std::uint8_t (&bytes)[N])
-{
-    const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
-    return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, N) && std::memcmp(code, bytes, N) == 0;
-}
 
 bool IsWritableObject(void* object, std::size_t size)
 {
@@ -150,11 +144,11 @@ int CPA_FASTCALL CameraWorldQuery(void* query, void*, void* segment, void* resul
 }
 } // namespace
 
-bool IVehicleView::HasDirectViewOf(const IVehicleView& target) const
+bool CPhysicsSystem::HasDirectViewOf(const IVehicleView& observer, const IVehicleView& target) const
 {
-    const auto* from = GetPosition();
+    const auto* from = observer.GetPosition();
     const auto* to = target.GetPosition();
-    if (!from || !to || !MatchesCode(
+    if (!from || !to || !GameMemory::MatchesCode(
             game::address::function::QueryWorldCollision,
             profile::kExpectedQueryWorldCollision
         ))
@@ -195,15 +189,14 @@ bool IVehicleView::HasDirectViewOf(const IVehicleView& target) const
 bool CPlayerBarrierFilter::IsSupported()
 {
     using namespace game::address::function;
-    return MatchesCode(SimableGetRigidBody, profile::kExpectedSimableGetRigidBody) &&
-           MatchesCode(RigidBodyGetSimable, profile::kExpectedRigidBodyGetSimable) && MatchesCode(
-               InitializeRigidBodyExclusionMask,
-               profile::kExpectedInitializeRigidBodyExclusionMask
-           ) && MatchesCode(
+    return GameMemory::MatchesCode(SimableGetRigidBody, profile::kExpectedSimableGetRigidBody) &&
+           GameMemory::MatchesCode(RigidBodyGetSimable, profile::kExpectedRigidBodyGetSimable) &&
+           GameMemory::MatchesCode(InitializeRigidBodyExclusionMask, profile::kExpectedInitializeRigidBodyExclusionMask)
+           && GameMemory::MatchesCode(
                InitializeWorldColliderExclusionMask,
                profile::kExpectedInitializeWorldColliderExclusionMask
-           ) && MatchesCode(FilterWorldCollisionInstance, profile::kExpectedFilterWorldCollisionInstance) &&
-           MatchesCode(ClearWorldColliderCache, profile::kExpectedClearWorldColliderCache);
+           ) && GameMemory::MatchesCode(FilterWorldCollisionInstance, profile::kExpectedFilterWorldCollisionInstance) &&
+           GameMemory::MatchesCode(ClearWorldColliderCache, profile::kExpectedClearWorldColliderCache);
 }
 
 bool CPlayerBarrierFilter::Apply(const ISimableView& currentPlayer)
@@ -282,11 +275,16 @@ bool CCameraBarrierFilter::Install(bool (*enabled)())
     {
         return true;
     }
-    if (!enabled || !CPlayerBarrierFilter::IsSupported() || !MatchesCode(
+    if (!enabled || !CPlayerBarrierFilter::IsSupported() || !GameMemory::MatchesCode(
             game::address::function::CorrectCameraCollision,
             profile::kExpectedCorrectCameraCollision
-        ) || !MatchesCode(game::address::function::QueryWorldCollision, profile::kExpectedQueryWorldCollision) || !
-        MatchesCode(game::address::function::CameraColliderAccess, profile::kExpectedCameraColliderAccess))
+        ) || !GameMemory::MatchesCode(
+            game::address::function::QueryWorldCollision,
+            profile::kExpectedQueryWorldCollision
+        ) || !GameMemory::MatchesCode(
+            game::address::function::CameraColliderAccess,
+            profile::kExpectedCameraColliderAccess
+        ))
     {
         return false;
     }

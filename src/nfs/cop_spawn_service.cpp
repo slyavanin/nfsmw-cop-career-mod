@@ -14,7 +14,7 @@ bool CopSpawnService::Enqueue(
     const char* vehicleName,
     bool inPursuit,
     bool roadblock
-)
+) const
 {
     using namespace cpa::profile;
     using CopSpawnServiceResetFn = void(CPA_THISCALL*)(void*, bool);

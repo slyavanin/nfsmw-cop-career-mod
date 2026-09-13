@@ -1,4 +1,5 @@
 #include "nfs/hud_minimap.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
@@ -58,7 +59,7 @@ std::uint32_t CHudMinimap::GetColorCycle() const
     return IsValid() ? game::Field<std::uint32_t>(m_pNativeMinimap, game::layout::HudMinimapColorCycle) : 0u;
 }
 
-void CHudMinimap::UpdatePoliceVehicle(void* pVehicle, bool bypassPursuitVisibilityGate) const
+void CHudMinimap::UpdatePoliceVehicle(native::IVehicle* pVehicle, bool bypassPursuitVisibilityGate) const
 {
     using UpdateFn = void(CPA_THISCALL*)(void*, void*);
     const auto update = reinterpret_cast<UpdateFn>(GameMemory::Rebase(
@@ -72,9 +73,7 @@ void CHudMinimap::UpdatePoliceVehicle(void* pVehicle, bool bypassPursuitVisibili
 
     // Native marker gates at 579E48h, 579EE5h and before 579FE3h read this byte.
     // Restore the exact previous value immediately after this drawing call.
-    auto& showAll = *reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::global::MinimapShowAllPolice
-    ));
+    auto& showAll = *reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::global::MinimapShowAllPolice));
     const auto saved = showAll;
     showAll = 1;
     update(m_pNativeMinimap, pVehicle);

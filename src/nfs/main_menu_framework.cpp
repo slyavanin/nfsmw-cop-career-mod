@@ -29,17 +29,6 @@ constexpr std::size_t kNotifySlot = 1u;
 constexpr std::size_t kRefreshSlot = 3u;
 constexpr std::size_t kControllerTickSlot = 1u;
 
-template <typename TFunction>
-TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
-{
-    return reinterpret_cast<TFunction>(GameMemory::Rebase(nPreferredAddress));
-}
-
-bool IsExecutableFunction(const void* pFunction)
-{
-    return GameMemory::IsExecutableAddress(pFunction);
-}
-
 bool PatchRelativeCall(std::uintptr_t nPreferredAddress, const void* pReplacement, void** ppPreviousTarget)
 {
     auto* const pCall = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(nPreferredAddress));
@@ -51,7 +40,7 @@ bool PatchRelativeCall(std::uintptr_t nPreferredAddress, const void* pReplacemen
     std::int32_t nCurrentDisplacement = 0;
     std::memcpy(&nCurrentDisplacement, pCall + 1u, sizeof(nCurrentDisplacement));
     void* const pPreviousTarget = pCall + x86::RelativeBranchSize + nCurrentDisplacement;
-    if (!IsExecutableFunction(pPreviousTarget))
+    if (!GameMemory::IsExecutableAddress(pPreviousTarget))
     {
         return false;
     }
@@ -137,7 +126,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
     {
         return s_pInstance == this;
     }
-    if (!IsExecutableFunction(reinterpret_cast<const void*>(pCurrentFactory)))
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pCurrentFactory)))
     {
         Log("MainMenu framework unavailable: active factory is invalid");
         return false;
@@ -145,7 +134,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
     const auto pDestructor = reinterpret_cast<void*>(GameMemory::Rebase(
         game::address::function::DestroyMainMenuIconOption
     ));
-    if (!IsExecutableFunction(pDestructor))
+    if (!GameMemory::IsExecutableAddress(pDestructor))
     {
         Log("MainMenu framework unavailable: IconOption destructor invalid");
         return false;
@@ -199,14 +188,16 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
     if (m_nPendingInitialButton != 0u)
     {
         using TSetLastButton = void(CPA_CDECL*)(const char* szPackageName, std::uint32_t nButton);
-        const auto pSetLastButton = RebasedFunction<TSetLastButton>(game::address::function::SetFEngPackageLastButton);
+        const auto pSetLastButton = GameMemory::RebasedFunction<TSetLastButton>(
+            game::address::function::SetFEngPackageLastButton
+        );
         const auto* const szPackageName = GameMemory::IsReadable(
                                               pPackage,
                                               game::layout::FEPackageName + sizeof(const char*)
                                           )
                                               ? game::Field<const char*>(pPackage, game::layout::FEPackageName)
                                               : nullptr;
-        if (GameMemory::IsReadable(szPackageName, sizeof(kMainMenuPackage)) && IsExecutableFunction(
+        if (GameMemory::IsReadable(szPackageName, sizeof(kMainMenuPackage)) && GameMemory::IsExecutableAddress(
                 reinterpret_cast<const void*>(pSetLastButton)
             ))
         {
@@ -237,10 +228,10 @@ bool CMainMenuFramework::RememberItemFocusForNextStartup(TItemHandle nItem)
         return false;
     }
     using TGetCurrentOptionIndex = std::uint32_t(CPA_THISCALL*)(void* pController);
-    const auto pGetCurrentOptionIndex = RebasedFunction<TGetCurrentOptionIndex>(
+    const auto pGetCurrentOptionIndex = GameMemory::RebasedFunction<TGetCurrentOptionIndex>(
         game::address::function::IconScrollerGetCurrentOptionIndex
     );
-    if (!IsExecutableFunction(reinterpret_cast<const void*>(pGetCurrentOptionIndex)))
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pGetCurrentOptionIndex)))
     {
         return false;
     }
@@ -416,11 +407,14 @@ bool CMainMenuFramework::PrepareNextPackageSlot(void* pPackage)
 {
     using THash = std::uint32_t(CPA_CDECL*)(const char* szText);
     using TFindObject = void*(CPA_THISCALL*)(void* pPackage, std::uint32_t nHash);
-    const auto pHash = RebasedFunction<THash>(game::address::function::FEHashUpper);
-    const auto pFindObject = RebasedFunction<TFindObject>(game::address::function::FEPackageFindObjectByHash);
-    if (!GameMemory::IsReadable(pPackage, game::layout::FEPackageObjectTail + sizeof(void*)) || !IsExecutableFunction(
-            reinterpret_cast<const void*>(pHash)
-        ) || !IsExecutableFunction(reinterpret_cast<const void*>(pFindObject)))
+    const auto pHash = GameMemory::RebasedFunction<THash>(game::address::function::FEHashUpper);
+    const auto pFindObject = GameMemory::RebasedFunction<TFindObject>(
+        game::address::function::FEPackageFindObjectByHash
+    );
+    if (!GameMemory::IsReadable(pPackage, game::layout::FEPackageObjectTail + sizeof(void*)) || !
+        GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)) || !GameMemory::IsExecutableAddress(
+            reinterpret_cast<const void*>(pFindObject)
+        ))
     {
         return false;
     }
@@ -453,9 +447,11 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     using THash = std::uint32_t(CPA_CDECL*)(const char* szText);
     using TFindObject = void*(CPA_THISCALL*)(void* pPackage, std::uint32_t nHash);
     using TClone = void*(CPA_THISCALL*)(void* pObject, bool bCopyChildren);
-    const auto pHash = RebasedFunction<THash>(game::address::function::FEHashUpper);
-    const auto pFindObject = RebasedFunction<TFindObject>(game::address::function::FEPackageFindObjectByHash);
-    if (!IsExecutableFunction(reinterpret_cast<const void*>(pHash)) || !IsExecutableFunction(
+    const auto pHash = GameMemory::RebasedFunction<THash>(game::address::function::FEHashUpper);
+    const auto pFindObject = GameMemory::RebasedFunction<TFindObject>(
+        game::address::function::FEPackageFindObjectByHash
+    );
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)) || !GameMemory::IsExecutableAddress(
             reinterpret_cast<const void*>(pFindObject)
         ))
     {
@@ -486,7 +482,7 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
         return false;
     }
     const auto pClone = GameMemory::VirtualFunction<TClone>(pCloneTarget, 1u);
-    if (!pClone || !IsExecutableFunction(reinterpret_cast<const void*>(pClone)))
+    if (!pClone || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pClone)))
     {
         return false;
     }
@@ -535,8 +531,8 @@ bool CMainMenuFramework::PrepareActivePackageSlot(std::uint32_t nOptionIndex)
         return false;
     }
     using TFindPackage = void*(CPA_THISCALL*)(void* pManager, const char* szPackageName);
-    const auto pFindPackage = RebasedFunction<TFindPackage>(game::address::function::FEngFindPackage);
-    if (!IsExecutableFunction(reinterpret_cast<const void*>(pFindPackage)))
+    const auto pFindPackage = GameMemory::RebasedFunction<TFindPackage>(game::address::function::FEngFindPackage);
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pFindPackage)))
     {
         return false;
     }
@@ -558,15 +554,14 @@ bool CMainMenuFramework::AddItem(void* pScreen, TItemHandle nItem, std::uint32_t
     );
     using TAddOption = void*(CPA_THISCALL*)(void* pScreen, void* pOption);
     using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
-    const auto pAllocate = RebasedFunction<TAllocate>(game::address::function::GameAllocate);
-    const auto pConstruct = RebasedFunction<TConstruct>(game::address::function::ConstructIconOption);
-    const auto pAddOption = RebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
-    const auto pSetTexture = RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
-    if (!IsExecutableFunction(reinterpret_cast<const void*>(pAllocate)) || !IsExecutableFunction(
+    const auto pAllocate = GameMemory::RebasedFunction<TAllocate>(game::address::function::GameAllocate);
+    const auto pConstruct = GameMemory::RebasedFunction<TConstruct>(game::address::function::ConstructIconOption);
+    const auto pAddOption = GameMemory::RebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
+    const auto pSetTexture = GameMemory::RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pAllocate)) || !GameMemory::IsExecutableAddress(
             reinterpret_cast<const void*>(pConstruct)
-        ) || !IsExecutableFunction(reinterpret_cast<const void*>(pAddOption)) || !IsExecutableFunction(
-            reinterpret_cast<const void*>(pSetTexture)
-        ))
+        ) || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pAddOption)) || !
+        GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pSetTexture)))
     {
         return false;
     }
@@ -766,7 +761,7 @@ bool CMainMenuFramework::ReplaceMainMenuVTable(void* pScreen)
     }
     for (std::size_t nSlot = 0u; nSlot < kScreenVirtualCount; ++nSlot)
     {
-        if (!IsExecutableFunction(pCurrentVTable[nSlot]))
+        if (!GameMemory::IsExecutableAddress(pCurrentVTable[nSlot]))
         {
             return false;
         }
@@ -786,7 +781,7 @@ bool CMainMenuFramework::ReplaceMainMenuVTable(void* pScreen)
     }
     for (std::size_t nSlot = 0u; nSlot < kControllerVirtualCount; ++nSlot)
     {
-        if (!IsExecutableFunction(pCurrentControllerVTable[nSlot]))
+        if (!GameMemory::IsExecutableAddress(pCurrentControllerVTable[nSlot]))
         {
             return false;
         }
@@ -981,9 +976,9 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
         int nIncludeUnloadedTextures
     );
     using TSetText = int(CPA_CDECL*)(const char* szPackageName, void* pText, const char* szFormat, ...);
-    const auto pSetTexture = RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
-    const auto pGetTextureInfo = RebasedFunction<TGetTextureInfo>(game::address::function::GetTextureInfo);
-    const auto pSetText = RebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
+    const auto pSetTexture = GameMemory::RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
+    const auto pGetTextureInfo = GameMemory::RebasedFunction<TGetTextureInfo>(game::address::function::GetTextureInfo);
+    const auto pSetText = GameMemory::RebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
     void* pCurrentOption = nullptr;
     void* pText = nullptr;
     const char* szPackageName = nullptr;
@@ -1002,11 +997,11 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
             continue;
         }
         void* const pBoundObject = game::Field<void*>(item.pOption, game::layout::IconOptionBoundObject);
-        if (GameMemory::IsReadable(pBoundObject, game::layout::FEObjectSize) && IsExecutableFunction(
+        if (GameMemory::IsReadable(pBoundObject, game::layout::FEObjectSize) && GameMemory::IsExecutableAddress(
                 reinterpret_cast<const void*>(pSetTexture)
             ))
         {
-            if (!item.bTextureResolved && item.nTextureResolvePolls != 0u && IsExecutableFunction(
+            if (!item.bTextureResolved && item.nTextureResolvePolls != 0u && GameMemory::IsExecutableAddress(
                     reinterpret_cast<const void*>(pGetTextureInfo)
                 ))
             {
@@ -1041,7 +1036,7 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
         if (pCurrentOption != item.pOption || !item.descriptor.szSelectedLabel || !GameMemory::IsReadable(
                 pText,
                 game::layout::FEObjectRenderState + sizeof(void*)
-            ) || !GameMemory::IsReadable(szPackageName, sizeof(kMainMenuPackage)) || !IsExecutableFunction(
+            ) || !GameMemory::IsReadable(szPackageName, sizeof(kMainMenuPackage)) || !GameMemory::IsExecutableAddress(
                 reinterpret_cast<const void*>(pSetText)
             ))
         {

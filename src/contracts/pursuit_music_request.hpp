@@ -1,12 +1,14 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 namespace cpa::contracts
 {
 // Desired score state. Produced by police policy; consumed by native audio.
 struct PursuitMusicRequest
 {
-    void* m_pPursuit = nullptr;
-    void* m_pTarget = nullptr;
+    native::IPursuit* m_pPursuit = nullptr;
+    native::ISimable* m_pTarget = nullptr;
     bool m_bAcquire = false;
     bool m_bRebind = false;
     bool m_bMaintain = false;

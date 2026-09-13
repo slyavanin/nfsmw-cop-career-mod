@@ -1,4 +1,6 @@
 #include "nfs/freeroam_racers.hpp"
+#include "game/game.hpp"
+#include "nfs/mw05/types.hpp"
 
 #include <cstddef>
 #include "nfs/mw05/virtual_slots.hpp"
@@ -55,9 +57,9 @@ CFreeroamRacers* Population = nullptr;
 
 using CacheQuery = int(CPA_THISCALL*)(void*, void*, void*);
 
-int CPA_FASTCALL QueryRaceVehicleCache(void* self, void*, void* vehicle, void* requester)
+int CPA_FASTCALL QueryRaceVehicleCache(void* self, void*, native::IVehicle* vehicle, void* requester)
 {
-    const auto race = GRaceStatusView::Get();
+    const auto race = g_pGame->pRace->GetStatus();
     if (Population && race.IsFreeroam() && race.IsDrivingSessionActive() && Population->KeepsVehicle(
             IVehicleView(vehicle)
         ))
@@ -188,12 +190,6 @@ std::uint32_t GenerateKey(const IVehicleView& player)
     return key;
 }
 
-float DistanceSquared(const Vector3& a, const Vector3& b)
-{
-    const float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
-    return x * x + y * y + z * z;
-}
-
 bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& heading)
 {
     const auto* origin = player.GetPosition();
@@ -268,7 +264,7 @@ std::uint32_t Handle(const IVehicleView& vehicle)
 
 // Snapshot the complete native list, including cars still loading. Counting
 // only visible/audio vehicles would repeatedly create cars during streaming.
-bool Snapshot(std::array<void*, kVehicleSnapshotCapacity>& vehicles, int& count)
+bool Snapshot(std::array<native::IVehicle*, kVehicleSnapshotCapacity>& vehicles, int& count)
 {
     const auto* list = Native<const std::uint8_t*>(game::address::global::ActiveVehicleList);
     if (!GameMemory::IsReadable(list, game::layout::ActiveVehicleListSize))
@@ -276,7 +272,7 @@ bool Snapshot(std::array<void*, kVehicleSnapshotCapacity>& vehicles, int& count)
         return false;
     }
     count = game::Field<const int>(list, game::layout::ActiveVehicleListCount);
-    auto** items = game::Field<void** const>(list, game::layout::ActiveVehicleListData);
+    auto** items = game::Field<native::IVehicle** const>(list, game::layout::ActiveVehicleListData);
     if (count < 0 || count > static_cast<int>(vehicles.size()) || (count && !GameMemory::IsReadable(
                                                                        items,
                                                                        count * sizeof(void*)
@@ -294,7 +290,7 @@ bool Snapshot(std::array<void*, kVehicleSnapshotCapacity>& vehicles, int& count)
 
 void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paused, std::uint32_t now)
 {
-    const auto race = GRaceStatusView::Get();
+    const auto race = g_pGame->pRace->GetStatus();
     if (!race.IsValid() || race.IsLoading())
     {
         // Native world teardown owns these cars. Handles must not cross a
@@ -350,7 +346,7 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
         }
     }
     m_nextUpdate = now + kUpdateIntervalMs;
-    std::array<void*, kVehicleSnapshotCapacity> vehicles{};
+    std::array<native::IVehicle*, kVehicleSnapshotCapacity> vehicles{};
     int count = 0;
     if (!Snapshot(vehicles, count))
     {
@@ -504,7 +500,7 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
     params.position = &position;
     params.direction = &heading;
     Native<void(CPA_CDECL*)(void*)>(kInitVehicleParamType)(&params);
-    const ISimableView simable(Native<void*(CPA_CDECL*)(SimParam)>(kConstructVehicle)(params.base));
+    const ISimableView simable(Native<native::ISimable*(CPA_CDECL*)(SimParam)>(kConstructVehicle)(params.base));
     const auto vehicle = simable.GetVehicle();
     const auto handle = Handle(vehicle);
     if (!handle)

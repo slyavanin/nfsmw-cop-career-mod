@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "contracts/pursuit_music_request.hpp"
 #include "core/calling_conventions.hpp"
 #include "nfs/sound_ai.hpp"
@@ -9,7 +11,7 @@ namespace cpa::nfs
 struct SInteractiveMusicFlowUpdate
 {
     void* m_pSoundAi = nullptr;
-    void* m_pPursuit = nullptr;
+    native::IPursuit* m_pPursuit = nullptr;
     void* m_pMusicFlow = nullptr;
     int m_nPreviousState = -1;
     int m_nState = -1;
@@ -50,8 +52,11 @@ class CInteractiveMusicFlow final
 public:
     using StopInteractiveMusicFn = void(CPA_THISCALL*)(void*);
     void SetStopInteractiveOriginal(StopInteractiveMusicFn original);
-    SInteractiveMusicFlowUpdate Synchronize(void* pSoundAiActivity, const contracts::PursuitMusicRequest& update);
-    SInteractiveMusicFlowUpdate Release(void* pSoundAiActivity);
+    SInteractiveMusicFlowUpdate Synchronize(
+        native::IActivity* pSoundAiActivity,
+        const contracts::PursuitMusicRequest& update
+    );
+    SInteractiveMusicFlowUpdate Release(native::IActivity* pSoundAiActivity);
     bool OverridePursuitControl(
         void* pMusicFlow,
         const void* pMessage,
@@ -74,12 +79,11 @@ private:
     bool AcquirePursuitAudioGate(SInteractiveMusicFlowUpdate& update);
     void ReleasePursuitAudioGate(SInteractiveMusicFlowUpdate* pUpdate = nullptr);
 
-    SoundAiFacade m_soundAi;
     StopInteractiveMusicFn m_pStopInteractiveOriginal = nullptr;
     void* m_pPublishedSoundAi = nullptr;
-    void* m_pPublishedPursuit = nullptr;
+    native::IPursuit* m_pPublishedPursuit = nullptr;
     void* m_pMusicFlow = nullptr;
-    void* m_pRaceFallbackPursuit = nullptr;
+    native::IPursuit* m_pRaceFallbackPursuit = nullptr;
     std::uint32_t m_nRaceMusicEvent = 0;
     std::uint32_t m_dwRaceFallbackStartedAt = 0;
     bool m_bRaceFallbackUnavailable = false;

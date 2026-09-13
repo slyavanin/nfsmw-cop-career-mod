@@ -1,4 +1,5 @@
 #include "nfs/interactive_music.hpp"
+#include "game/game.hpp"
 #include "nfs/mw05/virtual_slots.hpp"
 #include "core/constants/platform_constants.hpp"
 
@@ -77,7 +78,7 @@ void CInteractiveMusicFlow::SetStopInteractiveOriginal(StopInteractiveMusicFn or
 }
 
 SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
-    void* pSoundAiActivity,
+    native::IActivity* pSoundAiActivity,
     const contracts::PursuitMusicRequest& update
 )
 {
@@ -95,7 +96,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
         return result;
     }
 
-    void* pSoundAi = m_soundAi.ResolvePrimary(pSoundAiActivity);
+    void* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
     // A completed target can leave a terminal music event in interactive
     // mode. Rebinding the pursuit must start a new score even when mode is 1.
     // Latch before checking SoundAI: a confirmed hand-off may need several
@@ -173,10 +174,10 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     return result;
 }
 
-SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(void* pSoundAiActivity)
+SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(native::IActivity* pSoundAiActivity)
 {
     SInteractiveMusicFlowUpdate result{};
-    void* pSoundAi = m_soundAi.ResolvePrimary(pSoundAiActivity);
+    void* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
     if (!pSoundAi || pSoundAi != m_pPublishedSoundAi)
     {
         // SoundAI can detach before the music lease is released.

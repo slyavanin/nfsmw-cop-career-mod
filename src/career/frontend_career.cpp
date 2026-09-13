@@ -1,4 +1,5 @@
 #include "career/frontend_career.hpp"
+#include "game/game.hpp"
 #include "nfs/mw05/constants.hpp"
 
 #include <array>
@@ -23,12 +24,46 @@ constexpr std::uint32_t kRecordCategoryMask = 0x000F0000u;
 constexpr std::uint32_t kCareerRecordBit = 0x00000002u;
 constexpr std::uint32_t kRecordSubtypeMask = 0x0000FFFFu;
 
+// Borrowed only for the current frontend operation. Neither pointer survives
+// profile changes; resolving the car database always validates the same extent.
+struct CareerCarContext
+{
+    std::uint8_t* frontendDatabase = nullptr;
+    std::uint8_t* userProfile = nullptr;
+};
+
+CareerCarContext ResolveCareerCarContext()
+{
+    auto** slot = reinterpret_cast<std::uint8_t**>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::global::FrontendDatabase
+    ));
+    if (!g_pGame->pPlatform->pMemory->IsReadable(slot) || !g_pGame->pPlatform->pMemory->IsReadable(
+            *slot,
+            game::layout::FrontendDatabaseMinimumReadableSize
+        ))
+    {
+        return {};
+    }
+    auto* profile = game::Field<std::uint8_t*>(*slot, game::layout::FrontendDatabaseUserProfile);
+    if (!g_pGame->pPlatform->pMemory->IsReadable(
+        profile,
+        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
+    ))
+    {
+        return {};
+    }
+    return {*slot, profile};
+}
+
 bool SelectCurrentCar(std::uint8_t* frontendDatabase, std::uint8_t* userProfile, std::uint32_t carKey)
 {
-    if (carKey == kUnusedCarRecord || !GameMemory::IsReadable(
+    if (carKey == kUnusedCarRecord || !g_pGame->pPlatform->pMemory->IsReadable(
             frontendDatabase,
             game::layout::FrontendDatabaseMinimumReadableSize
-        ) || !GameMemory::IsReadable(userProfile, game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)))
+        ) || !g_pGame->pPlatform->pMemory->IsReadable(
+            userProfile,
+            game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)
+        ))
     {
         return false;
     }
@@ -44,7 +79,7 @@ bool SelectCurrentCar(std::uint8_t* frontendDatabase, std::uint8_t* userProfile,
     const std::size_t activeCarOffset = game::layout::FrontendDatabasePlayerState + activePlayer *
                                         game::layout::FrontendDatabasePlayerStateStride +
                                         game::layout::FrontendDatabasePlayerStateCurrentCar;
-    if (!GameMemory::IsReadable(frontendDatabase, activeCarOffset + sizeof(std::uint32_t)))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(frontendDatabase, activeCarOffset + sizeof(std::uint32_t)))
     {
         return false;
     }
@@ -90,7 +125,10 @@ struct PlayerCarDatabaseView final
 
     bool IsCareerVehicleRecord(const std::uint8_t* record) const
     {
-        if (!GameMemory::IsReadable(record, game::layout::FECarRecordFilterBits + sizeof(std::uint32_t)))
+        if (!g_pGame->pPlatform->pMemory->IsReadable(
+            record,
+            game::layout::FECarRecordFilterBits + sizeof(std::uint32_t)
+        ))
         {
             return false;
         }
@@ -124,15 +162,14 @@ struct PlayerCarDatabaseView final
         return nullptr;
     }
 
-    bool HasSource(
-    std::uint32_t sourceKey
-    ) const
+    bool HasSource(std::uint32_t sourceKey) const
     {
         for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
         {
-            if (
-            IsCarRecordUsed(index) &&
-            game::Field<const std::uint32_t>(CarRecord(index), game::layout::FECarRecordKey) == sourceKey)
+            if (IsCarRecordUsed(index) && game::Field<const std::uint32_t>(
+                    CarRecord(index),
+                    game::layout::FECarRecordKey
+                ) == sourceKey)
             {
                 return true;
             }
@@ -140,9 +177,7 @@ struct PlayerCarDatabaseView final
         return false;
     }
 
-    std::uint8_t* FindCareerVehicle(
-    std::uint32_t identityA, std::uint32_t identityB, std::uint32_t sourceKey
-    ) const
+    std::uint8_t* FindCareerVehicle(std::uint32_t identityA, std::uint32_t identityB, std::uint32_t sourceKey) const
     {
         for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
         {
@@ -151,10 +186,9 @@ struct PlayerCarDatabaseView final
             {
                 continue;
             }
-            if (
-            game::Field<const std::uint32_t>(record, game::layout::FECarRecordIdentityA) != identityA ||
-            game::Field<const std::uint32_t>(record, game::layout::FECarRecordIdentityB) != identityB ||
-            game::Field<const std::uint32_t>(record, game::layout::FECarRecordKey) == sourceKey)
+            if (game::Field<const std::uint32_t>(record, game::layout::FECarRecordIdentityA) != identityA || game::Field
+                <const std::uint32_t>(record, game::layout::FECarRecordIdentityB) != identityB || game::Field<const
+                    std::uint32_t>(record, game::layout::FECarRecordKey) == sourceKey)
             {
                 continue;
             }
@@ -267,12 +301,11 @@ struct FleetModelIdentity
 };
 
 template <std::size_t N>
-bool ModelSignature(
-std::uintptr_t address, const std::uint8_t (&expected)[N]
-)
+bool ModelSignature(std::uintptr_t address, const std::uint8_t (&expected)[N])
 {
-    const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
-    return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, N) && !std::memcmp(code, expected, N);
+    const auto* code = reinterpret_cast<const void*>(g_pGame->pPlatform->pMemory->Rebase(address));
+    return g_pGame->pPlatform->pMemory->IsExecutableAddress(code) && g_pGame->pPlatform->pMemory->IsReadable(code, N) &&
+           !std::memcmp(code, expected, N);
 }
 
 bool ModelApiAvailable()
@@ -285,20 +318,22 @@ bool ModelApiAvailable()
     static constexpr std::uint8_t initialize[] = {0x64, 0xA1, 0, 0, 0, 0, 0x6A, 0xFF, 0x68, 0x68, 0x20, 0x87, 0};
     // Verify once for this loaded executable; none of these entrypoints is patched by this mod.
     static const bool available = ModelSignature(game::address::function::BuildStringHash, hash) &&
-                                  ModelSignature(game::address::function::AttribFindCollection, find) &&
-                                  ModelSignature(game::address::function::ConstructPVehicleAttributes, construct) &&
-                                  ModelSignature(game::address::function::AttributeGet, get) &&
-                                  ModelSignature(game::address::function::DestroyAttributeInstance, destroy) &&
-                                  ModelSignature(game::address::function::InitializeFECarRecord, initialize);
+                                  ModelSignature(game::address::function::AttribFindCollection, find) && ModelSignature(
+                                      game::address::function::ConstructPVehicleAttributes,
+                                      construct
+                                  ) && ModelSignature(game::address::function::AttributeGet, get) && ModelSignature(
+                                      game::address::function::DestroyAttributeInstance,
+                                      destroy
+                                  ) && ModelSignature(game::address::function::InitializeFECarRecord, initialize);
     return available;
 }
 
-bool ResolveFleetModel(
-const char* model, FleetModelIdentity& result
-)
+bool ResolveFleetModel(const char* model, FleetModelIdentity& result)
 {
     if (!ModelApiAvailable())
+    {
         return false;
+    }
     struct CacheEntry
     {
         const char* name = nullptr;
@@ -306,40 +341,58 @@ const char* model, FleetModelIdentity& result
     };
     static std::array<CacheEntry, kPoliceFleetVehicleCount> cache{};
     for (const auto& entry : cache)
+    {
         if (entry.name == model && model)
         {
             result = entry.identity;
             return true;
         }
+    }
 
     using Hash = std::uint32_t(CPA_CDECL*)(const char*);
     using Find = void*(CPA_CDECL*)(std::uint32_t, std::uint32_t);
     using Construct = void(CPA_THISCALL*)(void*, std::uint32_t, void*, unsigned);
     using Get = const std::uint32_t*(CPA_THISCALL*)(void*, std::uint32_t, unsigned);
     using Destroy = void(CPA_THISCALL*)(void*);
-    const auto hash = reinterpret_cast<Hash>(GameMemory::Rebase(game::address::function::BuildStringHash));
-    const auto find = reinterpret_cast<Find>(GameMemory::Rebase(game::address::function::AttribFindCollection));
-    const auto construct =
-    reinterpret_cast<Construct>(GameMemory::Rebase(game::address::function::ConstructPVehicleAttributes));
-    const auto get = reinterpret_cast<Get>(GameMemory::Rebase(game::address::function::AttributeGet));
-    const auto destroy =
-    reinterpret_cast<Destroy>(GameMemory::Rebase(game::address::function::DestroyAttributeInstance));
-    if (
-    !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(hash)) ||
-    !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(find)) ||
-    !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(construct)) ||
-    !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(get)) ||
-    !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(destroy)))
+    const auto hash = reinterpret_cast<Hash>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::function::BuildStringHash
+    ));
+    const auto find = reinterpret_cast<Find>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::function::AttribFindCollection
+    ));
+    const auto construct = reinterpret_cast<Construct>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::function::ConstructPVehicleAttributes
+    ));
+    const auto get = reinterpret_cast<Get>(g_pGame->pPlatform->pMemory->Rebase(game::address::function::AttributeGet));
+    const auto destroy = reinterpret_cast<Destroy>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::function::DestroyAttributeInstance
+    ));
+    if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<void*>(hash)) || !g_pGame->pPlatform->pMemory
+        ->IsExecutableAddress(reinterpret_cast<void*>(find)) || !g_pGame->pPlatform->pMemory->
+                                                                          IsExecutableAddress(
+                                                                              reinterpret_cast<void*>(construct)
+                                                                          ) || !g_pGame->pPlatform->pMemory->
+        IsExecutableAddress(reinterpret_cast<void*>(get)) || !g_pGame->pPlatform->pMemory->IsExecutableAddress(
+            reinterpret_cast<void*>(destroy)
+        ))
+    {
         return false;
+    }
     char lower[64]{};
     if (!model || std::strlen(model) >= sizeof(lower))
+    {
         return false;
+    }
     for (std::size_t i = 0; model[i]; ++i)
+    {
         lower[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(model[i])));
+    }
     result.identityB = hash(lower);
     constexpr std::uint32_t pvehicleClass = 0x4A97EC8Fu;
     if (!find(pvehicleClass, result.identityB))
+    {
         return false;
+    }
     // Same pvehicle -> ecar RefSpec lookup as FEPlayerCarDB's stock catalog.
     // Attrib::Instance is 0x14 bytes, owns references, and must be destroyed.
     alignas(4) std::array<std::uint8_t, 0x14> instance{};
@@ -348,7 +401,10 @@ const char* model, FleetModelIdentity& result
     if (game::Field<void*>(instance.data(), 4))
     {
         const auto* reference = get(instance.data(), 0x85885722u, 0);
-        if (GameMemory::IsReadable(reference, 12) && reference[0] && reference[1] && find(reference[0], reference[1]))
+        if (g_pGame->pPlatform->pMemory->IsReadable(reference, 12) && reference[0] && reference[1] && find(
+                reference[0],
+                reference[1]
+            ))
         {
             result.identityA = reference[1];
             valid = true;
@@ -359,34 +415,45 @@ const char* model, FleetModelIdentity& result
     std::snprintf(sourceName, sizeof(sourceName), "cpa_model_%s", lower);
     result.sourceKey = hash(sourceName);
     if (!valid || (result.sourceKey == kUnusedCarRecord || result.sourceKey < game::layout::FEPlayerCarRecordCount))
+    {
         return false;
+    }
     for (auto& entry : cache)
+    {
         if (!entry.name)
         {
             entry = {model, result};
             break;
         }
+    }
     return true;
 }
 
-bool EnsureModelSource(
-const PlayerCarDatabaseView& records, const FleetModelIdentity& model
-)
+bool EnsureModelSource(const PlayerCarDatabaseView& records, const FleetModelIdentity& model)
 {
     if (!ModelApiAvailable())
+    {
         return false;
+    }
     if (auto* existing = records.FindCarRecordByKey(model.sourceKey))
+    {
         return game::Field<std::uint32_t>(existing, game::layout::FECarRecordIdentityA) == model.identityA &&
                game::Field<std::uint32_t>(existing, game::layout::FECarRecordIdentityB) == model.identityB;
+    }
     using Initialize = void(CPA_THISCALL*)(void*);
-    const auto initialize =
-    reinterpret_cast<Initialize>(GameMemory::Rebase(game::address::function::InitializeFECarRecord));
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(initialize)))
+    const auto initialize = reinterpret_cast<Initialize>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::function::InitializeFECarRecord
+    ));
+    if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<void*>(initialize)))
+    {
         return false;
+    }
     for (std::size_t i = 0; i < game::layout::FEPlayerCarRecordCount; ++i)
     {
         if (records.IsCarRecordUsed(i))
+        {
             continue;
+        }
         // Native stock initialization has no customization or career ownership.
         // Publish only after initializing a complete record on the stack.
         alignas(4) std::array<std::uint8_t, 0x14> source{};
@@ -419,17 +486,17 @@ bool ContainsRecord(const std::array<std::uint8_t*, kPoliceFleetVehicleCount>& r
 
 bool CFrontendCareer::IsCareerCarListPackage(const void* package)
 {
-    if (!GameMemory::IsReadable(package, game::layout::FEPackageName + sizeof(void*)))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(void*)))
     {
         return false;
     }
     const auto* packageName = game::Field<const char* const>(package, game::layout::FEPackageName);
-    if (!GameMemory::IsReadable(packageName, 1u))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(packageName, 1u))
     {
         return false;
     }
-    return (GameMemory::IsReadable(packageName, sizeof(kCareerGaragePackage)) &&
-            lstrcmpiA(packageName, kCareerGaragePackage) == 0) || (GameMemory::IsReadable(
+    return (g_pGame->pPlatform->pMemory->IsReadable(packageName, sizeof(kCareerGaragePackage)) &&
+            lstrcmpiA(packageName, kCareerGaragePackage) == 0) || (g_pGame->pPlatform->pMemory->IsReadable(
                                                                        packageName,
                                                                        sizeof(kCareerCarSelectPackage)
                                                                    ) && lstrcmpiA(
@@ -447,36 +514,20 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
 {
     PoliceFleetIssueResult result{};
 
-    auto** frontendDatabaseSlot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(
-        game::address::global::FrontendDatabase
-    ));
-    if (!GameMemory::IsReadable(frontendDatabaseSlot, sizeof(*frontendDatabaseSlot)))
+    const auto context = ResolveCareerCarContext();
+    if (!context.userProfile)
     {
         result.profileUnavailable = true;
         return result;
     }
-    auto* frontendDatabase = *frontendDatabaseSlot;
-    if (!GameMemory::IsReadable(frontendDatabase, game::layout::FrontendDatabaseMinimumReadableSize))
-    {
-        result.profileUnavailable = true;
-        return result;
-    }
-
-    auto* userProfile = game::Field<std::uint8_t*>(frontendDatabase, game::layout::FrontendDatabaseUserProfile);
-    if (!GameMemory::IsReadable(
-        userProfile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
-    ))
-    {
-        result.profileUnavailable = true;
-        return result;
-    }
+    auto* frontendDatabase = context.frontendDatabase;
+    auto* userProfile = context.userProfile;
 
     // Police progression belongs to the sidecar branch. Reading the native
     // CurrentBin here would silently mirror (and later overwrite) the racer's
     // Blacklist progress when both branches share one loaded player profile.
     result.currentBin = nPoliceCareerBin;
-    if (!PoliceFleetProgression::IsValidCareerBin(result.currentBin))
+    if (!g_pGame->pCareer->pFleet->IsValidCareerBin(result.currentBin))
     {
         result.profileUnavailable = true;
         return result;
@@ -497,15 +548,14 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
     using CreateCareerFn = void*(CPA_THISCALL*)(void*, std::uint32_t);
     using CaptureCarStableFn = void(CPA_THISCALL*)(void*);
 
-    const auto createCareer = reinterpret_cast<CreateCareerFn>(GameMemory::Rebase(
+    const auto createCareer = reinterpret_cast<CreateCareerFn>(g_pGame->pPlatform->pMemory->Rebase(
         game::address::function::CreateNewCareerCar
     ));
-    const auto captureCarStable = reinterpret_cast<CaptureCarStableFn>(GameMemory::Rebase(
+    const auto captureCarStable = reinterpret_cast<CaptureCarStableFn>(g_pGame->pPlatform->pMemory->Rebase(
         game::address::function::CaptureCarStable
     ));
-    if (
-    !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(createCareer)) ||
-    !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(captureCarStable)))
+    if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(createCareer)) || !g_pGame->
+        pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(captureCarStable)))
     {
         result.profileUnavailable = true;
         return result;
@@ -521,11 +571,11 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
     std::size_t preferredPoliceFleetIndex = 0;
     bool hasPreferredPoliceCar = false;
     bool currentCarIsUnlockedPolice = false;
-    const auto& fleet = PoliceFleetProgression::Vehicles();
+    const auto& fleet = g_pGame->pCareer->pFleet->Vehicles();
     for (std::size_t fleetIndex = 0; fleetIndex < fleet.size(); ++fleetIndex)
     {
         const auto& vehicle = fleet[fleetIndex];
-        const bool isUnlocked = PoliceFleetProgression::IsUnlocked(result.currentBin, vehicle);
+        const bool isUnlocked = g_pGame->pCareer->pFleet->IsUnlocked(result.currentBin, vehicle);
         if (isUnlocked)
         {
             ++result.unlocked;
@@ -691,8 +741,10 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
             allPoliceRecords[candidate.fleetIndex] = careerRecord;
             ++result.issued;
             result.issuedVehicleMask |= vehicleBit;
-            if (GameMemory::IsReadable(careerRecord, game::layout::FECarRecordKey + sizeof(std::uint32_t)) && (
-                    !hasPreferredPoliceCar || candidate.fleetIndex >= preferredPoliceFleetIndex))
+            if (g_pGame->pPlatform->pMemory->IsReadable(
+                    careerRecord,
+                    game::layout::FECarRecordKey + sizeof(std::uint32_t)
+                ) && (!hasPreferredPoliceCar || candidate.fleetIndex >= preferredPoliceFleetIndex))
             {
                 preferredPoliceCarKey = game::Field<const std::uint32_t>(careerRecord, game::layout::FECarRecordKey);
                 preferredPoliceFleetIndex = candidate.fleetIndex;
@@ -749,41 +801,41 @@ std::array<std::uint32_t, kPoliceFleetVehicleCount> CFrontendCareer::PreparePoli
 {
     std::array<std::uint32_t, kPoliceFleetVehicleCount> keys{};
     keys.fill(kUnusedCarRecord);
-    auto** slot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(game::address::global::FrontendDatabase));
-    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(
-            *slot,
-            game::layout::FrontendDatabaseMinimumReadableSize
-        ))
+    const auto context = ResolveCareerCarContext();
+    if (!context.userProfile)
     {
         return keys;
     }
-    auto* profile = game::Field<std::uint8_t*>(*slot, game::layout::FrontendDatabaseUserProfile);
-    if (!GameMemory::IsReadable(
-        profile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
-    ))
-    {
-        return keys;
-    }
+    auto* profile = context.userProfile;
     auto* database = profile + game::layout::UserProfilePlayerCarDatabase;
     const PlayerCarDatabaseView records(database);
     using Capture = void(CPA_THISCALL*)(void*);
-    const auto capture = reinterpret_cast<Capture>(GameMemory::Rebase(game::address::function::CaptureCarStable));
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(capture)))
+    const auto capture = reinterpret_cast<Capture>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::function::CaptureCarStable
+    ));
+    if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<void*>(capture)))
+    {
         return keys;
+    }
     for (std::size_t i = 0; i < keys.size(); ++i)
     {
         FleetModelIdentity model{};
-        if (!ResolveFleetModel(PoliceFleetProgression::Vehicles()[i].modelName, model))
+        if (!ResolveFleetModel(g_pGame->pCareer->pFleet->Vehicles()[i].modelName, model))
+        {
             continue;
+        }
         if (!records.HasSource(model.sourceKey))
         {
             if (!records.FreeCarRecordCount())
+            {
                 continue;
-            capture(*slot);
+            }
+            capture(context.frontendDatabase);
         }
         if (EnsureModelSource(records, model))
+        {
             keys[i] = model.sourceKey;
+        }
     }
     return keys;
 }
@@ -791,37 +843,30 @@ std::array<std::uint32_t, kPoliceFleetVehicleCount> CFrontendCareer::PreparePoli
 std::size_t CFrontendCareer::PoliceVehicleIndex(std::uint32_t carKey)
 {
     constexpr auto missing = static_cast<std::size_t>(-1);
-    auto** slot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(game::address::global::FrontendDatabase));
-    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(
-            *slot,
-            game::layout::FrontendDatabaseMinimumReadableSize
-        ))
+    const auto context = ResolveCareerCarContext();
+    if (!context.userProfile)
     {
         return missing;
     }
-    auto* profile = game::Field<std::uint8_t*>(*slot, game::layout::FrontendDatabaseUserProfile);
-    if (!GameMemory::IsReadable(
-        profile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
-    ))
-    {
-        return missing;
-    }
+    auto* profile = context.userProfile;
     const PlayerCarDatabaseView records(profile + game::layout::UserProfilePlayerCarDatabase);
     auto* record = records.FindCarRecordByKey(carKey);
     if (!record)
     {
         return missing;
     }
-    for (std::size_t i = 0; i < PoliceFleetProgression::Vehicles().size(); ++i)
+    for (std::size_t i = 0; i < g_pGame->pCareer->pFleet->Vehicles().size(); ++i)
     {
         FleetModelIdentity model{};
-        if (!ResolveFleetModel(PoliceFleetProgression::Vehicles()[i].modelName, model))
+        if (!ResolveFleetModel(g_pGame->pCareer->pFleet->Vehicles()[i].modelName, model))
+        {
             continue;
-        if (
-        game::Field<std::uint32_t>(record, game::layout::FECarRecordIdentityA) == model.identityA &&
-        game::Field<std::uint32_t>(record, game::layout::FECarRecordIdentityB) == model.identityB)
+        }
+        if (game::Field<std::uint32_t>(record, game::layout::FECarRecordIdentityA) == model.identityA && game::Field<
+                std::uint32_t>(record, game::layout::FECarRecordIdentityB) == model.identityB)
+        {
             return i;
+        }
     }
     return missing;
 }
@@ -833,35 +878,20 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
 {
     PoliceFleetHideResult result{};
 
-    auto** frontendDatabaseSlot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(
-        game::address::global::FrontendDatabase
-    ));
-    if (!GameMemory::IsReadable(frontendDatabaseSlot, sizeof(*frontendDatabaseSlot)))
+    const auto context = ResolveCareerCarContext();
+    if (!context.userProfile)
     {
         result.profileUnavailable = true;
         return result;
     }
-    auto* frontendDatabase = *frontendDatabaseSlot;
-    if (!GameMemory::IsReadable(frontendDatabase, game::layout::FrontendDatabaseMinimumReadableSize))
-    {
-        result.profileUnavailable = true;
-        return result;
-    }
-    auto* userProfile = game::Field<std::uint8_t*>(frontendDatabase, game::layout::FrontendDatabaseUserProfile);
-    if (!GameMemory::IsReadable(
-        userProfile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
-    ))
-    {
-        result.profileUnavailable = true;
-        return result;
-    }
+    auto* frontendDatabase = context.frontendDatabase;
+    auto* userProfile = context.userProfile;
 
     using CaptureCarStableFn = void(CPA_THISCALL*)(void*);
-    const auto captureCarStable = reinterpret_cast<CaptureCarStableFn>(GameMemory::Rebase(
+    const auto captureCarStable = reinterpret_cast<CaptureCarStableFn>(g_pGame->pPlatform->pMemory->Rebase(
         game::address::function::CaptureCarStable
     ));
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(captureCarStable)))
+    if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(captureCarStable)))
     {
         result.profileUnavailable = true;
         return result;
@@ -876,7 +906,7 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
         m_lastPoliceCar = nPreferredServiceCar;
     }
     std::array<std::uint8_t*, kPoliceFleetVehicleCount> policeRecords{};
-    const auto& fleet = PoliceFleetProgression::Vehicles();
+    const auto& fleet = g_pGame->pCareer->pFleet->Vehicles();
     for (std::size_t fleetIndex = 0; fleetIndex < fleet.size(); ++fleetIndex)
     {
         FleetModelIdentity model{};

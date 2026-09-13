@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include <windows.h>
 
 namespace cpa
@@ -13,21 +15,21 @@ public:
     void CancelSwitch();
 
     bool ObserveNextKey(bool bDown);
-    bool RequestSwitch(void* pPreviousTarget, void* pRequestedTarget, DWORD dwTimestamp);
+    bool RequestSwitch(native::ISimable* pPreviousTarget, native::ISimable* pRequestedTarget, DWORD dwTimestamp);
     void MarkDispatched();
-    bool CompleteIfMatches(void* pActiveTarget);
+    bool CompleteIfMatches(native::ISimable* pActiveTarget);
 
     bool HasRequest() const;
     bool IsInProgress() const;
-    void* GetPreviousTarget() const;
-    void* GetRequestedTarget() const;
+    native::ISimable* GetPreviousTarget() const;
+    native::ISimable* GetRequestedTarget() const;
     DWORD GetRequestedAt() const;
 
 private:
     bool m_bNextKeyDown = false;
     bool m_bInProgress = false;
-    void* m_pPreviousTarget = nullptr;
-    void* m_pRequestedTarget = nullptr;
+    native::ISimable* m_pPreviousTarget = nullptr;
+    native::ISimable* m_pRequestedTarget = nullptr;
     DWORD m_dwRequestedAt = 0;
 };
 } // namespace cpa

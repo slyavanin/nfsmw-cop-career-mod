@@ -1,0 +1,54 @@
+#pragma once
+
+#include "career/police_career_menu.hpp"
+#include "nfs/feng_package.hpp"
+#include "nfs/feng_screen_factory_registry.hpp"
+#include "nfs/frontend_dialog.hpp"
+#include "nfs/icon_scroller_menu_framework.hpp"
+#include "nfs/language.hpp"
+#include "nfs/main_menu_framework.hpp"
+
+namespace cpa
+{
+// Owns frontend controllers; package views are resolved for each UI operation.
+class CFrontendSystem final
+{
+    nfs::CMainMenuFramework m_mainMenu;
+    nfs::CIconScrollerMenuFramework m_iconScroller;
+    career::CPoliceCareerMenu m_careerMenu;
+    nfs::CFEngScreenFactoryRegistry m_screenFactories;
+    nfs::CFrontendDialog m_dialog;
+    nfs::CGameLanguage m_language;
+
+public:
+    CFrontendSystem() = default;
+    CFrontendSystem(const CFrontendSystem&) = delete;
+    CFrontendSystem& operator=(const CFrontendSystem&) = delete;
+
+    nfs::CFrontendDialog* const pDialog = &m_dialog;
+    nfs::CGameLanguage* const pLanguage = &m_language;
+    nfs::CFEngScreenFactoryRegistry* const pScreenFactories = &m_screenFactories;
+
+    nfs::CMainMenuFramework& MainMenuFramework()
+    {
+        return m_mainMenu;
+    }
+
+    career::CPoliceCareerMenu& PoliceCareerMenu()
+    {
+        return m_careerMenu;
+    }
+
+    nfs::CIconScrollerMenuFramework& IconScrollerMenuFramework()
+    {
+        return m_iconScroller;
+    }
+
+    nfs::CFEngPackage GetPackage(const char* name) const
+    {
+        return nfs::CFEngPackage(name);
+    }
+
+    bool OnPackageStartup(void* package, void* gameInterface);
+};
+} // namespace cpa

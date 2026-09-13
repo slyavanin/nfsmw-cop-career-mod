@@ -1,6 +1,11 @@
 #pragma once
 
+#include "core/atomic_pointer.hpp"
+
+#include "nfs/mw05/types.hpp"
+
 #include <windows.h>
+#include <array>
 
 #include "race/police_race_controller.hpp"
 
@@ -24,29 +29,37 @@ public:
 
     void Reset();
     void ClearFinishedOpponents();
-    bool AddArrestedOpponent(void* pEvent, void* pRacer);
-    bool IsArrestedOpponent(void* pEvent, void* pRacer) const;
+    bool AddArrestedOpponent(native::GRaceParameters* pEvent, native::ISimable* pRacer);
+    bool IsArrestedOpponent(native::GRaceParameters* pEvent, native::ISimable* pRacer) const;
     int GetArrestedOpponentCount() const;
-    void* GetArrestedOpponent(int nIndex) const;
-    bool AddFinishedOpponent(void* pEvent, void* pRacer);
-    bool IsFinishedOpponent(void* pEvent, void* pRacer) const;
+    native::ISimable* GetArrestedOpponent(int nIndex) const;
+    bool AddFinishedOpponent(native::GRaceParameters* pEvent, native::ISimable* pRacer);
+    bool IsFinishedOpponent(native::GRaceParameters* pEvent, native::ISimable* pRacer) const;
     int GetFinishedOpponentCount() const;
-    void* GetFinishedOpponent(int nIndex) const;
-    PoliceRacePursuitState ClassifyPursuit(void* pPursuit) const;
+    native::ISimable* GetFinishedOpponent(int nIndex) const;
+    PoliceRacePursuitState ClassifyPursuit(native::IPursuit* pPursuit) const;
 
     PoliceRaceController& GetRules();
     SPoliceRaceRuntime& GetRuntime();
 
 private:
-    bool PublishEvent(void* pEvent);
-    bool ContainsResolvedOpponent(void* const* pOpponents, int nOpponentCount, void* pRacer) const;
+    bool PublishEvent(native::GRaceParameters* pEvent);
+
+    // Both outcomes retain unique racers in insertion order for this event.
+    struct ResolvedOpponents
+    {
+        bool Add(native::ISimable* racer);
+        bool Contains(native::ISimable* racer) const;
+        native::ISimable* Get(int index) const;
+
+        std::array<native::ISimable*, MAX_RACERS> racers{};
+        int count = 0;
+    };
 
     PoliceRaceController m_rules;
     SPoliceRaceRuntime m_runtime;
-    void* volatile m_pResolvedEvent = nullptr;
-    void* m_pArrestedOpponents[MAX_RACERS]{};
-    int m_nArrestedOpponentCount = 0;
-    void* m_pFinishedOpponents[MAX_RACERS]{};
-    int m_nFinishedOpponentCount = 0;
+    AtomicPointer<native::GRaceParameters> m_pResolvedEvent;
+    ResolvedOpponents m_arrestedOpponents;
+    ResolvedOpponents m_finishedOpponents;
 };
 } // namespace cpa

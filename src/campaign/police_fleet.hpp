@@ -30,12 +30,17 @@ struct PoliceFleetConfiguration final
         std::array<wchar_t, 128> russianDisplayName{};
         std::uint8_t rankIndex = 0;
     };
+
     std::array<Vehicle, kPoliceFleetVehicleCount> vehicles{};
 };
 
 class PoliceFleetProgression final
 {
 public:
+    PoliceFleetProgression();
+    PoliceFleetProgression(const PoliceFleetProgression&) = delete;
+    PoliceFleetProgression& operator=(const PoliceFleetProgression&) = delete;
+
     static PoliceFleetConfiguration DefaultConfiguration();
     static bool Configure(const PoliceFleetConfiguration& configuration);
     static const std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount>& Vehicles();
@@ -44,5 +49,10 @@ public:
     static std::size_t UnlockedVehicleCount(std::uint8_t currentBin);
     static std::uint16_t UnlockedVehicleMask(std::uint8_t currentBin);
     static std::uint16_t NewlyUnlockedVehicleMask(std::uint8_t previousBin, std::uint8_t currentBin);
+
+private:
+    static PoliceFleetProgression& Instance();
+    PoliceFleetConfiguration m_configuration{};
+    std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount> m_vehicles;
 };
 } // namespace cpa

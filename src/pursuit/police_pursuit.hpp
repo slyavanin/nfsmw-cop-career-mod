@@ -1,12 +1,12 @@
 #pragma once
 
+#include "core/atomic_pointer.hpp"
+
+#include "nfs/mw05/types.hpp"
+
 #include <windows.h>
 
-#include "audio/police_pursuit_music.hpp"
-#include "pursuit/police_bullhorn_controller.hpp"
-#include "pursuit/police_player_session.hpp"
-#include "pursuit/police_pursuit_request_target.hpp"
-#include "pursuit/police_radio_controller.hpp"
+#include "nfs/ai_target.hpp"
 #include "pursuit/police_suspect_observation_controller.hpp"
 #include "pursuit/police_target_selector.hpp"
 #include "pursuit/types/pursuit_target.hpp"
@@ -15,11 +15,11 @@ namespace cpa
 {
 struct SPolicePursuitDetection
 {
-    void* m_pSpeedingCandidate = nullptr;
+    native::ISimable* m_pSpeedingCandidate = nullptr;
     std::uint32_t m_nCandidateWorldGeneration = 0;
     DWORD m_dwCandidateSince = 0;
     DWORD m_dwCandidateLastSeen = 0;
-    void* m_pAcceptedOffender = nullptr;
+    native::ISimable* m_pAcceptedOffender = nullptr;
     std::uint32_t m_nAcceptedWorldGeneration = 0;
     bool m_bPursuitKeyWasDown = false;
     DWORD m_dwNextRequest = 0;
@@ -31,7 +31,7 @@ struct SPolicePursuitDiagnostics
     bool m_bBrokerDeferred = false;
     int m_nLastCopCount = -1;
     int m_nLastTargetCount = -1;
-    void* m_pRadioPromotedPursuit = nullptr;
+    native::IPursuit* m_pRadioPromotedPursuit = nullptr;
     void* m_pRadioPromotionFailure = nullptr;
     void* m_pBullhornFailure = nullptr;
 };
@@ -53,30 +53,28 @@ public:
 
     CPolicePursuit();
 
+    // Reset only this pursuit data. CPursuitSystem also resets player/audio services.
     void Reset();
     void ResetNativeRegistration();
     void ResetTargets();
+    void ReplaceTargets(const PursuitTarget* targets, int count);
 
-    PolicePlayerPursuitSession& GetSession();
-    PolicePursuitRequestTarget& GetRequestTarget();
-    PoliceRadioController& GetRadio();
-    PoliceBullhornController& GetBullhorn();
+    nfs::CAITarget& GetRequestTarget();
     CPoliceSuspectObservationController& GetSuspectObservations();
-    CPolicePursuitMusic& GetMusic();
     PoliceTargetSelector& GetTargetSelector();
 
     PursuitTarget* GetTargets();
     int GetTargetCount() const;
     int& TargetCount();
-    PursuitTarget* FindTarget(void* pSimable);
+    PursuitTarget* FindTarget(native::ISimable* pSimable);
 
-    void*& FocusTarget();
-    void*& PlayerTarget();
-    void*& NativePursuit();
-    void*& RegisteredVehicle();
-    void*& LastRegisteredTask();
-    void* volatile& PendingVehicle();
-    void*& RequestInFlightVehicle();
+    native::ISimable*& FocusTarget();
+    native::AITarget*& PlayerTarget();
+    native::IPursuit*& NativePursuit();
+    native::IVehicle*& RegisteredVehicle();
+    native::IPursuit*& LastRegisteredTask();
+    AtomicPointer<native::IVehicle>& PendingVehicle();
+    native::IVehicle*& RequestInFlightVehicle();
 
     DWORD& NextRetargetTime();
     bool& NativeJoinFailed();
@@ -86,22 +84,18 @@ public:
     SPolicePursuitArrest& GetArrest();
 
 private:
-    PolicePlayerPursuitSession m_session;
-    PolicePursuitRequestTarget m_requestTarget;
-    PoliceRadioController m_radio;
-    PoliceBullhornController m_bullhorn;
+    nfs::CAITarget m_requestTarget;
     CPoliceSuspectObservationController m_suspectObservations;
-    CPolicePursuitMusic m_music;
     PoliceTargetSelector m_targetSelector;
     PursuitTarget m_targets[MAX_TARGETS]{};
     int m_nTargetCount = 0;
-    void* m_pFocusTarget = nullptr;
-    void* m_pPlayerTarget = nullptr;
-    void* m_pNativePursuit = nullptr;
-    void* m_pRegisteredVehicle = nullptr;
-    void* m_pLastRegisteredTask = nullptr;
-    void* volatile m_pPendingVehicle = nullptr;
-    void* m_pRequestInFlightVehicle = nullptr;
+    native::ISimable* m_pFocusTarget = nullptr;
+    native::AITarget* m_pPlayerTarget = nullptr;
+    native::IPursuit* m_pNativePursuit = nullptr;
+    native::IVehicle* m_pRegisteredVehicle = nullptr;
+    native::IPursuit* m_pLastRegisteredTask = nullptr;
+    AtomicPointer<native::IVehicle> m_pPendingVehicle;
+    native::IVehicle* m_pRequestInFlightVehicle = nullptr;
     DWORD m_dwNextRetargetTime = 0;
     bool m_bNativeJoinFailed = false;
     DWORD m_dwJoinFailureUntil = 0;

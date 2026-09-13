@@ -1,54 +1,57 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 namespace cpa::nfs
 {
-class CPoliceVehicleRoster final
-{
-public:
-    CPoliceVehicleRoster() = default;
-    CPoliceVehicleRoster(void** pVehicles, int nCapacity, int nCount);
-
-    bool IsValid() const;
-    void** GetData() const;
-    int GetCapacity() const;
-    int GetCount() const;
-    void* GetVehicle(int nIndex) const;
-    bool Contains(void* pVehicle) const;
-
-private:
-    void** m_pVehicles = nullptr;
-    int m_nCapacity = -1;
-    int m_nCount = -1;
-    bool m_bValid = false;
-};
-
 // Non-owning view over the global AICopManager. It deliberately exposes the
 // stock police roster as read-only: PlayerCar is registered with pursuit and
 // SoundAI separately and must never be transferred to AI vehicle ownership.
 class CAICopManager final
 {
 public:
+    // Snapshot of this manager's roster; it borrows the current world storage.
+    class PoliceVehicleRoster final
+    {
+    public:
+        PoliceVehicleRoster() = default;
+        PoliceVehicleRoster(native::IVehicle** pVehicles, int nCapacity, int nCount);
+
+        bool IsValid() const;
+        native::IVehicle** GetData() const;
+        int GetCapacity() const;
+        int GetCount() const;
+        native::IVehicle* GetVehicle(int nIndex) const;
+        bool Contains(native::IVehicle* pVehicle) const;
+
+    private:
+        native::IVehicle** m_pVehicles = nullptr;
+        int m_nCapacity = -1;
+        int m_nCount = -1;
+        bool m_bValid = false;
+    };
+
     CAICopManager() = default;
-    explicit CAICopManager(void* pNativeManager);
+    explicit CAICopManager(native::AICopManager* pNativeManager);
 
     static CAICopManager Get();
 
     bool IsValid() const;
-    void* GetNativeObject() const;
+    native::AICopManager* GetNativeObject() const;
     bool AllowsNewPursuits() const;
     int GetActivePoliceCount() const;
     int GetMaximumPoliceCount() const;
     bool SetMaximumPoliceCount(int nMaximum) const;
     int GetSupportRequestCount() const;
-    void* GetSupportRequestPursuit() const;
-    bool ClearSupportRequestIf(void* pPursuit) const;
-    void* GetPursuitRequestVehicle() const;
-    bool SetPursuitRequestVehicle(void* pVehicle) const;
-    bool ClearPursuitRequestVehicleIf(void* pVehicle) const;
-    CPoliceVehicleRoster GetPoliceVehicleRoster() const;
-    void* GetSpeechActivity() const;
+    native::IPursuit* GetSupportRequestPursuit() const;
+    bool ClearSupportRequestIf(native::IPursuit* pPursuit) const;
+    native::IVehicle* GetPursuitRequestVehicle() const;
+    bool SetPursuitRequestVehicle(native::IVehicle* pVehicle) const;
+    bool ClearPursuitRequestVehicleIf(native::IVehicle* pVehicle) const;
+    PoliceVehicleRoster GetPoliceVehicleRoster() const;
+    native::IActivity* GetSpeechActivity() const;
 
 private:
-    void* m_pNativeManager = nullptr;
+    native::AICopManager* m_pNativeManager = nullptr;
 };
 } // namespace cpa::nfs

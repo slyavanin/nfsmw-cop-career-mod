@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "nfs/enums/hud_minimap_enums.hpp"
 
 #include <cstdint>
@@ -20,7 +22,7 @@ public:
     std::uint32_t GetColorCycle() const;
 
     // Temporarily bypass the stock pursuit visibility gate for this marker update.
-    void UpdatePoliceVehicle(void* pVehicle, bool bypassPursuitVisibilityGate) const;
+    void UpdatePoliceVehicle(native::IVehicle* pVehicle, bool bypassPursuitVisibilityGate) const;
 
     bool SetPolicePlayerState(EPolicePlayerMinimapState state);
 

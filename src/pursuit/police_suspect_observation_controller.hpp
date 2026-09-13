@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include <windows.h>
 
 #include "nfs/sound_ai.hpp"
@@ -30,10 +32,10 @@ public:
     void Reset();
 
     SPoliceSuspectObservationUpdate Synchronize(
-        void* pSoundAiActivity,
+        native::IActivity* pSoundAiActivity,
         void* pVoiceActor,
-        void* pPursuit,
-        void* pTargetVehicle,
+        native::IPursuit* pPursuit,
+        native::IVehicle* pTargetVehicle,
         bool bPursuitActive,
         DWORD dwNow
     );
@@ -42,8 +44,7 @@ private:
     static bool DeadlineReached(DWORD dwDeadline, DWORD dwNow);
     static float HeadingDot(const Vector3& lhs, const Vector3& rhs);
 
-    nfs::SoundAiFacade m_soundAi;
-    void* m_pTargetVehicle = nullptr;
+    native::IVehicle* m_pTargetVehicle = nullptr;
     DWORD m_dwLastSample = 0;
     DWORD m_dwObservationReadyAt = 0;
     DWORD m_dwHeadingAnchorAt = 0;

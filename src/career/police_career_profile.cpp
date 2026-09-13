@@ -1,4 +1,5 @@
 #include "career/police_career_profile.hpp"
+#include "game/game.hpp"
 #include "career/constants/career_constants.hpp"
 #include "nfs/mw05/constants.hpp"
 
@@ -107,6 +108,7 @@ struct SExperienceSidecarFile final
     std::uint32_t nExperience = 0u;
     std::uint32_t nChecksum = 0u;
 };
+
 struct SModelFleetSidecarFile final
 {
     SExperienceSidecarFile previous{};
@@ -117,29 +119,37 @@ struct SModelFleetSidecarFile final
 #pragma pack(pop)
 
 static_assert(
-sizeof(SLegacySidecarFile) == kLegacySidecarSize && sizeof(SCarIsolationSidecarFile) == kCarIsolationSidecarSize &&
-sizeof(SSidecarFile) == kCampaignSidecarSize && sizeof(SPhoneSidecarFile) == kPhoneSidecarSize &&
-sizeof(SVehicleSidecarFile) == kVehicleSidecarSize && sizeof(SExperienceSidecarFile) == kExperienceSidecarSize &&
-sizeof(SModelFleetSidecarFile) == 1832u,
-"Police sidecar ABI changed without matching migration logic"
+    sizeof(SLegacySidecarFile) == kLegacySidecarSize && sizeof(SCarIsolationSidecarFile) == kCarIsolationSidecarSize &&
+    sizeof(SSidecarFile) == kCampaignSidecarSize && sizeof(SPhoneSidecarFile) == kPhoneSidecarSize && sizeof(
+        SVehicleSidecarFile) == kVehicleSidecarSize && sizeof(SExperienceSidecarFile) == kExperienceSidecarSize &&
+    sizeof(SModelFleetSidecarFile) == 1832u,
+    "Police sidecar ABI changed without matching migration logic"
 );
 
 // Versions before v7 did not store XP. Migrate using their historical five
 // rank thresholds, not the new configurable service-bin mapping.
-std::uint32_t LegacyRankExperience(
-std::uint8_t bin
-)
+std::uint32_t LegacyRankExperience(std::uint8_t bin)
 {
     if (bin < 1 || bin > 16)
+    {
         return 0;
+    }
     if (bin == 1)
+    {
         return 500000;
+    }
     if (bin <= 4)
+    {
         return 250000;
+    }
     if (bin <= 8)
+    {
         return 100000;
+    }
     if (bin <= 12)
+    {
         return 25000;
+    }
     return 0;
 }
 
@@ -210,16 +220,16 @@ bool CPoliceCareerProfile::Install(TLog pLog)
         return false;
     }
 
-    auto** const ppCreateFileA = reinterpret_cast<void**>(GameMemory::Rebase(
+    auto** const ppCreateFileA = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
         game::address::global::Kernel32CreateFileAIat
     ));
-    auto** const ppCloseHandle = reinterpret_cast<void**>(GameMemory::Rebase(
+    auto** const ppCloseHandle = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
         game::address::global::Kernel32CloseHandleIat
     ));
-    if (!GameMemory::IsReadable(ppCreateFileA, sizeof(*ppCreateFileA)) || !GameMemory::IsReadable(
-            ppCloseHandle,
-            sizeof(*ppCloseHandle)
-        ) || !GameMemory::IsExecutableAddress(*ppCreateFileA) || !GameMemory::IsExecutableAddress(*ppCloseHandle))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(ppCreateFileA, sizeof(*ppCreateFileA)) || !g_pGame->pPlatform->pMemory
+        ->IsReadable(ppCloseHandle, sizeof(*ppCloseHandle)) || !g_pGame->pPlatform->pMemory->
+                                                                         IsExecutableAddress(*ppCreateFileA) || !g_pGame
+        ->pPlatform->pMemory->IsExecutableAddress(*ppCloseHandle))
     {
         return false;
     }
@@ -294,13 +304,11 @@ bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
     {
         return false;
     }
-    auto** const ppFrontendDatabase = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(
+    auto** const ppFrontendDatabase = reinterpret_cast<std::uint8_t**>(g_pGame->pPlatform->pMemory->Rebase(
         game::address::global::FrontendDatabase
     ));
-    if (!GameMemory::IsReadable(ppFrontendDatabase, sizeof(*ppFrontendDatabase)) || !GameMemory::IsReadable(
-            *ppFrontendDatabase,
-            game::layout::FrontendDatabaseUserProfile + sizeof(void*)
-        ))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(ppFrontendDatabase, sizeof(*ppFrontendDatabase)) || !g_pGame->pPlatform
+        ->pMemory->IsReadable(*ppFrontendDatabase, game::layout::FrontendDatabaseUserProfile + sizeof(void*)))
     {
         return false;
     }
@@ -310,7 +318,7 @@ bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
     );
     // UserProfile::GetName at 0x0056DB00 is `return this`; the native
     // profile name is therefore the leading NUL-terminated byte string.
-    if (!GameMemory::IsReadable(pUserProfile, kNativeProfileNameExtent) || pUserProfile[0] == '\0')
+    if (!g_pGame->pPlatform->pMemory->IsReadable(pUserProfile, kNativeProfileNameExtent) || pUserProfile[0] == '\0')
     {
         return false;
     }
@@ -390,11 +398,11 @@ void CPoliceCareerProfile::SynchronizeSelectedCars(std::uint32_t nSelectedRacerC
 }
 
 PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
-bool bVictory,
-std::uint8_t nArrests,
-std::uint8_t nEscapedSuspects,
-std::uint32_t nCashReward,
-std::uint8_t nBlacklistOpponentBin
+    bool bVictory,
+    std::uint8_t nArrests,
+    std::uint8_t nEscapedSuspects,
+    std::uint32_t nCashReward,
+    std::uint8_t nBlacklistOpponentBin
 )
 {
     PoliceCampaignResult result{};
@@ -405,10 +413,15 @@ std::uint8_t nBlacklistOpponentBin
     EnterCriticalSection(&m_lock);
     if (m_bActivePoliceProfile)
     {
-        result =
-        PoliceCampaignDirector::RecordRaceResult(m_state, bVictory, nArrests, nEscapedSuspects, nBlacklistOpponentBin);
+        result = g_pGame->pCareer->pCampaign->RecordRaceResult(
+            m_state,
+            bVictory,
+            nArrests,
+            nEscapedSuspects,
+            nBlacklistOpponentBin
+        );
         // Completion XP also applies after the last story case, and on replays.
-        const auto experienceReward = bVictory ? PoliceCareerProgression::RaceExperience(nCashReward) : 0u;
+        const auto experienceReward = bVictory ? g_pGame->pCareer->pProgression->RaceExperience(nCashReward) : 0u;
         if (experienceReward != 0u)
         {
             AwardExperienceLocked(experienceReward);
@@ -435,11 +448,11 @@ bool CPoliceCareerProfile::PendingFleetNotification(std::size_t& nFleetIndex) co
     EnterCriticalSection(&m_lock);
     if (m_bActivePoliceProfile)
     {
-        nPending =
-        static_cast<std::uint16_t>(m_state.nPendingFleetNotificationMask & ~m_state.nShownFleetNotificationMask);
+        nPending = static_cast<std::uint16_t>(m_state.nPendingFleetNotificationMask & ~m_state.
+                                              nShownFleetNotificationMask);
     }
     LeaveCriticalSection(&m_lock);
-    for (std::size_t index = 1u; index < PoliceFleetProgression::Vehicles().size(); ++index)
+    for (std::size_t index = 1u; index < g_pGame->pCareer->pFleet->Vehicles().size(); ++index)
     {
         if ((nPending & (1u << index)) != 0u)
         {
@@ -452,7 +465,7 @@ bool CPoliceCareerProfile::PendingFleetNotification(std::size_t& nFleetIndex) co
 
 bool CPoliceCareerProfile::MarkFleetNotificationShown(std::size_t nFleetIndex)
 {
-    if (!m_bInstalled || nFleetIndex >= PoliceFleetProgression::Vehicles().size())
+    if (!m_bInstalled || nFleetIndex >= g_pGame->pCareer->pFleet->Vehicles().size())
     {
         return false;
     }
@@ -461,8 +474,8 @@ bool CPoliceCareerProfile::MarkFleetNotificationShown(std::size_t nFleetIndex)
     EnterCriticalSection(&m_lock);
     if (m_bActivePoliceProfile && (m_state.nPendingFleetNotificationMask & nBit) != 0u)
     {
-        m_state.nPendingFleetNotificationMask =
-        static_cast<std::uint16_t>(m_state.nPendingFleetNotificationMask & ~nBit);
+        m_state.nPendingFleetNotificationMask = static_cast<std::uint16_t>(
+            m_state.nPendingFleetNotificationMask & ~nBit);
         m_state.nShownFleetNotificationMask |= nBit;
         bChanged = true;
     }
@@ -533,8 +546,8 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
     EnterCriticalSection(&m_lock);
     if (m_bActivePoliceProfile)
     {
-        m_state.nTotalArrests = PoliceCareerProgression::AddExperience(m_state.nTotalArrests, 1u);
-        const auto reward = PoliceCareerProgression::ArrestExperience(heat);
+        m_state.nTotalArrests = g_pGame->pCareer->pProgression->AddExperience(m_state.nTotalArrests, 1u);
+        const auto reward = g_pGame->pCareer->pProgression->ArrestExperience(heat);
         const auto previousExperience = m_state.nExperience;
         AwardExperienceLocked(reward);
         awarded = m_state.nExperience - previousExperience;
@@ -997,9 +1010,9 @@ bool CPoliceCareerProfile::ReadSidecar(
     const DWORD nFileSize = GetFileSize(hFile, nullptr);
     DWORD nRead = 0u;
     const bool bKnownSize = nFileSize == sizeof(SLegacySidecarFile) || nFileSize == sizeof(SCarIsolationSidecarFile) ||
-                            nFileSize == sizeof(SSidecarFile) || nFileSize == sizeof(SPhoneSidecarFile) ||
-                            nFileSize == sizeof(SVehicleSidecarFile) || nFileSize == sizeof(SExperienceSidecarFile) ||
-                            nFileSize == sizeof(SModelFleetSidecarFile);
+                            nFileSize == sizeof(SSidecarFile) || nFileSize == sizeof(SPhoneSidecarFile) || nFileSize ==
+                            sizeof(SVehicleSidecarFile) || nFileSize == sizeof(SExperienceSidecarFile) || nFileSize ==
+                            sizeof(SModelFleetSidecarFile);
     const bool bRead = bKnownSize && ReadFile(hFile, &file, nFileSize, &nRead, nullptr) != FALSE;
     CloseHandle(hFile);
     if (!bRead || nRead != nFileSize)
@@ -1025,8 +1038,8 @@ bool CPoliceCareerProfile::ReadSidecar(
         state.nSelectedServiceCar = legacy.nSelectedServiceCar;
         state.nSelectedRacerCar = game::car_record::InvalidKey;
         state.nExperience = std::max(state.nServicePoints, LegacyRankExperience(state.nCurrentBin));
-        PoliceCampaignDirector::Normalize(state);
-        state.nShownFleetNotificationMask = PoliceFleetProgression::UnlockedVehicleMask(state.ServiceBin());
+        g_pGame->pCareer->pCampaign->Normalize(state);
+        state.nShownFleetNotificationMask = g_pGame->pCareer->pFleet->UnlockedVehicleMask(state.ServiceBin());
         state.nPendingFleetNotificationMask = 0u;
         Log("Police Career loaded a v1 sidecar; campaign migration is pending");
         return true;
@@ -1050,8 +1063,8 @@ bool CPoliceCareerProfile::ReadSidecar(
         state.nSelectedServiceCar = previous.nSelectedServiceCar;
         state.nSelectedRacerCar = previous.nSelectedRacerCar;
         state.nExperience = std::max(state.nServicePoints, LegacyRankExperience(state.nCurrentBin));
-        PoliceCampaignDirector::Normalize(state);
-        state.nShownFleetNotificationMask = PoliceFleetProgression::UnlockedVehicleMask(state.ServiceBin());
+        g_pGame->pCareer->pCampaign->Normalize(state);
+        state.nShownFleetNotificationMask = g_pGame->pCareer->pFleet->UnlockedVehicleMask(state.ServiceBin());
         state.nPendingFleetNotificationMask = 0u;
         Log("Police Career loaded a v2 sidecar; operation migration is pending");
         return true;
@@ -1062,13 +1075,19 @@ bool CPoliceCareerProfile::ReadSidecar(
     const bool experienceVersion = current.nVersion == kExperienceSidecarVersion || modelFleetVersion;
     const bool vehicleVersion = current.nVersion == kVehicleSidecarVersion || experienceVersion;
     const bool phoneVersion = current.nVersion == kPhoneSidecarVersion || vehicleVersion;
-    const std::uint32_t nChecksum = modelFleetVersion   ? file.modelFleet.nChecksum
-                                    : experienceVersion ? file.experience.nChecksum
-                                      : vehicleVersion  ? file.vehicles.nChecksum
-                                        : phoneVersion  ? file.phone.nChecksum
-                                                        : current.nChecksum;
+    const std::uint32_t nChecksum = modelFleetVersion
+                                        ? file.modelFleet.nChecksum
+                                        : experienceVersion
+                                        ? file.experience.nChecksum
+                                        : vehicleVersion
+                                        ? file.vehicles.nChecksum
+                                        : phoneVersion
+                                        ? file.phone.nChecksum
+                                        : current.nChecksum;
     if (modelFleetVersion)
+    {
         file.modelFleet.nChecksum = 0u;
+    }
     if (experienceVersion)
     {
         file.experience.nChecksum = 0u;
@@ -1149,41 +1168,47 @@ bool CPoliceCareerProfile::ReadSidecar(
             state.vehicleArrests[i] = entry;
         }
     }
-    state.nExperience = experienceVersion ? file.experience.nExperience
-                                          : std::max(state.nServicePoints, LegacyRankExperience(state.nCurrentBin));
-    PoliceCampaignDirector::Normalize(state);
+    state.nExperience = experienceVersion
+                            ? file.experience.nExperience
+                            : std::max(state.nServicePoints, LegacyRankExperience(state.nCurrentBin));
+    g_pGame->pCareer->pCampaign->Normalize(state);
     if (current.nVersion == kCampaignSidecarVersion)
     {
-        state.nShownFleetNotificationMask = PoliceFleetProgression::UnlockedVehicleMask(state.ServiceBin());
+        state.nShownFleetNotificationMask = g_pGame->pCareer->pFleet->UnlockedVehicleMask(state.ServiceBin());
         state.nPendingFleetNotificationMask = 0u;
         Log("Police Career loaded a v3 sidecar; fleet notification migration is pending");
     }
     else
     {
-        const std::uint16_t nKnownFleet = PoliceFleetProgression::UnlockedVehicleMask(state.ServiceBin());
-        state.nShownFleetNotificationMask = static_cast<std::uint16_t>(
-        (modelFleetVersion ? file.modelFleet.nShownFleetNotificationMask : current.nShownFleetNotificationMask) &
-        nKnownFleet
-        );
+        const std::uint16_t nKnownFleet = g_pGame->pCareer->pFleet->UnlockedVehicleMask(state.ServiceBin());
+        state.nShownFleetNotificationMask = static_cast<std::uint16_t>((modelFleetVersion
+                                                                            ? file.modelFleet.
+                                                                            nShownFleetNotificationMask
+                                                                            : current.nShownFleetNotificationMask) &
+                                                                       nKnownFleet);
         state.nShownFleetNotificationMask |= kStarterFleetNotificationMask;
-        state.nPendingFleetNotificationMask = static_cast<std::uint16_t>(
-        (modelFleetVersion ? file.modelFleet.nPendingFleetNotificationMask : current.nPendingFleetNotificationMask) &
-        nKnownFleet & ~state.nShownFleetNotificationMask
-        );
+        state.nPendingFleetNotificationMask = static_cast<std::uint16_t>((modelFleetVersion
+                                                                              ? file.modelFleet.
+                                                                              nPendingFleetNotificationMask
+                                                                              : current.nPendingFleetNotificationMask) &
+                                                                         nKnownFleet & ~state.
+                                                                         nShownFleetNotificationMask);
     }
     if (!phoneVersion)
     {
         // Keep notifications which were pending in a v4 save, without
         // replaying promotions already acknowledged by the old garage dialog.
-        for (std::size_t i = 1u; i < PoliceFleetProgression::Vehicles().size(); ++i)
+        for (std::size_t i = 1u; i < g_pGame->pCareer->pFleet->Vehicles().size(); ++i)
         {
             if (!(state.nPendingFleetNotificationMask & (1u << i)))
             {
                 continue;
             }
-            const auto unlockBin = PoliceFleetProgression::Vehicles()[i].unlockAtBin;
+            const auto unlockBin = g_pGame->pCareer->pFleet->Vehicles()[i].unlockAtBin;
             if (unlockBin > kPromotionFirstBin)
+            {
                 continue;
+            }
             const auto index = kPromotionFirstBin - unlockBin;
             state.promotionMessages[index] = {
                 static_cast<std::uint8_t>(kFirstPromotionMessageId + index),
@@ -1265,8 +1290,8 @@ bool CPoliceCareerProfile::WriteSidecar(
         return false;
     }
     DWORD nWritten = 0u;
-    const bool bWritten = WriteFile(hFile, &modelFleet, sizeof(modelFleet), &nWritten, nullptr) != FALSE &&
-                          nWritten == sizeof(modelFleet) && FlushFileBuffers(hFile) != FALSE;
+    const bool bWritten = WriteFile(hFile, &modelFleet, sizeof(modelFleet), &nWritten, nullptr) != FALSE && nWritten ==
+                          sizeof(modelFleet) && FlushFileBuffers(hFile) != FALSE;
     CloseHandle(hFile);
     if (!bWritten)
     {
@@ -1357,9 +1382,9 @@ void CPoliceCareerProfile::Log(const char* szMessage) const
 void CPoliceCareerProfile::AwardExperienceLocked(std::uint32_t reward)
 {
     const auto previousBin = m_state.ServiceBin();
-    m_state.nExperience = PoliceCareerProgression::AddExperience(m_state.nExperience, reward);
+    m_state.nExperience = g_pGame->pCareer->pProgression->AddExperience(m_state.nExperience, reward);
     const auto currentBin = m_state.ServiceBin();
-    for (const auto& rank : PoliceCareerProgression::Ranks())
+    for (const auto& rank : g_pGame->pCareer->pProgression->Ranks())
     {
         if (rank.entryBin >= previousBin || rank.entryBin < currentBin)
         {
@@ -1373,8 +1398,8 @@ void CPoliceCareerProfile::AwardExperienceLocked(std::uint32_t reward)
         }
     }
     m_state.nPendingFleetNotificationMask |= static_cast<std::uint16_t>(
-    PoliceFleetProgression::NewlyUnlockedVehicleMask(previousBin, currentBin) & ~m_state.nShownFleetNotificationMask
-    );
+        g_pGame->pCareer->pFleet->NewlyUnlockedVehicleMask(previousBin, currentBin) & ~m_state.
+        nShownFleetNotificationMask);
 }
 
 CPoliceCareerProfile* CPoliceCareerProfile::s_pInstance = nullptr;

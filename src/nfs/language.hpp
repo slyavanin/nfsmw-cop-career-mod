@@ -15,12 +15,12 @@ namespace cpa::nfs
 class CGameLanguage final
 {
 public:
-    static void SetOriginalLookup(const void* original)
+    void SetOriginalLookup(const void* original)
     {
-        s_originalLookup = original;
+        m_originalLookup = original;
     }
 
-    static const char* FindNativeText(std::uint32_t hash)
+    const char* FindNativeText(std::uint32_t hash)
     {
         const auto* count = reinterpret_cast<const unsigned*>(GameMemory::Rebase(
             game::address::global::LanguageStringCount
@@ -29,8 +29,8 @@ public:
         {
             return nullptr;
         }
-        const void* address = s_originalLookup
-                                  ? s_originalLookup
+        const void* address = m_originalLookup
+                                  ? m_originalLookup
                                   : reinterpret_cast<const void*>(GameMemory::Rebase(
                                       game::address::function::GetLocalizedString
                                   ));
@@ -48,6 +48,6 @@ public:
     }
 
 private:
-    inline static const void* s_originalLookup = nullptr;
+    const void* m_originalLookup = nullptr;
 };
 } // namespace cpa::nfs

@@ -1,5 +1,8 @@
 #include "core/game_memory.hpp"
+#include "game/game.hpp"
 #include "core/constants/platform_constants.hpp"
+
+#include <cstring>
 
 #include "nfs/mw05/native.hpp"
 
@@ -92,9 +95,19 @@ bool GameMemory::IsExternalExecutableAddress(const void* address)
     return imageSize && (value < imageBase || value >= imageBase + imageSize);
 }
 
+bool GameMemory::MatchesBytes(const void* address, const std::uint8_t* expected, std::size_t size)
+{
+    return expected && IsReadable(address, size) && std::memcmp(address, expected, size) == 0;
+}
+
+bool GameMemory::MatchesCode(std::uintptr_t preferredAddress, const std::uint8_t* expected, std::size_t size)
+{
+    const auto* address = reinterpret_cast<const void*>(Rebase(preferredAddress));
+    return expected && size > 0 && IsExecutableAddress(address) && MatchesBytes(address, expected, size);
+}
+
 GameMemory& GameMemory::Instance()
 {
-    static GameMemory instance;
-    return instance;
+    return *g_pGame->pPlatform->pMemory;
 }
 } // namespace cpa

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace cpa::nfs
 {
@@ -11,14 +12,15 @@ class CFrontendDialog final
 public:
     // bStringHash("CPA_DIALOG_DISMISSED"): no stock menu action is bound to it.
     static constexpr std::uint32_t DismissedMessage = 0x5295F506u;
-    static bool IsSupported();
-    static void OnPackageReady(const char* packageName);
-    static bool ShowOk(const char* szOwnerPackage, const char* szText);
-    static bool ShowYesNo(
-        const char* ownerPackage,
-        const char* text,
-        std::uint32_t yesResponse,
-        std::uint32_t noResponse
-    );
+    bool IsSupported();
+    void OnPackageReady(const char* packageName);
+    bool ShowOk(const char* szOwnerPackage, const char* szText);
+    bool ShowYesNo(const char* ownerPackage, const char* text, std::uint32_t yesResponse, std::uint32_t noResponse);
+
+private:
+    bool RememberDialog(std::uint32_t request, const char* text);
+    // Keep literal text alive until the asynchronous FNG startup consumes it.
+    std::string m_pendingText;
+    std::uint32_t m_pendingRequest = 0;
 };
 } // namespace cpa::nfs

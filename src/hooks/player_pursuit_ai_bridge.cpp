@@ -1,5 +1,5 @@
 #include "core/constants/numeric_constants.hpp"
-#include "pursuit/player_pursuit_ai.hpp"
+#include "player/player_pursuit_ai.hpp"
 
 #include <array>
 
@@ -75,7 +75,7 @@ private:
         return self->inPursuit;
     }
 
-    static void CPA_THISCALL StartPursuit(PlayerPursuitAiAdapter* self, void* target, void*)
+    static void CPA_THISCALL StartPursuit(PlayerPursuitAiAdapter* self, native::AITarget* target, native::ISimable*)
     {
         self->StartPursuit(target);
         if (!self->startPursuitLogged)
@@ -95,7 +95,7 @@ private:
         self->EndPursuit();
     }
 
-    static void* CPA_THISCALL GetPursuitTarget(PlayerPursuitAiAdapter* self)
+    static native::AITarget* CPA_THISCALL GetPursuitTarget(PlayerPursuitAiAdapter* self)
     {
         if (self->pursuitTarget && !self->requestReturnedLogged)
         {
@@ -105,7 +105,7 @@ private:
         return self->pursuitTarget;
     }
 
-    static void* CPA_THISCALL PursuitRequest(PlayerPursuitAiAdapter* self)
+    static native::AITarget* CPA_THISCALL PursuitRequest(PlayerPursuitAiAdapter* self)
     {
         return GetPursuitTarget(self);
     }

@@ -11,65 +11,8 @@
 
 namespace cpa::nfs
 {
-AITargetView::AITargetView(void* pNativeTarget) :
-    m_pNativeTarget(static_cast<NativeType*>(pNativeTarget))
-{
-}
-
-bool AITargetView::IsValid() const
-{
-    return GameMemory::IsReadable(m_pNativeTarget, game::layout::PursuitTargetActive + sizeof(std::uint8_t));
-}
-
-AITargetView::NativeType* AITargetView::GetNativeObject() const
-{
-    return IsValid() ? m_pNativeTarget : nullptr;
-}
-
-NFSPluginSDK::MW05::ISimable* AITargetView::GetSimable() const
-{
-    if (!GameMemory::IsReadable(m_pNativeTarget, game::layout::PursuitTargetSimable + sizeof(void*)))
-    {
-        return nullptr;
-    }
-    return static_cast<NFSPluginSDK::MW05::ISimable*>(game::Field<void*>(m_pNativeTarget, game::layout::PursuitTargetSimable));
-}
-
-bool AITargetView::IsActive() const
-{
-    return IsValid() && game::Field<std::uint8_t>(m_pNativeTarget, game::layout::PursuitTargetActive) != 0;
-}
-
-void AITargetView::Acquire(void* pSimable) const
-{
-    if (!IsValid() || !pSimable || GetSimable() == pSimable)
-    {
-        return;
-    }
-    using Function = void(CPA_THISCALL*)(void*, void*);
-    const auto function = reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::AcquirePursuitTarget));
-    if (GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
-    {
-        function(m_pNativeTarget, pSimable);
-    }
-}
-
-void AITargetView::Clear() const
-{
-    if (!IsValid())
-    {
-        return;
-    }
-    using Function = void(CPA_THISCALL*)(void*);
-    const auto function = reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::ClearPursuitTarget));
-    if (GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
-    {
-        function(m_pNativeTarget);
-    }
-}
-
-IPursuitView::IPursuitView(void* pNativePursuit) :
-    m_pNativePursuit(static_cast<NativeType*>(pNativePursuit))
+IPursuitView::IPursuitView(NativeType* pNativePursuit) :
+    m_pNativePursuit(pNativePursuit)
 {
 }
 
@@ -84,11 +27,11 @@ IPursuitView::NativeType* IPursuitView::GetNativeObject() const
     return IsValid() ? m_pNativePursuit : nullptr;
 }
 
-AITargetView IPursuitView::GetTarget() const
+CAITarget IPursuitView::GetTarget() const
 {
-    using Function = void*(CPA_THISCALL*)(void*);
+    using Function = native::AITarget*(CPA_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitTarget);
-    return AITargetView(function ? function(m_pNativePursuit) : nullptr);
+    return CAITarget(function ? function(m_pNativePursuit) : nullptr);
 }
 
 NFSPluginSDK::MW05::ISimable* IPursuitView::GetTargetSimable() const
@@ -98,108 +41,120 @@ NFSPluginSDK::MW05::ISimable* IPursuitView::GetTargetSimable() const
 
 int IPursuitView::GetNumCops() const
 {
-    using Function = int(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitCopCount);
-    return function && GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function))
-               ? function(m_pNativePursuit)
-               : 0;
+    using Function = int(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
+        m_pNativePursuit,
+        game::slot::PursuitCopCount
+    );
+    return function ? function(m_pNativePursuit) : 0;
 }
 
 int IPursuitView::GetNumCopsDestroyed() const
 {
-    using Function = int(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitDestroyedCopCount);
-    return IsValid() && function && GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function))
-           ? function(m_pNativePursuit)
-           : 0;
+    using Function = int(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
+        m_pNativePursuit,
+        game::slot::PursuitDestroyedCopCount
+    );
+    return IsValid() && function ? function(m_pNativePursuit) : 0;
 }
 
 int IPursuitView::GetNumCopsRemainingInWave() const
 {
-    using Function = int(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitHudUnitCount);
-    return function && GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function))
-               ? function(m_pNativePursuit)
-               : 0;
+    using Function = int(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
+        m_pNativePursuit,
+        game::slot::PursuitHudUnitCount
+    );
+    return function ? function(m_pNativePursuit) : 0;
 }
 
 float IPursuitView::GetPursuitDuration() const
 {
-    using Function = float(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitElapsedSeconds);
-    return function && GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function))
-               ? function(m_pNativePursuit)
-               : 0.0f;
+    using Function = float(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
+        m_pNativePursuit,
+        game::slot::PursuitElapsedSeconds
+    );
+    return function ? function(m_pNativePursuit) : 0.0f;
 }
 
 float IPursuitView::GetEvadeLevel() const
 {
-    using Function = float(CPA_THISCALL*)(void*);
+    using Function = float(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::GetEvadeLevel));
     return function ? function(m_pNativePursuit) : 0.0f;
 }
 
 float IPursuitView::GetCoolDownTimeRemaining() const
 {
-    using Function = float(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(
+    using Function = float(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
         m_pNativePursuit,
         game::slot::PursuitCooldownSecondsRemaining
     );
-    return function && GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function))
-               ? function(m_pNativePursuit)
-               : 0.0f;
+    return function ? function(m_pNativePursuit) : 0.0f;
 }
 
 float IPursuitView::GetCoolDownTimeRequired() const
 {
-    using Function = float(CPA_THISCALL*)(void*);
+    using Function = float(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::GetCoolDownTimeRequired));
     return function ? function(m_pNativePursuit) : 0.0f;
 }
 
 float IPursuitView::GetTimeToBackupSpawned() const
 {
-    using Function = float(CPA_THISCALL*)(void*);
+    using Function = float(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::GetTimeToBackupSpawned));
     return function ? function(m_pNativePursuit) : 0.0f;
 }
 
 bool IPursuitView::IsPerpInSight() const
 {
-    using Function = bool(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitPerpInSight);
-    return function && GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)) && function(m_pNativePursuit);
+    using Function = bool(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
+        m_pNativePursuit,
+        game::slot::PursuitPerpInSight
+    );
+    return function && function(m_pNativePursuit);
 }
 
 float IPursuitView::GetArrestProgress() const
 {
-    using Function = float(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitArrestProgress);
-    return function && GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function))
-               ? function(m_pNativePursuit)
-               : 0.0f;
+    using Function = float(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
+        m_pNativePursuit,
+        game::slot::PursuitArrestProgress
+    );
+    return function ? function(m_pNativePursuit) : 0.0f;
 }
 
 bool IPursuitView::PursuitMeterCanShowBusted() const
 {
-    using Function = bool(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitCanShowBusted);
-    return function && GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)) && function(m_pNativePursuit);
+    using Function = bool(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
+        m_pNativePursuit,
+        game::slot::PursuitCanShowBusted
+    );
+    return function && function(m_pNativePursuit);
 }
 
 bool IPursuitView::IsPerpBusted() const
 {
-    using Function = bool(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitIsPerpBusted);
-    return function && GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)) && function(m_pNativePursuit);
+    using Function = bool(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
+        m_pNativePursuit,
+        game::slot::PursuitIsPerpBusted
+    );
+    return function && function(m_pNativePursuit);
 }
 
 PursuitStatus IPursuitView::GetPursuitStatus() const
 {
-    using Function = int(CPA_THISCALL*)(void*);
-    const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitStatus);
-    if (!function || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
+    using Function = int(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitStatus);
+    if (!function)
     {
         return PursuitStatus::Unknown;
     }
@@ -216,28 +171,28 @@ bool IPursuitView::IsInCooldown() const
 
 bool IPursuitView::ShouldEnd() const
 {
-    using Function = bool(CPA_THISCALL*)(void*);
+    using Function = bool(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::ShouldEnd));
     return function && function(m_pNativePursuit);
 }
 
-bool IPursuitView::AddVehicle(void* pVehicle) const
+bool IPursuitView::AddVehicle(native::IVehicle* pVehicle) const
 {
-    using Function = bool(CPA_THISCALL*)(void*, void*);
+    using Function = bool(CPA_THISCALL*)(native::IPursuit*, native::IVehicle*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::AddVehicle));
     return function && pVehicle && function(m_pNativePursuit, pVehicle);
 }
 
-bool IPursuitView::RemoveVehicle(void* pVehicle) const
+bool IPursuitView::RemoveVehicle(native::IVehicle* pVehicle) const
 {
-    using Function = bool(CPA_THISCALL*)(void*, void*);
+    using Function = bool(CPA_THISCALL*)(native::IPursuit*, native::IVehicle*);
     const auto function = GameMemory::VirtualFunction<Function>(m_pNativePursuit, game::slot::PursuitRemoveVehicle);
     return function && pVehicle && function(m_pNativePursuit, pVehicle);
 }
 
-bool IPursuitView::AddRoadBlock(void* pRoadBlock) const
+bool IPursuitView::AddRoadBlock(native::IRoadBlock* pRoadBlock) const
 {
-    using Function = void(CPA_THISCALL*)(void*, void*);
+    using Function = void(CPA_THISCALL*)(native::IPursuit*, native::IRoadBlock*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::AddRoadBlock));
     if (!function || !pRoadBlock)
     {
@@ -249,21 +204,21 @@ bool IPursuitView::AddRoadBlock(void* pRoadBlock) const
 
 int IPursuitView::RequestRoadBlock() const
 {
-    using Function = int(CPA_THISCALL*)(void*);
+    using Function = int(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::RequestRoadBlock));
     return function ? function(m_pNativePursuit) : 0;
 }
 
-void* IPursuitView::RequestGroundSupport() const
+native::GroundSupportRequest* IPursuitView::RequestGroundSupport() const
 {
-    using Function = void*(CPA_THISCALL*)(void*);
+    using Function = native::GroundSupportRequest*(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::RequestGroundSupport));
     return function ? function(m_pNativePursuit) : nullptr;
 }
 
 void IPursuitView::ClearGroundSupportRequest() const
 {
-    using Function = void(CPA_THISCALL*)(void*);
+    using Function = void(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::ClearGroundSupportRequest));
     if (function)
     {
@@ -273,7 +228,7 @@ void IPursuitView::ClearGroundSupportRequest() const
 
 void IPursuitView::EndCurrentFormation() const
 {
-    using Function = void(CPA_THISCALL*)(void*);
+    using Function = void(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::EndCurrentFormation));
     if (function)
     {
@@ -283,7 +238,7 @@ void IPursuitView::EndCurrentFormation() const
 
 void IPursuitView::BailPursuit() const
 {
-    using Function = void(CPA_THISCALL*)(void*);
+    using Function = void(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::BailPursuit));
     if (function)
     {
@@ -293,7 +248,7 @@ void IPursuitView::BailPursuit() const
 
 void IPursuitView::EndPursuitEnteringSafehouse() const
 {
-    using Function = void(CPA_THISCALL*)(void*);
+    using Function = void(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::EndPursuitEnteringSafehouse));
     if (function)
     {
@@ -303,7 +258,7 @@ void IPursuitView::EndPursuitEnteringSafehouse() const
 
 void IPursuitView::LockInPursuitAttribs() const
 {
-    using Function = void(CPA_THISCALL*)(void*);
+    using Function = void(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::LockInPursuitAttribs));
     if (function)
     {
@@ -313,7 +268,7 @@ void IPursuitView::LockInPursuitAttribs() const
 
 void IPursuitView::SetBustedTimerToZero() const
 {
-    using Function = void(CPA_THISCALL*)(void*);
+    using Function = void(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::SetBustedTimerToZero));
     if (function)
     {
@@ -335,12 +290,12 @@ bool IPursuitView::ReportPerpSighted() const
     game::Field<float>(m_pNativePursuit, game::layout::PursuitHiddenZoneTime) = 0.0f;
     game::Field<float>(m_pNativePursuit, game::layout::PursuitTimeSinceAnyCopSawPerp) = 0.0f;
 
-    void* target = GetTarget().GetNativeObject();
+    native::AITarget* target = GetTarget().GetNativeObject();
     if (GameMemory::IsReadable(target, game::layout::PursuitTargetPosition + sizeof(Vector3)))
     {
         std::memcpy(
             reinterpret_cast<std::uint8_t*>(m_pNativePursuit) + game::layout::PursuitLastKnownLocation,
-            static_cast<const std::uint8_t*>(target) + game::layout::PursuitTargetPosition,
+            reinterpret_cast<const std::uint8_t*>(target) + game::layout::PursuitTargetPosition,
             sizeof(Vector3)
         );
     }

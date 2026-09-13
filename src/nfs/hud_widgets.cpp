@@ -199,13 +199,13 @@ bool CHudGenericMessage::Request(const char* szText, int nPriority, std::uint32_
 bool CHudGenericMessage::RequestPoliceRaceDefeat() const
 {
     return RequestLocalized(
-    "TARGETS ESCAPED. RACE LOST.", L"Вы упустили цели. Заезд проигран.", std::numeric_limits<int>::max()
+        "TARGETS ESCAPED. RACE LOST.",
+        L"Вы упустили цели. Заезд проигран.",
+        std::numeric_limits<int>::max()
     );
 }
 
-bool CHudGenericMessage::RequestLocalized(
-const char* english, const wchar_t* russian, int priority
-) const
+bool CHudGenericMessage::RequestLocalized(const char* english, const wchar_t* russian, int priority) const
 {
     // Same language/character-map contract as the Police Career menu.
     constexpr std::uintptr_t activeLanguage = game::address::global::ActiveLanguage;
@@ -245,8 +245,8 @@ const char* english, const wchar_t* russian, int priority
     char text[kTextCapacity]{};
     const auto encode = reinterpret_cast<TEncode>(GameMemory::Rebase(encodeText));
     return encode(text, sizeof(text) - game::frontend_language::TerminatorReserve, russian)
-           ? Request(text, priority)
-           : Request(english, priority);
+               ? Request(text, priority)
+               : Request(english, priority);
 }
 
 CFEText CHudGenericMessage::GetPersistentTextAnchor() const

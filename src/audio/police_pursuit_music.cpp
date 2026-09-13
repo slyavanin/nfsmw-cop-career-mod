@@ -108,12 +108,12 @@ bool CPolicePursuitMusic::IsAcquired() const
     return m_bAcquired;
 }
 
-void* CPolicePursuitMusic::GetPursuit() const
+native::IPursuit* CPolicePursuitMusic::GetPursuit() const
 {
     return m_pPursuit;
 }
 
-void* CPolicePursuitMusic::GetTarget() const
+native::ISimable* CPolicePursuitMusic::GetTarget() const
 {
     return m_pTarget;
 }

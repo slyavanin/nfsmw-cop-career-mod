@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include <cstdint>
 
 #include "contracts/pursuit_music_request.hpp"
@@ -9,8 +11,8 @@ namespace cpa
 struct SPolicePursuitMusicContext
 {
     void* m_pOperation = nullptr;
-    void* m_pPursuit = nullptr;
-    void* m_pTarget = nullptr;
+    native::IPursuit* m_pPursuit = nullptr;
+    native::ISimable* m_pTarget = nullptr;
     bool m_bRuntimeActive = false;
     bool m_bPursuitConfirmed = false;
     bool m_bJoinPending = false;
@@ -37,15 +39,15 @@ public:
     void Reset();
 
     bool IsAcquired() const;
-    void* GetPursuit() const;
-    void* GetTarget() const;
+    native::IPursuit* GetPursuit() const;
+    native::ISimable* GetTarget() const;
 
 private:
     int CalculateControl(const SPolicePursuitMusicContext& context, bool bResetSmoothing, bool bReacquired);
 
     void* m_pOperation = nullptr;
-    void* m_pPursuit = nullptr;
-    void* m_pTarget = nullptr;
+    native::IPursuit* m_pPursuit = nullptr;
+    native::ISimable* m_pTarget = nullptr;
     bool m_bAcquired = false;
     bool m_bObservationInitialized = false;
     bool m_bPreviousPursuitInCooldown = false;

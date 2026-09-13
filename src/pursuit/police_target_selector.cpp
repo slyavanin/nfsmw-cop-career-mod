@@ -23,7 +23,11 @@ bool PoliceTargetSelector::ObserveNextKey(bool bDown)
     return bPressed;
 }
 
-bool PoliceTargetSelector::RequestSwitch(void* pPreviousTarget, void* pRequestedTarget, DWORD dwTimestamp)
+bool PoliceTargetSelector::RequestSwitch(
+    native::ISimable* pPreviousTarget,
+    native::ISimable* pRequestedTarget,
+    DWORD dwTimestamp
+)
 {
     if (!pPreviousTarget || !pRequestedTarget || pPreviousTarget == pRequestedTarget)
     {
@@ -45,7 +49,7 @@ void PoliceTargetSelector::MarkDispatched()
     }
 }
 
-bool PoliceTargetSelector::CompleteIfMatches(void* pActiveTarget)
+bool PoliceTargetSelector::CompleteIfMatches(native::ISimable* pActiveTarget)
 {
     if (!m_bInProgress || !pActiveTarget || pActiveTarget != m_pRequestedTarget)
     {
@@ -66,12 +70,12 @@ bool PoliceTargetSelector::IsInProgress() const
     return m_bInProgress;
 }
 
-void* PoliceTargetSelector::GetPreviousTarget() const
+native::ISimable* PoliceTargetSelector::GetPreviousTarget() const
 {
     return m_pPreviousTarget;
 }
 
-void* PoliceTargetSelector::GetRequestedTarget() const
+native::ISimable* PoliceTargetSelector::GetRequestedTarget() const
 {
     return m_pRequestedTarget;
 }

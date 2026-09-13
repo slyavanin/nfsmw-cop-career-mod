@@ -1,4 +1,5 @@
 #include "nfs/race_status.hpp"
+#include "nfs/mw05/types.hpp"
 #include "nfs/activity.hpp"
 #include "nfs/mw05/constants.hpp"
 
@@ -7,8 +8,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <cmath>
-#include <limits>
 
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
@@ -21,15 +20,13 @@ namespace
 {
 constexpr int MAX_RACERS = 16;
 
-using TGetGameElement = void*(CPA_CDECL*)(int);
-using TGetRaceType = int(CPA_THISCALL*)(void*);
-using TGetMaximumHeatLevel = float(CPA_THISCALL*)(void*);
+using TGetGameElement = native::ISimable*(CPA_CDECL*)(int);
 using TShowRaceOverMessage = void(CPA_CDECL*)();
 using TAllocateEvent = void*(CPA_CDECL*)(std::size_t);
 using TConstructShowResultsEvent = void*(CPA_THISCALL*)(void*, int, bool);
-using TSetActivelyRacing = void(CPA_THISCALL*)(void*, bool);
+using TSetActivelyRacing = void(CPA_THISCALL*)(native::GRaceStatus*, bool);
 
-void* GetRacerSimable(int nIndex)
+native::ISimable* GetRacerSimable(int nIndex)
 {
     if (nIndex < 0 || nIndex >= MAX_RACERS)
     {
@@ -44,8 +41,8 @@ void* GetRacerSimable(int nIndex)
 
 GRacerInfoView::GRacerInfoView() = default;
 
-GRacerInfoView::GRacerInfoView(void* pRaceStatus, int nIndex) :
-    m_pRaceStatus(static_cast<NFSPluginSDK::MW05::GRaceStatus*>(pRaceStatus)),
+GRacerInfoView::GRacerInfoView(native::GRaceStatus* pRaceStatus, int nIndex) :
+    m_pRaceStatus(pRaceStatus),
     m_nIndex(nIndex)
 {
 }
@@ -68,7 +65,7 @@ int GRacerInfoView::GetIndex() const
 
 NFSPluginSDK::MW05::ISimable* GRacerInfoView::GetSimable() const
 {
-    return IsValid() ? static_cast<NFSPluginSDK::MW05::ISimable*>(GetRacerSimable(m_nIndex)) : nullptr;
+    return IsValid() ? GetRacerSimable(m_nIndex) : nullptr;
 }
 
 bool GRacerInfoView::IsKnockedOut() const
@@ -166,14 +163,14 @@ bool GRacerInfoView::WriteFlag(std::size_t nOffset, bool bValue) const
 
 GRaceStatusView::GRaceStatusView() = default;
 
-GRaceStatusView::GRaceStatusView(void* pNativeStatus) :
-    m_pNativeStatus(static_cast<NativeType*>(pNativeStatus))
+GRaceStatusView::GRaceStatusView(NativeType* pNativeStatus) :
+    m_pNativeStatus(pNativeStatus)
 {
 }
 
 GRaceStatusView GRaceStatusView::Get()
 {
-    auto** ppStatus = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::RaceStatus));
+    auto** ppStatus = reinterpret_cast<native::GRaceStatus**>(GameMemory::Rebase(game::address::global::RaceStatus));
     return GameMemory::IsReadable(ppStatus) ? GRaceStatusView(*ppStatus) : GRaceStatusView();
 }
 
@@ -262,7 +259,7 @@ bool GRaceStatusView::SetActivelyRacing(bool bActive) const
     return IsActivelyRacing() == bActive;
 }
 
-bool GRaceStatusView::PublishPoliceResult(void* pPlayer, bool bVictory) const
+bool GRaceStatusView::PublishPoliceResult(native::ISimable* pPlayer, bool bVictory) const
 {
     const auto player = FindRacer(pPlayer);
     if (!player.IsValid())
@@ -326,51 +323,7 @@ bool GRaceStatusView::PublishPoliceResult(void* pPlayer, bool bVictory) const
     return player.PublishFinished();
 }
 
-void* GRaceStatusView::GetParameters() const
-{
-    if (!IsValid())
-    {
-        return nullptr;
-    }
-    void* pParameters = game::Field<void*>(m_pNativeStatus, game::layout::RaceParameters);
-    return GameMemory::IsReadable(pParameters) ? pParameters : nullptr;
-}
-
-int GRaceStatusView::GetRaceType() const
-{
-    void* pParameters = GetParameters();
-    if (!pParameters)
-    {
-        return -1;
-    }
-    const auto getRaceType = reinterpret_cast<TGetRaceType>(GameMemory::Rebase(game::address::function::GetRaceType));
-    return GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getRaceType)) ? getRaceType(pParameters) : -1;
-}
-
-float GRaceStatusView::GetMaximumHeatLevel() const
-{
-    void* pParameters = GetParameters();
-    const auto address = GameMemory::Rebase(game::address::function::GetRaceMaximumHeatLevel);
-    const auto* code = reinterpret_cast<const std::uint8_t*>(address);
-    if (!IsRacing() || !pParameters || !GameMemory::IsReadable(
-            code,
-            sizeof(profile::kExpectedGetRaceMaximumHeatLevelPrologue)
-        ) || std::memcmp(
-            code,
-            profile::kExpectedGetRaceMaximumHeatLevelPrologue,
-            sizeof(profile::kExpectedGetRaceMaximumHeatLevelPrologue)
-        ) != 0)
-    {
-        return 0.0f;
-    }
-
-    const float maximum = reinterpret_cast<TGetMaximumHeatLevel>(address)(pParameters);
-    return maximum >= 1.0f ? maximum : 0.0f;
-}
-
-bool GRaceStatusView::EnsureBlacklistRaceWin(
-void* player
-) const
+bool GRaceStatusView::EnsureBlacklistRaceWin(native::ISimable* player) const
 {
     if (!GetBlacklistOpponentBin() || !FindRacer(player).IsFinished())
     {
@@ -381,14 +334,18 @@ void* player
     const auto matches = [](std::uintptr_t address, const std::uint8_t* bytes, std::size_t size)
     {
         const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
-        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, size) &&
-               std::memcmp(code, bytes, size) == 0;
+        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, size) && std::memcmp(
+                   code,
+                   bytes,
+                   size
+               ) == 0;
     };
     auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E004u));
-    if (
-    !matches(0x005FAB40u, hashSignature, sizeof(hashSignature)) ||
-    !matches(0x00602320u, recordSignature, sizeof(recordSignature)) || !GameMemory::IsReadable(slot) ||
-    !GameMemory::IsReadable(*slot, 0x40))
+    if (!matches(0x005FAB40u, hashSignature, sizeof(hashSignature)) || !matches(
+            0x00602320u,
+            recordSignature,
+            sizeof(recordSignature)
+        ) || !GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, 0x40))
     {
         return false;
     }
@@ -399,10 +356,13 @@ void* player
     {
         return false;
     }
-    const auto hash =
-    reinterpret_cast<std::uint32_t(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x005FAB40u))(GetParameters());
+    const auto hash = reinterpret_cast<std::uint32_t(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x005FAB40u))(
+        GetParameters()
+    );
     if (!hash)
+    {
         return false;
+    }
     bool hasRecordSlot = false;
     for (std::uint32_t i = 0; i < count; ++i)
     {
@@ -414,7 +374,9 @@ void* player
         }
     }
     if (!hasRecordSlot)
+    {
         return false;
+    }
     // Read without the native query's create-on-miss side effect (5DCA93).
     const auto won = [&]()
     {
@@ -427,27 +389,50 @@ void* player
                 return (game::Field<std::uint32_t>(record, 4) & 2u) != 0;
             }
             if (!key)
+            {
                 break;
+            }
         }
         return false;
     };
     if (won())
+    {
         return true;
+    }
     // The normal finish path can skip RecordRaceResult. Re-establish the
     // arrested-opponent outcome before its finished-human-winner lookup
     // (5EB4E0), then use the same recorder as 611CB4. No rewards are replayed.
     if (!PublishPoliceResult(player, true))
+    {
         return false;
+    }
     reinterpret_cast<void(CPA_THISCALL*)(void*, bool)>(GameMemory::Rebase(0x00602320u))(database, true);
     return won();
 }
 
+native::GRaceParameters* GRaceStatusView::GetParameters() const
+{
+    if (!IsValid())
+    {
+        return nullptr;
+    }
+    native::GRaceParameters* pParameters = game::Field<native::GRaceParameters*>(
+        m_pNativeStatus,
+        game::layout::RaceParameters
+    );
+    return GameMemory::IsReadable(pParameters) ? pParameters : nullptr;
+}
+
+int GRaceStatusView::GetRaceType() const
+{
+    return GRaceParametersView(GetParameters()).GetRaceType();
+}
+
 int GRaceStatusView::GetBlacklistOpponentBin() const
 {
-    void* parameters = GetParameters();
-    if (
-    !IsValid() || game::Field<int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career ||
-    !GameMemory::IsReadable(parameters, game::layout::RaceParametersReadableSize))
+    native::GRaceParameters* parameters = GetParameters();
+    if (!IsValid() || game::Field<int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career || !
+        GameMemory::IsReadable(parameters, game::layout::RaceParametersReadableSize))
     {
         return 0;
     }
@@ -460,11 +445,10 @@ int GRaceStatusView::GetBlacklistOpponentBin() const
     constexpr std::uint8_t rivalSignature[] = {0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x04, 0x85, 0xC0};
     const auto* rivalCode = reinterpret_cast<const void*>(GameMemory::Rebase(0x005FBD90u));
     void* index = game::Field<void*>(parameters, 4);
-    if (
-    (index && !GameMemory::IsReadable(index, 0x1C)) ||
-    (!index && !GameMemory::IsReadable(game::Field<void*>(parameters, 8), 0x14)) ||
-    !GameMemory::IsExecutableAddress(rivalCode) || !GameMemory::IsReadable(rivalCode, sizeof(rivalSignature)) ||
-    std::memcmp(rivalCode, rivalSignature, sizeof(rivalSignature)))
+    if ((index && !GameMemory::IsReadable(index, 0x1C)) || (
+            !index && !GameMemory::IsReadable(game::Field<void*>(parameters, 8), 0x14)) || !
+        GameMemory::IsExecutableAddress(rivalCode) || !GameMemory::IsReadable(rivalCode, sizeof(rivalSignature)) ||
+        std::memcmp(rivalCode, rivalSignature, sizeof(rivalSignature)))
     {
         return 0;
     }
@@ -474,9 +458,11 @@ int GRaceStatusView::GetBlacklistOpponentBin() const
     }
     constexpr std::uint8_t signature[] = {0x6A, 0, 0x68, 0x62, 0x30, 0xE2, 0x6C};
     const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(0x005DCEA0u));
-    if (
-    !GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(signature)) ||
-    std::memcmp(code, signature, sizeof(signature)))
+    if (!GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(signature)) || std::memcmp(
+            code,
+            signature,
+            sizeof(signature)
+        ))
     {
         return 0;
     }
@@ -515,16 +501,18 @@ bool GRaceStatusView::CanLeavePoliceOperation() const
     const auto matches = [](std::uintptr_t address, const std::uint8_t* bytes, std::size_t size)
     {
         const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
-        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, size) &&
-               std::memcmp(code, bytes, size) == 0;
+        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, size) && std::memcmp(
+                   code,
+                   bytes,
+                   size
+               ) == 0;
     };
     return IsValid() && !IsLoading() && GetPlayMode() == eRPM_Racing &&
            matches(0x00510840u, construct, sizeof(construct)) && matches(0x00654AF0u, send, sizeof(send)) &&
-           matches(0x00625870u, unpause, sizeof(unpause)) &&
-           matches(
-           game::address::function::AllocateEvent,
-           profile::kExpectedAllocateEventPrologue,
-           sizeof(profile::kExpectedAllocateEventPrologue)
+           matches(0x00625870u, unpause, sizeof(unpause)) && matches(
+               game::address::function::AllocateEvent,
+               profile::kExpectedAllocateEventPrologue,
+               sizeof(profile::kExpectedAllocateEventPrologue)
            );
 }
 
@@ -550,34 +538,21 @@ bool GRaceStatusView::LeavePoliceOperation() const
     return true;
 }
 
+float GRaceStatusView::GetMaximumHeatLevel() const
+{
+    return IsRacing() ? GRaceParametersView(GetParameters()).GetMaximumHeatLevel() : 0.0f;
+}
+
 std::uint32_t GRaceStatusView::GetCareerCashReward() const
 {
     // Native winner path 0x611B84 requires context 2 (Career), calls
     // 0x5FB920 at 0x611BA5, truncates ST(0) through _ftol at 0x611BAA,
     // then credits UserProfile+0xB4. Quick Race and Challenge give no XP.
-    void* parameters = GetParameters();
-    const auto address = GameMemory::Rebase(game::address::function::GetRaceCashReward);
-    const auto* code = reinterpret_cast<const std::uint8_t*>(address);
-    if (!IsValid() || !GameMemory::IsReadable(parameters, game::layout::RaceParametersReadableSize) || game::Field<const
-            int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career || !GameMemory::IsReadable(
-            code,
-            sizeof(profile::kExpectedGetRaceCashRewardPrologue)
-        ) || std::memcmp(
-            code,
-            profile::kExpectedGetRaceCashRewardPrologue,
-            sizeof(profile::kExpectedGetRaceCashRewardPrologue)
-        ) != 0)
+    if (!IsValid() || game::Field<const int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career)
     {
         return 0u;
     }
-    using GetReward = float(CPA_THISCALL*)(void*);
-    const float reward = reinterpret_cast<GetReward>(address)(parameters);
-    if (!std::isfinite(reward) || reward <= 0.0f)
-    {
-        return 0u;
-    }
-    constexpr auto maximum = std::numeric_limits<std::uint32_t>::max();
-    return static_cast<double>(reward) >= maximum ? maximum : static_cast<std::uint32_t>(reward);
+    return GRaceParametersView(GetParameters()).GetCashReward();
 }
 
 int GRaceStatusView::GetRacerCount() const
@@ -592,6 +567,22 @@ int GRaceStatusView::GetRacerCount() const
         return 0;
     }
     return count > MAX_RACERS ? MAX_RACERS : count;
+}
+
+bool GRaceStatusView::UpdateRanks() const
+{
+    // Race -> freeroam may retain racers after clearing mRaceParms.
+    // The stock rank update dereferences those parameters without checking.
+    if (!GetParameters())
+    {
+        return false;
+    }
+    using Function = void(CPA_THISCALL*)(NativeType*);
+    const auto function = reinterpret_cast<Function>(GameMemory::Rebase(
+        game::address::function::RaceStatusUpdateRanks
+    ));
+    function(m_pNativeStatus);
+    return true;
 }
 
 bool GRaceStatusView::ShowRaceOverMessage() const
@@ -660,33 +651,6 @@ bool GRaceStatusView::ShowPostRaceResults() const
     return true;
 }
 
-bool GRaceStatusView::QueueBossRaceVictory(void* player, std::uint32_t& queuedActivityKey) const
-{
-    constexpr std::size_t COMPACT_RECORD_OFFSET = 0x04u;
-    constexpr int WINNING_PLACE = 1;
-    queuedActivityKey = 0u;
-    void* parameters = GetParameters();
-    if (!IsValid() || IsLoading() || GetPlayMode() != eRPM_Racing || !GetBlacklistOpponentBin() ||
-        !FindRacer(player).IsFinished() || !GameMemory::IsReadable(parameters, 8u))
-    {
-        return false;
-    }
-    // SetRaceActivity (6031F0 -> 600A20) uses compact record+0 as the
-    // activity key. Record+14 is a different key used for career wins.
-    const auto* record = game::Field<const std::uint32_t*>(parameters, COMPACT_RECORD_OFFSET);
-    if (!GameMemory::IsReadable(record))
-    {
-        return false;
-    }
-    const GActivityView activity(record[0]);
-    if (!activity.NotifyRacePlacement(static_cast<NFSPluginSDK::MW05::ISimable*>(player), WINNING_PLACE))
-    {
-        return false;
-    }
-    queuedActivityKey = activity.GetKey();
-    return true;
-}
-
 bool GRaceStatusView::ShowWinningPostRaceScreen() const
 {
     const auto address = GameMemory::Rebase(game::address::function::ShowWinningPostRaceScreen);
@@ -709,12 +673,39 @@ bool GRaceStatusView::ShowWinningPostRaceScreen() const
     return true;
 }
 
+bool GRaceStatusView::QueueBossRaceVictory(native::ISimable* player, std::uint32_t& queuedActivityKey) const
+{
+    constexpr std::size_t COMPACT_RECORD_OFFSET = 0x04u;
+    constexpr int WINNING_PLACE = 1;
+    queuedActivityKey = 0u;
+    native::GRaceParameters* parameters = GetParameters();
+    if (!IsValid() || IsLoading() || GetPlayMode() != eRPM_Racing || !GetBlacklistOpponentBin() || !FindRacer(player).
+        IsFinished() || !GameMemory::IsReadable(parameters, 8u))
+    {
+        return false;
+    }
+    // SetRaceActivity (6031F0 -> 600A20) uses compact record+0 as the
+    // activity key. Record+14 is a different key used for career wins.
+    const auto* record = game::Field<const std::uint32_t*>(parameters, COMPACT_RECORD_OFFSET);
+    if (!GameMemory::IsReadable(record))
+    {
+        return false;
+    }
+    const GActivityView activity(record[0]);
+    if (!activity.NotifyRacePlacement(player, WINNING_PLACE))
+    {
+        return false;
+    }
+    queuedActivityKey = activity.GetKey();
+    return true;
+}
+
 GRacerInfoView GRaceStatusView::GetRacer(int nIndex) const
 {
     return nIndex >= 0 && nIndex < GetRacerCount() ? GRacerInfoView(m_pNativeStatus, nIndex) : GRacerInfoView();
 }
 
-GRacerInfoView GRaceStatusView::FindRacer(void* pSimable) const
+GRacerInfoView GRaceStatusView::FindRacer(native::ISimable* pSimable) const
 {
     if (!pSimable)
     {
@@ -731,7 +722,7 @@ GRacerInfoView GRaceStatusView::FindRacer(void* pSimable) const
     return {};
 }
 
-bool GRaceStatusView::ContainsRacer(void* pSimable) const
+bool GRaceStatusView::ContainsRacer(native::ISimable* pSimable) const
 {
     return FindRacer(pSimable).IsValid();
 }

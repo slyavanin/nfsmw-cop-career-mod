@@ -276,11 +276,11 @@ bool PoliceCampaignDirector::IsWarrantUnlocked(const PoliceCampaignState& state)
 }
 
 PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
-PoliceCampaignState& state,
-bool bVictory,
-std::uint8_t nArrests,
-std::uint8_t nEscapedSuspects,
-std::uint8_t nBlacklistOpponentBin
+    PoliceCampaignState& state,
+    bool bVictory,
+    std::uint8_t nArrests,
+    std::uint8_t nEscapedSuspects,
+    std::uint8_t nBlacklistOpponentBin
 )
 {
     Normalize(state);
@@ -329,9 +329,8 @@ std::uint8_t nBlacklistOpponentBin
             break;
         }
     }
-    else if (
-    nBlacklistOpponentBin + 1u == state.nCurrentBin && nArrests > 0u &&
-    (nCompletedMask & nRequiredMask) == nRequiredMask)
+    else if (nBlacklistOpponentBin + 1u == state.nCurrentBin && nArrests > 0u && (nCompletedMask & nRequiredMask) ==
+             nRequiredMask)
     {
         const std::uint16_t nWarrantBit = static_cast<std::uint16_t>(1u << nCaseIndex);
         if ((state.nCompletedWarrantMask & nWarrantBit) == 0u)

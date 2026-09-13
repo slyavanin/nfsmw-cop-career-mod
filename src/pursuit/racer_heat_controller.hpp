@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/mw05/types.hpp"
+
 #include "core/constants/settings_constants.hpp"
 
 #include <cstddef>
@@ -48,14 +50,14 @@ public:
 private:
     struct SEntry
     {
-        void* m_pSimable = nullptr;
+        native::ISimable* m_pSimable = nullptr;
         void* m_pPerpetrator = nullptr;
         float m_fAppliedHeat = 0.0f;
         bool m_bRaceContext = false;
     };
 
-    SEntry* FindEntry(void* pSimable);
-    SEntry* AllocateEntry(void* pSimable);
+    SEntry* FindEntry(native::ISimable* pSimable);
+    SEntry* AllocateEntry(native::ISimable* pSimable);
     void Prune(const PursuitTarget* pTargets, int nTargetCount);
 
     SRacerHeatConfiguration m_configuration;

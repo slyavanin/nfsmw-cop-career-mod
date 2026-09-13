@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nfs/ai_target.hpp"
+
 #include "nfs/enums/pursuit_enums.hpp"
 
 #include "nfs/mw05/types.hpp"
@@ -55,26 +57,6 @@ constexpr bool IsCompletedPursuit(PursuitStatus status, bool perpetratorBusted)
     return perpetratorBusted || IsTerminalPursuitStatus(status);
 }
 
-// Non-owning view over the native AITarget embedded in an AIVehicle or
-// returned by AIPursuit. The target's lifetime remains owned by the game.
-class AITargetView final
-{
-public:
-    using NativeType = NFSPluginSDK::MW05::AITarget;
-    AITargetView() = default;
-    explicit AITargetView(void* pNativeTarget);
-
-    bool IsValid() const;
-    NativeType* GetNativeObject() const;
-    NFSPluginSDK::MW05::ISimable* GetSimable() const;
-    bool IsActive() const;
-    void Acquire(void* pSimable) const;
-    void Clear() const;
-
-private:
-    NativeType* m_pNativeTarget = nullptr;
-};
-
 // Non-owning view over MW05::IPursuit, a secondary AIPursuit interface.
 // The constructor accepts IPursuit*, never the primary AIPursuit address.
 // Native methods follow SDK names. Report/Restore/Read/SetHeatRange are local
@@ -84,11 +66,11 @@ class IPursuitView final
 public:
     using NativeType = NFSPluginSDK::MW05::IPursuit;
     IPursuitView() = default;
-    explicit IPursuitView(void* pNativePursuit);
+    explicit IPursuitView(NativeType* pNativePursuit);
 
     bool IsValid() const;
     NativeType* GetNativeObject() const;
-    AITargetView GetTarget() const;
+    CAITarget GetTarget() const;
     NFSPluginSDK::MW05::ISimable* GetTargetSimable() const;
     int GetNumCops() const;
     int GetNumCopsDestroyed() const;
@@ -105,11 +87,11 @@ public:
     PursuitStatus GetPursuitStatus() const;
     bool IsInCooldown() const;
     bool ShouldEnd() const;
-    bool AddVehicle(void* pVehicle) const;
-    bool RemoveVehicle(void* pVehicle) const;
-    bool AddRoadBlock(void* pRoadBlock) const;
+    bool AddVehicle(native::IVehicle* pVehicle) const;
+    bool RemoveVehicle(native::IVehicle* pVehicle) const;
+    bool AddRoadBlock(native::IRoadBlock* pRoadBlock) const;
     int RequestRoadBlock() const;
-    void* RequestGroundSupport() const;
+    native::GroundSupportRequest* RequestGroundSupport() const;
     void ClearGroundSupportRequest() const;
     void EndCurrentFormation() const;
     void BailPursuit() const;
