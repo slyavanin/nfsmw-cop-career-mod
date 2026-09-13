@@ -84,8 +84,13 @@ bool CRaceSystem::PoliceRaceFeaturesEnabled()
 
 bool CRaceSystem::IsResolvedRaceOpponent(native::ISimable* racerSimable)
 {
+    if (!racerSimable)
+    {
+        return false;
+    }
     native::GRaceParameters* const event = RaceParameters();
-    return m_race.IsArrestedOpponent(event, racerSimable) || m_race.IsFinishedOpponent(event, racerSimable);
+    return m_race.IsArrestedOpponent(event, racerSimable) || m_race.IsFinishedOpponent(event, racerSimable) ||
+           GetStatus().FindRacer(racerSimable).IsBusted();
 }
 
 bool CRaceSystem::RacerInfoAllowsTarget(native::ISimable* simable)
@@ -386,13 +391,20 @@ bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, nat
         }
     }
 
-    native::ISimable* pursuitTarget = g_pGame->pPlayer->Session().activeTarget;
+    // Native EndPursuit may finish the session before this HUD tick. Finish()
+    // retains candidateTarget, so the recorded arrest must still be consumed.
+    native::ISimable* pursuitTarget = g_pGame->pPlayer->Session().activeTarget
+                                         ? g_pGame->pPlayer->Session().activeTarget
+                                         : g_pGame->pPlayer->Session().candidateTarget;
     if (IsResolvedRaceOpponent(pursuitTarget))
     {
         // A finish notification is authoritative even when
         // GRacerInfo::mFinishedRacing is published later in the frame.
         // End only this unit's pursuit; the police race remains active
         // and will select another unresolved opponent.
+        g_pGame->pSound->SynchronizePoliceRadioContext();
+        g_pGame->pSound->StopPolicePursuitMusic();
+        g_pGame->pPursuit->PursuitContinuation().Reset();
         g_pGame->pPursuit->Pursuit().PendingVehicle().Exchange(nullptr);
         g_pGame->pPursuit->Pursuit().RequestInFlightVehicle() = nullptr;
         g_pGame->pPursuit->DetachPlayerFromPursuit();
@@ -400,7 +412,8 @@ bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, nat
         g_pGame->pPursuit->Pursuit().FocusTarget() = nullptr;
         g_pGame->pPursuit->Pursuit().NextRetargetTime() = 0;
         m_race.GetRuntime().m_dwNextPursuit = now + g_pGame->pPlatform->Configuration().m_dwPursuitRequestCooldown;
-        g_pGame->pPlatform->LogMessage("finished racer detached from police pursuit; " "race objective continues");
+        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().StartPatrol();
+        g_pGame->pPlatform->LogMessage("resolved racer detached; music stopped; selecting next race pursuit candidate");
     }
 
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;

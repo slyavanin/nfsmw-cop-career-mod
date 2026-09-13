@@ -441,7 +441,7 @@ void CSoundSystem::SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle
     context.m_bRuntimeActive = g_pGame->pPursuit->PoliceRuntimeHooksActive();
     context.m_bPursuitConfirmed = pursuitActive;
     context.m_bJoinPending = g_pGame->pPlayer->Session().IsJoining();
-    context.m_bKeepBetweenTargets = policeArrestRace || g_pGame->pPursuit->Pursuit().GetTargetSelector().IsInProgress();
+    context.m_bKeepBetweenTargets = g_pGame->pPursuit->Pursuit().GetTargetSelector().IsInProgress();
     context.m_bRaceOperation = policeArrestRace;
     // Ordinary races still classify PlayerCar as a racer. Their exit can
     // replace the score even when the police-only race rules are disabled.

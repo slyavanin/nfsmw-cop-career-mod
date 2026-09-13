@@ -229,13 +229,9 @@ bool TargetingComponent::IsSelectablePursuitTarget(const PursuitTargetContext& t
             return false;
         }
 
-        // After PlayerCar detaches, AIVehicle can retain the old
-        // AIPursuit pointer for several manager ticks even though its
-        // contingent is empty. AICopManager will not consume a new-player
-        // request against that orphan and the switch otherwise waits for
-        // the full join timeout. Skip it until the manager recycles the
-        // task or another native cop makes the pursuit joinable again.
-        return g_pGame->pAI->GetPursuit(target.pursuit).GetNumCops() > 0;
+        // A live task can have zero cops after PlayerCar switches away.
+        // Rejoin through AddVehicle rather than the manager's new-task slot.
+        return true;
     }
 
     if (!g_pGame->pAI->GetPursuit(target.pursuit).IsValid() || g_pGame->pAI->GetTarget(
@@ -299,7 +295,17 @@ void TargetingComponent::UpdatePursuitTargetSelection(
 
     if (keyPressed && !selector.HasRequest())
     {
-        if (!g_pGame->pPlayer->Session().IsActive() || !g_pGame->pPursuit->PlayerPursuitPresentationActive())
+        if (policeRace && !g_pGame->pPlayer->Session().IsActive() &&
+            !g_pGame->pPlayer->Session().IsJoining() && !g_pGame->pPlayer->Session().HasJoinFailed())
+        {
+            if (auto* nextTarget = SelectNextPursuitTarget(true))
+            {
+                g_pGame->pPursuit->Pursuit().FocusTarget() = nextTarget->simable;
+                g_pGame->pHUD->Hud().GetState().m_szStatusText[0] = '\0';
+                g_pGame->pPlatform->LogMessage("next race pursuit candidate selected; waiting for H");
+            }
+        }
+        else if (!g_pGame->pPlayer->Session().IsActive() || !g_pGame->pPursuit->PlayerPursuitPresentationActive())
         {
             g_pGame->pPlatform->LogMessage("target switch ignored outside an " "active police pursuit");
         }
@@ -788,7 +794,9 @@ PursuitTargetContext* TargetingComponent::SelectNextPursuitTarget(bool policeRac
 
     native::ISimable* anchor = g_pGame->pPursuit->Pursuit().GetTargetSelector().HasRequest()
                                    ? g_pGame->pPursuit->Pursuit().GetTargetSelector().GetRequestedTarget()
-                                   : g_pGame->pPlayer->Session().activeTarget;
+                                   : g_pGame->pPlayer->Session().IsActive()
+                                   ? g_pGame->pPlayer->Session().activeTarget
+                                   : g_pGame->pPursuit->Pursuit().FocusTarget();
     int anchorIndex = -1;
     for (int i = 0; i < targetCount; ++i)
     {
@@ -803,7 +811,7 @@ PursuitTargetContext* TargetingComponent::SelectNextPursuitTarget(bool policeRac
     {
         const int index = (anchorIndex + offset + targetCount) % targetCount;
         auto& target = g_pGame->pPursuit->Pursuit().GetTargets()[index];
-        if (target.simable != g_pGame->pPlayer->Session().activeTarget && IsSelectablePursuitTarget(target, policeRace))
+        if (target.simable != anchor && IsSelectablePursuitTarget(target, policeRace))
         {
             return &target;
         }

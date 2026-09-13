@@ -64,6 +64,13 @@ bool TargetingComponent::DispatchNativeCopToSpeedingRacer(
         return false;
     }
 
+    // Existing tasks (including one left empty by a previous target switch)
+    // must use their native AddVehicle path, not the new-pursuit request slot.
+    if (ResolveExistingPursuitForTarget(offender))
+    {
+        return JoinExistingPursuitTarget(playerVehicle, playerSimable, offender, GetTickCount());
+    }
+
     const CAICopManager copManager = g_pGame->pAI->GetCopManager();
     if (!copManager.AllowsNewPursuits())
     {

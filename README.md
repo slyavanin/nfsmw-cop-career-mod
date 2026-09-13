@@ -215,9 +215,9 @@ police participant, `CInteractiveMusicFlow` publishes the selected AI-racer
 pursuit through the `SoundAI` context already read by the game's music state
 machine. Ordinary race music is therefore left untouched during
 `JoinPending`, then the game performs its own pursuit stem transition,
-ducking, pause, and volume handling. `CPolicePursuitMusic` retains the
-operation between targets in Sprint/Circuit without reactivating a completed
-pursuit; target switching does not create a second music channel. Because a
+ducking, pause, and volume handling. `CPolicePursuitMusic` retains the score
+during an explicit target switch without restarting its track. An arrest
+releases the score and returns to the next race pursuit prompt. Because a
 PlayerCar police unit never receives the stock local-perpetrator music
 reference, the adapter leases `AudioManager`'s pursuit-score gate for the
 confirmed pursuit in both race and FREE ROAM and releases only its own lease.

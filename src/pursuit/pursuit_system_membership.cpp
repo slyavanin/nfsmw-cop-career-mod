@@ -198,6 +198,10 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
 
     if (!g_pGame->pAI->GetPursuit(nativePursuit).IsValid())
     {
+        // Clear the failed registration before rollback. A synchronous
+        // AddVehicle below can restore a new valid registration this frame.
+        m_pursuit.NativePursuit() = nullptr;
+        m_pursuit.RegisteredVehicle() = nullptr;
         if (g_pGame->pPlayer->Session().IsActive())
         {
             m_pursuit.GetTargetSelector().CancelSwitch();
@@ -239,8 +243,6 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
                     : "native police-player pursuit join timed out"
             );
         }
-        m_pursuit.NativePursuit() = nullptr;
-        m_pursuit.RegisteredVehicle() = nullptr;
         return;
     }
 

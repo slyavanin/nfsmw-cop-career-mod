@@ -97,11 +97,9 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     }
 
     void* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
-    // A completed target can leave a terminal music event in interactive
-    // mode. Rebinding the pursuit must start a new score even when mode is 1.
-    // Latch before checking SoundAI: a confirmed hand-off may need several
-    // frames to reach its native context, or audio may currently be paused.
-    if (update.m_bRebind || (m_bPreviousRaceWorld && !update.m_bRaceWorld))
+    // Rebind SoundAI below without restarting the score when cycling racers
+    // in the same world. Only a race exit replaces the native score context.
+    if (m_bPreviousRaceWorld && !update.m_bRaceWorld)
     {
         m_bScoreRestartPending = true;
     }
@@ -370,7 +368,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
             return;
         }
         // Use the validated native stop, then the full start helper below.
-        // Restart on a confirmed target/world hand-off, never merely because
+        // Restart on a confirmed world hand-off, never merely because
         // a stem temporarily exposes a non-playing slot. The pending flag is
         // cleared only after a successful start below.
         m_bPursuitScoreOwned = false;
