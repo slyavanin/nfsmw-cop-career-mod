@@ -1,4 +1,5 @@
-#include "nfs/freeroam_racers.hpp"
+#include "world/vehicle_population.hpp"
+#include "nfs/vehicle_list.hpp"
 #include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
 
@@ -19,8 +20,9 @@
 #include "nfs/mw05/native.hpp"
 #include "nfs/race_status.hpp"
 
-namespace cpa::nfs
+namespace cpa
 {
+using namespace nfs;
 namespace
 {
 constexpr std::size_t kSignatureByteCount = 16;
@@ -33,7 +35,6 @@ constexpr float kSpawnClearanceMeters = 15.0f;
 constexpr std::uint32_t kUpdateDeadlineToleranceMs = 1000;
 constexpr std::uint32_t kUpdateIntervalMs = 250;
 constexpr std::uint32_t kDistantDespawnDelayMs = 60000;
-constexpr std::size_t kVehicleSnapshotCapacity = 512;
 } // namespace
 
 namespace
@@ -53,14 +54,14 @@ constexpr std::uintptr_t kConstructVehicle = 0x689820;
 constexpr std::uintptr_t kInitVehicleParamType = 0x4040F0;
 constexpr std::uintptr_t kStartRacer = 0x423010;
 constexpr std::uint32_t kSpawnInterval = 30000;
-CFreeroamRacers* Population = nullptr;
+VehiclePopulation* Population = nullptr;
 
 using CacheQuery = int(CPA_THISCALL*)(void*, void*, void*);
 
 int CPA_FASTCALL QueryRaceVehicleCache(void* self, void*, native::IVehicle* vehicle, void* requester)
 {
     const auto race = g_pGame->pRace->GetStatus();
-    if (Population && race.IsFreeroam() && race.IsDrivingSessionActive() && Population->KeepsVehicle(
+    if (Population && race.IsFreeroam() && g_pGame->pWorld->IsAvailable() && Population->KeepsVehicle(
             IVehicleView(vehicle)
         ))
     {
@@ -256,42 +257,23 @@ static_assert(sizeof(VehicleParams) == game::layout::VehicleParamsSize);
 
 std::uint32_t Handle(const IVehicleView& vehicle)
 {
-    auto* simable = vehicle.GetSimable().GetNativeObject();
-    return GameMemory::IsReadable(simable, game::layout::SimableHandleExtent)
-               ? game::Field<std::uint32_t>(simable, game::layout::SimableHandle)
-               : 0;
+    return vehicle.GetSimable().GetHandle();
 }
 
-// Snapshot the complete native list, including cars still loading. Counting
-// only visible/audio vehicles would repeatedly create cars during streaming.
-bool Snapshot(std::array<native::IVehicle*, kVehicleSnapshotCapacity>& vehicles, int& count)
-{
-    const auto* list = Native<const std::uint8_t*>(game::address::global::ActiveVehicleList);
-    if (!GameMemory::IsReadable(list, game::layout::ActiveVehicleListSize))
-    {
-        return false;
-    }
-    count = game::Field<const int>(list, game::layout::ActiveVehicleListCount);
-    auto** items = game::Field<native::IVehicle** const>(list, game::layout::ActiveVehicleListData);
-    if (count < 0 || count > static_cast<int>(vehicles.size()) || (count && !GameMemory::IsReadable(
-                                                                       items,
-                                                                       count * sizeof(void*)
-                                                                   )))
-    {
-        return false;
-    }
-    if (count)
-    {
-        std::copy_n(items, count, vehicles.begin());
-    }
-    return true;
-}
 } // namespace
 
-void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paused, std::uint32_t now)
+void VehiclePopulation::Reset()
+{
+    m_racers = {};
+    m_wasReady = false;
+    m_nextSpawn = 0;
+    m_nextUpdate = 0;
+}
+
+void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool paused, std::uint32_t now)
 {
     const auto race = g_pGame->pRace->GetStatus();
-    if (!race.IsValid() || race.IsLoading())
+    if (!race.IsValid() || g_pGame->pWorld->IsLoading())
     {
         // Native world teardown owns these cars. Handles must not cross a
         // loading boundary, where the next world may reuse their values.
@@ -299,7 +281,7 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
         m_wasReady = false;
         return;
     }
-    const bool ready = enabled && race.IsFreeroam() && race.IsDrivingSessionActive() && player.IsValid() && player.
+    const bool ready = enabled && race.IsFreeroam() && g_pGame->pWorld->IsAvailable() && player.IsValid() && player.
                        IsActive();
     if (!ready)
     {
@@ -346,9 +328,9 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
         }
     }
     m_nextUpdate = now + kUpdateIntervalMs;
-    std::array<native::IVehicle*, kVehicleSnapshotCapacity> vehicles{};
-    int count = 0;
-    if (!Snapshot(vehicles, count))
+    const auto vehicles = g_pGame->pWorld->GetVehicles();
+    const int count = vehicles.GetCount();
+    if (!vehicles.IsValid())
     {
         return;
     }
@@ -361,8 +343,8 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
     for (int i = 0; i < count; ++i)
     {
         using Driver = int(CPA_THISCALL*)(void*);
-        const auto get = GameMemory::VirtualFunction<Driver>(vehicles[i], game::slot::VehicleDriverClass);
-        if (get && get(vehicles[i]) == game::vehicle_parameter::RacerDriverClass)
+        const auto get = GameMemory::VirtualFunction<Driver>(vehicles.GetIdentity(i), game::slot::VehicleDriverClass);
+        if (get && get(vehicles.GetIdentity(i)) == game::vehicle_parameter::RacerDriverClass)
         {
             ++racers;
         }
@@ -376,7 +358,7 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
         IVehicleView vehicle;
         for (int i = 0; i < count; ++i)
         {
-            const IVehicleView candidate(vehicles[i]);
+            const auto candidate = vehicles.GetVehicle(i);
             if (Handle(candidate) == entry.handle)
             {
                 vehicle = candidate;
@@ -481,7 +463,7 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
     // Reject occupied locations before construction, including pending cars.
     for (int i = 0; i < count; ++i)
     {
-        const auto* other = IVehicleView(vehicles[i]).GetPosition();
+        const auto* other = vehicles.GetVehicle(i).GetPosition();
         if (other && DistanceSquared(position, *other) < kSpawnClearanceMeters * kSpawnClearanceMeters)
         {
             Logger::Write("freeroam spawn deferred: road position occupied", true);
@@ -525,7 +507,7 @@ void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paus
     Logger::Write(message, true);
 }
 
-bool CFreeroamRacers::KeepsVehicle(const IVehicleView& vehicle) const
+bool VehiclePopulation::KeepsVehicle(const IVehicleView& vehicle) const
 {
     const auto handle = Handle(vehicle);
     return handle && std::any_of(
@@ -537,4 +519,4 @@ bool CFreeroamRacers::KeepsVehicle(const IVehicleView& vehicle) const
                }
            );
 }
-} // namespace cpa::nfs
+} // namespace cpa

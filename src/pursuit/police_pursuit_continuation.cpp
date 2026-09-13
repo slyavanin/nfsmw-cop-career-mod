@@ -78,9 +78,9 @@ bool CPolicePursuitContinuation::Suspend(
     return true;
 }
 
-bool CPolicePursuitContinuation::BeginResolve(std::uint32_t nWorldGeneration, std::uint32_t dwNow)
+bool CPolicePursuitContinuation::BeginResolve(std::uint32_t nWorldGeneration, std::uint32_t dwNow, bool allowSameWorld)
 {
-    if (!IsSuspended() || nWorldGeneration == 0 || nWorldGeneration == m_nSourceWorldGeneration)
+    if (!IsSuspended() || nWorldGeneration == 0 || (!allowSameWorld && nWorldGeneration == m_nSourceWorldGeneration))
     {
         return false;
     }

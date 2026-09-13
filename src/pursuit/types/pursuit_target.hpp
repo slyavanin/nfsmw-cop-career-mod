@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nfs/mw05/types.hpp"
+#include "world/world_vehicle_ref.hpp"
 
 #include "pursuit/enums/pursuit_target_enums.hpp"
 
@@ -15,6 +16,7 @@ struct PursuitTarget
     native::IVehicleAI* vehicleAi = nullptr;
     native::IPursuit* pursuit = nullptr;
     std::uint32_t worldGeneration = 0;
+    WorldVehicleRef worldVehicle;
     EPursuitTargetSource source = EPursuitTargetSource::Unknown;
     std::uint32_t stableRefreshCount = 0;
     std::uint32_t speedingSince = 0;

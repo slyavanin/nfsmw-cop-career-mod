@@ -9,6 +9,7 @@
 #include "race/police_race.hpp"
 #include "race/police_race_controller.hpp"
 #include "race/types/race_state.hpp"
+#include "world/world_vehicle_ref.hpp"
 
 #include "race/constants/race_constants.hpp"
 
@@ -78,6 +79,7 @@ public:
     void OnKnockoutRacer(native::ISimable* racerSimable);
     int OnNotifyRaceFinished(native::ISimable* racerSimable);
     void ClearFinishedVehicles();
+    void OnWorldUnloading();
     void UpdateFinishedVehicles(DWORD now);
     bool IsStoppedFinishedVehicle(native::IVehicle* vehicle) const;
 
@@ -90,9 +92,7 @@ private:
 
     struct FinishedVehicle
     {
-        native::ISimable* simable = nullptr;
-        native::IVehicle* vehicle = nullptr;
-        std::uint32_t worldGeneration = 0;
+        WorldVehicleRef reference;
         DWORD finishedAt = 0;
         bool despawnRequested = false;
     };

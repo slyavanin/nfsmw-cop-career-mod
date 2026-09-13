@@ -13,7 +13,6 @@ public:
     int GetCount() const { return m_count; }
 
     game::ActiveVehicleAudioComponent* GetComponent(int index) const;
-    native::ISimable* GetSimable(int index) const;
 
 private:
     game::ActiveVehicleAudioComponent** m_data = nullptr;

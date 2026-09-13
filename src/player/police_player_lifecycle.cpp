@@ -39,7 +39,6 @@ bool CPolicePlayerLifecycle::BeginBinding(native::ISimable* pSimable, native::IV
                             EPolicePlayerLifecyclePhase::Suspended || !IsBoundTo(pSimable, pVehicle);
     if (newBinding)
     {
-        AdvanceGeneration();
         m_pSimable = pSimable;
         m_pVehicle = pVehicle;
         m_phase = EPolicePlayerLifecyclePhase::Binding;
@@ -110,17 +109,4 @@ EPolicePlayerLifecyclePhase CPolicePlayerLifecycle::GetPhase() const
     return m_phase;
 }
 
-std::uint32_t CPolicePlayerLifecycle::GetWorldGeneration() const
-{
-    return m_nWorldGeneration;
-}
-
-void CPolicePlayerLifecycle::AdvanceGeneration()
-{
-    ++m_nWorldGeneration;
-    if (m_nWorldGeneration == 0)
-    {
-        ++m_nWorldGeneration;
-    }
-}
 } // namespace cpa

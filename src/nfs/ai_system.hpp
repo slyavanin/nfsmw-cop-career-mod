@@ -1,10 +1,12 @@
 #pragma once
 
 #include "nfs/perpetrator.hpp"
+#include "nfs/vehicle.hpp"
+#include "nfs/pursuit_ai.hpp"
+#include "nfs/pursuit.hpp"
 
 #include "nfs/cop_manager.hpp"
 #include "nfs/cop_spawn_service.hpp"
-#include "nfs/freeroam_racers.hpp"
 
 namespace cpa::nfs
 {
@@ -14,7 +16,6 @@ namespace cpa::nfs
 class CAISystem final
 {
     CopSpawnService m_copSpawn;
-    CFreeroamRacers m_freeroamRacers;
 
 public:
     CAISystem() = default;
@@ -22,7 +23,6 @@ public:
     CAISystem& operator=(const CAISystem&) = delete;
 
     CopSpawnService* const pCopSpawn = &m_copSpawn;
-    CFreeroamRacers* const pFreeroamRacers = &m_freeroamRacers;
 
     // Resolve on each access; never retain the returned view across loading.
     CAICopManager GetCopManager() const;

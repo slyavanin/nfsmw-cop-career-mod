@@ -155,8 +155,8 @@ set(CPA_GAME_SOURCES
         src/nfs/feng_package.hpp
         src/nfs/feng_screen_factory_registry.cpp
         src/nfs/feng_screen_factory_registry.hpp
-        src/nfs/freeroam_racers.cpp
-        src/nfs/freeroam_racers.hpp
+        src/world/vehicle_population.cpp
+        src/world/vehicle_population.hpp
         src/nfs/frontend_dialog.cpp
         src/nfs/frontend_dialog.hpp
         src/nfs/hud_minimap.cpp
@@ -264,6 +264,9 @@ set(CPA_GAME_SOURCES
 
         src/runtime/constants/runtime_constants.hpp
         src/player/enums/police_player_lifecycle_enums.hpp
+        src/world/world_system.cpp
+        src/world/world_lifecycle.cpp
+        src/world/world_vehicle_registry.cpp
         src/player/police_player_lifecycle.cpp
         src/player/police_player_lifecycle.hpp
         src/runtime/platform_system.hpp

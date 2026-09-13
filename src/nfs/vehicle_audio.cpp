@@ -45,15 +45,4 @@ game::ActiveVehicleAudioComponent* ActiveVehicleAudioList::GetComponent(int inde
                : nullptr;
 }
 
-native::ISimable* ActiveVehicleAudioList::GetSimable(int index) const
-{
-    const auto* component = GetComponent(index);
-    if (!component)
-    {
-        return nullptr;
-    }
-    auto* body = component->Vehicle();
-    // World membership is established before callers dereference ISimable.
-    return GameMemory::IsReadable(body, game::PhysicsVehicle::MinimumReadableSize) ? body->Simable() : nullptr;
-}
 } // namespace cpa::nfs

@@ -61,8 +61,7 @@ bool CHudSystem::OnMinimapRacerIsActive(native::IVehicle* vehicle)
     for (int i = 0; i < g_pGame->pPursuit->Pursuit().TargetCount(); ++i)
     {
         const auto& target = g_pGame->pPursuit->Pursuit().GetTargets()[i];
-        if (target.vehicle == vehicle && target.arrestedInFreeRoam && target.worldGeneration == g_pGame->pPlayer->
-            Lifecycle().GetWorldGeneration())
+        if (target.vehicle == vehicle && target.arrestedInFreeRoam && g_pGame->pWorld->ResolveVehicle(target.worldVehicle).GetNativeObject() == vehicle)
         {
             return false;
         }
@@ -107,6 +106,7 @@ void CHudSystem::SetPolicePlayerMinimapClassification(bool enabled)
 
 void CHudSystem::OnHudTick(void* self, std::uint32_t argument1, std::uint32_t argument2)
 {
+    g_pGame->RefreshWorld();
     auto hud = GetWidgets(self);
     TryActivatePendingPoliceHud();
     InstallAbilityKeyPatches();
@@ -115,6 +115,7 @@ void CHudSystem::OnHudTick(void* self, std::uint32_t argument1, std::uint32_t ar
     g_pGame->pSound->UpdatePlayerSirenMixer();
     UpdateNativePolicePursuitBoardModel(hud);
     g_pGame->pPlatform->Hooks().m_pHudTick(self, argument1, argument2);
+    g_pGame->RefreshWorld();
     g_pGame->pCareer->PromotionMessages().Update();
     // The stock HUD dispatcher looks up the local player's pursuit. Bind
     // the board back to the focused AI racer's pursuit after that pass too;
@@ -124,7 +125,7 @@ void CHudSystem::OnHudTick(void* self, std::uint32_t argument1, std::uint32_t ar
     // to STANDINGS) and then stop ticking this widget. Perform the complete
     // inactive transition now; waiting for a next frame can leave the old
     // AIPursuit referenced by PlayerCar and SoundAI indefinitely.
-    if (!g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) || !g_pGame->pPlayer->IsDrivingSessionActive())
+    if (!g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) || !g_pGame->pWorld->IsAvailable())
     {
         InterlockedExchange(&g_pGame->pPursuit->State().m_bPoliceRuntimeActive, 0L);
         g_pGame->pPursuit->UpdateController();
@@ -136,7 +137,7 @@ void CHudSystem::OnHudTick(void* self, std::uint32_t argument1, std::uint32_t ar
     // restore BUSTED/EVADE values during this HUD pass.
     ApplyPursuitHud(hud);
     if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() && (
-            g_pGame->pPlayer->IsDrivingSessionActive() || g_pGame->pRace->State().m_bPostRaceResultsPending))
+            g_pGame->pWorld->IsAvailable() || g_pGame->pRace->State().m_bPostRaceResultsPending))
     {
         if (m_hud.ShowArrestExperience(hud))
         {
@@ -217,10 +218,10 @@ bool CHudSystem::AnyPoliceHasDirectViewOf(native::IVehicle* vehicle)
         return true;
     }
 
-    const auto components = g_pGame->pSound->GetVehicleAudio();
-    for (int i = 0; i < components.GetCount(); ++i)
+    const auto vehicles = g_pGame->pWorld->GetVehicles();
+    for (int i = 0; i < vehicles.GetCount(); ++i)
     {
-        const auto cop = g_pGame->pVehicles->GetSimable(components.GetSimable(i)).GetVehicle();
+        const auto cop = vehicles.GetVehicle(i);
         if (!cop.IsValid() || cop.GetNativeObject() == vehicle || cop.GetNativeObject() == player.GetNativeObject() || !
             cop.IsPoliceVehicle() || !cop.IsActive() || cop.IsDestroyed())
         {
@@ -686,7 +687,7 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
 
 void CHudSystem::ApplyPursuitHud(CHudWidgetArray& hud)
 {
-    if (!g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) || !g_pGame->pPlayer->IsDrivingSessionActive() || g_pGame
+    if (!g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) || !g_pGame->pWorld->IsAvailable() || g_pGame
         ->pSound->IsGameAudioPaused() || Hud().IsServiceScreenActive())
     {
         m_hud.HideTargetPanel(hud);

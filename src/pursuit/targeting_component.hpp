@@ -3,7 +3,6 @@
 #include "nfs/mw05/types.hpp"
 
 #include "core/vector3.hpp"
-#include "nfs/freeroam_racers.hpp"
 #include "nfs/mw05/native.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/racer_heat_controller.hpp"
@@ -63,7 +62,7 @@ public:
     );
     void RefreshPursuitTargets(native::IVehicle* playerVehicle, native::ISimable* playerSimable);
     native::ISimable* SelectStableRacer(native::IVehicle* playerVehicle);
-    bool IsTargetPresentInCurrentComponents(const PursuitTargetContext& target);
+    bool IsTargetPresentInWorld(const PursuitTargetContext& target);
     bool IsCurrentWorldTarget(const PursuitTargetContext& target, bool requireStable = true);
     void RefreshFreeRoamTargets(native::IVehicle* playerVehicle, native::ISimable* playerSimable);
     void SynchronizeRacerHeat();

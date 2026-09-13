@@ -15,7 +15,6 @@ public:
     CPlayerSystem& operator=(const CPlayerSystem&) = delete;
 
     nfs::ISimableView GetSimable() const;
-    bool IsDrivingSessionActive() const;
 
     CPolicePlayer& PolicePlayer()
     {

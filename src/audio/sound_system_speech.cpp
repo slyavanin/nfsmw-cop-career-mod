@@ -44,7 +44,7 @@ void CSoundSystem::SynchronizePlayerSoundAiRegistration(
     bool registrationAllowed
 )
 {
-    const bool shouldRegister = registrationAllowed && g_pGame->pPlayer->IsDrivingSessionActive();
+    const bool shouldRegister = registrationAllowed && g_pGame->pWorld->IsAvailable();
     const DWORD now = GetTickCount();
     native::AICopManager* manager = g_pGame->pAI->GetCopManager().GetNativeObject();
     native::IActivity* desiredActivity = shouldRegister ? PlayerVoice().ResolveActivity(manager) : nullptr;

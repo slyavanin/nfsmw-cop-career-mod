@@ -506,6 +506,7 @@ void CPursuitSystem::OnRegisterPolicePlayerWithNewPursuitTask(
 
 void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
 {
+    g_pGame->RefreshWorld();
     const auto copManager = g_pGame->pAI->GetCopManager(manager);
     if (!PoliceRuntimeHooksActive())
     {
@@ -522,6 +523,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
         // observable. AICopManager still completes this update, making
         // this the last safe point at which to detach the outgoing
         // PlayerCar from SoundAI and its pursuit.
+        g_pGame->RefreshWorld();
         CompletePoliceWorldTransitionCleanup();
         return;
     }

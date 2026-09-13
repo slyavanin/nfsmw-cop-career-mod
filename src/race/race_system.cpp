@@ -120,7 +120,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
     if (m_raceState.m_eBossResult != BossOperationResult::None)
     {
         const auto race = GetStatus();
-        if (race.GetParameters() != m_raceState.m_pCompletedPoliceRaceEvent || race.IsLoading() || race.IsFreeroam())
+        if (race.GetParameters() != m_raceState.m_pCompletedPoliceRaceEvent || g_pGame->pWorld->IsLoading() || race.IsFreeroam())
         {
             m_raceState.m_bPostRaceResultsPending = false;
             m_raceState.m_eBossResult = BossOperationResult::None;
@@ -292,7 +292,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
     {
         const auto race = GetStatus();
         if (race.GetParameters() != m_raceState.m_pVictoryPhotoEvent || race.IsFreeroam() || (
-                m_raceState.m_nBossOpponentBin && race.IsLoading()) || g_pGame->pFrontend->GetPackage(
+                m_raceState.m_nBossOpponentBin && g_pGame->pWorld->IsLoading()) || g_pGame->pFrontend->GetPackage(
                 "PostRace_Results.fng"
             ).IsLoaded())
         {
@@ -543,6 +543,21 @@ void CRaceSystem::OnKnockoutRacer(native::ISimable* racerSimable)
     g_pGame->pPlatform->Hooks().m_pKnockoutRacer(racerSimable);
 }
 
+void CRaceSystem::OnWorldUnloading()
+{
+    ClearFinishedVehicles();
+    m_raceState.m_bPostRaceResultsPending = false;
+    m_raceState.m_pCompletedPoliceRaceEvent = nullptr;
+    m_raceState.m_pPendingVictoryPlayer = nullptr;
+    m_raceState.m_pPendingVictoryEvent = nullptr;
+    m_raceState.m_pVictoryPhotoEvent = nullptr;
+    m_raceState.m_bVictoryPhotoSeen = false;
+    m_raceState.m_nBossOpponentBin = 0;
+    m_raceState.m_eBossResult = BossOperationResult::None;
+    m_raceState.m_bBossBriefingPending = false;
+    m_raceState.m_bBossResultShown = false;
+}
+
 void CRaceSystem::ClearFinishedVehicles()
 {
     m_finishedVehicles = {};
@@ -550,29 +565,18 @@ void CRaceSystem::ClearFinishedVehicles()
 
 bool CRaceSystem::IsCurrentFinishedVehicle(const FinishedVehicle& entry) const
 {
-    if (!entry.simable || !entry.vehicle || !entry.worldGeneration ||
-        entry.worldGeneration != g_pGame->pPlayer->Lifecycle().GetWorldGeneration())
-    {
-        return false;
-    }
-    const auto components = g_pGame->pSound->GetVehicleAudio();
-    for (int index = 0; index < components.GetCount(); ++index)
-    {
-        if (components.GetSimable(index) == entry.simable)
-        {
-            // Prove world membership before dereferencing a retained identity.
-            const auto vehicle = g_pGame->pVehicles->GetSimable(entry.simable).GetVehicle();
-            return vehicle.IsValid() && vehicle.GetNativeObject() == entry.vehicle && vehicle.IsActive();
-        }
-    }
-    return false;
+    return g_pGame->pWorld->ResolveVehicle(entry.reference).IsValid();
 }
 
 bool CRaceSystem::IsStoppedFinishedVehicle(native::IVehicle* vehicle) const
 {
+    if (!vehicle)
+    {
+        return false;
+    }
     for (const auto& entry : m_finishedVehicles)
     {
-        if (entry.vehicle == vehicle && IsCurrentFinishedVehicle(entry))
+        if (g_pGame->pWorld->ResolveVehicle(entry.reference).GetNativeObject() == vehicle)
         {
             return true;
         }
@@ -589,14 +593,18 @@ void CRaceSystem::StopFinishedVehicle(native::ISimable* simable)
     }
     for (auto& entry : m_finishedVehicles)
     {
-        if (entry.simable == simable && IsCurrentFinishedVehicle(entry))
+        if (g_pGame->pWorld->ResolveVehicle(entry.reference).GetSimable().GetNativeObject() == simable)
         {
             return;
         }
         if (!IsCurrentFinishedVehicle(entry))
         {
-            entry = {simable, vehicle.GetNativeObject(),
-                     g_pGame->pPlayer->Lifecycle().GetWorldGeneration(), GetTickCount(), false};
+            const auto reference = g_pGame->pWorld->TrackVehicle(vehicle);
+            if (!reference.handle)
+            {
+                return;
+            }
+            entry = {reference, GetTickCount(), false};
             vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
             return;
         }
@@ -607,7 +615,8 @@ void CRaceSystem::UpdateFinishedVehicles(DWORD now)
 {
     for (auto& entry : m_finishedVehicles)
     {
-        if (!IsCurrentFinishedVehicle(entry))
+        const auto vehicle = g_pGame->pWorld->ResolveVehicle(entry.reference);
+        if (!vehicle.IsValid())
         {
             entry = {};
             continue;
@@ -617,13 +626,13 @@ void CRaceSystem::UpdateFinishedVehicles(DWORD now)
             continue;
         }
         if (now - entry.finishedAt >= kFinishedVehicleDespawnDelayMs &&
-            g_pGame->pVehicles->GetSimable(entry.simable).RequestDespawn())
+            vehicle.GetSimable().RequestDespawn())
         {
             entry.despawnRequested = true;
             g_pGame->pPlatform->LogMessage("finished racer queued for native despawn after 30 seconds");
             continue;
         }
-        g_pGame->pVehicles->GetVehicle(entry.vehicle).ForceStopOn(game::vehicle_stop::ForceStop);
+        vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
     }
 }
 
