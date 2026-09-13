@@ -1,6 +1,9 @@
 #pragma once
 
 #include "career/constants/career_constants.hpp"
+#include "core/serializer.hpp"
+#include "core/critical_section.hpp"
+#include "nfs/phone.hpp"
 
 #include "nfs/mw05/constants.hpp"
 
@@ -25,12 +28,7 @@ public:
 
     // Native SMSDatum layout. Extended IDs [150,164] live in the Police
     // sidecar, leaving all 150 stock profile slots intact.
-    struct SPhoneMessage final
-    {
-        std::uint8_t id = kInvalidPhoneMessageId;
-        std::uint8_t flags = 0u;
-        std::uint16_t order = 0u;
-    };
+    using SPhoneMessage = nfs::PhoneMessage;
 
     static_assert(sizeof(SPhoneMessage) == 4u);
 
@@ -38,6 +36,12 @@ public:
     {
         std::uint32_t key = game::car_record::InvalidKey;
         std::uint32_t count = 0u;
+
+        void Serialize(Serializer& ser)
+        {
+            ser.Value("key", key);
+            ser.Value("count", count);
+        }
     };
 
     static_assert(sizeof(SVehicleArrests) == 8u);
@@ -105,6 +109,8 @@ public:
     static bool BuildSidecarPath(const char* szNativePath, char* szSidecarPath, std::size_t nSidecarPathSize);
 
 private:
+    // Acquire before m_lock: serialize snapshots, file publication and activation.
+    CriticalSection m_saveLock;
     using TCreateFileA = HANDLE(WINAPI*)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
     using TCloseHandle = BOOL(WINAPI*)(HANDLE);
 

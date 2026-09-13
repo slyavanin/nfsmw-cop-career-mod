@@ -72,6 +72,7 @@ set(CPA_GAME_SOURCES
         src/career/frontend_career.hpp
         src/career/police_career_menu.cpp
         src/career/police_career_menu.hpp
+        src/career/police_profile_codec.cpp
         src/career/police_career_profile.cpp
         src/career/police_career_profile.hpp
         src/career/police_garage.cpp
@@ -80,6 +81,7 @@ set(CPA_GAME_SOURCES
         src/contracts/ability_key_binding.hpp
         src/contracts/pursuit_music_request.hpp
 
+        src/core/save_game_file.cpp
         src/core/calling_conventions.hpp
         src/core/code_patch.cpp
         src/core/code_patch.hpp
@@ -181,6 +183,8 @@ set(CPA_GAME_SOURCES
         src/nfs/race_parameters.cpp
         src/nfs/race_status.hpp
         src/nfs/sound_ai.cpp
+        src/nfs/phone.cpp
+        src/nfs/language.cpp
         src/nfs/vehicle_audio.cpp
         src/nfs/sound_ai.hpp
         src/nfs/vehicle.cpp

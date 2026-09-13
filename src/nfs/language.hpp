@@ -1,53 +1,34 @@
 #pragma once
-
-#include "nfs/mw05/addresses.hpp"
+#include "core/borrowed_sources.hpp"
 
 #include <cstdint>
-#include <cstring>
-
-#include "core/calling_conventions.hpp"
-#include "core/game_memory.hpp"
+#include <atomic>
 
 namespace cpa::nfs
 {
-// Shared native language lookup. The phone hook supplies its original trampoline
-// so native-label clients do not reject our own patched entry point.
+// Native language operations. Applications choose texts and fallback languages.
 class CGameLanguage final
 {
 public:
-    void SetOriginalLookup(const void* original)
-    {
-        m_originalLookup = original;
-    }
-
-    const char* FindNativeText(std::uint32_t hash)
-    {
-        const auto* count = reinterpret_cast<const unsigned*>(GameMemory::Rebase(
-            game::address::global::LanguageStringCount
-        ));
-        if (!GameMemory::IsReadable(count, sizeof(*count)) || !*count)
-        {
-            return nullptr;
-        }
-        const void* address = m_originalLookup
-                                  ? m_originalLookup
-                                  : reinterpret_cast<const void*>(GameMemory::Rebase(
-                                      game::address::function::GetLocalizedString
-                                  ));
-        constexpr std::uint8_t signature[] = {0x53, 0x8B, 0x1D, 0x80, 0xCF, 0x91, 0x00};
-        if (!GameMemory::IsExecutableAddress(address) || !GameMemory::IsReadable(address, sizeof(signature)) ||
-            std::memcmp(address, signature, sizeof(signature)) != 0)
-        {
-            return nullptr;
-        }
-        // Hash in EDX, unused ECX, char* result in EAX. The trampoline copies
-        // complete original instructions, then resumes after the patched entry.
-        using Lookup = const char*(CPA_FASTCALL*)(void*, std::uint32_t);
-        const char* text = reinterpret_cast<Lookup>(const_cast<void*>(address))(nullptr, hash);
-        return GameMemory::IsReadable(text, 1u) && *text ? text : nullptr;
-    }
+    CGameLanguage() = default;
+    CGameLanguage(const CGameLanguage&) = delete;
+    CGameLanguage& operator=(const CGameLanguage&) = delete;
+    // true means handled, including an explicitly absent (null) string.
+    // Returned text is borrowed; the provider owns its storage.
+    using TextSource = bool (*)(void* owner, std::uint32_t key, const char*& text);
+    bool AddTextSource(TextSource source, void* owner);
+    void RemoveTextSource(void* owner) { m_sources.Remove(owner); }
+    const char* FindText(std::uint32_t hash, void* nativeContext = nullptr) const;
+    void SetOriginalLookup(const void* original) { m_originalLookup = original; }
+    const char* FindNativeText(std::uint32_t hash);
+    static std::uint32_t HashKey(const char* name);
+    bool IsLanguage(std::uint32_t language) const;
+    // Encode using the live frontend character map. The caller owns the buffer
+    // and chooses fallback text. Returns false when the native path is unavailable.
+    bool EncodeText(const wchar_t* text, char* buffer, int capacity) const;
 
 private:
-    const void* m_originalLookup = nullptr;
+    std::atomic<const void*> m_originalLookup{nullptr};
+    BorrowedSources<TextSource> m_sources;
 };
 } // namespace cpa::nfs
