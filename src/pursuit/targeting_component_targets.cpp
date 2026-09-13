@@ -621,7 +621,8 @@ void TargetingComponent::SynchronizeRacerHeat()
 
 PursuitTargetContext* TargetingComponent::SelectBalancedTarget(
     native::IVehicle* copVehicle,
-    bool actionableViolationOnly
+    bool actionableViolationOnly,
+    bool raceTargetsOnly
 )
 {
     const Vector3* copPosition = g_pGame->pVehicles->GetVehicle(copVehicle).GetPosition();
@@ -632,7 +633,9 @@ PursuitTargetContext* TargetingComponent::SelectBalancedTarget(
     for (int i = 0; i < g_pGame->pPursuit->Pursuit().TargetCount(); ++i)
     {
         auto& target = g_pGame->pPursuit->Pursuit().GetTargets()[i];
-        if (target.arrestedInFreeRoam || !IsCurrentWorldTarget(target))
+        if ((raceTargetsOnly && target.source != EPursuitTargetSource::Race) ||
+            target.arrestedInFreeRoam || !IsCurrentWorldTarget(target) ||
+            (target.source == EPursuitTargetSource::Race && !g_pGame->pRace->RacerInfoAllowsTarget(target.simable)))
         {
             continue;
         }
@@ -844,6 +847,137 @@ bool TargetingComponent::IsPoliceVehicle(native::IVehicle* vehicle, native::IVeh
                   ));
 }
 
+void TargetingComponent::ResetRaceCopAssignments()
+{
+    m_raceCopAssignments.clear();
+    m_copAssignmentRace = nullptr;
+    m_copAssignmentGeneration = 0;
+}
+
+void TargetingComponent::ObserveRaceCopAssignments()
+{
+    const auto race = g_pGame->pRace->GetStatus();
+    if (!g_pGame->pPursuit->PoliceRuntimeHooksActive() || !race.IsActivelyRacing() || !race.GetParameters())
+    {
+        ResetRaceCopAssignments();
+        return;
+    }
+    const auto generation = g_pGame->pWorld->GetGeneration();
+    if (m_copAssignmentRace != race.GetParameters() || m_copAssignmentGeneration != generation)
+    {
+        ResetRaceCopAssignments();
+        m_copAssignmentRace = race.GetParameters();
+        m_copAssignmentGeneration = generation;
+    }
+    const auto roster = g_pGame->pAI->GetCopManager().GetPoliceVehicleRoster();
+    m_raceCopAssignments.erase(std::remove_if(m_raceCopAssignments.begin(), m_raceCopAssignments.end(),
+        [&](const RaceCopAssignment& entry)
+        {
+            const auto cop = g_pGame->pWorld->ResolveVehicle(entry.cop);
+            return !cop.IsValid() || !cop.IsActive() || cop.IsDestroyed() || !roster.Contains(cop.GetNativeObject());
+        }), m_raceCopAssignments.end());
+
+    for (int i = 0; i < roster.GetCount(); ++i)
+    {
+        const auto cop = g_pGame->pVehicles->GetVehicle(roster.GetVehicle(i));
+        const auto ai = cop.GetAIVehiclePtr();
+        if (!cop.IsValid() || !cop.IsActive() || cop.IsDestroyed() ||
+            cop.GetNativeObject() == g_pGame->pPlayer->PolicePlayer().GetVehicle() || !ai.IsPoliceCar())
+        {
+            continue;
+        }
+        const auto reference = g_pGame->pWorld->TrackVehicle(cop);
+        if (!reference.handle)
+        {
+            continue;
+        }
+        auto entry = std::find_if(m_raceCopAssignments.begin(), m_raceCopAssignments.end(),
+            [&](const RaceCopAssignment& value)
+            {
+                return value.cop.handle == reference.handle && value.cop.generation == reference.generation;
+            });
+        const auto pursuit = ai.GetPursuit();
+        auto* offender = pursuit.IsValid() ? pursuit.GetTargetSimable() : ai.GetTarget().GetSimable();
+        if (entry == m_raceCopAssignments.end())
+        {
+            if (!race.ContainsRacer(offender))
+            {
+                continue;
+            }
+            m_raceCopAssignments.push_back({reference, {}, false});
+            entry = m_raceCopAssignments.end() - 1;
+        }
+        if (race.ContainsRacer(offender) && !entry->awaitingReplacement)
+        {
+            entry->target = g_pGame->pWorld->TrackVehicle(g_pGame->pVehicles->GetSimable(offender).GetVehicle());
+        }
+        const auto previous = g_pGame->pWorld->ResolveVehicle(entry->target).GetSimable().GetNativeObject();
+        const auto* tracked = FindPursuitTarget(previous);
+        const bool arrested = previous && (race.FindRacer(previous).IsBusted() ||
+            g_pGame->pRace->Race().IsArrestedOpponent(race.GetParameters(), previous) ||
+            (tracked && tracked->arrestedInFreeRoam) ||
+            (pursuit.IsValid() && offender == previous &&
+                (pursuit.IsPerpBusted() || pursuit.GetPursuitStatus() == PursuitStatus::Busted)));
+        entry->awaitingReplacement = entry->awaitingReplacement || arrested;
+        // Only actual membership completes an asynchronous manager request.
+        if (entry->awaitingReplacement && pursuit.IsValid() && offender != previous &&
+            race.ContainsRacer(offender) && g_pGame->pRace->RacerInfoAllowsTarget(offender) &&
+            !cpa::nfs::IsCompletedPursuit(pursuit.GetPursuitStatus(), pursuit.IsPerpBusted()))
+        {
+            entry->target = g_pGame->pWorld->TrackVehicle(g_pGame->pVehicles->GetSimable(offender).GetVehicle());
+            entry->awaitingReplacement = false;
+            g_pGame->pPlatform->LogMessage("race AI cop joined replacement pursuit after arrest");
+        }
+    }
+}
+
+bool TargetingComponent::DispatchRaceCop(native::IVehicle* vehicle, PursuitTargetContext& target)
+{
+    const auto cop = g_pGame->pVehicles->GetVehicle(vehicle);
+    const auto ai = cop.GetAIVehiclePtr();
+    const auto manager = g_pGame->pAI->GetCopManager();
+    if (!ai.IsPoliceCar() || !IsCurrentWorldTarget(target) || target.source != EPursuitTargetSource::Race ||
+        !g_pGame->pRace->RacerInfoAllowsTarget(target.simable))
+    {
+        return false;
+    }
+    const auto next = g_pGame->pAI->GetPursuit(ResolveExistingPursuitForTarget(target));
+    // Leave another unit's one-frame request intact, including PlayerCar's.
+    if (!next.IsValid() && (!manager.AllowsNewPursuits() ||
+        (manager.GetPursuitRequestVehicle() && manager.GetPursuitRequestVehicle() != vehicle)))
+    {
+        return false;
+    }
+    const auto previous = ai.GetPursuit();
+    if (previous.IsValid() && previous.GetNativeObject() != next.GetNativeObject() && !previous.RemoveVehicle(vehicle))
+    {
+        return false;
+    }
+    if (next.IsValid())
+    {
+        if (next.AddVehicle(vehicle))
+        {
+            manager.ClearPursuitRequestVehicleIf(vehicle);
+            ++target.assignedCops;
+            return true;
+        }
+        return false;
+    }
+    // StartPursuit sets inPursuit too early for PursuitRequest. Arm the
+    // personal AITarget while idle; native AddVehicle will start the chase.
+    if (!ai.StartPatrol())
+    {
+        return false;
+    }
+    ai.GetTarget().Acquire(target.simable);
+    if (ai.GetTarget().IsActive() && ai.GetTarget().GetSimable() == target.simable &&
+        manager.SetPursuitRequestVehicle(vehicle))
+    {
+        ++target.assignedCops;
+    }
+    return false; // queued is not joined; retain the hand-off until confirmed
+}
+
 void TargetingComponent::AssignCopGoal(native::IVehicleAI* ai, PursuitTargetContext* target)
 {
     if (!ai || !target || !g_pGame->pPlatform->Hooks().m_pSetCopGoal || !IsCurrentWorldTarget(*target))
@@ -860,6 +994,7 @@ void TargetingComponent::AssignCopGoal(native::IVehicleAI* ai, PursuitTargetCont
 
 void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
 {
+    ObserveRaceCopAssignments();
     for (int i = 0; i < g_pGame->pPursuit->Pursuit().TargetCount(); ++i)
     {
         g_pGame->pPursuit->Pursuit().GetTargets()[i].assignedCops = 0;
@@ -916,6 +1051,41 @@ void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
         if (copAi.HasGoal("AIGoalStaticRoadBlock") || copAi.HasGoal("AIGoalHeliRoadBlock"))
         {
             // Native roadblock AI owns formation, release and chase hand-off.
+            continue;
+        }
+        const auto reference = g_pGame->pWorld->TrackVehicle(liveVehicle);
+        auto handoff = std::find_if(m_raceCopAssignments.begin(), m_raceCopAssignments.end(),
+            [&](const RaceCopAssignment& entry)
+            {
+                return entry.cop.handle == reference.handle && entry.cop.generation == reference.generation;
+            });
+        if (handoff != m_raceCopAssignments.end() && handoff->awaitingReplacement)
+        {
+            // Radio assignment within this race does not require the next
+            // racer to pass through this cop's local detection radius again.
+            auto* replacement = SelectBalancedTarget(vehicle, false, true);
+            if (replacement && replacement->source == EPursuitTargetSource::Race &&
+                g_pGame->pRace->RacerInfoAllowsTarget(replacement->simable))
+            {
+                if (DispatchRaceCop(vehicle, *replacement))
+                {
+                    handoff->target = replacement->worldVehicle;
+                    handoff->awaitingReplacement = false;
+                    g_pGame->pPlatform->LogMessage("race AI cop transferred to replacement pursuit after arrest");
+                }
+            }
+            else
+            {
+                const auto previous = copAi.GetPursuit();
+                if (!previous.IsValid() || previous.RemoveVehicle(vehicle))
+                {
+                    g_pGame->pAI->GetCopManager().ClearPursuitRequestVehicleIf(vehicle);
+                    if (copAi.StartPatrol())
+                    {
+                        liveVehicle.SetPoliceLights(false);
+                    }
+                }
+            }
             continue;
         }
         if (copAi.HasGoal("AIGoalPatrol"))

@@ -509,6 +509,8 @@ void CPursuitSystem::OnRegisterPolicePlayerWithNewPursuitTask(
 void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
 {
     g_pGame->RefreshWorld();
+    // Remember the offender before native busted cleanup clears cop targets.
+    m_targeting.ObserveRaceCopAssignments();
     const auto copManager = g_pGame->pAI->GetCopManager(manager);
     if (!PoliceRuntimeHooksActive())
     {
@@ -575,6 +577,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
         g_pGame->pPlayer->PolicePlayer().GetPursuitAI().SetNativePursuitRetention(false);
     }
     g_pGame->pPlatform->Hooks().m_pCopManagerUpdate(manager);
+    m_targeting.ObserveRaceCopAssignments();
     m_backup.SynchronizePoliceBackup(manager, true);
 
     if (m_pursuit.RequestInFlightVehicle())

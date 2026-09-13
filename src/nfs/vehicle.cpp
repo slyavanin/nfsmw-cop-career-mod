@@ -132,6 +132,13 @@ bool IVehicleAIView::IsPoliceUnit() const
            table == reinterpret_cast<void*>(GameMemory::Rebase(game::address::vtable::AiHelicopter));
 }
 
+bool IVehicleAIView::IsPoliceCar() const
+{
+    auto* ai = GetNativeObject();
+    return ai && *reinterpret_cast<void**>(ai) == reinterpret_cast<void*>(
+        GameMemory::Rebase(game::address::vtable::AiCopCarVehicleInterface));
+}
+
 bool IVehicleAIView::HasGoal(const char* name) const
 {
     // AICopCar::SetGoal (422480) stores the hash at primary+C4 = IVehicleAI+78.

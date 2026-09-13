@@ -52,6 +52,7 @@ public:
     bool IsValid() const;
     NativeType* GetNativeObject() const;
     bool IsPoliceUnit() const;
+    bool IsPoliceCar() const;
     bool HasGoal(const char* name) const;
     bool StartPatrol() const;
     IPursuitAIView GetPursuitAI() const;

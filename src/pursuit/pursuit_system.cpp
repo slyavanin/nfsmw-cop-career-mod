@@ -48,6 +48,7 @@ using namespace cpa::hooks;
 
 void CPursuitSystem::Reset()
 {
+    m_targeting.ResetRaceCopAssignments();
     g_pGame->pPlayer->Session().Reset();
     m_pursuit.Reset();
     g_pGame->pSound->Radio().Clear();

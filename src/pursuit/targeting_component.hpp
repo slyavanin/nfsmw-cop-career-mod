@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include <windows.h>
 
 namespace cpa::runtime
@@ -67,11 +68,27 @@ public:
     bool IsCurrentWorldTarget(const PursuitTargetContext& target, bool requireStable = true);
     void RefreshFreeRoamTargets(native::IVehicle* playerVehicle, native::ISimable* playerSimable);
     void SynchronizeRacerHeat();
-    PursuitTargetContext* SelectBalancedTarget(native::IVehicle* copVehicle, bool actionableViolationOnly = false);
+    PursuitTargetContext* SelectBalancedTarget(
+        native::IVehicle* copVehicle,
+        bool actionableViolationOnly = false,
+        bool raceTargetsOnly = false
+    );
     void RefreshNativePursuitState();
     void RetargetAllCops(native::IVehicle* playerVehicle, native::ISimable* playerSimable, native::ISimable* racer);
+    void ObserveRaceCopAssignments();
+    void ResetRaceCopAssignments();
 
 private:
+    struct RaceCopAssignment
+    {
+        WorldVehicleRef cop;
+        WorldVehicleRef target;
+        bool awaitingReplacement = false;
+    };
+    bool DispatchRaceCop(native::IVehicle* vehicle, PursuitTargetContext& target);
+    std::vector<RaceCopAssignment> m_raceCopAssignments;
+    native::GRaceParameters* m_copAssignmentRace = nullptr;
+    std::uint32_t m_copAssignmentGeneration = 0;
     native::IPursuit* ResolveExistingPursuitForTarget(PursuitTargetContext& offender);
     bool JoinExistingPursuitTarget(
         native::IVehicle* playerVehicle,
