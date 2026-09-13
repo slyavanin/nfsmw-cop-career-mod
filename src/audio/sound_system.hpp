@@ -27,11 +27,9 @@ struct SoundAiRegistrationUpdate;
 
 namespace cpa::runtime
 {
-
 // Coordinates police siren, lights, radio and music through native audio adapters.
 class CSoundSystem final
 {
-private:
     nfs::SoundAiFacade m_soundAI;
     nfs::CInteractiveMusicFlow m_interactiveMusic;
     PoliceRadioController m_radio;
@@ -42,22 +40,27 @@ private:
 public:
     nfs::SoundAiFacade* const pSpeech = &m_soundAI;
     nfs::CInteractiveMusicFlow* const pMusic = &m_interactiveMusic;
+
     PoliceRadioController& Radio()
     {
         return m_radio;
     }
+
     PoliceBullhornController& Bullhorn()
     {
         return m_bullhorn;
     }
+
     CPolicePursuitMusic& PursuitMusic()
     {
         return m_pursuitMusic;
     }
+
     PoliceUnitSoundRegistration& PlayerVoice()
     {
         return m_playerVoice;
     }
+
     nfs::ActiveVehicleAudioList GetVehicleAudio() const;
     CSoundSystem() = default;
     CSoundSystem(const CSoundSystem&) = delete;
@@ -83,7 +86,11 @@ public:
         return m_audioState;
     }
 
-    void SynchronizePlayerSoundAiRegistration(native::IVehicle* playerVehicle, native::ISimable* playerSimable, bool registrationAllowed);
+    void SynchronizePlayerSoundAiRegistration(
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        bool registrationAllowed
+    );
     void SynchronizePoliceRadioContext();
     void StopPolicePursuitMusic(bool preserveContinuation = false);
     void SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle, bool policeArrestRace);

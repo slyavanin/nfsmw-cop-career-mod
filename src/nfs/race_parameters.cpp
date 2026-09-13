@@ -38,10 +38,8 @@ float GRaceParametersView::GetMaximumHeatLevel() const
     native::GRaceParameters* pParameters = m_object;
     const auto address = GameMemory::Rebase(game::address::function::GetRaceMaximumHeatLevel);
     const auto* code = reinterpret_cast<const std::uint8_t*>(address);
-    if (!IsValid() || !GameMemory::IsReadable(
-            code,
-            sizeof(profile::kExpectedGetRaceMaximumHeatLevelPrologue)
-        ) || std::memcmp(
+    if (!IsValid() || !GameMemory::IsReadable(code, sizeof(profile::kExpectedGetRaceMaximumHeatLevelPrologue)) ||
+        std::memcmp(
             code,
             profile::kExpectedGetRaceMaximumHeatLevelPrologue,
             sizeof(profile::kExpectedGetRaceMaximumHeatLevelPrologue)

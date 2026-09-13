@@ -26,9 +26,12 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
 
     constexpr std::size_t stolenSize = sizeof(kExpectedScriptSpawnCopPrologue);
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookScriptSpawnCop,
-            m_hooks.m_pScriptSpawnCop, m_hooks.m_pScriptSpawnCopTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookScriptSpawnCop,
+        m_hooks.m_pScriptSpawnCop,
+        m_hooks.m_pScriptSpawnCopTrampoline
+    ))
     {
         return false;
     }
@@ -48,9 +51,12 @@ bool GameHookInstaller::InstallSetCopGoalDetour()
     }
     constexpr std::size_t stolenSize = sizeof(kExpectedSetCopGoalPrologue);
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookSetCopGoal,
-            m_hooks.m_pSetCopGoal, m_hooks.m_pSetCopGoalTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookSetCopGoal,
+        m_hooks.m_pSetCopGoal,
+        m_hooks.m_pSetCopGoalTrampoline
+    ))
     {
         return false;
     }
@@ -76,9 +82,12 @@ bool GameHookInstaller::InstallFindInterfaceHook()
         return false;
     }
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookFindInterface,
-            m_hooks.m_pFindInterface, m_hooks.m_pFindInterfaceTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookFindInterface,
+        m_hooks.m_pFindInterface,
+        m_hooks.m_pFindInterfaceTrampoline
+    ))
     {
         return false;
     }
@@ -125,22 +134,57 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
     // PlayerCar adapter. ESI is the newly created pursuit task and the broker
     // keeps the request IVehicle alive until AICopManager::Update returns.
     constexpr std::uint8_t stubTemplate[] = {
-        0x8B, 0x06,                   // mov eax, [esi]: task vtable
-        0x51,                         // push ecx: native vehicle argument
-        0x8B, 0xCE,                   // mov ecx, esi: native this = task
-        0xFF, 0x50, 0x78,             // call [eax+78h]: register vehicle
-        0x0F, 0xB6, 0xC0,             // movzx eax, al: normalize native bool
-        0x50,                         // push eax: retain result
-        0x60,                         // pushad: preserve registers around helper
-        0x8B, 0x44, 0x24, 0x20,       // mov eax, [esp+20h]: retained result
-        0x50,                         // push eax: helper result argument
-        0x56,                         // push esi: helper task argument
-        0xB8, 0, 0, 0, 0,             // mov eax, helper (patched below)
-        0xFF, 0xD0,                   // call eax
-        0x83, 0xC4, 0x08,             // add esp, 8: discard helper arguments
-        0x61,                         // popad
-        0x58,                         // pop eax: restore native result
-        0xE9, 0, 0, 0, 0              // jmp native continuation (patched below)
+        0x8B,
+        0x06,
+        // mov eax, [esi]: task vtable
+        0x51,
+        // push ecx: native vehicle argument
+        0x8B,
+        0xCE,
+        // mov ecx, esi: native this = task
+        0xFF,
+        0x50,
+        0x78,
+        // call [eax+78h]: register vehicle
+        0x0F,
+        0xB6,
+        0xC0,
+        // movzx eax, al: normalize native bool
+        0x50,
+        // push eax: retain result
+        0x60,
+        // pushad: preserve registers around helper
+        0x8B,
+        0x44,
+        0x24,
+        0x20,
+        // mov eax, [esp+20h]: retained result
+        0x50,
+        // push eax: helper result argument
+        0x56,
+        // push esi: helper task argument
+        0xB8,
+        0,
+        0,
+        0,
+        0,
+        // mov eax, helper (patched below)
+        0xFF,
+        0xD0,
+        // call eax
+        0x83,
+        0xC4,
+        0x08,
+        // add esp, 8: discard helper arguments
+        0x61,
+        // popad
+        0x58,
+        // pop eax: restore native result
+        0xE9,
+        0,
+        0,
+        0,
+        0 // jmp native continuation (patched below)
     };
     std::memcpy(stub, stubTemplate, sizeof(stubTemplate));
     const auto helper = reinterpret_cast<std::uintptr_t>(m_callbacks.RegisterPolicePlayerWithNewPursuitTask);
@@ -180,9 +224,12 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
     }
 
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookCopManagerUpdate,
-            m_hooks.m_pCopManagerUpdate, m_hooks.m_pCopManagerUpdateTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookCopManagerUpdate,
+        m_hooks.m_pCopManagerUpdate,
+        m_hooks.m_pCopManagerUpdateTrampoline
+    ))
     {
         return false;
     }

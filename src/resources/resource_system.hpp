@@ -15,17 +15,18 @@ public:
     {
         return m_loader;
     }
+
     const CLzcResourceLoader& Loader() const
     {
         return m_loader;
     }
+
     bool IsInstalled() const
     {
         return m_loader.IsInstalled();
     }
-    bool Install(
-    CLzcResourceLoader::LogFn log, CLzcResourceLoader::ResourceReadyFn iconReady
-    )
+
+    bool Install(CLzcResourceLoader::LogFn log, CLzcResourceLoader::ResourceReadyFn iconReady)
     {
         return m_loader.Install(log, iconReady);
     }

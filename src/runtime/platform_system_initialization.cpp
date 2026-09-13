@@ -21,9 +21,7 @@ namespace cpa::runtime
 using namespace cpa::hooks;
 using namespace cpa::profile;
 
-void CPlatformSystem::DebugWrite(
-const char* message
-)
+void CPlatformSystem::DebugWrite(const char* message)
 {
     g_pGame->pPlatform->pLogger->Write(message, m_config.m_bDebugLog);
 }
@@ -111,12 +109,14 @@ void CPlatformSystem::LoadConfiguration()
 
 bool CPlatformSystem::ValidateRacerHeatCapability()
 {
-    const auto* setter = reinterpret_cast<const std::uint8_t*>(
-    g_pGame->pPlatform->pMemory->Rebase(game::address::function::SetPerpetratorHeat)
-    );
-    if (
-    !g_pGame->pPlatform->pMemory->IsReadable(setter, sizeof(kExpectedSetPerpetratorHeatPrologue)) ||
-    std::memcmp(setter, kExpectedSetPerpetratorHeatPrologue, sizeof(kExpectedSetPerpetratorHeatPrologue)) != 0)
+    const auto* setter = reinterpret_cast<const std::uint8_t*>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::function::SetPerpetratorHeat
+    ));
+    if (!g_pGame->pPlatform->pMemory->IsReadable(setter, sizeof(kExpectedSetPerpetratorHeatPrologue)) || std::memcmp(
+            setter,
+            kExpectedSetPerpetratorHeatPrologue,
+            sizeof(kExpectedSetPerpetratorHeatPrologue)
+        ) != 0)
     {
         SRacerHeatConfiguration configuration{};
         configuration.m_bEnabled = false;
@@ -126,6 +126,4 @@ bool CPlatformSystem::ValidateRacerHeatCapability()
     }
     return true;
 }
-
-
 } // namespace cpa::runtime

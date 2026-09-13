@@ -8,5 +8,4 @@ CGame gameInstance;
 }
 
 CGame* const g_pGame = &gameInstance;
-
 } // namespace cpa

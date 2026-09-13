@@ -83,11 +83,11 @@ public:
 
     void SynchronizeSelectedCars(std::uint32_t nSelectedRacerCar, std::uint32_t nSelectedServiceCar);
     PoliceCampaignResult RecordRaceResult(
-    bool bVictory,
-    std::uint8_t nArrests,
-    std::uint8_t nEscapedSuspects,
-    std::uint32_t nCashReward,
-    std::uint8_t nBlacklistOpponentBin = 0u
+        bool bVictory,
+        std::uint8_t nArrests,
+        std::uint8_t nEscapedSuspects,
+        std::uint32_t nCashReward,
+        std::uint8_t nBlacklistOpponentBin = 0u
     );
     bool PendingFleetNotification(std::size_t& nFleetIndex) const;
     bool MarkFleetNotificationShown(std::size_t nFleetIndex);

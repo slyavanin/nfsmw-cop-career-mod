@@ -59,9 +59,8 @@ float BackupComponent::BackupCountdownSeconds(native::IPursuit* pursuit, DWORD n
     }
     // The initial support bridge can have no native wave countdown.
     // Its bounded deadline is a fallback, never a veto on later waves.
-    if (
-    !pursuit || m_backupState.m_pPendingBackupPursuit != pursuit || !m_backupState.m_dwBackupRequestSince ||
-    !g_pGame->pPlatform->Configuration().m_dwBackupArrivalMs)
+    if (!pursuit || m_backupState.m_pPendingBackupPursuit != pursuit || !m_backupState.m_dwBackupRequestSince || !
+        g_pGame->pPlatform->Configuration().m_dwBackupArrivalMs)
     {
         return 0.0f;
     }
@@ -74,7 +73,12 @@ float BackupComponent::BackupCountdownSeconds(native::IPursuit* pursuit, DWORD n
            numeric::MillisecondsPerSecond;
 }
 
-void BackupComponent::AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit, DWORD now) const
+void BackupComponent::AppendBackupCountdownToHudText(
+    char* text,
+    int textCapacity,
+    native::IPursuit* pursuit,
+    DWORD now
+) const
 {
     if (!text || textCapacity <= 1)
     {
@@ -145,21 +149,20 @@ void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManage
     }
     // The manager's roadblock queue is independent of this mobile unit.
     // Do not consume or cancel a roadblock when a mobile cop joins.
-    const bool trackedRequestCompleted =
-    m_backupState.m_pPendingBackupPursuit == pursuit && liveUnits > m_backupState.m_nBackupLiveUnitsAtRequest;
+    const bool trackedRequestCompleted = m_backupState.m_pPendingBackupPursuit == pursuit && liveUnits > m_backupState.
+                                         m_nBackupLiveUnitsAtRequest;
     if (trackedRequestCompleted || nfs::IsCompletedPursuit(status, g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted()))
     {
         ResetPendingBackupCountdown();
     }
-    else if (
-    m_backupState.m_pPendingBackupPursuit == pursuit && mayDispatchFallback &&
-    !g_pGame->pAI->GetPursuit(pursuit).IsInCooldown() &&
-    m_backupState.m_nBackupFallbackAttempts < kBackupFallbackMaximumAttempts &&
-    static_cast<LONG>(now - m_backupState.m_dwBackupFallbackAttemptAt) >= 0 &&
-    g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle[0])
+    else if (m_backupState.m_pPendingBackupPursuit == pursuit && mayDispatchFallback && !g_pGame->pAI->
+             GetPursuit(pursuit).IsInCooldown() && m_backupState.m_nBackupFallbackAttempts <
+             kBackupFallbackMaximumAttempts && static_cast<LONG>(now - m_backupState.m_dwBackupFallbackAttemptAt) >= 0
+             && g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle[0])
     {
-        native::ISimable* target =
-        g_pGame->pAI->GetTarget(g_pGame->pAI->GetPursuit(pursuit).GetTarget().GetNativeObject()).GetSimable();
+        native::ISimable* target = g_pGame->pAI->GetTarget(
+            g_pGame->pAI->GetPursuit(pursuit).GetTarget().GetNativeObject()
+        ).GetSimable();
         if (target && target == g_pGame->pPlayer->Session().activeTarget)
         {
             const int attempt = m_backupState.m_nBackupFallbackAttempts;
@@ -167,7 +170,10 @@ void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManage
             if (!dispatched && attempt == 0 && g_pGame->pPlatform->Hooks().m_pScriptSpawnCop)
             {
                 g_pGame->pPlatform->Hooks().m_pScriptSpawnCop(
-                target, g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle, true, false
+                    target,
+                    g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle,
+                    true,
+                    false
                 );
                 dispatched = true;
             }
@@ -176,14 +182,14 @@ void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManage
             static constexpr std::size_t kLineCapacity = 288;
             char line[kLineCapacity]{};
             wsprintfA(
-            line,
-            "backup arrival fallback: pursuit=%p target=%p vehicle=%s attempt=%ld/%ld serviceDispatched=%ld",
-            pursuit,
-            target,
-            g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle,
-            attempt + 1,
-            kBackupFallbackMaximumAttempts,
-            dispatched ? 1L : 0L
+                line,
+                "backup arrival fallback: pursuit=%p target=%p vehicle=%s attempt=%ld/%ld serviceDispatched=%ld",
+                pursuit,
+                target,
+                g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle,
+                attempt + 1,
+                kBackupFallbackMaximumAttempts,
+                dispatched ? 1L : 0L
             );
             g_pGame->pPlatform->LogMessage(line);
         }
@@ -213,8 +219,8 @@ int BackupComponent::OnPursuitSupportRequest(native::IPursuit* pursuit)
     // This hook is IPursuit::RequestRoadBlock, not the mobile support queue.
     // Never synthesize a roadblock to seed the first reinforcement.
     return g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest
-           ? g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest(pursuit)
-           : 0;
+               ? g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest(pursuit)
+               : 0;
 }
 
 void BackupComponent::BeginBackupCountdown(native::IPursuit* pursuit, int liveUnits, DWORD now)
@@ -366,7 +372,11 @@ bool BackupComponent::DispatchPoliceBackupAtSafeTransform(native::ISimable* targ
     // with a collision-free point on the target's current road direction
     // instead of asking the service to materialize a cop on the racer.
     return g_pGame->pAI->pCopSpawn->Enqueue(
-    spawnPosition, heading, g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle, true, false
+        spawnPosition,
+        heading,
+        g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle,
+        true,
+        false
     );
 }
 } // namespace cpa::runtime

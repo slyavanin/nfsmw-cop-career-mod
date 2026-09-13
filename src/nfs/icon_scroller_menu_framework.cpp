@@ -324,18 +324,18 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
     // React callback can consume the press. Decide at the screen boundary.
     bool consumed = false;
     bool dispatched = false;
-    if (
-    pScreen == m_pActiveScreen && nMessage == game::feng_message::ButtonPressed &&
-    GameMemory::IsReadable(pScreen, game::layout::IconScrollerAcceptEnabled + 1u) &&
-    game::Field<std::uint8_t>(pScreen, game::layout::IconScrollerAcceptEnabled))
+    if (pScreen == m_pActiveScreen && nMessage == game::feng_message::ButtonPressed && GameMemory::IsReadable(
+            pScreen,
+            game::layout::IconScrollerAcceptEnabled + 1u
+        ) && game::Field<std::uint8_t>(pScreen, game::layout::IconScrollerAcceptEnabled))
     {
         void* option = game::Field<void*>(pScreen, game::layout::IconScrollerCurrentOption);
         auto* item = FindActiveItem(option);
-        if (
-        item && item->pDescriptor->pActivate && GameMemory::IsReadable(option, game::layout::IconOptionSize) &&
-        !game::Field<std::uint8_t>(option, game::layout::IconOptionInputBlocked) &&
-        !game::Field<std::uint8_t>(option, game::layout::IconOptionLocked) &&
-        game::Field<void*>(option, game::layout::IconOptionBoundObject) == pObject)
+        if (item && item->pDescriptor->pActivate && GameMemory::IsReadable(option, game::layout::IconOptionSize) && !
+            game::Field<std::uint8_t>(option, game::layout::IconOptionInputBlocked) && !game::Field<std::uint8_t>(
+                option,
+                game::layout::IconOptionLocked
+            ) && game::Field<void*>(option, game::layout::IconOptionBoundObject) == pObject)
         {
             SAction action{};
             action.nItem = FindActiveItemIndex(option);
@@ -549,7 +549,9 @@ void CIconScrollerMenuFramework::RefreshPresentation(void* pScreen)
         ...
     );
     const auto pSetText = GameMemory::RebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
-    const auto pSetNamedText = GameMemory::RebasedFunction<TSetNamedText>(game::address::function::FEngSetNamedFormattedText);
+    const auto pSetNamedText = GameMemory::RebasedFunction<TSetNamedText>(
+        game::address::function::FEngSetNamedFormattedText
+    );
     const char* const szPackageName = game::Field<const char*>(pScreen, game::layout::FrontendScreenPackageName);
     void* const pCurrentOption = game::Field<void*>(pScreen, game::layout::IconScrollerCurrentOption);
     const std::uint32_t nSelectedItem = FindActiveItemIndex(pCurrentOption);

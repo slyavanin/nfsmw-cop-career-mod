@@ -61,18 +61,28 @@ TCreateDirectGenericDialog ResolveFactory()
 }
 } // namespace
 
-bool CFrontendDialog::RememberDialog(
-std::uint32_t request, const char* text
-)
-{
-    m_pendingRequest = request;
-    m_pendingText = request ? text : "";
-    return request != 0u;
-}
-
 bool CFrontendDialog::IsSupported()
 {
     return ResolveFactory() != nullptr;
+}
+
+void CFrontendDialog::OnPackageReady(const char* packageName)
+{
+    if (!m_pendingRequest || !packageName || (lstrcmpiA(packageName, "Dialog.fng") && lstrcmpiA(
+                                                  packageName,
+                                                  "InGameDialog.fng"
+                                              )))
+    {
+        return;
+    }
+    const auto* current = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(kCurrentDialogRequest));
+    if (GameMemory::IsReadable(current) && *current == m_pendingRequest)
+    {
+        CFEngPackage package(packageName);
+        package.SetLiteralTextNode(kDialogBody, m_pendingText.c_str());
+    }
+    m_pendingRequest = 0;
+    m_pendingText.clear();
 }
 
 bool CFrontendDialog::ShowOk(const char* szOwnerPackage, const char* szText)
@@ -87,16 +97,19 @@ bool CFrontendDialog::ShowOk(const char* szOwnerPackage, const char* szText)
         return false;
     }
 
-    return RememberDialog(createDialog(
-               szOwnerPackage,
-               kDialogPackage,
-               1u,
-               kOkButtonLanguageHash,
-               DismissedMessage,
-               DismissedMessage,
-               "%s",
-               szText
-           ), szText);
+    return RememberDialog(
+        createDialog(
+            szOwnerPackage,
+            kDialogPackage,
+            1u,
+            kOkButtonLanguageHash,
+            DismissedMessage,
+            DismissedMessage,
+            "%s",
+            szText
+        ),
+        szText
+    );
 }
 
 bool CFrontendDialog::ShowYesNo(
@@ -137,34 +150,28 @@ bool CFrontendDialog::ShowYesNo(
         const char*,
         ...
     );
-    return RememberDialog(reinterpret_cast<Create>(const_cast<std::uint8_t*>(code))(
-               ownerPackage,
-               "",
-               1u,
-               game::dialog::YesLanguageHash,
-               game::dialog::NoLanguageHash,
-               yesResponse,
-               noResponse,
-               noResponse,
-               1u,
-               "%s",
-               text
-           ), text);
+    return RememberDialog(
+        reinterpret_cast<Create>(const_cast<std::uint8_t*>(code))(
+            ownerPackage,
+            "",
+            1u,
+            game::dialog::YesLanguageHash,
+            game::dialog::NoLanguageHash,
+            yesResponse,
+            noResponse,
+            noResponse,
+            1u,
+            "%s",
+            text
+        ),
+        text
+    );
 }
 
-void CFrontendDialog::OnPackageReady(const char* packageName)
+bool CFrontendDialog::RememberDialog(std::uint32_t request, const char* text)
 {
-    if (
-    !m_pendingRequest || !packageName ||
-    (lstrcmpiA(packageName, "Dialog.fng") && lstrcmpiA(packageName, "InGameDialog.fng")))
-        return;
-    const auto* current = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(kCurrentDialogRequest));
-    if (GameMemory::IsReadable(current) && *current == m_pendingRequest)
-    {
-        CFEngPackage package(packageName);
-        package.SetLiteralTextNode(kDialogBody, m_pendingText.c_str());
-    }
-    m_pendingRequest = 0;
-    m_pendingText.clear();
+    m_pendingRequest = request;
+    m_pendingText = request ? text : "";
+    return request != 0u;
 }
 } // namespace cpa::nfs

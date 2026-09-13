@@ -9,6 +9,14 @@
 
 namespace cpa
 {
+void CodePatcher::WriteRelativeJump(std::uint8_t* instruction, const void* destination)
+{
+    instruction[0] = x86::JumpRelative;
+    const auto displacement = reinterpret_cast<std::intptr_t>(destination) - reinterpret_cast<std::intptr_t>(
+                                  instruction + x86::RelativeBranchSize);
+    std::memcpy(instruction + x86::RelativeDisplacementOffset, &displacement, sizeof(displacement));
+}
+
 std::uint8_t* CodePatcher::CreateTrampoline(std::uint8_t* target, std::size_t stolenSize)
 {
     if (stolenSize < x86::RelativeBranchSize || !GameMemory::IsReadable(target, stolenSize))
@@ -17,7 +25,10 @@ std::uint8_t* CodePatcher::CreateTrampoline(std::uint8_t* target, std::size_t st
     }
     const auto size = stolenSize + x86::RelativeBranchSize;
     auto* trampoline = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE
+        nullptr,
+        size,
+        MEM_COMMIT | MEM_RESERVE,
+        PAGE_EXECUTE_READWRITE
     ));
     if (trampoline)
     {
@@ -26,11 +37,6 @@ std::uint8_t* CodePatcher::CreateTrampoline(std::uint8_t* target, std::size_t st
         FlushInstructionCache(GetCurrentProcess(), trampoline, size);
     }
     return trampoline;
-}
-
-void CodePatcher::ReleaseTrampoline(std::uint8_t* trampoline)
-{
-    VirtualFree(trampoline, 0, MEM_RELEASE);
 }
 
 bool CodePatcher::RedirectJump(std::uint8_t* target, const void* destination, std::size_t size)
@@ -50,14 +56,6 @@ bool CodePatcher::RedirectJump(std::uint8_t* target, const void* destination, st
     VirtualProtect(target, size, oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), target, size);
     return true;
-}
-
-void CodePatcher::WriteRelativeJump(std::uint8_t* instruction, const void* destination)
-{
-    instruction[0] = x86::JumpRelative;
-    const auto displacement = reinterpret_cast<std::intptr_t>(destination) - reinterpret_cast<std::intptr_t>(
-                                  instruction + x86::RelativeBranchSize);
-    std::memcpy(instruction + x86::RelativeDisplacementOffset, &displacement, sizeof(displacement));
 }
 
 bool CodePatcher::Patch(
@@ -86,5 +84,10 @@ bool CodePatcher::Patch(
     VirtualProtect(address, size, oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), address, size);
     return true;
+}
+
+void CodePatcher::ReleaseTrampoline(std::uint8_t* trampoline)
+{
+    VirtualFree(trampoline, 0, MEM_RELEASE);
 }
 } // namespace cpa

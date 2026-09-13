@@ -31,9 +31,7 @@ BraceWrapping:
   SplitEmptyFunction: true
   SplitEmptyRecord: true
   SplitEmptyNamespace: true
-BreakAfterOpenBracketFunction: true
 BreakBeforeBraces: Custom
-BreakBeforeCloseBracketFunction: true
 BreakConstructorInitializers: AfterColon
 BreakConstructorInitializersBeforeComma: false
 BreakFunctionDefinitionParameters: true

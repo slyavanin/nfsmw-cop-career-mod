@@ -13,7 +13,6 @@ namespace cpa
 // Owns frontend controllers; package views are resolved for each UI operation.
 class CFrontendSystem final
 {
-private:
     nfs::CMainMenuFramework m_mainMenu;
     nfs::CIconScrollerMenuFramework m_iconScroller;
     career::CPoliceCareerMenu m_careerMenu;
@@ -29,21 +28,23 @@ public:
     nfs::CFrontendDialog* const pDialog = &m_dialog;
     nfs::CGameLanguage* const pLanguage = &m_language;
     nfs::CFEngScreenFactoryRegistry* const pScreenFactories = &m_screenFactories;
+
     nfs::CMainMenuFramework& MainMenuFramework()
     {
         return m_mainMenu;
     }
+
     career::CPoliceCareerMenu& PoliceCareerMenu()
     {
         return m_careerMenu;
     }
+
     nfs::CIconScrollerMenuFramework& IconScrollerMenuFramework()
     {
         return m_iconScroller;
     }
-    nfs::CFEngPackage GetPackage(
-    const char* name
-    ) const
+
+    nfs::CFEngPackage GetPackage(const char* name) const
     {
         return nfs::CFEngPackage(name);
     }

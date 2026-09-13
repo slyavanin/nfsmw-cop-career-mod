@@ -43,7 +43,8 @@ int IPursuitView::GetNumCops() const
 {
     using Function = int(CPA_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::ExecutableVirtualFunction<Function>(
-        m_pNativePursuit, game::slot::PursuitCopCount
+        m_pNativePursuit,
+        game::slot::PursuitCopCount
     );
     return function ? function(m_pNativePursuit) : 0;
 }
@@ -52,7 +53,8 @@ int IPursuitView::GetNumCopsDestroyed() const
 {
     using Function = int(CPA_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::ExecutableVirtualFunction<Function>(
-        m_pNativePursuit, game::slot::PursuitDestroyedCopCount
+        m_pNativePursuit,
+        game::slot::PursuitDestroyedCopCount
     );
     return IsValid() && function ? function(m_pNativePursuit) : 0;
 }
@@ -61,7 +63,8 @@ int IPursuitView::GetNumCopsRemainingInWave() const
 {
     using Function = int(CPA_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::ExecutableVirtualFunction<Function>(
-        m_pNativePursuit, game::slot::PursuitHudUnitCount
+        m_pNativePursuit,
+        game::slot::PursuitHudUnitCount
     );
     return function ? function(m_pNativePursuit) : 0;
 }
@@ -70,7 +73,8 @@ float IPursuitView::GetPursuitDuration() const
 {
     using Function = float(CPA_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::ExecutableVirtualFunction<Function>(
-        m_pNativePursuit, game::slot::PursuitElapsedSeconds
+        m_pNativePursuit,
+        game::slot::PursuitElapsedSeconds
     );
     return function ? function(m_pNativePursuit) : 0.0f;
 }
@@ -110,7 +114,8 @@ bool IPursuitView::IsPerpInSight() const
 {
     using Function = bool(CPA_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::ExecutableVirtualFunction<Function>(
-        m_pNativePursuit, game::slot::PursuitPerpInSight
+        m_pNativePursuit,
+        game::slot::PursuitPerpInSight
     );
     return function && function(m_pNativePursuit);
 }
@@ -119,7 +124,8 @@ float IPursuitView::GetArrestProgress() const
 {
     using Function = float(CPA_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::ExecutableVirtualFunction<Function>(
-        m_pNativePursuit, game::slot::PursuitArrestProgress
+        m_pNativePursuit,
+        game::slot::PursuitArrestProgress
     );
     return function ? function(m_pNativePursuit) : 0.0f;
 }
@@ -128,7 +134,8 @@ bool IPursuitView::PursuitMeterCanShowBusted() const
 {
     using Function = bool(CPA_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::ExecutableVirtualFunction<Function>(
-        m_pNativePursuit, game::slot::PursuitCanShowBusted
+        m_pNativePursuit,
+        game::slot::PursuitCanShowBusted
     );
     return function && function(m_pNativePursuit);
 }
@@ -137,7 +144,8 @@ bool IPursuitView::IsPerpBusted() const
 {
     using Function = bool(CPA_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::ExecutableVirtualFunction<Function>(
-        m_pNativePursuit, game::slot::PursuitIsPerpBusted
+        m_pNativePursuit,
+        game::slot::PursuitIsPerpBusted
     );
     return function && function(m_pNativePursuit);
 }

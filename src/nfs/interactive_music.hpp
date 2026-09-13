@@ -52,7 +52,10 @@ class CInteractiveMusicFlow final
 public:
     using StopInteractiveMusicFn = void(CPA_THISCALL*)(void*);
     void SetStopInteractiveOriginal(StopInteractiveMusicFn original);
-    SInteractiveMusicFlowUpdate Synchronize(native::IActivity* pSoundAiActivity, const contracts::PursuitMusicRequest& update);
+    SInteractiveMusicFlowUpdate Synchronize(
+        native::IActivity* pSoundAiActivity,
+        const contracts::PursuitMusicRequest& update
+    );
     SInteractiveMusicFlowUpdate Release(native::IActivity* pSoundAiActivity);
     bool OverridePursuitControl(
         void* pMusicFlow,

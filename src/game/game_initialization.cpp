@@ -18,7 +18,7 @@ DWORD CGame::Initialize()
         pPlatform->DebugWrite("disabled in CopPlayerAlly.ini");
         return 0;
     }
-    if (!pCareer->PoliceCareerProfile().Install(&runtime::CPlatformSystem::LogMessage))
+    if (!pCareer->PoliceCareerProfile().Install(&CPlatformSystem::LogMessage))
     {
         pPlatform->DebugWrite("Police Career native profile persistence could not be installed");
     }
@@ -26,9 +26,7 @@ DWORD CGame::Initialize()
     // before the general gameplay-hook delay so CopPlayerFrontend.lzc can
     // join that exact native phase. Queuing a compressed frontend archive
     // after FrontB has completed leaves it pending in a retired allocator.
-    pResources->Install(
-    &runtime::CPlatformSystem::LogMessage, &runtime::CPlatformSystem::OnPoliceCareerIconResourceReady
-    );
+    pResources->Install(&CPlatformSystem::LogMessage, &CPlatformSystem::OnPoliceCareerIconResourceReady);
     // CARSFX controllers can be constructed during the initial world load,
     // before the delayed gameplay hooks are safe to install.
     // The stock CARSFX mixer route table has no player entry for the siren.
@@ -50,33 +48,30 @@ DWORD CGame::Initialize()
     }
     pPlatform->InstallCarSfxSirenBindHook();
     pPlatform->InstallCarSfxContainerRecorderHook();
-    if (
-    !pFrontend->PoliceCareerMenu().Register(
-    pFrontend->MainMenuFramework(),
-    pFrontend->IconScrollerMenuFramework(),
-    pCareer->PoliceCareerProfile(),
-    pCareer->FrontendCareer(),
-    &runtime::CPlatformSystem::LogMessage
-    ) ||
-    !pFrontend->MainMenuFramework().Install(
-    &runtime::CPlatformSystem::LogMessage, &runtime::CPlatformSystem::EnsurePoliceCareerIconResource
-    ) ||
-    !pFrontend->IconScrollerMenuFramework().Install(&runtime::CPlatformSystem::LogMessage))
+    if (!pFrontend->PoliceCareerMenu().Register(
+            pFrontend->MainMenuFramework(),
+            pFrontend->IconScrollerMenuFramework(),
+            pCareer->PoliceCareerProfile(),
+            pCareer->FrontendCareer(),
+            &CPlatformSystem::LogMessage
+        ) || !pFrontend->MainMenuFramework().Install(
+            &CPlatformSystem::LogMessage,
+            &CPlatformSystem::EnsurePoliceCareerIconResource
+        ) || !pFrontend->IconScrollerMenuFramework().Install(&CPlatformSystem::LogMessage))
     {
         pPlatform->DebugWrite("Police Career main-menu entry could not be installed");
     }
     pPlatform->HookInstaller().InstallFEPackageStartupHook();
     pPlatform->HookInstaller().InstallCarSelectRefreshHook();
     pPlatform->HookInstaller().InstallCarSelectNotifyHook();
-    if (
-    pPlatform->Hooks().m_bFEPackageStartupInstalled && pPlatform->Hooks().m_bCarSelectRefreshInstalled &&
-    pPlatform->Hooks().m_bCarSelectNotifyInstalled)
+    if (pPlatform->Hooks().m_bFEPackageStartupInstalled && pPlatform->Hooks().m_bCarSelectRefreshInstalled && pPlatform
+        ->Hooks().m_bCarSelectNotifyInstalled)
     {
         pCareer->pGarage->Install(
-        pFrontend->PoliceCareerMenu(),
-        pCareer->PoliceCareerProfile(),
-        pCareer->FrontendCareer(),
-        &runtime::CPlatformSystem::LogMessage
+            pFrontend->PoliceCareerMenu(),
+            pCareer->PoliceCareerProfile(),
+            pCareer->FrontendCareer(),
+            &CPlatformSystem::LogMessage
         );
     }
     if (!pPlatform->HookInstaller().InstallFindInterfaceHook())
@@ -115,10 +110,7 @@ DWORD CGame::Initialize()
     pPlayer->Lifecycle().SetCoreCapabilities(coreCapabilities);
     if (!pPlayer->Lifecycle().IsCoreReady())
     {
-        pPlatform->DebugWrite(
-        "core police capability gate rejected partial "
-        "PlayerCar integration"
-        );
+        pPlatform->DebugWrite("core police capability gate rejected partial " "PlayerCar integration");
         return 0;
     }
     pPlatform->DebugWrite("core police capability gate ready");
@@ -138,7 +130,7 @@ DWORD CGame::Initialize()
     {
         pPlatform->DebugWrite("player collision layout unavailable; track-barrier bypass disabled");
     }
-    if (!pPhysics->pCameraBarriers->Install(&runtime::CPlatformSystem::CameraBarrierFilterEnabled))
+    if (!pPhysics->pCameraBarriers->Install(&CPlatformSystem::CameraBarrierFilterEnabled))
     {
         pPlatform->DebugWrite("camera collision adapters unavailable; camera barrier filtering disabled");
     }

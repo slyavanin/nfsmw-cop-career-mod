@@ -78,11 +78,11 @@ public:
     static std::size_t CompletedRegularOperations(const PoliceCampaignState& state, std::size_t nCaseIndex);
     static bool IsWarrantUnlocked(const PoliceCampaignState& state);
     static PoliceCampaignResult RecordRaceResult(
-    PoliceCampaignState& state,
-    bool bVictory,
-    std::uint8_t nArrests,
-    std::uint8_t nEscapedSuspects,
-    std::uint8_t nBlacklistOpponentBin = 0u
+        PoliceCampaignState& state,
+        bool bVictory,
+        std::uint8_t nArrests,
+        std::uint8_t nEscapedSuspects,
+        std::uint8_t nBlacklistOpponentBin = 0u
     );
     static void Normalize(PoliceCampaignState& state);
 };

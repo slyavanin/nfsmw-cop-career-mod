@@ -32,9 +32,7 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-bool TargetingComponent::IsRacerDetected(
-native::IVehicle* playerVehicle, const PursuitTargetContext& target
-)
+bool TargetingComponent::IsRacerDetected(native::IVehicle* playerVehicle, const PursuitTargetContext& target)
 {
     const auto player = g_pGame->pVehicles->GetVehicle(playerVehicle);
     const auto racer = g_pGame->pVehicles->GetVehicle(target.vehicle);
@@ -49,8 +47,8 @@ native::IVehicle* playerVehicle, const PursuitTargetContext& target
     // perception is sampled every frame.  Never reject a newly selected
     // visible target using the previous refresh's cached distance.
     const float distanceSquared = DistanceSquared(*playerPosition, *targetPosition);
-    const float maximumDistanceSquared =
-    g_pGame->pPlatform->Configuration().m_fDetectionRange * g_pGame->pPlatform->Configuration().m_fDetectionRange;
+    const float maximumDistanceSquared = g_pGame->pPlatform->Configuration().m_fDetectionRange * g_pGame->pPlatform->
+                                         Configuration().m_fDetectionRange;
     if (distanceSquared > maximumDistanceSquared)
     {
         return false;
@@ -81,8 +79,8 @@ void TargetingComponent::UpdatePlayerPursuitObservation(native::IVehicle* player
 {
     auto& pursuitAi = g_pGame->pPlayer->PolicePlayer().GetPursuitAI();
     native::ISimable* observedTarget = g_pGame->pPlayer->Session().IsActive()
-                                       ? g_pGame->pPlayer->Session().activeTarget
-                                       : g_pGame->pPursuit->Pursuit().FocusTarget();
+                                           ? g_pGame->pPlayer->Session().activeTarget
+                                           : g_pGame->pPursuit->Pursuit().FocusTarget();
     auto* target = FindPursuitTarget(observedTarget);
     PursuitTargetContext directTarget{};
     if (!target && observedTarget)

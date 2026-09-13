@@ -11,12 +11,14 @@ struct IActivity;
 struct IPursuitAI;
 struct IRoadBlock;
 struct GroundSupportRequest;
+
 namespace Attrib::Gen
 {
 struct pursuitescalation;
 struct pursuitlevels;
 struct pursuitsupport;
 }
+
 struct AITarget;
 struct IPursuit;
 struct IVehicle;

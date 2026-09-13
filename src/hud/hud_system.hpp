@@ -50,15 +50,12 @@ public:
         return m_hudState;
     }
 
-    CHudWidgetArray GetWidgets(
-    void* object
-    ) const
+    CHudWidgetArray GetWidgets(void* object) const
     {
         return CHudWidgetArray(object);
     }
-    CHudMinimap GetMinimap(
-    void* object
-    ) const
+
+    CHudMinimap GetMinimap(void* object) const
     {
         return CHudMinimap(object);
     }

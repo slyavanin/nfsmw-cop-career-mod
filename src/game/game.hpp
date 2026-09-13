@@ -19,7 +19,6 @@ namespace cpa
 // only; Initialize starts native integration after every system exists.
 class CGame final
 {
-private:
     runtime::CPlatformSystem m_platform;
     CResourceSystem m_resources;
     CFrontendSystem m_frontend;

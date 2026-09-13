@@ -28,9 +28,12 @@ bool GameHookInstaller::InstallMusicFlowSetControlDetour()
     // the trampoline contains no relocated branch.
     constexpr std::size_t stolenSize = 7u;
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookMusicFlowSetControl,
-            m_hooks.m_pMusicFlowSetControl, m_hooks.m_pMusicFlowSetControlTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookMusicFlowSetControl,
+        m_hooks.m_pMusicFlowSetControl,
+        m_hooks.m_pMusicFlowSetControlTrampoline
+    ))
     {
         return false;
     }
@@ -60,9 +63,12 @@ bool GameHookInstaller::InstallMusicFlowStopInteractiveDetour()
     // instructions have no relative operands and can execute unchanged in
     // the trampoline.
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookMusicFlowStopInteractive,
-            m_hooks.m_pMusicFlowStopInteractive, m_hooks.m_pMusicFlowStopInteractiveTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookMusicFlowStopInteractive,
+        m_hooks.m_pMusicFlowStopInteractive,
+        m_hooks.m_pMusicFlowStopInteractiveTrampoline
+    ))
     {
         return false;
     }
@@ -90,9 +96,12 @@ bool GameHookInstaller::InstallMusicFlowStartLicensedDetour()
     // push esi; mov esi,ecx; mov eax,[esi+148h].  This is the complete
     // branch-free prologue preceding the mode-2 write.
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookMusicFlowStartLicensed,
-            m_hooks.m_pMusicFlowStartLicensed, m_hooks.m_pMusicFlowStartLicensedTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookMusicFlowStartLicensed,
+        m_hooks.m_pMusicFlowStartLicensed,
+        m_hooks.m_pMusicFlowStartLicensedTrampoline
+    ))
     {
         return false;
     }
@@ -237,9 +246,12 @@ bool GameHookInstaller::InstallSoundAiUpdatePoliceVehiclesHook()
     }
 
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookSoundAiUpdatePoliceVehicles,
-            m_hooks.m_pSoundAiUpdatePoliceVehicles, m_hooks.m_pSoundAiUpdatePoliceVehiclesTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookSoundAiUpdatePoliceVehicles,
+        m_hooks.m_pSoundAiUpdatePoliceVehicles,
+        m_hooks.m_pSoundAiUpdatePoliceVehiclesTrampoline
+    ))
     {
         return false;
     }
@@ -307,9 +319,12 @@ bool GameHookInstaller::InstallSoundControlFlagHook()
 
     constexpr std::size_t stolenSize = sizeof(kExpectedSetSoundControlFlagPrologue);
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookSetSoundControlFlag,
-            m_hooks.m_pSetSoundControlFlag, m_hooks.m_pSetSoundControlFlagTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookSetSoundControlFlag,
+        m_hooks.m_pSetSoundControlFlag,
+        m_hooks.m_pSetSoundControlFlagTrampoline
+    ))
     {
         return false;
     }
@@ -387,9 +402,12 @@ bool GameHookInstaller::InstallCarSfxContainerRecorderHook()
 
     constexpr std::size_t stolenSize = sizeof(kExpectedInitializeCarSfxPrologue);
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookInitializeCarSfxContainer,
-            m_hooks.m_pInitializeCarSfxContainer, m_hooks.m_pCarSfxContainerTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookInitializeCarSfxContainer,
+        m_hooks.m_pInitializeCarSfxContainer,
+        m_hooks.m_pCarSfxContainerTrampoline
+    ))
     {
         return false;
     }

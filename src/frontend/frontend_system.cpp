@@ -3,9 +3,7 @@
 
 namespace cpa
 {
-bool CFrontendSystem::OnPackageStartup(
-void* package, void* gameInterface
-)
+bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
 {
     if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
     {
@@ -19,9 +17,10 @@ void* package, void* gameInterface
     if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
     {
         const char* packageName = game::Field<const char*>(package, game::layout::FEPackageName);
-        if (
-        g_pGame->pPlatform->pMemory->IsReadable(packageName, sizeof("MainMenu.fng")) &&
-        lstrcmpiA(packageName, "MainMenu.fng") == 0)
+        if (g_pGame->pPlatform->pMemory->IsReadable(packageName, sizeof("MainMenu.fng")) && lstrcmpiA(
+                packageName,
+                "MainMenu.fng"
+            ) == 0)
         {
             m_careerMenu.OnMainMenuPackageStartup();
             // Create the next option_N before FEPackage::Startup builds
@@ -43,8 +42,8 @@ void* package, void* gameInterface
     }
     g_pGame->pCareer->PrepareCarList(package);
     const bool started = g_pGame->pPlatform->Hooks().m_pFEPackageStartup
-                         ? g_pGame->pPlatform->Hooks().m_pFEPackageStartup(package, gameInterface)
-                         : false;
+                             ? g_pGame->pPlatform->Hooks().m_pFEPackageStartup(package, gameInterface)
+                             : false;
     if (started && g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
     {
         const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
@@ -60,5 +59,4 @@ void* package, void* gameInterface
     }
     return started;
 }
-
 } // namespace cpa

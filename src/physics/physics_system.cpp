@@ -6,16 +6,13 @@
 
 namespace cpa::nfs
 {
-bool CPhysicsSystem::StopRigidBody(
-void* body
-) const
+bool CPhysicsSystem::StopRigidBody(void* body) const
 {
     using SetVectorFn = void(CPA_THISCALL*)(void*, const Vector3*);
     const auto setAngular = GameMemory::VirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetAngularVelocity);
     const auto setLinear = GameMemory::VirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetLinearVelocity);
-    if (
-    !setAngular || !setLinear || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setAngular)) ||
-    !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setLinear)))
+    if (!setAngular || !setLinear || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setAngular)) || !
+        GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setLinear)))
     {
         return false;
     }

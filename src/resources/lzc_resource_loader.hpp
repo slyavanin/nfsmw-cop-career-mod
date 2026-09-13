@@ -32,6 +32,7 @@ public:
     {
         return m_installed;
     }
+
     bool EnsurePoliceHudQueued();
     bool EnsurePoliceCareerIconQueued();
     bool IsPoliceHudReady() const;

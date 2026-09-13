@@ -188,7 +188,9 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
     if (m_nPendingInitialButton != 0u)
     {
         using TSetLastButton = void(CPA_CDECL*)(const char* szPackageName, std::uint32_t nButton);
-        const auto pSetLastButton = GameMemory::RebasedFunction<TSetLastButton>(game::address::function::SetFEngPackageLastButton);
+        const auto pSetLastButton = GameMemory::RebasedFunction<TSetLastButton>(
+            game::address::function::SetFEngPackageLastButton
+        );
         const auto* const szPackageName = GameMemory::IsReadable(
                                               pPackage,
                                               game::layout::FEPackageName + sizeof(const char*)
@@ -406,10 +408,13 @@ bool CMainMenuFramework::PrepareNextPackageSlot(void* pPackage)
     using THash = std::uint32_t(CPA_CDECL*)(const char* szText);
     using TFindObject = void*(CPA_THISCALL*)(void* pPackage, std::uint32_t nHash);
     const auto pHash = GameMemory::RebasedFunction<THash>(game::address::function::FEHashUpper);
-    const auto pFindObject = GameMemory::RebasedFunction<TFindObject>(game::address::function::FEPackageFindObjectByHash);
-    if (!GameMemory::IsReadable(pPackage, game::layout::FEPackageObjectTail + sizeof(void*)) || !GameMemory::IsExecutableAddress(
-            reinterpret_cast<const void*>(pHash)
-        ) || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pFindObject)))
+    const auto pFindObject = GameMemory::RebasedFunction<TFindObject>(
+        game::address::function::FEPackageFindObjectByHash
+    );
+    if (!GameMemory::IsReadable(pPackage, game::layout::FEPackageObjectTail + sizeof(void*)) || !
+        GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)) || !GameMemory::IsExecutableAddress(
+            reinterpret_cast<const void*>(pFindObject)
+        ))
     {
         return false;
     }
@@ -443,7 +448,9 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     using TFindObject = void*(CPA_THISCALL*)(void* pPackage, std::uint32_t nHash);
     using TClone = void*(CPA_THISCALL*)(void* pObject, bool bCopyChildren);
     const auto pHash = GameMemory::RebasedFunction<THash>(game::address::function::FEHashUpper);
-    const auto pFindObject = GameMemory::RebasedFunction<TFindObject>(game::address::function::FEPackageFindObjectByHash);
+    const auto pFindObject = GameMemory::RebasedFunction<TFindObject>(
+        game::address::function::FEPackageFindObjectByHash
+    );
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)) || !GameMemory::IsExecutableAddress(
             reinterpret_cast<const void*>(pFindObject)
         ))
@@ -553,9 +560,8 @@ bool CMainMenuFramework::AddItem(void* pScreen, TItemHandle nItem, std::uint32_t
     const auto pSetTexture = GameMemory::RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pAllocate)) || !GameMemory::IsExecutableAddress(
             reinterpret_cast<const void*>(pConstruct)
-        ) || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pAddOption)) || !GameMemory::IsExecutableAddress(
-            reinterpret_cast<const void*>(pSetTexture)
-        ))
+        ) || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pAddOption)) || !
+        GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pSetTexture)))
     {
         return false;
     }

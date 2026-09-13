@@ -88,8 +88,9 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        const nfs::IPerpetratorView perpetrator =
-        g_pGame->pAI->FindPerpetrator(g_pGame->pVehicles->GetVehicle(target.vehicle));
+        const nfs::IPerpetratorView perpetrator = g_pGame->pAI->FindPerpetrator(
+            g_pGame->pVehicles->GetVehicle(target.vehicle)
+        );
         if (!perpetrator.IsValid())
         {
             ++update.m_nUnavailable;

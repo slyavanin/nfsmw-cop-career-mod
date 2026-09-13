@@ -162,8 +162,12 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
 
     if (update.m_bManeuverDetected)
     {
-        update.m_speech =
-        g_pGame->pSound->pSpeech->DispatchSuspectManeuver(pSoundAiActivity, pVoiceActor, pPursuit, update.m_maneuver);
+        update.m_speech = g_pGame->pSound->pSpeech->DispatchSuspectManeuver(
+            pSoundAiActivity,
+            pVoiceActor,
+            pPursuit,
+            update.m_maneuver
+        );
         if (update.m_speech.invoked)
         {
             m_dwNextObservation = dwNow + kSpeechSeparationMs;

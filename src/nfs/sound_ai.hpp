@@ -146,7 +146,13 @@ public:
     bool IsSupportedVoiceActor(void* actor) const;
     // Refresh the selected offender and PlayerCar perception after stock
     // SoundAI has sampled LocalPlayer and its concrete AI-cop roster.
-    bool SynchronizePlayerContext(native::IActivity* activity, void* actor, native::IPursuit* pursuit, native::IVehicle* playerVehicle, bool hasSight) const;
+    bool SynchronizePlayerContext(
+        native::IActivity* activity,
+        void* actor,
+        native::IPursuit* pursuit,
+        native::IVehicle* playerVehicle,
+        bool hasSight
+    ) const;
 
     // EAXCop has exactly 130 virtual methods in this executable. The bounded
     // resolver exposes every recovered slot without allowing callers to walk
@@ -164,7 +170,11 @@ public:
     bool SynchronizeVehicleVoice(native::IActivity* activity, void* actor, native::IVehicle* vehicle) const;
     bool HasPendingSpeech(void* actor) const;
     bool RemovePoliceVoiceActor(native::IActivity* activity, std::uint32_t actorId) const;
-    SoundAiPursuitStartReportUpdate DispatchPursuitStartReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
+    SoundAiPursuitStartReportUpdate DispatchPursuitStartReport(
+        native::IActivity* activity,
+        void* actor,
+        native::IPursuit* pursuit
+    ) const;
     bool DispatchLocationReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
     SoundAiBullhornUpdate DispatchBullhorn(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
     SoundAiSuspectManeuverUpdate DispatchSuspectManeuver(
@@ -173,9 +183,19 @@ public:
         native::IPursuit* pursuit,
         EPoliceSuspectManeuver maneuver
     ) const;
-    SoundAiPursuitContextUpdate PreparePursuitStartContext(native::IActivity* activity, native::IPursuit* pursuit) const;
-    SoundAiCooldownRecoveryUpdate RestorePursuitAfterCooldown(native::IActivity* activity, native::IPursuit* pursuit) const;
-    SoundAiVisualContactUpdate DispatchRegainVisual(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
+    SoundAiPursuitContextUpdate PreparePursuitStartContext(
+        native::IActivity* activity,
+        native::IPursuit* pursuit
+    ) const;
+    SoundAiCooldownRecoveryUpdate RestorePursuitAfterCooldown(
+        native::IActivity* activity,
+        native::IPursuit* pursuit
+    ) const;
+    SoundAiVisualContactUpdate DispatchRegainVisual(
+        native::IActivity* activity,
+        void* actor,
+        native::IPursuit* pursuit
+    ) const;
     SoundAiBustedOutcomeUpdate DispatchAiPerpBustedOutcome(native::IActivity* activity, void* actor) const;
     SoundAiRoadblockUpdate DispatchRoadblockReport(native::IActivity* activity, native::IPursuit* pursuit) const;
     bool ReferencesPursuit(native::IActivity* activity, native::IPursuit* pursuit) const;

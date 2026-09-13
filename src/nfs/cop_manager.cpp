@@ -144,7 +144,9 @@ int CAICopManager::GetSupportRequestCount() const
 
 native::IPursuit* CAICopManager::GetSupportRequestPursuit() const
 {
-    return IsValid() ? game::Field<native::IPursuit*>(m_pNativeManager, game::layout::CopManagerSupportRequestPursuit) : nullptr;
+    return IsValid()
+               ? game::Field<native::IPursuit*>(m_pNativeManager, game::layout::CopManagerSupportRequestPursuit)
+               : nullptr;
 }
 
 bool CAICopManager::ClearSupportRequestIf(native::IPursuit* pPursuit) const
@@ -154,7 +156,10 @@ bool CAICopManager::ClearSupportRequestIf(native::IPursuit* pPursuit) const
         return false;
     }
 
-    native::IPursuit*& pursuit = game::Field<native::IPursuit*>(m_pNativeManager, game::layout::CopManagerSupportRequestPursuit);
+    native::IPursuit*& pursuit = game::Field<native::IPursuit*>(
+        m_pNativeManager,
+        game::layout::CopManagerSupportRequestPursuit
+    );
     if (pursuit != pPursuit)
     {
         return false;
@@ -170,7 +175,9 @@ bool CAICopManager::ClearSupportRequestIf(native::IPursuit* pPursuit) const
 
 native::IVehicle* CAICopManager::GetPursuitRequestVehicle() const
 {
-    return IsValid() ? game::Field<native::IVehicle*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle) : nullptr;
+    return IsValid()
+               ? game::Field<native::IVehicle*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle)
+               : nullptr;
 }
 
 bool CAICopManager::SetPursuitRequestVehicle(native::IVehicle* pVehicle) const
@@ -179,7 +186,10 @@ bool CAICopManager::SetPursuitRequestVehicle(native::IVehicle* pVehicle) const
     {
         return false;
     }
-    native::IVehicle*& pRequest = game::Field<native::IVehicle*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle);
+    native::IVehicle*& pRequest = game::Field<native::IVehicle*>(
+        m_pNativeManager,
+        game::layout::CopManagerPursuitRequestVehicle
+    );
     if (pRequest && pRequest != pVehicle)
     {
         return false;
@@ -194,7 +204,10 @@ bool CAICopManager::ClearPursuitRequestVehicleIf(native::IVehicle* pVehicle) con
     {
         return false;
     }
-    native::IVehicle*& pRequest = game::Field<native::IVehicle*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle);
+    native::IVehicle*& pRequest = game::Field<native::IVehicle*>(
+        m_pNativeManager,
+        game::layout::CopManagerPursuitRequestVehicle
+    );
     if (pRequest != pVehicle)
     {
         return false;
@@ -218,6 +231,8 @@ CAICopManager::PoliceVehicleRoster CAICopManager::GetPoliceVehicleRoster() const
 
 native::IActivity* CAICopManager::GetSpeechActivity() const
 {
-    return IsValid() ? game::Field<native::IActivity*>(m_pNativeManager, game::layout::CopManagerSpeechActivity) : nullptr;
+    return IsValid()
+               ? game::Field<native::IActivity*>(m_pNativeManager, game::layout::CopManagerSpeechActivity)
+               : nullptr;
 }
 } // namespace cpa::nfs

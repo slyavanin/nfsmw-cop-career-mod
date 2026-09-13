@@ -12,7 +12,6 @@ bool HasText(const char* szValue)
 {
     return szValue && szValue[0] != '\0';
 }
-
 } // namespace
 
 void CPolicePursuitContinuation::Reset()
@@ -122,9 +121,9 @@ bool CPolicePursuitContinuation::Matches(
         return true;
     }
     return DistanceSquared(
-        {m_snapshot.m_fPositionX, m_snapshot.m_fPositionY, m_snapshot.m_fPositionZ},
-        {pPosition[0], pPosition[1], pPosition[2]}
-    ) <= fMaximumDistanceSquared;
+               {m_snapshot.m_fPositionX, m_snapshot.m_fPositionY, m_snapshot.m_fPositionZ},
+               {pPosition[0], pPosition[1], pPosition[2]}
+           ) <= fMaximumDistanceSquared;
 }
 
 bool CPolicePursuitContinuation::MarkJoinPending(native::ISimable* pResolvedSimable)

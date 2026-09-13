@@ -95,7 +95,8 @@ bool CPoliceHUD::UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPa
     if (!m_state.m_bCustomPackageLogged)
     {
         g_pGame->pPlatform->pLogger->Write(
-        "CopPlayerHUD graphical target group connected to stock pursuit board", true
+            "CopPlayerHUD graphical target group connected to stock pursuit board",
+            true
         );
         m_state.m_bCustomPackageLogged = true;
     }
@@ -124,12 +125,15 @@ void CPoliceHUD::HideCustomTargetPanel()
 
 bool CPoliceHUD::UpdatePursuitRequest(const char* target, const char* action)
 {
-    if (
-    IsServiceScreenActive() || !m_package.SetLiteralTextNode(kRequestTargetHash, target) ||
-    !m_package.SetLiteralTextNode(kRequestActionHash, action) ||
-    !m_package.FitTextWidth(kRequestTargetHash, kRequestTextWidth, 1.0f) ||
-    !m_package.FitTextWidth(kRequestActionHash, kRequestTextWidth, 1.0f) ||
-    !m_package.SetObjectVisible(kRequestHash, true))
+    if (IsServiceScreenActive() || !m_package.SetLiteralTextNode(kRequestTargetHash, target) || !m_package.
+        SetLiteralTextNode(kRequestActionHash, action) || !m_package.FitTextWidth(
+            kRequestTargetHash,
+            kRequestTextWidth,
+            1.0f
+        ) || !m_package.FitTextWidth(kRequestActionHash, kRequestTextWidth, 1.0f) || !m_package.SetObjectVisible(
+            kRequestHash,
+            true
+        ))
     {
         HidePursuitRequest();
         return false;
@@ -137,12 +141,17 @@ bool CPoliceHUD::UpdatePursuitRequest(const char* target, const char* action)
     return true;
 }
 
-bool CPoliceHUD::IsServicePackage(
-const char* name
-)
+void CPoliceHUD::HidePursuitRequest()
 {
-    return name &&
-           (lstrcmpiA(name, "Car_Select.fng") == 0 || lstrcmpiA(name, "GarageMain.fng") == 0 || lstrcmpiA(name, "CustomizeMain.fng") == 0 || lstrcmpiA(name, "ShoppingCart.fng") == 0);
+    m_package.SetObjectVisible(kRequestHash, false);
+}
+
+bool CPoliceHUD::IsServicePackage(const char* name)
+{
+    return name && (lstrcmpiA(name, "Car_Select.fng") == 0 || lstrcmpiA(name, "GarageMain.fng") == 0 || lstrcmpiA(
+                        name,
+                        "CustomizeMain.fng"
+                    ) == 0 || lstrcmpiA(name, "ShoppingCart.fng") == 0);
 }
 
 bool CPoliceHUD::IsServiceScreenActive()
@@ -155,11 +164,6 @@ bool CPoliceHUD::IsServiceScreenActive()
         }
     }
     return false;
-}
-
-void CPoliceHUD::HidePursuitRequest()
-{
-    m_package.SetObjectVisible(kRequestHash, false);
 }
 
 void CPoliceHUD::QueueArrestExperience(const char* vehicleName, std::uint32_t experience)

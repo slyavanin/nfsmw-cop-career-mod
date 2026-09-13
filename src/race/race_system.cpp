@@ -40,9 +40,21 @@ using nfs::IPursuitView;
 
 using namespace cpa::hooks;
 
-nfs::GRaceStatusView CRaceSystem::GetStatus() const
+void CRaceSystem::OnRacerBustedUpdateRanks(native::GRaceStatus* nativeStatus)
 {
-    return g_pGame->pPlatform->pMemory->ImageBase() ? nfs::GRaceStatusView::Get() : nfs::GRaceStatusView{};
+    // Race -> freeroam can leave racers in GRaceStatus after its parameters
+    // are cleared. Native 0x005FDEB5 dereferences those parameters unchecked.
+    // This tail-jump hook runs AFTER native bust flags and timer updates;
+    // returning still lets AIPursuit execute its native ForceStop call.
+    if (!GetStatus(nativeStatus).UpdateRanks())
+    {
+        g_pGame->pPlatform->LogMessage("racer busted: skipped race rank update without race parameters");
+    }
+}
+
+GRaceStatusView CRaceSystem::GetStatus() const
+{
+    return g_pGame->pPlatform->pMemory->ImageBase() ? GRaceStatusView::Get() : GRaceStatusView{};
 }
 
 bool CRaceSystem::RaceIsActive()
@@ -70,17 +82,13 @@ bool CRaceSystem::PoliceRaceFeaturesEnabled()
     return RaceIsActive() && g_pGame->pPlatform->Configuration().m_bReworkPursuitRacesEnabled;
 }
 
-bool CRaceSystem::IsResolvedRaceOpponent(
-native::ISimable* racerSimable
-)
+bool CRaceSystem::IsResolvedRaceOpponent(native::ISimable* racerSimable)
 {
     native::GRaceParameters* const event = RaceParameters();
     return m_race.IsArrestedOpponent(event, racerSimable) || m_race.IsFinishedOpponent(event, racerSimable);
 }
 
-bool CRaceSystem::RacerInfoAllowsTarget(
-native::ISimable* simable
-)
+bool CRaceSystem::RacerInfoAllowsTarget(native::ISimable* simable)
 {
     const GRaceStatusView race = GetStatus();
     if (m_race.IsArrestedOpponent(race.GetParameters(), simable) || m_race.IsFinishedOpponent(
@@ -94,14 +102,14 @@ native::ISimable* simable
     return racer.IsAvailablePursuitTarget();
 }
 
-void CRaceSystem::ShowPendingPostRaceResults(
-CHudWidgetArray& hud
-)
+void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
 {
     if (m_raceState.m_bBossBriefingPending && !m_raceState.m_bPostRaceResultsPending)
     {
         m_raceState.m_bBossBriefingPending = !hud.GetGenericMessage().RequestLocalized(
-        "ARREST THE SUSPECT BEFORE THE FINISH LINE.", L"Задержите подозреваемого до финиша.", 1
+            "ARREST THE SUSPECT BEFORE THE FINISH LINE.",
+            L"Задержите подозреваемого до финиша.",
+            1
         );
     }
     if (!m_raceState.m_bPostRaceResultsPending)
@@ -158,7 +166,7 @@ CHudWidgetArray& hud
         {
             m_raceState.m_bPostRaceResultsPending = false;
             g_pGame->pPlatform->LogMessage(
-            "police boss operation: return to patrol requested; native rival standings bypassed"
+                "police boss operation: return to patrol requested; native rival standings bypassed"
             );
         }
         else if (!m_raceState.m_bBossExitFailureLogged)
@@ -177,9 +185,8 @@ CHudWidgetArray& hud
         m_raceState.m_pPendingVictoryEvent = nullptr;
         m_raceState.m_bPostRaceResultsPending = false;
         const auto race = GetStatus();
-        if (
-        race.GetParameters() == event && player == g_pGame->pPlayer->GetSimable().GetNativeObject() &&
-        race.FindRacer(player).IsValid() && g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
+        if (race.GetParameters() == event && player == g_pGame->pPlayer->GetSimable().GetNativeObject() && race.
+            FindRacer(player).IsValid() && g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
         {
             if (m_raceState.m_nBossOpponentBin && !race.PublishPoliceResult(player, true))
             {
@@ -202,8 +209,8 @@ CHudWidgetArray& hud
                     {
                         m_raceState.m_bBossExitFailureLogged = true;
                         g_pGame->pPlatform->LogMessage(
-                        "police boss victory deferred: native event win flag is missing; finish/rewards will not be "
-                        "replayed"
+                            "police boss victory deferred: native event win flag is missing; finish/rewards will not be "
+                            "replayed"
                         );
                     }
                     m_raceState.m_pPendingVictoryPlayer = player;
@@ -212,23 +219,22 @@ CHudWidgetArray& hud
                     return;
                 }
                 g_pGame->pPlatform->LogMessage(
-                "police boss victory: native event win flag verified before PhotoFinish"
+                    "police boss victory: native event win flag verified before PhotoFinish"
                 );
             }
             // Complete the actual boss activity so the owning scenario can
             // select its next event and run the post-race presentation.
             const auto finishedRace = GetStatus();
-            if (
-            finishedRace.GetParameters() == event && player == g_pGame->pPlayer->GetSimable().GetNativeObject() &&
-            finishedRace.FindRacer(player).IsFinished())
+            if (finishedRace.GetParameters() == event && player == g_pGame->pPlayer->GetSimable().GetNativeObject() &&
+                finishedRace.FindRacer(player).IsFinished())
             {
                 m_raceState.m_pVictoryPhotoEvent = event;
                 m_raceState.m_bVictoryPhotoSeen = false;
                 m_raceState.m_bPostRaceResultsPending = true;
                 std::uint32_t queuedActivityKey = 0u;
                 const bool queued = m_raceState.m_nBossOpponentBin
-                    ? finishedRace.QueueBossRaceVictory(player, queuedActivityKey)
-                    : finishedRace.ShowWinningPostRaceScreen();
+                                        ? finishedRace.QueueBossRaceVictory(player, queuedActivityKey)
+                                        : finishedRace.ShowWinningPostRaceScreen();
                 if (!queued)
                 {
                     m_raceState.m_pVictoryPhotoEvent = nullptr;
@@ -240,7 +246,7 @@ CHudWidgetArray& hud
                         {
                             m_raceState.m_bBossExitFailureLogged = true;
                             g_pGame->pPlatform->LogMessage(
-                            "police boss post-race entry unavailable; victory retained for retry"
+                                "police boss post-race entry unavailable; victory retained for retry"
                             );
                         }
                         return;
@@ -248,23 +254,26 @@ CHudWidgetArray& hud
                 }
                 else
                 {
-                    m_raceState.m_bVictoryPhotoSeen =
-                    g_pGame->pFrontend->GetPackage("InGamePhotoMaster.fng").IsLoaded();
+                    m_raceState.m_bVictoryPhotoSeen = g_pGame->pFrontend->GetPackage("InGamePhotoMaster.fng").
+                                                               IsLoaded();
                 }
                 if (queued && m_raceState.m_nBossOpponentBin)
                 {
                     char line[160]{};
                     std::snprintf(
-                        line, sizeof(line),
+                        line,
+                        sizeof(line),
                         "police boss placement queued: activity=%08X player=%p rank=1; awaiting native event transition",
-                        static_cast<unsigned int>(queuedActivityKey), static_cast<void*>(player)
+                        static_cast<unsigned int>(queuedActivityKey),
+                        static_cast<void*>(player)
                     );
                     g_pGame->pPlatform->LogMessage(line);
                     return;
                 }
                 g_pGame->pPlatform->LogMessage(
-                queued ? "police victory PhotoFinish invoked; awaiting photo close"
-                       : "police victory photo unavailable; results pending"
+                    queued
+                        ? "police victory PhotoFinish invoked; awaiting photo close"
+                        : "police victory photo unavailable; results pending"
                 );
             }
             else
@@ -282,10 +291,10 @@ CHudWidgetArray& hud
     if (m_raceState.m_pVictoryPhotoEvent)
     {
         const auto race = GetStatus();
-        if (
-        race.GetParameters() != m_raceState.m_pVictoryPhotoEvent || race.IsFreeroam() ||
-        (m_raceState.m_nBossOpponentBin && race.IsLoading()) ||
-        g_pGame->pFrontend->GetPackage("PostRace_Results.fng").IsLoaded())
+        if (race.GetParameters() != m_raceState.m_pVictoryPhotoEvent || race.IsFreeroam() || (
+                m_raceState.m_nBossOpponentBin && race.IsLoading()) || g_pGame->pFrontend->GetPackage(
+                "PostRace_Results.fng"
+            ).IsLoaded())
         {
             if (m_raceState.m_nBossOpponentBin)
             {
@@ -341,18 +350,16 @@ CHudWidgetArray& hud
     m_raceState.m_bPostRaceResultsPending = false;
     const bool shown = GetStatus().ShowPostRaceResults();
     g_pGame->pPlatform->LogMessage(
-    shown ? "native PostRace_Results frontend opened" : "failed to construct native EShowResults event"
+        shown ? "native PostRace_Results frontend opened" : "failed to construct native EShowResults event"
     );
 }
 
-bool CRaceSystem::UpdatePoliceRaceObjective(
-native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now
-)
+bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now)
 {
     // Observe the edge even while joining/active or paused: holding H
     // must not start another pursuit when the current target disappears.
-    const bool keyDown =
-    (GetAsyncKeyState(g_pGame->pPlatform->Configuration().m_nPursuitKey) & platform::KeyDownMask) != 0;
+    const bool keyDown = (GetAsyncKeyState(g_pGame->pPlatform->Configuration().m_nPursuitKey) & platform::KeyDownMask)
+                         != 0;
     const bool keyPressed = keyDown && !g_pGame->pPursuit->Pursuit().GetDetection().m_bPursuitKeyWasDown;
     g_pGame->pPursuit->Pursuit().GetDetection().m_bPursuitKeyWasDown = keyDown;
     const bool raceActive = PoliceArrestRaceActive();
@@ -393,10 +400,7 @@ native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now
         g_pGame->pPursuit->Pursuit().FocusTarget() = nullptr;
         g_pGame->pPursuit->Pursuit().NextRetargetTime() = 0;
         m_race.GetRuntime().m_dwNextPursuit = now + g_pGame->pPlatform->Configuration().m_dwPursuitRequestCooldown;
-        g_pGame->pPlatform->LogMessage(
-        "finished racer detached from police pursuit; "
-        "race objective continues"
-        );
+        g_pGame->pPlatform->LogMessage("finished racer detached from police pursuit; " "race objective continues");
     }
 
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
@@ -444,9 +448,8 @@ native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now
         );
         g_pGame->pPlatform->LogMessage(line);
     }
-    if (
-    m_raceState.m_nBossOpponentBin &&
-    (m_raceState.m_eBossResult != BossOperationResult::None || GetStatus().FindRacer(playerSimable).IsDisabled()))
+    if (m_raceState.m_nBossOpponentBin && (m_raceState.m_eBossResult != BossOperationResult::None || GetStatus().
+                                           FindRacer(playerSimable).IsDisabled()))
     {
         if (m_raceState.m_eBossResult == BossOperationResult::None)
         {
@@ -460,17 +463,17 @@ native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now
         FinalizePoliceRace(playerSimable, update.finalizeVictory);
         return true;
     }
-    if (
-    g_pGame->pSound->IsGameAudioPaused() || joinRetryBlocked || !m_race.GetRules().IsRunning() ||
-    g_pGame->pPlayer->Session().IsJoining() || g_pGame->pPlayer->Session().IsActive() ||
-    g_pGame->pAI->GetPursuit(g_pGame->pPursuit->Pursuit().NativePursuit()).IsValid() ||
-    static_cast<LONG>(m_race.GetRuntime().m_dwNextPursuit - now) > 0)
+    if (g_pGame->pSound->IsGameAudioPaused() || joinRetryBlocked || !m_race.GetRules().IsRunning() || g_pGame->pPlayer->
+        Session().IsJoining() || g_pGame->pPlayer->Session().IsActive() || g_pGame->pAI->GetPursuit(
+            g_pGame->pPursuit->Pursuit().NativePursuit()
+        ).IsValid() || static_cast<LONG>(m_race.GetRuntime().m_dwNextPursuit - now) > 0)
     {
         return false;
     }
 
-    PursuitTargetContext* target =
-    g_pGame->pPursuit->pTargeting->FindPursuitTarget(g_pGame->pPursuit->Pursuit().FocusTarget());
+    PursuitTargetContext* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(
+        g_pGame->pPursuit->Pursuit().FocusTarget()
+    );
     if (target && !g_pGame->pPursuit->pTargeting->IsSelectablePursuitTarget(*target, true))
     {
         target = nullptr;
@@ -482,8 +485,9 @@ native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now
         for (int index = 0; index < g_pGame->pPursuit->Pursuit().TargetCount(); ++index)
         {
             if (!g_pGame->pPursuit->pTargeting->IsSelectablePursuitTarget(
-                g_pGame->pPursuit->Pursuit().GetTargets()[index], true
-                ))
+                g_pGame->pPursuit->Pursuit().GetTargets()[index],
+                true
+            ))
             {
                 continue;
             }
@@ -513,25 +517,24 @@ native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now
     static constexpr std::size_t kLineCapacity = 192;
     char line[kLineCapacity]{};
     wsprintfA(
-    line,
-    "police race pursuit dispatched: source=%s target=%p race=%ld unit=%p",
-    m_raceState.m_nBossOpponentBin ? "warrant" : "pursuit key",
-    target->simable,
-    target->raceIndex + 1,
-    playerVehicle
+        line,
+        "police race pursuit dispatched: source=%s target=%p race=%ld unit=%p",
+        m_raceState.m_nBossOpponentBin ? "warrant" : "pursuit key",
+        target->simable,
+        target->raceIndex + 1,
+        playerVehicle
     );
     g_pGame->pPlatform->LogMessage(line);
     return false;
 }
 
-void CRaceSystem::OnKnockoutRacer(
-native::ISimable* racerSimable
-)
+void CRaceSystem::OnKnockoutRacer(native::ISimable* racerSimable)
 {
     native::ISimable* player = nullptr;
-    if (
-    !m_race.GetRuntime().m_bResolutionInProgress && PoliceArrestRaceActive() &&
-    g_pGame->pPursuit->PolicePlayerMode(nullptr, &player) && (!racerSimable || racerSimable == player))
+    if (!m_race.GetRuntime().m_bResolutionInProgress && PoliceArrestRaceActive() && g_pGame->pPursuit->PolicePlayerMode(
+            nullptr,
+            &player
+        ) && (!racerSimable || racerSimable == player))
     {
         // This script function also stops the vehicle and sends event 3.
         // Clearing GRacerInfo::mKnockedOut afterwards is too late.
@@ -540,9 +543,7 @@ native::ISimable* racerSimable
     g_pGame->pPlatform->Hooks().m_pKnockoutRacer(racerSimable);
 }
 
-int CRaceSystem::OnNotifyRaceFinished(
-native::ISimable* racerSimable
-)
+int CRaceSystem::OnNotifyRaceFinished(native::ISimable* racerSimable)
 {
     if (!g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
     {
@@ -558,9 +559,8 @@ native::ISimable* racerSimable
         return 0;
     }
     native::ISimable* playerSimable = nullptr;
-    if (
-    m_race.GetRuntime().m_bResolutionInProgress || !PoliceArrestRaceActive() ||
-    !g_pGame->pPursuit->PolicePlayerMode(nullptr, &playerSimable))
+    if (m_race.GetRuntime().m_bResolutionInProgress || !PoliceArrestRaceActive() || !g_pGame->pPursuit->
+        PolicePlayerMode(nullptr, &playerSimable))
     {
         return g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished(racerSimable);
     }
@@ -599,9 +599,7 @@ int CRaceSystem::CurrentRaceType()
     return GetStatus().GetRaceType();
 }
 
-bool CRaceSystem::IsRaceOpponent(
-native::ISimable* racerSimable, native::ISimable* playerSimable
-)
+bool CRaceSystem::IsRaceOpponent(native::ISimable* racerSimable, native::ISimable* playerSimable)
 {
     if (!racerSimable || racerSimable == playerSimable)
     {
@@ -610,9 +608,7 @@ native::ISimable* racerSimable, native::ISimable* playerSimable
     return GetStatus().ContainsRacer(racerSimable);
 }
 
-PoliceRaceRoster CRaceSystem::ReadPoliceRaceRoster(
-native::ISimable* playerSimable
-)
+PoliceRaceRoster CRaceSystem::ReadPoliceRaceRoster(native::ISimable* playerSimable)
 {
     PoliceRaceRoster roster{};
     const GRaceStatusView race = GetStatus();
@@ -667,9 +663,7 @@ native::ISimable* playerSimable
     return roster;
 }
 
-void CRaceSystem::FinalizePoliceRace(
-native::ISimable* playerSimable, bool victory
-)
+void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victory)
 {
     // A successful arrest uses the ordinary native rival-series victory.
     // Only failures retain the police notice and return-to-patrol path.
@@ -683,10 +677,9 @@ native::ISimable* playerSimable, bool victory
         }
         return;
     }
-    if (
-    !g_pGame->pPlatform->pMemory->IsReadable(playerSimable) || !GetStatus().FindRacer(playerSimable).IsValid() ||
-    m_race.GetRuntime().m_bResolutionInProgress || !m_race.GetRules().IsRunning() ||
-    (victory && !bossOperation && !g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(playerSimable) || !GetStatus().FindRacer(playerSimable).IsValid() ||
+        m_race.GetRuntime().m_bResolutionInProgress || !m_race.GetRules().IsRunning() || (
+            victory && !bossOperation && !g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished))
     {
         return;
     }
@@ -698,15 +691,16 @@ native::ISimable* playerSimable, bool victory
     else
     {
         g_pGame->pPursuit->pTargeting->SuspendPoliceRacePursuit(
-        EPolicePursuitTransitionReason::RaceCompleted, GetTickCount()
+            EPolicePursuitTransitionReason::RaceCompleted,
+            GetTickCount()
         );
     }
     g_pGame->pPlayer->Lifecycle().SetRaceActive(false);
     g_pGame->pPlayer->Lifecycle().Suspend();
     g_pGame->pSound->StopPolicePursuitMusic(true);
-    if (
-    g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining() ||
-    g_pGame->pAI->GetPursuit(g_pGame->pPursuit->Pursuit().NativePursuit()).IsValid())
+    if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining() || g_pGame->pAI->GetPursuit(
+            g_pGame->pPursuit->Pursuit().NativePursuit()
+        ).IsValid())
     {
         g_pGame->pPursuit->DetachPlayerFromPursuit();
     }
@@ -768,8 +762,10 @@ native::ISimable* playerSimable, bool victory
     const bool directResult = bossOperation || !victory;
     // Keep PlayerCar unfinished in a boss operation. Publishing Finished
     // would let AllRacersDone enter the stock standings during our notice.
-    const bool playerPublished =
-    bossOperation || (directResult && raceStatus.PublishPoliceResult(playerSimable, victory));
+    const bool playerPublished = bossOperation || (directResult && raceStatus.PublishPoliceResult(
+                                                       playerSimable,
+                                                       victory
+                                                   ));
     const bool raceClosed = directResult && playerPublished && raceStatus.SetActivelyRacing(false);
     if (directResult && !raceClosed)
     {
@@ -792,11 +788,11 @@ native::ISimable* playerSimable, bool victory
         const int arrestedCount = m_race.GetRules().ArrestedCount();
         const int escapedCount = m_race.GetFinishedOpponentCount();
         campaignResult = g_pGame->pCareer->PoliceCareerProfile().RecordRaceResult(
-        victory,
-        static_cast<std::uint8_t>(std::min(std::max(arrestedCount, 0), kMaximumCampaignResultCount)),
-        static_cast<std::uint8_t>(std::min(std::max(escapedCount, 0), kMaximumCampaignResultCount)),
-        victory ? raceStatus.GetCareerCashReward() : 0u,
-        static_cast<std::uint8_t>(m_raceState.m_nBossOpponentBin)
+            victory,
+            static_cast<std::uint8_t>(std::min(std::max(arrestedCount, 0), kMaximumCampaignResultCount)),
+            static_cast<std::uint8_t>(std::min(std::max(escapedCount, 0), kMaximumCampaignResultCount)),
+            victory ? raceStatus.GetCareerCashReward() : 0u,
+            static_cast<std::uint8_t>(m_raceState.m_nBossOpponentBin)
         );
         if (campaignResult.bChanged)
         {
@@ -833,28 +829,23 @@ native::ISimable* playerSimable, bool victory
     static constexpr std::size_t kLineCapacity = 352;
     char line[kLineCapacity]{};
     wsprintfA(
-    line,
-    "police %s objective finalized: "
-    "player=%p nativeVictoryPending=%ld "
-    "playerPublished=%ld raceClosed=%ld "
-    "publishedArrests=%ld publishedFinishers=%ld "
-    "arrested=%ld/%ld",
-    victory ? "victory" : "failure",
-    playerSimable,
-    victory && !bossOperation ? 1L : 0L,
-    playerPublished ? 1L : 0L,
-    raceClosed ? 1L : 0L,
-    publishedArrests,
-    publishedFinishers,
-    m_race.GetRules().ArrestedCount(),
-    m_race.GetRules().OpponentCount()
+        line,
+        "police %s objective finalized: " "player=%p nativeVictoryPending=%ld " "playerPublished=%ld raceClosed=%ld "
+        "publishedArrests=%ld publishedFinishers=%ld " "arrested=%ld/%ld",
+        victory ? "victory" : "failure",
+        playerSimable,
+        victory && !bossOperation ? 1L : 0L,
+        playerPublished ? 1L : 0L,
+        raceClosed ? 1L : 0L,
+        publishedArrests,
+        publishedFinishers,
+        m_race.GetRules().ArrestedCount(),
+        m_race.GetRules().OpponentCount()
     );
     g_pGame->pPlatform->LogMessage(line);
 }
 
-void CRaceSystem::ResolveLastKnockoutRacer(
-native::ISimable* playerSimable
-)
+void CRaceSystem::ResolveLastKnockoutRacer(native::ISimable* playerSimable)
 {
     const auto race = GetStatus();
     if (!race.IsRaceTimerRunning() || !race.FindRacer(playerSimable).IsValid())
@@ -899,19 +890,4 @@ native::ISimable* playerSimable
     // would still count PlayerCar and wait for another elimination.
     OnNotifyRaceFinished(survivor);
 }
-void CRaceSystem::OnRacerBustedUpdateRanks(
-native::GRaceStatus* nativeStatus
-)
-{
-    // Race -> freeroam can leave racers in GRaceStatus after its parameters
-    // are cleared. Native 0x005FDEB5 dereferences those parameters unchecked.
-    // This tail-jump hook runs AFTER native bust flags and timer updates;
-    // returning still lets AIPursuit execute its native ForceStop call.
-    if (!GetStatus(nativeStatus).UpdateRanks())
-    {
-        g_pGame->pPlatform->LogMessage("racer busted: skipped race rank update without race parameters");
-        return;
-    }
-}
-
 } // namespace cpa::runtime

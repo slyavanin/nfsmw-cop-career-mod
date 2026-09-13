@@ -23,7 +23,11 @@ bool PoliceTargetSelector::ObserveNextKey(bool bDown)
     return bPressed;
 }
 
-bool PoliceTargetSelector::RequestSwitch(native::ISimable* pPreviousTarget, native::ISimable* pRequestedTarget, DWORD dwTimestamp)
+bool PoliceTargetSelector::RequestSwitch(
+    native::ISimable* pPreviousTarget,
+    native::ISimable* pRequestedTarget,
+    DWORD dwTimestamp
+)
 {
     if (!pPreviousTarget || !pRequestedTarget || pPreviousTarget == pRequestedTarget)
     {

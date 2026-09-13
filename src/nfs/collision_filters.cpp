@@ -144,9 +144,7 @@ int CPA_FASTCALL CameraWorldQuery(void* query, void*, void* segment, void* resul
 }
 } // namespace
 
-bool CPhysicsSystem::HasDirectViewOf(
-const IVehicleView& observer, const IVehicleView& target
-) const
+bool CPhysicsSystem::HasDirectViewOf(const IVehicleView& observer, const IVehicleView& target) const
 {
     const auto* from = observer.GetPosition();
     const auto* to = target.GetPosition();
@@ -192,10 +190,9 @@ bool CPlayerBarrierFilter::IsSupported()
 {
     using namespace game::address::function;
     return GameMemory::MatchesCode(SimableGetRigidBody, profile::kExpectedSimableGetRigidBody) &&
-           GameMemory::MatchesCode(RigidBodyGetSimable, profile::kExpectedRigidBodyGetSimable) && GameMemory::MatchesCode(
-               InitializeRigidBodyExclusionMask,
-               profile::kExpectedInitializeRigidBodyExclusionMask
-           ) && GameMemory::MatchesCode(
+           GameMemory::MatchesCode(RigidBodyGetSimable, profile::kExpectedRigidBodyGetSimable) &&
+           GameMemory::MatchesCode(InitializeRigidBodyExclusionMask, profile::kExpectedInitializeRigidBodyExclusionMask)
+           && GameMemory::MatchesCode(
                InitializeWorldColliderExclusionMask,
                profile::kExpectedInitializeWorldColliderExclusionMask
            ) && GameMemory::MatchesCode(FilterWorldCollisionInstance, profile::kExpectedFilterWorldCollisionInstance) &&
@@ -281,8 +278,13 @@ bool CCameraBarrierFilter::Install(bool (*enabled)())
     if (!enabled || !CPlayerBarrierFilter::IsSupported() || !GameMemory::MatchesCode(
             game::address::function::CorrectCameraCollision,
             profile::kExpectedCorrectCameraCollision
-        ) || !GameMemory::MatchesCode(game::address::function::QueryWorldCollision, profile::kExpectedQueryWorldCollision) || !
-        GameMemory::MatchesCode(game::address::function::CameraColliderAccess, profile::kExpectedCameraColliderAccess))
+        ) || !GameMemory::MatchesCode(
+            game::address::function::QueryWorldCollision,
+            profile::kExpectedQueryWorldCollision
+        ) || !GameMemory::MatchesCode(
+            game::address::function::CameraColliderAccess,
+            profile::kExpectedCameraColliderAccess
+        ))
     {
         return false;
     }

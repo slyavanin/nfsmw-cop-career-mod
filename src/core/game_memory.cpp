@@ -8,17 +8,6 @@
 
 namespace cpa
 {
-bool GameMemory::MatchesBytes(const void* address, const std::uint8_t* expected, std::size_t size)
-{
-    return expected && IsReadable(address, size) && std::memcmp(address, expected, size) == 0;
-}
-
-bool GameMemory::MatchesCode(std::uintptr_t preferredAddress, const std::uint8_t* expected, std::size_t size)
-{
-    const auto* address = reinterpret_cast<const void*>(Rebase(preferredAddress));
-    return expected && size > 0 && IsExecutableAddress(address) && MatchesBytes(address, expected, size);
-}
-
 void GameMemory::Initialize(HMODULE executable)
 {
     Instance().imageBase_ = reinterpret_cast<std::uintptr_t>(executable);
@@ -104,6 +93,17 @@ bool GameMemory::IsExternalExecutableAddress(const void* address)
     const auto value = reinterpret_cast<std::uintptr_t>(address);
     const auto imageBase = ImageBase();
     return imageSize && (value < imageBase || value >= imageBase + imageSize);
+}
+
+bool GameMemory::MatchesBytes(const void* address, const std::uint8_t* expected, std::size_t size)
+{
+    return expected && IsReadable(address, size) && std::memcmp(address, expected, size) == 0;
+}
+
+bool GameMemory::MatchesCode(std::uintptr_t preferredAddress, const std::uint8_t* expected, std::size_t size)
+{
+    const auto* address = reinterpret_cast<const void*>(Rebase(preferredAddress));
+    return expected && size > 0 && IsExecutableAddress(address) && MatchesBytes(address, expected, size);
 }
 
 GameMemory& GameMemory::Instance()

@@ -49,13 +49,20 @@ struct GameHookCallbacks final
         bool inPursuit,
         bool roadBlock
     ) = nullptr;
-    void (CPA_THISCALL*HookSetCopGoal)(native::IPursuitAI* self, native::AITarget* requestedTarget, native::ISimable* requestedSimable) = nullptr;
+    void (CPA_THISCALL*HookSetCopGoal)(
+        native::IPursuitAI* self,
+        native::AITarget* requestedTarget,
+        native::ISimable* requestedSimable
+    ) = nullptr;
     void (CPA_CDECL*HookSetSoundControlFlag)(int enabled, int flagIndex, int source) = nullptr;
     void (CPA_THISCALL*HookSoundAiSyncPursuit)(void* soundAi) = nullptr;
     void (CPA_THISCALL*HookSoundAiUpdatePoliceVehicles)(void* soundAi) = nullptr;
     void (CPA_THISCALL*HookSoundAiUpdateVoiceActors)(void* soundAi) = nullptr;
     void (CPA_THISCALL*HookVehicleForceStopOff)(native::IVehicle* vehicle, std::uint32_t flags) = nullptr;
-    void (CPA_CDECL*RegisterPolicePlayerWithNewPursuitTask)(native::IPursuit* pursuitTask, std::uint32_t nativeAddResult) = nullptr;
+    void (CPA_CDECL*RegisterPolicePlayerWithNewPursuitTask)(
+        native::IPursuit* pursuitTask,
+        std::uint32_t nativeAddResult
+    ) = nullptr;
     bool (*PrepareInterfaces)() = nullptr;
     void (*OnMusicStopOriginalReady)() = nullptr;
 };

@@ -6,7 +6,6 @@ namespace cpa::nfs
 {
 class CPhysicsSystem final
 {
-private:
     CPlayerBarrierFilter m_playerBarriers;
     CCameraBarrierFilter m_cameraBarriers;
 

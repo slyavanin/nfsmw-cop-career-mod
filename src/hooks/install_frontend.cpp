@@ -114,9 +114,12 @@ bool GameHookInstaller::InstallFEPackageStartupHook()
     }
 
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookFEPackageStartup,
-            m_hooks.m_pFEPackageStartup, m_hooks.m_pFEPackageStartupTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookFEPackageStartup,
+        m_hooks.m_pFEPackageStartup,
+        m_hooks.m_pFEPackageStartupTrampoline
+    ))
     {
         return false;
     }
@@ -141,9 +144,12 @@ bool GameHookInstaller::InstallCarSelectRefreshHook()
     }
 
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookCarSelectRefresh,
-            m_hooks.m_pCarSelectRefresh, m_hooks.m_pCarSelectRefreshTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookCarSelectRefresh,
+        m_hooks.m_pCarSelectRefresh,
+        m_hooks.m_pCarSelectRefreshTrampoline
+    ))
     {
         return false;
     }

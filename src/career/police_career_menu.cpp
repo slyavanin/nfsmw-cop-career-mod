@@ -35,11 +35,13 @@ constexpr std::uint32_t kDialogAccepted = nfs::CFrontendDialog::DismissedMessage
 
 bool HasCompletedRacerPrologue()
 {
-    const auto slot =
-    reinterpret_cast<std::uint8_t**>(g_pGame->pPlatform->pMemory->Rebase(game::address::global::FrontendDatabase));
-    if (
-    !g_pGame->pPlatform->pMemory->IsReadable(slot, sizeof(*slot)) ||
-    !g_pGame->pPlatform->pMemory->IsReadable(*slot, game::layout::FrontendDatabaseUserProfile + sizeof(void*)))
+    const auto slot = reinterpret_cast<std::uint8_t**>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::global::FrontendDatabase
+    ));
+    if (!g_pGame->pPlatform->pMemory->IsReadable(slot, sizeof(*slot)) || !g_pGame->pPlatform->pMemory->IsReadable(
+            *slot,
+            game::layout::FrontendDatabaseUserProfile + sizeof(void*)
+        ))
     {
         return false;
     }
@@ -119,37 +121,19 @@ bool CPoliceCareerMenu::Register(
     }
 
     const nfs::CIconScrollerMenuFramework::SItemDescriptor subItems[] = {
-    {
-    "continue_police_career",
-    kContinueCareerIconHash,
-    0u,
-    kContinueLanguageHash,
-    0u,
-    m_szContinueLabel,
-    this,
-    &ActivateSubMenuItem,
-    },
-    {"new_police_career", kNewCareerIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
-    {
-    "load_police_career",
-    kLoadCareerIconHash,
-    0u,
-    0u,
-    0u,
-    m_szMotorPoolLabel,
-    this,
-    &ActivateSubMenuItem,
-    },
-    {
-    "save_police_career",
-    kSaveCareerIconHash,
-    0u,
-    0u,
-    0u,
-    nullptr,
-    this,
-    nullptr,
-    },
+        {
+            "continue_police_career",
+            kContinueCareerIconHash,
+            0u,
+            kContinueLanguageHash,
+            0u,
+            m_szContinueLabel,
+            this,
+            &ActivateSubMenuItem,
+        },
+        {"new_police_career", kNewCareerIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
+        {"load_police_career", kLoadCareerIconHash, 0u, 0u, 0u, m_szMotorPoolLabel, this, &ActivateSubMenuItem,},
+        {"save_police_career", kSaveCareerIconHash, 0u, 0u, 0u, nullptr, this, nullptr,},
     };
     nfs::CIconScrollerMenuFramework::SMenuDescriptor subMenu{};
     subMenu.szId = "police_career_submenu";
@@ -357,8 +341,8 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
     }
 
     const auto icon = g_pGame->pPlatform->pMemory->IsReadable(action.pOption, game::layout::IconOptionSize)
-                      ? game::Field<std::uint32_t>(action.pOption, game::layout::IconOptionIconHash)
-                      : 0u;
+                          ? game::Field<std::uint32_t>(action.pOption, game::layout::IconOptionIconHash)
+                          : 0u;
     if (icon == kContinueCareerIconHash)
     {
         if (!m_pProfile->EnsureActivePoliceProfile())
@@ -484,8 +468,9 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
         Log("Police Motor Pool blocked: native Career frontend mode unavailable");
         return true;
     }
-    auto** const pManager =
-    reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(game::address::global::FEngManager));
+    auto** const pManager = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::global::FEngManager
+    ));
     using TSwitchScreen = void(CPA_THISCALL*)(
         void* pManager,
         const char* szPackageName,
@@ -494,9 +479,8 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
         std::uint32_t nParam3
     );
     const auto pSwitchScreen = RebasedFunction<TSwitchScreen>(game::address::function::FEngSwitchScreen);
-    if (
-    !g_pGame->pPlatform->pMemory->IsReadable(pManager) || !*pManager ||
-    !g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(pSwitchScreen)))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(pManager) || !*pManager || !g_pGame->pPlatform->pMemory->
+        IsExecutableAddress(reinterpret_cast<const void*>(pSwitchScreen)))
     {
         Log("Police Motor Pool blocked: native screen switch unavailable");
         return true;
@@ -508,13 +492,11 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
 
 bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
 {
-    auto** const pDatabaseSlot =
-    reinterpret_cast<std::uint8_t**>(g_pGame->pPlatform->pMemory->Rebase(game::address::global::FrontendDatabase));
-    if (
-    !g_pGame->pPlatform->pMemory->IsReadable(pDatabaseSlot, sizeof(*pDatabaseSlot)) ||
-    !g_pGame->pPlatform->pMemory->IsReadable(
-    *pDatabaseSlot, game::layout::FrontendDatabaseMainMenuMode + sizeof(std::uint32_t)
-    ))
+    auto** const pDatabaseSlot = reinterpret_cast<std::uint8_t**>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::global::FrontendDatabase
+    ));
+    if (!g_pGame->pPlatform->pMemory->IsReadable(pDatabaseSlot, sizeof(*pDatabaseSlot)) || !g_pGame->pPlatform->pMemory
+        ->IsReadable(*pDatabaseSlot, game::layout::FrontendDatabaseMainMenuMode + sizeof(std::uint32_t)))
     {
         return false;
     }
@@ -589,17 +571,27 @@ void CPoliceCareerMenu::RefreshLocalizedText()
         const wchar_t* russian;
     };
     const auto rank = m_pProfile && m_pProfile->HasActivePoliceProfile()
-                      ? &g_pGame->pCareer->pProgression->RankForExperience(m_pProfile->State().nExperience)
-                      : nullptr;
+                          ? &g_pGame->pCareer->pProgression->RankForExperience(m_pProfile->State().nExperience)
+                          : nullptr;
     const SText texts[] = {
-    {m_szEntryLabel, sizeof(m_szEntryLabel), "Police", L"Полиция"},
-    {m_szPrologueWarning, sizeof(m_szPrologueWarning), "Complete the main Career prologue in the current profile first.", L"Сначала пройдите пролог основной карьеры в текущем профиле."},
-    {m_szMenuTitle, sizeof(m_szMenuTitle), "Police menu", L"Меню полиции"},
-    {m_szContinueLabel, sizeof(m_szContinueLabel), "Continue", L"Продолжить"},
-    {m_szMotorPoolLabel, sizeof(m_szMotorPoolLabel), "Motor Pool", L"Автопарк"},
-    {m_szExperienceLabel, sizeof(m_szExperienceLabel), "Experience:", L"Опыт:"},
-    {m_szRankLabel, sizeof(m_szRankLabel), rank ? rank->displayName : "Rank:", rank ? rank->russianDisplayName : L"Ранг:"},
-    {m_szNextRankLabel, sizeof(m_szNextRankLabel), "To rank (XP):", L"До звания (XP):"},
+        {m_szEntryLabel, sizeof(m_szEntryLabel), "Police", L"Полиция"},
+        {
+            m_szPrologueWarning,
+            sizeof(m_szPrologueWarning),
+            "Complete the main Career prologue in the current profile first.",
+            L"Сначала пройдите пролог основной карьеры в текущем профиле."
+        },
+        {m_szMenuTitle, sizeof(m_szMenuTitle), "Police menu", L"Меню полиции"},
+        {m_szContinueLabel, sizeof(m_szContinueLabel), "Continue", L"Продолжить"},
+        {m_szMotorPoolLabel, sizeof(m_szMotorPoolLabel), "Motor Pool", L"Автопарк"},
+        {m_szExperienceLabel, sizeof(m_szExperienceLabel), "Experience:", L"Опыт:"},
+        {
+            m_szRankLabel,
+            sizeof(m_szRankLabel),
+            rank ? rank->displayName : "Rank:",
+            rank ? rank->russianDisplayName : L"Ранг:"
+        },
+        {m_szNextRankLabel, sizeof(m_szNextRankLabel), "To rank (XP):", L"До звания (XP):"},
     };
     for (const auto& text : texts)
     {
@@ -607,10 +599,9 @@ void CPoliceCareerMenu::RefreshLocalizedText()
     }
     const auto language = reinterpret_cast<const std::uint32_t*>(g_pGame->pPlatform->pMemory->Rebase(kActiveLanguage));
     const auto map = reinterpret_cast<const void* const*>(g_pGame->pPlatform->pMemory->Rebase(kActiveCharacterMap));
-    if (
-    !g_pGame->pPlatform->pMemory->IsReadable(language, sizeof(*language)) ||
-    *language != game::frontend_language::Russian || !g_pGame->pPlatform->pMemory->IsReadable(map, sizeof(*map)) ||
-    !g_pGame->pPlatform->pMemory->IsReadable(*map, game::layout::FrontendCharacterMapSize))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(language, sizeof(*language)) || *language !=
+        game::frontend_language::Russian || !g_pGame->pPlatform->pMemory->IsReadable(map, sizeof(*map)) || !g_pGame->
+        pPlatform->pMemory->IsReadable(*map, game::layout::FrontendCharacterMapSize))
     {
         return;
     }
@@ -635,10 +626,10 @@ void CPoliceCareerMenu::RefreshLocalizedText()
         0x50,
         0x51
     };
-    if (
-    !g_pGame->pPlatform->pMemory->IsExecutableAddress(code) ||
-    !g_pGame->pPlatform->pMemory->IsReadable(code, sizeof(signature)) ||
-    std::memcmp(code, signature, sizeof(signature)) != 0)
+    if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(code) || !g_pGame->pPlatform->pMemory->IsReadable(
+            code,
+            sizeof(signature)
+        ) || std::memcmp(code, signature, sizeof(signature)) != 0)
     {
         return;
     }

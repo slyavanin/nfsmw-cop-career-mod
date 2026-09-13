@@ -42,7 +42,11 @@ void PolicePlayerPursuitSession::BeginJoin(
     phase = PolicePursuitPhase::JoinPending;
 }
 
-bool PolicePlayerPursuitSession::Activate(native::IPursuit* pursuit, native::ISimable* targetSimable, std::uint32_t targetWorldGeneration)
+bool PolicePlayerPursuitSession::Activate(
+    native::IPursuit* pursuit,
+    native::ISimable* targetSimable,
+    std::uint32_t targetWorldGeneration
+)
 {
     if (!pursuit || !targetSimable)
     {

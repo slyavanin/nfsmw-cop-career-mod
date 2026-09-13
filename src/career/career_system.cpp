@@ -27,9 +27,7 @@ using career::CPoliceCareerProfile;
 
 using namespace cpa::hooks;
 
-void CCareerSystem::PrepareCarList(
-void* package
-)
+void CCareerSystem::PrepareCarList(void* package)
 {
     if (CFrontendCareer::IsCareerCarListPackage(package))
     {
@@ -104,7 +102,7 @@ void* package
             if (result.profileUnavailable)
             {
                 g_pGame->pPlatform->LogMessage(
-                "police fleet isolation: career profile unavailable at car-list startup"
+                    "police fleet isolation: career profile unavailable at car-list startup"
                 );
             }
             else
@@ -133,9 +131,7 @@ void* package
     }
 }
 
-void CCareerSystem::OnCarSelectRefresh(
-void* self
-)
+void CCareerSystem::OnCarSelectRefresh(void* self)
 {
     pGarage->PrepareRefresh(self);
     if (g_pGame->pPlatform->Hooks().m_pCarSelectRefresh)
@@ -146,7 +142,11 @@ void* self
 }
 
 void CCareerSystem::OnCarSelectNotify(
-void* self, std::uint32_t message, void* object, std::uint32_t param1, std::uint32_t param2
+    void* self,
+    std::uint32_t message,
+    void* object,
+    std::uint32_t param1,
+    std::uint32_t param2
 )
 {
     if (pGarage->OnNotify(self, message))
@@ -154,9 +154,8 @@ void* self, std::uint32_t message, void* object, std::uint32_t param1, std::uint
         return;
     }
     std::uint32_t soldKey = game::car_record::InvalidKey;
-    if (
-    message == game::feng_message::SellCar && g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() &&
-    g_pGame->pPlatform->pMemory->IsReadable(self, game::layout::CarSelectSelectedNodeExtent))
+    if (message == game::feng_message::SellCar && g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() &&
+        g_pGame->pPlatform->pMemory->IsReadable(self, game::layout::CarSelectSelectedNodeExtent))
     {
         auto* selected = game::Field<void*>(self, game::layout::CarSelectSelectedNode);
         if (g_pGame->pPlatform->pMemory->IsReadable(selected, game::layout::CarSelectNodeSize))

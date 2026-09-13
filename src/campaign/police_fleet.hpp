@@ -30,6 +30,7 @@ struct PoliceFleetConfiguration final
         std::array<wchar_t, 128> russianDisplayName{};
         std::uint8_t rankIndex = 0;
     };
+
     std::array<Vehicle, kPoliceFleetVehicleCount> vehicles{};
 };
 

@@ -13,16 +13,18 @@ template <std::size_t Size>
 bool Matches(std::uintptr_t address, const std::uint8_t (&signature)[Size])
 {
     const auto* code = reinterpret_cast<const void*>(address);
-    return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, Size) &&
-           std::memcmp(code, signature, Size) == 0;
+    return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, Size) && std::memcmp(
+               code,
+               signature,
+               Size
+           ) == 0;
 }
 
 game::GActivity* Resolve(std::uint32_t key)
 {
     const auto address = GameMemory::Rebase(game::address::function::ResolveGameplayActivity);
     auto** manager = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E00Cu));
-    if (!key || !GameMemory::IsReadable(manager) || !*manager ||
-        !Matches(address, game::activity::ResolveSignature))
+    if (!key || !GameMemory::IsReadable(manager) || !*manager || !Matches(address, game::activity::ResolveSignature))
     {
         return nullptr;
     }
@@ -31,7 +33,8 @@ game::GActivity* Resolve(std::uint32_t key)
 }
 } // namespace
 
-GActivityView::GActivityView(std::uint32_t activityKey) : m_activityKey(activityKey)
+GActivityView::GActivityView(std::uint32_t activityKey) :
+    m_activityKey(activityKey)
 {
 }
 
@@ -48,8 +51,10 @@ bool GActivityView::IsValid() const
 bool GActivityView::NotifyRacePlacement(NFSPluginSDK::MW05::ISimable* racer, int placement) const
 {
     const auto address = GameMemory::Rebase(game::address::function::NotifyRacePlacement);
-    if (placement < 1 || !GameMemory::IsReadable(racer, 12u) ||
-        !Matches(address, game::activity::NotifyRacePlacementSignature))
+    if (placement < 1 || !GameMemory::IsReadable(racer, 12u) || !Matches(
+            address,
+            game::activity::NotifyRacePlacementSignature
+        ))
     {
         return false;
     }

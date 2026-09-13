@@ -21,7 +21,6 @@ using career::CPoliceCareerProfile;
 // Owns career persistence, progression and native garage operations.
 class CCareerSystem final
 {
-private:
     career::CPoliceGarage m_garage;
     PoliceCampaignDirector m_campaign;
     PoliceCareerProgression m_progression;

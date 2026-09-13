@@ -26,8 +26,7 @@ namespace cpa::runtime
 {
 class CPlatformSystem final
 {
-private:
-    friend class cpa::CGame;
+    friend class ::cpa::CGame;
     GameMemory m_memory;
     CodePatcher m_patches;
     Logger m_logger;
@@ -40,22 +39,27 @@ public:
     SettingsLoader* const pSettings = &m_settings;
     CPlatformSystem() = default;
     static void LogMessage(const char* message);
+
     SPoliceConfiguration& Configuration()
     {
         return m_config;
     }
+
     const SPoliceConfiguration& Configuration() const
     {
         return m_config;
     }
+
     hooks::GameHookInstaller& HookInstaller()
     {
         return m_hookInstaller;
     }
+
     SPoliceHookState& Hooks()
     {
         return m_hooks;
     }
+
     const SPoliceHookState& Hooks() const
     {
         return m_hooks;
@@ -82,7 +86,10 @@ private:
         std::uint32_t param2
     );
     static void* CPA_THISCALL HookFindInterface(void* interfaceList, void* handle);
-    static void CPA_CDECL RegisterPolicePlayerWithNewPursuitTask(native::IPursuit* pursuitTask, std::uint32_t nativeAddResult);
+    static void CPA_CDECL RegisterPolicePlayerWithNewPursuitTask(
+        native::IPursuit* pursuitTask,
+        std::uint32_t nativeAddResult
+    );
     static void CPA_THISCALL HookCopManagerUpdate(native::AICopManager* manager);
     static int CPA_THISCALL HookPursuitSupportRequest(native::IPursuit* pursuit);
     static void CPA_THISCALL HookSoundAiSyncPursuit(void* soundAi);
@@ -100,7 +107,11 @@ private:
     );
     static void CPA_THISCALL HookInitializeCarSfxContainer(void* self, std::uint32_t componentMask);
     static void CPA_THISCALL HookCarSfxSirenBind(void* self, void* owner);
-    static void CPA_THISCALL HookSetCopGoal(native::IPursuitAI* self, native::AITarget* requestedTarget, native::ISimable* requestedSimable);
+    static void CPA_THISCALL HookSetCopGoal(
+        native::IPursuitAI* self,
+        native::AITarget* requestedTarget,
+        native::ISimable* requestedSimable
+    );
     static void CPA_CDECL HookScriptSpawnCop(
         void* requestedElement,
         const char* vehicleName,

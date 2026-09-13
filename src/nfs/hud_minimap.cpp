@@ -73,9 +73,7 @@ void CHudMinimap::UpdatePoliceVehicle(native::IVehicle* pVehicle, bool bypassPur
 
     // Native marker gates at 579E48h, 579EE5h and before 579FE3h read this byte.
     // Restore the exact previous value immediately after this drawing call.
-    auto& showAll = *reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::global::MinimapShowAllPolice
-    ));
+    auto& showAll = *reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::global::MinimapShowAllPolice));
     const auto saved = showAll;
     showAll = 1;
     update(m_pNativeMinimap, pVehicle);

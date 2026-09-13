@@ -48,24 +48,22 @@ public:
     }
 
     nfs::GRaceStatusView GetStatus() const;
-    nfs::GRaceStatusView GetStatus(
-    native::GRaceStatus* object
-    ) const
+
+    nfs::GRaceStatusView GetStatus(native::GRaceStatus* object) const
     {
         return nfs::GRaceStatusView(object);
     }
-    nfs::GRaceParametersView GetParameters(
-    native::GRaceParameters* object
-    ) const
+
+    nfs::GRaceParametersView GetParameters(native::GRaceParameters* object) const
     {
         return nfs::GRaceParametersView(object);
     }
-    nfs::GActivityView GetActivity(
-    std::uint32_t key
-    ) const
+
+    nfs::GActivityView GetActivity(std::uint32_t key) const
     {
         return nfs::GActivityView(key);
     }
+
     bool RaceIsActive();
     native::GRaceParameters* RaceParameters();
     bool PoliceArrestRaceActive();

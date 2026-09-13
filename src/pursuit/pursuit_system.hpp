@@ -23,7 +23,6 @@ using PursuitTargetContext = PursuitTarget;
 // Coordinates the gameplay update in the native callback order.
 class CPursuitSystem final
 {
-private:
     TargetingComponent m_targeting;
     BackupComponent m_backup;
 
@@ -80,7 +79,11 @@ public:
     bool PlayerPursuitPresentationActive();
     void UpdateController();
     void* OnFindInterface(void* interfaceList, void* handle);
-    void AcceptNativePolicePlayerRegistration(native::IPursuit* pursuitTask, native::IVehicle* playerVehicle, bool nativeAddSucceeded);
+    void AcceptNativePolicePlayerRegistration(
+        native::IPursuit* pursuitTask,
+        native::IVehicle* playerVehicle,
+        bool nativeAddSucceeded
+    );
     void OnRegisterPolicePlayerWithNewPursuitTask(native::IPursuit* pursuitTask, std::uint32_t nativeAddResult);
     void OnCopManagerUpdate(native::AICopManager* manager);
     void OnSetCopGoal(native::IPursuitAI* self, native::AITarget* requestedTarget, native::ISimable* requestedSimable);
@@ -94,7 +97,11 @@ private:
     void ApplyPlayerBarrierFilter();
     void RestorePlayerBarrierFilter();
     SPolicePlayerFrameContext CapturePolicePlayerFrame();
-    bool IsVehicleInCopManagerPoliceRoster(native::AICopManager* manager, native::IVehicle* vehicle, int* rosterCount = nullptr);
+    bool IsVehicleInCopManagerPoliceRoster(
+        native::AICopManager* manager,
+        native::IVehicle* vehicle,
+        int* rosterCount = nullptr
+    );
     bool ValidatePolicePlayerOwnership(native::IVehicle* playerVehicle);
     void ReleasePolicePlayerRequestState();
     bool ShouldRetainPolicePlayerPursuitMembership(native::IVehicle* playerVehicle);

@@ -73,12 +73,15 @@ bool CLzcResourceLoader::Install(
     m_log = log;
     ConfigureResources(policeCareerIconReady, policeFrontendPrepare, policeFrontendReady);
 
-    auto* target =
-    reinterpret_cast<std::uint8_t*>(g_pGame->pPlatform->pMemory->Rebase(game::address::function::CreateResourceFile));
+    auto* target = reinterpret_cast<std::uint8_t*>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::function::CreateResourceFile
+    ));
     constexpr std::size_t stolenSize = sizeof(profile::kExpectedCreateResourceFilePrologue);
-    if (
-    !g_pGame->pPlatform->pMemory->IsReadable(target, stolenSize) ||
-    std::memcmp(target, profile::kExpectedCreateResourceFilePrologue, stolenSize) != 0)
+    if (!g_pGame->pPlatform->pMemory->IsReadable(target, stolenSize) || std::memcmp(
+            target,
+            profile::kExpectedCreateResourceFilePrologue,
+            stolenSize
+        ) != 0)
     {
         Log("ResourceFile factory signature mismatch; custom resources disabled");
         return false;
@@ -91,19 +94,16 @@ bool CLzcResourceLoader::Install(
         return false;
     }
 
-    const auto start = reinterpret_cast<StartResourceFileFn>(
-    g_pGame->pPlatform->pMemory->Rebase(game::address::function::StartResourceFile)
-    );
-    if (
-    !g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(start)) ||
-    !g_pGame->pPlatform->pMemory->IsReadable(
-    reinterpret_cast<const void*>(start), sizeof(profile::kExpectedStartResourceFilePrologue)
-    ) ||
-    std::memcmp(
-    reinterpret_cast<const void*>(start),
-    profile::kExpectedStartResourceFilePrologue,
-    sizeof(profile::kExpectedStartResourceFilePrologue)
-    ) != 0)
+    const auto start = reinterpret_cast<StartResourceFileFn>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::function::StartResourceFile
+    ));
+    if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(start)) || !g_pGame->pPlatform->
+        pMemory->IsReadable(reinterpret_cast<const void*>(start), sizeof(profile::kExpectedStartResourceFilePrologue))
+        || std::memcmp(
+            reinterpret_cast<const void*>(start),
+            profile::kExpectedStartResourceFilePrologue,
+            sizeof(profile::kExpectedStartResourceFilePrologue)
+        ) != 0)
     {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         Log("ResourceFile start method unavailable");

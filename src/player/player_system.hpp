@@ -16,26 +16,32 @@ public:
 
     nfs::ISimableView GetSimable() const;
     bool IsDrivingSessionActive() const;
+
     CPolicePlayer& PolicePlayer()
     {
         return m_player;
     }
+
     const CPolicePlayer& PolicePlayer() const
     {
         return m_player;
     }
+
     CPolicePlayerLifecycle& Lifecycle()
     {
         return m_lifecycle;
     }
+
     const CPolicePlayerLifecycle& Lifecycle() const
     {
         return m_lifecycle;
     }
+
     PolicePlayerPursuitSession& Session()
     {
         return m_session;
     }
+
     const PolicePlayerPursuitSession& Session() const
     {
         return m_session;

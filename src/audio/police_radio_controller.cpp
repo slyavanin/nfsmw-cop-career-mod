@@ -164,8 +164,11 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
 
         if (startReportPending_ && startContextPrepared_ && startReportPursuit_ == pursuit && startReportActor_)
         {
-            update.startReport =
-            g_pGame->pSound->pSpeech->DispatchPursuitStartReport(soundAiActivity, startReportActor_, pursuit);
+            update.startReport = g_pGame->pSound->pSpeech->DispatchPursuitStartReport(
+                soundAiActivity,
+                startReportActor_,
+                pursuit
+            );
             // Consume after the native leader/report sequence was reached.
             // Until SoundAI publishes the promoted pursuit and leaves its
             // inactive state, this remains pending without touching game code.
@@ -275,16 +278,17 @@ bool PoliceRadioController::IsActive() const
 }
 
 nfs::SoundAiBustedOutcomeUpdate PoliceRadioController::DispatchPendingOutcome(
-native::IActivity* activity, void* actor, std::uint32_t now
+    native::IActivity* activity,
+    void* actor,
+    std::uint32_t now
 )
 {
     if (outcomePursuit_ && !outcomeActivity_ && g_pGame->pSound->pSpeech->IsSupportedActivity(activity))
     {
         outcomeActivity_ = activity;
     }
-    if (
-    !outcomePursuit_ || outcomeDispatched_ || outcomeHoldFinished_ || !DeadlinePending(outcomeHoldUntil_, now) ||
-    activity != outcomeActivity_)
+    if (!outcomePursuit_ || outcomeDispatched_ || outcomeHoldFinished_ || !DeadlinePending(outcomeHoldUntil_, now) ||
+        activity != outcomeActivity_)
     {
         return {};
     }
@@ -294,13 +298,10 @@ native::IActivity* activity, void* actor, std::uint32_t now
     return update;
 }
 
-void PoliceRadioController::RestoreOutcomeVoiceContext(
-void* soundAi, void* actor
-) const
+void PoliceRadioController::RestoreOutcomeVoiceContext(void* soundAi, void* actor) const
 {
-    if (
-    !outcomePursuit_ || !g_pGame->pSound->pSpeech->IsSupportedPrimary(soundAi) ||
-    g_pGame->pSound->pSpeech->ResolvePrimary(outcomeActivity_) != soundAi)
+    if (!outcomePursuit_ || !g_pGame->pSound->pSpeech->IsSupportedPrimary(soundAi) || g_pGame->pSound->pSpeech->
+        ResolvePrimary(outcomeActivity_) != soundAi)
     {
         return;
     }
@@ -322,13 +323,13 @@ void* soundAi, void* actor
     }
 }
 
-bool PoliceRadioController::AllowsObservationSpeech(
-std::uint32_t now
-) const
+bool PoliceRadioController::AllowsObservationSpeech(std::uint32_t now) const
 {
-    return IsActive() && (!startReportActor_ || !g_pGame->pSound->pSpeech->HasPendingSpeech(startReportActor_)) &&
-           !startReportPending_ && !outcomePursuit_ && !targetSwitchPending_ &&
-           !DeadlinePending(observationSpeechAfter_, now);
+    return IsActive() && (!startReportActor_ || !g_pGame->pSound->pSpeech->HasPendingSpeech(startReportActor_)) && !
+           startReportPending_ && !outcomePursuit_ && !targetSwitchPending_ && !DeadlinePending(
+               observationSpeechAfter_,
+               now
+           );
 }
 
 bool PoliceRadioController::ShouldSuppressLostVisual(std::uint32_t now) const
@@ -385,10 +386,9 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(void* soundAi
     game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit) = selectedPursuit;
     result.reboundNativeAiPursuit = result.nativeAiPursuit != selectedPursuit;
 
-    if (
-    !g_pGame->pAI->GetPursuit(selectedPursuit).IsPerpBusted() &&
-    g_pGame->pAI->GetPursuit(selectedPursuit).GetPursuitStatus() != nfs::PursuitStatus::Busted &&
-    selectedPursuit != outcomePursuit_)
+    if (!g_pGame->pAI->GetPursuit(selectedPursuit).IsPerpBusted() && g_pGame->pAI->GetPursuit(selectedPursuit).
+                                                                              GetPursuitStatus() !=
+        nfs::PursuitStatus::Busted && selectedPursuit != outcomePursuit_)
     {
         auto& state = game::Field<int>(soundAi, game::layout::SoundAiPursuitState);
         auto& focus = game::Field<int>(soundAi, game::layout::SoundAiFocus);

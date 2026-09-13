@@ -176,7 +176,11 @@ bool GameHookInstaller::InstallVehicleForceStopOffHook()
     constexpr auto address = game::address::function::VehicleForceStopOff;
     constexpr auto size = sizeof(kExpectedVehicleForceStopOffPrologue);
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(address));
-    if (!GameMemory::IsExecutableAddress(target) || !GameMemory::MatchesBytes(target, kExpectedVehicleForceStopOffPrologue, size))
+    if (!GameMemory::IsExecutableAddress(target) || !GameMemory::MatchesBytes(
+            target,
+            kExpectedVehicleForceStopOffPrologue,
+            size
+        ))
     {
         DebugWrite("unsupported ForceStopOff signature; arrest stop guard disabled");
         return false;
@@ -214,7 +218,11 @@ bool GameHookInstaller::InstallKnockoutRacerDetour()
     constexpr auto address = game::address::function::KnockoutRacer;
     constexpr std::size_t size = sizeof(kExpectedKnockoutRacerPrologue);
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(address));
-    if (!GameMemory::IsExecutableAddress(target) || !GameMemory::MatchesBytes(target, kExpectedKnockoutRacerPrologue, size))
+    if (!GameMemory::IsExecutableAddress(target) || !GameMemory::MatchesBytes(
+            target,
+            kExpectedKnockoutRacerPrologue,
+            size
+        ))
     {
         DebugWrite("KnockoutRacer signature mismatch; police elimination guard disabled");
         return false;
@@ -263,9 +271,12 @@ bool GameHookInstaller::InstallNotifyRaceFinishedDetour()
     }
 
     if (!CodePatcher::InstallDetour(
-            target, stolenSize, m_callbacks.HookNotifyRaceFinished,
-            m_hooks.m_pNotifyRaceFinished, m_hooks.m_pNotifyRaceFinishedTrampoline
-        ))
+        target,
+        stolenSize,
+        m_callbacks.HookNotifyRaceFinished,
+        m_hooks.m_pNotifyRaceFinished,
+        m_hooks.m_pNotifyRaceFinishedTrampoline
+    ))
     {
         return false;
     }

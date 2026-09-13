@@ -16,7 +16,6 @@
 
 namespace cpa::tools::fng
 {
-
 class CTextureCache final
 {
 public:
@@ -25,17 +24,18 @@ public:
     CTextureCache(const CTextureCache&) = delete;
     CTextureCache& operator=(const CTextureCache&) = delete;
 
-    bool LoadDirectory(
-        const std::filesystem::path& directory,
-        std::string& error);
-    bool Draw(
-        HDC destination,
-        std::uint32_t hash,
-        const RECT& bounds,
-        std::uint8_t opacity = 255u);
+    bool LoadDirectory(const std::filesystem::path& directory, std::string& error);
+    bool Draw(HDC destination, std::uint32_t hash, const RECT& bounds, std::uint8_t opacity = 255u);
 
-    std::size_t Size() const { return m_files.size(); }
-    const std::filesystem::path& Directory() const { return m_directory; }
+    std::size_t Size() const
+    {
+        return m_files.size();
+    }
+
+    const std::filesystem::path& Directory() const
+    {
+        return m_directory;
+    }
 
 private:
     struct SBitmap
@@ -53,5 +53,4 @@ private:
     std::unordered_map<std::uint32_t, std::filesystem::path> m_files;
     std::unordered_map<std::uint32_t, SBitmap> m_bitmaps;
 };
-
 } // namespace cpa::tools::fng

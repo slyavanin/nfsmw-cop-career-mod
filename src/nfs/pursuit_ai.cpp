@@ -14,13 +14,18 @@ IPursuitAIView::NativeType* IPursuitAIView::GetNativeObject() const
 
 IVehicleAIView IPursuitAIView::GetVehicleAI() const
 {
-    return IVehicleAIView(m_object ? reinterpret_cast<native::IVehicleAI*>(
-        reinterpret_cast<std::uint8_t*>(m_object) - game::layout::AiCopPursuitInterfaceDelta
-    ) : nullptr);
+    return IVehicleAIView(
+        m_object
+            ? reinterpret_cast<native::IVehicleAI*>(
+                reinterpret_cast<std::uint8_t*>(m_object) - game::layout::AiCopPursuitInterfaceDelta)
+            : nullptr
+    );
 }
 
 void IPursuitAIView::StartPursuit(
-    StartPursuitFunction original, native::AITarget* target, native::ISimable* simable
+    StartPursuitFunction original,
+    native::AITarget* target,
+    native::ISimable* simable
 ) const
 {
     // The caller supplies the validated trampoline to avoid re-entering its hook.

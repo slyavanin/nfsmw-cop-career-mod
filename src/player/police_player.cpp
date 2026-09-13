@@ -8,7 +8,11 @@ CPolicePlayer::CPolicePlayer(PlayerPursuitAiAdapter::LogSink pLogSink) :
 {
 }
 
-void CPolicePlayer::Bind(NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle, void* pAIObject)
+void CPolicePlayer::Bind(
+    NFSPluginSDK::MW05::ISimable* pSimable,
+    NFSPluginSDK::MW05::IVehicle* pVehicle,
+    void* pAIObject
+)
 {
     m_pSimable = pSimable;
     m_pVehicle = pVehicle;

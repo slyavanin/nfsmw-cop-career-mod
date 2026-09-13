@@ -37,7 +37,11 @@ public:
 
     bool IsRacerDetected(native::IVehicle* playerVehicle, const PursuitTargetContext& target);
     void UpdatePlayerPursuitObservation(native::IVehicle* playerVehicle, DWORD now);
-    bool DispatchNativeCopToSpeedingRacer(native::IVehicle* playerVehicle, native::ISimable* playerSimable, PursuitTargetContext& offender);
+    bool DispatchNativeCopToSpeedingRacer(
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        PursuitTargetContext& offender
+    );
     void UpdateSpeedingRacerDetection(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now);
     PursuitTargetContext* FindPursuitTarget(native::ISimable* simable);
     bool IsUsableRacer(native::ISimable* wantedSimable);
@@ -45,8 +49,18 @@ public:
     bool SuspendPoliceRacePursuit(EPolicePursuitTransitionReason reason, DWORD now);
     bool UpdateContinuedPursuit(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now);
     bool IsSelectablePursuitTarget(const PursuitTargetContext& target, bool policeRace);
-    void RestorePreviousPursuitTarget(native::IVehicle* playerVehicle, native::ISimable* playerSimable, native::ISimable* previousTarget, bool policeRace);
-    void UpdatePursuitTargetSelection(native::IVehicle* playerVehicle, native::ISimable* playerSimable, bool policeRace, DWORD now);
+    void RestorePreviousPursuitTarget(
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        native::ISimable* previousTarget,
+        bool policeRace
+    );
+    void UpdatePursuitTargetSelection(
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        bool policeRace,
+        DWORD now
+    );
     void RefreshPursuitTargets(native::IVehicle* playerVehicle, native::ISimable* playerSimable);
     native::ISimable* SelectStableRacer(native::IVehicle* playerVehicle);
     bool IsTargetPresentInCurrentComponents(const PursuitTargetContext& target);
@@ -59,10 +73,19 @@ public:
 
 private:
     native::IPursuit* ResolveExistingPursuitForTarget(PursuitTargetContext& offender);
-    bool JoinExistingPursuitTarget(native::IVehicle* playerVehicle, native::ISimable* playerSimable, PursuitTargetContext& offender, DWORD now);
+    bool JoinExistingPursuitTarget(
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        PursuitTargetContext& offender,
+        DWORD now
+    );
     PursuitTargetContext* ResolveContinuedPursuitTarget();
     PursuitTargetContext* SelectNextPursuitTarget(bool policeRace);
-    const PursuitTargetContext* PreviousTarget(native::ISimable* simable, native::IVehicle* vehicle, std::uint32_t worldGeneration);
+    const PursuitTargetContext* PreviousTarget(
+        native::ISimable* simable,
+        native::IVehicle* vehicle,
+        std::uint32_t worldGeneration
+    );
     bool VehicleCanBePursued(native::IVehicle* vehicle);
     bool IsPoliceVehicle(native::IVehicle* vehicle, native::IVehicleAI* ai);
     void AssignCopGoal(native::IVehicleAI* ai, PursuitTargetContext* target);
