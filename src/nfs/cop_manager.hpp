@@ -39,6 +39,7 @@ public:
     bool IsValid() const;
     native::AICopManager* GetNativeObject() const;
     bool AllowsNewPursuits() const;
+    bool VehicleSpawningEnabled() const;
     int GetActivePoliceCount() const;
     int GetMaximumPoliceCount() const;
     bool SetMaximumPoliceCount(int nMaximum) const;

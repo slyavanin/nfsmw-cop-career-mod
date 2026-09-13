@@ -165,6 +165,8 @@ inline constexpr std::size_t PursuitTargetActive = 0x2Cu;
 inline constexpr std::size_t PursuitTargetPosition = 0x10u;
 // Number of police units accepted by native AIPursuit bookkeeping.
 inline constexpr std::size_t PursuitNativePoliceCount = 0x20u;
+inline constexpr std::size_t PursuitPoliceVehicles = 0x18u;
+inline constexpr int PursuitPoliceCapacity = 20;
 // The live AIPursuit constructor installs IPursuit at object +0x48. These
 // fields are therefore expressed relative to the secondary IPursuit
 // interface, matching the native virtual accessors in speed.exe.
@@ -254,6 +256,7 @@ inline constexpr std::size_t CopManagerMaximumPoliceCount = 0x98u;
 // writes an IVehicle here and OnTask consumes it to create/join a pursuit.
 inline constexpr std::size_t CopManagerPursuitRequestVehicle = 0xC0u;
 inline constexpr std::size_t CopManagerNoNewPursuitsOrCops = 0xB4u;
+inline constexpr std::size_t CopManagerCopInterface = 0x54u;
 // Native support request selected by AICopManager::Update. The manager writes
 // the request size first and its owning IPursuit second, then consumes both
 // through the stock spawn path at 0x43DD30.

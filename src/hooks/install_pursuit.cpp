@@ -215,6 +215,8 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
     {
         return false;
     }
+    // Diagnostics are optional; failure must not disable the native fix.
+    InstallReinforcementObservation();
     if (m_hooks.m_bCopManagerUpdateInstalled)
     {
         return true;
@@ -276,6 +278,29 @@ bool GameHookInstaller::InstallPursuitContingentPolicy()
     }
     m_hooks.m_bPursuitContingentPolicyInstalled = true;
     DebugWrite("native reinforcement contingent uses each AI target's Heat profile in police mode");
+    return true;
+}
+
+bool GameHookInstaller::InstallReinforcementObservation()
+{
+    auto* request = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::PursuitCopRequest));
+    auto* placement = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::PlacePursuitCop));
+    if (!m_hooks.m_pPursuitCopRequest &&
+        (!m_callbacks.HookPursuitCopRequest || !GameMemory::MatchesBytes(request, kExpectedPursuitCopRequest) ||
+         !CodePatcher::InstallDetour(request, sizeof(kExpectedPursuitCopRequest), m_callbacks.HookPursuitCopRequest,
+                                    m_hooks.m_pPursuitCopRequest, m_hooks.m_pPursuitCopRequestTrampoline)))
+    {
+        DebugWrite("native CopRequest observation unavailable");
+        return false;
+    }
+    if (!m_hooks.m_pPlacePursuitCop &&
+        (!m_callbacks.HookPlacePursuitCop || !GameMemory::MatchesBytes(placement, kExpectedPlacePursuitCop) ||
+         !CodePatcher::InstallDetour(placement, sizeof(kExpectedPlacePursuitCop), m_callbacks.HookPlacePursuitCop,
+                                    m_hooks.m_pPlacePursuitCop, m_hooks.m_pPlacePursuitCopTrampoline)))
+    {
+        DebugWrite("native cop placement observation unavailable");
+        return false;
+    }
     return true;
 }
 

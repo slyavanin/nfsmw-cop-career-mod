@@ -45,6 +45,7 @@ public:
     bool InstallCopManagerAddVehicleHook();
     bool InstallCopManagerUpdateHook();
     bool InstallPursuitContingentPolicy();
+    bool InstallReinforcementObservation();
     bool InstallPursuitSupportRequestHook();
     bool InstallSoundAiSyncPursuitHook();
     bool InstallSoundAiUpdateVoiceActorsHook();

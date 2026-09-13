@@ -14,6 +14,8 @@ inline constexpr std::uintptr_t PreferredImageBase = 0x00400000u;
 namespace function
 {
 inline constexpr std::uintptr_t SelectGlobalPursuitLevelAttrib = 0x00419910u;
+inline constexpr std::uintptr_t PursuitCopRequest = 0x0042BA50u;
+inline constexpr std::uintptr_t PlacePursuitCop = 0x00430E60u;
 inline constexpr std::uintptr_t SetupFlowReset = 0x00700780u;
 inline constexpr std::uintptr_t FlowSetState = 0x00700680u;
 inline constexpr std::uintptr_t CreateYesNoDialog = 0x00598BB0u;

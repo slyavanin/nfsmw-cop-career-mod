@@ -12,6 +12,8 @@ struct GameHookCallbacks final
 {
     native::Attrib::Gen::pursuitlevels*(CPA_THISCALL*HookContingentProfile)(void* pursuitPrimary) = nullptr;
     bool (CPA_THISCALL*HookContingentUsesHeatBudget)(native::IPursuit* pursuit) = nullptr;
+    PursuitCopRequestFn HookPursuitCopRequest = nullptr;
+    PlacePursuitCopFn HookPlacePursuitCop = nullptr;
     bool (CPA_THISCALL*HookBuildVehicleAudioSnapshot)(
         game::ActiveVehicleAudioComponent* component,
         game::VehicleAudioSnapshot* snapshot

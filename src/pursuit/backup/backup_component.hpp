@@ -28,8 +28,12 @@ public:
     int OnPursuitSupportRequest(native::IPursuit* pursuit);
     native::Attrib::Gen::pursuitlevels* GetContingentProfile(native::IPursuit* pursuit) const;
     bool ContingentUsesHeatBudget(native::IPursuit* pursuit) const;
+    void ObserveCopRequest(native::IPursuit* pursuit, const char* model);
+    void ObserveCopPlacement(native::IPursuit* pursuit, bool placed);
 
 private:
+    void ObserveParticipants(const nfs::IPursuitView& pursuit, bool baseline);
+    void LogNativeSpawnResult(const CAICopManager& manager, const nfs::IPursuitView& pursuit);
     BackupState m_backupState;
 };
 } // namespace cpa::runtime

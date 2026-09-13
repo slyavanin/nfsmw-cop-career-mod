@@ -249,6 +249,15 @@ precede the next wave. No plugin deadline, capacity lease or scripted fallback
 spawn is used; legacy PoliceBackup settings are ignored. UNITS reports the
 vehicles attached to this pursuit rather than cumulative dispatches.
 
+Reinforcement diagnostics observe the selected pursuit during the native
+manager update. CopRequest and mobile-placement hooks call their originals
+exactly once; they do not retry or modify spawn decisions. Logs distinguish
+request delays, missing models/vehicles, placement rejection, helicopter
+requests and observed manager gates. The latter are snapshots, not internal
+road-query failure codes. A participant-joined message requires a new active
+AI police vehicle in that pursuit, identified by world generation and Simable
+serial; selecting an already populated pursuit establishes a baseline only.
+
 In a police race, PlayerCar finish and knockout notifications do not decide
 the result. These guards and the arrest objective apply independently of
 Rework's pursuit-race switch, including Lap Knockout.

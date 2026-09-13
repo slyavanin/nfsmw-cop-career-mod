@@ -16,6 +16,8 @@ inline constexpr std::uint8_t kExpectedPursuitContingentPolicy[] = {
 };
 inline constexpr std::size_t kContingentProfileCallOffset = 0x11;
 inline constexpr std::size_t kContingentLimitCallOffset = 0x31;
+inline constexpr std::uint8_t kExpectedPursuitCopRequest[] = {0x81, 0xEC, 0x4C, 0x01, 0x00, 0x00};
+inline constexpr std::uint8_t kExpectedPlacePursuitCop[] = {0x6A, 0xFF, 0x68, 0xC6, 0x84, 0x86, 0x00};
 inline constexpr std::uint8_t kOffRoadNullGuardPrefix[] = {0x85, 0xED, 0x0F, 0x84};
 inline constexpr std::size_t kOffRoadNullGuardSize = 8;
 inline constexpr std::size_t kOffRoadNullGuardDisplacement = 4;

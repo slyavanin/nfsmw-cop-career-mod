@@ -63,6 +63,21 @@ int IPursuitView::GetNumCops() const
     return function ? function(m_pNativePursuit) : 0;
 }
 
+native::IVehicle* IPursuitView::GetCopVehicle(int index) const
+{
+    if (!IsValid() || !GameMemory::IsReadable(m_pNativePursuit, game::layout::PursuitNativePoliceCount + sizeof(int)))
+    {
+        return nullptr;
+    }
+    const int count = game::Field<const int>(m_pNativePursuit, game::layout::PursuitNativePoliceCount);
+    if (count < 0 || count > game::layout::PursuitPoliceCapacity || index < 0 || index >= count)
+    {
+        return nullptr;
+    }
+    auto** vehicles = game::Field<native::IVehicle**>(m_pNativePursuit, game::layout::PursuitPoliceVehicles);
+    return GameMemory::IsReadable(vehicles, count * sizeof(*vehicles)) ? vehicles[index] : nullptr;
+}
+
 int IPursuitView::GetNumCopsDestroyed() const
 {
     using Function = int(CPA_THISCALL*)(native::IPursuit*);
@@ -352,6 +367,11 @@ bool IPursuitView::ReadRuntimeState(PursuitRuntimeState& state) const
     state.copCount = GetNumCops();
     state.fullyEngagedCopCount = game::Field<int>(m_pNativePursuit, game::layout::PursuitFullyEngagedCopCount);
     state.helicopterSpawnCount = game::Field<int>(m_pNativePursuit, game::layout::PursuitHelicopterSpawns);
+    state.copsNeeded = game::Field<int>(m_pNativePursuit, game::layout::PursuitCopsNeeded);
+    state.copsRequiredToEvade = game::Field<int>(m_pNativePursuit, game::layout::PursuitCopsRequiredToEvade);
+    state.fullyEngagedCopsEvaded = game::Field<int>(m_pNativePursuit, game::layout::PursuitFullyEngagedCopsEvaded);
+    state.copsToTriggerBackup = game::Field<int>(m_pNativePursuit, game::layout::PursuitCopsToTriggerBackup);
+    state.spawnCopTimer = game::Field<float>(m_pNativePursuit, game::layout::PursuitSpawnCopTimer);
     state.baseHeat = game::Field<float>(m_pNativePursuit, game::layout::PursuitBaseHeat);
     state.maximumHeat = game::Field<float>(m_pNativePursuit, game::layout::PursuitMaximumHeat);
     state.heatScale = game::Field<float>(m_pNativePursuit, game::layout::PursuitHeatScale);
