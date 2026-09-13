@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "nfs/vehicle.hpp"
+#include "nfs/vehicle_customization.hpp"
 
 namespace cpa
 {
@@ -18,17 +19,28 @@ public:
     bool KeepsVehicle(const nfs::IVehicleView& vehicle) const;
 
 private:
+    enum class RacerState { Empty, Loading, Active, Retiring };
+
     struct Racer
     {
         std::uint32_t handle = 0;
-        bool started = false;
-        bool retiring = false;
+        RacerState state = RacerState::Empty;
         std::uint32_t distantSince = 0;
+        nfs::VehicleCustomization customization;
+
+        void Reset()
+        {
+            handle = 0;
+            state = RacerState::Empty;
+            distantSince = 0;
+            customization.Reset();
+        }
     };
 
     std::array<Racer, MaximumRacers> m_racers{};
     std::uint32_t m_nextSpawn = 0;
     std::uint32_t m_nextUpdate = 0;
     bool m_wasReady = false;
+    unsigned m_lastPerformanceBand = 0;
 };
 } // namespace cpa

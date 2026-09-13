@@ -148,7 +148,14 @@ bool CPhysicsSystem::HasDirectViewOf(const IVehicleView& observer, const IVehicl
 {
     const auto* from = observer.GetPosition();
     const auto* to = target.GetPosition();
-    if (!from || !to || !GameMemory::MatchesCode(
+    return from && to && HasDirectViewBetween(*from, *to);
+}
+
+bool CPhysicsSystem::HasDirectViewBetween(const Vector3& origin, const Vector3& destination) const
+{
+    const auto* from = &origin;
+    const auto* to = &destination;
+    if (!GameMemory::MatchesCode(
             game::address::function::QueryWorldCollision,
             profile::kExpectedQueryWorldCollision
         ))

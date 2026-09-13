@@ -10,20 +10,34 @@ objective: arrest every AI racer through the native pursuit system before an
 uncaptured racer completes the event.
 
 With the plugin enabled, FREEROAM attempts to maintain up to three AI racers,
-including existing racers and cars still loading. The first attempt is 60 seconds
-after entering active driving; subsequent attempts are at least 60 seconds apart.
+including existing racers and cars still loading. The first attempt is 30 seconds
+after entering active driving; successful spawns are spaced by 30 seconds.
 The stock opponent generator (`61D8E0h`, also called by `InitRacers`) selects
-`RandomOpponent` cars using the player's performance. Native road navigation
-places them ahead on the road, and native racer AI starts after vehicle loading.
+`RandomOpponent` cars using the player's performance. Each generated car receives
+native random visual parts and paint. Native `MatchPerformance` selects upgrades
+for one of four target ratings (0.15, 0.40, 0.65, 0.90), respecting the model's
+available performance; these four bands are the mod's variety policy, separate
+from native model selection. Consecutive spawns use different rating bands. Cosmetic
+parts do not increase Heat; actual performance ratings feed the racer Heat policy.
+Native road navigation tries several positions 90–170 metres along the road.
+Candidates must be 80–200 metres away, ahead of the player, unobstructed by world
+geometry and clear of other vehicles. Failed road searches, model selection,
+customization or construction retry after two seconds, with distinct log reasons.
+Visibility is checked again after loading: a generated car whose position
+is no longer suitable is retired before its AI starts, and another attempt is queued.
 Created racers are protected from native vehicle-cache eviction while roaming.
-The population controller only retires them after 60 continuous seconds beyond
-1 km, without a pursuit or force-stop flags. AI startup delays do not delete cars.
-Generation is suspended in races, loading screens and the pause menu, and applies
-to both ordinary and police player cars. Native entry points are signature gated.
-Initial spawning has been observed in-game. Replenishment remains unresolved:
-after an arrest, logs show continuing attempts rejected by native vehicle
-construction or an occupied road position. Eviction protection still needs
-scenario-specific in-game validation.
+Started racers retire only after 60 continuous seconds beyond 1 km without a pursuit
+or force-stop flags. Generation is suspended in races, loading screens and the pause
+menu, and applies to both ordinary and police player cars. Native entry points are
+signature gated. The customization and placement changes still require in-game
+validation, including replenishment after arrest and delayed vehicle streaming.
+
+The native adapters `nfs::OpponentGenerator`, `nfs::VehicleCustomization` and
+`nfs::RacerFactory` own model selection, opaque FE customization storage and
+vehicle construction respectively. `VehiclePopulation` retains customization
+storage while tracking each generated car through loading, active driving and
+retirement. It controls scheduling and placement without creating a temporary
+race or fabricating `GRacerInfo` participants.
 
 ## Police Career direction
 
