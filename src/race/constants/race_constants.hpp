@@ -7,5 +7,6 @@
 namespace cpa::runtime
 {
 constexpr DWORD kRaceDefeatMessageDurationMs = 3000u;
+constexpr DWORD kFinishedVehicleDespawnDelayMs = 30000u;
 constexpr int kMaxRaceEntries = 16;
 } // namespace cpa::runtime

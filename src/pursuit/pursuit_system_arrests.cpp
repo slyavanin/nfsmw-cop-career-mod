@@ -42,6 +42,10 @@ using namespace cpa::hooks;
 
 void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint32_t flags)
 {
+    if (g_pGame->pRace->IsStoppedFinishedVehicle(vehicle))
+    {
+        flags &= ~game::vehicle_stop::ForceStop;
+    }
     for (int i = 0; i < Pursuit().TargetCount(); ++i)
     {
         const auto& target = Pursuit().GetTargets()[i];
@@ -62,6 +66,13 @@ void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
     if (driveTask.IsValid())
     {
         native::IVehicle* vehicle = driveTask.GetVehicle();
+        if (g_pGame->pRace->IsStoppedFinishedVehicle(vehicle))
+        {
+            // The native racer driving task does not consume InstantStop.
+            // Use the verified rigid-body stop and prevent fresh acceleration.
+            driveTask.GetRigidBody().StopMotion();
+            return;
+        }
         for (int i = 0; i < Pursuit().TargetCount(); ++i)
         {
             auto& target = Pursuit().GetTargets()[i];

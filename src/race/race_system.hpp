@@ -10,6 +10,9 @@
 #include "race/police_race_controller.hpp"
 #include "race/types/race_state.hpp"
 
+#include "race/constants/race_constants.hpp"
+
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
@@ -74,6 +77,9 @@ public:
     bool UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now);
     void OnKnockoutRacer(native::ISimable* racerSimable);
     int OnNotifyRaceFinished(native::ISimable* racerSimable);
+    void ClearFinishedVehicles();
+    void UpdateFinishedVehicles(DWORD now);
+    bool IsStoppedFinishedVehicle(native::IVehicle* vehicle) const;
 
 private:
     int CurrentRaceType();
@@ -81,6 +87,19 @@ private:
     PoliceRaceRoster ReadPoliceRaceRoster(native::ISimable* playerSimable);
     void FinalizePoliceRace(native::ISimable* playerSimable, bool victory);
     void ResolveLastKnockoutRacer(native::ISimable* playerSimable);
+
+    struct FinishedVehicle
+    {
+        native::ISimable* simable = nullptr;
+        native::IVehicle* vehicle = nullptr;
+        std::uint32_t worldGeneration = 0;
+        DWORD finishedAt = 0;
+        bool despawnRequested = false;
+    };
+
+    bool IsCurrentFinishedVehicle(const FinishedVehicle& entry) const;
+    void StopFinishedVehicle(native::ISimable* simable);
+    std::array<FinishedVehicle, kMaxRaceEntries> m_finishedVehicles{};
 
     CPoliceRace m_race;
     RaceState m_raceState;
