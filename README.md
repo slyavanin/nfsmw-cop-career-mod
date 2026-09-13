@@ -111,8 +111,14 @@ player and enters its racer-only busted/input-lock path. The plugin keeps the
 police-side task in a separate session while `AIPursuit` retains PlayerCar in
 its native police participant bookkeeping.
 
-`[RacerHeat]` assigns a minimum Heat independently to every tracked AI racer
-through that racer's native `IPerpetrator::SetHeat(float)`. Existing higher
+`[RacerHeat]` assigns a car-dependent minimum Heat to every tracked AI racer
+through that racer's native `IPerpetrator::SetHeat(float)`. The average of the
+car's native top-speed, handling and acceleration ratings (each clamped to
+0..1) interpolates between the configured minimum and the context's maximum.
+For example, with bounds 1..5, ratings averaging 0.25, 0.50 and 0.75 give
+minimum Heat 2, 3 and 4. Performance upgrades affect these ratings; cosmetic
+parts do not. Identical ratings give identical floors, without random bonuses.
+Unavailable ratings fall back to the configured minimum. Existing higher
 Heat is preserved. The setter also refreshes the native pursuit-level and
 support profiles, so reinforcement, roadblock, and helicopter policy consume
 the same target-specific level. Race mode reads the event's `MaxHeatLevel`;

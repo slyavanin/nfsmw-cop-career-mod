@@ -13,6 +13,14 @@ namespace cpa::nfs
 class IVehicleView;
 class ISimableView;
 
+// MW05 performance ratings used by native opponent matching (0..1).
+struct VehiclePerformance
+{
+    float topSpeed = 0.0f;
+    float handling = 0.0f;
+    float acceleration = 0.0f;
+};
+
 // Borrowed MW05::ISimable interface, not the primary Simable object.
 class ISimableView final
 {
@@ -71,6 +79,7 @@ public:
     ISimableView GetSimable() const;
     const Vector3* GetPosition() const;
     float GetAbsoluteSpeed() const;
+    bool GetPerformance(VehiclePerformance& performance) const;
     bool ComputeHeading(Vector3& heading) const;
     const char* GetVehicleName() const;
     const char* GetDisplayName() const;

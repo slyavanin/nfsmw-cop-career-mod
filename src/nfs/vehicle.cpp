@@ -256,6 +256,32 @@ bool IVehicleView::ComputeHeading(Vector3& heading) const
     return ComputeHeading(&heading);
 }
 
+bool IVehicleView::GetPerformance(VehiclePerformance& performance) const
+{
+    performance = {};
+    auto* vehicle = GetNativeObject();
+    using Function = bool(CPA_THISCALL*)(IVehicle*, VehiclePerformance*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(vehicle, game::slot::VehiclePerformance);
+    if (!function || reinterpret_cast<std::uintptr_t>(function) == GameMemory::Rebase(
+            game::address::function::PureCall
+        ))
+    {
+        return false;
+    }
+    // The same three-float result is consumed by native opponent generation
+    // at 0x61D8F8..0x61D91A. 0x603EB0 clamps its matching window to 0..1.
+    static_assert(sizeof(VehiclePerformance) == 3 * sizeof(float));
+    VehiclePerformance result{};
+    if (!function(vehicle, &result) || !std::isfinite(result.topSpeed) || !std::isfinite(result.handling) ||
+        !std::isfinite(result.acceleration) || result.topSpeed < 0.0f || result.handling < 0.0f ||
+        result.acceleration < 0.0f)
+    {
+        return false;
+    }
+    performance = result;
+    return true;
+}
+
 const char* IVehicleView::GetVehicleName() const
 {
     auto* vehicle = GetNativeObject();
