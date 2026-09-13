@@ -1,0 +1,67 @@
+#pragma once
+
+#include "campaign/police_campaign.hpp"
+#include "campaign/police_career.hpp"
+#include "campaign/police_fleet.hpp"
+
+#include "career/police_garage.hpp"
+
+#include "career/frontend_career.hpp"
+#include "career/police_career_profile.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <windows.h>
+
+namespace cpa::runtime
+{
+using career::CFrontendCareer;
+using career::CPoliceCareerProfile;
+
+// Owns career persistence, progression and native garage operations.
+class CCareerSystem final
+{
+private:
+    career::CPoliceGarage m_garage;
+    PoliceCampaignDirector m_campaign;
+    PoliceCareerProgression m_progression;
+    PoliceFleetProgression m_fleet;
+
+public:
+    career::CPoliceGarage* const pGarage = &m_garage;
+    PoliceCampaignDirector* const pCampaign = &m_campaign;
+    PoliceCareerProgression* const pProgression = &m_progression;
+    PoliceFleetProgression* const pFleet = &m_fleet;
+    CCareerSystem() = default;
+    CCareerSystem(const CCareerSystem&) = delete;
+    CCareerSystem& operator=(const CCareerSystem&) = delete;
+
+    CFrontendCareer& FrontendCareer()
+    {
+        return m_frontendCareer;
+    }
+
+    const CFrontendCareer& FrontendCareer() const
+    {
+        return m_frontendCareer;
+    }
+
+    CPoliceCareerProfile& PoliceCareerProfile()
+    {
+        return m_policeCareerProfile;
+    }
+
+    const CPoliceCareerProfile& PoliceCareerProfile() const
+    {
+        return m_policeCareerProfile;
+    }
+
+    void PrepareCarList(void* package);
+    void OnCarSelectRefresh(void* self);
+    void OnCarSelectNotify(void* self, std::uint32_t message, void* object, std::uint32_t param1, std::uint32_t param2);
+
+private:
+    CFrontendCareer m_frontendCareer;
+    CPoliceCareerProfile m_policeCareerProfile;
+};
+} // namespace cpa::runtime

@@ -1,5 +1,5 @@
 #include "core/constants/numeric_constants.hpp"
-#include "pursuit/player_pursuit_ai.hpp"
+#include "player/player_pursuit_ai.hpp"
 
 #include <array>
 

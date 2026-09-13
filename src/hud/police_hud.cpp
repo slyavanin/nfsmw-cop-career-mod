@@ -1,4 +1,5 @@
 #include "hud/police_hud.hpp"
+#include "game/game.hpp"
 
 #include <cstddef>
 
@@ -80,7 +81,7 @@ bool CPoliceHUD::UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPa
     }
     // Both root groups share FEng's viewport space. Copy the live stock
     // transform; local offsets and visual scale belong to the FNG layout.
-    const nfs::CFEngPackage stock("HUD_SingleRace.fng");
+    const auto stock = g_pGame->pFrontend->GetPackage("HUD_SingleRace.fng");
     float x, y, sx, sy;
     float lineX, lineY, width, height;
     if (!stock.GetObjectTransform(kStockPursuitRootHash, x, y, sx, sy) || !m_package.
@@ -93,7 +94,9 @@ bool CPoliceHUD::UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPa
     }
     if (!m_state.m_bCustomPackageLogged)
     {
-        Logger::Write("CopPlayerHUD graphical target group connected to stock pursuit board", true);
+        g_pGame->pPlatform->pLogger->Write(
+        "CopPlayerHUD graphical target group connected to stock pursuit board", true
+        );
         m_state.m_bCustomPackageLogged = true;
     }
     m_state.m_bTargetPanelVisible = true;
@@ -146,7 +149,7 @@ bool CPoliceHUD::IsServiceScreenActive()
 {
     for (const char* name : {"Car_Select.fng", "GarageMain.fng", "CustomizeMain.fng", "ShoppingCart.fng"})
     {
-        if (nfs::CFEngPackage(name).IsLoaded())
+        if (g_pGame->pFrontend->GetPackage(name).IsLoaded())
         {
             return true;
         }
@@ -210,7 +213,7 @@ bool CPoliceHUD::ShowArrestExperience(nfs::CHudWidgetArray& hud)
     // A missing HUD or a terminal higher-priority message must not strand results.
     if (now - m_arrestNoticeAt >= kArrestNoticeTimeoutMs)
     {
-        Logger::Write("Police arrest XP notification unavailable", true);
+        g_pGame->pPlatform->pLogger->Write("Police arrest XP notification unavailable", true);
         m_arrestNotices.pop_front();
         m_arrestNoticeWaiting = false;
     }

@@ -13,34 +13,15 @@
 #include <cstdint>
 #include <windows.h>
 
-namespace cpa
-{
-struct SPoliceConfiguration;
-struct SPoliceHookState;
-} // namespace cpa
-
 namespace cpa::runtime
 {
 using PursuitTargetContext = PursuitTarget;
-
-class AudioComponent;
-class HudComponent;
-class PursuitComponent;
-class RaceComponent;
 
 // Resolves and selects suspects and reconciles police targets with the live world.
 class TargetingComponent final
 {
 public:
-    TargetingComponent(
-        void (*log)(const char*),
-        const SPoliceConfiguration& config,
-        const SPoliceHookState& hooks,
-        AudioComponent& audio,
-        HudComponent& hud,
-        PursuitComponent& pursuit,
-        RaceComponent& race
-    );
+    TargetingComponent() = default;
     TargetingComponent(const TargetingComponent&) = delete;
     TargetingComponent& operator=(const TargetingComponent&) = delete;
 
@@ -86,14 +67,6 @@ private:
     bool IsPoliceVehicle(native::IVehicle* vehicle, native::IVehicleAI* ai);
     void AssignCopGoal(native::IVehicleAI* ai, PursuitTargetContext* target);
     void RepairCopTargets(native::ISimable* playerSimable);
-
-    void (*m_log)(const char*);
-    const SPoliceConfiguration& m_config;
-    const SPoliceHookState& m_hooks;
-    AudioComponent& m_audioComponent;
-    HudComponent& m_hudComponent;
-    PursuitComponent& m_pursuitComponent;
-    RaceComponent& m_raceComponent;
 
     CRacerHeatController m_racerHeat;
 };

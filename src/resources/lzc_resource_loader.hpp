@@ -28,6 +28,10 @@ public:
     // Explicit requests are supported only by descriptors that declare a
     // safe live phase. Phase-bound frontend archives intentionally have no
     // explicit late-load entrypoint.
+    bool IsInstalled() const
+    {
+        return m_installed;
+    }
     bool EnsurePoliceHudQueued();
     bool EnsurePoliceCareerIconQueued();
     bool IsPoliceHudReady() const;

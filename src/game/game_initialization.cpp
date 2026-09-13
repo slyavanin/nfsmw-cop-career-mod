@@ -1,0 +1,154 @@
+#include "game/game.hpp"
+
+#include "nfs/mw05/executable_profile.hpp"
+#include "runtime/constants/runtime_constants.hpp"
+
+namespace cpa
+{
+using namespace runtime;
+
+DWORD CGame::Initialize()
+{
+    pPlatform->pMemory->Initialize(GetModuleHandleA(nullptr));
+    pPlatform->LoadConfiguration();
+    pPlatform->ValidateRacerHeatCapability();
+    pPlatform->DebugWrite(profile::kBuildId);
+    if (!pPlatform->Configuration().m_bEnabled)
+    {
+        pPlatform->DebugWrite("disabled in CopPlayerAlly.ini");
+        return 0;
+    }
+    if (!pCareer->PoliceCareerProfile().Install(&runtime::CPlatformSystem::LogMessage))
+    {
+        pPlatform->DebugWrite("Police Career native profile persistence could not be installed");
+    }
+    // FrontB is scheduled during boot. Install the ResourceFile hook
+    // before the general gameplay-hook delay so CopPlayerFrontend.lzc can
+    // join that exact native phase. Queuing a compressed frontend archive
+    // after FrontB has completed leaves it pending in a retired allocator.
+    pResources->Install(
+    &runtime::CPlatformSystem::LogMessage, &runtime::CPlatformSystem::OnPoliceCareerIconResourceReady
+    );
+    // CARSFX controllers can be constructed during the initial world load,
+    // before the delayed gameplay hooks are safe to install.
+    // The stock CARSFX mixer route table has no player entry for the siren.
+    // Injecting bit 17 into the construction mask reaches that missing route
+    // and crashes in the native mixer pass, so keep the early mask hook
+    // disabled. Player siren work must happen only after container setup.
+    pPlatform->InstallCarSfxSirenBindHook();
+    pPlatform->InstallCarSfxContainerRecorderHook();
+    Sleep(kInitializationDelayMs);
+    // Wine can establish the process working directory shortly after ASI
+    // loading. Reload here so relative INI/log paths use the final game CWD.
+    pPlatform->LoadConfiguration();
+    pPlatform->ValidateRacerHeatCapability();
+    pPlatform->DebugWrite("initialization delay complete; configuration reloaded");
+    if (!pPlatform->Configuration().m_bEnabled)
+    {
+        pPlatform->DebugWrite("disabled in CopPlayerAlly.ini");
+        return 0;
+    }
+    pPlatform->InstallCarSfxSirenBindHook();
+    pPlatform->InstallCarSfxContainerRecorderHook();
+    if (
+    !pFrontend->PoliceCareerMenu().Register(
+    pFrontend->MainMenuFramework(),
+    pFrontend->IconScrollerMenuFramework(),
+    pCareer->PoliceCareerProfile(),
+    pCareer->FrontendCareer(),
+    &runtime::CPlatformSystem::LogMessage
+    ) ||
+    !pFrontend->MainMenuFramework().Install(
+    &runtime::CPlatformSystem::LogMessage, &runtime::CPlatformSystem::EnsurePoliceCareerIconResource
+    ) ||
+    !pFrontend->IconScrollerMenuFramework().Install(&runtime::CPlatformSystem::LogMessage))
+    {
+        pPlatform->DebugWrite("Police Career main-menu entry could not be installed");
+    }
+    pPlatform->HookInstaller().InstallFEPackageStartupHook();
+    pPlatform->HookInstaller().InstallCarSelectRefreshHook();
+    pPlatform->HookInstaller().InstallCarSelectNotifyHook();
+    if (
+    pPlatform->Hooks().m_bFEPackageStartupInstalled && pPlatform->Hooks().m_bCarSelectRefreshInstalled &&
+    pPlatform->Hooks().m_bCarSelectNotifyInstalled)
+    {
+        pCareer->pGarage->Install(
+        pFrontend->PoliceCareerMenu(),
+        pCareer->PoliceCareerProfile(),
+        pCareer->FrontendCareer(),
+        &runtime::CPlatformSystem::LogMessage
+        );
+    }
+    if (!pPlatform->HookInstaller().InstallFindInterfaceHook())
+    {
+        return 0;
+    }
+    if (!pPlatform->HookInstaller().InstallCopManagerUpdateHook())
+    {
+        return 0;
+    }
+    if (!pPlatform->HookInstaller().InstallPursuitSupportRequestHook())
+    {
+        return 0;
+    }
+    if (!pPlatform->HookInstaller().InstallCopManagerAddVehicleHook())
+    {
+        return 0;
+    }
+    pPlatform->HookInstaller().InstallSoundAiSyncPursuitHook();
+    pPlatform->HookInstaller().InstallSoundAiUpdateVoiceActorsHook();
+    if (!pPlatform->HookInstaller().InstallSoundAiUpdatePoliceVehiclesHook())
+    {
+        return 0;
+    }
+    pPlatform->DebugWrite("direct PlayerCar native police-pursuit architecture enabled");
+    pPlatform->HookInstaller().InstallHudPackageLoadHook();
+    if (!pPlatform->HookInstaller().InstallHudTickHook())
+    {
+        return 0;
+    }
+    SPolicePlayerCoreCapabilities coreCapabilities{};
+    coreCapabilities.m_bFindInterface = pPlatform->Hooks().m_bFindInterfaceInstalled;
+    coreCapabilities.m_bCopManagerUpdate = pPlatform->Hooks().m_bCopManagerUpdateInstalled;
+    coreCapabilities.m_bCopManagerAddVehicle = pPlatform->Hooks().m_bCopManagerAddVehicleInstalled;
+    coreCapabilities.m_bHudTick = pPlatform->Hooks().m_pHudTick != nullptr;
+    pPlayer->Lifecycle().SetCoreCapabilities(coreCapabilities);
+    if (!pPlayer->Lifecycle().IsCoreReady())
+    {
+        pPlatform->DebugWrite(
+        "core police capability gate rejected partial "
+        "PlayerCar integration"
+        );
+        return 0;
+    }
+    pPlatform->DebugWrite("core police capability gate ready");
+    pPlatform->HookInstaller().InstallMinimapTickHook();
+    pPlatform->HookInstaller().InstallArrestedRacerMinimapHook();
+    pPlatform->HookInstaller().InstallPoliceMinimapVisibilityHook();
+    pPlatform->HookInstaller().InstallRacerBustedUpdateRanksHook();
+    pPlatform->HookInstaller().InstallVehicleForceStopOffHook();
+    pPlatform->HookInstaller().InstallRacerDriveTaskArrestHook();
+    pPlatform->HookInstaller().InstallOffRoadPerpetratorGuard();
+    pPlatform->InstallFinalAudioSnapshotHook();
+    pPlatform->HookInstaller().InstallSoundControlFlagHook();
+    pPlatform->HookInstaller().InstallNotifyRaceFinishedDetour();
+    pPlatform->HookInstaller().InstallKnockoutRacerDetour();
+    pPursuit->State().m_bBarrierFilterSupported = pPhysics->pPlayerBarriers->IsSupported();
+    if (pPlatform->Configuration().m_bIgnoreTrackBarriers && !pPursuit->State().m_bBarrierFilterSupported)
+    {
+        pPlatform->DebugWrite("player collision layout unavailable; track-barrier bypass disabled");
+    }
+    if (!pPhysics->pCameraBarriers->Install(&runtime::CPlatformSystem::CameraBarrierFilterEnabled))
+    {
+        pPlatform->DebugWrite("camera collision adapters unavailable; camera barrier filtering disabled");
+    }
+    pPlatform->HookInstaller().InstallSetCopGoalDetour();
+    pPlatform->HookInstaller().InstallScriptSpawnCopDetour();
+    // The stock producer owns MusicFlow::Control. PlayerCar now supplies
+    // the native pursuit inputs instead of replacing its output.
+    pPlatform->HookInstaller().InstallMusicFlowStopInteractiveDetour();
+    pPlatform->HookInstaller().InstallMusicFlowStartLicensedDetour();
+    pPlatform->HookInstaller().InstallEaxCopLostVisualHook();
+    return 0;
+}
+} // namespace cpa

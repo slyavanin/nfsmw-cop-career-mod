@@ -1,4 +1,5 @@
 #include "pursuit/racer_heat_controller.hpp"
+#include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include <algorithm>
@@ -87,7 +88,8 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        const nfs::IPerpetratorView perpetrator = nfs::IPerpetratorView::Find(nfs::IVehicleView(target.vehicle));
+        const nfs::IPerpetratorView perpetrator =
+        g_pGame->pAI->FindPerpetrator(g_pGame->pVehicles->GetVehicle(target.vehicle));
         if (!perpetrator.IsValid())
         {
             ++update.m_nUnavailable;
@@ -109,7 +111,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
         }
 
         float targetMinimum = minimum;
-        const nfs::IPursuitView pursuit(target.pursuit);
+        const auto pursuit = g_pGame->pAI->GetPursuit(target.pursuit);
         if (pursuit.IsValid())
         {
             nfs::PursuitRuntimeState state{};

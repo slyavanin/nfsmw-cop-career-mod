@@ -1,4 +1,5 @@
 #include "core/game_memory.hpp"
+#include "game/game.hpp"
 #include "core/constants/platform_constants.hpp"
 
 #include <cstring>
@@ -107,7 +108,6 @@ bool GameMemory::IsExternalExecutableAddress(const void* address)
 
 GameMemory& GameMemory::Instance()
 {
-    static GameMemory instance;
-    return instance;
+    return *g_pGame->pPlatform->pMemory;
 }
 } // namespace cpa

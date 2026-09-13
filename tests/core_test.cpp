@@ -20,15 +20,15 @@
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
-#include "pursuit/player_attachable.hpp"
-#include "pursuit/player_pursuit_ai.hpp"
-#include "pursuit/police_player_session.hpp"
+#include "player/player_attachable.hpp"
+#include "player/player_pursuit_ai.hpp"
+#include "player/police_player_session.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/police_target_selector.hpp"
 #include "pursuit/racer_heat_controller.hpp"
 #include "race/police_race.hpp"
 #include "race/police_race_controller.hpp"
-#include "runtime/police_player_lifecycle.hpp"
+#include "player/police_player_lifecycle.hpp"
 
 namespace {
 

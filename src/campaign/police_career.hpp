@@ -35,6 +35,10 @@ struct PoliceCareerBalance final
 class PoliceCareerProgression final
 {
 public:
+    PoliceCareerProgression();
+    PoliceCareerProgression(const PoliceCareerProgression&) = delete;
+    PoliceCareerProgression& operator=(const PoliceCareerProgression&) = delete;
+
     static bool Configure(const PoliceCareerBalance& balance);
     static std::uint32_t RaceExperience(std::uint32_t cashReward);
     static const std::vector<PoliceCareerRankDefinition>& Ranks();
@@ -44,5 +48,12 @@ public:
     static std::uint32_t ArrestExperience(float heat);
     static std::uint32_t AddExperience(std::uint32_t experience, std::uint32_t reward);
     static std::size_t ClosedCaseCount(std::uint8_t currentBin);
+
+private:
+    // Static policy entry points share the storage owned by CGame's career system.
+    static PoliceCareerProgression& Instance();
+    std::vector<PoliceCareerRankDefinition> MakeRanks() const;
+    PoliceCareerBalance m_balance;
+    std::vector<PoliceCareerRankDefinition> m_ranks;
 };
 } // namespace cpa

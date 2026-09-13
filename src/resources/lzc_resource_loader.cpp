@@ -1,4 +1,5 @@
 #include "resources/lzc_resource_loader.hpp"
+#include "game/game.hpp"
 #include "core/x86.hpp"
 
 #include <windows.h>
@@ -72,36 +73,37 @@ bool CLzcResourceLoader::Install(
     m_log = log;
     ConfigureResources(policeCareerIconReady, policeFrontendPrepare, policeFrontendReady);
 
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::CreateResourceFile));
+    auto* target =
+    reinterpret_cast<std::uint8_t*>(g_pGame->pPlatform->pMemory->Rebase(game::address::function::CreateResourceFile));
     constexpr std::size_t stolenSize = sizeof(profile::kExpectedCreateResourceFilePrologue);
-    if (!GameMemory::IsReadable(target, stolenSize) || std::memcmp(
-            target,
-            profile::kExpectedCreateResourceFilePrologue,
-            stolenSize
-        ) != 0)
+    if (
+    !g_pGame->pPlatform->pMemory->IsReadable(target, stolenSize) ||
+    std::memcmp(target, profile::kExpectedCreateResourceFilePrologue, stolenSize) != 0)
     {
         Log("ResourceFile factory signature mismatch; custom resources disabled");
         return false;
     }
 
-    auto* trampoline = CodePatcher::CreateTrampoline(target, stolenSize);
+    auto* trampoline = g_pGame->pPlatform->pPatches->CreateTrampoline(target, stolenSize);
     if (!trampoline)
     {
         Log("could not allocate ResourceFile factory trampoline");
         return false;
     }
 
-    const auto start = reinterpret_cast<StartResourceFileFn>(GameMemory::Rebase(
-        game::address::function::StartResourceFile
-    ));
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(start)) || !GameMemory::IsReadable(
-            reinterpret_cast<const void*>(start),
-            sizeof(profile::kExpectedStartResourceFilePrologue)
-        ) || std::memcmp(
-            reinterpret_cast<const void*>(start),
-            profile::kExpectedStartResourceFilePrologue,
-            sizeof(profile::kExpectedStartResourceFilePrologue)
-        ) != 0)
+    const auto start = reinterpret_cast<StartResourceFileFn>(
+    g_pGame->pPlatform->pMemory->Rebase(game::address::function::StartResourceFile)
+    );
+    if (
+    !g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(start)) ||
+    !g_pGame->pPlatform->pMemory->IsReadable(
+    reinterpret_cast<const void*>(start), sizeof(profile::kExpectedStartResourceFilePrologue)
+    ) ||
+    std::memcmp(
+    reinterpret_cast<const void*>(start),
+    profile::kExpectedStartResourceFilePrologue,
+    sizeof(profile::kExpectedStartResourceFilePrologue)
+    ) != 0)
     {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         Log("ResourceFile start method unavailable");
@@ -120,7 +122,7 @@ bool CLzcResourceLoader::Install(
     m_createOriginal = reinterpret_cast<CreateResourceFileFn>(trampoline);
     m_startResourceFile = start;
     s_instance = this;
-    CodePatcher::WriteRelativeJump(target, reinterpret_cast<const void*>(&HookCreateResourceFile));
+    g_pGame->pPlatform->pPatches->WriteRelativeJump(target, reinterpret_cast<const void*>(&HookCreateResourceFile));
     for (std::size_t index = x86::RelativeBranchSize; index < stolenSize; ++index)
     {
         target[index] = x86::Nop;

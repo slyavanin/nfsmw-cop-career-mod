@@ -14,16 +14,11 @@ void CPolicePursuit::Reset()
     m_diagnostics.m_nLastCopCount = -1;
     m_diagnostics.m_nLastTargetCount = -1;
     m_arrest = {};
-    m_radio.Clear();
-    m_bullhorn.Clear();
-    m_suspectObservations.Reset();
-    m_music.Reset();
     m_targetSelector.Reset();
 }
 
 void CPolicePursuit::ResetNativeRegistration()
 {
-    m_session.Reset();
     m_requestTarget.Reset();
     m_pPlayerTarget = nullptr;
     m_pNativePursuit = nullptr;
@@ -53,34 +48,14 @@ void CPolicePursuit::ReplaceTargets(const PursuitTarget* targets, int count)
     m_nTargetCount = targetCount;
 }
 
-PolicePlayerPursuitSession& CPolicePursuit::GetSession()
-{
-    return m_session;
-}
-
 nfs::CAITarget& CPolicePursuit::GetRequestTarget()
 {
     return m_requestTarget;
 }
 
-PoliceRadioController& CPolicePursuit::GetRadio()
-{
-    return m_radio;
-}
-
-PoliceBullhornController& CPolicePursuit::GetBullhorn()
-{
-    return m_bullhorn;
-}
-
 CPoliceSuspectObservationController& CPolicePursuit::GetSuspectObservations()
 {
     return m_suspectObservations;
-}
-
-CPolicePursuitMusic& CPolicePursuit::GetMusic()
-{
-    return m_music;
 }
 
 PoliceTargetSelector& CPolicePursuit::GetTargetSelector()

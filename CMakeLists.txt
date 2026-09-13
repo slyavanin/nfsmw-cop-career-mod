@@ -37,11 +37,11 @@ if(CPA_BUILD_FNG_EDITOR)
     endif()
 endif()
 
-add_library(CopPlayerAlly SHARED
-    src/audio/audio_component.cpp
-    src/audio/audio_component.hpp
-    src/audio/audio_component_siren.cpp
-    src/audio/audio_component_speech.cpp
+set(CPA_GAME_SOURCES
+    src/audio/sound_system.cpp
+    src/audio/sound_system.hpp
+    src/audio/sound_system_siren.cpp
+    src/audio/sound_system_speech.cpp
     src/audio/constants/audio_constants.hpp
     src/audio/police_pursuit_music.cpp
     src/audio/police_pursuit_music.hpp
@@ -51,10 +51,10 @@ add_library(CopPlayerAlly SHARED
     src/audio/siren_math.hpp
     src/audio/types/audio_state.hpp
 
-    src/backup/backup_component.cpp
-    src/backup/backup_component.hpp
-    src/backup/constants/backup_constants.hpp
-    src/backup/types/backup_state.hpp
+    src/pursuit/backup/backup_component.cpp
+    src/pursuit/backup/backup_component.hpp
+    src/pursuit/backup/constants/backup_constants.hpp
+    src/pursuit/backup/types/backup_state.hpp
 
     src/campaign/enums/police_campaign_enums.hpp
     src/campaign/enums/police_career_enums.hpp
@@ -65,8 +65,8 @@ add_library(CopPlayerAlly SHARED
     src/campaign/police_fleet.cpp
     src/campaign/police_fleet.hpp
 
-    src/career/career_component.cpp
-    src/career/career_component.hpp
+    src/career/career_system.cpp
+    src/career/career_system.hpp
     src/career/constants/career_constants.hpp
     src/career/frontend_career.cpp
     src/career/frontend_career.hpp
@@ -96,9 +96,6 @@ add_library(CopPlayerAlly SHARED
     src/core/settings.hpp
     src/core/vector3.hpp
 
-    src/dllmain.cpp
-    src/plugin.cpp
-    src/plugin.hpp
 
     src/hooks/ability_key_patcher.cpp
     src/hooks/ability_key_patcher.hpp
@@ -113,9 +110,9 @@ add_library(CopPlayerAlly SHARED
     src/hooks/police_hook_state.hpp
 
     src/hud/constants/hud_constants.hpp
-    src/hud/hud_component.cpp
-    src/hud/hud_component.hpp
-    src/hud/hud_component_abilities.cpp
+    src/hud/hud_system.cpp
+    src/hud/hud_system.hpp
+    src/hud/hud_system_abilities.cpp
     src/hud/police_hud.cpp
     src/hud/police_hud.hpp
     src/hud/types/hud_state.hpp
@@ -127,8 +124,17 @@ add_library(CopPlayerAlly SHARED
     src/nfs/mw05/activity.hpp
     src/nfs/collision_filters.cpp
     src/nfs/collision_filters.hpp
-    src/nfs/game.cpp
-    src/nfs/game.hpp
+    src/game/game.cpp
+    src/game/game.hpp
+    src/game/game_initialization.cpp
+    src/frontend/frontend_system.cpp
+    src/frontend/frontend_system.hpp
+    src/player/player_system.cpp
+    src/player/player_system.hpp
+    src/physics/physics_system.hpp
+    src/physics/physics_system.cpp
+    src/resources/resource_system.hpp
+    src/vehicles/vehicle_system.hpp
     src/nfs/ai_system.cpp
     src/nfs/ai_system.hpp
     src/nfs/cop_manager.cpp
@@ -186,33 +192,33 @@ add_library(CopPlayerAlly SHARED
     src/player/types/police_player_types.hpp
 
     src/pursuit/constants/pursuit_constants.hpp
-    src/pursuit/enums/police_player_session_enums.hpp
+    src/player/enums/police_player_session_enums.hpp
     src/pursuit/enums/police_pursuit_continuation_enums.hpp
     src/pursuit/enums/pursuit_target_enums.hpp
-    src/pursuit/player_attachable.cpp
-    src/pursuit/player_attachable.hpp
-    src/pursuit/player_pursuit_ai.cpp
-    src/pursuit/player_pursuit_ai.hpp
-    src/pursuit/police_bullhorn_controller.cpp
-    src/pursuit/police_bullhorn_controller.hpp
-    src/pursuit/police_player_session.cpp
-    src/pursuit/police_player_session.hpp
+    src/player/player_attachable.cpp
+    src/player/player_attachable.hpp
+    src/player/player_pursuit_ai.cpp
+    src/player/player_pursuit_ai.hpp
+    src/audio/police_bullhorn_controller.cpp
+    src/audio/police_bullhorn_controller.hpp
+    src/player/police_player_session.cpp
+    src/player/police_player_session.hpp
     src/pursuit/police_pursuit.cpp
     src/pursuit/police_pursuit.hpp
     src/pursuit/police_pursuit_continuation.cpp
     src/pursuit/police_pursuit_continuation.hpp
-    src/pursuit/police_radio_controller.cpp
-    src/pursuit/police_radio_controller.hpp
+    src/audio/police_radio_controller.cpp
+    src/audio/police_radio_controller.hpp
     src/pursuit/police_suspect_observation_controller.cpp
     src/pursuit/police_suspect_observation_controller.hpp
     src/pursuit/police_target_selector.cpp
     src/pursuit/police_target_selector.hpp
-    src/pursuit/police_unit_sound_registration.cpp
-    src/pursuit/police_unit_sound_registration.hpp
-    src/pursuit/pursuit_component.cpp
-    src/pursuit/pursuit_component.hpp
-    src/pursuit/pursuit_component_arrests.cpp
-    src/pursuit/pursuit_component_membership.cpp
+    src/audio/police_unit_sound_registration.cpp
+    src/audio/police_unit_sound_registration.hpp
+    src/pursuit/pursuit_system.cpp
+    src/pursuit/pursuit_system.hpp
+    src/pursuit/pursuit_system_arrests.cpp
+    src/pursuit/pursuit_system_membership.cpp
     src/pursuit/racer_heat_controller.cpp
     src/pursuit/racer_heat_controller.hpp
     src/pursuit/targeting_component.cpp
@@ -229,8 +235,8 @@ add_library(CopPlayerAlly SHARED
     src/race/police_race.hpp
     src/race/police_race_controller.cpp
     src/race/police_race_controller.hpp
-    src/race/race_component.cpp
-    src/race/race_component.hpp
+    src/race/race_system.cpp
+    src/race/race_system.hpp
     src/race/types/police_race_types.hpp
     src/race/types/race_state.hpp
 
@@ -238,15 +244,16 @@ add_library(CopPlayerAlly SHARED
     src/resources/lzc_resource_loader.hpp
 
     src/runtime/constants/runtime_constants.hpp
-    src/runtime/enums/police_player_lifecycle_enums.hpp
-    src/runtime/police_player_lifecycle.cpp
-    src/runtime/police_player_lifecycle.hpp
-    src/runtime/police_runtime.hpp
-    src/runtime/police_runtime_callbacks.cpp
-    src/runtime/police_runtime_initialization.cpp
+    src/player/enums/police_player_lifecycle_enums.hpp
+    src/player/police_player_lifecycle.cpp
+    src/player/police_player_lifecycle.hpp
+    src/runtime/platform_system.hpp
+    src/runtime/platform_system_callbacks.cpp
+    src/runtime/platform_system_initialization.cpp
     src/runtime/types/police_configuration.hpp
     src/runtime/types/police_player_context.hpp
 )
+add_library(CopPlayerAlly SHARED src/dllmain.cpp src/plugin.cpp src/plugin.hpp ${CPA_GAME_SOURCES})
 target_include_directories(CopPlayerAlly PRIVATE src)
 set_target_properties(CopPlayerAlly PROPERTIES
     PREFIX ""
@@ -288,47 +295,11 @@ endif()
 
 if(CPA_BUILD_LOAD_TEST)
     add_executable(CopPlayerAllyLoadTest tests/load_test.cpp)
-    add_executable(CopPlayerAllyCoreTest
-        tests/core_test.cpp
-        src/campaign/police_campaign.cpp
-        src/campaign/police_career.cpp
-        src/campaign/police_fleet.cpp
-        src/audio/police_pursuit_music.cpp
-        src/audio/police_siren.cpp
-        src/audio/siren_math.cpp
-        src/core/game_memory.cpp
-        src/core/settings.cpp
-        src/nfs/game.cpp
-        src/nfs/ai_system.cpp
-        src/nfs/vehicle_audio.cpp
-        src/nfs/cop_manager.cpp
-        src/nfs/feng_package.cpp
-        src/nfs/frontend_dialog.cpp
-        src/nfs/hud_minimap.cpp
-        src/nfs/hud_widgets.cpp
-        src/nfs/main_menu_framework.cpp
-        src/career/police_career_profile.cpp
-        src/nfs/perpetrator.cpp
-        src/nfs/ai_target.cpp
-        src/nfs/pursuit.cpp
-        src/nfs/race_status.cpp
-        src/nfs/race_parameters.cpp
-        src/nfs/activity.cpp
-    src/nfs/activity.hpp
-    src/nfs/mw05/activity.hpp
-    src/nfs/collision_filters.cpp
-        src/nfs/vehicle.cpp
-        src/nfs/pursuit_ai.cpp
-        src/pursuit/player_attachable.cpp
-        src/hooks/player_pursuit_ai_bridge.cpp
-        src/pursuit/player_pursuit_ai.cpp
-        src/pursuit/police_player_session.cpp
-        src/pursuit/police_pursuit_continuation.cpp
-        src/pursuit/police_target_selector.cpp
-        src/pursuit/racer_heat_controller.cpp
-        src/race/police_race.cpp
-        src/race/police_race_controller.cpp
-        src/runtime/police_player_lifecycle.cpp
+    add_executable(CopPlayerAllyCoreTest tests/core_test.cpp ${CPA_GAME_SOURCES})
+    target_compile_definitions(CopPlayerAllyCoreTest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+    set_target_properties(CopPlayerAllyCoreTest PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED YES
     )
     add_executable(CopPlayerFngDocumentTest
         tools/fng_editor/fng_document_test.cpp

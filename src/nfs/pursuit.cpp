@@ -287,7 +287,7 @@ bool IPursuitView::ReportPerpSighted() const
     {
         std::memcpy(
             reinterpret_cast<std::uint8_t*>(m_pNativePursuit) + game::layout::PursuitLastKnownLocation,
-            static_cast<const std::uint8_t*>(target) + game::layout::PursuitTargetPosition,
+            reinterpret_cast<const std::uint8_t*>(target) + game::layout::PursuitTargetPosition,
             sizeof(Vector3)
         );
     }

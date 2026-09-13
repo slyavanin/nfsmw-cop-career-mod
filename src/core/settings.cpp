@@ -1,4 +1,5 @@
 #include "core/settings.hpp"
+#include "game/game.hpp"
 #include "campaign/police_career.hpp"
 #include "campaign/police_fleet.hpp"
 #include <cstring>
@@ -102,19 +103,19 @@ void SettingsLoader::LoadPoliceCareerBalance()
         }
         balance.arrestExperiencePerHeat = read(rewardsFile, "Arrest", "ExperiencePerHeatLevel", 1000);
         balance.raceExperiencePercent = read(rewardsFile, "RaceVictory", "ExperiencePercentOfCashReward", 100);
-        if (!validRanks || !PoliceCareerProgression::Configure(balance))
+        if (!validRanks || !g_pGame->pCareer->pProgression->Configure(balance))
         {
             OutputDebugStringA("[CopPlayerAlly] Invalid Ranks.ini; default ranks retained.\n");
             PoliceCareerBalance defaults{};
             defaults.arrestExperiencePerHeat = balance.arrestExperiencePerHeat;
             defaults.raceExperiencePercent = balance.raceExperiencePercent;
-            PoliceCareerProgression::Configure(defaults);
+            g_pGame->pCareer->pProgression->Configure(defaults);
         }
         constexpr const char* fleetFile = "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Fleet.ini";
-        auto defaults = PoliceFleetProgression::DefaultConfiguration();
+        auto defaults = g_pGame->pCareer->pFleet->DefaultConfiguration();
         for (auto& vehicle : defaults.vehicles)
             vehicle.rankIndex = static_cast<std::uint8_t>(
-            std::min<std::size_t>(vehicle.rankIndex, PoliceCareerProgression::Ranks().size() - 1)
+            std::min<std::size_t>(vehicle.rankIndex, g_pGame->pCareer->pProgression->Ranks().size() - 1)
             );
         auto fleet = defaults;
         bool validFleet = true;
@@ -149,7 +150,7 @@ void SettingsLoader::LoadPoliceCareerBalance()
             if (rank[0])
             {
                 bool found = false;
-                for (std::size_t j = 0; j < PoliceCareerProgression::Ranks().size(); ++j)
+                for (std::size_t j = 0; j < g_pGame->pCareer->pProgression->Ranks().size(); ++j)
                 {
                     char name[32]{};
                     std::snprintf(name, sizeof(name), "Rank%u", static_cast<unsigned>(j + 1));
@@ -163,10 +164,10 @@ void SettingsLoader::LoadPoliceCareerBalance()
                 validFleet = validFleet && found;
             }
         }
-        if (!validFleet || !PoliceFleetProgression::Configure(fleet))
+        if (!validFleet || !g_pGame->pCareer->pFleet->Configure(fleet))
         {
             OutputDebugStringA("[CopPlayerAlly] Invalid Fleet.ini; default models retained.\n");
-            PoliceFleetProgression::Configure(defaults);
+            g_pGame->pCareer->pFleet->Configure(defaults);
         }
         return true;
     }();

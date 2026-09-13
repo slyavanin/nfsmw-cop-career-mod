@@ -1,5 +1,5 @@
 #include "pursuit/police_suspect_observation_controller.hpp"
-#include "nfs/game.hpp"
+#include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
 #include "core/constants/numeric_constants.hpp"
 
@@ -58,7 +58,7 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
 )
 {
     SPoliceSuspectObservationUpdate update{};
-    if (!bPursuitActive || !pPursuit || !pTargetVehicle || !nfs::IVehicleView(pTargetVehicle).IsValid())
+    if (!bPursuitActive || !pPursuit || !pTargetVehicle || !g_pGame->pVehicles->GetVehicle(pTargetVehicle).IsValid())
     {
         Reset();
         return update;
@@ -77,7 +77,7 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
         return update;
     }
 
-    nfs::IVehicleView target(pTargetVehicle);
+    auto target = g_pGame->pVehicles->GetVehicle(pTargetVehicle);
     if (!target.IsActive() || target.IsDestroyed())
     {
         Reset();
@@ -162,7 +162,8 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
 
     if (update.m_bManeuverDetected)
     {
-        update.m_speech = g_pGame->pAI->pSoundAI->DispatchSuspectManeuver(pSoundAiActivity, pVoiceActor, pPursuit, update.m_maneuver);
+        update.m_speech =
+        g_pGame->pSound->pSpeech->DispatchSuspectManeuver(pSoundAiActivity, pVoiceActor, pPursuit, update.m_maneuver);
         if (update.m_speech.invoked)
         {
             m_dwNextObservation = dwNow + kSpeechSeparationMs;

@@ -71,7 +71,6 @@ public:
     const Vector3* GetPosition() const;
     float GetAbsoluteSpeed() const;
     bool ComputeHeading(Vector3& heading) const;
-    bool HasDirectViewOf(const IVehicleView& target) const;
     const char* GetVehicleName() const;
     const char* GetDisplayName() const;
     static bool IsPoliceName(const char* name);

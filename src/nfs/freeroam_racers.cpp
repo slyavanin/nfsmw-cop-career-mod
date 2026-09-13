@@ -1,4 +1,5 @@
 #include "nfs/freeroam_racers.hpp"
+#include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include <cstddef>
@@ -58,7 +59,7 @@ using CacheQuery = int(CPA_THISCALL*)(void*, void*, void*);
 
 int CPA_FASTCALL QueryRaceVehicleCache(void* self, void*, native::IVehicle* vehicle, void* requester)
 {
-    const auto race = GRaceStatusView::Get();
+    const auto race = g_pGame->pRace->GetStatus();
     if (Population && race.IsFreeroam() && race.IsDrivingSessionActive() && Population->KeepsVehicle(
             IVehicleView(vehicle)
         ))
@@ -289,7 +290,7 @@ bool Snapshot(std::array<native::IVehicle*, kVehicleSnapshotCapacity>& vehicles,
 
 void CFreeroamRacers::Update(const IVehicleView& player, bool enabled, bool paused, std::uint32_t now)
 {
-    const auto race = GRaceStatusView::Get();
+    const auto race = g_pGame->pRace->GetStatus();
     if (!race.IsValid() || race.IsLoading())
     {
         // Native world teardown owns these cars. Handles must not cross a

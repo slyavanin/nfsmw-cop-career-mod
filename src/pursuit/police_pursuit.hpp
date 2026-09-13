@@ -6,11 +6,7 @@
 
 #include <windows.h>
 
-#include "audio/police_pursuit_music.hpp"
-#include "pursuit/police_bullhorn_controller.hpp"
-#include "pursuit/police_player_session.hpp"
 #include "nfs/ai_target.hpp"
-#include "pursuit/police_radio_controller.hpp"
 #include "pursuit/police_suspect_observation_controller.hpp"
 #include "pursuit/police_target_selector.hpp"
 #include "pursuit/types/pursuit_target.hpp"
@@ -57,17 +53,14 @@ public:
 
     CPolicePursuit();
 
+    // Reset only this pursuit data. CPursuitSystem also resets player/audio services.
     void Reset();
     void ResetNativeRegistration();
     void ResetTargets();
     void ReplaceTargets(const PursuitTarget* targets, int count);
 
-    PolicePlayerPursuitSession& GetSession();
     nfs::CAITarget& GetRequestTarget();
-    PoliceRadioController& GetRadio();
-    PoliceBullhornController& GetBullhorn();
     CPoliceSuspectObservationController& GetSuspectObservations();
-    CPolicePursuitMusic& GetMusic();
     PoliceTargetSelector& GetTargetSelector();
 
     PursuitTarget* GetTargets();
@@ -91,12 +84,8 @@ public:
     SPolicePursuitArrest& GetArrest();
 
 private:
-    PolicePlayerPursuitSession m_session;
     nfs::CAITarget m_requestTarget;
-    PoliceRadioController m_radio;
-    PoliceBullhornController m_bullhorn;
     CPoliceSuspectObservationController m_suspectObservations;
-    CPolicePursuitMusic m_music;
     PoliceTargetSelector m_targetSelector;
     PursuitTarget m_targets[MAX_TARGETS]{};
     int m_nTargetCount = 0;

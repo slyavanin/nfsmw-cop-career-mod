@@ -1,7 +1,8 @@
 #include "pursuit/targeting_component.hpp"
+#include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
 
-#include "audio/audio_component.hpp"
+#include "audio/sound_system.hpp"
 #include "core/code_patch.hpp"
 #include "core/constants/numeric_constants.hpp"
 #include "core/constants/platform_constants.hpp"
@@ -9,12 +10,12 @@
 #include "core/vector3.hpp"
 #include "hooks/game_hooks.hpp"
 #include "hooks/police_hook_state.hpp"
-#include "hud/hud_component.hpp"
+#include "hud/hud_system.hpp"
 #include "nfs/vehicle.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
-#include "pursuit/pursuit_component.hpp"
+#include "pursuit/pursuit_system.hpp"
 #include "pursuit/types/pursuit_target.hpp"
-#include "race/race_component.hpp"
+#include "race/race_system.hpp"
 #include "runtime/types/police_configuration.hpp"
 
 #include <algorithm>
@@ -31,29 +32,12 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-TargetingComponent::TargetingComponent(
-    void (*log)(const char*),
-    const SPoliceConfiguration& config,
-    const SPoliceHookState& hooks,
-    AudioComponent& audio,
-    HudComponent& hud,
-    PursuitComponent& pursuit,
-    RaceComponent& race
-) :
-    m_log(log),
-    m_config(config),
-    m_hooks(hooks),
-    m_audioComponent(audio),
-    m_hudComponent(hud),
-    m_pursuitComponent(pursuit),
-    m_raceComponent(race)
+bool TargetingComponent::IsRacerDetected(
+native::IVehicle* playerVehicle, const PursuitTargetContext& target
+)
 {
-}
-
-bool TargetingComponent::IsRacerDetected(native::IVehicle* playerVehicle, const PursuitTargetContext& target)
-{
-    const IVehicleView player(playerVehicle);
-    const IVehicleView racer(target.vehicle);
+    const auto player = g_pGame->pVehicles->GetVehicle(playerVehicle);
+    const auto racer = g_pGame->pVehicles->GetVehicle(target.vehicle);
     const Vector3* playerPosition = player.GetPosition();
     const Vector3* targetPosition = racer.GetPosition();
     if (!playerPosition || !targetPosition)
@@ -65,7 +49,8 @@ bool TargetingComponent::IsRacerDetected(native::IVehicle* playerVehicle, const 
     // perception is sampled every frame.  Never reject a newly selected
     // visible target using the previous refresh's cached distance.
     const float distanceSquared = DistanceSquared(*playerPosition, *targetPosition);
-    const float maximumDistanceSquared = m_config.m_fDetectionRange * m_config.m_fDetectionRange;
+    const float maximumDistanceSquared =
+    g_pGame->pPlatform->Configuration().m_fDetectionRange * g_pGame->pPlatform->Configuration().m_fDetectionRange;
     if (distanceSquared > maximumDistanceSquared)
     {
         return false;
@@ -89,21 +74,21 @@ bool TargetingComponent::IsRacerDetected(native::IVehicle* playerVehicle, const 
     }
     const float inverseDistance = 1.0f / std::sqrt(horizontalDistanceSquared);
     const float directionDot = heading.x * dx * inverseDistance + heading.z * dz * inverseDistance;
-    return directionDot >= m_config.m_fDetectionFOVCosine;
+    return directionDot >= g_pGame->pPlatform->Configuration().m_fDetectionFOVCosine;
 }
 
 void TargetingComponent::UpdatePlayerPursuitObservation(native::IVehicle* playerVehicle, DWORD now)
 {
-    auto& pursuitAi = m_pursuitComponent.Player().GetPursuitAI();
-    native::ISimable* observedTarget = m_pursuitComponent.Pursuit().GetSession().IsActive()
-                               ? m_pursuitComponent.Pursuit().GetSession().activeTarget
-                               : m_pursuitComponent.Pursuit().FocusTarget();
+    auto& pursuitAi = g_pGame->pPlayer->PolicePlayer().GetPursuitAI();
+    native::ISimable* observedTarget = g_pGame->pPlayer->Session().IsActive()
+                                       ? g_pGame->pPlayer->Session().activeTarget
+                                       : g_pGame->pPursuit->Pursuit().FocusTarget();
     auto* target = FindPursuitTarget(observedTarget);
     PursuitTargetContext directTarget{};
     if (!target && observedTarget)
     {
         directTarget.simable = observedTarget;
-        directTarget.vehicle = ISimableView(observedTarget).GetVehicle().GetNativeObject();
+        directTarget.vehicle = g_pGame->pVehicles->GetSimable(observedTarget).GetVehicle().GetNativeObject();
         target = directTarget.vehicle ? &directTarget : nullptr;
     }
     pursuitAi.canSeeTarget = pursuitAi.inPursuit && target && IsRacerDetected(playerVehicle, *target);
@@ -111,16 +96,16 @@ void TargetingComponent::UpdatePlayerPursuitObservation(native::IVehicle* player
     {
         pursuitAi.targetSeenAt = now;
     }
-    m_pursuitComponent.SynchronizePlayerPursuitSight();
+    g_pGame->pPursuit->SynchronizePlayerPursuitSight();
 }
 
 bool TargetingComponent::IsUsableRacer(native::ISimable* wantedSimable)
 {
-    if (!wantedSimable || !m_raceComponent.RacerInfoAllowsTarget(wantedSimable))
+    if (!wantedSimable || !g_pGame->pRace->RacerInfoAllowsTarget(wantedSimable))
     {
         return false;
     }
-    const IVehicleView vehicle = ISimableView(wantedSimable).GetVehicle();
+    const IVehicleView vehicle = g_pGame->pVehicles->GetSimable(wantedSimable).GetVehicle();
     return vehicle.IsValid() && vehicle.IsActive() && !vehicle.IsDestroyed();
 }
 } // namespace cpa::runtime

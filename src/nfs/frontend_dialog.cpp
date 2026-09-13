@@ -26,17 +26,9 @@ constexpr std::uint32_t kOkButtonLanguageHash = 0x417B2601u;
 constexpr char kDialogPackage[] = "";
 // Native dialog descriptor is copied before the asynchronous FNG startup.
 // Keep our literal until that package is ready; clear its localization binding.
-std::string s_pendingText;
-std::uint32_t s_pendingRequest = 0;
 constexpr std::uintptr_t kCurrentDialogRequest = 0x008F5360u;
 constexpr std::uint32_t kDialogBody = 0x1E2640FAu; // UIDialog::Refresh, 0x58F734/0x58F753.
 
-bool RememberDialog(std::uint32_t request, const char* text)
-{
-    s_pendingRequest = request;
-    s_pendingText = request ? text : "";
-    return request != 0u;
-}
 
 using TCreateDirectGenericDialog = std::uint32_t(CPA_CDECL*)(
     const char* szOwnerPackage,
@@ -68,6 +60,15 @@ TCreateDirectGenericDialog ResolveFactory()
     return reinterpret_cast<TCreateDirectGenericDialog>(const_cast<std::uint8_t*>(pFactory));
 }
 } // namespace
+
+bool CFrontendDialog::RememberDialog(
+std::uint32_t request, const char* text
+)
+{
+    m_pendingRequest = request;
+    m_pendingText = request ? text : "";
+    return request != 0u;
+}
 
 bool CFrontendDialog::IsSupported()
 {
@@ -153,16 +154,17 @@ bool CFrontendDialog::ShowYesNo(
 
 void CFrontendDialog::OnPackageReady(const char* packageName)
 {
-    if (!s_pendingRequest || !packageName ||
-        (lstrcmpiA(packageName, "Dialog.fng") && lstrcmpiA(packageName, "InGameDialog.fng")))
+    if (
+    !m_pendingRequest || !packageName ||
+    (lstrcmpiA(packageName, "Dialog.fng") && lstrcmpiA(packageName, "InGameDialog.fng")))
         return;
     const auto* current = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(kCurrentDialogRequest));
-    if (GameMemory::IsReadable(current) && *current == s_pendingRequest)
+    if (GameMemory::IsReadable(current) && *current == m_pendingRequest)
     {
         CFEngPackage package(packageName);
-        package.SetLiteralTextNode(kDialogBody, s_pendingText.c_str());
+        package.SetLiteralTextNode(kDialogBody, m_pendingText.c_str());
     }
-    s_pendingRequest = 0;
-    s_pendingText.clear();
+    m_pendingRequest = 0;
+    m_pendingText.clear();
 }
 } // namespace cpa::nfs

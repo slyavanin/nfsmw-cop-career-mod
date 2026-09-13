@@ -1,4 +1,5 @@
 #include "campaign/police_fleet.hpp"
+#include "game/game.hpp"
 #include "campaign/police_campaign.hpp"
 #include "campaign/police_career.hpp"
 #include <cstring>
@@ -21,8 +22,17 @@ constexpr std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount> kDefaultPolic
 {"COPGTOGHOST", "service vehicle", 10, "Undercover Pontiac GTO", L"Pontiac GTO под прикрытием"},
 {"COPSPORTGHOST", "service vehicle", 8, "Undercover Corvette", L"Corvette под прикрытием"},
 }};
-auto kPoliceFleet = kDefaultPoliceFleet;
 } // namespace
+
+PoliceFleetProgression::PoliceFleetProgression() :
+    m_vehicles(kDefaultPoliceFleet)
+{
+}
+
+PoliceFleetProgression& PoliceFleetProgression::Instance()
+{
+    return *g_pGame->pCareer->pFleet;
+}
 
 PoliceFleetConfiguration PoliceFleetProgression::DefaultConfiguration()
 {
@@ -83,22 +93,22 @@ const PoliceFleetConfiguration& configuration
                 return false;
         }
     }
-    static PoliceFleetConfiguration storage{};
+    auto& storage = Instance().m_configuration;
     storage = configuration;
-    for (std::size_t i = 0; i < kPoliceFleet.size(); ++i)
+    for (std::size_t i = 0; i < Instance().m_vehicles.size(); ++i)
     {
         const auto& vehicle = storage.vehicles[i];
-        kPoliceFleet[i].modelName = vehicle.modelName.data();
-        kPoliceFleet[i].displayName = vehicle.displayName.data();
-        kPoliceFleet[i].russianDisplayName = vehicle.russianDisplayName.data();
-        kPoliceFleet[i].unlockAtBin = PoliceCareerProgression::Ranks()[vehicle.rankIndex].entryBin;
+        Instance().m_vehicles[i].modelName = vehicle.modelName.data();
+        Instance().m_vehicles[i].displayName = vehicle.displayName.data();
+        Instance().m_vehicles[i].russianDisplayName = vehicle.russianDisplayName.data();
+        Instance().m_vehicles[i].unlockAtBin = PoliceCareerProgression::Ranks()[vehicle.rankIndex].entryBin;
     }
     return true;
 }
 
 const std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount>& PoliceFleetProgression::Vehicles()
 {
-    return kPoliceFleet;
+    return Instance().m_vehicles;
 }
 
 bool PoliceFleetProgression::IsValidCareerBin(std::uint8_t currentBin)

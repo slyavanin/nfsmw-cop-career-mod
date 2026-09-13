@@ -1,4 +1,5 @@
 #include "campaign/police_career.hpp"
+#include "game/game.hpp"
 #include "campaign/police_campaign.hpp"
 
 #include <cmath>
@@ -44,24 +45,29 @@ PoliceCareerBalance::PoliceCareerBalance()
         std::wcsncpy(russianNames[i].data(), russianDefaults[i], russianNames[i].size() - 1);
     }
 }
-namespace
+PoliceCareerProgression::PoliceCareerProgression() :
+    m_ranks(MakeRanks())
 {
-PoliceCareerBalance gBalance{};
-std::vector<PoliceCareerRankDefinition> MakeRanks()
+}
+
+PoliceCareerProgression& PoliceCareerProgression::Instance()
+{
+    return *g_pGame->pCareer->pProgression;
+}
+
+std::vector<PoliceCareerRankDefinition> PoliceCareerProgression::MakeRanks() const
 {
     std::vector<PoliceCareerRankDefinition> result;
-    for (std::size_t i = 0; i < gBalance.rankCount; ++i)
+    for (std::size_t i = 0; i < m_balance.rankCount; ++i)
     {
         const auto bin = static_cast<std::uint8_t>(16 - i);
-        result.push_back({static_cast<std::uint8_t>(i + 1), gBalance.names[i].data(),
-                          gBalance.russianNames[i].data(), bin,
-                          static_cast<std::uint8_t>(i + 1 == gBalance.rankCount ? 1 : bin),
-                          gBalance.experienceRequired[i]});
+        result.push_back({static_cast<std::uint8_t>(i + 1), m_balance.names[i].data(),
+                          m_balance.russianNames[i].data(), bin,
+                          static_cast<std::uint8_t>(i + 1 == m_balance.rankCount ? 1 : bin),
+                          m_balance.experienceRequired[i]});
     }
     return result;
 }
-auto kRanks = MakeRanks();
-} // namespace
 
 bool PoliceCareerProgression::Configure(
 const PoliceCareerBalance& balance
@@ -76,8 +82,8 @@ const PoliceCareerBalance& balance
         balance.names[i].back() || !balance.russianNames[i][0] || balance.russianNames[i].back())
             return false;
     }
-    gBalance = balance;
-    kRanks = MakeRanks();
+    Instance().m_balance = balance;
+    Instance().m_ranks = Instance().MakeRanks();
     return true;
 }
 
@@ -85,14 +91,15 @@ std::uint32_t PoliceCareerProgression::RaceExperience(
 std::uint32_t cashReward
 )
 {
-    const std::uint64_t reward = static_cast<std::uint64_t>(cashReward) * gBalance.raceExperiencePercent / 100u;
+    const std::uint64_t reward =
+    static_cast<std::uint64_t>(cashReward) * Instance().m_balance.raceExperiencePercent / 100u;
     const auto maximum = std::numeric_limits<std::uint32_t>::max();
     return reward >= maximum ? maximum : static_cast<std::uint32_t>(reward);
 }
 
 const std::vector<PoliceCareerRankDefinition>& PoliceCareerProgression::Ranks()
 {
-    return kRanks;
+    return Instance().m_ranks;
 }
 
 const PoliceCareerRankDefinition* PoliceCareerProgression::RankForBin(std::uint8_t currentBin)
@@ -113,19 +120,19 @@ const PoliceCareerRankDefinition* PoliceCareerProgression::RankForBin(std::uint8
 
 const PoliceCareerRankDefinition& PoliceCareerProgression::RankForExperience(std::uint32_t experience)
 {
-    for (auto it = kRanks.rbegin(); it != kRanks.rend(); ++it)
+    for (auto it = Instance().m_ranks.rbegin(); it != Instance().m_ranks.rend(); ++it)
     {
         if (experience >= it->experienceRequired)
         {
             return *it;
         }
     }
-    return kRanks.front();
+    return Instance().m_ranks.front();
 }
 
 std::uint32_t PoliceCareerProgression::ExperienceToNextRank(std::uint32_t experience)
 {
-    for (const auto& rank : kRanks)
+    for (const auto& rank : Instance().m_ranks)
     {
         if (experience < rank.experienceRequired)
         {
@@ -142,7 +149,7 @@ std::uint32_t PoliceCareerProgression::ArrestExperience(float heat)
         return 0u;
     }
     // Heat rises fractionally between pursuit levels. Only a reached level counts.
-    const double reward = std::floor(static_cast<double>(heat)) * gBalance.arrestExperiencePerHeat;
+    const double reward = std::floor(static_cast<double>(heat)) * Instance().m_balance.arrestExperiencePerHeat;
     constexpr auto maximum = std::numeric_limits<std::uint32_t>::max();
     return reward >= maximum ? maximum : static_cast<std::uint32_t>(reward);
 }

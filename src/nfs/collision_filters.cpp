@@ -1,4 +1,5 @@
 #include "nfs/collision_filters.hpp"
+#include "physics/physics_system.hpp"
 #include "nfs/mw05/constants.hpp"
 #include "core/x86.hpp"
 #include "core/constants/platform_constants.hpp"
@@ -143,9 +144,11 @@ int CPA_FASTCALL CameraWorldQuery(void* query, void*, void* segment, void* resul
 }
 } // namespace
 
-bool IVehicleView::HasDirectViewOf(const IVehicleView& target) const
+bool CPhysicsSystem::HasDirectViewOf(
+const IVehicleView& observer, const IVehicleView& target
+) const
 {
-    const auto* from = GetPosition();
+    const auto* from = observer.GetPosition();
     const auto* to = target.GetPosition();
     if (!from || !to || !GameMemory::MatchesCode(
             game::address::function::QueryWorldCollision,

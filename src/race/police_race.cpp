@@ -1,4 +1,5 @@
 #include "race/police_race.hpp"
+#include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
 
 #include "nfs/pursuit.hpp"
@@ -68,7 +69,7 @@ PoliceRacePursuitState CPoliceRace::ClassifyPursuit(native::IPursuit* pPursuit) 
     using nfs::IPursuitView;
     using nfs::PursuitStatus;
 
-    const IPursuitView pursuit(pPursuit);
+    const auto pursuit = g_pGame->pAI->GetPursuit(pPursuit);
     if (!pursuit.IsValid())
     {
         return PoliceRacePursuitState::None;

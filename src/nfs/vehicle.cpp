@@ -1,4 +1,5 @@
 #include "nfs/vehicle.hpp"
+#include "game/game.hpp"
 
 #include <cstddef>
 #include "core/constants/numeric_constants.hpp"
@@ -398,7 +399,7 @@ const char* IVehicleView::GetDisplayName() const
         hash = hash * game::string_hash::Multiplier + c;
     }
 
-    const char* localized = CGameLanguage::FindNativeText(hash);
+    const char* localized = g_pGame->pFrontend->pLanguage->FindNativeText(hash);
     return localized ? localized : name;
 }
 
