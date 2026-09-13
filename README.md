@@ -82,6 +82,12 @@ racers instead of making them follow the player. In FREEROAM an idle patrol
 accepts only a current-world racer that has exceeded the configured speed for
 the confirmation interval and is within detection range; merely seeing the
 police player or ordinary traffic does not activate its lights.
+During a police race, AI racers use their native base driving skill without
+the player-relative Catch Up additions to driving skill, shortcut skill and
+catch-up acceleration. Falling behind in the police car therefore does not
+make opponents wait for it. The player remains in the race roster; ordinary
+racer-mode catch-up settings are preserved. This requires the validated native
+racer method/vtable profile and reports installation failures in the log.
 Scripted `SpawnCop` requests that use the police player as their origin are
 redirected to the focused racer before the game calculates the road-valid
 spawn position.

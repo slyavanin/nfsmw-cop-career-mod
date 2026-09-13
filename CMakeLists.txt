@@ -197,6 +197,7 @@ set(CPA_GAME_SOURCES
         src/nfs/player_car_database.cpp
         src/nfs/car_sfx.cpp
         src/nfs/vehicle_perception.cpp
+        src/nfs/racer_catchup.cpp
         src/nfs/vehicle_interface_handles.cpp
         src/nfs/vehicle_audio.cpp
         src/nfs/sound_ai.hpp
