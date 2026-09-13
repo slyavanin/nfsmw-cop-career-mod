@@ -29,7 +29,7 @@ namespace
 {
 constexpr std::size_t kSignatureByteCount = 16;
 
-constexpr float kSpawnDistances[] = {140.0f, 110.0f, 170.0f, 90.0f};
+constexpr float kSpawnDistanceFactors[] = {1.0f, 1.25f, 0.8f, 1.5f};
 constexpr std::uint32_t kSpawnRetryMs = 2000;
 constexpr float kMinimumSpawnDistanceMeters = 80.0f;
 constexpr float kSpawnSpeedMetersPerSecond = 25.0f;
@@ -49,6 +49,8 @@ constexpr std::uintptr_t kDestroyRoadNav = 0x76E220;
 constexpr std::uintptr_t kInitRoadNav = 0x7862D0;
 constexpr std::uintptr_t kAdvanceRoadNav = 0x77BBA0;
 constexpr std::uintptr_t kStartRacer = 0x423010;
+constexpr std::uintptr_t kSetVehicleOnGround = 0x685810;
+constexpr std::uintptr_t kDeactivateVehicle = 0x6693C0;
 constexpr std::uint32_t kSpawnInterval = 30000;
 constexpr std::uintptr_t kRandom = 0x45DA30;
 VehiclePopulation* Population = nullptr;
@@ -119,6 +121,18 @@ bool Supported()
             return false;
         }
     }
+    // IVehicle slots 26/33 in PVehicle table 8AA828; placement consumes
+    // position then heading (ret 8). Deactivate selects physics mode zero.
+    static constexpr std::uint8_t placement[] =
+        {0x6a, 0xff, 0x64, 0xa1, 0, 0, 0, 0, 0x68, 0x58, 0xb7, 0x87, 0};
+    static constexpr std::uint8_t deactivate[] =
+        {0x8b, 0x01, 0x6a, 0, 0xff, 0x50, 0x34, 0xc3};
+    if (!GameMemory::MatchesCode(kSetVehicleOnGround, placement) ||
+        !GameMemory::MatchesCode(kDeactivateVehicle, deactivate))
+    {
+        Logger::Write("freeroam racers disabled: staged placement profile mismatch", true);
+        return false;
+    }
     // GRaceStatus IVehicleCache::OnQueryVehicleCache. Preserve the native
     // policy for every vehicle not owned by this population and outside
     // freeroam. Do not detour Kill: world teardown and arrests still own it.
@@ -138,7 +152,7 @@ bool Supported()
     return true;
 }
 
-bool NoticeablePosition(const IVehicleView& player, const Vector3& position)
+bool NoticeablePosition(const IVehicleView& player, const Vector3& position, float maximumDistance)
 {
     const auto* origin = player.GetPosition();
     Vector3 forward{};
@@ -150,12 +164,12 @@ bool NoticeablePosition(const IVehicleView& player, const Vector3& position)
     const float dx = position.x - origin->x, dz = position.z - origin->z;
     const float distance = std::sqrt(dx * dx + dz * dz);
     const float length = std::sqrt(forward.x * forward.x + forward.z * forward.z);
-    return std::isfinite(distance) && distance >= kMinimumSpawnDistanceMeters && distance <= 200.0f &&
-        length > 0.001f && (dx * forward.x + dz * forward.z) >= 0.7f * distance * length &&
-        g_pGame->pPhysics->HasDirectViewBetween(*origin, position);
+    return std::isfinite(distance) && distance >= kMinimumSpawnDistanceMeters && distance <= maximumDistance &&
+        length > 0.001f && (dx * forward.x + dz * forward.z) >= 0.3f * distance * length;
 }
 
-bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& heading)
+bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& heading,
+                   native::IVehicle* pendingVehicle = nullptr)
 {
     const auto* origin = player.GetPosition();
     Vector3 forward{};
@@ -168,7 +182,10 @@ bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& headi
     Native<void(CPA_THISCALL*)(void*)>(kConstructRoadNav)(nav);
     game::Field<int>(nav, game::layout::RoadNavType) = game::vehicle_parameter::RoadNavDirection;
     bool found = false;
-    for (float advance : kSpawnDistances)
+    Vector3 fallbackPosition{}, fallbackHeading{};
+    const float speed = player.GetAbsoluteSpeed();
+    const float lead = std::clamp(std::isfinite(speed) ? speed * 3.0f : 140.0f, 110.0f, 240.0f);
+    for (float factor : kSpawnDistanceFactors)
     {
         // InitAtPoint returns no success flag; +50h is the authoritative validity.
         using Init = void(CPA_THISCALL*)(void*, const Vector3*, const Vector3*, bool, float);
@@ -177,10 +194,10 @@ bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& headi
         {
             continue;
         }
-        Native<void(CPA_THISCALL*)(void*, float, const Vector3*, float)>(kAdvanceRoadNav)(nav, advance, &forward, 0.0f);
+        Native<void(CPA_THISCALL*)(void*, float, const Vector3*, float)>(kAdvanceRoadNav)(nav, lead * factor, &forward, 0.0f);
         position = game::Field<Vector3>(nav, game::layout::RoadNavPosition);
         heading = game::Field<Vector3>(nav, game::layout::RoadNavHeading);
-        if (!game::Field<std::uint8_t>(nav, game::layout::RoadNavValid) || !NoticeablePosition(player, position) ||
+        if (!game::Field<std::uint8_t>(nav, game::layout::RoadNavValid) || !NoticeablePosition(player, position, lead * 1.6f) ||
             !std::isfinite(heading.x) || !std::isfinite(heading.y) || !std::isfinite(heading.z))
         {
             continue;
@@ -188,7 +205,12 @@ bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& headi
         bool occupied = false;
         for (int i = 0; i < vehicles.GetCount(); ++i)
         {
-            const auto* other = vehicles.GetVehicle(i).GetPosition();
+            const auto otherVehicle = vehicles.GetVehicle(i);
+            if (otherVehicle.GetNativeObject() == pendingVehicle || !otherVehicle.IsActive())
+            {
+                continue;
+            }
+            const auto* other = otherVehicle.GetPosition();
             if (other && DistanceSquared(position, *other) < kSpawnClearanceMeters * kSpawnClearanceMeters)
             {
                 occupied = true;
@@ -197,11 +219,28 @@ bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& headi
         }
         if (!occupied)
         {
-            found = true;
-            break;
+            if (!found)
+            {
+                fallbackPosition = position;
+                fallbackHeading = heading;
+                found = true;
+            }
+            // Prefer the next road section behind an obstruction, so the
+            // moving car enters view naturally. A clear section is a fallback.
+            if (!g_pGame->pPhysics->HasDirectViewBetween(*origin, position))
+            {
+                fallbackPosition = position;
+                fallbackHeading = heading;
+                break;
+            }
         }
     }
     Native<void(CPA_THISCALL*)(void*)>(kDestroyRoadNav)(nav);
+    if (found)
+    {
+        position = fallbackPosition;
+        heading = fallbackHeading;
+    }
     return found;
 }
 
@@ -351,40 +390,67 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
         {
             continue;
         }
-        if (entry.state == RacerState::Loading && !loading(object))
+        if (entry.state == RacerState::Loading || entry.state == RacerState::WaitingForRoad)
         {
-            void* racer = vehicle.FindInterface(game::address::function::GetRacerInterfaceHandle); // IRacer
+            // Deactivate uses native PhysicsMode::None; no driving/rendering
+            // between construction and placement. Streaming remains native.
+            const auto deactivate = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*)>(
+                object, game::slot::VehicleDeactivate);
+            if (!deactivate)
+            {
+                continue;
+            }
+            if (vehicle.IsActive())
+            {
+                deactivate(object);
+            }
+            if (loading(object))
+            {
+                continue;
+            }
+            if (entry.state == RacerState::Loading)
+            {
+                entry.state = RacerState::WaitingForRoad;
+                Logger::Write("freeroam racer prepared; waiting for road placement", true);
+            }
+            if (static_cast<std::int32_t>(now - entry.nextPlacement) < 0)
+            {
+                continue;
+            }
+            entry.nextPlacement = now + kSpawnRetryMs;
+            Vector3 position{}, heading{};
+            if (!SpawnPosition(player, position, heading, vehicle.GetNativeObject()))
+            {
+                continue; // Keep this prepared car; do not regenerate it.
+            }
+            void* racer = vehicle.FindInterface(game::address::function::GetRacerInterfaceHandle);
             using Start = void(CPA_THISCALL*)(void*, int);
+            using Place = bool(CPA_THISCALL*)(void*, const Vector3*, const Vector3*);
             const auto start = GameMemory::VirtualFunction<Start>(racer, game::slot::RacerStart);
             const auto activate = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*)>(
-                object,
-                game::slot::VehicleActivate
-            );
+                object, game::slot::VehicleActivate);
+            const auto place = GameMemory::VirtualFunction<Place>(object, game::slot::VehicleSetOnGround);
             const auto speed = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*, float)>(
-                object,
-                game::slot::VehicleSetSpeed
-            );
-            if (start == Native<Start>(kStartRacer) && activate && speed)
+                object, game::slot::VehicleSetSpeed);
+            if (start != Native<Start>(kStartRacer) || !activate || !place || !speed)
             {
-                const auto* spawnPosition = vehicle.GetPosition();
-                if (!spawnPosition || !NoticeablePosition(player, *spawnPosition))
-                {
-                    // Streaming may finish after PlayerCar has passed the
-                    // chosen road. Retire only this unstarted generated car.
-                    if (vehicle.GetSimable().RequestDespawn())
-                    {
-                        entry.state = RacerState::Retiring;
-                        m_nextSpawn = now + kSpawnRetryMs;
-                        Logger::Write("freeroam racer loading missed visible position; retry queued", true);
-                    }
-                    continue;
-                }
-                activate(object);
-                start(racer, 0); // STYLE_RACING; no temporary race/GRacerInfo binding.
-                speed(object, kSpawnSpeedMetersPerSecond);
-                entry.state = RacerState::Active;
-                Logger::Write("freeroam racer loaded and native racer AI started", true);
+                continue;
             }
+            // SetVehicleOnGround requires active physics. Activation, placement
+            // and AI start occur in one gameplay callback, before rendering.
+            activate(object);
+            if (!place(object, &position, &heading))
+            {
+                deactivate(object);
+                continue;
+            }
+            start(racer, 0);
+            speed(object, kSpawnSpeedMetersPerSecond);
+            entry.state = RacerState::Active;
+            entry.distantSince = 0;
+            m_nextSpawn = now + kSpawnInterval;
+            Logger::Write("freeroam racer released on current road; native racer AI started", true);
+            continue;
         }
         const auto* position = vehicle.GetPosition();
         const bool distant = position && DistanceSquared(*origin, *position) > kDespawnDistanceMeters *
@@ -415,6 +481,11 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
             }
         }
     }
+    if (std::any_of(m_racers.begin(), m_racers.end(), [](const Racer& racer)
+        { return racer.state == RacerState::Loading || racer.state == RacerState::WaitingForRoad; }))
+    {
+        return;
+    }
     if (static_cast<std::int32_t>(now - m_nextSpawn) < 0)
     {
         return;
@@ -439,10 +510,9 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
     }
     // Construction failures get a fresh attempt, not a 30-second success delay.
     m_nextSpawn = now + kSpawnRetryMs;
-    Vector3 position{}, heading{};
-    if (!SpawnPosition(player, position, heading))
+    Vector3 position = *origin, heading{};
+    if (!player.ComputeHeading(heading))
     {
-        Logger::Write("freeroam spawn deferred: no clear visible road ahead; retry in 2 seconds", true);
         return;
     }
     // Each attempt reads the current player's performance. Selection does not
@@ -501,6 +571,13 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
     }
     free->handle = handle;
     free->state = RacerState::Loading;
+    free->nextPlacement = now;
+    const auto deactivate = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*)>(
+        vehicle.GetNativeObject(), game::slot::VehicleDeactivate);
+    if (deactivate)
+    {
+        deactivate(vehicle.GetNativeObject());
+    }
     free->distantSince = 0;
     m_lastPerformanceBand = band;
     m_nextSpawn = now + kSpawnInterval;

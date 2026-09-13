@@ -19,13 +19,14 @@ public:
     bool KeepsVehicle(const nfs::IVehicleView& vehicle) const;
 
 private:
-    enum class RacerState { Empty, Loading, Active, Retiring };
+    enum class RacerState { Empty, Loading, WaitingForRoad, Active, Retiring };
 
     struct Racer
     {
         std::uint32_t handle = 0;
         RacerState state = RacerState::Empty;
         std::uint32_t distantSince = 0;
+        std::uint32_t nextPlacement = 0;
         nfs::VehicleCustomization customization;
 
         void Reset()
@@ -33,6 +34,7 @@ private:
             handle = 0;
             state = RacerState::Empty;
             distantSince = 0;
+            nextPlacement = 0;
             customization.Reset();
         }
     };
