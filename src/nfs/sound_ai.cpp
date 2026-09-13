@@ -242,6 +242,34 @@ bool SoundAiFacade::SynchronizePlayerContext(
             replacement
         );
     }
+    // Native UpdatePerpVehicle caches LocalPlayer's paint at +230h. Refresh
+    // that native-owned 8-byte record from the selected IVehicle instead.
+    // 7012E0 is thiscall(soundAI, IVehicle*, record*), ret 8; it maps the
+    // actual FE paint part to the game's speech colour and appearance flags.
+    static constexpr std::uint8_t describeBytes[] = {
+        0x83, 0xEC, 0x08, 0x53, 0x56, 0x8B, 0x74, 0x24, 0x14, 0x8B, 0x06
+    };
+    static constexpr std::uint8_t allocateBytes[] = {0xE9, 0xFB, 0x3B, 0x17, 0x00};
+    auto*& description = game::Field<void*>(soundAi, 0x230);
+    if (!GameMemory::MatchesCode(0x7012E0u, describeBytes) ||
+        !GameMemory::MatchesCode(0x652AD0u, allocateBytes))
+    {
+        return false;
+    }
+    if (!description)
+    {
+        // Use the allocator paired with SoundAI's native cleanup (652B00).
+        description = GameMemory::RebasedFunction<void*(CPA_CDECL*)(unsigned)>(0x652AD0u)(8u);
+    }
+    if (!GameMemory::IsReadable(description, 8))
+    {
+        return false;
+    }
+    game::Field<std::uint32_t>(description, 0) = 0;
+    game::Field<std::uint32_t>(description, 4) = 0;
+    GameMemory::RebasedFunction<bool(CPA_THISCALL*)(void*, native::IVehicle*, void*)>(0x7012E0u)(
+        soundAi, target.GetNativeObject(), description);
+
     game::Field<int>(soundAi, game::layout::SoundAiHeat) = static_cast<int>(heat);
     game::Field<float>(soundAi, game::layout::SoundAiPerpSpeedMph) =
     speed * game::sound_ai::MilesPerHourPerMeterPerSecond;
@@ -783,6 +811,77 @@ SoundAiPursuitStartReportUpdate SoundAiFacade::DispatchPursuitStartReport(
                             game::layout::SetupFlowState
                         ) == -1;
     return update;
+}
+
+bool SoundAiFacade::DispatchPoliceTactic(
+    native::IActivity* activity, void* actor, native::IPursuit* pursuit, bool executing) const
+{
+    void* soundAi = ResolvePrimary(activity);
+    const IPursuitView selected(pursuit);
+    if (!soundAi || !IsCurrentPrimary(soundAi) || !IsSupportedVoiceActor(actor) ||
+        !ContainsVoiceActor(activity, actor) || !selected.IsValid() || selected.IsPerpBusted() ||
+        selected.IsInCooldown() || selected.GetNumCops() <= 0 ||
+        game::Field<void*>(soundAi, game::layout::SoundAiPursuit) != pursuit ||
+        game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit) != pursuit ||
+        !game::Field<bool>(actor, game::layout::EaxCopHasSight) ||
+        game::Field<int>(soundAi, game::layout::SoundAiFocus) != game::layout::SoundAiFocusStrategy ||
+        HasPendingSpeech(actor))
+    {
+        return false;
+    }
+    const auto formation = selected.GetFormationType();
+    if (formation != PursuitFormation::Pit && formation != PursuitFormation::Box &&
+        formation != PursuitFormation::RollingBlock && formation != PursuitFormation::Herd)
+    {
+        return false;
+    }
+    constexpr std::uintptr_t announce = 0x7187C0u;
+    constexpr std::uintptr_t execute = 0x7189C0u;
+    static constexpr std::uint8_t announceBytes[] = {0x83, 0xEC, 0x0C, 0x56, 0x8B, 0xF1, 0x8B, 0x06};
+    static constexpr std::uint8_t executeBytes[] = {0xA1, 0xC8, 0x3C, 0x99, 0, 0x8B, 0x90, 0x84, 1, 0, 0};
+    if (executing)
+    {
+        if (!selected.IsCollapseActive() || GetVoiceMethodAddress(actor, 43) != GameMemory::Rebase(execute) ||
+            !GameMemory::MatchesCode(execute, executeBytes))
+        {
+            return false;
+        }
+        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(execute)(actor);
+    }
+    else
+    {
+        if (GetVoiceMethodAddress(actor, 40) != GameMemory::Rebase(announce) ||
+            !GameMemory::MatchesCode(announce, announceBytes))
+        {
+            return false;
+        }
+        // Unlike StrategyExecute, InitStrategy takes FormationType (ret 4).
+        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, int)>(announce)(actor, static_cast<int>(formation));
+    }
+    return HasPendingSpeech(actor);
+}
+
+bool SoundAiFacade::DispatchVehicleReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const
+{
+    void* soundAi = ResolvePrimary(activity);
+    const IPursuitView selected(pursuit);
+    static constexpr std::uint8_t signature[] = {0xA1, 0x90, 0xCF, 0x91, 0x00, 0x83, 0xEC, 0x18};
+    constexpr std::uintptr_t address = 0x718150u; // EAXCop::Setup_VehicleReport, slot 33
+    if (!soundAi || !IsCurrentPrimary(soundAi) || !IsSupportedVoiceActor(actor) ||
+        !ContainsVoiceActor(activity, actor) || !selected.IsValid() || selected.IsPerpBusted() ||
+        selected.IsInCooldown() || game::Field<void*>(soundAi, game::layout::SoundAiPursuit) != pursuit ||
+        game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit) != pursuit ||
+        !game::Field<bool>(actor, game::layout::EaxCopHasSight) ||
+        game::Field<int>(soundAi, game::layout::SoundAiFocus) != game::layout::SoundAiFocusStrategy ||
+        HasPendingSpeech(actor) || GetVoiceMethodAddress(actor, 33) != GameMemory::Rebase(address) ||
+        !GameMemory::MatchesCode(address, signature))
+    {
+        return false;
+    }
+    // The native report checks known model/colour and copies both identifiers
+    // into its speech event. Unknown addon models keep the native rejection.
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(address)(actor);
+    return HasPendingSpeech(actor);
 }
 
 bool SoundAiFacade::DispatchLocationReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const

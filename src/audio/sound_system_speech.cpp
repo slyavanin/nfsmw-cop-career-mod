@@ -168,8 +168,19 @@ void CSoundSystem::SynchronizePoliceRadioContext()
     const auto promotion = Radio().PromoteAfterNativeSync(soundAi);
     // The new pursuit must own both native slots before publishing offender
     // Heat/sight. The next start-report tick then sees this pursuit's data.
-    SynchronizePlayerSpeechContext(soundAi);
+    const bool contextReady = SynchronizePlayerSpeechContext(soundAi);
     const DWORD reportNow = GetTickCount();
+    if (contextReady && active && Radio().DispatchPoliceTactic(soundActivity, voiceActor, reportNow))
+    {
+        State().m_dwNextLocationReport = reportNow + 10000u;
+        g_pGame->pPlatform->LogMessage("PlayerCar native police tactic report accepted by speech queue");
+    }
+    if (contextReady && active && playerHasSight && !cooldown && !offenderBusted &&
+        Radio().DispatchVehicleReport(soundActivity, voiceActor, reportNow))
+    {
+        State().m_dwNextLocationReport = reportNow + 15000u;
+        g_pGame->pPlatform->LogMessage("PlayerCar vehicle make/colour report accepted by native speech queue");
+    }
     if (!active)
     {
         State().m_pLocationPursuit = nullptr;
@@ -1025,13 +1036,13 @@ bool CSoundSystem::PlayerHasPursuitSight(native::IPursuit* pursuit)
         (g_pGame->pPlayer->PolicePlayer().GetPursuitAI().canSeeTarget || nativePursuit.IsPerpInSight());
 }
 
-void CSoundSystem::SynchronizePlayerSpeechContext(void* soundAi)
+bool CSoundSystem::SynchronizePlayerSpeechContext(void* soundAi)
 {
     if (!g_pGame->pPursuit->PoliceRuntimeHooksActive() || !Radio().IsActive() || !soundAi || pSpeech->ResolvePrimary(
             PlayerVoice().Activity()
         ) != soundAi)
     {
-        return;
+        return false;
     }
     native::IPursuit* pursuit = Radio().Pursuit();
     // Native UpdatePoliceVehicles counts LocalPlayer among the racers. The
@@ -1050,7 +1061,7 @@ void CSoundSystem::SynchronizePlayerSpeechContext(void* soundAi)
     }
     auto& flags = game::Field<std::uint32_t>(soundAi, game::layout::SoundAiFlags);
     flags = nearbyRacers > 1 ? flags | 0x800u : flags & ~0x800u;
-    pSpeech->SynchronizePlayerContext(
+    return pSpeech->SynchronizePlayerContext(
         PlayerVoice().Activity(),
         PlayerVoice().VoiceActor(),
         pursuit,

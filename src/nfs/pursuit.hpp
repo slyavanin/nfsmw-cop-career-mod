@@ -77,6 +77,8 @@ public:
     NativeType* GetNativeObject() const;
     CAITarget GetTarget() const;
     NFSPluginSDK::MW05::ISimable* GetTargetSimable() const;
+    PursuitFormation GetFormationType() const;
+    bool IsCollapseActive() const;
     int GetNumCops() const;
     native::IVehicle* GetCopVehicle(int index) const;
     int GetNumCopsDestroyed() const;

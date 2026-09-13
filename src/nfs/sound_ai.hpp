@@ -178,6 +178,8 @@ public:
         void* actor,
         native::IPursuit* pursuit
     ) const;
+    bool DispatchPoliceTactic(native::IActivity* activity, void* actor, native::IPursuit* pursuit, bool executing) const;
+    bool DispatchVehicleReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
     bool DispatchLocationReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
     SoundAiBullhornUpdate DispatchBullhorn(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
     SoundAiSuspectManeuverUpdate DispatchSuspectManeuver(

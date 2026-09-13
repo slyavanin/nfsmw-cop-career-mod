@@ -53,6 +53,34 @@ NFSPluginSDK::MW05::ISimable* IPursuitView::GetTargetSimable() const
     return GetTarget().GetSimable();
 }
 
+PursuitFormation IPursuitView::GetFormationType() const
+{
+    // StrategyFlow reads IPursuit +68h at 71A5BB, then passes the result
+    // directly to EAXCop +A0h (RollingStrategy_InitStrategy) at 71A5FE.
+    static constexpr std::uint8_t signature[] = {0x8B, 0x81, 0xC0, 0, 0, 0, 0xC3};
+    const auto method = GetMethodAddress(mw05::IPursuitSlot::GetFormationType);
+    if (!IsValid() || reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(0x40AA70u) ||
+        !GameMemory::MatchesCode(0x40AA70u, signature))
+    {
+        return PursuitFormation::None;
+    }
+    using Function = int(CPA_THISCALL*)(native::IPursuit*);
+    const int value = reinterpret_cast<Function>(method)(m_pNativePursuit);
+    return value >= 0 && value <= 7 ? static_cast<PursuitFormation>(value) : PursuitFormation::None;
+}
+
+bool IPursuitView::IsCollapseActive() const
+{
+    static constexpr std::uint8_t signature[] = {0x8A, 0x81, 0xB8, 0, 0, 0, 0xC3};
+    const auto method = GetMethodAddress(mw05::IPursuitSlot::IsCollapseActive);
+    if (!IsValid() || reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(0x433930u) ||
+        !GameMemory::MatchesCode(0x433930u, signature))
+    {
+        return false;
+    }
+    return reinterpret_cast<bool(CPA_THISCALL*)(native::IPursuit*)>(method)(m_pNativePursuit);
+}
+
 int IPursuitView::GetNumCops() const
 {
     using Function = int(CPA_THISCALL*)(native::IPursuit*);

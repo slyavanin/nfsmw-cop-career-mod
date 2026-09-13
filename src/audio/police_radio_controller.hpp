@@ -58,6 +58,8 @@ public:
     void SetPursuit(native::IPursuit* pursuit, bool active);
     void BeginTargetSwitch(native::IPursuit* currentPursuit, std::uint32_t now);
     void QueueRoadblockReport(native::IPursuit* pursuit, std::uint32_t now);
+    bool DispatchPoliceTactic(native::IActivity* activity, void* actor, std::uint32_t now);
+    bool DispatchVehicleReport(native::IActivity* activity, void* actor, std::uint32_t now);
     void Clear();
     PoliceRadioStateUpdate Synchronize(
         native::IActivity* soundAiActivity,
@@ -95,6 +97,14 @@ private:
     bool startReportPending_ = false;
     std::uint32_t observationSpeechAfter_ = 0;
     bool startContextPrepared_ = false;
+    std::uint32_t describedVehicleHandle_ = 0;
+    std::uint32_t nextDescriptionAttempt_ = 0;
+    native::IPursuit* tacticPursuit_ = nullptr;
+    int tacticFormation_ = 0;
+    bool tacticAnnounced_ = false;
+    bool tacticExecutionAnnounced_ = false;
+    bool tacticWasExecuting_ = false;
+    std::uint32_t nextTacticAttempt_ = 0;
     bool pursuitInCooldown_ = false;
     bool conversationEstablished_ = false;
     native::IPursuit* targetSwitchSourcePursuit_ = nullptr;

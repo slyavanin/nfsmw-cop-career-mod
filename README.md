@@ -106,11 +106,27 @@ Scripted `SpawnCop` requests that use the police player as their origin are
 redirected to the focused racer before the game calculates the road-valid
 spawn position.
 
+The police player requests a native vehicle-description report after the initial
+radio exchange, once per selected target. Model speech attributes and the native
+paint-description cache refer to that offender, including generated customization.
+A target switch enables another report without restarting the pursuit exchange;
+reports wait for sight and an available voice queue, and stop after arrest or in
+cooldown. Models or paint without native speech support retain the game's rejection.
+Queue acceptance is logged; audible playback still requires in-game validation.
+
 Arrest reports use the native `Arrest_Arrest` event. The retained arrest outcome
 retries delivery from the regular radio update, including after player pursuit
 membership ends: native `BUSTED` skips the voice-actor update hook. Once accepted,
 the report gets a fresh twelve-second hold while the terminal arrest state prevents
 a contradictory lost-suspect report.
+
+Player radio also reports the selected pursuit's native PIT, box, rolling-block
+and herd formations. It announces the current formation and its execution when
+the native collapse flag becomes active, with speech-queue checks and a five-second
+pause between accepted reports. This observes police AI tactics; it does not infer
+a player-requested PIT or ram from proximity alone. Target hand-offs and pursuit
+teardown clear the report state. Validate formation changes and repeated execution
+in-game; a queued report is not proof of audible playback.
 
 The police player's own `IVehicle` is deliberately kept out of
 `AICopManager::mIVehicleList`. Calling the normal `OnAttached` path transfers
