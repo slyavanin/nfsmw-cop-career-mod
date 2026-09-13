@@ -211,6 +211,10 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
 
 bool GameHookInstaller::InstallCopManagerUpdateHook()
 {
+    if (!InstallPursuitContingentPolicy())
+    {
+        return false;
+    }
     if (m_hooks.m_bCopManagerUpdateInstalled)
     {
         return true;
@@ -236,6 +240,42 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
 
     m_hooks.m_bCopManagerUpdateInstalled = true;
     DebugWrite("late AICopManager pursuit-request broker installed");
+    return true;
+}
+
+bool GameHookInstaller::InstallPursuitContingentPolicy()
+{
+    if (m_hooks.m_bPursuitContingentPolicyInstalled)
+    {
+        return true;
+    }
+    if (!m_callbacks.HookContingentProfile || !m_callbacks.HookContingentUsesHeatBudget)
+    {
+        return false;
+    }
+    std::uint8_t replacement[sizeof(kExpectedPursuitContingentPolicy)];
+    std::memcpy(replacement, kExpectedPursuitContingentPolicy, sizeof(replacement));
+    const auto base = GameMemory::Rebase(game::address::callsite::PursuitContingentPolicy);
+    const auto redirectCall = [&](std::size_t offset, const void* destination)
+    {
+        replacement[offset] = 0xE8;
+        const auto displacement = static_cast<std::int32_t>(
+            reinterpret_cast<std::uintptr_t>(destination) - (base + offset + x86::RelativeBranchSize));
+        std::memcpy(replacement + offset + 1, &displacement, sizeof(displacement));
+    };
+    redirectCall(kContingentProfileCallOffset, reinterpret_cast<const void*>(m_callbacks.HookContingentProfile));
+    redirectCall(kContingentLimitCallOffset, reinterpret_cast<const void*>(m_callbacks.HookContingentUsesHeatBudget));
+    replacement[kContingentLimitCallOffset + x86::RelativeBranchSize] = x86::Nop;
+    // Install both calls together, before the gameplay hooks become active.
+    // No relative instruction is relocated and no global classification is patched.
+    if (!CodePatcher::Patch(game::address::callsite::PursuitContingentPolicy,
+                            kExpectedPursuitContingentPolicy, replacement, sizeof(replacement), false))
+    {
+        DebugWrite("pursuit contingent signature mismatch; native reinforcement policy unavailable");
+        return false;
+    }
+    m_hooks.m_bPursuitContingentPolicyInstalled = true;
+    DebugWrite("native reinforcement contingent uses each AI target's Heat profile in police mode");
     return true;
 }
 

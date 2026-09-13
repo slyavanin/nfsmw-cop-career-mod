@@ -10,6 +10,8 @@ namespace cpa::hooks
 // gameplay objects and never decides what a police pursuit should do.
 struct GameHookCallbacks final
 {
+    native::Attrib::Gen::pursuitlevels*(CPA_THISCALL*HookContingentProfile)(void* pursuitPrimary) = nullptr;
+    bool (CPA_THISCALL*HookContingentUsesHeatBudget)(native::IPursuit* pursuit) = nullptr;
     bool (CPA_THISCALL*HookBuildVehicleAudioSnapshot)(
         game::ActiveVehicleAudioComponent* component,
         game::VehicleAudioSnapshot* snapshot

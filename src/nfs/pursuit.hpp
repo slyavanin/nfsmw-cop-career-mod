@@ -97,6 +97,8 @@ public:
     void BailPursuit() const;
     void EndPursuitEnteringSafehouse() const;
     void LockInPursuitAttribs() const;
+    native::Attrib::Gen::pursuitlevels* GetPursuitLevelAttrib() const;
+    bool IsPlayerPursuit() const;
     void SetBustedTimerToZero() const;
 
     // Publishes the complete observation state expected by AIPursuit::OnTask.

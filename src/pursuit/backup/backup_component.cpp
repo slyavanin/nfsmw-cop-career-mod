@@ -3,6 +3,7 @@
 
 #include "pursuit/backup/constants/backup_constants.hpp"
 #include "core/code_patch.hpp"
+#include "core/game_memory.hpp"
 #include "core/constants/numeric_constants.hpp"
 #include "core/vector3.hpp"
 #include "hooks/game_hooks.hpp"
@@ -30,6 +31,27 @@ using nfs::IVehicleView;
 using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
+
+native::Attrib::Gen::pursuitlevels* BackupComponent::GetContingentProfile(native::IPursuit* pursuit) const
+{
+    const IPursuitView view(pursuit);
+    if (g_pGame->pPursuit->PoliceRuntimeHooksActive() && view.IsValid() && !view.IsPlayerPursuit())
+    {
+        // A missing target profile must not borrow another racer's Heat.
+        return view.GetPursuitLevelAttrib();
+    }
+    using Function = native::Attrib::Gen::pursuitlevels*(CPA_CDECL*)();
+    return reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::SelectGlobalPursuitLevelAttrib))();
+}
+
+bool BackupComponent::ContingentUsesHeatBudget(native::IPursuit* pursuit) const
+{
+    const IPursuitView view(pursuit);
+    // Only this contingent callsite uses the extended budget. The native
+    // IsPlayerPursuit vtable and all offender/control paths remain intact.
+    return view.IsPlayerPursuit() ||
+           (g_pGame->pPursuit->PoliceRuntimeHooksActive() && view.IsValid() && view.GetPursuitLevelAttrib());
+}
 
 void BackupComponent::ResetPoliceBackupObservation()
 {

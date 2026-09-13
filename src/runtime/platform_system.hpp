@@ -92,6 +92,8 @@ private:
     );
     static void CPA_THISCALL HookCopManagerUpdate(native::AICopManager* manager);
     static int CPA_THISCALL HookPursuitSupportRequest(native::IPursuit* pursuit);
+    static native::Attrib::Gen::pursuitlevels* CPA_THISCALL HookContingentProfile(void* pursuitPrimary);
+    static bool CPA_THISCALL HookContingentUsesHeatBudget(native::IPursuit* pursuit);
     static void CPA_THISCALL HookSoundAiSyncPursuit(void* soundAi);
     static void CPA_THISCALL HookSoundAiUpdateVoiceActors(void* soundAi);
     static void CPA_THISCALL HookSoundAiUpdatePoliceVehicles(void* soundAi);

@@ -107,6 +107,18 @@ int CPA_THISCALL CPlatformSystem::HookPursuitSupportRequest(native::IPursuit* pu
     return g_pGame->pPursuit->pBackup->OnPursuitSupportRequest(pursuit);
 }
 
+native::Attrib::Gen::pursuitlevels* CPA_THISCALL CPlatformSystem::HookContingentProfile(void* pursuitPrimary)
+{
+    auto* pursuit = reinterpret_cast<native::IPursuit*>(
+        static_cast<std::uint8_t*>(pursuitPrimary) + game::layout::PursuitInterfaceOffset);
+    return g_pGame->pPursuit->pBackup->GetContingentProfile(pursuit);
+}
+
+bool CPA_THISCALL CPlatformSystem::HookContingentUsesHeatBudget(native::IPursuit* pursuit)
+{
+    return g_pGame->pPursuit->pBackup->ContingentUsesHeatBudget(pursuit);
+}
+
 void CPA_THISCALL CPlatformSystem::HookSoundAiSyncPursuit(void* soundAi)
 {
     g_pGame->pSound->OnSoundAiSyncPursuit(soundAi);
@@ -250,6 +262,8 @@ GameHookCallbacks CPlatformSystem::CreateHookCallbacks()
     callbacks.HookMusicFlowStopInteractive = &HookMusicFlowStopInteractive;
     callbacks.HookNotifyRaceFinished = &HookNotifyRaceFinished;
     callbacks.HookPursuitSupportRequest = &HookPursuitSupportRequest;
+    callbacks.HookContingentProfile = &HookContingentProfile;
+    callbacks.HookContingentUsesHeatBudget = &HookContingentUsesHeatBudget;
     callbacks.HookRacerBustedUpdateRanks = &HookRacerBustedUpdateRanks;
     callbacks.HookRacerDriveTaskUpdate = &HookRacerDriveTaskUpdate;
     callbacks.HookScriptSpawnCop = &HookScriptSpawnCop;

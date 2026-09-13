@@ -6,6 +6,7 @@ namespace cpa
 {
 struct SPoliceHookState
 {
+    bool m_bPursuitContingentPolicyInstalled = false;
     void* m_pOffRoadPerpetratorGuard = nullptr;
     bool m_bRacerDriveTaskArrestInstalled = false;
     bool m_bArrestedRacerMinimapInstalled = false;

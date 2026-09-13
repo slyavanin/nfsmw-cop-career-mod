@@ -11,6 +11,20 @@
 
 namespace cpa::nfs
 {
+native::Attrib::Gen::pursuitlevels* IPursuitView::GetPursuitLevelAttrib() const
+{
+    using Function = native::Attrib::Gen::pursuitlevels*(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::GetPursuitLevelAttrib));
+    return function ? function(m_pNativePursuit) : nullptr;
+}
+
+bool IPursuitView::IsPlayerPursuit() const
+{
+    using Function = bool(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::IsPlayerPursuit));
+    return function && function(m_pNativePursuit);
+}
+
 IPursuitView::IPursuitView(NativeType* pNativePursuit) :
     m_pNativePursuit(pNativePursuit)
 {

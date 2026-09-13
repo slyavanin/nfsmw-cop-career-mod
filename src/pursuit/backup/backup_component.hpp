@@ -26,6 +26,8 @@ public:
     void AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit, DWORD now) const;
     void SynchronizePoliceBackup(native::AICopManager* nativeManager, bool mayDispatchFallback = false);
     int OnPursuitSupportRequest(native::IPursuit* pursuit);
+    native::Attrib::Gen::pursuitlevels* GetContingentProfile(native::IPursuit* pursuit) const;
+    bool ContingentUsesHeatBudget(native::IPursuit* pursuit) const;
 
 private:
     void BeginBackupCountdown(native::IPursuit* pursuit, int liveUnits, DWORD now);
