@@ -94,6 +94,14 @@ native::AICopManager* CAICopManager::GetNativeObject() const
     return IsValid() ? m_pNativeManager : nullptr;
 }
 
+bool CAICopManager::AllowsNewPursuits() const
+{
+    return IsValid() && game::Field<const std::uint8_t>(
+               m_pNativeManager,
+               game::layout::CopManagerNoNewPursuitsOrCops
+           ) == 0;
+}
+
 bool CAICopManager::VehicleSpawningEnabled() const
 {
     if (!IsValid())
@@ -106,14 +114,6 @@ bool CAICopManager::VehicleSpawningEnabled() const
     using Function = bool(CPA_THISCALL*)(void*, bool);
     const auto function = GameMemory::ExecutableVirtualFunction<Function>(service, 1);
     return function && function(service, false);
-}
-
-bool CAICopManager::AllowsNewPursuits() const
-{
-    return IsValid() && game::Field<const std::uint8_t>(
-               m_pNativeManager,
-               game::layout::CopManagerNoNewPursuitsOrCops
-           ) == 0;
 }
 
 int CAICopManager::GetActivePoliceCount() const

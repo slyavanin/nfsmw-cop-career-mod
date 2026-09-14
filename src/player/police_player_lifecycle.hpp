@@ -35,7 +35,6 @@ public:
     EPolicePlayerLifecyclePhase GetPhase() const;
 
 private:
-
     SPolicePlayerCoreCapabilities m_capabilities;
     EPolicePlayerLifecyclePhase m_phase = EPolicePlayerLifecyclePhase::Detached;
     native::ISimable* m_pSimable = nullptr;

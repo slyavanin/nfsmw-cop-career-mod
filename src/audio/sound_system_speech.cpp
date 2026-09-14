@@ -176,7 +176,9 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         Radio().QueueVehicleReport(soundActivity, reportNow);
     }
     if (update.targetSwitchReacquired)
+    {
         Radio().QueueReport(nfs::PoliceSpeechEvent::PrimaryEngage, pursuit, reportNow);
+    }
     Radio().SynchronizeReports(soundActivity, voiceActor, reportNow, playerHasSight);
     if (contextReady && active && Radio().DispatchPoliceTactic(soundActivity, voiceActor, reportNow))
     {
@@ -261,8 +263,8 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         char line[kLineCapacity]{};
         wsprintfA(
             line,
-            "PlayerCar Arrest_Arrest accepted by native speech queue: " "pursuit=%p previousState=%ld previousFocus=%ld "
-            "actors=%ld",
+            "PlayerCar Arrest_Arrest accepted by native speech queue: "
+            "pursuit=%p previousState=%ld previousFocus=%ld " "actors=%ld",
             pursuit,
             update.bustedOutcome.previousState,
             update.bustedOutcome.previousFocus,
@@ -273,11 +275,15 @@ void CSoundSystem::SynchronizePoliceRadioContext()
     if (update.bustedOutcome.inspected && !update.bustedOutcome.dispatched)
     {
         char line[256]{};
-        wsprintfA(line,
+        wsprintfA(
+            line,
             "PlayerCar Arrest_Arrest retry: actor=%p registered=%ld method=%ld invoked=%ld actors=%ld",
-            voiceActor, update.bustedOutcome.actorRegistered ? 1L : 0L,
+            voiceActor,
+            update.bustedOutcome.actorRegistered ? 1L : 0L,
             update.bustedOutcome.methodSupported ? 1L : 0L,
-            update.bustedOutcome.attempted ? 1L : 0L, update.bustedOutcome.voiceActorCount);
+            update.bustedOutcome.attempted ? 1L : 0L,
+            update.bustedOutcome.voiceActorCount
+        );
         g_pGame->pPlatform->LogMessage(line);
     }
     if (update.roadblock.invoked)
@@ -780,7 +786,9 @@ void CSoundSystem::OnSoundAiUpdateVoiceActors(void* soundAi)
     // reports can be emitted during this pass, so replacing telemetry only
     // afterwards lets a stationary police car select the stopped-perp variant.
     if (pSpeech->ResolvePrimary(PlayerVoice().Activity()) == soundAi)
+    {
         SynchronizePlayerSpeechContext(soundAi);
+    }
     Radio().RestoreOutcomeVoiceContext(soundAi, nullptr);
     g_pGame->pPlatform->Hooks().m_pSoundAiUpdateVoiceActors(soundAi);
     // LocalPlayer telemetry and the AI-only actor pass have now finished.
@@ -1039,8 +1047,8 @@ bool CSoundSystem::PlayerHasPursuitSight(native::IPursuit* pursuit)
     // pursuit updates.
     // Native cooldown wins over a sight sample retained from the previous
     // pursuit tick. Reacquisition is published when the pursuit exits cooldown.
-    return !nativePursuit.IsInCooldown() &&
-        (g_pGame->pPlayer->PolicePlayer().GetPursuitAI().canSeeTarget || nativePursuit.IsPerpInSight());
+    return !nativePursuit.IsInCooldown() && (g_pGame->pPlayer->PolicePlayer().GetPursuitAI().canSeeTarget ||
+                                             nativePursuit.IsPerpInSight());
 }
 
 bool CSoundSystem::SynchronizePlayerSpeechContext(void* soundAi)

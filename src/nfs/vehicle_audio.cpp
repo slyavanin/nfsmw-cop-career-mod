@@ -44,5 +44,4 @@ game::ActiveVehicleAudioComponent* ActiveVehicleAudioList::GetComponent(int inde
                ? component
                : nullptr;
 }
-
 } // namespace cpa::nfs

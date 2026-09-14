@@ -23,7 +23,11 @@ struct PoliceBullhornUpdate
 class PoliceBullhornController final
 {
 public:
-    explicit PoliceBullhornController(const nfs::SoundAiFacade& speech) : m_speech(speech) {}
+    explicit PoliceBullhornController(const nfs::SoundAiFacade& speech) :
+        m_speech(speech)
+    {
+    }
+
     PoliceBullhornController(const PoliceBullhornController&) = delete;
     PoliceBullhornController& operator=(const PoliceBullhornController&) = delete;
     void Configure(std::uint32_t initialDelayMs, std::uint32_t repeatIntervalMs);

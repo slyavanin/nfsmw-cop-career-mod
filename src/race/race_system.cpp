@@ -125,7 +125,8 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
     if (m_raceState.m_eBossResult != BossOperationResult::None)
     {
         const auto race = GetStatus();
-        if (race.GetParameters() != m_raceState.m_pCompletedPoliceRaceEvent || g_pGame->pWorld->IsLoading() || race.IsFreeroam())
+        if (race.GetParameters() != m_raceState.m_pCompletedPoliceRaceEvent || g_pGame->pWorld->IsLoading() || race.
+            IsFreeroam())
         {
             m_raceState.m_bPostRaceResultsPending = false;
             m_raceState.m_eBossResult = BossOperationResult::None;
@@ -394,8 +395,8 @@ bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, nat
     // Native EndPursuit may finish the session before this HUD tick. Finish()
     // retains candidateTarget, so the recorded arrest must still be consumed.
     native::ISimable* pursuitTarget = g_pGame->pPlayer->Session().activeTarget
-                                         ? g_pGame->pPlayer->Session().activeTarget
-                                         : g_pGame->pPlayer->Session().candidateTarget;
+                                          ? g_pGame->pPlayer->Session().activeTarget
+                                          : g_pGame->pPlayer->Session().candidateTarget;
     if (IsResolvedRaceOpponent(pursuitTarget))
     {
         // A finish notification is authoritative even when
@@ -489,9 +490,10 @@ bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, nat
     );
     const auto canRequestPursuit = [this](const PursuitTargetContext& candidate)
     {
-        return g_pGame->pPursuit->pTargeting->IsSelectablePursuitTarget(candidate, true) &&
-            (m_raceState.m_nBossOpponentBin ||
-             g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(candidate.vehicle));
+        return g_pGame->pPursuit->pTargeting->IsSelectablePursuitTarget(candidate, true) && (
+                   m_raceState.m_nBossOpponentBin || g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(
+                       candidate.vehicle
+                   ));
     };
     if (target && !canRequestPursuit(*target))
     {
@@ -559,99 +561,6 @@ void CRaceSystem::OnKnockoutRacer(native::ISimable* racerSimable)
     g_pGame->pPlatform->Hooks().m_pKnockoutRacer(racerSimable);
 }
 
-void CRaceSystem::OnWorldUnloading()
-{
-    ClearFinishedVehicles();
-    m_raceState.m_bPostRaceResultsPending = false;
-    m_raceState.m_pCompletedPoliceRaceEvent = nullptr;
-    m_raceState.m_pPendingVictoryPlayer = nullptr;
-    m_raceState.m_pPendingVictoryEvent = nullptr;
-    m_raceState.m_pVictoryPhotoEvent = nullptr;
-    m_raceState.m_bVictoryPhotoSeen = false;
-    m_raceState.m_nBossOpponentBin = 0;
-    m_raceState.m_eBossResult = BossOperationResult::None;
-    m_raceState.m_bBossBriefingPending = false;
-    m_raceState.m_bBossResultShown = false;
-}
-
-void CRaceSystem::ClearFinishedVehicles()
-{
-    m_finishedVehicles = {};
-}
-
-bool CRaceSystem::IsCurrentFinishedVehicle(const FinishedVehicle& entry) const
-{
-    return g_pGame->pWorld->ResolveVehicle(entry.reference).IsValid();
-}
-
-bool CRaceSystem::IsStoppedFinishedVehicle(native::IVehicle* vehicle) const
-{
-    if (!vehicle)
-    {
-        return false;
-    }
-    for (const auto& entry : m_finishedVehicles)
-    {
-        if (g_pGame->pWorld->ResolveVehicle(entry.reference).GetNativeObject() == vehicle)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-void CRaceSystem::StopFinishedVehicle(native::ISimable* simable)
-{
-    const auto vehicle = g_pGame->pVehicles->GetSimable(simable).GetVehicle();
-    if (!vehicle.IsValid())
-    {
-        return;
-    }
-    for (auto& entry : m_finishedVehicles)
-    {
-        if (g_pGame->pWorld->ResolveVehicle(entry.reference).GetSimable().GetNativeObject() == simable)
-        {
-            return;
-        }
-        if (!IsCurrentFinishedVehicle(entry))
-        {
-            const auto reference = g_pGame->pWorld->TrackVehicle(vehicle);
-            if (!reference.handle)
-            {
-                return;
-            }
-            entry = {reference, GetTickCount(), false};
-            vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
-            return;
-        }
-    }
-}
-
-void CRaceSystem::UpdateFinishedVehicles(DWORD now)
-{
-    for (auto& entry : m_finishedVehicles)
-    {
-        const auto vehicle = g_pGame->pWorld->ResolveVehicle(entry.reference);
-        if (!vehicle.IsValid())
-        {
-            entry = {};
-            continue;
-        }
-        if (entry.despawnRequested)
-        {
-            continue;
-        }
-        if (now - entry.finishedAt >= kFinishedVehicleDespawnDelayMs &&
-            vehicle.GetSimable().RequestDespawn())
-        {
-            entry.despawnRequested = true;
-            g_pGame->pPlatform->LogMessage("finished racer queued for native despawn after 30 seconds");
-            continue;
-        }
-        vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
-    }
-}
-
 int CRaceSystem::OnNotifyRaceFinished(native::ISimable* racerSimable)
 {
     if (!g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
@@ -702,6 +611,66 @@ int CRaceSystem::OnNotifyRaceFinished(native::ISimable* racerSimable)
     // The original sends event 4 to the racing script, which can eliminate
     // the last PlayerCar or end the event before the arrest controller runs.
     return 0;
+}
+
+void CRaceSystem::ClearFinishedVehicles()
+{
+    m_finishedVehicles = {};
+}
+
+void CRaceSystem::OnWorldUnloading()
+{
+    ClearFinishedVehicles();
+    m_raceState.m_bPostRaceResultsPending = false;
+    m_raceState.m_pCompletedPoliceRaceEvent = nullptr;
+    m_raceState.m_pPendingVictoryPlayer = nullptr;
+    m_raceState.m_pPendingVictoryEvent = nullptr;
+    m_raceState.m_pVictoryPhotoEvent = nullptr;
+    m_raceState.m_bVictoryPhotoSeen = false;
+    m_raceState.m_nBossOpponentBin = 0;
+    m_raceState.m_eBossResult = BossOperationResult::None;
+    m_raceState.m_bBossBriefingPending = false;
+    m_raceState.m_bBossResultShown = false;
+}
+
+void CRaceSystem::UpdateFinishedVehicles(DWORD now)
+{
+    for (auto& entry : m_finishedVehicles)
+    {
+        const auto vehicle = g_pGame->pWorld->ResolveVehicle(entry.reference);
+        if (!vehicle.IsValid())
+        {
+            entry = {};
+            continue;
+        }
+        if (entry.despawnRequested)
+        {
+            continue;
+        }
+        if (now - entry.finishedAt >= kFinishedVehicleDespawnDelayMs && vehicle.GetSimable().RequestDespawn())
+        {
+            entry.despawnRequested = true;
+            g_pGame->pPlatform->LogMessage("finished racer queued for native despawn after 30 seconds");
+            continue;
+        }
+        vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
+    }
+}
+
+bool CRaceSystem::IsStoppedFinishedVehicle(native::IVehicle* vehicle) const
+{
+    if (!vehicle)
+    {
+        return false;
+    }
+    for (const auto& entry : m_finishedVehicles)
+    {
+        if (g_pGame->pWorld->ResolveVehicle(entry.reference).GetNativeObject() == vehicle)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 int CRaceSystem::CurrentRaceType()
@@ -999,5 +968,37 @@ void CRaceSystem::ResolveLastKnockoutRacer(native::ISimable* playerSimable)
     // Publish through the police finish adapter: the original script
     // would still count PlayerCar and wait for another elimination.
     OnNotifyRaceFinished(survivor);
+}
+
+bool CRaceSystem::IsCurrentFinishedVehicle(const FinishedVehicle& entry) const
+{
+    return g_pGame->pWorld->ResolveVehicle(entry.reference).IsValid();
+}
+
+void CRaceSystem::StopFinishedVehicle(native::ISimable* simable)
+{
+    const auto vehicle = g_pGame->pVehicles->GetSimable(simable).GetVehicle();
+    if (!vehicle.IsValid())
+    {
+        return;
+    }
+    for (auto& entry : m_finishedVehicles)
+    {
+        if (g_pGame->pWorld->ResolveVehicle(entry.reference).GetSimable().GetNativeObject() == simable)
+        {
+            return;
+        }
+        if (!IsCurrentFinishedVehicle(entry))
+        {
+            const auto reference = g_pGame->pWorld->TrackVehicle(vehicle);
+            if (!reference.handle)
+            {
+                return;
+            }
+            entry = {reference, GetTickCount(), false};
+            vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
+            return;
+        }
+    }
 }
 } // namespace cpa::runtime

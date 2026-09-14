@@ -11,20 +11,6 @@
 
 namespace cpa::nfs
 {
-native::Attrib::Gen::pursuitlevels* IPursuitView::GetPursuitLevelAttrib() const
-{
-    using Function = native::Attrib::Gen::pursuitlevels*(CPA_THISCALL*)(native::IPursuit*);
-    const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::GetPursuitLevelAttrib));
-    return function ? function(m_pNativePursuit) : nullptr;
-}
-
-bool IPursuitView::IsPlayerPursuit() const
-{
-    using Function = bool(CPA_THISCALL*)(native::IPursuit*);
-    const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::IsPlayerPursuit));
-    return function && function(m_pNativePursuit);
-}
-
 IPursuitView::IPursuitView(NativeType* pNativePursuit) :
     m_pNativePursuit(pNativePursuit)
 {
@@ -59,8 +45,8 @@ PursuitFormation IPursuitView::GetFormationType() const
     // directly to EAXCop +A0h (RollingStrategy_InitStrategy) at 71A5FE.
     static constexpr std::uint8_t signature[] = {0x8B, 0x81, 0xC0, 0, 0, 0, 0xC3};
     const auto method = GetMethodAddress(mw05::IPursuitSlot::GetFormationType);
-    if (!IsValid() || reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(0x40AA70u) ||
-        !GameMemory::MatchesCode(0x40AA70u, signature))
+    if (!IsValid() || reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(0x40AA70u) || !
+        GameMemory::MatchesCode(0x40AA70u, signature))
     {
         return PursuitFormation::None;
     }
@@ -73,8 +59,8 @@ bool IPursuitView::IsCollapseActive() const
 {
     static constexpr std::uint8_t signature[] = {0x8A, 0x81, 0xB8, 0, 0, 0, 0xC3};
     const auto method = GetMethodAddress(mw05::IPursuitSlot::IsCollapseActive);
-    if (!IsValid() || reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(0x433930u) ||
-        !GameMemory::MatchesCode(0x433930u, signature))
+    if (!IsValid() || reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(0x433930u) || !
+        GameMemory::MatchesCode(0x433930u, signature))
     {
         return false;
     }
@@ -321,6 +307,20 @@ void IPursuitView::LockInPursuitAttribs() const
     {
         function(m_pNativePursuit);
     }
+}
+
+native::Attrib::Gen::pursuitlevels* IPursuitView::GetPursuitLevelAttrib() const
+{
+    using Function = native::Attrib::Gen::pursuitlevels*(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::GetPursuitLevelAttrib));
+    return function ? function(m_pNativePursuit) : nullptr;
+}
+
+bool IPursuitView::IsPlayerPursuit() const
+{
+    using Function = bool(CPA_THISCALL*)(native::IPursuit*);
+    const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::IsPlayerPursuit));
+    return function && function(m_pNativePursuit);
 }
 
 void IPursuitView::SetBustedTimerToZero() const

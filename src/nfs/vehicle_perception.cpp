@@ -4,8 +4,13 @@
 
 namespace cpa::nfs
 {
-bool VehiclePerception::CanObserve(const IVehicleView& player, const IVehicleView& racer,
-                                   float range, float closeRange, float fieldOfViewCosine)
+bool VehiclePerception::CanObserve(
+    const IVehicleView& player,
+    const IVehicleView& racer,
+    float range,
+    float closeRange,
+    float fieldOfViewCosine
+)
 {
     const Vector3* playerPosition = player.GetPosition();
     const Vector3* targetPosition = racer.GetPosition();

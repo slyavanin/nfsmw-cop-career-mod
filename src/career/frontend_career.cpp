@@ -20,6 +20,7 @@ namespace cpa::career
 using nfs::PlayerCarDatabaseView;
 using nfs::CarRecordView;
 using nfs::CareerCarContext;
+
 namespace
 {
 constexpr char kCareerGaragePackage[] = "GarageMain.fng";
@@ -117,8 +118,9 @@ bool ContainsRecord(const std::array<std::uint8_t*, kPoliceFleetVehicleCount>& r
 
 bool CFrontendCareer::IsCareerCarListPackage(const void* package)
 {
-    return nfs::CFEngPackage(kCareerGaragePackage).MatchesNativePackage(package) ||
-           nfs::CFEngPackage(kCareerCarSelectPackage).MatchesNativePackage(package);
+    return nfs::CFEngPackage(kCareerGaragePackage).MatchesNativePackage(package) || nfs::CFEngPackage(
+               kCareerCarSelectPackage
+           ).MatchesNativePackage(package);
 }
 
 PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
@@ -343,7 +345,8 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
             allPoliceRecords[candidate.fleetIndex] = careerRecord;
             ++result.issued;
             result.issuedVehicleMask |= vehicleBit;
-            if (CarRecordView(careerRecord).CanReadKey() && (!hasPreferredPoliceCar || candidate.fleetIndex >= preferredPoliceFleetIndex))
+            if (CarRecordView(careerRecord).CanReadKey() && (
+                    !hasPreferredPoliceCar || candidate.fleetIndex >= preferredPoliceFleetIndex))
             {
                 preferredPoliceCarKey = CarRecordView(careerRecord).GetKey();
                 preferredPoliceFleetIndex = candidate.fleetIndex;

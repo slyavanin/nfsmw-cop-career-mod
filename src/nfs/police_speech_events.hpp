@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+
 namespace cpa::nfs
 {
 enum class PoliceSpeechEvent : std::uint8_t
@@ -46,10 +47,17 @@ enum class PoliceSpeechEvent : std::uint8_t
     ArrestBullhorn,
     Count
 };
+
 enum class SpeechDelivery : std::uint8_t
 {
-    ContextNotReady, QueueBusy, NativeRejected, Unsupported, MissingSpeechData, Accepted
+    ContextNotReady,
+    QueueBusy,
+    NativeRejected,
+    Unsupported,
+    MissingSpeechData,
+    Accepted
 };
+
 struct PoliceSpeechSpec
 {
     const char* name;
@@ -61,6 +69,7 @@ struct PoliceSpeechSpec
     bool observeNative;
     std::array<std::uint8_t, 8> signature;
 };
+
 const PoliceSpeechSpec& GetPoliceSpeechSpec(PoliceSpeechEvent event);
 const char* SpeechDeliveryName(SpeechDelivery result);
 }

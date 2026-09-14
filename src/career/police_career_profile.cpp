@@ -866,8 +866,14 @@ bool CPoliceCareerProfile::ReadSidecar(
     }
 
     const char* migration = nullptr;
-    if (!PoliceProfileCodec::Decode(encoded.data(), nFileSize, fingerprint.nIdentity,
-                                    fingerprint.nFileSize, state, migration))
+    if (!PoliceProfileCodec::Decode(
+        encoded.data(),
+        nFileSize,
+        fingerprint.nIdentity,
+        fingerprint.nFileSize,
+        state,
+        migration
+    ))
     {
         return false;
     }

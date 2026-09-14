@@ -13,6 +13,194 @@ namespace cpa
 using nfs::PoliceSpeechEvent;
 using nfs::SpeechDelivery;
 
+void PoliceRadioController::QueueVehicleReport(native::IActivity* activity, std::uint32_t now)
+{
+    if (!BindReportIdentity(activity) || startReportPending_ || outcomePursuit_ || descriptionUnavailable_ ||
+        describedVehicleHandle_ == reportTarget_.handle)
+    {
+        return;
+    }
+    QueueReport(PoliceSpeechEvent::VehicleDescription, Pursuit(), now);
+}
+
+void PoliceRadioController::QueueReport(
+    PoliceSpeechEvent event,
+    native::IPursuit* pursuit,
+    std::uint32_t now,
+    std::uint32_t argument,
+    std::uint32_t secondArgument
+)
+{
+    if (event >= PoliceSpeechEvent::Count || pursuit != Pursuit() || !IsActive())
+    {
+        return;
+    }
+    auto* activity = g_pGame->pSound->PlayerVoice().Activity();
+    if (!BindReportIdentity(activity))
+    {
+        return;
+    }
+    const auto& spec = nfs::GetPoliceSpeechSpec(event);
+    const unsigned lifetime = event == PoliceSpeechEvent::VehicleDescription
+                                  ? 0u
+                                  : spec.priority == 0
+                                  ? 12000u
+                                  : spec.priority == 1
+                                  ? 8000u
+                                  : 5000u;
+    if (!reports_.Push(event, argument, secondArgument, now, lifetime))
+    {
+        Logger::Write("police radio event dropped: pending queue at capacity", true);
+    }
+}
+
+void PoliceRadioController::ObserveNativeReport(
+    PoliceSpeechEvent event,
+    void* actor,
+    std::uint32_t argument,
+    std::uint32_t secondArgument
+)
+{
+    if (actor != g_pGame->pSound->PlayerVoice().VoiceActor() || !IsActive() || !BindReportIdentity(
+            g_pGame->pSound->PlayerVoice().Activity()
+        ))
+    {
+        return;
+    }
+    const auto context = m_speech.ReadRuntimeState(reportActivity_);
+    if (!context.readable || context.pursuit != Pursuit() || context.aiPursuit != Pursuit())
+    {
+        return;
+    }
+    if (m_speech.HasPoliceReport(actor, event))
+    {
+        reports_.Cancel(event);
+        char line[192]{};
+        std::snprintf(
+            line,
+            sizeof(line),
+            "police radio native event: event=%s target=%u generation=%u result=accepted",
+            nfs::GetPoliceSpeechSpec(event).name,
+            reportTarget_.handle,
+            reportTarget_.generation
+        );
+        Logger::Write(line, true);
+        return;
+    }
+    QueueReport(event, Pursuit(), GetTickCount(), argument, secondArgument);
+}
+
+void PoliceRadioController::SynchronizeReports(
+    native::IActivity* activity,
+    void* actor,
+    std::uint32_t now,
+    bool hasSight
+)
+{
+    if (!BindReportIdentity(activity))
+    {
+        return;
+    }
+    const nfs::IPursuitView pursuit(Pursuit());
+    const auto player = nfs::IVehicleView(g_pGame->pPlayer->PolicePlayer().GetVehicle());
+    if (player.IsValid())
+    {
+        const bool destroyed = player.IsDestroyed();
+        if (destroyed && !playerWasDestroyed_)
+        {
+            QueueReport(PoliceSpeechEvent::UnitDisabled, Pursuit(), now, 1);
+        }
+        playerWasDestroyed_ = destroyed;
+    }
+    const auto target = nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle();
+    Vector3 heading{};
+    if (hasSight && !pursuit.IsInCooldown() && target.IsValid() && target.GetAbsoluteSpeed() >= 7.0f && target.
+        ComputeHeading(heading) && std::isfinite(heading.x) && std::isfinite(heading.z))
+    {
+        // Same cardinal encoding as SoundAI::UpdatePerpVehicle. Require a
+        // sustained change, so a bend near a quadrant boundary is not chatter.
+        const int direction = std::fabs(heading.x) > std::fabs(heading.z)
+                                  ? (heading.x > 0.0f ? 4 : 8)
+                                  : (heading.z > 0.0f ? 1 : 2);
+        if (!reportDirection_)
+        {
+            reportDirection_ = direction;
+        }
+        if (candidateDirection_ != direction)
+        {
+            candidateDirection_ = direction;
+            directionChangedAt_ = now;
+        }
+        if (direction != reportDirection_ && now - directionChangedAt_ >= 1500u && (
+                !nextDirectionAt_ || PoliceReportQueue::Due(now, nextDirectionAt_)))
+        {
+            QueueReport(PoliceSpeechEvent::Direction, Pursuit(), now);
+            reportDirection_ = direction;
+            nextDirectionAt_ = now + 15000u;
+        }
+    }
+    else
+    {
+        reportDirection_ = candidateDirection_ = 0;
+        reports_.Cancel(PoliceSpeechEvent::Direction);
+    }
+    auto* entry = reports_.Next(now, pursuit.IsInCooldown());
+    if (!entry || startReportPending_ || outcomePursuit_)
+    {
+        return;
+    }
+    const auto& spec = nfs::GetPoliceSpeechSpec(entry->event);
+    if (spec.priority > 0 && entry->event != PoliceSpeechEvent::VehicleDescription && nextReportAt_ && !
+        PoliceReportQueue::Due(now, nextReportAt_))
+    {
+        return;
+    }
+    const auto result = m_speech.DispatchPoliceReport(
+        activity,
+        actor,
+        Pursuit(),
+        entry->event,
+        entry->argument,
+        entry->secondArgument
+    );
+    if (!entry->reported || entry->lastResult != result)
+    {
+        char line[256]{};
+        std::snprintf(
+            line,
+            sizeof(line),
+            "police radio delivery: event=%s descriptor=%08X target=%u generation=%u result=%s",
+            spec.name,
+            static_cast<unsigned>(spec.descriptor),
+            reportTarget_.handle,
+            reportTarget_.generation,
+            nfs::SpeechDeliveryName(result)
+        );
+        Logger::Write(line, true);
+        entry->reported = true;
+        entry->lastResult = result;
+    }
+    entry->retryAt = now + 1000u;
+    if (result == SpeechDelivery::Accepted)
+    {
+        if (entry->event == PoliceSpeechEvent::VehicleDescription)
+        {
+            describedVehicleHandle_ = reportTarget_.handle;
+        }
+        entry->pending = false;
+        nextReportAt_ = now + 2500u;
+        observationSpeechAfter_ = now + 5000u;
+    }
+    else if (result == SpeechDelivery::Unsupported || result == SpeechDelivery::MissingSpeechData)
+    {
+        if (entry->event == PoliceSpeechEvent::VehicleDescription)
+        {
+            descriptionUnavailable_ = true;
+        }
+        entry->pending = false;
+    }
+}
+
 void PoliceRadioController::ResetReports()
 {
     reports_.Clear();
@@ -30,21 +218,20 @@ void PoliceRadioController::ResetReports()
 bool PoliceRadioController::BindReportIdentity(native::IActivity* activity)
 {
     const nfs::IPursuitView pursuit(Pursuit());
-    if (!IsActive() || targetSwitchPending_ || !g_pGame->pWorld->IsAvailable() ||
-        !pursuit.IsValid() || pursuit.IsPerpBusted())
+    if (!IsActive() || targetSwitchPending_ || !g_pGame->pWorld->IsAvailable() || !pursuit.IsValid() || pursuit.
+        IsPerpBusted())
     {
         ResetReports();
         return false;
     }
-    const auto target = g_pGame->pWorld->TrackVehicle(
-        nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle());
+    const auto target = g_pGame->pWorld->TrackVehicle(nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle());
     if (!target.handle)
     {
         ResetReports();
         return false;
     }
-    if (reportPursuit_ != Pursuit() || reportTarget_.handle != target.handle ||
-        reportTarget_.generation != target.generation || reportActivity_ != activity)
+    if (reportPursuit_ != Pursuit() || reportTarget_.handle != target.handle || reportTarget_.generation != target.
+        generation || reportActivity_ != activity)
     {
         ResetReports();
         reportPursuit_ = Pursuit();
@@ -57,126 +244,20 @@ bool PoliceRadioController::BindReportIdentity(native::IActivity* activity)
     {
         // Retrying an outcome against a different formation would manufacture
         // a result for the new maneuver; native methods read live formation data.
-        for (auto event : {PoliceSpeechEvent::TakePosition, PoliceSpeechEvent::PositionReminder,
-             PoliceSpeechEvent::AnticipateSuccess, PoliceSpeechEvent::AnticipateFailure,
-             PoliceSpeechEvent::StrategyFailed, PoliceSpeechEvent::StrategyReset,
-             PoliceSpeechEvent::IntentToRam})
+        for (auto event : {
+                 PoliceSpeechEvent::TakePosition,
+                 PoliceSpeechEvent::PositionReminder,
+                 PoliceSpeechEvent::AnticipateSuccess,
+                 PoliceSpeechEvent::AnticipateFailure,
+                 PoliceSpeechEvent::StrategyFailed,
+                 PoliceSpeechEvent::StrategyReset,
+                 PoliceSpeechEvent::IntentToRam
+             })
+        {
             reports_.Cancel(event);
+        }
         reportFormation_ = formation;
     }
     return true;
-}
-
-void PoliceRadioController::QueueReport(PoliceSpeechEvent event, native::IPursuit* pursuit,
-    std::uint32_t now, std::uint32_t argument, std::uint32_t secondArgument)
-{
-    if (event >= PoliceSpeechEvent::Count || pursuit != Pursuit() || !IsActive()) return;
-    auto* activity = g_pGame->pSound->PlayerVoice().Activity();
-    if (!BindReportIdentity(activity)) return;
-    const auto& spec = nfs::GetPoliceSpeechSpec(event);
-    const unsigned lifetime = event == PoliceSpeechEvent::VehicleDescription ? 0u :
-        spec.priority == 0 ? 12000u : spec.priority == 1 ? 8000u : 5000u;
-    if (!reports_.Push(event, argument, secondArgument, now, lifetime))
-        Logger::Write("police radio event dropped: pending queue at capacity", true);
-}
-
-void PoliceRadioController::QueueVehicleReport(native::IActivity* activity, std::uint32_t now)
-{
-    if (!BindReportIdentity(activity) || startReportPending_ || outcomePursuit_ ||
-        descriptionUnavailable_ || describedVehicleHandle_ == reportTarget_.handle) return;
-    QueueReport(PoliceSpeechEvent::VehicleDescription, Pursuit(), now);
-}
-
-void PoliceRadioController::ObserveNativeReport(PoliceSpeechEvent event, void* actor,
-    std::uint32_t argument, std::uint32_t secondArgument)
-{
-    if (actor != g_pGame->pSound->PlayerVoice().VoiceActor() || !IsActive() ||
-        !BindReportIdentity(g_pGame->pSound->PlayerVoice().Activity())) return;
-    const auto context = m_speech.ReadRuntimeState(reportActivity_);
-    if (!context.readable || context.pursuit != Pursuit() || context.aiPursuit != Pursuit()) return;
-    if (m_speech.HasPoliceReport(actor, event))
-    {
-        reports_.Cancel(event);
-        char line[192]{};
-        std::snprintf(line, sizeof(line), "police radio native event: event=%s target=%u generation=%u result=accepted",
-            nfs::GetPoliceSpeechSpec(event).name, reportTarget_.handle, reportTarget_.generation);
-        Logger::Write(line, true);
-        return;
-    }
-    QueueReport(event, Pursuit(), GetTickCount(), argument, secondArgument);
-}
-
-void PoliceRadioController::SynchronizeReports(native::IActivity* activity, void* actor, std::uint32_t now, bool hasSight)
-{
-    if (!BindReportIdentity(activity)) return;
-    const nfs::IPursuitView pursuit(Pursuit());
-    const auto player = nfs::IVehicleView(g_pGame->pPlayer->PolicePlayer().GetVehicle());
-    if (player.IsValid())
-    {
-        const bool destroyed = player.IsDestroyed();
-        if (destroyed && !playerWasDestroyed_)
-            QueueReport(PoliceSpeechEvent::UnitDisabled, Pursuit(), now, 1);
-        playerWasDestroyed_ = destroyed;
-    }
-    const auto target = nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle();
-    Vector3 heading{};
-    if (hasSight && !pursuit.IsInCooldown() && target.IsValid() && target.GetAbsoluteSpeed() >= 7.0f &&
-        target.ComputeHeading(heading) && std::isfinite(heading.x) && std::isfinite(heading.z))
-    {
-        // Same cardinal encoding as SoundAI::UpdatePerpVehicle. Require a
-        // sustained change, so a bend near a quadrant boundary is not chatter.
-        const int direction = std::fabs(heading.x) > std::fabs(heading.z)
-            ? (heading.x > 0.0f ? 4 : 8) : (heading.z > 0.0f ? 1 : 2);
-        if (!reportDirection_) reportDirection_ = direction;
-        if (candidateDirection_ != direction)
-        {
-            candidateDirection_ = direction;
-            directionChangedAt_ = now;
-        }
-        if (direction != reportDirection_ && now - directionChangedAt_ >= 1500u &&
-            (!nextDirectionAt_ || PoliceReportQueue::Due(now, nextDirectionAt_)))
-        {
-            QueueReport(PoliceSpeechEvent::Direction, Pursuit(), now);
-            reportDirection_ = direction;
-            nextDirectionAt_ = now + 15000u;
-        }
-    }
-    else
-    {
-        reportDirection_ = candidateDirection_ = 0;
-        reports_.Cancel(PoliceSpeechEvent::Direction);
-    }
-    auto* entry = reports_.Next(now, pursuit.IsInCooldown());
-    if (!entry || startReportPending_ || outcomePursuit_) return;
-    const auto& spec = nfs::GetPoliceSpeechSpec(entry->event);
-    if (spec.priority > 0 && entry->event != PoliceSpeechEvent::VehicleDescription &&
-        nextReportAt_ && !PoliceReportQueue::Due(now, nextReportAt_)) return;
-    const auto result = m_speech.DispatchPoliceReport(activity, actor, Pursuit(), entry->event,
-                                                     entry->argument, entry->secondArgument);
-    if (!entry->reported || entry->lastResult != result)
-    {
-        char line[256]{};
-        std::snprintf(line, sizeof(line),
-            "police radio delivery: event=%s descriptor=%08X target=%u generation=%u result=%s",
-            spec.name, static_cast<unsigned>(spec.descriptor), reportTarget_.handle,
-            reportTarget_.generation, nfs::SpeechDeliveryName(result));
-        Logger::Write(line, true);
-        entry->reported = true;
-        entry->lastResult = result;
-    }
-    entry->retryAt = now + 1000u;
-    if (result == SpeechDelivery::Accepted)
-    {
-        if (entry->event == PoliceSpeechEvent::VehicleDescription)
-            describedVehicleHandle_ = reportTarget_.handle;
-        entry->pending = false;
-        nextReportAt_ = now + 2500u;
-        observationSpeechAfter_ = now + 5000u;
-    }
-    else if (result == SpeechDelivery::Unsupported || result == SpeechDelivery::MissingSpeechData)
-    {
-        if (entry->event == PoliceSpeechEvent::VehicleDescription) descriptionUnavailable_ = true;
-        entry->pending = false;
-    }
 }
 }

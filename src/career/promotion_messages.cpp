@@ -11,61 +11,83 @@
 
 namespace cpa::career
 {
-bool CareerPromotionMessages::Bind(CPoliceCareerProfile& profile, CPoliceCareerMenu& menu,
-                                   nfs::Phone& phone, nfs::CGameLanguage& language)
+CareerPromotionMessages::~CareerPromotionMessages()
 {
     Unbind();
-    m_profile = &profile;
-    m_menu = &menu;
-    m_phone = &phone;
-    m_language = &language;
-    const bool messageRegistered = phone.AddApplication(kFirstPromotionMessageId, kPromotionMessageCount, [](void* owner, unsigned id, nfs::PhoneMessage*& message)
-    {
-        return static_cast<CareerPromotionMessages*>(owner)->ResolveMessage(id, message);
-    }, [](void* owner, std::uint32_t& identity)
-    {
-        auto& app = *static_cast<CareerPromotionMessages*>(owner);
-        if (!app.m_profile || !app.m_menu || !app.m_menu->HasActivePoliceCareer()) return false;
-        identity = app.m_profile->ActiveIdentity();
-        return true;
-    }, [](void* owner)
-    {
-        return static_cast<CareerPromotionMessages*>(owner)->m_profile->FlushActive();
-    }, this);
-    const bool textRegistered = language.AddTextSource([](void* owner, std::uint32_t key, const char*& text)
-    {
-        return static_cast<CareerPromotionMessages*>(owner)->ResolveText(key, text);
-    }, this);
-    if (!messageRegistered || !textRegistered) { Unbind(); return false; }
-    return true;
 }
-
-CareerPromotionMessages::~CareerPromotionMessages() { Unbind(); }
 
 void CareerPromotionMessages::Unbind()
 {
-    if (m_phone) { m_phone->RemoveMessageSource(this); }
-    if (m_language) { m_language->RemoveTextSource(this); }
+    if (m_phone)
+    {
+        m_phone->RemoveMessageSource(this);
+    }
+    if (m_language)
+    {
+        m_language->RemoveTextSource(this);
+    }
     m_phone = nullptr;
     m_language = nullptr;
     m_menu = nullptr;
     m_profile = nullptr;
 }
 
-const char* CareerPromotionMessages::Text(const char* english, const wchar_t* russian,
-                                         char* buffer, int capacity) const
+bool CareerPromotionMessages::Bind(
+    CPoliceCareerProfile& profile,
+    CPoliceCareerMenu& menu,
+    nfs::Phone& phone,
+    nfs::CGameLanguage& language
+)
 {
-    lstrcpynA(buffer, english, capacity);
-    if (m_language->IsLanguage(game::frontend_language::Russian))
+    Unbind();
+    m_profile = &profile;
+    m_menu = &menu;
+    m_phone = &phone;
+    m_language = &language;
+    const bool messageRegistered = phone.AddApplication(
+        kFirstPromotionMessageId,
+        kPromotionMessageCount,
+        [](void* owner, unsigned id, nfs::PhoneMessage*& message)
+        {
+            return static_cast<CareerPromotionMessages*>(owner)->ResolveMessage(id, message);
+        },
+        [](void* owner, std::uint32_t& identity)
+        {
+            auto& app = *static_cast<CareerPromotionMessages*>(owner);
+            if (!app.m_profile || !app.m_menu || !app.m_menu->HasActivePoliceCareer())
+            {
+                return false;
+            }
+            identity = app.m_profile->ActiveIdentity();
+            return true;
+        },
+        [](void* owner)
+        {
+            return static_cast<CareerPromotionMessages*>(owner)->m_profile->FlushActive();
+        },
+        this
+    );
+    const bool textRegistered = language.AddTextSource(
+        [](void* owner, std::uint32_t key, const char*& text)
+        {
+            return static_cast<CareerPromotionMessages*>(owner)->ResolveText(key, text);
+        },
+        this
+    );
+    if (!messageRegistered || !textRegistered)
     {
-        m_language->EncodeText(russian, buffer, capacity);
+        Unbind();
+        return false;
     }
-    return buffer;
+    return true;
 }
 
 bool CareerPromotionMessages::ResolveMessage(unsigned id, nfs::PhoneMessage*& message)
 {
-    if (id < kFirstPromotionMessageId || id >= kPromotionMessageEnd) return false;
+    if (id < kFirstPromotionMessageId || id >= kPromotionMessageEnd)
+    {
+        return false;
+    }
     message = m_profile->PromotionMessage(id - kFirstPromotionMessageId);
     return true;
 }
@@ -182,5 +204,15 @@ bool CareerPromotionMessages::ResolveText(std::uint32_t key, const char*& text)
         }
     }
     return false;
+}
+
+const char* CareerPromotionMessages::Text(const char* english, const wchar_t* russian, char* buffer, int capacity) const
+{
+    lstrcpynA(buffer, english, capacity);
+    if (m_language->IsLanguage(game::frontend_language::Russian))
+    {
+        m_language->EncodeText(russian, buffer, capacity);
+    }
+    return buffer;
 }
 } // namespace cpa::career

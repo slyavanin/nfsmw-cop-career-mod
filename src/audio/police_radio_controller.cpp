@@ -70,6 +70,49 @@ void PoliceRadioController::QueueRoadblockReport(native::IPursuit* pursuit, std:
     pendingRoadblockUntil_ = now + kRoadblockReportTimeoutMilliseconds;
 }
 
+bool PoliceRadioController::DispatchPoliceTactic(native::IActivity* activity, void* actor, std::uint32_t now)
+{
+    const nfs::IPursuitView pursuit(Pursuit());
+    if (!IsActive() || !pursuit.IsValid() || pursuit.IsPerpBusted() || pursuit.IsInCooldown() || targetSwitchPending_)
+    {
+        tacticPursuit_ = nullptr;
+        return false;
+    }
+    const int formation = static_cast<int>(pursuit.GetFormationType());
+    const bool executing = pursuit.IsCollapseActive();
+    if (tacticPursuit_ != Pursuit() || tacticFormation_ != formation)
+    {
+        tacticPursuit_ = Pursuit();
+        tacticFormation_ = formation;
+        tacticAnnounced_ = false;
+        tacticExecutionAnnounced_ = false;
+        tacticWasExecuting_ = false;
+        nextTacticAttempt_ = now;
+    }
+    if (!executing && tacticWasExecuting_)
+    {
+        tacticExecutionAnnounced_ = false;
+    }
+    tacticWasExecuting_ = executing;
+    if (!AllowsObservationSpeech(now) || DeadlinePending(nextTacticAttempt_, now) || (executing
+            ? tacticExecutionAnnounced_
+            : tacticAnnounced_))
+    {
+        return false;
+    }
+    // Only the current native state is reported. Never replay a queued
+    // preparation line after the formation has already begun its collapse.
+    nextTacticAttempt_ = now + 1000u;
+    if (!m_speech.DispatchPoliceTactic(activity, actor, Pursuit(), executing))
+    {
+        return false;
+    }
+    tacticAnnounced_ = true;
+    tacticExecutionAnnounced_ = executing;
+    observationSpeechAfter_ = now + 5000u;
+    return true;
+}
+
 void PoliceRadioController::Clear()
 {
     ForgetOutcomeState();
@@ -165,13 +208,10 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
             }
         }
 
-        if (!pursuitInCooldown && startReportPending_ && startContextPrepared_ && startReportPursuit_ == pursuit && startReportActor_)
+        if (!pursuitInCooldown && startReportPending_ && startContextPrepared_ && startReportPursuit_ == pursuit &&
+            startReportActor_)
         {
-            update.startReport = m_speech.DispatchPursuitStartReport(
-                soundAiActivity,
-                startReportActor_,
-                pursuit
-            );
+            update.startReport = m_speech.DispatchPursuitStartReport(soundAiActivity, startReportActor_, pursuit);
             // Consume after the native leader/report sequence was reached.
             // Until SoundAI publishes the promoted pursuit and leaves its
             // inactive state, this remains pending without touching game code.
@@ -317,7 +357,8 @@ nfs::SoundAiBustedOutcomeUpdate PoliceRadioController::DispatchPendingOutcome(
 
 void PoliceRadioController::RestoreOutcomeVoiceContext(void* soundAi, void* actor) const
 {
-    if (!outcomePursuit_ || !m_speech.IsSupportedPrimary(soundAi) || m_speech.ResolvePrimary(outcomeActivity_) != soundAi)
+    if (!outcomePursuit_ || !m_speech.IsSupportedPrimary(soundAi) || m_speech.ResolvePrimary(outcomeActivity_) !=
+        soundAi)
     {
         return;
     }
@@ -341,53 +382,8 @@ void PoliceRadioController::RestoreOutcomeVoiceContext(void* soundAi, void* acto
 
 bool PoliceRadioController::AllowsObservationSpeech(std::uint32_t now) const
 {
-    return IsActive() && (!startReportActor_ || !m_speech.HasPendingSpeech(startReportActor_)) && !
-           startReportPending_ && !outcomePursuit_ && !targetSwitchPending_ && !DeadlinePending(
-               observationSpeechAfter_,
-               now
-           );
-}
-
-bool PoliceRadioController::DispatchPoliceTactic(native::IActivity* activity, void* actor, std::uint32_t now)
-{
-    const nfs::IPursuitView pursuit(Pursuit());
-    if (!IsActive() || !pursuit.IsValid() || pursuit.IsPerpBusted() || pursuit.IsInCooldown() || targetSwitchPending_)
-    {
-        tacticPursuit_ = nullptr;
-        return false;
-    }
-    const int formation = static_cast<int>(pursuit.GetFormationType());
-    const bool executing = pursuit.IsCollapseActive();
-    if (tacticPursuit_ != Pursuit() || tacticFormation_ != formation)
-    {
-        tacticPursuit_ = Pursuit();
-        tacticFormation_ = formation;
-        tacticAnnounced_ = false;
-        tacticExecutionAnnounced_ = false;
-        tacticWasExecuting_ = false;
-        nextTacticAttempt_ = now;
-    }
-    if (!executing && tacticWasExecuting_)
-    {
-        tacticExecutionAnnounced_ = false;
-    }
-    tacticWasExecuting_ = executing;
-    if (!AllowsObservationSpeech(now) || DeadlinePending(nextTacticAttempt_, now) ||
-        (executing ? tacticExecutionAnnounced_ : tacticAnnounced_))
-    {
-        return false;
-    }
-    // Only the current native state is reported. Never replay a queued
-    // preparation line after the formation has already begun its collapse.
-    nextTacticAttempt_ = now + 1000u;
-    if (!m_speech.DispatchPoliceTactic(activity, actor, Pursuit(), executing))
-    {
-        return false;
-    }
-    tacticAnnounced_ = true;
-    tacticExecutionAnnounced_ = executing;
-    observationSpeechAfter_ = now + 5000u;
-    return true;
+    return IsActive() && (!startReportActor_ || !m_speech.HasPendingSpeech(startReportActor_)) && !startReportPending_
+           && !outcomePursuit_ && !targetSwitchPending_ && !DeadlinePending(observationSpeechAfter_, now);
 }
 
 bool PoliceRadioController::ShouldSuppressLostVisual(std::uint32_t now) const
@@ -444,8 +440,7 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(void* soundAi
     game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit) = selectedPursuit;
     result.reboundNativeAiPursuit = result.nativeAiPursuit != selectedPursuit;
 
-    if (!nfs::IPursuitView(selectedPursuit).IsPerpBusted() && nfs::IPursuitView(selectedPursuit).
-                                                                              GetPursuitStatus() !=
+    if (!nfs::IPursuitView(selectedPursuit).IsPerpBusted() && nfs::IPursuitView(selectedPursuit).GetPursuitStatus() !=
         nfs::PursuitStatus::Busted && selectedPursuit != outcomePursuit_)
     {
         auto& state = game::Field<int>(soundAi, game::layout::SoundAiPursuitState);
@@ -469,9 +464,9 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(void* soundAi
         {
             conversationEstablished_ = true;
         }
-        if (!cooldown && ((conversationEstablished_ && focus == game::layout::SoundAiFocusPursuit) ||
-            (focus == game::layout::SoundAiFocusLost && selected.IsPerpInSight()) ||
-            focus == game::layout::SoundAiFocusTerminal))
+        if (!cooldown && ((conversationEstablished_ && focus == game::layout::SoundAiFocusPursuit) || (
+                              focus == game::layout::SoundAiFocusLost && selected.IsPerpInSight()) || focus ==
+                          game::layout::SoundAiFocusTerminal))
         {
             // A race-to-freeroam reset is not a new pursuit. Once native
             // SetupFlow has completed, recover the established radio phase.

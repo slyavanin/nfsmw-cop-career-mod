@@ -15,5 +15,4 @@ nfs::ISimableView CPlayerSystem::GetSimable() const
 {
     return g_pGame->pPlatform->pMemory->ImageBase() ? nfs::ISimableView::GetPlayer() : nfs::ISimableView{};
 }
-
 } // namespace cpa

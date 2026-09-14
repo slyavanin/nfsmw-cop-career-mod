@@ -13,8 +13,14 @@ using SetTakedownCountFn = void(CPA_THISCALL*)(void*, int, std::uint32_t, int, i
 SetTakedownCountFn setTakedownCount = nullptr;
 void* takedownTrampoline = nullptr;
 
-void CPA_FASTCALL SetPoliceTakedownCount(void* board, void*, int count,
-    std::uint32_t vehicleClass, int multiplier, int points)
+void CPA_FASTCALL SetPoliceTakedownCount(
+    void* board,
+    void*,
+    int count,
+    std::uint32_t vehicleClass,
+    int multiplier,
+    int points
+)
 {
     if (g_pGame && g_pGame->pPursuit && g_pGame->pPursuit->PoliceRuntimeHooksActive())
     {
@@ -30,15 +36,23 @@ void CPA_FASTCALL SetPoliceTakedownCount(void* board, void*, int count,
 
 bool GameHookInstaller::InstallPoliceTakedownNotificationHook()
 {
-    if (setTakedownCount) return true;
+    if (setTakedownCount)
+    {
+        return true;
+    }
     // sub esp,40h; push ebx; mov ebx,[esp+48h]. Whole instructions with no
     // relative operands. Four stack arguments, original epilogue ret 10h.
-    constexpr std::uint8_t expected[] = {0x83,0xEC,0x40,0x53,0x8B,0x5C,0x24,0x48};
+    constexpr std::uint8_t expected[] = {0x83, 0xEC, 0x40, 0x53, 0x8B, 0x5C, 0x24, 0x48};
     auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::SetPursuitBoardTakedownCount));
-    if (!GameMemory::MatchesBytes(entry, expected, sizeof(expected)) ||
-        !CodePatcher::InstallDetour(entry, sizeof(expected), &SetPoliceTakedownCount,
-            setTakedownCount, takedownTrampoline))
+        game::address::function::SetPursuitBoardTakedownCount
+    ));
+    if (!GameMemory::MatchesBytes(entry, expected, sizeof(expected)) || !CodePatcher::InstallDetour(
+            entry,
+            sizeof(expected),
+            &SetPoliceTakedownCount,
+            setTakedownCount,
+            takedownTrampoline
+        ))
     {
         DebugWrite("police takedown notification hook unavailable");
         return false;

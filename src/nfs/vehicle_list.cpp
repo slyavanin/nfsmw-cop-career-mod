@@ -18,16 +18,19 @@ VehicleList VehicleList::Capture()
     // 0x40B5C0 selects bucket 0x92CD18 + index * 0x60; All is index 0.
     // 0x41D2CD/0x41D2D0 read data at +4 and count at +0xC.
     // 0x410A78 iterates IVehicle entries (IsActive +0x88, GetPosition +0xC).
-    const auto* list = reinterpret_cast<const std::uint8_t*>(
-        GameMemory::Rebase(game::address::global::ActiveVehicleList));
+    const auto* list = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
+        game::address::global::ActiveVehicleList
+    ));
     if (!GameMemory::IsReadable(list, game::layout::ActiveVehicleListSize))
     {
         return result;
     }
     const int count = game::Field<const int>(list, game::layout::ActiveVehicleListCount);
     auto** items = game::Field<native::IVehicle** const>(list, game::layout::ActiveVehicleListData);
-    if (count < 0 || count > static_cast<int>(Capacity) ||
-        (count && !GameMemory::IsReadable(items, count * sizeof(*items))))
+    if (count < 0 || count > static_cast<int>(Capacity) || (count && !GameMemory::IsReadable(
+                                                                items,
+                                                                count * sizeof(*items)
+                                                            )))
     {
         return result;
     }

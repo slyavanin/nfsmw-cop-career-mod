@@ -9,8 +9,7 @@ WorldVehicleRef WorldVehicleRegistry::Track(const nfs::IVehicleView& vehicle, co
         return {};
     }
     const auto live = nfs::VehicleList::Capture().Find(vehicle.GetNativeObject());
-    return live.IsValid() ? WorldVehicleRef{live.GetSimable().GetHandle(), world.GetGeneration()}
-                          : WorldVehicleRef{};
+    return live.IsValid() ? WorldVehicleRef{live.GetSimable().GetHandle(), world.GetGeneration()} : WorldVehicleRef{};
 }
 
 nfs::IVehicleView WorldVehicleRegistry::Resolve(WorldVehicleRef reference, const WorldLifecycle& world) const

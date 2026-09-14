@@ -108,5 +108,4 @@ EPolicePlayerLifecyclePhase CPolicePlayerLifecycle::GetPhase() const
 {
     return m_phase;
 }
-
 } // namespace cpa

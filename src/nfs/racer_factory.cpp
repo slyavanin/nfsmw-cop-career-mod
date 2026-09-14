@@ -20,11 +20,14 @@ Function Native(std::uintptr_t address)
 
 bool Supported()
 {
-    struct Signature { std::uintptr_t address; std::uint8_t bytes[16]; };
+    struct Signature
+    {
+        std::uintptr_t address;
+        std::uint8_t bytes[16];
+    };
     static constexpr Signature signatures[] = {
         {kConstructVehicle, {0x64, 0xa1, 0, 0, 0, 0, 0x6a, 0xff, 0x68, 0x7c, 0xbd, 0x87, 0, 0x50, 0x64, 0x89}},
         {kInitVehicleParamType, {0x64, 0xa1, 0, 0, 0, 0, 0x8a, 0x0d, 0xfc, 0xd8, 0x90, 0, 0x6a, 0xff, 0x68, 0xee}},
-
     };
     for (const auto& signature : signatures)
     {
@@ -35,6 +38,7 @@ bool Supported()
     }
     return true;
 }
+
 struct SimParam
 {
     std::uint32_t type = 0;
@@ -60,8 +64,6 @@ struct VehicleParams
 
 static_assert(sizeof(SimParam) == game::layout::SimParamSize);
 static_assert(sizeof(VehicleParams) == game::layout::VehicleParamsSize);
-
-
 }
 
 bool RacerFactory::IsAvailable()
@@ -73,8 +75,13 @@ bool RacerFactory::IsAvailable()
     return available;
 }
 
-RacerCreationResult RacerFactory::Create(std::uint32_t key, const Vector3& position, const Vector3& heading,
-    VehicleCustomization& customization, const VehiclePerformance& performance)
+RacerCreationResult RacerFactory::Create(
+    std::uint32_t key,
+    const Vector3& position,
+    const Vector3& heading,
+    VehicleCustomization& customization,
+    const VehiclePerformance& performance
+)
 {
     RacerCreationResult result;
     if (!IsAvailable())
@@ -86,11 +93,15 @@ RacerCreationResult RacerFactory::Create(std::uint32_t key, const Vector3& posit
     {
         return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
     };
-    const auto validRating = [](float value) { return std::isfinite(value) && value >= 0.0f && value <= 1.0f; };
-    if (!key || customization.ModelKey() != key || !customization.GetNativeObject() ||
-        !finite(position) || !finite(heading) ||
-        heading.x * heading.x + heading.y * heading.y + heading.z * heading.z < 0.001f ||
-        !validRating(performance.topSpeed) || !validRating(performance.handling) || !validRating(performance.acceleration))
+    const auto validRating = [](float value)
+    {
+        return std::isfinite(value) && value >= 0.0f && value <= 1.0f;
+    };
+    if (!key || customization.ModelKey() != key || !customization.GetNativeObject() || !finite(position) || !
+        finite(heading) || heading.x * heading.x + heading.y * heading.y + heading.z * heading.z < 0.001f || !
+        validRating(performance.topSpeed) || !validRating(performance.handling) || !validRating(
+            performance.acceleration
+        ))
     {
         return result;
     }
@@ -104,7 +115,8 @@ RacerCreationResult RacerFactory::Create(std::uint32_t key, const Vector3& posit
     Native<void(CPA_CDECL*)(void*)>(kInitVehicleParamType)(&params);
     result.simable = ISimableView(Native<native::ISimable*(CPA_CDECL*)(SimParam)>(kConstructVehicle)(params.base));
     result.status = result.simable.IsValid() && result.simable.GetVehicle().IsValid()
-        ? RacerCreationStatus::Created : RacerCreationStatus::NativeFailure;
+                        ? RacerCreationStatus::Created
+                        : RacerCreationStatus::NativeFailure;
     return result;
 }
 }

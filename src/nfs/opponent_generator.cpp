@@ -21,12 +21,18 @@ Function Native(std::uintptr_t address)
 
 bool Supported()
 {
-    struct Signature { std::uintptr_t address; std::uint8_t bytes[16]; };
+    struct Signature
+    {
+        std::uintptr_t address;
+        std::uint8_t bytes[16];
+    };
     static constexpr Signature signatures[] = {
         {kGenerateOpponents, {0x6a, 0xff, 0x68, 0x58, 0x69, 0x87, 0, 0x64, 0xa1, 0, 0, 0, 0, 0x50, 0x64, 0x89}},
         {kCreateListNode, {0x6a, 0, 0x6a, 0x0c, 0xb9, 0x30, 0x5b, 0x92, 0, 0xe8, 0xa2, 0x61, 0xfc, 0xff, 0x85, 0xc0}},
-        {kDestroyList, {0x56, 0x8b, 0xf1, 0xe8, 0xf8, 0xfc, 0xff, 0xff, 0x8b, 0x46, 0x04, 0x85, 0xc0, 0x74, 0x0f, 0x6a}},
-
+        {
+            kDestroyList,
+            {0x56, 0x8b, 0xf1, 0xe8, 0xf8, 0xfc, 0xff, 0xff, 0x8b, 0x46, 0x04, 0x85, 0xc0, 0x74, 0x0f, 0x6a}
+        },
     };
     for (const auto& signature : signatures)
     {
@@ -44,12 +50,14 @@ struct KeyNode
     KeyNode* previous;
     std::uint32_t key;
 };
+
 struct KeyList
 {
     std::uint32_t allocator = 0;
     KeyNode* head = nullptr;
     std::uint32_t size = 0;
 };
+
 static_assert(sizeof(KeyList) == 12);
 static_assert(sizeof(VehiclePerformance) == 12);
 
@@ -57,7 +65,12 @@ class NativeKeyList final
 {
 public:
     KeyList value;
-    NativeKeyList() { value.head = Native<KeyNode*(CPA_CDECL*)()>(kCreateListNode)(); }
+
+    NativeKeyList()
+    {
+        value.head = Native<KeyNode*(CPA_CDECL*)()>(kCreateListNode)();
+    }
+
     ~NativeKeyList()
     {
         if (value.head)
@@ -65,6 +78,7 @@ public:
             Native<void(CPA_THISCALL*)(KeyList*)>(kDestroyList)(&value);
         }
     }
+
     NativeKeyList(const NativeKeyList&) = delete;
     NativeKeyList& operator=(const NativeKeyList&) = delete;
 };
@@ -84,7 +98,10 @@ OpponentGenerationResult OpponentGenerator::Generate(const VehiclePerformance& p
         result.status = OpponentGenerationStatus::Unsupported;
         return result;
     }
-    const auto valid = [](float rating) { return std::isfinite(rating) && rating >= 0.0f && rating <= 1.0f; };
+    const auto valid = [](float rating)
+    {
+        return std::isfinite(rating) && rating >= 0.0f && rating <= 1.0f;
+    };
     if (!count || !valid(performance.topSpeed) || !valid(performance.handling) || !valid(performance.acceleration))
     {
         return result;
@@ -112,7 +129,9 @@ OpponentGenerationResult OpponentGenerator::Generate(const VehiclePerformance& p
             node = node->next;
         }
     }
-    result.status = result.modelKeys.empty() ? OpponentGenerationStatus::NoCandidates : OpponentGenerationStatus::Success;
+    result.status = result.modelKeys.empty()
+                        ? OpponentGenerationStatus::NoCandidates
+                        : OpponentGenerationStatus::Success;
     return result;
 }
 }

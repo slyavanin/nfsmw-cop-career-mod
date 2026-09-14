@@ -17,7 +17,9 @@ using namespace cpa::profile;
 namespace
 {
 native::Attrib::Gen::pursuitlevels* CPA_FASTCALL HelicopterTargetLevelProfile(
-    nfs::IPerpetratorView::NativeType* perpetrator, void*)
+    nfs::IPerpetratorView::NativeType* perpetrator,
+    void*
+)
 {
     // A helicopter may observe a police/civilian object or a detached target.
     // A live helicopter pursuit does not imply that this object has IPerpetrator.
@@ -28,27 +30,33 @@ native::Attrib::Gen::pursuitlevels* CPA_FASTCALL HelicopterTargetLevelProfile(
 bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
 {
     static bool installed = false;
-    if (installed) return true;
+    if (installed)
+    {
+        return true;
+    }
     constexpr auto address = game::address::callsite::HelicopterTargetLevelProfile;
     // mov eax,[esi]; mov ecx,esi; call [eax+10h]. Replace all three whole
     // instructions with mov ecx,esi; call fastcall(perp, unused). Both calls
     // have no stack arguments and return the profile in EAX. The existing
     // null-result branch at 41713E selects the native 250-unit default range.
-    constexpr std::uint8_t expected[] = {0x8B,0x06,0x8B,0xCE,0xFF,0x50,0x10};
-    constexpr std::uint8_t continuation[] = {0x85,0xC0,0x74,0x1B,0x8B,0x48,0x08};
+    constexpr std::uint8_t expected[] = {0x8B, 0x06, 0x8B, 0xCE, 0xFF, 0x50, 0x10};
+    constexpr std::uint8_t continuation[] = {0x85, 0xC0, 0x74, 0x1B, 0x8B, 0x48, 0x08};
     if (!GameMemory::MatchesCode(address + sizeof(expected), continuation))
     {
         DebugWrite("helicopter visibility guard: unsupported native continuation");
         return false;
     }
-    std::array<std::uint8_t, sizeof(expected)> replacement{0x8B,0xCE,0xE8};
+    std::array<std::uint8_t, sizeof(expected)> replacement{0x8B, 0xCE, 0xE8};
     const auto displacement = static_cast<std::int32_t>(
-        reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) -
-        GameMemory::Rebase(address) - replacement.size());
+        reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) - GameMemory::Rebase(address) - replacement.
+        size());
     std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
     installed = CodePatcher::Patch(address, expected, replacement.data(), replacement.size(), false);
-    DebugWrite(installed ? "helicopter visibility guard installed: absent perpetrator uses native default range"
-                         : "helicopter visibility guard installation failed");
+    DebugWrite(
+        installed
+            ? "helicopter visibility guard installed: absent perpetrator uses native default range"
+            : "helicopter visibility guard installation failed"
+    );
     return installed;
 }
 
@@ -316,8 +324,13 @@ bool GameHookInstaller::InstallPursuitContingentPolicy()
     replacement[kContingentLimitCallOffset + x86::RelativeBranchSize] = x86::Nop;
     // Install both calls together, before the gameplay hooks become active.
     // No relative instruction is relocated and no global classification is patched.
-    if (!CodePatcher::Patch(game::address::callsite::PursuitContingentPolicy,
-                            kExpectedPursuitContingentPolicy, replacement, sizeof(replacement), false))
+    if (!CodePatcher::Patch(
+        game::address::callsite::PursuitContingentPolicy,
+        kExpectedPursuitContingentPolicy,
+        replacement,
+        sizeof(replacement),
+        false
+    ))
     {
         DebugWrite("pursuit contingent signature mismatch; native reinforcement policy unavailable");
         return false;
@@ -331,18 +344,28 @@ bool GameHookInstaller::InstallReinforcementObservation()
 {
     auto* request = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::PursuitCopRequest));
     auto* placement = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::PlacePursuitCop));
-    if (!m_hooks.m_pPursuitCopRequest &&
-        (!m_callbacks.HookPursuitCopRequest || !GameMemory::MatchesBytes(request, kExpectedPursuitCopRequest) ||
-         !CodePatcher::InstallDetour(request, sizeof(kExpectedPursuitCopRequest), m_callbacks.HookPursuitCopRequest,
-                                    m_hooks.m_pPursuitCopRequest, m_hooks.m_pPursuitCopRequestTrampoline)))
+    if (!m_hooks.m_pPursuitCopRequest && (!m_callbacks.HookPursuitCopRequest || !
+                                          GameMemory::MatchesBytes(request, kExpectedPursuitCopRequest) || !
+                                          CodePatcher::InstallDetour(
+                                              request,
+                                              sizeof(kExpectedPursuitCopRequest),
+                                              m_callbacks.HookPursuitCopRequest,
+                                              m_hooks.m_pPursuitCopRequest,
+                                              m_hooks.m_pPursuitCopRequestTrampoline
+                                          )))
     {
         DebugWrite("native CopRequest observation unavailable");
         return false;
     }
-    if (!m_hooks.m_pPlacePursuitCop &&
-        (!m_callbacks.HookPlacePursuitCop || !GameMemory::MatchesBytes(placement, kExpectedPlacePursuitCop) ||
-         !CodePatcher::InstallDetour(placement, sizeof(kExpectedPlacePursuitCop), m_callbacks.HookPlacePursuitCop,
-                                    m_hooks.m_pPlacePursuitCop, m_hooks.m_pPlacePursuitCopTrampoline)))
+    if (!m_hooks.m_pPlacePursuitCop && (!m_callbacks.HookPlacePursuitCop || !
+                                        GameMemory::MatchesBytes(placement, kExpectedPlacePursuitCop) || !
+                                        CodePatcher::InstallDetour(
+                                            placement,
+                                            sizeof(kExpectedPlacePursuitCop),
+                                            m_callbacks.HookPlacePursuitCop,
+                                            m_hooks.m_pPlacePursuitCop,
+                                            m_hooks.m_pPlacePursuitCopTrampoline
+                                        )))
     {
         DebugWrite("native cop placement observation unavailable");
         return false;

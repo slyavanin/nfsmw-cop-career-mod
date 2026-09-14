@@ -30,8 +30,8 @@ using GetRating = float(CPA_THISCALL*)(void*);
 float WithoutCatchup(void* nativeInterface, std::uintptr_t address, std::size_t correctionOffset)
 {
     const auto original = reinterpret_cast<GetRating>(GameMemory::Rebase(address));
-    if (!g_pGame->pPursuit->PoliceRuntimeHooksActive() || !g_pGame->pRace->PoliceArrestRaceActive() ||
-        !GameMemory::IsReadable(nativeInterface, correctionOffset + sizeof(float)))
+    if (!g_pGame->pPursuit->PoliceRuntimeHooksActive() || !g_pGame->pRace->PoliceArrestRaceActive() || !
+        GameMemory::IsReadable(nativeInterface, correctionOffset + sizeof(float)))
     {
         return original(nativeInterface);
     }
@@ -117,8 +117,13 @@ bool RacerCatchup::Install()
     {
         const auto original = GameMemory::Rebase(slot.original);
         const auto replacement = reinterpret_cast<std::uintptr_t>(slot.replacement);
-        if (!CodePatcher::Patch(slot.address, reinterpret_cast<const std::uint8_t*>(&original),
-                reinterpret_cast<const std::uint8_t*>(&replacement), sizeof(replacement), false))
+        if (!CodePatcher::Patch(
+            slot.address,
+            reinterpret_cast<const std::uint8_t*>(&original),
+            reinterpret_cast<const std::uint8_t*>(&replacement),
+            sizeof(replacement),
+            false
+        ))
         {
             return false;
         }

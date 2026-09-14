@@ -4,10 +4,19 @@
 
 namespace cpa::hooks
 {
-bool GarageHooks::Install(void (*logger)(const char*), const void* listCallback, const void* priceCallback,
-                          const void* smsCallback, const void* languageCallback, std::uint32_t mailboxLastId)
+bool GarageHooks::Install(
+    void (*logger)(const char*),
+    const void* listCallback,
+    const void* priceCallback,
+    const void* smsCallback,
+    const void* languageCallback,
+    std::uint32_t mailboxLastId
+)
 {
-    if (m_installed) { return true; }
+    if (m_installed)
+    {
+        return true;
+    }
     if (!listCallback || !priceCallback || !smsCallback || !languageCallback || mailboxLastId >= 255u)
     {
         return false;
@@ -15,10 +24,11 @@ bool GarageHooks::Install(void (*logger)(const char*), const void* listCallback,
     const auto supports = [](std::uintptr_t address, const auto& signature)
     {
         auto* code = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(address));
-        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(
+        return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, sizeof(signature)) && std::memcmp(
                    code,
+                   signature,
                    sizeof(signature)
-               ) && std::memcmp(code, signature, sizeof(signature)) == 0;
+               ) == 0;
     };
     if (!supports(game::address::function::EncodeFrontendText, profile::kExpectedGarageEncodeFrontendText) || !supports(
             game::address::function::AllocateCarSelectNode,
@@ -42,16 +52,13 @@ bool GarageHooks::Install(void (*logger)(const char*), const void* listCallback,
     constexpr std::uint8_t mailbox[] = {0xBF, 0x95, 0x00, 0x00, 0x00};
     std::uint8_t extendedMailbox[] = {0xBF, 0, 0, 0, 0};
     std::memcpy(extendedMailbox + 1, &mailboxLastId, sizeof(mailboxLastId));
-    if (!listHook.
-        Attach(
-            game::address::function::BuildDealerCarList,
-            listCallback,
-            list,
-            sizeof(list)
-        ) || !priceHook.
-        Attach(game::address::function::GetDealerCarPrice, priceCallback, price, sizeof(price)) || !
-        smsHook.Attach(game::address::function::GetSmsMessage, smsCallback, sms, sizeof(sms)) || !
-        languageHook.Attach(
+    if (!listHook.Attach(game::address::function::BuildDealerCarList, listCallback, list, sizeof(list)) || !priceHook.
+        Attach(game::address::function::GetDealerCarPrice, priceCallback, price, sizeof(price)) || !smsHook.Attach(
+            game::address::function::GetSmsMessage,
+            smsCallback,
+            sms,
+            sizeof(sms)
+        ) || !languageHook.Attach(
             game::address::function::GetLocalizedString,
             languageCallback,
             language,

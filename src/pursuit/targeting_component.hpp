@@ -86,6 +86,7 @@ private:
         WorldVehicleRef target;
         bool awaitingReplacement = false;
     };
+
     bool DispatchCopToTarget(native::IVehicle* vehicle, PursuitTargetContext& target);
     std::vector<RaceCopAssignment> m_raceCopAssignments;
     native::GRaceParameters* m_copAssignmentRace = nullptr;

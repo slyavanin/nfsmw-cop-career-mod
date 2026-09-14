@@ -144,21 +144,11 @@ int CPA_FASTCALL CameraWorldQuery(void* query, void*, void* segment, void* resul
 }
 } // namespace
 
-bool CPhysicsSystem::HasDirectViewOf(const IVehicleView& observer, const IVehicleView& target) const
-{
-    const auto* from = observer.GetPosition();
-    const auto* to = target.GetPosition();
-    return from && to && HasDirectViewBetween(*from, *to);
-}
-
 bool CPhysicsSystem::HasDirectViewBetween(const Vector3& origin, const Vector3& destination) const
 {
     const auto* from = &origin;
     const auto* to = &destination;
-    if (!GameMemory::MatchesCode(
-            game::address::function::QueryWorldCollision,
-            profile::kExpectedQueryWorldCollision
-        ))
+    if (!GameMemory::MatchesCode(game::address::function::QueryWorldCollision, profile::kExpectedQueryWorldCollision))
     {
         return false;
     }
@@ -191,6 +181,13 @@ bool CPhysicsSystem::HasDirectViewBetween(const Vector3& origin, const Vector3& 
         game::address::function::QueryWorldCollision
     ));
     return queryWorld(query, segment, result, game::world_collision::VisibilityQueryMode) == 0;
+}
+
+bool CPhysicsSystem::HasDirectViewOf(const IVehicleView& observer, const IVehicleView& target) const
+{
+    const auto* from = observer.GetPosition();
+    const auto* to = target.GetPosition();
+    return from && to && HasDirectViewBetween(*from, *to);
 }
 
 bool CPlayerBarrierFilter::IsSupported()

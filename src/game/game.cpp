@@ -7,8 +7,6 @@ namespace
 CGame gameInstance;
 }
 
-CGame* const g_pGame = &gameInstance;
-
 void CGame::RefreshWorld()
 {
     const auto previousGeneration = pWorld->GetGeneration();
@@ -21,4 +19,6 @@ void CGame::RefreshWorld()
         pPursuit->Pursuit().ResetTargets();
     }
 }
+
+CGame* const g_pGame = &gameInstance;
 } // namespace cpa

@@ -25,6 +25,7 @@
 namespace cpa
 {
 using namespace nfs;
+
 namespace
 {
 constexpr std::size_t kSignatureByteCount = 16;
@@ -123,12 +124,12 @@ bool Supported()
     }
     // IVehicle slots 26/33 in PVehicle table 8AA828; placement consumes
     // position then heading (ret 8). Deactivate selects physics mode zero.
-    static constexpr std::uint8_t placement[] =
-        {0x6a, 0xff, 0x64, 0xa1, 0, 0, 0, 0, 0x68, 0x58, 0xb7, 0x87, 0};
-    static constexpr std::uint8_t deactivate[] =
-        {0x8b, 0x01, 0x6a, 0, 0xff, 0x50, 0x34, 0xc3};
-    if (!GameMemory::MatchesCode(kSetVehicleOnGround, placement) ||
-        !GameMemory::MatchesCode(kDeactivateVehicle, deactivate))
+    static constexpr std::uint8_t placement[] = {0x6a, 0xff, 0x64, 0xa1, 0, 0, 0, 0, 0x68, 0x58, 0xb7, 0x87, 0};
+    static constexpr std::uint8_t deactivate[] = {0x8b, 0x01, 0x6a, 0, 0xff, 0x50, 0x34, 0xc3};
+    if (!GameMemory::MatchesCode(kSetVehicleOnGround, placement) || !GameMemory::MatchesCode(
+            kDeactivateVehicle,
+            deactivate
+        ))
     {
         Logger::Write("freeroam racers disabled: staged placement profile mismatch", true);
         return false;
@@ -156,20 +157,24 @@ bool NoticeablePosition(const IVehicleView& player, const Vector3& position, flo
 {
     const auto* origin = player.GetPosition();
     Vector3 forward{};
-    if (!origin || !std::isfinite(position.x) || !std::isfinite(position.y) ||
-        !std::isfinite(position.z) || !player.ComputeHeading(forward))
+    if (!origin || !std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z) || !player.
+        ComputeHeading(forward))
     {
         return false;
     }
     const float dx = position.x - origin->x, dz = position.z - origin->z;
     const float distance = std::sqrt(dx * dx + dz * dz);
     const float length = std::sqrt(forward.x * forward.x + forward.z * forward.z);
-    return std::isfinite(distance) && distance >= kMinimumSpawnDistanceMeters && distance <= maximumDistance &&
-        length > 0.001f && (dx * forward.x + dz * forward.z) >= 0.3f * distance * length;
+    return std::isfinite(distance) && distance >= kMinimumSpawnDistanceMeters && distance <= maximumDistance && length >
+           0.001f && (dx * forward.x + dz * forward.z) >= 0.3f * distance * length;
 }
 
-bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& heading,
-                   native::IVehicle* pendingVehicle = nullptr)
+bool SpawnPosition(
+    const IVehicleView& player,
+    Vector3& position,
+    Vector3& heading,
+    native::IVehicle* pendingVehicle = nullptr
+)
 {
     const auto* origin = player.GetPosition();
     Vector3 forward{};
@@ -194,11 +199,19 @@ bool SpawnPosition(const IVehicleView& player, Vector3& position, Vector3& headi
         {
             continue;
         }
-        Native<void(CPA_THISCALL*)(void*, float, const Vector3*, float)>(kAdvanceRoadNav)(nav, lead * factor, &forward, 0.0f);
+        Native<void(CPA_THISCALL*)(void*, float, const Vector3*, float)>(kAdvanceRoadNav)(
+            nav,
+            lead * factor,
+            &forward,
+            0.0f
+        );
         position = game::Field<Vector3>(nav, game::layout::RoadNavPosition);
         heading = game::Field<Vector3>(nav, game::layout::RoadNavHeading);
-        if (!game::Field<std::uint8_t>(nav, game::layout::RoadNavValid) || !NoticeablePosition(player, position, lead * 1.6f) ||
-            !std::isfinite(heading.x) || !std::isfinite(heading.y) || !std::isfinite(heading.z))
+        if (!game::Field<std::uint8_t>(nav, game::layout::RoadNavValid) || !NoticeablePosition(
+                player,
+                position,
+                lead * 1.6f
+            ) || !std::isfinite(heading.x) || !std::isfinite(heading.y) || !std::isfinite(heading.z))
         {
             continue;
         }
@@ -248,7 +261,6 @@ std::uint32_t Handle(const IVehicleView& vehicle)
 {
     return vehicle.GetSimable().GetHandle();
 }
-
 } // namespace
 
 void VehiclePopulation::Reset()
@@ -308,9 +320,14 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
         if (!reported)
         {
             char message[160]{};
-            std::snprintf(message, sizeof(message),
+            std::snprintf(
+                message,
+                sizeof(message),
                 "freeroam native API unavailable: generator=%d customization=%d factory=%d",
-                generationAvailable, customizationAvailable, creationAvailable);
+                generationAvailable,
+                customizationAvailable,
+                creationAvailable
+            );
             Logger::Write(message, true);
             reported = true;
         }
@@ -395,7 +412,9 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
             // Deactivate uses native PhysicsMode::None; no driving/rendering
             // between construction and placement. Streaming remains native.
             const auto deactivate = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*)>(
-                object, game::slot::VehicleDeactivate);
+                object,
+                game::slot::VehicleDeactivate
+            );
             if (!deactivate)
             {
                 continue;
@@ -428,10 +447,14 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
             using Place = bool(CPA_THISCALL*)(void*, const Vector3*, const Vector3*);
             const auto start = GameMemory::VirtualFunction<Start>(racer, game::slot::RacerStart);
             const auto activate = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*)>(
-                object, game::slot::VehicleActivate);
+                object,
+                game::slot::VehicleActivate
+            );
             const auto place = GameMemory::VirtualFunction<Place>(object, game::slot::VehicleSetOnGround);
             const auto speed = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*, float)>(
-                object, game::slot::VehicleSetSpeed);
+                object,
+                game::slot::VehicleSetSpeed
+            );
             if (start != Native<Start>(kStartRacer) || !activate || !place || !speed)
             {
                 continue;
@@ -481,8 +504,14 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
             }
         }
     }
-    if (std::any_of(m_racers.begin(), m_racers.end(), [](const Racer& racer)
-        { return racer.state == RacerState::Loading || racer.state == RacerState::WaitingForRoad; }))
+    if (std::any_of(
+        m_racers.begin(),
+        m_racers.end(),
+        [](const Racer& racer)
+        {
+            return racer.state == RacerState::Loading || racer.state == RacerState::WaitingForRoad;
+        }
+    ))
     {
         return;
     }
@@ -529,9 +558,13 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
     const auto selection = OpponentGenerator::Generate(selectionPerformance, 1u);
     if (selection.status != OpponentGenerationStatus::Success)
     {
-        const char* reason = selection.status == OpponentGenerationStatus::NoCandidates ? "no eligible models" :
-            selection.status == OpponentGenerationStatus::AllocationFailed ? "native list allocation failed" :
-            selection.status == OpponentGenerationStatus::Unsupported ? "unsupported generator" : "invalid performance request";
+        const char* reason = selection.status == OpponentGenerationStatus::NoCandidates
+                                 ? "no eligible models"
+                                 : selection.status == OpponentGenerationStatus::AllocationFailed
+                                 ? "native list allocation failed"
+                                 : selection.status == OpponentGenerationStatus::Unsupported
+                                 ? "unsupported generator"
+                                 : "invalid performance request";
         char message[160]{};
         std::snprintf(message, sizeof(message), "freeroam model selection deferred: %s", reason);
         Logger::Write(message, true);
@@ -541,9 +574,12 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
     const auto customization = free->customization.GenerateRandom(key);
     if (customization != VehicleCustomizationStatus::Ready)
     {
-        Logger::Write(customization == VehicleCustomizationStatus::Unsupported
-            ? "freeroam customization deferred: unsupported native profile"
-            : "freeroam customization deferred: selected model has no supported ride", true);
+        Logger::Write(
+            customization == VehicleCustomizationStatus::Unsupported
+                ? "freeroam customization deferred: unsupported native profile"
+                : "freeroam customization deferred: selected model has no supported ride",
+            true
+        );
         return;
     }
     // Freeroam variety is our policy. The game selects actual upgrade levels
@@ -560,12 +596,21 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
         {
             creation.simable.RequestDespawn();
         }
-        const char* reason = creation.status == RacerCreationStatus::Unsupported ? "unsupported factory" :
-            creation.status == RacerCreationStatus::InvalidRequest ? "invalid parameters" :
-            creation.status == RacerCreationStatus::Created ? "missing vehicle identity" : "native constructor rejected request";
+        const char* reason = creation.status == RacerCreationStatus::Unsupported
+                                 ? "unsupported factory"
+                                 : creation.status == RacerCreationStatus::InvalidRequest
+                                 ? "invalid parameters"
+                                 : creation.status == RacerCreationStatus::Created
+                                 ? "missing vehicle identity"
+                                 : "native constructor rejected request";
         char message[160]{};
-        std::snprintf(message, sizeof(message), "freeroam creation deferred: key=%08lX reason=%s",
-            static_cast<unsigned long>(key), reason);
+        std::snprintf(
+            message,
+            sizeof(message),
+            "freeroam creation deferred: key=%08lX reason=%s",
+            static_cast<unsigned long>(key),
+            reason
+        );
         Logger::Write(message, true);
         return;
     }
@@ -573,7 +618,9 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
     free->state = RacerState::Loading;
     free->nextPlacement = now;
     const auto deactivate = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*)>(
-        vehicle.GetNativeObject(), game::slot::VehicleDeactivate);
+        vehicle.GetNativeObject(),
+        game::slot::VehicleDeactivate
+    );
     if (deactivate)
     {
         deactivate(vehicle.GetNativeObject());

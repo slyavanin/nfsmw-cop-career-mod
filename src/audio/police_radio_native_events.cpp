@@ -20,7 +20,12 @@ using nfs::PoliceSpeechEvent;
 using CollisionFn = void(CPA_THISCALL*)(void*, const void*);
 CollisionFn processCollision = nullptr;
 void* collisionTrampoline = nullptr;
-struct CollisionParticipants { std::uint32_t first = 0, second = 0; };
+
+struct CollisionParticipants
+{
+    std::uint32_t first = 0, second = 0;
+};
+
 CollisionParticipants collisionParticipants{};
 
 void CPA_FASTCALL ProcessCollision(void* sound, void*, const void* event)
@@ -40,25 +45,42 @@ void CPA_FASTCALL ProcessCollision(void* sound, void*, const void* event)
 
 bool AllowImpactReport(void* actor)
 {
-    if (!g_pGame || !g_pGame->pPursuit->PoliceRuntimeHooksActive() ||
-        actor != g_pGame->pSound->PlayerVoice().VoiceActor()) return true;
+    if (!g_pGame || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || actor != g_pGame->pSound->PlayerVoice().
+        VoiceActor())
+    {
+        return true;
+    }
     auto& sound = *g_pGame->pSound;
     const nfs::IPursuitView pursuit(sound.Radio().Pursuit());
-    if (!sound.Radio().IsActive() || !g_pGame->pWorld->IsAvailable() ||
-        !pursuit.IsValid() || pursuit.IsPerpBusted() || pursuit.IsInCooldown()) return false;
+    if (!sound.Radio().IsActive() || !g_pGame->pWorld->IsAvailable() || !pursuit.IsValid() || pursuit.IsPerpBusted() ||
+        pursuit.IsInCooldown())
+    {
+        return false;
+    }
     const auto target = nfs::ISimableView(pursuit.GetTargetSimable());
     const auto handle = target.GetHandle();
-    if (!handle) return false;
-    const auto other = collisionParticipants.first == handle ? collisionParticipants.second :
-        collisionParticipants.second == handle ? collisionParticipants.first : 0u;
-    if (!other || other == handle) return false;
+    if (!handle)
+    {
+        return false;
+    }
+    const auto other = collisionParticipants.first == handle
+                           ? collisionParticipants.second
+                           : collisionParticipants.second == handle
+                           ? collisionParticipants.first
+                           : 0u;
+    if (!other || other == handle)
+    {
+        return false;
+    }
     // A sign, wall or scenery object cannot establish a head-on/car impact.
     const auto vehicles = g_pGame->pWorld->GetVehicles();
     for (int i = 0; i < vehicles.GetCount(); ++i)
     {
         const auto vehicle = vehicles.GetVehicle(i);
         if (vehicle.IsValid() && vehicle.IsActive() && vehicle.GetSimable().GetHandle() == other)
+        {
             return true;
+        }
     }
     return false;
 }
@@ -67,58 +89,101 @@ void InstallCollisionObservationHook()
 {
     // One complete instruction, no relative operands: mov eax,fs:[0].
     constexpr std::uint8_t signature[] = {
-        0x64, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x6A, 0xFF,
-        0x68, 0xB8, 0x02, 0x88, 0x00, 0x50};
+        0x64,
+        0xA1,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x6A,
+        0xFF,
+        0x68,
+        0xB8,
+        0x02,
+        0x88,
+        0x00,
+        0x50
+    };
     auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(0x71B990u));
-    if (!GameMemory::MatchesBytes(entry, signature, sizeof(signature)) ||
-        !CodePatcher::InstallDetour(entry, 6, &ProcessCollision,
-            processCollision, collisionTrampoline))
+    if (!GameMemory::MatchesBytes(entry, signature, sizeof(signature)) || !CodePatcher::InstallDetour(
+            entry,
+            6,
+            &ProcessCollision,
+            processCollision,
+            collisionTrampoline
+        ))
     {
         Logger::Write("police radio collision observer unavailable; unverified player impact reports suppressed", true);
         return;
     }
-    Logger::Write("police radio collision observer: impact reports require selected offender and another vehicle", true);
+    Logger::Write(
+        "police radio collision observer: impact reports require selected offender and another vehicle",
+        true
+    );
 }
 
 // Observe after the unmodified native call. Other actors retain their voice
 // and every native condition/argument; only failed PlayerCar reports are retried.
-template<PoliceSpeechEvent Event>
+template <PoliceSpeechEvent Event>
 void CPA_FASTCALL Report0(void* actor, void*)
 {
     const auto& spec = nfs::GetPoliceSpeechSpec(Event);
     GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(spec.method)(actor);
     if (g_pGame && g_pGame->pSound)
+    {
         g_pGame->pSound->Radio().ObserveNativeReport(Event, actor, 0, 0);
+    }
 }
-template<PoliceSpeechEvent Event>
+
+template <PoliceSpeechEvent Event>
 void CPA_FASTCALL Report1(void* actor, void*, std::uint32_t argument)
 {
-    if constexpr (Event == PoliceSpeechEvent::ImpactHeadOn || Event == PoliceSpeechEvent::ImpactRear ||
-        Event == PoliceSpeechEvent::ImpactSide || Event == PoliceSpeechEvent::ImpactTbone)
+    if constexpr (Event == PoliceSpeechEvent::ImpactHeadOn || Event == PoliceSpeechEvent::ImpactRear || Event ==
+                  PoliceSpeechEvent::ImpactSide || Event == PoliceSpeechEvent::ImpactTbone)
     {
         // Filter before the original can enqueue speech, and before retry capture.
-        if (!AllowImpactReport(actor)) return;
+        if (!AllowImpactReport(actor))
+        {
+            return;
+        }
     }
     const auto& spec = nfs::GetPoliceSpeechSpec(Event);
     GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t)>(spec.method)(actor, argument);
     if (g_pGame && g_pGame->pSound)
+    {
         g_pGame->pSound->Radio().ObserveNativeReport(Event, actor, argument, 0);
+    }
 }
-template<PoliceSpeechEvent Event>
+
+template <PoliceSpeechEvent Event>
 void CPA_FASTCALL Report2(void* actor, void*, std::uint32_t argument, std::uint32_t second)
 {
     const auto& spec = nfs::GetPoliceSpeechSpec(Event);
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t)>(
-        spec.method)(actor, argument, second);
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t)>(spec.method)(
+        actor,
+        argument,
+        second
+    );
     if (g_pGame && g_pGame->pSound)
+    {
         g_pGame->pSound->Radio().ObserveNativeReport(Event, actor, argument, second);
+    }
 }
-struct Observer { PoliceSpeechEvent event; const void* callback; };
+
+struct Observer
+{
+    PoliceSpeechEvent event;
+    const void* callback;
+};
 }
+
 void PoliceRadioController::InstallNativeReportObservers()
 {
     static bool attempted = false;
-    if (attempted || !g_pGame->pWorld->IsAvailable()) return;
+    if (attempted || !g_pGame->pWorld->IsAvailable())
+    {
+        return;
+    }
     attempted = true;
     InstallRolloverObservationHook();
     InstallCollisionObservationHook();
@@ -129,22 +194,55 @@ void PoliceRadioController::InstallNativeReportObservers()
         {PoliceSpeechEvent::BackupArrived, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::BackupArrived>)},
         {PoliceSpeechEvent::BackupDenied, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::BackupDenied>)},
         {PoliceSpeechEvent::TakePosition, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::TakePosition>)},
-        {PoliceSpeechEvent::PositionReminder, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::PositionReminder>)},
-        {PoliceSpeechEvent::AnticipateSuccess, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::AnticipateSuccess>)},
-        {PoliceSpeechEvent::AnticipateFailure, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::AnticipateFailure>)},
+        {
+            PoliceSpeechEvent::PositionReminder,
+            reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::PositionReminder>)
+        },
+        {
+            PoliceSpeechEvent::AnticipateSuccess,
+            reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::AnticipateSuccess>)
+        },
+        {
+            PoliceSpeechEvent::AnticipateFailure,
+            reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::AnticipateFailure>)
+        },
         {PoliceSpeechEvent::StrategyFailed, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::StrategyFailed>)},
         {PoliceSpeechEvent::StrategyReset, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::StrategyReset>)},
         {PoliceSpeechEvent::IntentToRam, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::IntentToRam>)},
-        {PoliceSpeechEvent::EmergencyVehicle, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::EmergencyVehicle>)},
+        {
+            PoliceSpeechEvent::EmergencyVehicle,
+            reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::EmergencyVehicle>)
+        },
         {PoliceSpeechEvent::UnitDisabled, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::UnitDisabled>)},
         {PoliceSpeechEvent::Bailout, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::Bailout>)},
-        {PoliceSpeechEvent::RoadblockRequest, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::RoadblockRequest>)},
-        {PoliceSpeechEvent::RoadblockReminder, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::RoadblockReminder>)},
-        {PoliceSpeechEvent::RoadblockDenied, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::RoadblockDenied>)},
-        {PoliceSpeechEvent::RoadblockApproach, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::RoadblockApproach>)},
-        {PoliceSpeechEvent::RoadblockEngage, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::RoadblockEngage>)},
-        {PoliceSpeechEvent::RoadblockAverted, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::RoadblockAverted>)},
-        {PoliceSpeechEvent::PursuitApproaching, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::PursuitApproaching>)},
+        {
+            PoliceSpeechEvent::RoadblockRequest,
+            reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::RoadblockRequest>)
+        },
+        {
+            PoliceSpeechEvent::RoadblockReminder,
+            reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::RoadblockReminder>)
+        },
+        {
+            PoliceSpeechEvent::RoadblockDenied,
+            reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::RoadblockDenied>)
+        },
+        {
+            PoliceSpeechEvent::RoadblockApproach,
+            reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::RoadblockApproach>)
+        },
+        {
+            PoliceSpeechEvent::RoadblockEngage,
+            reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::RoadblockEngage>)
+        },
+        {
+            PoliceSpeechEvent::RoadblockAverted,
+            reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::RoadblockAverted>)
+        },
+        {
+            PoliceSpeechEvent::PursuitApproaching,
+            reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::PursuitApproaching>)
+        },
         {PoliceSpeechEvent::SuspectOutrun, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::SuspectOutrun>)},
         {PoliceSpeechEvent::Offroad, reinterpret_cast<const void*>(&Report2<PoliceSpeechEvent::Offroad>)},
         {PoliceSpeechEvent::Direction, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::Direction>)},
@@ -165,10 +263,14 @@ void PoliceRadioController::InstallNativeReportObservers()
         const auto& spec = nfs::GetPoliceSpeechSpec(observer.event);
         const auto original = GameMemory::Rebase(spec.method);
         const auto replacement = reinterpret_cast<std::uintptr_t>(observer.callback);
-        if (!GameMemory::MatchesBytes(reinterpret_cast<void*>(original), spec.signature.data(), spec.signature.size()) ||
-            !CodePatcher::Patch(game::address::vtable::EaxCop + spec.slot * sizeof(void*),
+        if (!GameMemory::MatchesBytes(reinterpret_cast<void*>(original), spec.signature.data(), spec.signature.size())
+            || !CodePatcher::Patch(
+                game::address::vtable::EaxCop + spec.slot * sizeof(void*),
                 reinterpret_cast<const std::uint8_t*>(&original),
-                reinterpret_cast<const std::uint8_t*>(&replacement), sizeof(void*), false))
+                reinterpret_cast<const std::uint8_t*>(&replacement),
+                sizeof(void*),
+                false
+            ))
         {
             char line[160]{};
             std::snprintf(line, sizeof(line), "police radio observer unavailable: event=%s", spec.name);
@@ -178,8 +280,13 @@ void PoliceRadioController::InstallNativeReportObservers()
         ++installed;
     }
     char line[128]{};
-    std::snprintf(line, sizeof(line), "police radio native observers installed: %u/%u",
-        installed, static_cast<unsigned>(sizeof(observers) / sizeof(*observers)));
+    std::snprintf(
+        line,
+        sizeof(line),
+        "police radio native observers installed: %u/%u",
+        installed,
+        static_cast<unsigned>(sizeof(observers) / sizeof(*observers))
+    );
     Logger::Write(line, true);
 }
 }

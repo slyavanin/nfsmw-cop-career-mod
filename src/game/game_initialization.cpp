@@ -121,9 +121,11 @@ DWORD CGame::Initialize()
     pPlatform->HookInstaller().InstallRacerBustedUpdateRanksHook();
     pPlatform->HookInstaller().InstallVehicleForceStopOffHook();
     pPlatform->HookInstaller().InstallRacerDriveTaskArrestHook();
-    pPlatform->DebugWrite(nfs::RacerCatchup::Install()
-        ? "police race catch-up skill corrections disabled"
-        : "racer catch-up profile mismatch or patch failure; native behavior retained where unpatched");
+    pPlatform->DebugWrite(
+        nfs::RacerCatchup::Install()
+            ? "police race catch-up skill corrections disabled"
+            : "racer catch-up profile mismatch or patch failure; native behavior retained where unpatched"
+    );
     pPlatform->HookInstaller().InstallOffRoadPerpetratorGuard();
     pPlatform->InstallFinalAudioSnapshotHook();
     pPlatform->HookInstaller().InstallSoundControlFlagHook();

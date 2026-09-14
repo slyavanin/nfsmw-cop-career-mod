@@ -25,7 +25,10 @@ void* lastFlow = nullptr;
 
 native::ISimable* CPA_FASTCALL RolloverSimable(void* player, void*)
 {
-    if (observedSimable) return observedSimable;
+    if (observedSimable)
+    {
+        return observedSimable;
+    }
     // Original IPlayer::GetSimable, slot 1. Racer mode keeps its native source.
     return GameMemory::VirtualFunction<native::ISimable*(CPA_THISCALL*)(void*)>(player, 1)(player);
 }
@@ -43,23 +46,25 @@ void CPA_FASTCALL UpdateRollover(void* flow, void*)
     const nfs::IPursuitView pursuit(sound.Radio().Pursuit());
     const auto context = sound.pSpeech->ReadRuntimeState(sound.PlayerVoice().Activity());
     const auto target = pursuit.IsValid()
-        ? nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle() : nfs::IVehicleView{};
-    const bool ready = g_pGame->pWorld->IsAvailable() && sound.Radio().IsActive() &&
-        target.IsValid() && target.IsActive() && !pursuit.IsPerpBusted() && !pursuit.IsInCooldown() &&
-        context.readable && context.pursuit == pursuit.GetNativeObject() &&
-        context.aiPursuit == pursuit.GetNativeObject();
+                            ? nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle()
+                            : nfs::IVehicleView{};
+    const bool ready = g_pGame->pWorld->IsAvailable() && sound.Radio().IsActive() && target.IsValid() && target.
+                       IsActive() && !pursuit.IsPerpBusted() && !pursuit.IsInCooldown() && context.readable && context.
+                       pursuit == pursuit.GetNativeObject() && context.aiPursuit == pursuit.GetNativeObject();
     const auto reference = ready ? g_pGame->pWorld->TrackVehicle(target) : WorldVehicleRef{};
-    if (!reference.handle || lastFlow != flow || reference.handle != lastTarget.handle ||
-        reference.generation != lastTarget.generation)
+    if (!reference.handle || lastFlow != flow || reference.handle != lastTarget.handle || reference.generation !=
+        lastTarget.generation)
     {
         // 70A7C0/70A7CF: native flip duration uses the game's tick counter,
         // not GetTickCount. A new target must not inherit the old car's timer.
-        game::Field<std::uint32_t>(flow, 0x38) =
-            *reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(0x925AE8u));
+        game::Field<std::uint32_t>(flow, 0x38) = *reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(0x925AE8u));
         lastFlow = flow;
         lastTarget = reference;
     }
-    if (!reference.handle) return; // Never fall back to the police car here.
+    if (!reference.handle)
+    {
+        return; // Never fall back to the police car here.
+    }
     const auto previous = observedSimable;
     observedSimable = target.GetSimable().GetNativeObject();
     updateRollover(flow);
@@ -70,17 +75,19 @@ void CPA_FASTCALL UpdateRollover(void* flow, void*)
 void PoliceRadioController::InstallRolloverObservationHook()
 {
     static bool attempted = false;
-    if (attempted) return;
+    if (attempted)
+    {
+        return;
+    }
     attempted = true;
     // 70A760: sub esp,10h; push esi; mov esi,[993CC8h]. Whole instructions,
     // no relative operands. The observer tests IRigidBody::GetUpVector.y,
     // then calls EAXCop slot 98 (CollWorld_Flip) at 70A82B.
-    constexpr std::uint8_t prologue[] = {0x83,0xEC,0x10,0x56,0x8B,0x35,0xC8,0x3C,0x99,0x00};
+    constexpr std::uint8_t prologue[] = {0x83, 0xEC, 0x10, 0x56, 0x8B, 0x35, 0xC8, 0x3C, 0x99, 0x00};
     // 70A797: mov edx,[ecx]; call [edx+4], IPlayer::GetSimable.
-    constexpr std::uint8_t expected[] = {0x8B,0x11,0xFF,0x52,0x04};
+    constexpr std::uint8_t expected[] = {0x8B, 0x11, 0xFF, 0x52, 0x04};
     auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(0x70A760u));
-    if (!GameMemory::MatchesBytes(entry, prologue, sizeof(prologue)) ||
-        !GameMemory::MatchesCode(0x70A797u, expected))
+    if (!GameMemory::MatchesBytes(entry, prologue, sizeof(prologue)) || !GameMemory::MatchesCode(0x70A797u, expected))
     {
         Logger::Write("police radio rollover observer: unsupported native code", true);
         return;
@@ -89,8 +96,13 @@ void PoliceRadioController::InstallRolloverObservationHook()
     const auto displacement = static_cast<std::int32_t>(
         reinterpret_cast<std::uintptr_t>(&RolloverSimable) - GameMemory::Rebase(0x70A797u) - call.size());
     std::memcpy(call.data() + 1, &displacement, sizeof(displacement));
-    if (!CodePatcher::Patch(0x70A797u, expected, call.data(), call.size(), false) ||
-        !CodePatcher::InstallDetour(entry, sizeof(prologue), &UpdateRollover, updateRollover, rolloverTrampoline))
+    if (!CodePatcher::Patch(0x70A797u, expected, call.data(), call.size(), false) || !CodePatcher::InstallDetour(
+            entry,
+            sizeof(prologue),
+            &UpdateRollover,
+            updateRollover,
+            rolloverTrampoline
+        ))
     {
         Logger::Write("police radio rollover observer: hook installation failed", true);
         return;

@@ -212,8 +212,8 @@ void CSoundSystem::UpdatePoliceSirenBackingState()
                                              ) && g_pGame->pPlatform->pMemory->IsReadable(
                                                  m_siren.GetState().m_pOwner,
                                                  game::CARSFX_Container::MinimumReadableSize
-                                             ) && game::CARSFX_Siren::IsInstance(m_siren.GetState().m_pController) && m_siren.GetState().
-                                             m_pOwner->State() == audioState;
+                                             ) && game::CARSFX_Siren::IsInstance(m_siren.GetState().m_pController) &&
+                                             m_siren.GetState().m_pOwner->State() == audioState;
             if (hasPlayerController)
             {
                 DebugSirenController("police player", m_siren.GetState().m_pController, m_siren.GetState().m_pOwner);
@@ -385,8 +385,8 @@ void CSoundSystem::DebugSirenController(
     const game::CARSFX_Container* owner
 )
 {
-    if (!label || !g_pGame->pPlatform->pMemory->IsReadable(controller, game::CARSFX_Siren::Size) || !g_pGame->pPlatform->
-        pMemory->IsReadable(owner, game::CARSFX_Container::MinimumReadableSize))
+    if (!label || !g_pGame->pPlatform->pMemory->IsReadable(controller, game::CARSFX_Siren::Size) || !g_pGame->pPlatform
+        ->pMemory->IsReadable(owner, game::CARSFX_Container::MinimumReadableSize))
     {
         return;
     }
@@ -464,8 +464,8 @@ void CSoundSystem::DebugSirenMixer(const game::SirenMixerControls* mixer, const 
 
 bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::VehicleAudioState* audioState)
 {
-    if (!g_pGame->pPlatform->pMemory->IsReadable(owner, game::CARSFX_Container::MinimumReadableSize) || owner->State() !=
-        audioState)
+    if (!g_pGame->pPlatform->pMemory->IsReadable(owner, game::CARSFX_Container::MinimumReadableSize) || owner->State()
+        != audioState)
     {
         return false;
     }
@@ -507,10 +507,14 @@ bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::Vehicl
     {
         return false;
     }
-    if (siren->PrimaryMixer() != &m_siren.GetState().m_primaryMixer ||
-        siren->ActiveMixer() != &m_siren.GetState().m_activeMixer)
+    if (siren->PrimaryMixer() != &m_siren.GetState().m_primaryMixer || siren->ActiveMixer() != &m_siren.GetState().
+        m_activeMixer)
     {
-        std::memcpy(&m_siren.GetState().m_primaryMixer, siren->PrimaryMixer(), sizeof(m_siren.GetState().m_primaryMixer));
+        std::memcpy(
+            &m_siren.GetState().m_primaryMixer,
+            siren->PrimaryMixer(),
+            sizeof(m_siren.GetState().m_primaryMixer)
+        );
         std::memcpy(&m_siren.GetState().m_activeMixer, siren->ActiveMixer(), sizeof(m_siren.GetState().m_activeMixer));
         m_siren.GetState().m_nBasePitchCents = m_siren.GetState().m_activeMixer.PitchCents();
         m_siren.GetState().m_nPitchCents = m_siren.GetState().m_nBasePitchCents;
@@ -543,9 +547,9 @@ bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::Vehicl
 void CSoundSystem::SubmitPlayerSirenMixer()
 {
     auto* siren = m_siren.GetState().m_pController;
-    if (siren == m_siren.GetState().m_pPendingInitialization ||
-        !g_pGame->pPlatform->pMemory->IsReadable(siren, game::CARSFX_Siren::Size) || !game::CARSFX_Siren::IsInstance(siren) || siren->
-        ActiveMixer() != &m_siren.GetState().m_activeMixer)
+    if (siren == m_siren.GetState().m_pPendingInitialization || !g_pGame->pPlatform->pMemory->
+                                                                          IsReadable(siren, game::CARSFX_Siren::Size) ||
+        !game::CARSFX_Siren::IsInstance(siren) || siren->ActiveMixer() != &m_siren.GetState().m_activeMixer)
     {
         return;
     }

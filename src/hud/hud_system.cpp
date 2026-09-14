@@ -489,8 +489,8 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
     }
 
     if ((g_pGame->pPlatform->Configuration().m_bShowTargetInfo || g_pGame->pPlatform->Configuration().
-                                                                          m_bDebugTargetOverlay) &&
-        g_pGame->pPursuit->pTargeting->IsRacerDetected(target->vehicle))
+                                                                           m_bDebugTargetOverlay) && g_pGame->pPursuit->
+        pTargeting->IsRacerDetected(target->vehicle))
     {
         wsprintfA(text, "TARGET %ld: %.24s", target->raceIndex + 1, vehicleName);
         return true;
@@ -519,8 +519,9 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
                                                                            IsSelectablePursuitTarget(*candidate, true)
                                                                 : candidate->worldGeneration == detection.
                                                                   m_nCandidateWorldGeneration) && g_pGame->pPursuit->
-            pTargeting->IsCurrentWorldTarget(*candidate) &&
-            g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(candidate->vehicle))
+            pTargeting->IsCurrentWorldTarget(*candidate) && g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(
+                candidate->vehicle
+            ))
         {
             m_hud.HideTargetPanel(hud);
             static constexpr std::size_t kNameCapacity = 192;
@@ -588,9 +589,7 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
                                    .GetPursuitStatus() == PursuitStatus::Busted);
     const auto nativePursuit = g_pGame->pAI->GetPursuit(active ? pursuit : nullptr);
     // Use the same source for the native board, text overlay and diagnostics.
-    const float backupSeconds = active
-                                    ? g_pGame->pPursuit->pBackup->BackupCountdownSeconds(pursuit)
-                                    : 0.0f;
+    const float backupSeconds = active ? g_pGame->pPursuit->pBackup->BackupCountdownSeconds(pursuit) : 0.0f;
 
     // Override the stock model after its dispatcher. Board slot 5 is the
     // native BACKUP setter (0x568CC0); slot 7 is elapsed pursuit time.
@@ -652,8 +651,8 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
 
 void CHudSystem::ApplyPursuitHud(CHudWidgetArray& hud)
 {
-    if (!g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) || !g_pGame->pWorld->IsAvailable() || g_pGame
-        ->pSound->IsGameAudioPaused() || Hud().IsServiceScreenActive())
+    if (!g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) || !g_pGame->pWorld->IsAvailable() || g_pGame->pSound->
+        IsGameAudioPaused() || Hud().IsServiceScreenActive())
     {
         m_hud.HideTargetPanel(hud);
         return;

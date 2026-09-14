@@ -95,8 +95,11 @@ private:
     static native::Attrib::Gen::pursuitlevels* CPA_THISCALL HookContingentProfile(void* pursuitPrimary);
     static bool CPA_THISCALL HookContingentUsesHeatBudget(native::IPursuit* pursuit);
     static const char* CPA_THISCALL HookPursuitCopRequest(native::IPursuit* pursuit);
-    static bool CPA_THISCALL HookPlacePursuitCop(native::AICopManager* manager, native::IPursuit* pursuit,
-                                               native::IVehicle* vehicle);
+    static bool CPA_THISCALL HookPlacePursuitCop(
+        native::AICopManager* manager,
+        native::IPursuit* pursuit,
+        native::IVehicle* vehicle
+    );
     static void CPA_THISCALL HookSoundAiSyncPursuit(void* soundAi);
     static void CPA_THISCALL HookSoundAiUpdateVoiceActors(void* soundAi);
     static void CPA_THISCALL HookSoundAiUpdatePoliceVehicles(void* soundAi);

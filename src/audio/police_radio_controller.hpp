@@ -54,7 +54,11 @@ struct PoliceRadioStateUpdate
 class PoliceRadioController final
 {
 public:
-    explicit PoliceRadioController(const nfs::SoundAiFacade& speech) : m_speech(speech) {}
+    explicit PoliceRadioController(const nfs::SoundAiFacade& speech) :
+        m_speech(speech)
+    {
+    }
+
     PoliceRadioController(const PoliceRadioController&) = delete;
     PoliceRadioController& operator=(const PoliceRadioController&) = delete;
     void SetPursuit(native::IPursuit* pursuit, bool active);
@@ -62,10 +66,19 @@ public:
     void QueueRoadblockReport(native::IPursuit* pursuit, std::uint32_t now);
     bool DispatchPoliceTactic(native::IActivity* activity, void* actor, std::uint32_t now);
     void QueueVehicleReport(native::IActivity* activity, std::uint32_t now);
-    void QueueReport(nfs::PoliceSpeechEvent event, native::IPursuit* pursuit, std::uint32_t now,
-                     std::uint32_t argument = 0, std::uint32_t secondArgument = 0);
-    void ObserveNativeReport(nfs::PoliceSpeechEvent event, void* actor,
-                             std::uint32_t argument, std::uint32_t secondArgument);
+    void QueueReport(
+        nfs::PoliceSpeechEvent event,
+        native::IPursuit* pursuit,
+        std::uint32_t now,
+        std::uint32_t argument = 0,
+        std::uint32_t secondArgument = 0
+    );
+    void ObserveNativeReport(
+        nfs::PoliceSpeechEvent event,
+        void* actor,
+        std::uint32_t argument,
+        std::uint32_t secondArgument
+    );
     void SynchronizeReports(native::IActivity* activity, void* actor, std::uint32_t now, bool hasSight);
     void InstallNativeReportObservers();
     void Clear();

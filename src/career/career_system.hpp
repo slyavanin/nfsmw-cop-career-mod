@@ -36,7 +36,10 @@ public:
     CCareerSystem(const CCareerSystem&) = delete;
     CCareerSystem& operator=(const CCareerSystem&) = delete;
 
-    career::CareerPromotionMessages& PromotionMessages() { return m_promotionMessages; }
+    career::CareerPromotionMessages& PromotionMessages()
+    {
+        return m_promotionMessages;
+    }
 
     CFrontendCareer& FrontendCareer()
     {

@@ -257,9 +257,9 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
             g_pGame->pAI->GetPursuit(g_pGame->pPursuit->Pursuit().NativePursuit()).IsValid() && g_pGame->pAI->GetTarget(
                 g_pGame->pAI->GetPursuit(g_pGame->pPursuit->Pursuit().NativePursuit()).GetTarget().GetNativeObject()
             ).GetSimable() == target.simable;
-            if (alreadyRegisteredTarget || target.arrestedInFreeRoam || !IsCurrentWorldTarget(target) ||
-                g_pGame->pVehicles->GetVehicle(target.vehicle).
-                GetAbsoluteSpeed() < g_pGame->pPlatform->Configuration().m_fSpeedLimit || !IsRacerVisibleToPlayer(target.vehicle))
+            if (alreadyRegisteredTarget || target.arrestedInFreeRoam || !IsCurrentWorldTarget(target) || g_pGame->
+                pVehicles->GetVehicle(target.vehicle).GetAbsoluteSpeed() < g_pGame->pPlatform->Configuration().
+                m_fSpeedLimit || !IsRacerVisibleToPlayer(target.vehicle))
             {
                 continue;
             }

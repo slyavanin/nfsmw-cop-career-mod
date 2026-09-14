@@ -19,7 +19,14 @@ public:
     bool KeepsVehicle(const nfs::IVehicleView& vehicle) const;
 
 private:
-    enum class RacerState { Empty, Loading, WaitingForRoad, Active, Retiring };
+    enum class RacerState
+    {
+        Empty,
+        Loading,
+        WaitingForRoad,
+        Active,
+        Retiring
+    };
 
     struct Racer
     {

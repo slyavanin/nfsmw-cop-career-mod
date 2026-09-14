@@ -7,9 +7,14 @@ namespace cpa::nfs
 // Native FormationType values consumed by SoundAI::StrategyFlow.
 enum class PursuitFormation : int
 {
-    None = 0, Pit = 1, Box = 2, RollingBlock = 3,
-    Follow = 4, Helicopter = 5, Herd = 6, StaggerFollow = 7,
-};
+    None = 0,
+    Pit = 1,
+    Box = 2,
+    RollingBlock = 3,
+    Follow = 4,
+    Helicopter = 5,
+    Herd = 6,
+    StaggerFollow = 7, };
 
 enum class PursuitStatus : int
 {

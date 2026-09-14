@@ -12,8 +12,7 @@ namespace game
 AudioManager* AudioManager::Get()
 {
     auto** slot = reinterpret_cast<AudioManager**>(cpa::GameMemory::Rebase(address::global::AudioManager));
-    if (!cpa::GameMemory::IsReadable(slot) ||
-        !cpa::GameMemory::IsReadable(*slot, layout::AudioManagerSettingsExtent))
+    if (!cpa::GameMemory::IsReadable(slot) || !cpa::GameMemory::IsReadable(*slot, layout::AudioManagerSettingsExtent))
     {
         return nullptr;
     }
@@ -22,10 +21,10 @@ AudioManager* AudioManager::Get()
 
 bool AudioManager::IsMenuPaused()
 {
-    const auto* flags = reinterpret_cast<const std::uint32_t*>(
-        cpa::GameMemory::Rebase(address::global::SoundControlFlags));
-    return cpa::GameMemory::IsReadable(flags, sizeof(*flags)) &&
-           (*flags & sound_control_flag::PauseMenu) != 0;
+    const auto* flags = reinterpret_cast<const std::uint32_t*>(cpa::GameMemory::Rebase(
+        address::global::SoundControlFlags
+    ));
+    return cpa::GameMemory::IsReadable(flags, sizeof(*flags)) && (*flags & sound_control_flag::PauseMenu) != 0;
 }
 
 bool AudioManager::ReadCarVolume(float& volume) const

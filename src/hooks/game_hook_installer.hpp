@@ -11,7 +11,10 @@ namespace cpa::hooks
 class GameHookInstaller final
 {
 public:
-    GarageHooks& Garage() { return m_garage; }
+    GarageHooks& Garage()
+    {
+        return m_garage;
+    }
 
     using LogSink = void (*)(const char*);
 
@@ -60,6 +63,7 @@ public:
 
 private:
     GarageHooks m_garage;
+
     void DebugWrite(const char* message) const
     {
         if (m_log)

@@ -80,7 +80,8 @@ std::uint32_t ISimableView::GetHandle() const
     // That constructor increments global 0x92C688 and registers (serial, ISimable).
     // This is a native serial, not an address or an invented salt layout.
     return GameMemory::IsReadable(m_pNativeSimable, game::layout::SimableHandleExtent)
-               ? game::Field<const std::uint32_t>(m_pNativeSimable, game::layout::SimableHandle) : 0;
+               ? game::Field<const std::uint32_t>(m_pNativeSimable, game::layout::SimableHandle)
+               : 0;
 }
 
 bool ISimableView::RequestDespawn() const
@@ -135,8 +136,9 @@ bool IVehicleAIView::IsPoliceUnit() const
 bool IVehicleAIView::IsPoliceCar() const
 {
     auto* ai = GetNativeObject();
-    return ai && *reinterpret_cast<void**>(ai) == reinterpret_cast<void*>(
-        GameMemory::Rebase(game::address::vtable::AiCopCarVehicleInterface));
+    return ai && *reinterpret_cast<void**>(ai) == reinterpret_cast<void*>(GameMemory::Rebase(
+               game::address::vtable::AiCopCarVehicleInterface
+           ));
 }
 
 bool IVehicleAIView::HasGoal(const char* name) const
@@ -258,11 +260,6 @@ float IVehicleView::GetAbsoluteSpeed() const
     return function ? std::fabs(function(vehicle)) : 0.0f;
 }
 
-bool IVehicleView::ComputeHeading(Vector3& heading) const
-{
-    return ComputeHeading(&heading);
-}
-
 bool IVehicleView::GetPerformance(VehiclePerformance& performance) const
 {
     performance = {};
@@ -279,14 +276,19 @@ bool IVehicleView::GetPerformance(VehiclePerformance& performance) const
     // at 0x61D8F8..0x61D91A. 0x603EB0 clamps its matching window to 0..1.
     static_assert(sizeof(VehiclePerformance) == 3 * sizeof(float));
     VehiclePerformance result{};
-    if (!function(vehicle, &result) || !std::isfinite(result.topSpeed) || !std::isfinite(result.handling) ||
-        !std::isfinite(result.acceleration) || result.topSpeed < 0.0f || result.handling < 0.0f ||
-        result.acceleration < 0.0f)
+    if (!function(vehicle, &result) || !std::isfinite(result.topSpeed) || !std::isfinite(result.handling) || !
+        std::isfinite(result.acceleration) || result.topSpeed < 0.0f || result.handling < 0.0f || result.acceleration <
+        0.0f)
     {
         return false;
     }
     performance = result;
     return true;
+}
+
+bool IVehicleView::ComputeHeading(Vector3& heading) const
+{
+    return ComputeHeading(&heading);
 }
 
 const char* IVehicleView::GetVehicleName() const

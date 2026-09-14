@@ -126,8 +126,11 @@ const char* CPA_THISCALL CPlatformSystem::HookPursuitCopRequest(native::IPursuit
     return model;
 }
 
-bool CPA_THISCALL CPlatformSystem::HookPlacePursuitCop(native::AICopManager* manager, native::IPursuit* pursuit,
-                                                     native::IVehicle* vehicle)
+bool CPA_THISCALL CPlatformSystem::HookPlacePursuitCop(
+    native::AICopManager* manager,
+    native::IPursuit* pursuit,
+    native::IVehicle* vehicle
+)
 {
     const bool placed = g_pGame->pPlatform->Hooks().m_pPlacePursuitCop(manager, pursuit, vehicle);
     g_pGame->pPursuit->pBackup->ObserveCopPlacement(pursuit, placed);
