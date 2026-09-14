@@ -74,6 +74,16 @@ IVehicleView ISimableView::GetVehicle() const
     return IVehicleView(static_cast<IVehicle*>(findInterface(comObject, getHandle())));
 }
 
+std::uint32_t ISimableView::GetHandle() const
+{
+    // Installed EXE 325304a2...: 0x67E8B5 passes ISimable+8 to 0x679720.
+    // That constructor increments global 0x92C688 and registers (serial, ISimable).
+    // This is a native serial, not an address or an invented salt layout.
+    return GameMemory::IsReadable(m_pNativeSimable, game::layout::SimableHandleExtent)
+               ? game::Field<const std::uint32_t>(m_pNativeSimable, game::layout::SimableHandle)
+               : 0;
+}
+
 bool ISimableView::RequestDespawn() const
 {
     using KillFn = void(CPA_THISCALL*)(ISimable*);
@@ -121,6 +131,14 @@ bool IVehicleAIView::IsPoliceUnit() const
     const void* table = *reinterpret_cast<void**>(ai);
     return table == reinterpret_cast<void*>(GameMemory::Rebase(game::address::vtable::AiCopCarVehicleInterface)) ||
            table == reinterpret_cast<void*>(GameMemory::Rebase(game::address::vtable::AiHelicopter));
+}
+
+bool IVehicleAIView::IsPoliceCar() const
+{
+    auto* ai = GetNativeObject();
+    return ai && *reinterpret_cast<void**>(ai) == reinterpret_cast<void*>(GameMemory::Rebase(
+               game::address::vtable::AiCopCarVehicleInterface
+           ));
 }
 
 bool IVehicleAIView::HasGoal(const char* name) const
@@ -240,6 +258,32 @@ float IVehicleView::GetAbsoluteSpeed() const
     using Function = float(CPA_THISCALL*)(IVehicle*);
     const auto function = GameMemory::ExecutableVirtualFunction<Function>(vehicle, game::slot::VehicleAbsoluteSpeed);
     return function ? std::fabs(function(vehicle)) : 0.0f;
+}
+
+bool IVehicleView::GetPerformance(VehiclePerformance& performance) const
+{
+    performance = {};
+    auto* vehicle = GetNativeObject();
+    using Function = bool(CPA_THISCALL*)(IVehicle*, VehiclePerformance*);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(vehicle, game::slot::VehiclePerformance);
+    if (!function || reinterpret_cast<std::uintptr_t>(function) == GameMemory::Rebase(
+            game::address::function::PureCall
+        ))
+    {
+        return false;
+    }
+    // The same three-float result is consumed by native opponent generation
+    // at 0x61D8F8..0x61D91A. 0x603EB0 clamps its matching window to 0..1.
+    static_assert(sizeof(VehiclePerformance) == 3 * sizeof(float));
+    VehiclePerformance result{};
+    if (!function(vehicle, &result) || !std::isfinite(result.topSpeed) || !std::isfinite(result.handling) || !
+        std::isfinite(result.acceleration) || result.topSpeed < 0.0f || result.handling < 0.0f || result.acceleration <
+        0.0f)
+    {
+        return false;
+    }
+    performance = result;
+    return true;
 }
 
 bool IVehicleView::ComputeHeading(Vector3& heading) const

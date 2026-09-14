@@ -21,15 +21,54 @@ bool CResourceSystem::Install(CLzcResourceLoader::LogFn log, CLzcResourceLoader:
     using Format = CLzcResourceLoader::EFormat;
     if (m_hud == CLzcResourceLoader::InvalidResource)
     {
-        m_hud = m_loader.Register({"police_hud", kPoliceHudArchive, kInGameArchive,
-            Format::Jdlz, true, true, kInGamePhase, kCompressedMemoryClass, nullptr, nullptr});
-        m_icon = m_loader.Register({"police_career_icon", kPoliceCareerIconPack, kFrontEndArchive,
-            Format::TexturePack, false, true, kGlobalPhase, kGlobalMemoryClass, nullptr, iconReady});
-        m_frontend = m_loader.Register({"police_frontend", kPoliceFrontendArchive, kFrontEndArchive,
-            Format::Jdlz, true, false, 0u, 0u, nullptr, nullptr});
+        m_hud = m_loader.Register(
+            {
+                "police_hud",
+                kPoliceHudArchive,
+                kInGameArchive,
+                Format::Jdlz,
+                true,
+                true,
+                kInGamePhase,
+                kCompressedMemoryClass,
+                nullptr,
+                nullptr
+            }
+        );
+        m_icon = m_loader.Register(
+            {
+                "police_career_icon",
+                kPoliceCareerIconPack,
+                kFrontEndArchive,
+                Format::TexturePack,
+                false,
+                true,
+                kGlobalPhase,
+                kGlobalMemoryClass,
+                nullptr,
+                iconReady
+            }
+        );
+        m_frontend = m_loader.Register(
+            {
+                "police_frontend",
+                kPoliceFrontendArchive,
+                kFrontEndArchive,
+                Format::Jdlz,
+                true,
+                false,
+                0u,
+                0u,
+                nullptr,
+                nullptr
+            }
+        );
     }
-    if (m_hud == CLzcResourceLoader::InvalidResource || m_icon == CLzcResourceLoader::InvalidResource ||
-        m_frontend == CLzcResourceLoader::InvalidResource) { return false; }
+    if (m_hud == CLzcResourceLoader::InvalidResource || m_icon == CLzcResourceLoader::InvalidResource || m_frontend ==
+        CLzcResourceLoader::InvalidResource)
+    {
+        return false;
+    }
     return m_loader.Install(log);
 }
 } // namespace cpa

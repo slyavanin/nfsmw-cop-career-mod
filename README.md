@@ -10,20 +10,34 @@ objective: arrest every AI racer through the native pursuit system before an
 uncaptured racer completes the event.
 
 With the plugin enabled, FREEROAM attempts to maintain up to three AI racers,
-including existing racers and cars still loading. The first attempt is 60 seconds
-after entering active driving; subsequent attempts are at least 60 seconds apart.
+including existing racers and cars still loading. The first attempt is 30 seconds
+after entering active driving; successful spawns are spaced by 30 seconds.
 The stock opponent generator (`61D8E0h`, also called by `InitRacers`) selects
-`RandomOpponent` cars using the player's performance. Native road navigation
-places them ahead on the road, and native racer AI starts after vehicle loading.
+`RandomOpponent` cars using the player's performance. Each generated car receives
+native random visual parts and paint. Native `MatchPerformance` selects upgrades
+for one of four target ratings (0.15, 0.40, 0.65, 0.90), respecting the model's
+available performance; these four bands are the mod's variety policy, separate
+from native model selection. Consecutive spawns use different rating bands. Cosmetic
+parts do not increase Heat; actual performance ratings feed the racer Heat policy.
+Native road navigation tries several positions 90–170 metres along the road.
+Candidates must be 80–200 metres away, ahead of the player, unobstructed by world
+geometry and clear of other vehicles. Failed road searches, model selection,
+customization or construction retry after two seconds, with distinct log reasons.
+Visibility is checked again after loading: a generated car whose position
+is no longer suitable is retired before its AI starts, and another attempt is queued.
 Created racers are protected from native vehicle-cache eviction while roaming.
-The population controller only retires them after 60 continuous seconds beyond
-1 km, without a pursuit or force-stop flags. AI startup delays do not delete cars.
-Generation is suspended in races, loading screens and the pause menu, and applies
-to both ordinary and police player cars. Native entry points are signature gated.
-Initial spawning has been observed in-game. Replenishment remains unresolved:
-after an arrest, logs show continuing attempts rejected by native vehicle
-construction or an occupied road position. Eviction protection still needs
-scenario-specific in-game validation.
+Started racers retire only after 60 continuous seconds beyond 1 km without a pursuit
+or force-stop flags. Generation is suspended in races, loading screens and the pause
+menu, and applies to both ordinary and police player cars. Native entry points are
+signature gated. The customization and placement changes still require in-game
+validation, including replenishment after arrest and delayed vehicle streaming.
+
+The native adapters `nfs::OpponentGenerator`, `nfs::VehicleCustomization` and
+`nfs::RacerFactory` own model selection, opaque FE customization storage and
+vehicle construction respectively. `VehiclePopulation` retains customization
+storage while tracking each generated car through loading, active driving and
+retirement. It controls scheduling and placement without creating a temporary
+race or fabricating `GRacerInfo` participants.
 
 ## Police Career direction
 
@@ -82,9 +96,56 @@ racers instead of making them follow the player. In FREEROAM an idle patrol
 accepts only a current-world racer that has exceeded the configured speed for
 the confirmation interval and is within detection range; merely seeing the
 police player or ordinary traffic does not activate its lights.
+During a police race, AI racers use their native base driving skill without
+the player-relative Catch Up additions to driving skill, shortcut skill and
+catch-up acceleration. Falling behind in the police car therefore does not
+make opponents wait for it. The player remains in the race roster; ordinary
+racer-mode catch-up settings are preserved. This requires the validated native
+racer method/vtable profile and reports installation failures in the log.
 Scripted `SpawnCop` requests that use the police player as their origin are
 redirected to the focused racer before the game calculates the road-valid
 spawn position.
+
+The police player requests a native vehicle-description report as part of the
+opening radio exchange, once per selected target. Model speech attributes and the native
+paint-description cache refer to that offender, including generated customization.
+A target switch enables another report without restarting the pursuit exchange;
+reports wait for sight and completed start setup, retry until the exact
+Setup_VehicleReport event is accepted, and stop after arrest or in cooldown.
+Description requests precede optional tactic chatter and do not wait for Strategy
+focus, an empty speech queue, or the periodic observation delay. Models or paint without native speech support stop retrying with a missing-speech-data diagnostic.
+Queue acceptance is logged; audible playback still requires in-game validation.
+
+Arrest reports use the native `Arrest_Arrest` event. The retained arrest outcome
+retries delivery from the regular radio update, including after player pursuit
+membership ends: native `BUSTED` skips the voice-actor update hook. Once accepted,
+the report gets a fresh twelve-second hold while the terminal arrest state prevents
+a contradictory lost-suspect report.
+
+Player radio also reports the selected pursuit's native PIT, box, rolling-block
+and herd formations. It announces the current formation and its execution when
+the native collapse flag becomes active, with speech-queue checks and a five-second
+pause between accepted reports. This observes police AI tactics; it does not infer
+a player-requested PIT or ram from proximity alone. Target hand-offs and pursuit
+teardown clear the report state. Validate formation changes and repeated execution
+in-game; a queued report is not proof of audible playback.
+
+Additional police reports use a target-scoped queue and validated EAXCop methods.
+Native report observers retain failed PlayerCar requests for backup, positioning,
+strategy outcomes, roadblocks, collisions, emergency/disabled units, and suspect
+observations. They preserve the original speaker and arguments for other units;
+these observers do not manufacture an event that the native caller never raised.
+Backup requests and new ground-police participants also feed the player queue from
+BackupComponent. A completed target handoff requests PrimaryEngage. Sustained
+changes in the visible offender's heading request the native direction report.
+A destroyed player vehicle requests UnitDisabled while its pursuit context is live.
+
+Pending reports expire, emergencies precede the opening description, and target/world
+changes discard old reports. Formation changes discard stale tactic outcomes.
+Cooldown retains the mandatory description for renewed sight while dropping optional
+observations. Delivery diagnostics distinguish a busy queue, unavailable context,
+unsupported native method, missing speech data, rejection, and exact event acceptance.
+See [police radio implementation and validation](docs/POLICE_RADIO.md).
 
 The police player's own `IVehicle` is deliberately kept out of
 `AICopManager::mIVehicleList`. Calling the normal `OnAttached` path transfers
@@ -111,8 +172,14 @@ player and enters its racer-only busted/input-lock path. The plugin keeps the
 police-side task in a separate session while `AIPursuit` retains PlayerCar in
 its native police participant bookkeeping.
 
-`[RacerHeat]` assigns a minimum Heat independently to every tracked AI racer
-through that racer's native `IPerpetrator::SetHeat(float)`. Existing higher
+`[RacerHeat]` assigns a car-dependent minimum Heat to every tracked AI racer
+through that racer's native `IPerpetrator::SetHeat(float)`. The average of the
+car's native top-speed, handling and acceleration ratings (each clamped to
+0..1) interpolates between the configured minimum and the context's maximum.
+For example, with bounds 1..5, ratings averaging 0.25, 0.50 and 0.75 give
+minimum Heat 2, 3 and 4. Performance upgrades affect these ratings; cosmetic
+parts do not. Identical ratings give identical floors, without random bonuses.
+Unavailable ratings fall back to the configured minimum. Existing higher
 Heat is preserved. The setter also refreshes the native pursuit-level and
 support profiles, so reinforcement, roadblock, and helicopter policy consume
 the same target-specific level. Race mode reads the event's `MaxHeatLevel`;
@@ -175,9 +242,16 @@ selected racer, and `IPursuitAI::StartPursuit` confirms PlayerCar as a police
 participant. Existing pursuits are reused rather than recreated. With several
 racers, the nearest confirmed violation is offered first and the accepted
 target remains stable throughout the join.
-`RangeMeters`, `FieldOfViewDegrees`, `ConfirmationMs`, and
-`RequestCooldownMs` tune detection. Racers within 20 metres are detected
-regardless of view direction.
+Racer minimap markers and detection share `TargetingComponent::IsRacerDetected`:
+an active, non-destroyed, non-arrested racer is visible when the player or
+any active AI police vehicle has an unobstructed native collision ray to it.
+There is no separate player FOV/range test or grace period for hidden racers.
+Driving ahead of a racer does not lose contact: clear sight behind the police
+car contributes to native pursuit sight and resets its unseen-target timer.
+`ConfirmationMs` still confirms speeding, and `RequestCooldownMs` spaces
+pursuit requests. A pending request is cancelled if shared visibility is lost
+before dispatch. `RangeMeters` still limits automatic AI patrol assignment;
+the legacy `FieldOfViewDegrees` setting no longer affects detection.
 
 The active police-player session reads pursuit sight/cooldown state directly
 from the offender's native task, without exposing that task to LocalPlayer's
@@ -196,13 +270,13 @@ police participant, `CInteractiveMusicFlow` publishes the selected AI-racer
 pursuit through the `SoundAI` context already read by the game's music state
 machine. Ordinary race music is therefore left untouched during
 `JoinPending`, then the game performs its own pursuit stem transition,
-ducking, pause, and volume handling. `CPolicePursuitMusic` retains the
-operation between targets in Sprint/Circuit without reactivating a completed
-pursuit; target switching does not create a second music channel. Because a
+ducking, pause, and volume handling. `CPolicePursuitMusic` retains the score
+during an explicit target switch without restarting its track. An arrest
+releases the score and returns to the next race pursuit prompt. Because a
 PlayerCar police unit never receives the stock local-perpetrator music
 reference, the adapter leases `AudioManager`'s pursuit-score gate for the
 confirmed pursuit in both race and FREE ROAM and releases only its own lease.
-Intensity is driven by the police player's FOV/range observation and is
+Intensity is driven by the shared police visibility observation and is
 published through the native `MusicFlow::Control` receiver; the written
 `MusicFlow + 0x138` value is read back for diagnostics.
 
@@ -236,37 +310,27 @@ reasserts the native flag every 500 ms until the vehicle leaves the world;
 arrested vehicles are excluded from speeding detection, target switching and
 new police assignments.
 
-The stock pursuit board receives a real countdown for the focused manager
-support request. In this executable `IPursuit` slot 6 is total elapsed pursuit
-time; stock board slot 5 instead receives the current pursuit-state timer from
-`IPursuit` slot 70. The plugin overrides board slot 5 after the stock dispatcher
-with the native wave countdown while the pursuit is in `BackupRequested`.
-A pending manager request does not mask that countdown. When no positive native
-wave timer exists, the initial support bridge uses its manager-request deadline;
-`[PoliceBackup] ArrivalSeconds` defines that fallback deadline. The text overlay
-and diagnostic countdown use the same selection. Accepted roadblock spawns
-queue one validated update of SoundAI's native `RoadblockFlow`, with an
-eight-second per-pursuit deduplication window.
+Reinforcement composition uses the current pursuit target's Heat profile in
+police mode. The contingent calculation bypasses the stock two/three-car AI
+pursuit cap at its own callsite; it does not change global IsPlayerPursuit
+classification or the manager's active-vehicle budget. Vehicle creation,
+placement, retry timing, roadblocks and helicopters remain native.
 
-The `UNITS` field uses `IPursuit::GetCopCount`, so it reports police vehicles
-that are actually attached to the chase instead of the cumulative dispatch
-budget. Before a police-race pursuit is created, the plugin temporarily raises
-`AICopManager`'s AI-unit ceiling to three. It never writes the `AIPursuit`
-state or its timers. Because a police-player pursuit begins without the AI
-units that an ordinary racer pursuit already has, the plugin returns one
-initial support value from the stock `IPursuit::GetSupportRequest` virtual
-instead of waiting for the offender profile's 25-second first-wave delay.
-`AICopManager` itself publishes and retries its request queue, then spawns,
-attaches, and removes those units; later waves and all pursuit transitions
-remain native. If its road query still has no valid spawn after the displayed
-deadline, the plugin submits one stock `ScriptSpawnCop` for the focused racer
-with `inPursuit=true`. The fallback vehicle therefore enters the same manager,
-pursuit, SoundAI and despawn lifecycle; the pending manager request is cleared
-only after a larger live pursuit count confirms arrival. A plugin-driven target switch or race exit cancels only a
-still-pending request that belongs to the pursuit being detached, preventing
-that pointer from surviving into FREEROAM. The same one-shot bridge remains
-available when the pursuit continues there. The original race-only manager
-ceiling is restored once the spawned units have detached.
+The pursuit board and text overlay display only the native wave countdown
+while the selected pursuit is in BackupRequested. Changing targets reads the
+other pursuit's state without starting a new timer. Ordinary replenishment can
+precede the next wave. No plugin deadline, capacity lease or scripted fallback
+spawn is used; legacy PoliceBackup settings are ignored. UNITS reports the
+vehicles attached to this pursuit rather than cumulative dispatches.
+
+Reinforcement diagnostics observe the selected pursuit during the native
+manager update. CopRequest and mobile-placement hooks call their originals
+exactly once; they do not retry or modify spawn decisions. Logs distinguish
+request delays, missing models/vehicles, placement rejection, helicopter
+requests and observed manager gates. The latter are snapshots, not internal
+road-query failure codes. A participant-joined message requires a new active
+AI police vehicle in that pursuit, identified by world generation and Simable
+serial; selecting an already populated pursuit establishes a baseline only.
 
 In a police race, PlayerCar finish and knockout notifications do not decide
 the result. These guards and the arrest objective apply independently of

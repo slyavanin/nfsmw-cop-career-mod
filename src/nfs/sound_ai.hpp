@@ -3,6 +3,7 @@
 #include "nfs/mw05/types.hpp"
 
 #include "nfs/enums/sound_ai_enums.hpp"
+#include "nfs/police_speech_events.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +22,9 @@ struct SoundAiVoiceActorUpdate
 
 struct SoundAiBustedOutcomeUpdate
 {
+    bool inspected = false;
+    bool actorRegistered = false;
+    bool methodSupported = false;
     bool attempted = false;
     bool dispatched = false;
     int previousState = -1;
@@ -168,13 +172,28 @@ public:
     bool HasVoiceActor(native::IActivity* activity, std::uint32_t actorId, void* expectedActor = nullptr) const;
     SoundAiVoiceActorUpdate AddPoliceVoiceActor(native::IActivity* activity, native::IVehicle* vehicle) const;
     bool SynchronizeVehicleVoice(native::IActivity* activity, void* actor, native::IVehicle* vehicle) const;
-    bool HasPendingSpeech(void* actor) const;
+    bool HasPendingSpeech(void* actor, std::uintptr_t eventDescriptor = 0) const;
     bool RemovePoliceVoiceActor(native::IActivity* activity, std::uint32_t actorId) const;
     SoundAiPursuitStartReportUpdate DispatchPursuitStartReport(
         native::IActivity* activity,
         void* actor,
         native::IPursuit* pursuit
     ) const;
+    bool DispatchPoliceTactic(
+        native::IActivity* activity,
+        void* actor,
+        native::IPursuit* pursuit,
+        bool executing
+    ) const;
+    SpeechDelivery DispatchPoliceReport(
+        native::IActivity* activity,
+        void* actor,
+        native::IPursuit* pursuit,
+        PoliceSpeechEvent event,
+        std::uint32_t argument = 0,
+        std::uint32_t secondArgument = 0
+    ) const;
+    bool HasPoliceReport(void* actor, PoliceSpeechEvent event) const;
     bool DispatchLocationReport(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
     SoundAiBullhornUpdate DispatchBullhorn(native::IActivity* activity, void* actor, native::IPursuit* pursuit) const;
     SoundAiSuspectManeuverUpdate DispatchSuspectManeuver(

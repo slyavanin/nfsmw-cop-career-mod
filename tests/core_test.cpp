@@ -23,6 +23,7 @@
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/vehicle.hpp"
+#include "world/world_system.hpp"
 #include "player/player_attachable.hpp"
 #include "player/player_pursuit_ai.hpp"
 #include "player/police_player_session.hpp"
@@ -1246,6 +1247,33 @@ int main(int argc, char** argv) {
     continuation.Complete();
     Require(!continuation.IsPending());
 
+    cpa::CPolicePursuitContinuation sameWorldContinuation{};
+    sameWorldContinuation.Observe(racer, "is300", 2, racePosition, true, true);
+    Require(sameWorldContinuation.Suspend(cpa::EPolicePursuitTransitionReason::RaceExited, 7u, 1000u));
+    Require(!sameWorldContinuation.BeginResolve(7u, 1100u));
+    Require(sameWorldContinuation.BeginResolve(7u, 1200u, true));
+
+    cpa::CWorldSystem world{};
+    Require(!world.IsAvailable());
+    world.Update(true, false, true);
+    const auto firstWorld = world.GetGeneration();
+    world.Update(true, false, false); // Results stop driving, not object lifetime.
+    Require(!world.IsAvailable());
+    Require(world.IsCurrentGeneration(firstWorld));
+    world.Update(true, false, true);
+    Require(world.GetGeneration() == firstWorld);
+    Require(world.IsCurrentGeneration(firstWorld));
+    world.Update(true, false, true);
+    Require(world.GetGeneration() == firstWorld);
+    world.Update(true, true, false);
+    Require(!world.IsCurrentGeneration(firstWorld));
+    const auto loadingGeneration = world.GetGeneration();
+    world.Update(true, true, false);
+    Require(world.GetGeneration() == loadingGeneration);
+    world.Update(true, false, true);
+    Require(world.IsAvailable());
+    Require(!world.IsCurrentGeneration(firstWorld));
+
     cpa::CPolicePlayerLifecycle lifecycle{};
     cpa::SPolicePlayerFrameContext playerFrame{};
     playerFrame.m_pSimable = reinterpret_cast<cpa::native::ISimable*>(0x1000);
@@ -1266,7 +1294,6 @@ int main(int argc, char** argv) {
     Require(lifecycle.BeginBinding(
         playerFrame.m_pSimable,
         playerFrame.m_pVehicle));
-    Require(lifecycle.GetWorldGeneration() == 1u);
     Require(!lifecycle.BeginBinding(
         playerFrame.m_pSimable,
         playerFrame.m_pVehicle));
@@ -1286,8 +1313,9 @@ int main(int argc, char** argv) {
     Require(lifecycle.BeginBinding(
         playerFrame.m_pSimable,
         playerFrame.m_pVehicle));
-    Require(lifecycle.GetWorldGeneration() == 2u);
+    const auto boundWorld = world.GetGeneration();
     lifecycle.Detach();
+    Require(world.GetGeneration() == boundWorld);
     Require(!lifecycle.HoldsPoliceRole());
     Require(!lifecycle.IsRuntimeActive());
 

@@ -54,6 +54,11 @@ bool CLzcResourceLoader::EnsureQueued(ResourceId resource)
     return resource < m_resourceCount && QueueResource(resource, 0u, 0u, true);
 }
 
+bool CLzcResourceLoader::IsReady(ResourceId resource) const
+{
+    return resource < m_resourceCount && m_runtime[resource].state == static_cast<long>(EState::Ready);
+}
+
 CLzcResourceLoader::ResourceId CLzcResourceLoader::Register(const SDescriptor& descriptor)
 {
     if (m_installed || m_resourceCount == MaximumResources || !descriptor.id || !descriptor.path)
@@ -211,11 +216,6 @@ bool CLzcResourceLoader::QueueResource(
     );
     Log(line);
     return true;
-}
-
-bool CLzcResourceLoader::IsReady(ResourceId resource) const
-{
-    return resource < m_resourceCount && m_runtime[resource].state == static_cast<long>(EState::Ready);
 }
 
 bool CLzcResourceLoader::ValidateResource(const SDescriptor& descriptor) const

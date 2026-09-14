@@ -31,7 +31,7 @@ public:
     );
 
     bool Suspend(EPolicePursuitTransitionReason reason, std::uint32_t nWorldGeneration, std::uint32_t dwNow);
-    bool BeginResolve(std::uint32_t nWorldGeneration, std::uint32_t dwNow);
+    bool BeginResolve(std::uint32_t nWorldGeneration, std::uint32_t dwNow, bool allowSameWorld = false);
     bool Matches(
         native::ISimable* pSimable,
         const char* szVehicleName,

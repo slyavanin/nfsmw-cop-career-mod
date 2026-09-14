@@ -48,8 +48,14 @@ bool MatchesChecksum(Record& record, std::uint32_t expected)
     return writer.Complete() && PoliceProfileCodec::Checksum(bytes.data(), bytes.size()) == expected;
 }
 
-bool DecodeState(const void* data, std::size_t size, std::uint64_t nativeIdentity,
-                 std::uint32_t nativeFileSize, SState& state, const char*& migration)
+bool DecodeState(
+    const void* data,
+    std::size_t size,
+    std::uint64_t nativeIdentity,
+    std::uint32_t nativeFileSize,
+    SState& state,
+    const char*& migration
+)
 {
     SLegacySidecarFile legacyRecord{};
     SCarIsolationSidecarFile isolationRecord{};
@@ -105,8 +111,10 @@ bool DecodeState(const void* data, std::size_t size, std::uint64_t nativeIdentit
         const std::uint32_t nChecksum = legacy.nChecksum;
         legacy.nChecksum = 0u;
         if (legacy.nMagic != kSidecarMagic || legacy.nVersion != kLegacySidecarVersion || legacy.nSize != sizeof(legacy)
-            || legacy.nNativeIdentity != nativeIdentity || legacy.nNativeFileSize != nativeFileSize ||
-            !MatchesChecksum(legacy, nChecksum))
+            || legacy.nNativeIdentity != nativeIdentity || legacy.nNativeFileSize != nativeFileSize || !MatchesChecksum(
+                legacy,
+                nChecksum
+            ))
         {
             return false;
         }
@@ -130,8 +138,8 @@ bool DecodeState(const void* data, std::size_t size, std::uint64_t nativeIdentit
         const std::uint32_t nChecksum = previous.nChecksum;
         previous.nChecksum = 0u;
         if (previous.nMagic != kSidecarMagic || previous.nVersion != kCarIsolationSidecarVersion || previous.nSize !=
-            sizeof(previous) || previous.nNativeIdentity != nativeIdentity || previous.nNativeFileSize !=
-            nativeFileSize || !MatchesChecksum(previous, nChecksum))
+            sizeof(previous) || previous.nNativeIdentity != nativeIdentity || previous.nNativeFileSize != nativeFileSize
+            || !MatchesChecksum(previous, nChecksum))
         {
             return false;
         }
@@ -181,8 +189,8 @@ bool DecodeState(const void* data, std::size_t size, std::uint64_t nativeIdentit
         vehicleRecord.nChecksum = 0u;
     }
     if (current.nMagic != kSidecarMagic || (current.nVersion != kCampaignSidecarVersion && current.nVersion !=
-                                            kSidecarVersion && !phoneVersion) || current.nSize != size || size
-        != (modelFleetVersion
+                                            kSidecarVersion && !phoneVersion) || current.nSize != size || size != (
+            modelFleetVersion
                 ? sizeof(SModelFleetSidecarFile)
                 : experienceVersion
                 ? sizeof(SExperienceSidecarFile)
@@ -191,10 +199,15 @@ bool DecodeState(const void* data, std::size_t size, std::uint64_t nativeIdentit
                 : phoneVersion
                 ? sizeof(SPhoneSidecarFile)
                 : sizeof(current)) || current.nNativeIdentity != nativeIdentity || current.nNativeFileSize !=
-        nativeFileSize || !(modelFleetVersion ? MatchesChecksum(modelFleetRecord, nChecksum) :
-            experienceVersion ? MatchesChecksum(experienceRecord, nChecksum) :
-            vehicleVersion ? MatchesChecksum(vehicleRecord, nChecksum) :
-            phoneVersion ? MatchesChecksum(phoneRecord, nChecksum) : MatchesChecksum(current, nChecksum)))
+        nativeFileSize || !(modelFleetVersion
+                                ? MatchesChecksum(modelFleetRecord, nChecksum)
+                                : experienceVersion
+                                ? MatchesChecksum(experienceRecord, nChecksum)
+                                : vehicleVersion
+                                ? MatchesChecksum(vehicleRecord, nChecksum)
+                                : phoneVersion
+                                ? MatchesChecksum(phoneRecord, nChecksum)
+                                : MatchesChecksum(current, nChecksum)))
     {
         return false;
     }
@@ -294,7 +307,7 @@ bool DecodeState(const void* data, std::size_t size, std::uint64_t nativeIdentit
             const auto index = kPromotionFirstBin - unlockBin;
             state.promotionMessages[index] = {
                 static_cast<std::uint8_t>(kFirstPromotionMessageId + index),
-                kPhoneMessagePending,
+                nfs::PhoneMessage::Pending,
                 0u
             };
         }
@@ -305,14 +318,19 @@ bool DecodeState(const void* data, std::size_t size, std::uint64_t nativeIdentit
 
 bool PoliceProfileCodec::IsSupportedSize(std::size_t size)
 {
-    return size == sizeof(SLegacySidecarFile) || size == sizeof(SCarIsolationSidecarFile) ||
-           size == sizeof(SSidecarFile) || size == sizeof(SPhoneSidecarFile) ||
-           size == sizeof(SVehicleSidecarFile) || size == sizeof(SExperienceSidecarFile) ||
-           size == sizeof(SModelFleetSidecarFile);
+    return size == sizeof(SLegacySidecarFile) || size == sizeof(SCarIsolationSidecarFile) || size == sizeof(
+               SSidecarFile) || size == sizeof(SPhoneSidecarFile) || size == sizeof(SVehicleSidecarFile) || size ==
+           sizeof(SExperienceSidecarFile) || size == sizeof(SModelFleetSidecarFile);
 }
 
-bool PoliceProfileCodec::Decode(const void* data, std::size_t size, std::uint64_t nativeIdentity,
-                               std::uint32_t nativeFileSize, SState& state, const char*& migration)
+bool PoliceProfileCodec::Decode(
+    const void* data,
+    std::size_t size,
+    std::uint64_t nativeIdentity,
+    std::uint32_t nativeFileSize,
+    SState& state,
+    const char*& migration
+)
 {
     migration = nullptr;
     if (!data || !IsSupportedSize(size))
@@ -330,8 +348,12 @@ bool PoliceProfileCodec::Decode(const void* data, std::size_t size, std::uint64_
     return true;
 }
 
-bool PoliceProfileCodec::Encode(std::uint64_t nativeIdentity, std::uint32_t nativeFileSize,
-                               const SState& state, Buffer& output)
+bool PoliceProfileCodec::Encode(
+    std::uint64_t nativeIdentity,
+    std::uint32_t nativeFileSize,
+    const SState& state,
+    Buffer& output
+)
 {
     SModelFleetSidecarFile modelFleet{};
     auto& experience = modelFleet.previous;

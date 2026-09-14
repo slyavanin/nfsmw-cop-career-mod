@@ -16,6 +16,7 @@ struct Node
     std::uint8_t locked;
     std::uint8_t padding[game::layout::CarSelectNodePadding];
 };
+
 static_assert(sizeof(Node) == game::layout::CarSelectNodeSize);
 
 void Append(Node* sentinel, Node* node)
@@ -54,20 +55,6 @@ bool CarSelectIterator::Next(CarSelectEntry& entry)
     return true;
 }
 
-CarSelectIterator CarSelectView::GetEntries() const
-{
-    CarSelectIterator result;
-    if (!GetPackageName())
-    {
-        return result;
-    }
-    auto* sentinel = reinterpret_cast<Node*>(static_cast<std::uint8_t*>(m_screen) + game::layout::CarSelectList);
-    result.m_sentinel = sentinel;
-    result.m_next = sentinel->next;
-    result.m_remaining = game::layout::FEPlayerCarRecordCount;
-    return result;
-}
-
 const char* CarSelectView::GetPackageName() const
 {
     if (!GameMemory::IsReadable(m_screen, game::layout::CarSelectSize))
@@ -90,6 +77,20 @@ std::uint32_t CarSelectView::GetSelectedKey() const
     }
     const auto* node = game::Field<Node*>(m_screen, game::layout::CarSelectSelectedNode);
     return GameMemory::IsReadable(node, sizeof(Node)) ? node->key : game::car_record::InvalidKey;
+}
+
+CarSelectIterator CarSelectView::GetEntries() const
+{
+    CarSelectIterator result;
+    if (!GetPackageName())
+    {
+        return result;
+    }
+    auto* sentinel = reinterpret_cast<Node*>(static_cast<std::uint8_t*>(m_screen) + game::layout::CarSelectList);
+    result.m_sentinel = sentinel;
+    result.m_next = sentinel->next;
+    result.m_remaining = game::layout::FEPlayerCarRecordCount;
+    return result;
 }
 
 bool CarSelectView::SetSelectedLocked(bool locked) const

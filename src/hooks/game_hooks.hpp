@@ -51,6 +51,8 @@ using GenericMessageFn = void(CPA_THISCALL*)(
 );
 using ScriptSpawnCopFn = void(CPA_CDECL*)(void*, const char*, bool, bool);
 using CopManagerUpdateFn = void(CPA_THISCALL*)(native::AICopManager*);
+using PursuitCopRequestFn = const char*(CPA_THISCALL*)(native::IPursuit*);
+using PlacePursuitCopFn = bool(CPA_THISCALL*)(native::AICopManager*, native::IPursuit*, native::IVehicle*);
 using PursuitSupportRequestFn = int(CPA_THISCALL*)(native::IPursuit*);
 using SoundAiSyncPursuitFn = void(CPA_THISCALL*)(void*);
 using SoundAiUpdatePoliceVehiclesFn = void(CPA_THISCALL*)(void*);

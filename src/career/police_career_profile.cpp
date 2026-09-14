@@ -866,8 +866,14 @@ bool CPoliceCareerProfile::ReadSidecar(
     }
 
     const char* migration = nullptr;
-    if (!PoliceProfileCodec::Decode(encoded.data(), nFileSize, fingerprint.nIdentity,
-                                    fingerprint.nFileSize, state, migration))
+    if (!PoliceProfileCodec::Decode(
+        encoded.data(),
+        nFileSize,
+        fingerprint.nIdentity,
+        fingerprint.nFileSize,
+        state,
+        migration
+    ))
     {
         return false;
     }
@@ -977,7 +983,7 @@ void CPoliceCareerProfile::AwardExperienceLocked(std::uint32_t reward)
         auto& message = m_state.promotionMessages[index];
         if (message.id == kInvalidPhoneMessageId || message.flags == 0u)
         {
-            message = {static_cast<std::uint8_t>(kFirstPromotionMessageId + index), kPhoneMessagePending, 0u};
+            message = {static_cast<std::uint8_t>(kFirstPromotionMessageId + index), nfs::PhoneMessage::Pending, 0u};
         }
     }
     m_state.nPendingFleetNotificationMask |= static_cast<std::uint16_t>(

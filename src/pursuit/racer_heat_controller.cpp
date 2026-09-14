@@ -88,9 +88,8 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        const nfs::IPerpetratorView perpetrator = g_pGame->pAI->FindPerpetrator(
-            g_pGame->pVehicles->GetVehicle(target.vehicle)
-        );
+        const auto vehicle = g_pGame->pVehicles->GetVehicle(target.vehicle);
+        const nfs::IPerpetratorView perpetrator = g_pGame->pAI->FindPerpetrator(vehicle);
         if (!perpetrator.IsValid())
         {
             ++update.m_nUnavailable;
@@ -111,7 +110,18 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        float targetMinimum = minimum;
+        // Use this car's native ratings, including its performance upgrades,
+        // rather than the player's car or the racer's roster position.
+        // Keep fractions so improvements also matter within a Heat tier.
+        nfs::VehiclePerformance performance{};
+        float vehicleMinimum = minimum;
+        if (vehicle.GetPerformance(performance))
+        {
+            const float rating = (std::min(performance.topSpeed, 1.0f) + std::min(performance.handling, 1.0f) +
+                                  std::min(performance.acceleration, 1.0f)) / 3.0f;
+            vehicleMinimum += (maximum - minimum) * rating;
+        }
+        float targetMinimum = vehicleMinimum;
         const auto pursuit = g_pGame->pAI->GetPursuit(target.pursuit);
         if (pursuit.IsValid())
         {
@@ -136,7 +146,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             const float targetMaximum = authoritativeMaximumValid
                                             ? maximum
                                             : std::max(maximum, std::max(state.maximumHeat, currentHeat));
-            targetMinimum = std::min(std::max(minimum, state.baseHeat), targetMaximum);
+            targetMinimum = std::min(std::max(vehicleMinimum, state.baseHeat), targetMaximum);
             if (state.baseHeat != targetMinimum || state.maximumHeat != targetMaximum)
             {
                 if (!pursuit.SetHeatRange(targetMinimum, targetMaximum))

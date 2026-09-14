@@ -65,9 +65,9 @@ contracts::PursuitMusicRequest CPolicePursuitMusic::Synchronize(const SPolicePur
     }
 
     // The first JoinPending must not interrupt ordinary race music. Once a
-    // confirmed pursuit acquired the flow, a race objective or an explicit
-    // target switch may retain ownership without re-publishing the completed
-    // pursuit as active.
+    // confirmed pursuit acquired the flow, an explicit target switch may
+    // retain ownership without re-publishing the outgoing pursuit. An idle
+    // race awaiting another H request does not keep the completed score.
     if (m_bAcquired && m_pOperation == context.m_pOperation && (
             context.m_bKeepBetweenTargets || context.m_bJoinPending))
     {

@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "core/game_memory.hpp"
+#include "core/calling_conventions.hpp"
 #include "nfs/mw05/native.hpp"
 
 namespace cpa::nfs
@@ -99,6 +100,20 @@ bool CAICopManager::AllowsNewPursuits() const
                m_pNativeManager,
                game::layout::CopManagerNoNewPursuitsOrCops
            ) == 0;
+}
+
+bool CAICopManager::VehicleSpawningEnabled() const
+{
+    if (!IsValid())
+    {
+        return false;
+    }
+    // ICopMgr at primary +0x54, slot 1. The false argument asks about
+    // creation rather than despawning; the native method is read-only.
+    auto* service = reinterpret_cast<std::uint8_t*>(m_pNativeManager) + game::layout::CopManagerCopInterface;
+    using Function = bool(CPA_THISCALL*)(void*, bool);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(service, 1);
+    return function && function(service, false);
 }
 
 int CAICopManager::GetActivePoliceCount() const

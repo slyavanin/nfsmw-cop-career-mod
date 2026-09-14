@@ -53,8 +53,8 @@ game::CARSFX_Container* CPoliceSiren::FindContainer(const game::VehicleAudioStat
     }
     for (auto* container : m_recentContainers)
     {
-        if (GameMemory::IsReadable(container, game::CARSFX_Container::MinimumReadableSize) &&
-            container->State() == state)
+        if (GameMemory::IsReadable(container, game::CARSFX_Container::MinimumReadableSize) && container->State() ==
+            state)
         {
             return container;
         }

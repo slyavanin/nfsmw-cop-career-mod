@@ -23,7 +23,6 @@ inline constexpr std::size_t kVehicleSidecarSize = 1816u;
 inline constexpr std::size_t kExperienceSidecarSize = 1824u;
 inline constexpr std::size_t kNativeProfileNameExtent = 16u;
 inline constexpr std::uint8_t kStarterFleetNotificationMask = 0x01u;
-inline constexpr std::uint8_t kPhoneMessagePending = 0x80u;
 inline constexpr std::uint8_t kInvalidPhoneMessageId = 255u;
 inline constexpr unsigned kFirstPromotionMessageId = 150u;
 inline constexpr std::size_t kPromotionMessageCount = 15;
@@ -34,5 +33,4 @@ inline constexpr long long kMinimumNativeProfileSize = 0x44ll;
 inline constexpr long long kMaximumNativeProfileSize = 0xFFFFFFFFll;
 inline constexpr std::uint32_t kChecksumOffsetBasis = 2166136261u;
 inline constexpr std::uint32_t kChecksumPrime = 16777619u;
-inline constexpr unsigned long kPhoneDeliveryRetryMs = 1000u;
 } // namespace cpa::career

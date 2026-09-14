@@ -7,8 +7,7 @@ namespace cpa::career
 {
 class CPoliceCareerMenu;
 
-// Application-specific promotion content/delivery. Phone and language APIs
-// remain generic; message records stay in the profile at native-visible addresses.
+// Phone application: promotion content and career-profile storage adapter.
 class CareerPromotionMessages final
 {
 public:
@@ -18,7 +17,6 @@ public:
     ~CareerPromotionMessages();
     void Unbind();
     bool Bind(CPoliceCareerProfile& profile, CPoliceCareerMenu& menu, nfs::Phone& phone, nfs::CGameLanguage& language);
-    void Update();
 
 private:
     bool ResolveMessage(unsigned id, nfs::PhoneMessage*& message);
@@ -29,10 +27,7 @@ private:
     CPoliceCareerMenu* m_menu = nullptr;
     nfs::Phone* m_phone = nullptr;
     nfs::CGameLanguage* m_language = nullptr;
-    nfs::PhoneMessage m_absent{kInvalidPhoneMessageId, 0u, 0u};
     char m_text[kPromotionMessageCount][kPhoneTextPartCount][kPhoneTextCapacity]{};
-    DWORD m_lastAttempt = 0;
-    std::uint32_t m_lastIdentity = 0;
-    std::array<nfs::PhoneMessage, kPromotionMessageCount> m_lastMessages{};
+
 };
 } // namespace cpa::career

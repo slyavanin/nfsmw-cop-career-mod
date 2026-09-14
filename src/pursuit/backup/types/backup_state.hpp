@@ -1,27 +1,28 @@
 #pragma once
 
 #include "nfs/mw05/types.hpp"
+#include "nfs/pursuit.hpp"
+#include "world/world_vehicle_ref.hpp"
 
-#include <windows.h>
+#include <array>
 
 namespace cpa::runtime
 {
 struct BackupState
 {
-    // A police race may start with PlayerCar as the only pursuit participant.
-    // Keep a reversible lease on the native AICopManager capacity while its
-    // support-profile spawner brings real AI units into the chase.
-    native::AICopManager* m_pBackupLeaseManager = nullptr;
-    int m_nBackupOriginalMaximum = -1;
     native::IPursuit* m_pBackupPursuit = nullptr;
-    bool m_bInitialSupportGranted = false;
-    bool m_bBackupSpawnObserved = false;
-    // Local initial mobile-unit countdown. Native roadblock requests and
-    // later backup waves remain owned by the game.
-    native::IPursuit* m_pPendingBackupPursuit = nullptr;
-    DWORD m_dwBackupRequestSince = 0;
-    DWORD m_dwBackupFallbackAttemptAt = 0;
-    int m_nBackupLiveUnitsAtRequest = 0;
-    int m_nBackupFallbackAttempts = 0;
+    WorldVehicleRef target;
+    std::array<WorldVehicleRef, 20> participants{};
+    int participantCount = 0;
+    nfs::PursuitStatus speechStatus = nfs::PursuitStatus::Unknown;
+    bool observingManagerUpdate = false;
+    bool requestObserved = false;
+    bool modelReturned = false;
+    bool placementObserved = false;
+    bool placementSucceeded = false;
+    bool requestStateValid = false;
+    nfs::PursuitRuntimeState requestState;
+    char requestedModel[32]{};
+    char lastDiagnostic[512]{};
 };
 } // namespace cpa::runtime

@@ -3,7 +3,6 @@
 #include "nfs/mw05/types.hpp"
 
 #include "core/vector3.hpp"
-#include "nfs/freeroam_racers.hpp"
 #include "nfs/mw05/native.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/racer_heat_controller.hpp"
@@ -11,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include <windows.h>
 
 namespace cpa::runtime
@@ -35,8 +35,10 @@ public:
         return m_racerHeat;
     }
 
-    bool IsRacerDetected(native::IVehicle* playerVehicle, const PursuitTargetContext& target);
-    void UpdatePlayerPursuitObservation(native::IVehicle* playerVehicle, DWORD now);
+    // Shared police visibility policy for detection, pursuit observation and racer markers.
+    bool IsRacerDetected(native::IVehicle* vehicle);
+    bool IsRacerVisibleToPlayer(native::IVehicle* vehicle);
+    void UpdatePlayerPursuitObservation(DWORD now);
     bool DispatchNativeCopToSpeedingRacer(
         native::IVehicle* playerVehicle,
         native::ISimable* playerSimable,
@@ -63,15 +65,32 @@ public:
     );
     void RefreshPursuitTargets(native::IVehicle* playerVehicle, native::ISimable* playerSimable);
     native::ISimable* SelectStableRacer(native::IVehicle* playerVehicle);
-    bool IsTargetPresentInCurrentComponents(const PursuitTargetContext& target);
+    bool IsTargetPresentInWorld(const PursuitTargetContext& target);
     bool IsCurrentWorldTarget(const PursuitTargetContext& target, bool requireStable = true);
     void RefreshFreeRoamTargets(native::IVehicle* playerVehicle, native::ISimable* playerSimable);
     void SynchronizeRacerHeat();
-    PursuitTargetContext* SelectBalancedTarget(native::IVehicle* copVehicle, bool actionableViolationOnly = false);
+    PursuitTargetContext* SelectBalancedTarget(
+        native::IVehicle* copVehicle,
+        bool actionableViolationOnly = false,
+        bool raceTargetsOnly = false
+    );
     void RefreshNativePursuitState();
     void RetargetAllCops(native::IVehicle* playerVehicle, native::ISimable* playerSimable, native::ISimable* racer);
+    void ObserveRaceCopAssignments();
+    void ResetRaceCopAssignments();
 
 private:
+    struct RaceCopAssignment
+    {
+        WorldVehicleRef cop;
+        WorldVehicleRef target;
+        bool awaitingReplacement = false;
+    };
+
+    bool DispatchCopToTarget(native::IVehicle* vehicle, PursuitTargetContext& target);
+    std::vector<RaceCopAssignment> m_raceCopAssignments;
+    native::GRaceParameters* m_copAssignmentRace = nullptr;
+    std::uint32_t m_copAssignmentGeneration = 0;
     native::IPursuit* ResolveExistingPursuitForTarget(PursuitTargetContext& offender);
     bool JoinExistingPursuitTarget(
         native::IVehicle* playerVehicle,
@@ -88,7 +107,6 @@ private:
     );
     bool VehicleCanBePursued(native::IVehicle* vehicle);
     bool IsPoliceVehicle(native::IVehicle* vehicle, native::IVehicleAI* ai);
-    void AssignCopGoal(native::IVehicleAI* ai, PursuitTargetContext* target);
     void RepairCopTargets(native::ISimable* playerSimable);
 
     CRacerHeatController m_racerHeat;

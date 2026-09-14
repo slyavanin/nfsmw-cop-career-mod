@@ -53,7 +53,6 @@ set(CPA_GAME_SOURCES
 
         src/pursuit/backup/backup_component.cpp
         src/pursuit/backup/backup_component.hpp
-        src/pursuit/backup/constants/backup_constants.hpp
         src/pursuit/backup/types/backup_state.hpp
 
         src/campaign/enums/police_campaign_enums.hpp
@@ -108,6 +107,7 @@ set(CPA_GAME_SOURCES
         src/hooks/game_hook_installer.hpp
         src/hooks/game_hooks.hpp
         src/hooks/install_audio.cpp
+        src/hooks/install_police_notifications.cpp
         src/hooks/install_frontend.cpp
         src/hooks/install_pursuit.cpp
         src/hooks/install_race.cpp
@@ -155,8 +155,8 @@ set(CPA_GAME_SOURCES
         src/nfs/feng_package.hpp
         src/nfs/feng_screen_factory_registry.cpp
         src/nfs/feng_screen_factory_registry.hpp
-        src/nfs/freeroam_racers.cpp
-        src/nfs/freeroam_racers.hpp
+        src/world/vehicle_population.cpp
+        src/world/vehicle_population.hpp
         src/nfs/frontend_dialog.cpp
         src/nfs/frontend_dialog.hpp
         src/nfs/hud_minimap.cpp
@@ -186,6 +186,12 @@ set(CPA_GAME_SOURCES
         src/nfs/race_status.cpp
         src/nfs/race_parameters.cpp
         src/nfs/race_status.hpp
+        src/nfs/police_speech_events.cpp
+        src/nfs/police_speech_events.hpp
+        src/audio/police_report_queue.hpp
+        src/audio/police_radio_events.cpp
+        src/audio/police_radio_rollover.cpp
+        src/audio/police_radio_native_events.cpp
         src/nfs/sound_ai.cpp
         src/nfs/audio_manager.cpp
         src/nfs/simulation_clock.cpp
@@ -197,9 +203,14 @@ set(CPA_GAME_SOURCES
         src/nfs/player_car_database.cpp
         src/nfs/car_sfx.cpp
         src/nfs/vehicle_perception.cpp
+        src/nfs/vehicle_customization.cpp
+        src/nfs/racer_factory.cpp
+        src/nfs/opponent_generator.cpp
+        src/nfs/racer_catchup.cpp
         src/nfs/vehicle_interface_handles.cpp
         src/nfs/vehicle_audio.cpp
         src/nfs/sound_ai.hpp
+        src/nfs/vehicle_list.cpp
         src/nfs/vehicle.cpp
         src/nfs/pursuit_ai.cpp
         src/nfs/vehicle.hpp
@@ -263,6 +274,9 @@ set(CPA_GAME_SOURCES
 
         src/runtime/constants/runtime_constants.hpp
         src/player/enums/police_player_lifecycle_enums.hpp
+        src/world/world_system.cpp
+        src/world/world_lifecycle.cpp
+        src/world/world_vehicle_registry.cpp
         src/player/police_player_lifecycle.cpp
         src/player/police_player_lifecycle.hpp
         src/runtime/platform_system.hpp
@@ -312,6 +326,19 @@ if (MINGW)
 endif ()
 
 if (CPA_BUILD_LOAD_TEST)
+    add_executable(CopPlayerPoliceReportTest
+            tests/police_report_queue_test.cpp
+            src/nfs/police_speech_events.cpp
+    )
+    target_include_directories(CopPlayerPoliceReportTest PRIVATE src)
+    set_target_properties(CopPlayerPoliceReportTest PROPERTIES
+            CXX_STANDARD 17
+            CXX_STANDARD_REQUIRED YES
+    )
+    if (MINGW)
+        target_compile_options(CopPlayerPoliceReportTest PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_link_options(CopPlayerPoliceReportTest PRIVATE -static -static-libgcc -static-libstdc++)
+    endif ()
     add_executable(CopPlayerAllyLoadTest tests/load_test.cpp)
     add_executable(CopPlayerAllyCoreTest tests/core_test.cpp ${CPA_GAME_SOURCES})
     target_compile_definitions(CopPlayerAllyCoreTest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

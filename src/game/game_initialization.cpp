@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "nfs/racer_catchup.hpp"
 
 #include "nfs/mw05/executable_profile.hpp"
 #include "runtime/constants/runtime_constants.hpp"
@@ -120,6 +121,11 @@ DWORD CGame::Initialize()
     pPlatform->HookInstaller().InstallRacerBustedUpdateRanksHook();
     pPlatform->HookInstaller().InstallVehicleForceStopOffHook();
     pPlatform->HookInstaller().InstallRacerDriveTaskArrestHook();
+    pPlatform->DebugWrite(
+        nfs::RacerCatchup::Install()
+            ? "police race catch-up skill corrections disabled"
+            : "racer catch-up profile mismatch or patch failure; native behavior retained where unpatched"
+    );
     pPlatform->HookInstaller().InstallOffRoadPerpetratorGuard();
     pPlatform->InstallFinalAudioSnapshotHook();
     pPlatform->HookInstaller().InstallSoundControlFlagHook();

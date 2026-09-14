@@ -107,6 +107,36 @@ int CPA_THISCALL CPlatformSystem::HookPursuitSupportRequest(native::IPursuit* pu
     return g_pGame->pPursuit->pBackup->OnPursuitSupportRequest(pursuit);
 }
 
+native::Attrib::Gen::pursuitlevels* CPA_THISCALL CPlatformSystem::HookContingentProfile(void* pursuitPrimary)
+{
+    auto* pursuit = reinterpret_cast<native::IPursuit*>(
+        static_cast<std::uint8_t*>(pursuitPrimary) + game::layout::PursuitInterfaceOffset);
+    return g_pGame->pPursuit->pBackup->GetContingentProfile(pursuit);
+}
+
+bool CPA_THISCALL CPlatformSystem::HookContingentUsesHeatBudget(native::IPursuit* pursuit)
+{
+    return g_pGame->pPursuit->pBackup->ContingentUsesHeatBudget(pursuit);
+}
+
+const char* CPA_THISCALL CPlatformSystem::HookPursuitCopRequest(native::IPursuit* pursuit)
+{
+    const char* model = g_pGame->pPlatform->Hooks().m_pPursuitCopRequest(pursuit);
+    g_pGame->pPursuit->pBackup->ObserveCopRequest(pursuit, model);
+    return model;
+}
+
+bool CPA_THISCALL CPlatformSystem::HookPlacePursuitCop(
+    native::AICopManager* manager,
+    native::IPursuit* pursuit,
+    native::IVehicle* vehicle
+)
+{
+    const bool placed = g_pGame->pPlatform->Hooks().m_pPlacePursuitCop(manager, pursuit, vehicle);
+    g_pGame->pPursuit->pBackup->ObserveCopPlacement(pursuit, placed);
+    return placed;
+}
+
 void CPA_THISCALL CPlatformSystem::HookSoundAiSyncPursuit(void* soundAi)
 {
     g_pGame->pSound->OnSoundAiSyncPursuit(soundAi);
@@ -250,6 +280,10 @@ GameHookCallbacks CPlatformSystem::CreateHookCallbacks()
     callbacks.HookMusicFlowStopInteractive = &HookMusicFlowStopInteractive;
     callbacks.HookNotifyRaceFinished = &HookNotifyRaceFinished;
     callbacks.HookPursuitSupportRequest = &HookPursuitSupportRequest;
+    callbacks.HookContingentProfile = &HookContingentProfile;
+    callbacks.HookContingentUsesHeatBudget = &HookContingentUsesHeatBudget;
+    callbacks.HookPursuitCopRequest = &HookPursuitCopRequest;
+    callbacks.HookPlacePursuitCop = &HookPlacePursuitCop;
     callbacks.HookRacerBustedUpdateRanks = &HookRacerBustedUpdateRanks;
     callbacks.HookRacerDriveTaskUpdate = &HookRacerDriveTaskUpdate;
     callbacks.HookScriptSpawnCop = &HookScriptSpawnCop;

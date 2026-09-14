@@ -13,7 +13,7 @@ namespace cpa::runtime
 {
 using nfs::CAICopManager;
 
-// Owns the backup request countdown, capacity lease and fallback spawn attempts.
+// Adapts native contingent policy and observes the game-owned reinforcement lifecycle.
 class BackupComponent final
 {
 public:
@@ -22,18 +22,18 @@ public:
     BackupComponent& operator=(const BackupComponent&) = delete;
 
     void ResetPoliceBackupObservation();
-    float BackupCountdownSeconds(native::IPursuit* pursuit, DWORD now) const;
-    void AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit, DWORD now) const;
-    void SynchronizePoliceBackup(native::AICopManager* nativeManager, bool mayDispatchFallback = false);
+    float BackupCountdownSeconds(native::IPursuit* pursuit) const;
+    void AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit) const;
+    void SynchronizePoliceBackup(native::AICopManager* nativeManager, bool afterNativeUpdate = false);
     int OnPursuitSupportRequest(native::IPursuit* pursuit);
+    native::Attrib::Gen::pursuitlevels* GetContingentProfile(native::IPursuit* pursuit) const;
+    bool ContingentUsesHeatBudget(native::IPursuit* pursuit) const;
+    void ObserveCopRequest(native::IPursuit* pursuit, const char* model);
+    void ObserveCopPlacement(native::IPursuit* pursuit, bool placed);
 
 private:
-    void BeginBackupCountdown(native::IPursuit* pursuit, int liveUnits, DWORD now);
-    void ResetPendingBackupCountdown();
-    bool ReleasePoliceBackupCapacityLease();
-    bool EnsurePoliceBackupCapacity(const CAICopManager& manager);
-    bool DispatchPoliceBackupAtSafeTransform(native::ISimable* targetSimable, int attempt);
-
+    void ObserveParticipants(const nfs::IPursuitView& pursuit, bool baseline);
+    void LogNativeSpawnResult(const CAICopManager& manager, const nfs::IPursuitView& pursuit);
     BackupState m_backupState;
 };
 } // namespace cpa::runtime

@@ -25,17 +25,6 @@ void* CFEngPackage::Load(void* manager, std::uint32_t category) const
     return load ? load(manager, m_szPackageName, category) : nullptr;
 }
 
-bool CFEngPackage::MatchesNativePackage(const void* package) const
-{
-    if (!m_szPackageName || !GameMemory::IsReadable(package, game::layout::FEPackageName + sizeof(void*)))
-    {
-        return false;
-    }
-    const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
-    return GameMemory::IsReadable(name, std::strlen(m_szPackageName) + 1u) &&
-           lstrcmpiA(name, m_szPackageName) == 0;
-}
-
 bool CFEngPackage::IsLoaded() const
 {
     void* pManager = GetManager();
@@ -53,6 +42,16 @@ bool CFEngPackage::IsLoaded() const
         return false;
     }
     return isPackageLoaded(pManager, m_szPackageName);
+}
+
+bool CFEngPackage::MatchesNativePackage(const void* package) const
+{
+    if (!m_szPackageName || !GameMemory::IsReadable(package, game::layout::FEPackageName + sizeof(void*)))
+    {
+        return false;
+    }
+    const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
+    return GameMemory::IsReadable(name, std::strlen(m_szPackageName) + 1u) && lstrcmpiA(name, m_szPackageName) == 0;
 }
 
 CFEText CFEngPackage::ResolveTextNode(std::uint32_t nObjectHash) const

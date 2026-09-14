@@ -68,6 +68,7 @@ bool GameHookInstaller::InstallPoliceMinimapVisibilityHook()
 
 bool GameHookInstaller::InstallHudTickHook()
 {
+    InstallPoliceTakedownNotificationHook();
     auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::HudWidgetArray) + sizeof(void*));
     if (!GameMemory::IsReadable(slot))
     {

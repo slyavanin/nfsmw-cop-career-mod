@@ -126,7 +126,7 @@ private:
     void DebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice);
     void LogPlayerSoundAiRegistration(const SoundAiRegistrationUpdate& update, int rosterBefore, int rosterAfter);
     bool PlayerHasPursuitSight(native::IPursuit* pursuit);
-    void SynchronizePlayerSpeechContext(void* soundAi);
+    bool SynchronizePlayerSpeechContext(void* soundAi);
     bool EnsurePlayerSiren(game::CARSFX_Container* owner, game::VehicleAudioState* audioState);
     void SubmitPlayerSirenMixer();
     void SetPlayerSirenMixerMuted(bool shouldMute);

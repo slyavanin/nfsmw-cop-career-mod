@@ -13,9 +13,7 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
 )
 {
     SoundAiRegistrationUpdate update{};
-    native::IActivity* desiredActivity = shouldRegister
-                                             ? m_speech.ResolveActivity(copManager)
-                                             : nullptr;
+    native::IActivity* desiredActivity = shouldRegister ? m_speech.ResolveActivity(copManager) : nullptr;
     const bool validIdentity = GameMemory::IsReadable(playerVehicle) && GameMemory::IsReadable(playerSimable);
 
     if (shouldRegister && !desiredActivity)
@@ -41,10 +39,7 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
         if (m_speech.IsSupportedActivity(activity_))
         {
             update.voiceActorRemoveAttempted = true;
-            update.voiceActorRemoveSucceeded = m_speech.RemovePoliceVoiceActor(
-                activity_,
-                voiceActorId_
-            );
+            update.voiceActorRemoveSucceeded = m_speech.RemovePoliceVoiceActor(activity_, voiceActorId_);
         }
         if (ownsActivityAttachment_ && m_speech.IsSupportedActivity(activity_) && GameMemory::IsReadable(vehicle_))
         {
@@ -56,7 +51,9 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
             // A stock PlayerCar is already attached to SoundAI through its
             // native IAttachable. The voice registration borrows that graph
             // edge and must not detach an attachment owned by the game.
-            update.staleRegistrationForgotten = !m_speech.IsSupportedActivity(activity_) || !GameMemory::IsReadable(vehicle_);
+            update.staleRegistrationForgotten = !m_speech.IsSupportedActivity(activity_) || !GameMemory::IsReadable(
+                                                    vehicle_
+                                                );
         }
         activity_ = nullptr;
         vehicle_ = nullptr;

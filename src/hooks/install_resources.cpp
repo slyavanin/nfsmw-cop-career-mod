@@ -15,12 +15,13 @@ bool CLzcResourceLoader::Install(LogFn log)
     {
         return s_instance == this;
     }
-    if (s_instance && s_instance != this) { return false; }
+    if (s_instance && s_instance != this)
+    {
+        return false;
+    }
     m_log = log;
 
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::CreateResourceFile
-    ));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::CreateResourceFile));
     constexpr std::size_t stolenSize = sizeof(profile::kExpectedCreateResourceFilePrologue);
     if (!GameMemory::IsReadable(target, stolenSize) || std::memcmp(
             target,
@@ -42,8 +43,10 @@ bool CLzcResourceLoader::Install(LogFn log)
     const auto start = reinterpret_cast<StartResourceFileFn>(GameMemory::Rebase(
         game::address::function::StartResourceFile
     ));
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(start)) || !GameMemory::IsReadable(reinterpret_cast<const void*>(start), sizeof(profile::kExpectedStartResourceFilePrologue))
-        || std::memcmp(
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(start)) || !GameMemory::IsReadable(
+            reinterpret_cast<const void*>(start),
+            sizeof(profile::kExpectedStartResourceFilePrologue)
+        ) || std::memcmp(
             reinterpret_cast<const void*>(start),
             profile::kExpectedStartResourceFilePrologue,
             sizeof(profile::kExpectedStartResourceFilePrologue)
@@ -78,5 +81,4 @@ bool CLzcResourceLoader::Install(LogFn log)
     Log("declarative ResourceFile registry installed before native archive phases");
     return true;
 }
-
 }

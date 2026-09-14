@@ -38,6 +38,7 @@ namespace cpa::career
 constexpr std::uint32_t invalidKey = game::car_record::InvalidKey;
 constexpr std::uint32_t buyAccepted = 0x6F56DDB1u;
 constexpr std::uint32_t buyCancelled = 0x6F56DDB2u;
+
 static void* NativeProfile()
 {
     return nfs::FrontendDatabaseView::Get().GetUserProfile().GetNativeObject();
@@ -76,8 +77,8 @@ static bool HasReplacementPoliceCar(void* screen)
     nfs::CarSelectEntry entry{};
     while (entries.Next(entry))
     {
-        if (entry.key != selected && entry.key != invalidKey &&
-            CFrontendCareer::PoliceVehicleIndex(entry.key) < kPoliceFleetVehicleCount)
+        if (entry.key != selected && entry.key != invalidKey && CFrontendCareer::PoliceVehicleIndex(entry.key) <
+            kPoliceFleetVehicleCount)
         {
             return true;
         }
@@ -88,21 +89,11 @@ static bool HasReplacementPoliceCar(void* screen)
 using BuildList = void(CPA_THISCALL*)(void*);
 using RecordValue = std::uint32_t(CPA_THISCALL*)(void*);
 
-const char* CPoliceGarage::Text(const char* english, const wchar_t* russian, char* buffer, int size)
-{
-    lstrcpynA(buffer, english, size);
-    const auto& language = *g_pGame->pFrontend->pLanguage;
-    if (language.IsLanguage(game::frontend_language::Russian))
-    {
-        language.EncodeText(russian, buffer, size);
-    }
-    return buffer;
-}
-
 std::uint32_t CPoliceGarage::Price(void* record)
 {
-    if (installed && Dealer() && nfs::CarRecordView(record).CanReadKey() &&
-        CFrontendCareer::PoliceVehicleIndex(nfs::CarRecordView(record).GetKey()) < kPoliceFleetVehicleCount)
+    if (installed && Dealer() && nfs::CarRecordView(record).CanReadKey() && CFrontendCareer::PoliceVehicleIndex(
+            nfs::CarRecordView(record).GetKey()
+        ) < kPoliceFleetVehicleCount)
     {
         return 0u;
     }
@@ -171,6 +162,17 @@ void CPoliceGarage::BuildDealerList(void* screen)
     selector.RestoreSelection(availableCount);
 }
 
+const char* CPoliceGarage::Text(const char* english, const wchar_t* russian, char* buffer, int size)
+{
+    lstrcpynA(buffer, english, size);
+    const auto& language = *g_pGame->pFrontend->pLanguage;
+    if (language.IsLanguage(game::frontend_language::Russian))
+    {
+        language.EncodeText(russian, buffer, size);
+    }
+    return buffer;
+}
+
 static void* CPA_FASTCALL Sms(void* nativeCareer, void*, unsigned id)
 {
     return g_pGame->pPhone->FindMessage(nativeCareer, id);
@@ -179,16 +181,6 @@ static void* CPA_FASTCALL Sms(void* nativeCareer, void*, unsigned id)
 static const char* CPA_FASTCALL Localized(void* nativeContext, std::uint32_t key)
 {
     return g_pGame->pFrontend->pLanguage->FindText(key, nativeContext);
-}
-
-std::uint32_t CPA_FASTCALL CPoliceGarage::HookPrice(void* record, void*)
-{
-    return g_pGame->pCareer->pGarage->Price(record);
-}
-
-void CPA_FASTCALL CPoliceGarage::HookBuildDealerList(void* screen, void*)
-{
-    g_pGame->pCareer->pGarage->BuildDealerList(screen);
 }
 
 bool CPoliceGarage::Install(
@@ -210,13 +202,21 @@ bool CPoliceGarage::Install(
     // Register both providers before making any native entry point reachable.
     if (!messages.Bind(*profile, *menu, *g_pGame->pPhone, *g_pGame->pFrontend->pLanguage))
     {
-        if (logger) { logger("Police promotion message provider registration failed"); }
+        if (logger)
+        {
+            logger("Police promotion message provider registration failed");
+        }
         return false;
     }
     auto& hooks = g_pGame->pPlatform->HookInstaller().Garage();
-    if (!hooks.Install(logger, reinterpret_cast<const void*>(&HookBuildDealerList),
-                       reinterpret_cast<const void*>(&HookPrice), reinterpret_cast<const void*>(&Sms),
-                       reinterpret_cast<const void*>(&Localized), kPromotionMessageEnd - 1u))
+    if (!hooks.Install(
+        logger,
+        reinterpret_cast<const void*>(&HookBuildDealerList),
+        reinterpret_cast<const void*>(&HookPrice),
+        reinterpret_cast<const void*>(&Sms),
+        reinterpret_cast<const void*>(&Localized),
+        kPromotionMessageEnd - 1u
+    ))
     {
         messages.Unbind();
         return false;
@@ -409,10 +409,12 @@ void CPoliceGarage::PrepareRefresh(void* screen)
     {
         return;
     }
-    nfs::CarSelectView(screen).SetSelectedLocked(!g_pGame->pCareer->pFleet->IsUnlocked(
-        profile->State().ServiceBin(),
-        g_pGame->pCareer->pFleet->Vehicles()[index]
-    ));
+    nfs::CarSelectView(screen).SetSelectedLocked(
+        !g_pGame->pCareer->pFleet->IsUnlocked(
+            profile->State().ServiceBin(),
+            g_pGame->pCareer->pFleet->Vehicles()[index]
+        )
+    );
 }
 
 void CPoliceGarage::OnRefresh(void* screen)
@@ -494,6 +496,16 @@ void CPoliceGarage::OnPackageReady(const char* packageName)
     {
         PresentVehicleArrests(key);
     }
+}
+
+std::uint32_t CPA_FASTCALL CPoliceGarage::HookPrice(void* record, void*)
+{
+    return g_pGame->pCareer->pGarage->Price(record);
+}
+
+void CPA_FASTCALL CPoliceGarage::HookBuildDealerList(void* screen, void*)
+{
+    g_pGame->pCareer->pGarage->BuildDealerList(screen);
 }
 
 void CPoliceGarage::PresentVehicleArrests(std::uint32_t key)

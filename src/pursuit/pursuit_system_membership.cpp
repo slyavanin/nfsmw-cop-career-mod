@@ -198,6 +198,10 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
 
     if (!g_pGame->pAI->GetPursuit(nativePursuit).IsValid())
     {
+        // Clear the failed registration before rollback. A synchronous
+        // AddVehicle below can restore a new valid registration this frame.
+        m_pursuit.NativePursuit() = nullptr;
+        m_pursuit.RegisteredVehicle() = nullptr;
         if (g_pGame->pPlayer->Session().IsActive())
         {
             m_pursuit.GetTargetSelector().CancelSwitch();
@@ -239,8 +243,6 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
                     : "native police-player pursuit join timed out"
             );
         }
-        m_pursuit.NativePursuit() = nullptr;
-        m_pursuit.RegisteredVehicle() = nullptr;
         return;
     }
 
@@ -506,6 +508,9 @@ void CPursuitSystem::OnRegisterPolicePlayerWithNewPursuitTask(
 
 void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
 {
+    g_pGame->RefreshWorld();
+    // Remember the offender before native busted cleanup clears cop targets.
+    m_targeting.ObserveRaceCopAssignments();
     const auto copManager = g_pGame->pAI->GetCopManager(manager);
     if (!PoliceRuntimeHooksActive())
     {
@@ -522,6 +527,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
         // observable. AICopManager still completes this update, making
         // this the last safe point at which to detach the outgoing
         // PlayerCar from SoundAI and its pursuit.
+        g_pGame->RefreshWorld();
         CompletePoliceWorldTransitionCleanup();
         return;
     }
@@ -571,6 +577,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
         g_pGame->pPlayer->PolicePlayer().GetPursuitAI().SetNativePursuitRetention(false);
     }
     g_pGame->pPlatform->Hooks().m_pCopManagerUpdate(manager);
+    m_targeting.ObserveRaceCopAssignments();
     m_backup.SynchronizePoliceBackup(manager, true);
 
     if (m_pursuit.RequestInFlightVehicle())
@@ -583,7 +590,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
         const DWORD now = GetTickCount();
         ReconcilePolicePlayerPursuitMembership(g_pGame->pPlayer->PolicePlayer().GetVehicle());
         SynchronizePolicePlayerPursuit(g_pGame->pPlayer->PolicePlayer().GetVehicle(), now);
-        m_targeting.UpdatePlayerPursuitObservation(g_pGame->pPlayer->PolicePlayer().GetVehicle(), now);
+        m_targeting.UpdatePlayerPursuitObservation(now);
     }
     g_pGame->pSound->SynchronizePoliceRadioContext();
 }

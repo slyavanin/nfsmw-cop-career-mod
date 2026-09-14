@@ -17,9 +17,19 @@ public:
     // Returned text is borrowed; the provider owns its storage.
     using TextSource = bool (*)(void* owner, std::uint32_t key, const char*& text);
     bool AddTextSource(TextSource source, void* owner);
-    void RemoveTextSource(void* owner) { m_sources.Remove(owner); }
+
+    void RemoveTextSource(void* owner)
+    {
+        m_sources.Remove(owner);
+    }
+
     const char* FindText(std::uint32_t hash, void* nativeContext = nullptr) const;
-    void SetOriginalLookup(const void* original) { m_originalLookup = original; }
+
+    void SetOriginalLookup(const void* original)
+    {
+        m_originalLookup = original;
+    }
+
     const char* FindNativeText(std::uint32_t hash);
     static std::uint32_t HashKey(const char* name);
     bool IsLanguage(std::uint32_t language) const;

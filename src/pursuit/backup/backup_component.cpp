@@ -1,21 +1,16 @@
 #include "pursuit/backup/backup_component.hpp"
 #include "nfs/mw05/types.hpp"
 
-#include "pursuit/backup/constants/backup_constants.hpp"
-#include "core/code_patch.hpp"
-#include "core/constants/numeric_constants.hpp"
-#include "core/vector3.hpp"
+#include "core/game_memory.hpp"
 #include "hooks/game_hooks.hpp"
 #include "hooks/police_hook_state.hpp"
 #include "nfs/cop_manager.hpp"
 #include "game/game.hpp"
 #include "nfs/pursuit.hpp"
+#include "audio/sound_system.hpp"
 #include "nfs/vehicle.hpp"
 #include "pursuit/pursuit_system.hpp"
-#include "race/race_system.hpp"
-#include "runtime/types/police_configuration.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -25,7 +20,6 @@ namespace cpa::runtime
 {
 using nfs::CAICopManager;
 using nfs::IPursuitView;
-using nfs::ISimableView;
 using nfs::IVehicleView;
 using nfs::PursuitStatus;
 
@@ -33,58 +27,27 @@ using namespace cpa::hooks;
 
 void BackupComponent::ResetPoliceBackupObservation()
 {
-    m_backupState.m_pBackupPursuit = nullptr;
-    m_backupState.m_bInitialSupportGranted = false;
-    m_backupState.m_bBackupSpawnObserved = false;
-    m_backupState.m_pPendingBackupPursuit = nullptr;
-    m_backupState.m_dwBackupRequestSince = 0;
-    m_backupState.m_dwBackupFallbackAttemptAt = 0;
-    m_backupState.m_nBackupLiveUnitsAtRequest = 0;
-    m_backupState.m_nBackupFallbackAttempts = 0;
+    m_backupState = {};
 }
 
-float BackupComponent::BackupCountdownSeconds(native::IPursuit* pursuit, DWORD now) const
+float BackupComponent::BackupCountdownSeconds(native::IPursuit* pursuit) const
 {
-    const auto nativePursuit = g_pGame->pAI->GetPursuit(pursuit);
-    // IPursuit slot 70 returns a shared state timer (+21Ch). Only state 1
-    // identifies a backup countdown; cooldown and initial-chase timers
-    // must not be presented as arriving reinforcements.
-    if (nativePursuit.GetPursuitStatus() == PursuitStatus::BackupRequested)
-    {
-        const float remaining = nativePursuit.GetTimeToBackupSpawned();
-        if (std::isfinite(remaining) && remaining > 0.0f)
-        {
-            return remaining;
-        }
-    }
-    // The initial support bridge can have no native wave countdown.
-    // Its bounded deadline is a fallback, never a veto on later waves.
-    if (!pursuit || m_backupState.m_pPendingBackupPursuit != pursuit || !m_backupState.m_dwBackupRequestSince || !
-        g_pGame->pPlatform->Configuration().m_dwBackupArrivalMs)
+    const IPursuitView view(pursuit);
+    if (!view.IsValid() || view.IsPerpBusted() || view.GetPursuitStatus() != PursuitStatus::BackupRequested)
     {
         return 0.0f;
     }
-    const DWORD elapsed = now - m_backupState.m_dwBackupRequestSince;
-    if (elapsed >= g_pGame->pPlatform->Configuration().m_dwBackupArrivalMs)
-    {
-        return 0.0f;
-    }
-    return static_cast<float>(g_pGame->pPlatform->Configuration().m_dwBackupArrivalMs - elapsed) /
-           numeric::MillisecondsPerSecond;
+    const float remaining = view.GetTimeToBackupSpawned();
+    return std::isfinite(remaining) && remaining > 0.0f ? remaining : 0.0f;
 }
 
-void BackupComponent::AppendBackupCountdownToHudText(
-    char* text,
-    int textCapacity,
-    native::IPursuit* pursuit,
-    DWORD now
-) const
+void BackupComponent::AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit) const
 {
     if (!text || textCapacity <= 1)
     {
         return;
     }
-    const float remaining = BackupCountdownSeconds(pursuit, now);
+    const float remaining = BackupCountdownSeconds(pursuit);
     if (!std::isfinite(remaining) || remaining <= 0.0f)
     {
         return;
@@ -101,282 +64,277 @@ void BackupComponent::AppendBackupCountdownToHudText(
     lstrcpynA(text + length, suffix, textCapacity - length);
 }
 
-void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManager, bool mayDispatchFallback)
+void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManager, bool afterNativeUpdate)
 {
-    const auto manager = g_pGame->pAI->GetCopManager(nativeManager);
     if (!g_pGame->pPursuit->PoliceRuntimeHooksActive())
     {
         ResetPoliceBackupObservation();
-        ReleasePoliceBackupCapacityLease();
         return;
     }
-
-    if (g_pGame->pRace->PoliceArrestRaceActive())
-    {
-        EnsurePoliceBackupCapacity(manager);
-    }
-    else
-    {
-        ReleasePoliceBackupCapacityLease();
-    }
-    native::IPursuit* pursuit = g_pGame->pPursuit->Pursuit().NativePursuit();
-    if (!g_pGame->pAI->GetPursuit(pursuit).IsValid())
+    const IPursuitView pursuit(g_pGame->pPursuit->Pursuit().NativePursuit());
+    if (!pursuit.IsValid())
     {
         ResetPoliceBackupObservation();
         return;
     }
-
-    if (m_backupState.m_pBackupPursuit != pursuit)
+    const auto target = g_pGame->pWorld->TrackVehicle(
+        g_pGame->pVehicles->GetSimable(pursuit.GetTargetSimable()).GetVehicle()
+    );
+    if (!target.handle)
     {
-        m_backupState.m_pBackupPursuit = pursuit;
-        m_backupState.m_bInitialSupportGranted = false;
-        m_backupState.m_bBackupSpawnObserved = false;
-        ResetPendingBackupCountdown();
+        ResetPoliceBackupObservation();
+        return;
     }
-
-    const int liveUnits = g_pGame->pAI->GetPursuit(pursuit).GetNumCops();
-    const auto roster = manager.GetPoliceVehicleRoster();
-    const int managedUnits = roster.IsValid() ? roster.GetCount() : -1;
-    const DWORD now = GetTickCount();
-    const auto status = g_pGame->pAI->GetPursuit(pursuit).GetPursuitStatus();
-    if (!m_backupState.m_bInitialSupportGranted)
+    const bool baseline = m_backupState.m_pBackupPursuit != pursuit.GetNativeObject() || target.handle != m_backupState.
+                          target.handle || target.generation != m_backupState.target.generation;
+    if (baseline)
     {
-        m_backupState.m_bInitialSupportGranted = true;
-        if (liveUnits == 1 && status == PursuitStatus::InitialChase)
-        {
-            BeginBackupCountdown(pursuit, liveUnits, now);
-        }
+        ResetPoliceBackupObservation();
+        m_backupState.m_pBackupPursuit = pursuit.GetNativeObject();
+        m_backupState.target = target;
+        ObserveParticipants(pursuit, true);
     }
-    // The manager's roadblock queue is independent of this mobile unit.
-    // Do not consume or cancel a roadblock when a mobile cop joins.
-    const bool trackedRequestCompleted = m_backupState.m_pPendingBackupPursuit == pursuit && liveUnits > m_backupState.
-                                         m_nBackupLiveUnitsAtRequest;
-    if (trackedRequestCompleted || nfs::IsCompletedPursuit(status, g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted()))
+    if (!afterNativeUpdate)
     {
-        ResetPendingBackupCountdown();
+        m_backupState.observingManagerUpdate = true;
+        m_backupState.requestObserved = false;
+        m_backupState.modelReturned = false;
+        m_backupState.placementObserved = false;
+        m_backupState.placementSucceeded = false;
+        m_backupState.requestStateValid = false;
+        m_backupState.requestedModel[0] = '\0';
+        return;
     }
-    else if (m_backupState.m_pPendingBackupPursuit == pursuit && mayDispatchFallback && !g_pGame->pAI->
-             GetPursuit(pursuit).IsInCooldown() && m_backupState.m_nBackupFallbackAttempts <
-             kBackupFallbackMaximumAttempts && static_cast<LONG>(now - m_backupState.m_dwBackupFallbackAttemptAt) >= 0
-             && g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle[0])
+    ObserveParticipants(pursuit, baseline);
+    const auto status = pursuit.GetPursuitStatus();
+    if (!baseline && status == PursuitStatus::BackupRequested && m_backupState.speechStatus !=
+        PursuitStatus::BackupRequested)
     {
-        native::ISimable* target = g_pGame->pAI->GetTarget(
-            g_pGame->pAI->GetPursuit(pursuit).GetTarget().GetNativeObject()
-        ).GetSimable();
-        if (target && target == g_pGame->pPlayer->Session().activeTarget)
-        {
-            const int attempt = m_backupState.m_nBackupFallbackAttempts;
-            bool dispatched = DispatchPoliceBackupAtSafeTransform(target, attempt);
-            if (!dispatched && attempt == 0 && g_pGame->pPlatform->Hooks().m_pScriptSpawnCop)
-            {
-                g_pGame->pPlatform->Hooks().m_pScriptSpawnCop(
-                    target,
-                    g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle,
-                    true,
-                    false
-                );
-                dispatched = true;
-            }
-            ++m_backupState.m_nBackupFallbackAttempts;
-            m_backupState.m_dwBackupFallbackAttemptAt = now + kBackupFallbackRetryMs;
-            static constexpr std::size_t kLineCapacity = 288;
-            char line[kLineCapacity]{};
-            wsprintfA(
-                line,
-                "backup arrival fallback: pursuit=%p target=%p vehicle=%s attempt=%ld/%ld serviceDispatched=%ld",
-                pursuit,
-                target,
-                g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle,
-                attempt + 1,
-                kBackupFallbackMaximumAttempts,
-                dispatched ? 1L : 0L
-            );
-            g_pGame->pPlatform->LogMessage(line);
-        }
+        g_pGame->pSound->Radio().QueueReport(
+            nfs::PoliceSpeechEvent::InitialBackup,
+            pursuit.GetNativeObject(),
+            GetTickCount()
+        );
     }
-
-    if (liveUnits > 1 || managedUnits > 0)
+    m_backupState.speechStatus = status;
+    if (m_backupState.observingManagerUpdate)
     {
-        if (!m_backupState.m_bBackupSpawnObserved)
-        {
-            static constexpr std::size_t kLineCapacity = 176;
-            char line[kLineCapacity]{};
-            wsprintfA(
-                line,
-                "native police backup observed: pursuit=%p live=%ld managed=%ld",
-                pursuit,
-                liveUnits,
-                managedUnits
-            );
-            g_pGame->pPlatform->LogMessage(line);
-            m_backupState.m_bBackupSpawnObserved = true;
-        }
+        LogNativeSpawnResult(CAICopManager(nativeManager), pursuit);
     }
+    m_backupState.observingManagerUpdate = false;
 }
 
 int BackupComponent::OnPursuitSupportRequest(native::IPursuit* pursuit)
 {
     // This hook is IPursuit::RequestRoadBlock, not the mobile support queue.
     // Never synthesize a roadblock to seed the first reinforcement.
-    return g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest
-               ? g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest(pursuit)
-               : 0;
+    const int result = g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest
+                           ? g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest(pursuit)
+                           : 0;
+    if (result)
+    {
+        g_pGame->pSound->Radio().QueueReport(nfs::PoliceSpeechEvent::RoadblockRequest, pursuit, GetTickCount());
+    }
+    return result;
 }
 
-void BackupComponent::BeginBackupCountdown(native::IPursuit* pursuit, int liveUnits, DWORD now)
+native::Attrib::Gen::pursuitlevels* BackupComponent::GetContingentProfile(native::IPursuit* pursuit) const
 {
-    if (!g_pGame->pAI->GetPursuit(pursuit).IsValid() || m_backupState.m_pPendingBackupPursuit == pursuit)
+    const IPursuitView view(pursuit);
+    if (g_pGame->pPursuit->PoliceRuntimeHooksActive() && view.IsValid() && !view.IsPlayerPursuit())
+    {
+        // A missing target profile must not borrow another racer's Heat.
+        return view.GetPursuitLevelAttrib();
+    }
+    using Function = native::Attrib::Gen::pursuitlevels*(CPA_CDECL*)();
+    return reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::SelectGlobalPursuitLevelAttrib))();
+}
+
+bool BackupComponent::ContingentUsesHeatBudget(native::IPursuit* pursuit) const
+{
+    const IPursuitView view(pursuit);
+    // Only this contingent callsite uses the extended budget. The native
+    // IsPlayerPursuit vtable and all offender/control paths remain intact.
+    return view.IsPlayerPursuit() || (g_pGame->pPursuit->PoliceRuntimeHooksActive() && view.IsValid() && view.
+                                      GetPursuitLevelAttrib());
+}
+
+void BackupComponent::ObserveCopRequest(native::IPursuit* pursuit, const char* model)
+{
+    if (!m_backupState.observingManagerUpdate || m_backupState.m_pBackupPursuit != pursuit)
     {
         return;
     }
-    m_backupState.m_pPendingBackupPursuit = pursuit;
-    m_backupState.m_dwBackupRequestSince = now;
-    m_backupState.m_dwBackupFallbackAttemptAt = now + g_pGame->pPlatform->Configuration().m_dwBackupArrivalMs;
-    m_backupState.m_nBackupLiveUnitsAtRequest = liveUnits >= 0 ? liveUnits : 0;
-    m_backupState.m_nBackupFallbackAttempts = 0;
+    m_backupState.requestObserved = true;
+    m_backupState.modelReturned = model != nullptr;
+    m_backupState.requestStateValid = IPursuitView(pursuit).ReadRuntimeState(m_backupState.requestState);
+    lstrcpynA(m_backupState.requestedModel, model ? model : "", sizeof(m_backupState.requestedModel));
 }
 
-void BackupComponent::ResetPendingBackupCountdown()
+void BackupComponent::ObserveCopPlacement(native::IPursuit* pursuit, bool placed)
 {
-    m_backupState.m_pPendingBackupPursuit = nullptr;
-    m_backupState.m_dwBackupRequestSince = 0;
-    m_backupState.m_dwBackupFallbackAttemptAt = 0;
-    m_backupState.m_nBackupLiveUnitsAtRequest = 0;
-    m_backupState.m_nBackupFallbackAttempts = 0;
+    if (m_backupState.observingManagerUpdate && m_backupState.m_pBackupPursuit == pursuit)
+    {
+        m_backupState.placementObserved = true;
+        m_backupState.placementSucceeded = placed;
+    }
 }
 
-bool BackupComponent::ReleasePoliceBackupCapacityLease()
+void BackupComponent::ObserveParticipants(const IPursuitView& pursuit, bool baseline)
 {
-    if (!m_backupState.m_pBackupLeaseManager)
+    std::array<WorldVehicleRef, 20> current{};
+    int count = 0;
+    const int nativeCount = pursuit.GetNumCops();
+    if (nativeCount < 0 || nativeCount > static_cast<int>(current.size()))
     {
-        return true;
+        return;
     }
-
-    const auto manager = g_pGame->pAI->GetCopManager(m_backupState.m_pBackupLeaseManager);
-    if (!manager.IsValid())
+    for (int i = 0; i < nativeCount; ++i)
     {
-        m_backupState.m_pBackupLeaseManager = nullptr;
-        m_backupState.m_nBackupOriginalMaximum = -1;
-        return true;
-    }
-
-    const int active = manager.GetActivePoliceCount();
-    const int original = m_backupState.m_nBackupOriginalMaximum;
-    if (active < 0 || original < 0)
-    {
-        return false;
-    }
-
-    // Never lower the ceiling below AI units that are still attached.
-    // Inactive manager updates will retry after those units despawn.
-    if (active > original)
-    {
-        return false;
-    }
-    if (!manager.SetMaximumPoliceCount(original))
-    {
-        return false;
-    }
-
-    static constexpr std::size_t kLineCapacity = 160;
-    char line[kLineCapacity]{};
-    wsprintfA(line, "police backup capacity restored: manager=%p maximum=%ld", manager.GetNativeObject(), original);
-    g_pGame->pPlatform->LogMessage(line);
-    m_backupState.m_pBackupLeaseManager = nullptr;
-    m_backupState.m_nBackupOriginalMaximum = -1;
-    return true;
-}
-
-bool BackupComponent::EnsurePoliceBackupCapacity(const CAICopManager& manager)
-{
-    if (!manager.IsValid())
-    {
-        return false;
-    }
-
-    native::AICopManager* nativeManager = manager.GetNativeObject();
-    if (m_backupState.m_pBackupLeaseManager && m_backupState.m_pBackupLeaseManager != nativeManager)
-    {
-        if (!ReleasePoliceBackupCapacityLease())
+        const IVehicleView vehicle(pursuit.GetCopVehicle(i));
+        if (!vehicle.IsValid() || vehicle.GetNativeObject() == g_pGame->pPlayer->PolicePlayer().GetVehicle() || !vehicle
+            .IsPoliceVehicle() || !vehicle.IsActive() || vehicle.IsDestroyed())
         {
-            return false;
+            continue;
+        }
+        const auto reference = g_pGame->pWorld->TrackVehicle(vehicle);
+        if (!reference.handle)
+        {
+            continue;
+        }
+        current[count++] = reference;
+        bool previouslyAttached = false;
+        for (int previous = 0; previous < m_backupState.participantCount; ++previous)
+        {
+            const auto old = m_backupState.participants[previous];
+            if (old.handle == reference.handle && old.generation == reference.generation)
+            {
+                previouslyAttached = true;
+                break;
+            }
+        }
+        if (!baseline && !previouslyAttached)
+        {
+            if (vehicle.GetAIVehiclePtr().IsPoliceCar())
+            {
+                g_pGame->pSound->Radio().QueueReport(
+                    nfs::PoliceSpeechEvent::BackupArrived,
+                    pursuit.GetNativeObject(),
+                    GetTickCount()
+                );
+            }
+            char line[224]{};
+            std::snprintf(
+                line,
+                sizeof(line),
+                "native police participant joined: pursuit=%p vehicle=%p serial=%u generation=%u",
+                static_cast<void*>(pursuit.GetNativeObject()),
+                static_cast<void*>(vehicle.GetNativeObject()),
+                reference.handle,
+                reference.generation
+            );
+            g_pGame->pPlatform->LogMessage(line);
         }
     }
-
-    const int maximum = manager.GetMaximumPoliceCount();
-    if (maximum < 0)
-    {
-        return false;
-    }
-    if (maximum >= kPoliceRaceMinimumAiPolice)
-    {
-        return true;
-    }
-
-    if (!m_backupState.m_pBackupLeaseManager)
-    {
-        m_backupState.m_pBackupLeaseManager = nativeManager;
-        m_backupState.m_nBackupOriginalMaximum = maximum;
-    }
-    if (!manager.SetMaximumPoliceCount(kPoliceRaceMinimumAiPolice))
-    {
-        m_backupState.m_pBackupLeaseManager = nullptr;
-        m_backupState.m_nBackupOriginalMaximum = -1;
-        return false;
-    }
-
-    static constexpr std::size_t kLineCapacity = 176;
-    char line[kLineCapacity]{};
-    wsprintfA(
-        line,
-        "police backup capacity leased: manager=%p maximum=%ld->%ld",
-        nativeManager,
-        maximum,
-        kPoliceRaceMinimumAiPolice
-    );
-    g_pGame->pPlatform->LogMessage(line);
-    return true;
+    m_backupState.participants = current;
+    m_backupState.participantCount = count;
 }
 
-bool BackupComponent::DispatchPoliceBackupAtSafeTransform(native::ISimable* targetSimable, int attempt)
+void BackupComponent::LogNativeSpawnResult(const CAICopManager& manager, const IPursuitView& pursuit)
 {
-    if (!targetSimable || !g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle[0])
+    nfs::PursuitRuntimeState state;
+    if (!pursuit.ReadRuntimeState(state))
     {
-        return false;
+        return;
+    }
+    const auto& hooks = g_pGame->pPlatform->Hooks();
+    const auto& request = m_backupState.requestState;
+    const char* reason = "request-not-observed";
+    if (!hooks.m_pPursuitCopRequest || !hooks.m_pPlacePursuitCop)
+    {
+        reason = "observation-unavailable";
+    }
+    else if (m_backupState.placementObserved)
+    {
+        reason = m_backupState.placementSucceeded ? "placement-succeeded" : "placement-rejected";
+    }
+    else if (m_backupState.requestObserved && m_backupState.modelReturned)
+    {
+        // The supported manager calls placement immediately after obtaining a
+        // ground vehicle. No placement call means allocation/reuse failed.
+        reason = std::strcmp(m_backupState.requestedModel, "copheli") == 0
+                     ? "helicopter-requested"
+                     : "vehicle-unavailable";
+        if (std::strcmp(reason, "vehicle-unavailable") == 0 && !manager.VehicleSpawningEnabled())
+        {
+            reason = "spawning-disabled";
+        }
+    }
+    else if (m_backupState.requestObserved && m_backupState.requestStateValid)
+    {
+        if (request.perpBusted || request.bailed)
+        {
+            reason = "pursuit-stopped";
+        }
+        else if (request.spawnCopTimer >= 0.0f)
+        {
+            reason = "spawn-delay";
+        }
+        else if (!pursuit.GetPursuitLevelAttrib())
+        {
+            reason = "target-profile-unavailable";
+        }
+        else
+        {
+            reason = request.copsNeeded == 0 ? "no-deficit" : "no-eligible-model";
+        }
+    }
+    else if (manager.GetActivePoliceCount() >= 0 && manager.GetMaximumPoliceCount() >= 0 && manager.
+             GetActivePoliceCount() >= manager.GetMaximumPoliceCount())
+    {
+        reason = "manager-capacity";
+    }
+    else if (manager.GetSupportRequestPursuit())
+    {
+        reason = "roadblock-pending";
     }
 
-    const IVehicleView targetVehicle = g_pGame->pVehicles->GetSimable(targetSimable).GetVehicle();
-    const Vector3* targetPosition = targetVehicle.GetPosition();
-    Vector3 heading{};
-    if (!targetPosition || !targetVehicle.ComputeHeading(heading))
+    // Do not log every decrement of either timer. Emit when the reason,
+    // composition, selected model, profile or pursuit state changes.
+    char signature[512]{};
+    std::snprintf(
+        signature,
+        sizeof(signature),
+        "native reinforcement: pursuit=%p target=%u reason=%s state=%d profile=%p model=%s "
+        "needed=%d required=%d evaded=%d threshold=%d cops=%d active=%d maximum=%d roadblock=%p",
+        static_cast<void*>(pursuit.GetNativeObject()),
+        m_backupState.target.handle,
+        reason,
+        static_cast<int>(state.status),
+        static_cast<void*>(pursuit.GetPursuitLevelAttrib()),
+        m_backupState.requestedModel,
+        state.copsNeeded,
+        state.copsRequiredToEvade,
+        state.fullyEngagedCopsEvaded,
+        state.copsToTriggerBackup,
+        state.copCount,
+        manager.GetActivePoliceCount(),
+        manager.GetMaximumPoliceCount(),
+        static_cast<void*>(manager.GetSupportRequestPursuit())
+    );
+    if (std::strcmp(signature, m_backupState.lastDiagnostic) != 0)
     {
-        return false;
+        char line[640]{};
+        std::snprintf(
+            line,
+            sizeof(line),
+            "%s spawnDelay=%.3f waveCountdown=%.3f",
+            signature,
+            state.spawnCopTimer,
+            BackupCountdownSeconds(pursuit.GetNativeObject())
+        );
+        g_pGame->pPlatform->LogMessage(line);
+        lstrcpynA(m_backupState.lastDiagnostic, signature, sizeof(m_backupState.lastDiagnostic));
     }
-
-    constexpr float kBehindDistances[] = {70.0f, 100.0f, 130.0f, 55.0f};
-    constexpr float kLateralOffsets[] = {0.0f, 4.0f, -4.0f, 0.0f};
-    const int variant = std::clamp(
-        attempt,
-        0,
-        static_cast<int>(sizeof(kBehindDistances) / sizeof(kBehindDistances[0])) - 1
-    );
-    const float behind = kBehindDistances[variant];
-    const float lateral = kLateralOffsets[variant];
-    Vector3 spawnPosition{
-        targetPosition->x - heading.x * behind - heading.z * lateral,
-        targetPosition->y,
-        targetPosition->z - heading.z * behind + heading.x * lateral
-    };
-
-    // This is the exact pair of native calls made by ScriptSpawnCop, but
-    // with a collision-free point on the target's current road direction
-    // instead of asking the service to materialize a cop on the racer.
-    return g_pGame->pAI->pCopSpawn->Enqueue(
-        spawnPosition,
-        heading,
-        g_pGame->pPlatform->Configuration().m_szBackupFallbackVehicle,
-        true,
-        false
-    );
 }
 } // namespace cpa::runtime

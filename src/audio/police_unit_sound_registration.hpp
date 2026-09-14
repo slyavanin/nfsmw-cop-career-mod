@@ -35,7 +35,11 @@ struct SoundAiRegistrationUpdate
 class PoliceUnitSoundRegistration final
 {
 public:
-    explicit PoliceUnitSoundRegistration(const nfs::SoundAiFacade& speech) : m_speech(speech) {}
+    explicit PoliceUnitSoundRegistration(const nfs::SoundAiFacade& speech) :
+        m_speech(speech)
+    {
+    }
+
     PoliceUnitSoundRegistration(const PoliceUnitSoundRegistration&) = delete;
     PoliceUnitSoundRegistration& operator=(const PoliceUnitSoundRegistration&) = delete;
     SoundAiRegistrationUpdate Synchronize(

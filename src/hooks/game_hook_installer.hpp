@@ -11,7 +11,10 @@ namespace cpa::hooks
 class GameHookInstaller final
 {
 public:
-    GarageHooks& Garage() { return m_garage; }
+    GarageHooks& Garage()
+    {
+        return m_garage;
+    }
 
     using LogSink = void (*)(const char*);
 
@@ -23,6 +26,7 @@ public:
     }
 
     bool InstallOffRoadPerpetratorGuard();
+    bool InstallHelicopterPerpetratorGuard();
     bool InstallRacerDriveTaskArrestHook();
     bool InstallVehicleForceStopOffHook();
     bool InstallArrestedRacerMinimapHook();
@@ -35,6 +39,7 @@ public:
     bool InstallMusicFlowStartLicensedDetour();
     bool InstallEaxCopLostVisualHook();
     bool InstallSetCopGoalDetour();
+    bool InstallPoliceTakedownNotificationHook();
     bool InstallHudTickHook();
     bool InstallFEPackageStartupHook();
     bool InstallCarSelectRefreshHook();
@@ -44,6 +49,8 @@ public:
     bool InstallFindInterfaceHook();
     bool InstallCopManagerAddVehicleHook();
     bool InstallCopManagerUpdateHook();
+    bool InstallPursuitContingentPolicy();
+    bool InstallReinforcementObservation();
     bool InstallPursuitSupportRequestHook();
     bool InstallSoundAiSyncPursuitHook();
     bool InstallSoundAiUpdateVoiceActorsHook();
@@ -56,6 +63,7 @@ public:
 
 private:
     GarageHooks m_garage;
+
     void DebugWrite(const char* message) const
     {
         if (m_log)

@@ -27,11 +27,31 @@ public:
     }
 
     bool Install(CLzcResourceLoader::LogFn log, CLzcResourceLoader::ResourceReadyFn iconReady);
-    bool EnsurePoliceHudQueued() { return m_loader.EnsureQueued(m_hud); }
-    bool EnsurePoliceCareerIconQueued() { return m_loader.EnsureQueued(m_icon); }
-    bool IsPoliceHudReady() const { return m_loader.IsReady(m_hud); }
-    bool IsPoliceCareerIconReady() const { return m_loader.IsReady(m_icon); }
-    bool IsPoliceFrontendReady() const { return m_loader.IsReady(m_frontend); }
+
+    bool EnsurePoliceHudQueued()
+    {
+        return m_loader.EnsureQueued(m_hud);
+    }
+
+    bool EnsurePoliceCareerIconQueued()
+    {
+        return m_loader.EnsureQueued(m_icon);
+    }
+
+    bool IsPoliceHudReady() const
+    {
+        return m_loader.IsReady(m_hud);
+    }
+
+    bool IsPoliceCareerIconReady() const
+    {
+        return m_loader.IsReady(m_icon);
+    }
+
+    bool IsPoliceFrontendReady() const
+    {
+        return m_loader.IsReady(m_frontend);
+    }
 
 private:
     CLzcResourceLoader m_loader;

@@ -18,7 +18,6 @@ struct SPolicePursuitDetection
     native::ISimable* m_pSpeedingCandidate = nullptr;
     std::uint32_t m_nCandidateWorldGeneration = 0;
     DWORD m_dwCandidateSince = 0;
-    DWORD m_dwCandidateLastSeen = 0;
     native::ISimable* m_pAcceptedOffender = nullptr;
     std::uint32_t m_nAcceptedWorldGeneration = 0;
     bool m_bPursuitKeyWasDown = false;

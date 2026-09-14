@@ -28,11 +28,14 @@ FrontendDatabaseView FrontendDatabaseView::Get()
 
 UserProfileView FrontendDatabaseView::GetUserProfile() const
 {
-    return UserProfileView(m_database ? game::Field<void*>(m_database, game::layout::FrontendDatabaseUserProfile) : nullptr);
+    return UserProfileView(
+        m_database ? game::Field<void*>(m_database, game::layout::FrontendDatabaseUserProfile) : nullptr
+    );
 }
 
 bool FrontendDatabaseView::HasMenuMode(std::uint32_t mask) const
 {
-    return m_database && (game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & mask) == mask;
+    return m_database && (game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & mask) ==
+           mask;
 }
 } // namespace cpa::nfs

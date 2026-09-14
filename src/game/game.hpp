@@ -13,6 +13,7 @@
 #include "resources/resource_system.hpp"
 #include "runtime/platform_system.hpp"
 #include "vehicles/vehicle_system.hpp"
+#include "world/world_system.hpp"
 
 namespace cpa
 {
@@ -23,6 +24,7 @@ class CGame final
     runtime::CPlatformSystem m_platform;
     CResourceSystem m_resources;
     CFrontendSystem m_frontend;
+    CWorldSystem m_world;
     nfs::CVehicleSystem m_vehicles;
     nfs::CPhysicsSystem m_physics;
     nfs::CAISystem m_ai;
@@ -42,6 +44,7 @@ public:
     runtime::CPlatformSystem* const pPlatform = &m_platform;
     CResourceSystem* const pResources = &m_resources;
     CFrontendSystem* const pFrontend = &m_frontend;
+    CWorldSystem* const pWorld = &m_world;
     nfs::CVehicleSystem* const pVehicles = &m_vehicles;
     nfs::CPhysicsSystem* const pPhysics = &m_physics;
     nfs::CAISystem* const pAI = &m_ai;
@@ -54,6 +57,7 @@ public:
     runtime::CPursuitSystem* const pPursuit = &m_pursuit;
 
     DWORD Initialize();
+    void RefreshWorld();
 };
 
 extern CGame* const g_pGame;

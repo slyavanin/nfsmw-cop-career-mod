@@ -14,10 +14,8 @@ template <std::size_t N>
 bool ModelSignature(std::uintptr_t address, const std::uint8_t (&expected)[N])
 {
     const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
-    return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, N) &&
-           !std::memcmp(code, expected, N);
+    return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, N) && !std::memcmp(code, expected, N);
 }
-
 } // namespace
 
 bool CarModelAttributes::IsAvailable()
@@ -40,12 +38,6 @@ bool CarModelAttributes::IsAvailable()
     return available;
 }
 
-std::uint32_t CarModelAttributes::HashName(const char* name)
-{
-    using Hash = std::uint32_t(CPA_CDECL*)(const char*);
-    return GameMemory::RebasedFunction<Hash>(game::address::function::BuildStringHash)(name);
-}
-
 bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std::uint32_t& pvehicleKey)
 {
     if (!lower || !IsAvailable())
@@ -57,12 +49,8 @@ bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std:
     using Construct = void(CPA_THISCALL*)(void*, std::uint32_t, void*, unsigned);
     using Get = const std::uint32_t*(CPA_THISCALL*)(void*, std::uint32_t, unsigned);
     using Destroy = void(CPA_THISCALL*)(void*);
-    const auto hash = reinterpret_cast<Hash>(GameMemory::Rebase(
-        game::address::function::BuildStringHash
-    ));
-    const auto find = reinterpret_cast<Find>(GameMemory::Rebase(
-        game::address::function::AttribFindCollection
-    ));
+    const auto hash = reinterpret_cast<Hash>(GameMemory::Rebase(game::address::function::BuildStringHash));
+    const auto find = reinterpret_cast<Find>(GameMemory::Rebase(game::address::function::AttribFindCollection));
     const auto construct = reinterpret_cast<Construct>(GameMemory::Rebase(
         game::address::function::ConstructPVehicleAttributes
     ));
@@ -70,11 +58,11 @@ bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std:
     const auto destroy = reinterpret_cast<Destroy>(GameMemory::Rebase(
         game::address::function::DestroyAttributeInstance
     ));
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(hash)) ||
-        !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(find)) ||
-        !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(construct)) ||
-        !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(get)) ||
-        !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(destroy)))
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(hash)) || !
+        GameMemory::IsExecutableAddress(reinterpret_cast<void*>(find)) || !
+        GameMemory::IsExecutableAddress(reinterpret_cast<void*>(construct)) || !GameMemory::IsExecutableAddress(
+            reinterpret_cast<void*>(get)
+        ) || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(destroy)))
     {
         return false;
     }
@@ -92,10 +80,7 @@ bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std:
     if (game::Field<void*>(instance.data(), 4))
     {
         const auto* reference = get(instance.data(), 0x85885722u, 0);
-        if (GameMemory::IsReadable(reference, 12) && reference[0] && reference[1] && find(
-                reference[0],
-                reference[1]
-            ))
+        if (GameMemory::IsReadable(reference, 12) && reference[0] && reference[1] && find(reference[0], reference[1]))
         {
             ecarKey = reference[1];
             valid = true;
@@ -103,5 +88,11 @@ bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std:
     }
     destroy(instance.data());
     return valid;
+}
+
+std::uint32_t CarModelAttributes::HashName(const char* name)
+{
+    using Hash = std::uint32_t(CPA_CDECL*)(const char*);
+    return GameMemory::RebasedFunction<Hash>(game::address::function::BuildStringHash)(name);
 }
 } // namespace cpa::nfs

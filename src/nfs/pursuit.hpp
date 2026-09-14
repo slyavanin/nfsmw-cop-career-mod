@@ -25,6 +25,11 @@ struct PursuitRuntimeState
     int copCount = 0;
     int fullyEngagedCopCount = 0;
     int helicopterSpawnCount = 0;
+    int copsNeeded = 0;
+    int copsRequiredToEvade = 0;
+    int fullyEngagedCopsEvaded = 0;
+    int copsToTriggerBackup = 0;
+    float spawnCopTimer = 0.0f;
     float baseHeat = 0.0f;
     float maximumHeat = 0.0f;
     float heatScale = 0.0f;
@@ -72,7 +77,10 @@ public:
     NativeType* GetNativeObject() const;
     CAITarget GetTarget() const;
     NFSPluginSDK::MW05::ISimable* GetTargetSimable() const;
+    PursuitFormation GetFormationType() const;
+    bool IsCollapseActive() const;
     int GetNumCops() const;
+    native::IVehicle* GetCopVehicle(int index) const;
     int GetNumCopsDestroyed() const;
     int GetNumCopsRemainingInWave() const;
     float GetPursuitDuration() const;
@@ -97,6 +105,8 @@ public:
     void BailPursuit() const;
     void EndPursuitEnteringSafehouse() const;
     void LockInPursuitAttribs() const;
+    native::Attrib::Gen::pursuitlevels* GetPursuitLevelAttrib() const;
+    bool IsPlayerPursuit() const;
     void SetBustedTimerToZero() const;
 
     // Publishes the complete observation state expected by AIPursuit::OnTask.
