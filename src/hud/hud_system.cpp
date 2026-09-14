@@ -108,7 +108,7 @@ void CHudSystem::OnHudTick(void* self, std::uint32_t argument1, std::uint32_t ar
     UpdateNativePolicePursuitBoardModel(hud);
     g_pGame->pPlatform->Hooks().m_pHudTick(self, argument1, argument2);
     g_pGame->RefreshWorld();
-    g_pGame->pCareer->PromotionMessages().Update();
+    g_pGame->pPhone->Update();
     // The stock HUD dispatcher looks up the local player's pursuit. Bind
     // the board back to the focused AI racer's pursuit after that pass too;
     // the corrected model is then consumed at the start of the next frame.

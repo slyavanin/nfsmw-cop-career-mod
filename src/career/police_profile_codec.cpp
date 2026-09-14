@@ -294,7 +294,7 @@ bool DecodeState(const void* data, std::size_t size, std::uint64_t nativeIdentit
             const auto index = kPromotionFirstBin - unlockBin;
             state.promotionMessages[index] = {
                 static_cast<std::uint8_t>(kFirstPromotionMessageId + index),
-                kPhoneMessagePending,
+                nfs::PhoneMessage::Pending,
                 0u
             };
         }
