@@ -3,12 +3,25 @@
 
 namespace cpa::runtime
 {
+bool CRaceSystem::UsesStandardRacerRules() const
+{
+    const auto race = GetStatus();
+    // Keep native rules through countdown and results, even after the race
+    // timer stops. Freeroam can retain the outgoing race parameters.
+    const auto mode = static_cast<nfs::RaceType>(race.GetRaceType());
+    return !race.IsFreeroam() && (mode == nfs::RaceType::Drag || mode == nfs::RaceType::Tollbooth);
+}
+
 bool CRaceSystem::UpdatePoliceRaceObjective(
     native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now
 )
 {
     if (UsesStandardRacerRules())
     {
+        if (CurrentRaceType() == static_cast<int>(nfs::RaceType::Tollbooth))
+        {
+            return UpdateTollboothRace(playerVehicle, playerSimable, now, static_cast<int>(nfs::RaceType::Tollbooth));
+        }
         return UpdateDragRace(playerVehicle, playerSimable, now, static_cast<int>(nfs::RaceType::Drag));
     }
     if (!PoliceArrestRaceActive())
