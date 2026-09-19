@@ -42,6 +42,7 @@ using namespace cpa::hooks;
 
 void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint32_t flags)
 {
+    g_pGame->RefreshWorld();
     if (g_pGame->pRace->IsStoppedFinishedVehicle(vehicle))
     {
         flags &= ~game::vehicle_stop::ForceStop;
@@ -62,6 +63,7 @@ void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint3
 
 void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
 {
+    g_pGame->RefreshWorld();
     const nfs::RacerDriveTaskView driveTask(task);
     if (driveTask.IsValid())
     {

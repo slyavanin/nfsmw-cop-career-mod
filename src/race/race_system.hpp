@@ -83,6 +83,7 @@ public:
     int OnNotifyRaceFinished(native::ISimable* racerSimable);
     void ClearFinishedVehicles();
     void OnWorldUnloading();
+    void SynchronizeRaceLifecycle();
     void UpdateFinishedVehicles(DWORD now);
     bool IsStoppedFinishedVehicle(native::IVehicle* vehicle) const;
 
@@ -118,6 +119,9 @@ private:
     bool IsCurrentFinishedVehicle(const FinishedVehicle& entry) const;
     void StopFinishedVehicle(native::ISimable* simable);
     std::array<FinishedVehicle, kMaxRaceEntries> m_finishedVehicles{};
+
+    native::GRaceParameters* m_observedRaceEvent = nullptr;
+    bool m_observedRacing = false;
 
     CPoliceRace m_race;
     RaceState m_raceState;

@@ -642,16 +642,66 @@ void CRaceSystem::ClearFinishedVehicles()
 void CRaceSystem::OnWorldUnloading()
 {
     ClearFinishedVehicles();
-    m_raceState.m_bPostRaceResultsPending = false;
-    m_raceState.m_pCompletedPoliceRaceEvent = nullptr;
-    m_raceState.m_pPendingVictoryPlayer = nullptr;
-    m_raceState.m_pPendingVictoryEvent = nullptr;
-    m_raceState.m_pVictoryPhotoEvent = nullptr;
-    m_raceState.m_bVictoryPhotoSeen = false;
-    m_raceState.m_nBossOpponentBin = 0;
-    m_raceState.m_eBossResult = BossOperationResult::None;
-    m_raceState.m_bBossBriefingPending = false;
-    m_raceState.m_bBossResultShown = false;
+    m_race.Reset();
+    m_raceState = {};
+    m_observedRaceEvent = nullptr;
+    m_observedRacing = false;
+}
+
+void CRaceSystem::SynchronizeRaceLifecycle()
+{
+    const auto race = GetStatus();
+    if (!race.IsValid() || race.IsLoading())
+    {
+        OnWorldUnloading();
+        return;
+    }
+    const bool racing = race.IsRacing();
+    const bool starting = racing && (!m_observedRacing || m_observedRaceEvent != race.GetParameters());
+    m_observedRacing = racing;
+    m_observedRaceEvent = race.GetParameters();
+    if (!starting)
+    {
+        return;
+    }
+
+    // Restart can reuse both GRaceParameters and world vehicles. A new racing
+    // interval, not pointer identity alone, owns the resolved-opponent records.
+    // Release only our retained stops on vehicles in the new native roster.
+    const auto releaseStop = g_pGame->pPlatform->Hooks().m_pVehicleForceStopOff;
+    for (auto& entry : m_finishedVehicles)
+    {
+        const auto vehicle = g_pGame->pWorld->ResolveVehicle(entry.reference);
+        if (vehicle.IsValid() && race.ContainsRacer(vehicle.GetSimable().GetNativeObject()))
+        {
+            entry = {};
+            if (releaseStop) releaseStop(vehicle.GetNativeObject(), game::vehicle_stop::ForceStop);
+        }
+    }
+    auto& pursuit = g_pGame->pPursuit->Pursuit();
+    for (int i = 0; i < pursuit.TargetCount(); ++i)
+    {
+        auto& target = pursuit.GetTargets()[i];
+        const auto vehicle = g_pGame->pWorld->ResolveVehicle(target.worldVehicle);
+        if (!vehicle.IsValid() || !race.ContainsRacer(vehicle.GetSimable().GetNativeObject()))
+        {
+            continue;
+        }
+        const bool arrested = target.arrestedInFreeRoam;
+        target.arrestedInFreeRoam = false;
+        target.arrestStopApplied = false;
+        target.arrestPhysicsApplied = false;
+        target.arrestedAt = 0;
+        target.nextArrestStopEnforcement = 0;
+        target.despawnRequested = false;
+        if (arrested && releaseStop)
+        {
+            releaseStop(vehicle.GetNativeObject(), game::vehicle_stop::ArrestedFreeRoam);
+        }
+    }
+    m_race.Reset();
+    m_raceState = {};
+    g_pGame->pPlatform->LogMessage("new race interval: cleared previous police results and retained racer stops");
 }
 
 void CRaceSystem::UpdateFinishedVehicles(DWORD now)

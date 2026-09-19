@@ -18,6 +18,7 @@ void CGame::RefreshWorld()
         pRace->OnWorldUnloading();
         pPursuit->Pursuit().ResetTargets();
     }
+    pRace->SynchronizeRaceLifecycle();
 }
 
 CGame* const g_pGame = &gameInstance;
