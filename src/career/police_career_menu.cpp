@@ -11,6 +11,8 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <cstdio>
+#include <cwchar>
 #include <cstring>
 
 #include "campaign/police_career.hpp"
@@ -62,7 +64,7 @@ constexpr std::uint32_t kStockCareerIconHash = 0x03704F3Du;
 constexpr std::uint32_t kContinueCareerIconHash = 0x12BB5EA2u;
 constexpr std::uint32_t kNewCareerIconHash = 0x2C14AC23u;
 constexpr std::uint32_t kLoadCareerIconHash = 0xC6A1A6E0u;
-constexpr std::uint32_t kSaveCareerIconHash = 0x228B7E32u;
+constexpr std::uint32_t kRapSheetIconHash = 0x2FD8B206u;
 constexpr std::uint32_t kContinueLanguageHash = 0x8098A54Cu;
 constexpr std::uint32_t kTitleObjectHash1 = 0x03C458C1u;
 constexpr std::uint32_t kTitleObjectHash2 = 0xB5C74226u;
@@ -131,9 +133,18 @@ bool CPoliceCareerMenu::Register(
             this,
             &ActivateSubMenuItem,
         },
-        {"new_police_career", kNewCareerIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
+        {
+            "police_career_summary",
+            kNewCareerIconHash,
+            0u,
+            0u,
+            0u,
+            m_szSummaryLabel,
+            this,
+            &ActivateSubMenuItem,
+        },
         {"load_police_career", kLoadCareerIconHash, 0u, 0u, 0u, m_szMotorPoolLabel, this, &ActivateSubMenuItem,},
-        {"save_police_career", kSaveCareerIconHash, 0u, 0u, 0u, nullptr, this, nullptr,},
+        {"police_career_hide_rap_sheet", kRapSheetIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
     };
     nfs::CIconScrollerMenuFramework::SMenuDescriptor subMenu{};
     subMenu.szId = "police_career_submenu";
@@ -172,6 +183,8 @@ void CPoliceCareerMenu::OnMainMenuPackageStartup()
 {
     RefreshLocalizedText();
     m_bPrologueWarningOpen = false;
+    m_bSummaryOpen = false;
+    m_nSummaryPage = 0u;
     RefreshActiveProfile();
     if (!m_bPoliceCareerIntent && !m_bCareerSwitchPending)
     {
@@ -358,6 +371,10 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
         Log("Police Continue delegated to the stock resume event");
         return false;
     }
+    if (icon == kNewCareerIconHash)
+    {
+        return OpenSummary();
+    }
     if (icon == kLoadCareerIconHash)
     {
         if (!m_pProfile->EnsureActivePoliceProfile())
@@ -451,13 +468,194 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
 
 void CPoliceCareerMenu::OnNotifySubMenu(std::uint32_t nMessage)
 {
+    if (nMessage == kDialogAccepted && m_bSummaryOpen)
+    {
+        ++m_nSummaryPage;
+        if (ShowSummaryPage())
+        {
+            return;
+        }
+        m_bSummaryOpen = false;
+        m_nSummaryPage = 0u;
+    }
     if (nMessage == game::feng_message::PadBack)
     {
+        m_bSummaryOpen = false;
+        m_nSummaryPage = 0u;
         SwitchToRacerBranch();
         m_bPoliceCareerIntent = false;
         m_bCareerSwitchPending = false;
         m_bSubMenuPresentationLogged = false;
         Log("Police menu returned to MainMenu; Police Career intent cleared");
+    }
+}
+
+bool CPoliceCareerMenu::OpenSummary()
+{
+    if (!m_pProfile || !m_pProfile->EnsureActivePoliceProfile())
+    {
+        Log("Police Summary blocked: Police branch is not initialized");
+        return true;
+    }
+    m_pProfile->RefreshFromActiveUserProfile();
+    m_nSummaryPage = 0u;
+    m_bSummaryOpen = ShowSummaryPage();
+    Log(m_bSummaryOpen ? "Police Summary opened" : "Police Summary dialog unavailable");
+    return true;
+}
+
+bool CPoliceCareerMenu::ShowSummaryPage()
+{
+    const auto& ranks = g_pGame->pCareer->pProgression->Ranks();
+    static constexpr std::size_t kRanksPerPage = 4u;
+    const std::size_t nPageCount = 1u + (ranks.size() + kRanksPerPage - 1u) / kRanksPerPage;
+    if (m_nSummaryPage >= nPageCount)
+    {
+        return false;
+    }
+    BuildSummaryPage();
+    return g_pGame->pFrontend->pDialog->ShowOk(kMainMenuSubPackage, m_szSummaryText);
+}
+
+void CPoliceCareerMenu::BuildSummaryPage()
+{
+    m_szSummaryText[0] = '\0';
+    if (!m_pProfile || !m_pProfile->HasActivePoliceProfile())
+    {
+        return;
+    }
+    const auto state = m_pProfile->State();
+    const auto& ranks = g_pGame->pCareer->pProgression->Ranks();
+    const auto& currentRank = g_pGame->pCareer->pProgression->RankForExperience(state.nExperience);
+    const bool russian = g_pGame->pFrontend->pLanguage->IsLanguage(game::frontend_language::Russian);
+    std::size_t currentIndex = 0u;
+    for (; currentIndex < ranks.size() && &ranks[currentIndex] != &currentRank; ++currentIndex)
+    {
+    }
+
+    if (m_nSummaryPage == 0u)
+    {
+        const auto unlocked = g_pGame->pCareer->pFleet->UnlockedVehicleCount(state.ServiceBin());
+        const auto remaining = g_pGame->pCareer->pProgression->ExperienceToNextRank(state.nExperience);
+        if (russian)
+        {
+            wchar_t text[kSummaryTextCapacity]{};
+            const auto* rankName = currentRank.russianDisplayName ? currentRank.russianDisplayName : L"--";
+            if (remaining != 0u)
+            {
+                _snwprintf(
+                    text,
+                    kSummaryTextCapacity - 1u,
+                    L"СВОДКА\n\nЗвание: %ls (%u/%u)\nОпыт: %lu XP\nДо следующего звания: %lu XP\nОткрыто машин: %u/%u\n\nПогони:\nЗадержано: %lu\nУшло подозреваемых: %lu",
+                    rankName,
+                    static_cast<unsigned>(currentIndex + 1u),
+                    static_cast<unsigned>(ranks.size()),
+                    static_cast<unsigned long>(state.nExperience),
+                    static_cast<unsigned long>(remaining),
+                    static_cast<unsigned>(unlocked),
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size()),
+                    static_cast<unsigned long>(state.nTotalArrests),
+                    static_cast<unsigned long>(state.nEscapedSuspects)
+                );
+            }
+            else
+            {
+                _snwprintf(
+                    text,
+                    kSummaryTextCapacity - 1u,
+                    L"СВОДКА\n\nЗвание: %ls (%u/%u)\nОпыт: %lu XP\nДостигнуто высшее звание\nОткрыто машин: %u/%u\n\nПогони:\nЗадержано: %lu\nУшло подозреваемых: %lu",
+                    rankName,
+                    static_cast<unsigned>(currentIndex + 1u),
+                    static_cast<unsigned>(ranks.size()),
+                    static_cast<unsigned long>(state.nExperience),
+                    static_cast<unsigned>(unlocked),
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size()),
+                    static_cast<unsigned long>(state.nTotalArrests),
+                    static_cast<unsigned long>(state.nEscapedSuspects)
+                );
+            }
+            g_pGame->pFrontend->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
+        }
+        else
+        {
+            const auto* rankName = currentRank.displayName ? currentRank.displayName : "--";
+            if (remaining != 0u)
+            {
+                std::snprintf(
+                    m_szSummaryText,
+                    sizeof(m_szSummaryText),
+                    "SUMMARY\n\nRank: %s (%u/%u)\nExperience: %lu XP\nTo next rank: %lu XP\nUnlocked cars: %u/%u\n\nPursuits:\nArrests: %lu\nEscaped suspects: %lu",
+                    rankName,
+                    static_cast<unsigned>(currentIndex + 1u),
+                    static_cast<unsigned>(ranks.size()),
+                    static_cast<unsigned long>(state.nExperience),
+                    static_cast<unsigned long>(remaining),
+                    static_cast<unsigned>(unlocked),
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size()),
+                    static_cast<unsigned long>(state.nTotalArrests),
+                    static_cast<unsigned long>(state.nEscapedSuspects)
+                );
+            }
+            else
+            {
+                std::snprintf(
+                    m_szSummaryText,
+                    sizeof(m_szSummaryText),
+                    "SUMMARY\n\nRank: %s (%u/%u)\nExperience: %lu XP\nHighest rank reached\nUnlocked cars: %u/%u\n\nPursuits:\nArrests: %lu\nEscaped suspects: %lu",
+                    rankName,
+                    static_cast<unsigned>(currentIndex + 1u),
+                    static_cast<unsigned>(ranks.size()),
+                    static_cast<unsigned long>(state.nExperience),
+                    static_cast<unsigned>(unlocked),
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size()),
+                    static_cast<unsigned long>(state.nTotalArrests),
+                    static_cast<unsigned long>(state.nEscapedSuspects)
+                );
+            }
+        }
+        return;
+    }
+
+    static constexpr std::size_t kRanksPerPage = 4u;
+    const std::size_t first = (m_nSummaryPage - 1u) * kRanksPerPage;
+    const std::size_t last = (first + kRanksPerPage < ranks.size()) ? first + kRanksPerPage : ranks.size();
+    if (russian)
+    {
+        wchar_t text[kSummaryTextCapacity]{};
+        _snwprintf(text, kSummaryTextCapacity - 1u, L"ЗВАНИЯ %u-%u ИЗ %u\n", static_cast<unsigned>(first + 1u), static_cast<unsigned>(last), static_cast<unsigned>(ranks.size()));
+        for (std::size_t index = first; index < last; ++index)
+        {
+            wchar_t line[192]{};
+            _snwprintf(
+                line,
+                sizeof(line) / sizeof(line[0]) - 1u,
+                L"\n%c %u. %ls - %lu XP",
+                index <= currentIndex ? L'+' : L'-',
+                static_cast<unsigned>(index + 1u),
+                ranks[index].russianDisplayName,
+                static_cast<unsigned long>(ranks[index].experienceRequired)
+            );
+            wcsncat(text, line, kSummaryTextCapacity - 1u - wcslen(text));
+        }
+        g_pGame->pFrontend->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
+    }
+    else
+    {
+        std::snprintf(m_szSummaryText, sizeof(m_szSummaryText), "RANKS %u-%u OF %u\n", static_cast<unsigned>(first + 1u), static_cast<unsigned>(last), static_cast<unsigned>(ranks.size()));
+        for (std::size_t index = first; index < last; ++index)
+        {
+            char line[192]{};
+            std::snprintf(
+                line,
+                sizeof(line),
+                "\n%c %u. %s - %lu XP",
+                index <= currentIndex ? '+' : '-',
+                static_cast<unsigned>(index + 1u),
+                ranks[index].displayName,
+                static_cast<unsigned long>(ranks[index].experienceRequired)
+            );
+            strncat(m_szSummaryText, line, sizeof(m_szSummaryText) - 1u - strlen(m_szSummaryText));
+        }
     }
 }
 
@@ -584,6 +782,7 @@ void CPoliceCareerMenu::RefreshLocalizedText()
         {m_szMenuTitle, sizeof(m_szMenuTitle), "Police menu", L"Меню полиции"},
         {m_szContinueLabel, sizeof(m_szContinueLabel), "Continue", L"Продолжить"},
         {m_szMotorPoolLabel, sizeof(m_szMotorPoolLabel), "Motor Pool", L"Автопарк"},
+        {m_szSummaryLabel, sizeof(m_szSummaryLabel), "Summary", L"Сводка"},
         {m_szExperienceLabel, sizeof(m_szExperienceLabel), "Experience:", L"Опыт:"},
         {
             m_szRankLabel,

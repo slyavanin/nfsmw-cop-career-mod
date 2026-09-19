@@ -62,6 +62,9 @@ private:
     void OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::SPresentation& presentation);
     void OnNotifySubMenu(std::uint32_t nMessage);
     bool OpenPoliceMotorPool();
+    bool OpenSummary();
+    bool ShowSummaryPage();
+    void BuildSummaryPage();
     bool EnterNativeCareerFrontendMode();
     bool SwitchToPoliceBranch();
     void SwitchToRacerBranch();
@@ -78,6 +81,8 @@ private:
     bool m_bCareerSwitchPending = false;
     bool m_bSubMenuPresentationLogged = false;
     bool m_bPrologueWarningOpen = false;
+    bool m_bSummaryOpen = false;
+    std::size_t m_nSummaryPage = 0u;
     static constexpr std::size_t kEntryLabelCapacity = 32;
     char m_szEntryLabel[kEntryLabelCapacity] = "Police";
     static constexpr std::size_t kMenuTitleCapacity = 64;
@@ -86,6 +91,10 @@ private:
     char m_szContinueLabel[kContinueLabelCapacity] = "Continue";
     static constexpr std::size_t kMotorPoolLabelCapacity = 64;
     char m_szMotorPoolLabel[kMotorPoolLabelCapacity] = "Motor Pool";
+    static constexpr std::size_t kSummaryLabelCapacity = 64;
+    char m_szSummaryLabel[kSummaryLabelCapacity] = "Summary";
+    static constexpr std::size_t kSummaryTextCapacity = 1024;
+    char m_szSummaryText[kSummaryTextCapacity]{};
     static constexpr std::size_t kExperienceLabelCapacity = 64;
     char m_szExperienceLabel[kExperienceLabelCapacity] = "Experience:";
     static constexpr std::size_t kRankLabelCapacity = 128;
