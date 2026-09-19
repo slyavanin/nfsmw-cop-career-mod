@@ -17,13 +17,48 @@ bool Active()
         nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::MainMenuSubA);
 }
 
-std::size_t RequiredRank(nfs::PerformancePartType type, int level)
-{
-    const auto count = PoliceCareerProgression::Ranks().size();
-    const auto packages = static_cast<std::size_t>(nfs::PerformancePackageCount(type));
-    // Spread packages over promotions, including the highest configured rank.
-    return (static_cast<std::size_t>(level) * (count - 1) + packages - 1) / packages;
 }
+
+CPolicePerformance::Configuration CPolicePerformance::DefaultConfiguration()
+{
+    Configuration configuration{};
+    const auto count = PoliceCareerProgression::Ranks().size();
+    for (std::size_t type = 0; type < configuration.rankIndices.size(); ++type)
+    {
+        const auto packages = static_cast<std::size_t>(
+            nfs::PerformancePackageCount(static_cast<nfs::PerformancePartType>(type)));
+        for (std::size_t level = 1; level <= packages; ++level)
+        {
+            configuration.rankIndices[type][level - 1] = static_cast<std::uint8_t>(
+                (level * (count - 1) + packages - 1) / packages);
+        }
+    }
+    return configuration;
+}
+
+bool CPolicePerformance::Configure(const Configuration& configuration)
+{
+    for (std::size_t type = 0; type < configuration.rankIndices.size(); ++type)
+    {
+        const auto packages = static_cast<std::size_t>(
+            nfs::PerformancePackageCount(static_cast<nfs::PerformancePartType>(type)));
+        const auto& ranks = configuration.rankIndices[type];
+        for (std::size_t level = 0; level < packages; ++level)
+        {
+            if (ranks[level] >= PoliceCareerProgression::Ranks().size() ||
+                (level && ranks[level] < ranks[level - 1]))
+            {
+                return false;
+            }
+        }
+    }
+    m_configuration = configuration;
+    return true;
+}
+
+std::size_t CPolicePerformance::RequiredRank(nfs::PerformancePartType type, int level) const
+{
+    return m_configuration.rankIndices[static_cast<std::size_t>(type)][level - 1];
 }
 
 bool CPolicePerformance::Install(void (*logger)(const char*))
@@ -65,7 +100,7 @@ bool CPA_FASTCALL CPolicePerformance::IsPartLocked(void* manager, void*, void* p
     if (Active() && nfs::ReadPerformancePackage(manager, part, type, level))
     {
         if (!level) { return false; }
-        const auto& rank = PoliceCareerProgression::Ranks()[RequiredRank(type, level)];
+        const auto& rank = PoliceCareerProgression::Ranks()[self.RequiredRank(type, level)];
         return g_pGame->pCareer->PoliceCareerProfile().State().nExperience < rank.experienceRequired;
     }
     using Original = bool(CPA_THISCALL*)(void*, void*, int);
@@ -79,7 +114,7 @@ std::uint32_t CPA_FASTCALL CPolicePerformance::UnlockHash(void* manager, void*, 
     if (Active() && nfs::PerformanceMenuType(menu, type) && level > 0 &&
         level <= nfs::PerformancePackageCount(type))
     {
-        return rankTextBase + static_cast<std::uint32_t>(RequiredRank(type, level));
+        return rankTextBase + static_cast<std::uint32_t>(self.RequiredRank(type, level));
     }
     using Original = std::uint32_t(CPA_THISCALL*)(void*, int, int);
     return reinterpret_cast<Original>(self.m_unlockHash.trampoline)(manager, menu, level);

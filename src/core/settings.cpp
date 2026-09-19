@@ -507,6 +507,45 @@ void SettingsLoader::LoadPoliceCareerBalance()
             OutputDebugStringA("[CopPlayerAlly] Invalid Fleet.ini; default models retained.\n");
             g_pGame->pCareer->pFleet->Configure(defaults);
         }
+        constexpr const char* performanceFile = "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Performance.ini";
+        // Same RankN references as Fleet.ini, resolved after Ranks.ini.
+        constexpr const char* performanceSections[] = {
+            "Tires", "Brakes", "Suspension", "Transmission", "Engine", "Induction", "Nitrous"
+        };
+        const auto performanceDefaults = career::CPolicePerformance::DefaultConfiguration();
+        auto performance = performanceDefaults;
+        bool validPerformance = true;
+        for (std::size_t type = 0; type < performance.rankIndices.size(); ++type)
+        {
+            const int packages = nfs::PerformancePackageCount(static_cast<nfs::PerformancePartType>(type));
+            for (int level = 1; level <= packages; ++level)
+            {
+                char key[32]{};
+                std::snprintf(key, sizeof(key), "Stage%d", level);
+                char rank[32]{};
+                validPerformance = readText(performanceFile, performanceSections[type], key, rank, sizeof(rank)) &&
+                                   validPerformance;
+                if (!rank[0]) { continue; }
+                bool found = false;
+                for (std::size_t j = 0; j < PoliceCareerProgression::Ranks().size(); ++j)
+                {
+                    char name[32]{};
+                    std::snprintf(name, sizeof(name), "Rank%u", static_cast<unsigned>(j + 1));
+                    if (!std::strcmp(rank, name))
+                    {
+                        performance.rankIndices[type][level - 1] = static_cast<std::uint8_t>(j);
+                        found = true;
+                        break;
+                    }
+                }
+                validPerformance = validPerformance && found;
+            }
+        }
+        if (!validPerformance || !g_pGame->pCareer->pPerformance->Configure(performance))
+        {
+            OutputDebugStringA("[CopPlayerAlly] Invalid Performance.ini; default upgrade ranks retained.\n");
+            g_pGame->pCareer->pPerformance->Configure(performanceDefaults);
+        }
         return true;
     }();
     (void)loaded;
