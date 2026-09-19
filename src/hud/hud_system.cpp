@@ -169,7 +169,6 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
     }
     if (g_pGame->pPlatform->Configuration().m_bEnabled && g_pGame->pPlayer->HasPoliceRole() &&
         g_pGame->pRace->GetStatus().GetPlayMode() == nfs::eRPM_Racing &&
-        g_pGame->pRace->GetStatus().GetRaceType() != static_cast<int>(nfs::RaceType::Tollbooth) &&
         !g_pGame->pRace->UsesStandardRacerRules())
         m_hud.SuppressStockRaceBoard();
     g_pGame->pPlatform->LogMessage("stock HUD_SingleRace.fng loaded; loading custom overlay");
@@ -557,8 +556,7 @@ bool CHudSystem::UpdateRacePanel()
             const auto racer = race.GetRacer(i);
             if (racer.IsValid() && racer.GetSimable() != player) ++opponentCount;
         }
-        requiredArrests = race.GetRaceType() == static_cast<int>(nfs::RaceType::Sprint) &&
-                          !race.GetBlacklistOpponentBin() && opponentCount > 0 ? 1 : opponentCount;
+        requiredArrests = g_pGame->pRace->CurrentObjective().RequiredArrestCount(opponentCount);
     }
     PoliceRacePanel model{};
     const auto title = RaceLabel("INTERCEPTION", L"ПЕРЕХВАТ");
@@ -894,10 +892,8 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
 void CHudSystem::ApplyPursuitHud(CHudWidgetArray& hud)
 {
     const auto raceStatus = g_pGame->pRace->GetStatus();
-    // Tollbooth is a solo timed event, including its countdown: retain the
-    // native checkpoint/time widgets and never offer an arrest target panel.
-    if (!raceStatus.IsFreeroam() &&
-        raceStatus.GetRaceType() == static_cast<int>(nfs::RaceType::Tollbooth))
+    // Native objectives retain stock race widgets, including the countdown.
+    if (g_pGame->pRace->UsesStandardRacerRules())
     {
         m_hud.HideCustomTargetPanel();
         if (raceStatus.GetPlayMode() == nfs::eRPM_Racing &&

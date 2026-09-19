@@ -1,5 +1,7 @@
 #pragma once
 
+#include "race/types/police_objective_settings.hpp"
+
 #include "contracts/ability_key_binding.hpp"
 
 #include <cstddef>
@@ -63,6 +65,7 @@ struct RacerHeatSettings
 
 struct Settings
 {
+    PoliceObjectivesSettings objectives;
     GeneralSettings general;
     SpeedDetectionSettings speedDetection;
     SirenSettings siren;

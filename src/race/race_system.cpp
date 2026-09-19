@@ -194,9 +194,9 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         if (race.GetParameters() == event && player == g_pGame->pPlayer->GetSimable().GetNativeObject() && race.
             FindRacer(player).IsValid() && g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
         {
-            const bool singleArrestSprint = race.GetRaceType() == static_cast<int>(nfs::RaceType::Sprint) &&
-                                           !race.GetBlacklistOpponentBin();
-            if ((m_raceState.m_nBossOpponentBin || singleArrestSprint) && !race.PublishPoliceResult(player, true))
+            const bool arrestQuota = CurrentObjective().requiredArrests > 0 &&
+                                     !race.GetBlacklistOpponentBin();
+            if ((m_raceState.m_nBossOpponentBin || arrestQuota) && !race.PublishPoliceResult(player, true))
             {
                 m_raceState.m_pPendingVictoryPlayer = player;
                 m_raceState.m_pPendingVictoryEvent = event;
@@ -211,7 +211,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
             }
             // Native finish processing may rank escaped racers ahead of us.
             // Restore the arrest-based result before opening the results UI.
-            if (singleArrestSprint && race.GetParameters() == event &&
+            if (arrestQuota && race.GetParameters() == event &&
                 player == g_pGame->pPlayer->GetSimable().GetNativeObject() && !race.PublishPoliceResult(player, true))
             {
                 m_raceState.m_pPendingVictoryPlayer = player;
@@ -220,7 +220,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 return;
             }
             const bool needsCareerWin = m_raceState.m_nBossOpponentBin ||
-                                        (singleArrestSprint && race.GetContext() == nfs::RaceContext::Career);
+                                        (arrestQuota && race.GetContext() == nfs::RaceContext::Career);
             if (needsCareerWin && race.GetParameters() == event &&
                 player == g_pGame->pPlayer->GetSimable().GetNativeObject())
             {
@@ -712,8 +712,7 @@ PoliceRaceRoster CRaceSystem::ReadPoliceRaceRoster(native::ISimable* playerSimab
 {
     PoliceRaceRoster roster{};
     const GRaceStatusView race = GetStatus();
-    roster.singleArrestObjective = race.GetRaceType() == static_cast<int>(nfs::RaceType::Sprint) &&
-                                   !race.GetBlacklistOpponentBin();
+    roster.requiredArrests = CurrentObjective().requiredArrests;
     for (int index = 0; index < race.GetRacerCount(); ++index)
     {
         const auto info = race.GetRacer(index);

@@ -142,6 +142,46 @@ int SettingsLoader::ParseVirtualKey(const char* text, int fallback)
 Settings SettingsLoader::Load()
 {
     Settings settings{};
+    char objectivesFile[MAX_PATH]{};
+    const DWORD objectivesPathLength = GetFullPathNameA(
+        "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Objectives.ini",
+        MAX_PATH, objectivesFile, nullptr
+    );
+    if (objectivesPathLength && objectivesPathLength < MAX_PATH)
+    {
+        const auto readObjective = [&](const char* section, PoliceObjectiveSettings& objective)
+        {
+            char value[64]{};
+            GetPrivateProfileStringA(section, "Rules", "", value, sizeof(value), objectivesFile);
+            if (lstrcmpiA(value, "Native") == 0) objective.nativeRules = true;
+            else if (lstrcmpiA(value, "Arrests") == 0) objective.nativeRules = false;
+
+            const DWORD length = GetPrivateProfileStringA(
+                section, "RequiredArrests", "", value, sizeof(value), objectivesFile
+            );
+            if (!length || length >= sizeof(value) - 1) return;
+            int count = 0;
+            for (const char* digit = value; *digit; ++digit)
+            {
+                if (*digit < '0' || *digit > '9' ||
+                    count > (std::numeric_limits<int>::max() - (*digit - '0')) / 10) return;
+                count = count * 10 + (*digit - '0');
+            }
+            objective.requiredArrests = count;
+        };
+        constexpr const char* sections[] = {
+            "Sprint", "Circuit", "Drag", "Knockout", "Tollbooth", "Speedtrap",
+            "Checkpoint", "CashGrab", "Challenge", "JumpToSpeedtrap", "JumpToMilestone"
+        };
+        static_assert(sizeof(sections) / sizeof(sections[0]) ==
+                      std::tuple_size<decltype(settings.objectives.modes)>::value);
+        for (std::size_t i = 0; i < settings.objectives.modes.size(); ++i)
+        {
+            readObjective(sections[i], settings.objectives.modes[i]);
+        }
+        readObjective("Boss", settings.objectives.boss);
+        readObjective("NativeOther", settings.objectives.other);
+    }
     settings.general.enabled = GetPrivateProfileIntA("CopPlayerAlly", "Enabled", 1, kPluginIni) != 0;
     settings.general.debugLog = GetPrivateProfileIntA("CopPlayerAlly", "DebugLog", 0, kPluginIni) != 0;
     settings.general.ignoreTrackBarriers = GetPrivateProfileIntA(

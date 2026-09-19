@@ -1,5 +1,7 @@
 #pragma once
 
+#include "race/types/police_objective_settings.hpp"
+
 #include <cstddef>
 
 #include "core/constants/settings_constants.hpp"
@@ -12,6 +14,7 @@ namespace cpa
 {
 struct SPoliceConfiguration
 {
+    PoliceObjectivesSettings m_objectives;
     bool m_bEnabled = true;
     bool m_bReworkPursuitRacesEnabled = true;
     bool m_bDebugLog = false;

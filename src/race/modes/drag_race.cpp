@@ -3,11 +3,9 @@
 namespace cpa::runtime
 {
 bool CRaceSystem::UpdateDragRace(
-    native::IVehicle*, native::ISimable*, DWORD, int
+    native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode
 )
 {
-    // Drag is currently a native racer event, including for police profiles.
-    m_race.Reset();
-    return false;
+    return UpdateRaceArrestObjective(playerVehicle, playerSimable, now, raceMode);
 }
 } // namespace cpa::runtime

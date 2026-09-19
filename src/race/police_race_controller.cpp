@@ -1,4 +1,5 @@
 #include "race/police_race_controller.hpp"
+#include <algorithm>
 
 namespace cpa
 {
@@ -47,7 +48,7 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
     arrestedCount_ = roster.arrested;
     escapedCount_ = roster.escaped;
     disabledCount_ = roster.disabledWithoutArrest;
-    singleArrestObjective_ = roster.singleArrestObjective;
+    requiredArrests_ = roster.requiredArrests;
     update.objectiveChanged = previousOpponents != opponentCount_ || previousArrested != arrestedCount_ ||
                               previousEscaped != escapedCount_ || previousDisabled != disabledCount_;
 
@@ -66,8 +67,8 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
         else if (opponentCount_ > 0 && arrestedCount_ + escapedCount_ + disabledCount_ >= opponentCount_)
         {
             // Keep remaining suspects available for additional arrests.
-            // In a regular sprint, an escape cannot revoke an earned win.
-            outcome_ = singleArrestObjective_ && arrestedCount_ >= RequiredArrestCount()
+            // Escapes cannot revoke a fulfilled arrest quota.
+            outcome_ = arrestedCount_ >= RequiredArrestCount()
                            ? PoliceRaceOutcome::VictoryPending
                            : PoliceRaceOutcome::FailurePending;
         }
@@ -93,7 +94,7 @@ void PoliceRaceController::Reset()
     arrestedCount_ = 0;
     escapedCount_ = 0;
     disabledCount_ = 0;
-    singleArrestObjective_ = false;
+    requiredArrests_ = 0;
 }
 
 void PoliceRaceController::MarkFinalized()
@@ -137,6 +138,6 @@ int PoliceRaceController::ArrestedCount() const
 
 int PoliceRaceController::RequiredArrestCount() const
 {
-    return singleArrestObjective_ && opponentCount_ > 0 ? 1 : opponentCount_;
+    return requiredArrests_ > 0 ? std::min(requiredArrests_, opponentCount_) : opponentCount_;
 }
 } // namespace cpa

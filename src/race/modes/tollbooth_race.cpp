@@ -3,11 +3,9 @@
 namespace cpa::runtime
 {
 bool CRaceSystem::UpdateTollboothRace(
-    native::IVehicle*, native::ISimable*, DWORD, int
+    native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode
 )
 {
-    // Native checkpoints and the time limit decide this solo event's result.
-    m_race.Reset();
-    return false;
+    return UpdateRaceArrestObjective(playerVehicle, playerSimable, now, raceMode);
 }
 } // namespace cpa::runtime

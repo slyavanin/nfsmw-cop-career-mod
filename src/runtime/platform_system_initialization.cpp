@@ -58,6 +58,7 @@ void CPlatformSystem::LoadConfiguration()
 {
     g_pGame->pPlatform->pSettings->LoadPoliceCareerBalance();
     const Settings settings = g_pGame->pPlatform->pSettings->Load();
+    m_config.m_objectives = settings.objectives;
     m_config.m_bEnabled = settings.general.enabled;
     m_config.m_bDebugLog = settings.general.debugLog;
     m_config.m_bIgnoreTrackBarriers = settings.general.ignoreTrackBarriers;

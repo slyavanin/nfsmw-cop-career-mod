@@ -46,6 +46,6 @@ private:
     int arrestedCount_ = 0;
     int escapedCount_ = 0;
     int disabledCount_ = 0;
-    bool singleArrestObjective_ = false;
+    int requiredArrests_ = 0;
 };
 } // namespace cpa

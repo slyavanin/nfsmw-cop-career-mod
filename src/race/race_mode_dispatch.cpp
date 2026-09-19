@@ -1,15 +1,20 @@
 #include "race/race_system.hpp"
+#include "game/game.hpp"
 #include "nfs/enums/race_status_enums.hpp"
 
 namespace cpa::runtime
 {
-bool CRaceSystem::UsesStandardRacerRules() const
+PoliceObjectiveSettings CRaceSystem::CurrentObjective() const
 {
     const auto race = GetStatus();
-    // Keep native rules through countdown and results, even after the race
-    // timer stops. Freeroam can retain the outgoing race parameters.
-    const auto mode = static_cast<nfs::RaceType>(race.GetRaceType());
-    return !race.IsFreeroam() && (mode == nfs::RaceType::Drag || mode == nfs::RaceType::Tollbooth);
+    return g_pGame->pPlatform->Configuration().m_objectives.ForRace(
+        race.GetRaceType(), race.GetBlacklistOpponentBin() != 0
+    );
+}
+
+bool CRaceSystem::UsesStandardRacerRules() const
+{
+    return !GetStatus().IsFreeroam() && CurrentObjective().nativeRules;
 }
 
 bool CRaceSystem::UpdatePoliceRaceObjective(
@@ -18,11 +23,8 @@ bool CRaceSystem::UpdatePoliceRaceObjective(
 {
     if (UsesStandardRacerRules())
     {
-        if (CurrentRaceType() == static_cast<int>(nfs::RaceType::Tollbooth))
-        {
-            return UpdateTollboothRace(playerVehicle, playerSimable, now, static_cast<int>(nfs::RaceType::Tollbooth));
-        }
-        return UpdateDragRace(playerVehicle, playerSimable, now, static_cast<int>(nfs::RaceType::Drag));
+        m_race.Reset();
+        return false;
     }
     if (!PoliceArrestRaceActive())
     {
