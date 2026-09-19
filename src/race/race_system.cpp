@@ -360,7 +360,9 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
     );
 }
 
-bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now)
+bool CRaceSystem::UpdateRaceArrestObjective(
+    native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode
+)
 {
     // Observe the edge even while joining/active or paused: holding H
     // must not start another pursuit when the current target disappears.
@@ -369,14 +371,6 @@ bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, nat
     const bool keyPressed = keyDown && !g_pGame->pPursuit->Pursuit().GetDetection().m_bPursuitKeyWasDown;
     g_pGame->pPursuit->Pursuit().GetDetection().m_bPursuitKeyWasDown = keyDown;
     const bool raceActive = PoliceArrestRaceActive();
-    const int nativeRaceMode = raceActive ? CurrentRaceType() : -1;
-    const int raceMode = raceActive
-                             ? (nativeRaceMode >= 0 ? nativeRaceMode : static_cast<int>(PoliceRaceMode::NativeOther))
-                             : -1;
-    if (raceActive && !GetStatus().GetBlacklistOpponentBin())
-    {
-        ResolveLastKnockoutRacer(playerSimable);
-    }
     const PoliceRaceRoster roster = ReadPoliceRaceRoster(playerSimable);
 
     // Clear a failed join after its feedback interval; retrying still
@@ -923,52 +917,6 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
         m_race.GetRules().OpponentCount()
     );
     g_pGame->pPlatform->LogMessage(line);
-}
-
-void CRaceSystem::ResolveLastKnockoutRacer(native::ISimable* playerSimable)
-{
-    const auto race = GetStatus();
-    if (!race.IsRaceTimerRunning() || !race.FindRacer(playerSimable).IsValid())
-    {
-        return;
-    }
-
-    native::ISimable* survivor = nullptr;
-    bool hasKnockedOutOpponent = false;
-    for (int index = 0; index < race.GetRacerCount(); ++index)
-    {
-        const auto racer = race.GetRacer(index);
-        if (!racer.IsValid())
-        {
-            return;
-        }
-        native::ISimable* simable = racer.GetSimable();
-        if (simable == playerSimable)
-        {
-            continue;
-        }
-        // Use actual knockout flags, not a guessed/custom race-type enum.
-        // A race with only one opponent must not finish at its start.
-        hasKnockedOutOpponent |= racer.IsKnockedOut();
-        if (racer.IsEliminated() || IsResolvedRaceOpponent(simable))
-        {
-            continue;
-        }
-        if (!simable || survivor)
-        {
-            return;
-        }
-        survivor = simable;
-    }
-    if (!hasKnockedOutOpponent || !survivor)
-    {
-        return;
-    }
-
-    // PlayerCar remains immune to knockout, but is not a racing opponent.
-    // Publish through the police finish adapter: the original script
-    // would still count PlayerCar and wait for another elimination.
-    OnNotifyRaceFinished(survivor);
 }
 
 bool CRaceSystem::IsCurrentFinishedVehicle(const FinishedVehicle& entry) const

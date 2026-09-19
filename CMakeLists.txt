@@ -267,6 +267,19 @@ set(CPA_GAME_SOURCES
         src/race/police_race.hpp
         src/race/police_race_controller.cpp
         src/race/police_race_controller.hpp
+        src/race/race_mode_dispatch.cpp
+        src/race/modes/cash_grab_race.cpp
+        src/race/modes/challenge_race.cpp
+        src/race/modes/checkpoint_race.cpp
+        src/race/modes/circuit_race.cpp
+        src/race/modes/drag_race.cpp
+        src/race/modes/jump_to_milestone_race.cpp
+        src/race/modes/jump_to_speedtrap_race.cpp
+        src/race/modes/knockout_race.cpp
+        src/race/modes/native_other_race.cpp
+        src/race/modes/speedtrap_race.cpp
+        src/race/modes/sprint_race.cpp
+        src/race/modes/tollbooth_race.cpp
         src/race/race_system.cpp
         src/race/race_system.hpp
         src/race/types/police_race_types.hpp

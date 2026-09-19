@@ -4,6 +4,23 @@
 
 namespace cpa::nfs
 {
+// GRace::Type, shared with cFrontEndDatabase::RaceType.
+enum class RaceType : int
+{
+    None = -1,
+    Sprint = 0,
+    Circuit = 1,
+    Drag = 2,
+    Knockout = 3,
+    Tollbooth = 4,
+    Speedtrap = 5,
+    Checkpoint = 6,
+    CashGrab = 7,
+    Challenge = 8,
+    JumpToSpeedtrap = 9,
+    JumpToMilestone = 10
+};
+
 enum class RaceContext : int
 {
     Unknown = -1,
