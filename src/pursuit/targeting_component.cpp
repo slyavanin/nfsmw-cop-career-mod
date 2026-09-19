@@ -117,7 +117,8 @@ void TargetingComponent::UpdatePlayerPursuitObservation(DWORD now)
         directTarget.vehicle = g_pGame->pVehicles->GetSimable(observedTarget).GetVehicle().GetNativeObject();
         target = directTarget.vehicle ? &directTarget : nullptr;
     }
-    pursuitAi.canSeeTarget = pursuitAi.inPursuit && target && IsRacerDetected(target->vehicle);
+    // Other police units publish their own observations to the native pursuit.
+    pursuitAi.canSeeTarget = pursuitAi.inPursuit && target && IsRacerVisibleToPlayer(target->vehicle);
     if (pursuitAi.canSeeTarget)
     {
         pursuitAi.targetSeenAt = now;

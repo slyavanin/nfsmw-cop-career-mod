@@ -555,23 +555,38 @@ void CPursuitSystem::OnSetCopGoal(
         g_pGame->pPlatform->Hooks().m_pSetCopGoal(self, requestedTarget, requestedSimable);
         return;
     }
-    native::ISimable* candidate = requestedSimable;
-    if (!candidate)
-    {
-        candidate = g_pGame->pAI->GetTarget(requestedTarget).GetSimable();
-    }
+    // Native StartPursuit gives AITarget precedence over the simable argument.
+    native::ISimable* candidate = requestedTarget
+                                     ? g_pGame->pAI->GetTarget(requestedTarget).GetSimable()
+                                     : requestedSimable;
     if (candidate != playerSimable)
     {
         g_pGame->pPlatform->Hooks().m_pSetCopGoal(self, requestedTarget, requestedSimable);
         return;
     }
     const IVehicleAIView copAi = g_pGame->pAI->GetPursuitAI(self).GetVehicleAI();
-    // Contact with a fellow officer is not a new enforcement request. Keep
-    // an existing offender assignment; the regular dispatcher owns new ones.
+    // Reject enforcement against a fellow officer without changing native
+    // membership inside StartPursuit. Regular target repair releases completed
+    // pursuits after the native assignment callback has returned.
+    if (copAi.GetPursuit().IsValid())
+    {
+        return;
+    }
+
+    // A personal target can be waiting for AICopManager to register this unit.
+    // Absence of membership must not cancel that pending assignment.
     native::ISimable* currentTarget = copAi.GetTarget().GetSimable();
     if (currentTarget && currentTarget != playerSimable && m_targeting.IsUsableRacer(currentTarget))
     {
-        return;
+        const auto* tracked = m_targeting.FindPursuitTarget(currentTarget);
+        const auto targetPursuit = g_pGame->pAI->GetPursuit(tracked ? tracked->pursuit : nullptr);
+        const bool completed = tracked && (tracked->arrestedInFreeRoam ||
+            (targetPursuit.IsValid() && targetPursuit.GetTargetSimable() == currentTarget &&
+             nfs::IsCompletedPursuit(targetPursuit.GetPursuitStatus(), targetPursuit.IsPerpBusted())));
+        if (!completed)
+        {
+            return;
+        }
     }
     if (copAi.StartPatrol())
     {

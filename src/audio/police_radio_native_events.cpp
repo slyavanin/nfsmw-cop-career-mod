@@ -36,6 +36,75 @@ using AirborneSourceFn = void(CPA_CDECL*)(native::ISimable*);
 AirborneSourceFn processAirborneSource = nullptr;
 void* airborneSourceTrampoline = nullptr;
 
+using TireEventFn = void(CPA_THISCALL*)(void*);
+TireEventFn processTireEvent = nullptr;
+CollisionFn reportTireDamage = nullptr;
+void* tireEventTrampoline = nullptr;
+void* tireReportTrampoline = nullptr;
+bool tireSourceInstalled = false;
+
+void CPA_FASTCALL ReportTireDamage(void* sound, void*, const void* event)
+{
+    // TireBlo has no offender check in SoundAI. In police mode the source
+    // observer below supplies the report; keep the native message for racers.
+    if (!tireSourceInstalled || !g_pGame->pPursuit->PoliceRuntimeHooksActive())
+    {
+        reportTireDamage(sound, event);
+    }
+}
+
+void CPA_FASTCALL ProcessTireEvent(void* event, void*)
+{
+    // ETirePunctured's native destructor resolves the damaged Simable from
+    // +8, but emits TireBlo only when ISimable::IsPlayer returns true.
+    const auto handle = game::Field<const std::uint32_t>(event, 0x08);
+    processTireEvent(event);
+    if (!tireSourceInstalled || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || !g_pGame->pWorld->IsAvailable())
+    {
+        return;
+    }
+    auto& sound = *g_pGame->pSound;
+    const nfs::IPursuitView pursuit(sound.Radio().Pursuit());
+    if (!sound.Radio().IsActive() || !pursuit.IsValid() || pursuit.IsInCooldown() ||
+        nfs::IsCompletedPursuit(pursuit.GetPursuitStatus(), pursuit.IsPerpBusted()))
+    {
+        return;
+    }
+    const nfs::ISimableView target(pursuit.GetTargetSimable());
+    const auto vehicle = target.GetVehicle();
+    const auto context = sound.pSpeech->ReadRuntimeState(sound.PlayerVoice().Activity());
+    if (!handle || target.GetHandle() != handle || !vehicle.IsValid() || !vehicle.IsActive() ||
+        !context.readable || context.pursuit != pursuit.GetNativeObject() || context.aiPursuit != pursuit.GetNativeObject())
+    {
+        return;
+    }
+    if (void* primary = sound.pSpeech->ResolvePrimary(sound.PlayerVoice().Activity()))
+    {
+        // 7132A0 ignores its message argument (ret 4). It drives the existing
+        // tire-damage conversation flow; no synthetic voice or global event.
+        reportTireDamage(primary, nullptr);
+    }
+}
+
+void InstallTireObservationHooks()
+{
+    constexpr std::uint8_t sourceBytes[] = {0x6A, 0xFF, 0x68, 0xA8, 0x95, 0x87, 0x00};
+    constexpr std::uint8_t reportBytes[] = {0x56, 0x8B, 0xF1, 0x8B, 0x86, 0x08, 0x02, 0x00, 0x00};
+    auto* source = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(0x63BCC0u));
+    auto* report = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(0x7132A0u));
+    if (!GameMemory::MatchesBytes(source, sourceBytes, sizeof(sourceBytes)) ||
+        !GameMemory::MatchesBytes(report, reportBytes, sizeof(reportBytes)) ||
+        !CodePatcher::InstallDetour(report, sizeof(reportBytes), &ReportTireDamage, reportTireDamage, tireReportTrampoline) ||
+        !CodePatcher::InstallDetour(source, sizeof(sourceBytes), &ProcessTireEvent, processTireEvent, tireEventTrampoline))
+    {
+        // A report-only installation remains a transparent pass-through.
+        Logger::Write("police radio tire observer unavailable; native tire reports retained", true);
+        return;
+    }
+    tireSourceInstalled = true;
+    Logger::Write("police radio tire observer: reports follow selected offender punctures", true);
+}
+
 bool CPA_CDECL CollisionInvolvesOffender(void* player, void* participant)
 {
     using Equal = bool(CPA_CDECL*)(void*, void*);
@@ -287,7 +356,11 @@ void CPA_FASTCALL Report0(void* actor, void*)
 template <PoliceSpeechEvent Event>
 void CPA_FASTCALL Report1(void* actor, void*, std::uint32_t argument)
 {
-    if constexpr (Event == PoliceSpeechEvent::CollisionCivilian || Event == PoliceSpeechEvent::ImpactHeadOn || Event ==
+    // CollisionCivilian is delivered asynchronously by the native collision
+    // flow (70050C), after ProcessCollision has restored its scoped handles.
+    // Its offender is already selected at the source; a stack-local impact
+    // check here would reject every delayed traffic-collision report.
+    if constexpr (Event == PoliceSpeechEvent::ImpactHeadOn || Event ==
                   PoliceSpeechEvent::ImpactRear || Event == PoliceSpeechEvent::ImpactSide || Event ==
                   PoliceSpeechEvent::ImpactTbone)
     {
@@ -345,6 +418,7 @@ void PoliceRadioController::InstallNativeReportObservers()
     InstallRolloverObservationHook();
     InstallCollisionObservationHook();
     InstallAirborneObservationHook();
+    InstallTireObservationHooks();
     const Observer observers[] = {
         {PoliceSpeechEvent::InitialBackup, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::InitialBackup>)},
         {PoliceSpeechEvent::BackupRequest, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::BackupRequest>)},
