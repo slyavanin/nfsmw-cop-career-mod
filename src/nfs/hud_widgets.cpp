@@ -127,13 +127,14 @@ bool CFEText::SetText(const char* szText) const
     {
         return false;
     }
-    using TSetText = int(CPA_CDECL*)(void*, const char*, ...);
+    using TSetText = int(CPA_CDECL*)(const char*, void*, const char*, ...);
     const auto setText = reinterpret_cast<TSetText>(GameMemory::Rebase(game::address::function::FEngSetFormattedText));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(setText)))
     {
         return false;
     }
-    return setText(m_pNativeText, "%s", szText) == 0;
+    // The package argument is used only for groups; IsValid() requires a text object.
+    return setText(nullptr, m_pNativeText, "%s", szText) == 0;
 }
 
 bool CFEText::SetVisible(bool bVisible) const
