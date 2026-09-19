@@ -24,7 +24,7 @@ bool CPolicePlayerLifecycle::IsCoreReady() const
 
 bool CPolicePlayerLifecycle::ShouldRun(const SPolicePlayerFrameContext& frame) const
 {
-    return IsCoreReady() && frame.m_bPoliceVehicle && frame.m_bDrivingSessionActive && !frame.m_bLoading && frame.
+    return IsCoreReady() && frame.m_bPoliceRole && frame.m_bDrivingSessionActive && !frame.m_bLoading && frame.
            m_pSimable && frame.m_pVehicle;
 }
 

@@ -862,7 +862,8 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     }
     m_raceState.m_bBossBriefingPending = false;
     PoliceCampaignResult campaignResult{};
-    if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
+    if (raceStatus.GetContext() == nfs::RaceContext::Career &&
+        g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
     {
         const int arrestedCount = m_race.GetRules().ArrestedCount();
         const int escapedCount = m_race.GetFinishedOpponentCount();

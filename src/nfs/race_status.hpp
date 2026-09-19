@@ -57,6 +57,7 @@ public:
     NativeType* GetNativeObject() const;
     bool IsLoading() const;
     ERacePlayMode GetPlayMode() const;
+    RaceContext GetContext() const;
     bool IsActivelyRacing() const;
     bool IsFreeroam() const;
     bool IsRacing() const;

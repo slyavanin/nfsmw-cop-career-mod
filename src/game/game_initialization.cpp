@@ -63,6 +63,14 @@ DWORD CGame::Initialize()
         pPlatform->DebugWrite("Police Career main-menu entry could not be installed");
     }
     pPlatform->HookInstaller().InstallFEPackageStartupHook();
+    if (!pPlatform->Hooks().m_bFEPackageStartupInstalled || !pFrontend->InstallQuickRaceRoleOption())
+    {
+        pPlatform->LogMessage("Quick Race role option unavailable: native frontend signature or startup hook mismatch");
+    }
+    else
+    {
+        pPlatform->LogMessage("Quick Race role option installed in native Track_Options toggle list");
+    }
     pPlatform->HookInstaller().InstallCarSelectRefreshHook();
     pPlatform->HookInstaller().InstallCarSelectNotifyHook();
     if (pPlatform->Hooks().m_bFEPackageStartupInstalled && pPlatform->Hooks().m_bCarSelectRefreshInstalled && pPlatform

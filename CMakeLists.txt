@@ -124,6 +124,9 @@ set(CPA_GAME_SOURCES
 
         src/nfs/activity.cpp
         src/nfs/activity.hpp
+        src/nfs/quick_race_options.cpp
+        src/nfs/quick_race_options.hpp
+        src/nfs/mw05/quick_race_options.hpp
         src/nfs/ai_target.cpp
         src/nfs/ai_target.hpp
         src/nfs/mw05/activity.hpp
@@ -136,6 +139,7 @@ set(CPA_GAME_SOURCES
         src/frontend/frontend_system.hpp
         src/player/player_system.cpp
         src/player/player_system.hpp
+        src/player/enums/player_role.hpp
         src/physics/physics_system.hpp
         src/nfs/racer_drive_task.cpp
         src/nfs/rigid_body.cpp

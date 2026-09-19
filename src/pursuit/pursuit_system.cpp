@@ -155,7 +155,7 @@ void CPursuitSystem::DetachPlayerFromPursuit(bool preserveTargetSwitch)
 bool CPursuitSystem::PoliceRuntimeHooksActive()
 {
     return InterlockedCompareExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L, 0L) != 0 && g_pGame->pPlayer->
-           Lifecycle().IsRuntimeActive() && g_pGame->pWorld->IsAvailable();
+           Lifecycle().IsRuntimeActive() && g_pGame->pPlayer->HasPoliceRole() && g_pGame->pWorld->IsAvailable();
 }
 
 bool CPursuitSystem::PolicePlayerMode(native::IVehicle** playerVehicleOut, native::ISimable** playerSimableOut)
@@ -182,9 +182,9 @@ bool CPursuitSystem::PolicePlayerMode(native::IVehicle** playerVehicleOut, nativ
     {
         gate = mode_gate::VehicleUnavailable;
     }
-    if (!gate && !vehicle.IsPoliceVehicle())
+    if (!gate && !g_pGame->pPlayer->HasPoliceRole())
     {
-        gate = mode_gate::NotPoliceVehicle;
+        gate = mode_gate::NotPoliceRole;
     }
 
     if (gate != m_pursuitState.m_nLastModeGate && g_pGame->pPlatform->Configuration().m_bDebugLog)
@@ -194,8 +194,8 @@ bool CPursuitSystem::PolicePlayerMode(native::IVehicle** playerVehicleOut, nativ
         case mode_gate::Ready:
             g_pGame->pPlatform->LogMessage(
                 g_pGame->pRace->RaceIsActive()
-                    ? "mode check: active COP player found in race"
-                    : "mode check: active COP player found in FREEROAM"
+                    ? "mode check: police player role active in race"
+                    : "mode check: police player role active in FREEROAM"
             );
             break;
         case mode_gate::Disabled:
@@ -210,8 +210,8 @@ bool CPursuitSystem::PolicePlayerMode(native::IVehicle** playerVehicleOut, nativ
         case mode_gate::VehicleUnavailable:
             g_pGame->pPlatform->LogMessage("mode check: player IVehicle unavailable");
             break;
-        case mode_gate::NotPoliceVehicle:
-            g_pGame->pPlatform->LogMessage("mode check: player vehicle name is not COP*");
+        case mode_gate::NotPoliceRole:
+            g_pGame->pPlatform->LogMessage("mode check: player has no police role in this session");
             break;
         }
         m_pursuitState.m_nLastModeGate = gate;
@@ -266,7 +266,7 @@ void CPursuitSystem::UpdateController()
     const SPolicePlayerFrameContext frame = CapturePolicePlayerFrame();
     native::IVehicle* playerVehicle = frame.m_pVehicle;
     native::ISimable* playerSimable = frame.m_pSimable;
-    const bool policeMode = frame.m_bPoliceVehicle;
+    const bool policeMode = frame.m_bPoliceRole;
     const bool drivingSessionActive = g_pGame->pPlayer->Lifecycle().ShouldRun(frame);
     if (frame.m_bLoading)
     {
@@ -810,7 +810,7 @@ void CPursuitSystem::RestorePlayerBarrierFilter()
 SPolicePlayerFrameContext CPursuitSystem::CapturePolicePlayerFrame()
 {
     SPolicePlayerFrameContext frame{};
-    frame.m_bPoliceVehicle = PolicePlayerMode(&frame.m_pVehicle, &frame.m_pSimable);
+    frame.m_bPoliceRole = PolicePlayerMode(&frame.m_pVehicle, &frame.m_pSimable);
     const GRaceStatusView raceStatus = g_pGame->pRace->GetStatus();
     frame.m_bLoading = g_pGame->pWorld->IsLoading();
     frame.m_bFreeroam = raceStatus.IsFreeroam();
@@ -851,7 +851,7 @@ SPolicePlayerFrameContext CPursuitSystem::CapturePolicePlayerFrame()
         g_pGame->pRace->State().m_bRaceGameplayReady = false;
         g_pGame->pRace->State().m_bRaceStartDeferredLogged = false;
     }
-    frame.m_bDrivingSessionActive = frame.m_bPoliceVehicle && g_pGame->pWorld->IsAvailable() && raceGameplayReady;
+    frame.m_bDrivingSessionActive = frame.m_bPoliceRole && g_pGame->pWorld->IsAvailable() && raceGameplayReady;
     return frame;
 }
 

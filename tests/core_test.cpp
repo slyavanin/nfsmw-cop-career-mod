@@ -1279,7 +1279,7 @@ int main(int argc, char** argv) {
     playerFrame.m_pSimable = reinterpret_cast<cpa::native::ISimable*>(0x1000);
     playerFrame.m_pVehicle =
         reinterpret_cast<cpa::native::IVehicle*>(0x1100);
-    playerFrame.m_bPoliceVehicle = true;
+    playerFrame.m_bPoliceRole = true;
     playerFrame.m_bDrivingSessionActive = true;
     Require(!lifecycle.ShouldRun(playerFrame));
 
