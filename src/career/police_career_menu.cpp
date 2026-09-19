@@ -26,6 +26,9 @@ namespace cpa::career
 {
 namespace
 {
+// Keep Summary pages within five body lines in the native dialog.
+constexpr std::size_t kSummaryOverviewPages = 2u;
+constexpr std::size_t kSummaryRanksPerPage = 2u;
 constexpr char kMainMenuSubPackage[] = "MainMenu_Sub.fng";
 constexpr char kCareerCarSelectPackage[] = "Car_Select.fng";
 // The active language ID is read by 0x0057E6F0. The descriptor table at
@@ -507,8 +510,8 @@ bool CPoliceCareerMenu::OpenSummary()
 bool CPoliceCareerMenu::ShowSummaryPage()
 {
     const auto& ranks = g_pGame->pCareer->pProgression->Ranks();
-    static constexpr std::size_t kRanksPerPage = 4u;
-    const std::size_t nPageCount = 1u + (ranks.size() + kRanksPerPage - 1u) / kRanksPerPage;
+    const std::size_t nPageCount = kSummaryOverviewPages +
+                                   (ranks.size() + kSummaryRanksPerPage - 1u) / kSummaryRanksPerPage;
     if (m_nSummaryPage >= nPageCount)
     {
         return false;
@@ -546,16 +549,14 @@ void CPoliceCareerMenu::BuildSummaryPage()
                 _snwprintf(
                     text,
                     kSummaryTextCapacity - 1u,
-                    L"СВОДКА\n\nЗвание: %ls (%u/%u)\nОпыт: %lu XP\nДо следующего звания: %lu XP\nОткрыто машин: %u/%u\n\nПогони:\nЗадержано: %lu\nУшло подозреваемых: %lu",
+                    L"%ls\nЗвание: %u/%u\nОпыт: %lu XP\nДо следующего звания: %lu XP\nОткрыто машин: %u/%u",
                     rankName,
                     static_cast<unsigned>(currentIndex + 1u),
                     static_cast<unsigned>(ranks.size()),
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned long>(remaining),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size()),
-                    static_cast<unsigned long>(state.nTotalArrests),
-                    static_cast<unsigned long>(state.nEscapedSuspects)
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size())
                 );
             }
             else
@@ -563,15 +564,13 @@ void CPoliceCareerMenu::BuildSummaryPage()
                 _snwprintf(
                     text,
                     kSummaryTextCapacity - 1u,
-                    L"СВОДКА\n\nЗвание: %ls (%u/%u)\nОпыт: %lu XP\nДостигнуто высшее звание\nОткрыто машин: %u/%u\n\nПогони:\nЗадержано: %lu\nУшло подозреваемых: %lu",
+                    L"%ls\nЗвание: %u/%u\nОпыт: %lu XP\nДостигнуто высшее звание\nОткрыто машин: %u/%u",
                     rankName,
                     static_cast<unsigned>(currentIndex + 1u),
                     static_cast<unsigned>(ranks.size()),
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size()),
-                    static_cast<unsigned long>(state.nTotalArrests),
-                    static_cast<unsigned long>(state.nEscapedSuspects)
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size())
                 );
             }
             g_pGame->pFrontend->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
@@ -584,16 +583,14 @@ void CPoliceCareerMenu::BuildSummaryPage()
                 std::snprintf(
                     m_szSummaryText,
                     sizeof(m_szSummaryText),
-                    "SUMMARY\n\nRank: %s (%u/%u)\nExperience: %lu XP\nTo next rank: %lu XP\nUnlocked cars: %u/%u\n\nPursuits:\nArrests: %lu\nEscaped suspects: %lu",
+                    "%s\nRank: %u/%u\nExperience: %lu XP\nTo next rank: %lu XP\nUnlocked cars: %u/%u",
                     rankName,
                     static_cast<unsigned>(currentIndex + 1u),
                     static_cast<unsigned>(ranks.size()),
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned long>(remaining),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size()),
-                    static_cast<unsigned long>(state.nTotalArrests),
-                    static_cast<unsigned long>(state.nEscapedSuspects)
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size())
                 );
             }
             else
@@ -601,35 +598,60 @@ void CPoliceCareerMenu::BuildSummaryPage()
                 std::snprintf(
                     m_szSummaryText,
                     sizeof(m_szSummaryText),
-                    "SUMMARY\n\nRank: %s (%u/%u)\nExperience: %lu XP\nHighest rank reached\nUnlocked cars: %u/%u\n\nPursuits:\nArrests: %lu\nEscaped suspects: %lu",
+                    "%s\nRank: %u/%u\nExperience: %lu XP\nHighest rank reached\nUnlocked cars: %u/%u",
                     rankName,
                     static_cast<unsigned>(currentIndex + 1u),
                     static_cast<unsigned>(ranks.size()),
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size()),
-                    static_cast<unsigned long>(state.nTotalArrests),
-                    static_cast<unsigned long>(state.nEscapedSuspects)
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size())
                 );
             }
         }
         return;
     }
 
-    static constexpr std::size_t kRanksPerPage = 4u;
-    const std::size_t first = (m_nSummaryPage - 1u) * kRanksPerPage;
-    const std::size_t last = (first + kRanksPerPage < ranks.size()) ? first + kRanksPerPage : ranks.size();
+    if (m_nSummaryPage == 1u)
+    {
+        if (russian)
+        {
+            wchar_t text[kSummaryTextCapacity]{};
+            _snwprintf(
+                text,
+                kSummaryTextCapacity - 1u,
+                L"ПОГОНИ\nЗадержано: %lu\nУшло подозреваемых: %lu",
+                static_cast<unsigned long>(state.nTotalArrests),
+                static_cast<unsigned long>(state.nEscapedSuspects)
+            );
+            g_pGame->pFrontend->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
+        }
+        else
+        {
+            std::snprintf(
+                m_szSummaryText,
+                sizeof(m_szSummaryText),
+                "PURSUITS\nArrests: %lu\nEscaped suspects: %lu",
+                static_cast<unsigned long>(state.nTotalArrests),
+                static_cast<unsigned long>(state.nEscapedSuspects)
+            );
+        }
+        return;
+    }
+
+    const std::size_t first = (m_nSummaryPage - kSummaryOverviewPages) * kSummaryRanksPerPage;
+    const std::size_t last = (first + kSummaryRanksPerPage < ranks.size())
+                                 ? first + kSummaryRanksPerPage : ranks.size();
     if (russian)
     {
         wchar_t text[kSummaryTextCapacity]{};
-        _snwprintf(text, kSummaryTextCapacity - 1u, L"ЗВАНИЯ %u-%u ИЗ %u\n", static_cast<unsigned>(first + 1u), static_cast<unsigned>(last), static_cast<unsigned>(ranks.size()));
+        _snwprintf(text, kSummaryTextCapacity - 1u, L"ЗВАНИЯ %u-%u ИЗ %u", static_cast<unsigned>(first + 1u), static_cast<unsigned>(last), static_cast<unsigned>(ranks.size()));
         for (std::size_t index = first; index < last; ++index)
         {
             wchar_t line[192]{};
             _snwprintf(
                 line,
                 sizeof(line) / sizeof(line[0]) - 1u,
-                L"\n%c %u. %ls - %lu XP",
+                L"\n%c %u. %ls\n    %lu XP",
                 index <= currentIndex ? L'+' : L'-',
                 static_cast<unsigned>(index + 1u),
                 ranks[index].russianDisplayName,
@@ -641,14 +663,14 @@ void CPoliceCareerMenu::BuildSummaryPage()
     }
     else
     {
-        std::snprintf(m_szSummaryText, sizeof(m_szSummaryText), "RANKS %u-%u OF %u\n", static_cast<unsigned>(first + 1u), static_cast<unsigned>(last), static_cast<unsigned>(ranks.size()));
+        std::snprintf(m_szSummaryText, sizeof(m_szSummaryText), "RANKS %u-%u OF %u", static_cast<unsigned>(first + 1u), static_cast<unsigned>(last), static_cast<unsigned>(ranks.size()));
         for (std::size_t index = first; index < last; ++index)
         {
             char line[192]{};
             std::snprintf(
                 line,
                 sizeof(line),
-                "\n%c %u. %s - %lu XP",
+                "\n%c %u. %s\n    %lu XP",
                 index <= currentIndex ? '+' : '-',
                 static_cast<unsigned>(index + 1u),
                 ranks[index].displayName,
