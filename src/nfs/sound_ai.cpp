@@ -489,10 +489,20 @@ SoundAiVoiceActorUpdate SoundAiFacade::AddPoliceVoiceActor(native::IActivity* ac
         return update;
     }
 
-    std::uint32_t previousIds[kMaximumVoiceActors]{};
-    for (int index = 0; index < update.actorsBefore; ++index)
+    // 71FAC1..71FAD6: AddNewCop keys the actor map by the vehicle's
+    // ISimable::GetOwnerHandle (slot 13), not by mLatestCop. AddNewCop can
+    // return without creating an actor and leave mLatestCop unchanged.
+    const auto simable = IVehicleView(vehicle).GetSimable().GetNativeObject();
+    using GetOwnerHandleFn = std::uint32_t(CPA_THISCALL*)(native::ISimable*);
+    const auto getOwnerHandle = GameMemory::VirtualFunction<GetOwnerHandleFn>(simable, 13);
+    if (!getOwnerHandle || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getOwnerHandle)))
     {
-        previousIds[index] = beforeBegin[index].unitId;
+        return update;
+    }
+    const auto expectedId = getOwnerHandle(simable);
+    if (!expectedId)
+    {
+        return update;
     }
 
     update.attempted = true;
@@ -507,51 +517,15 @@ SoundAiVoiceActorUpdate SoundAiFacade::AddPoliceVoiceActor(native::IActivity* ac
     }
     update.actorsAfter = afterBegin ? afterEnd - afterBegin : 0;
 
-    // AddNewCop stores the resulting EAXCop in mLatestCop after inserting
-    // {unitId, actor} into its map. Matching the actor pointer gives us the
-    // exact ID even if the native call reused an existing entry.
-    void* latestActor = game::Field<void*>(soundAi, game::layout::SoundAiLatestCop);
-    if (GameMemory::IsReadable(latestActor))
-    {
-        for (auto* pair = afterBegin; pair && pair != afterEnd; ++pair)
-        {
-            if (pair->actor == latestActor)
-            {
-                update.succeeded = true;
-                update.actorId = pair->unitId;
-                update.actor = pair->actor;
-                return update;
-            }
-        }
-    }
-
-    // Compatibility fallback: accept exactly one newly inserted native ID.
-    std::uint32_t insertedId = 0;
-    void* insertedActor = nullptr;
-    int insertedCount = 0;
     for (auto* pair = afterBegin; pair && pair != afterEnd; ++pair)
     {
-        bool existed = false;
-        for (int index = 0; index < update.actorsBefore; ++index)
+        if (pair->unitId == expectedId && IsSupportedVoiceActor(pair->actor))
         {
-            if (previousIds[index] == pair->unitId)
-            {
-                existed = true;
-                break;
-            }
+            update.succeeded = true;
+            update.actorId = pair->unitId;
+            update.actor = pair->actor;
+            break;
         }
-        if (!existed && GameMemory::IsReadable(pair->actor))
-        {
-            insertedId = pair->unitId;
-            insertedActor = pair->actor;
-            ++insertedCount;
-        }
-    }
-    if (insertedCount == 1)
-    {
-        update.succeeded = true;
-        update.actorId = insertedId;
-        update.actor = insertedActor;
     }
     return update;
 }

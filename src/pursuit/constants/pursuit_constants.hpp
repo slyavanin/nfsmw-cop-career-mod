@@ -26,6 +26,6 @@ constexpr int Disabled = 1;
 constexpr int CoreUnavailable = 2;
 constexpr int PlayerUnavailable = 4;
 constexpr int VehicleUnavailable = 5;
-constexpr int NotPoliceVehicle = 6;
+constexpr int NotPoliceRole = 6;
 } // namespace mode_gate
 } // namespace cpa::runtime

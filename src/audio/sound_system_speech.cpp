@@ -103,6 +103,21 @@ void CSoundSystem::SynchronizePlayerSoundAiRegistration(
             g_pGame->pPlayer->PolicePlayer().GetDiagnostics().m_bSoundRegistrationFailed = true;
         }
     }
+    else if (update.attachAttempted && update.activityAttachSucceeded && !update.attachSucceeded)
+    {
+        // AddNewCop may temporarily have no available voice. Retry on the
+        // normal registration interval instead of rejecting this car forever.
+        auto& diagnostics = g_pGame->pPlayer->PolicePlayer().GetDiagnostics();
+        diagnostics.m_dwNextSoundRegistrationAttempt = now + kSoundRegistrationRetryMs;
+        diagnostics.m_pRejectedSoundActivity = nullptr;
+        diagnostics.m_pRejectedSoundVehicle = nullptr;
+        diagnostics.m_pRejectedSoundSimable = nullptr;
+        if (!diagnostics.m_bSoundRegistrationFailed)
+        {
+            g_pGame->pPlatform->LogMessage("SoundAI has no PlayerCar EAXCop actor; voice registration will retry");
+            diagnostics.m_bSoundRegistrationFailed = true;
+        }
+    }
     else if (update.attachAttempted && !update.attachSucceeded)
     {
         g_pGame->pPlayer->PolicePlayer().GetDiagnostics().m_dwNextSoundRegistrationAttempt = 0;
@@ -112,11 +127,8 @@ void CSoundSystem::SynchronizePlayerSoundAiRegistration(
         if (!g_pGame->pPlayer->PolicePlayer().GetDiagnostics().m_bSoundRegistrationFailed)
         {
             g_pGame->pPlatform->LogMessage(
-                update.activityAttachSucceeded
-                    ? "SoundAI failed to create PlayerCar EAXCop actor; "
-                    "retry suppressed until the activity or PlayerCar " "identity changes"
-                    : "SoundAI rejected PlayerCar Attach; retry suppressed "
-                    "until the activity or PlayerCar identity changes"
+                "SoundAI rejected PlayerCar Attach; retry suppressed "
+                "until the activity or PlayerCar identity changes"
             );
             g_pGame->pPlayer->PolicePlayer().GetDiagnostics().m_bSoundRegistrationFailed = true;
         }
@@ -170,6 +182,21 @@ void CSoundSystem::SynchronizePoliceRadioContext()
     // Heat/sight. The next start-report tick then sees this pursuit's data.
     const bool contextReady = SynchronizePlayerSpeechContext(soundAi);
     const DWORD reportNow = GetTickCount();
+    if (!active || !cooldown || offenderBusted || State().m_pLostVisualPursuit != pursuit)
+    {
+        State().m_pLostVisualPursuit = active && cooldown && !offenderBusted ? pursuit : nullptr;
+        State().m_dwNextLostVisualAttempt = 0;
+        State().m_bLostVisualQueued = false;
+    }
+    if (contextReady && active && cooldown && !offenderBusted && !State().m_bLostVisualQueued &&
+        static_cast<LONG>(reportNow - State().m_dwNextLostVisualAttempt) >= 0 &&
+        pSpeech->IsSupportedVoiceActor(voiceActor))
+    {
+        // Request the native line on entering search, without waiting for
+        // the next native actor observation. Retry a rejected queue request.
+        OnEaxCopLostVisual(voiceActor);
+        State().m_dwNextLostVisualAttempt = reportNow + 1000u;
+    }
     Radio().InstallNativeReportObservers();
     if (contextReady && active && playerHasSight && !cooldown && !offenderBusted)
     {
@@ -787,6 +814,10 @@ void CSoundSystem::OnSoundAiUpdateVoiceActors(void* soundAi)
     // afterwards lets a stationary police car select the stopped-perp variant.
     if (pSpeech->ResolvePrimary(PlayerVoice().Activity()) == soundAi)
     {
+        if (g_pGame->pPursuit->PoliceRuntimeHooksActive())
+        {
+            g_pGame->pPursuit->pTargeting->UpdatePlayerPursuitObservation(GetTickCount());
+        }
         SynchronizePlayerSpeechContext(soundAi);
     }
     Radio().RestoreOutcomeVoiceContext(soundAi, nullptr);
@@ -956,7 +987,20 @@ void CSoundSystem::OnEaxCopLostVisual(void* eaxCop)
         );
         return;
     }
+    const bool playerSearchReport = g_pGame->pPursuit->PoliceRuntimeHooksActive() &&
+        eaxCop == PlayerVoice().VoiceActor() && State().m_pLostVisualPursuit == pursuit &&
+        g_pGame->pAI->GetPursuit(pursuit).IsValid() && g_pGame->pAI->GetPursuit(pursuit).IsInCooldown();
+    if (playerSearchReport && State().m_bLostVisualQueued)
+    {
+        return;
+    }
     g_pGame->pPlatform->Hooks().m_pEaxCopLostVisual(eaxCop);
+    if (playerSearchReport)
+    {
+        // 718C28 queues this descriptor. Acceptance, not the attempted call,
+        // completes delivery for this cooldown episode.
+        State().m_bLostVisualQueued = pSpeech->HasPendingSpeech(eaxCop, 0x00901E0Cu);
+    }
 }
 
 void CSoundSystem::LogPlayerSoundAiRegistration(

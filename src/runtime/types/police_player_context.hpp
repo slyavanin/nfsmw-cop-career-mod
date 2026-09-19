@@ -11,7 +11,7 @@ struct SPolicePlayerFrameContext
 {
     native::ISimable* m_pSimable = nullptr;
     native::IVehicle* m_pVehicle = nullptr;
-    bool m_bPoliceVehicle = false;
+    bool m_bPoliceRole = false;
     bool m_bDrivingSessionActive = false;
     bool m_bLoading = false;
     bool m_bFreeroam = false;

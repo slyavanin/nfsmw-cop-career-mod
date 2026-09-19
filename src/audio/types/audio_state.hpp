@@ -14,5 +14,8 @@ struct AudioState
     DWORD m_dwSuppressLostVisualUntil = 0;
     native::IPursuit* m_pLocationPursuit = nullptr;
     DWORD m_dwNextLocationReport = 0;
+    native::IPursuit* m_pLostVisualPursuit = nullptr;
+    DWORD m_dwNextLostVisualAttempt = 0;
+    bool m_bLostVisualQueued = false;
 };
 } // namespace cpa::runtime

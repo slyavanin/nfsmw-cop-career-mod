@@ -24,6 +24,7 @@ public:
     static FrontendDatabaseView Get();
     UserProfileView GetUserProfile() const;
     bool HasMenuMode(std::uint32_t mask) const;
+    bool IsOfflineQuickRace() const;
 
 private:
     std::uint8_t* m_database = nullptr;

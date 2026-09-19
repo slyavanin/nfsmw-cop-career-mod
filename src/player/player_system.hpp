@@ -3,6 +3,7 @@
 #include "player/police_player.hpp"
 #include "player/police_player_session.hpp"
 #include "player/police_player_lifecycle.hpp"
+#include "player/enums/player_role.hpp"
 
 namespace cpa
 {
@@ -15,6 +16,12 @@ public:
     CPlayerSystem& operator=(const CPlayerSystem&) = delete;
 
     nfs::ISimableView GetSimable() const;
+
+    // Career branch or explicit offline Quick Race choice, never the car model.
+    bool HasPoliceRole() const;
+    PlayerRole QuickRaceRole() const;
+    void SetQuickRaceRole(PlayerRole role);
+    void ResetQuickRaceRole();
 
     CPolicePlayer& PolicePlayer()
     {
@@ -47,6 +54,8 @@ public:
     }
 
 private:
+    PlayerRole m_quickRaceRole = PlayerRole::Racer;
+    void* m_quickRaceProfile = nullptr;
     CPolicePlayer m_player;
     CPolicePlayerLifecycle m_lifecycle;
     PolicePlayerPursuitSession m_session;

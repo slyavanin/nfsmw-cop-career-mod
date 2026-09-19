@@ -18,8 +18,8 @@ struct PoliceFleetIssueResult final
     std::size_t issued = 0;
     std::size_t unsupported = 0;
     std::size_t failed = 0;
-    std::size_t civilianHidden = 0;
-    std::size_t civilianAlreadyHidden = 0;
+    std::size_t civilianRestored = 0;
+    std::size_t civilianAlreadyVisible = 0;
     std::uint32_t existingVehicleMask = 0;
     std::uint32_t issuedVehicleMask = 0;
     std::uint32_t unsupportedVehicleMask = 0;
@@ -74,6 +74,8 @@ public:
 
 private:
     void* m_pScopedUserProfile = nullptr;
+    std::uint32_t m_profileIdentity = 0u;
+    bool m_policeBranchActive = false;
     std::uint32_t m_lastCivilianCar = game::car_record::InvalidKey;
     std::uint32_t m_lastPoliceCar = game::car_record::InvalidKey;
 };

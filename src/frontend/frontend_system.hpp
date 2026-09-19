@@ -7,6 +7,7 @@
 #include "nfs/icon_scroller_menu_framework.hpp"
 #include "nfs/language.hpp"
 #include "nfs/main_menu_framework.hpp"
+#include "nfs/quick_race_options.hpp"
 
 namespace cpa
 {
@@ -18,6 +19,7 @@ class CFrontendSystem final
     career::CPoliceCareerMenu m_careerMenu;
     nfs::CFEngScreenFactoryRegistry m_screenFactories;
     nfs::CFrontendDialog m_dialog;
+    nfs::CQuickRaceOptions m_quickRaceOptions;
     nfs::CGameLanguage m_language;
 
 public:
@@ -50,5 +52,6 @@ public:
     }
 
     bool OnPackageStartup(void* package, void* gameInterface);
+    bool InstallQuickRaceRoleOption();
 };
 } // namespace cpa

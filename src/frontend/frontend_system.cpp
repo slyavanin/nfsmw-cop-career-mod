@@ -3,6 +3,43 @@
 
 namespace cpa
 {
+namespace
+{
+void ToggleQuickRaceRole()
+{
+    auto& player = *g_pGame->pPlayer;
+    player.SetQuickRaceRole(player.QuickRaceRole() == PlayerRole::Police ? PlayerRole::Racer : PlayerRole::Police);
+    g_pGame->pPlatform->LogMessage(player.QuickRaceRole() == PlayerRole::Police
+        ? "Quick Race role selected: police" : "Quick Race role selected: racer");
+}
+
+void QuickRaceRoleText(const char*& label, const char*& value)
+{
+    static char labelBuffer[96]{};
+    static char valueBuffer[96]{};
+    const bool police = g_pGame->pPlayer->QuickRaceRole() == PlayerRole::Police;
+    label = "Player role";
+    value = police ? "Police" : "Racer";
+    const auto& language = *g_pGame->pFrontend->pLanguage;
+    if (language.IsLanguage(game::frontend_language::Russian))
+    {
+        if (language.EncodeText(L"Роль игрока", labelBuffer, sizeof(labelBuffer)))
+        {
+            label = labelBuffer;
+        }
+        if (language.EncodeText(police ? L"Полицейский" : L"Гонщик", valueBuffer, sizeof(valueBuffer)))
+        {
+            value = valueBuffer;
+        }
+    }
+}
+} // namespace
+
+bool CFrontendSystem::InstallQuickRaceRoleOption()
+{
+    return m_quickRaceOptions.Install({&ToggleQuickRaceRole, &QuickRaceRoleText});
+}
+
 bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
 {
     if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
@@ -22,6 +59,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
                 "MainMenu.fng"
             ) == 0)
         {
+            g_pGame->pPlayer->ResetQuickRaceRole();
             m_careerMenu.OnMainMenuPackageStartup();
             // Create the next option_N before FEPackage::Startup builds
             // renderer state. UIMain later binds this real package object

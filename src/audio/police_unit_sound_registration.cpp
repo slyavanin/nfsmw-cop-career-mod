@@ -104,8 +104,8 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
     else if (update.activityAttachSucceeded)
     {
         // Do not leave a half-registered PlayerCar in the native activity
-        // graph. A failed EAXCop creation is stable for this world identity
-        // and the caller suppresses retries until either object changes.
+        // graph. The caller retries unavailable voices on its registration
+        // interval; keep the borrowed native PlayerCar attachment intact.
         if (update.voiceActorAddSucceeded)
         {
             m_speech.RemovePoliceVoiceActor(desiredActivity, update.voiceActorId);

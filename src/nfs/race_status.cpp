@@ -203,6 +203,18 @@ ERacePlayMode GRaceStatusView::GetPlayMode() const
     return eRPM_Unknown;
 }
 
+RaceContext GRaceStatusView::GetContext() const
+{
+    // 7AB50B passes 0 to GRaceDatabase::SetRace (600AB0); 5F9EB1..5F9EBD
+    // copies its context into GRaceStatus. Career is assigned 2 at 5FE469.
+    if (!IsValid())
+    {
+        return RaceContext::Unknown;
+    }
+    const auto context = game::Field<int>(m_pNativeStatus, game::layout::RaceContext);
+    return context >= 0 && context <= 2 ? static_cast<RaceContext>(context) : RaceContext::Unknown;
+}
+
 bool GRaceStatusView::IsActivelyRacing() const
 {
     return IsValid() && game::Field<const std::uint8_t>(m_pNativeStatus, game::layout::RaceActivelyRacing) != 0;
