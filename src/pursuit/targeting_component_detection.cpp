@@ -146,7 +146,12 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
     const bool pursuitKeyPressed = pursuitKeyDown && !g_pGame->pPursuit->Pursuit().GetDetection().m_bPursuitKeyWasDown;
     g_pGame->pPursuit->Pursuit().GetDetection().m_bPursuitKeyWasDown = pursuitKeyDown;
 
-    if (g_pGame->pSound->IsGameAudioPaused())
+    const auto race = g_pGame->pRace->GetStatus();
+    // Restart recreates targets before the countdown ends. Consume the key
+    // edge above, but discard candidates and accepted requests until GO.
+    const bool raceWaitingForStart = race.GetPlayMode() == nfs::eRPM_Racing &&
+                                     !race.IsRaceTimerRunning();
+    if (g_pGame->pSound->IsGameAudioPaused() || raceWaitingForStart)
     {
         g_pGame->pPursuit->Pursuit().GetDetection().m_pSpeedingCandidate = nullptr;
         g_pGame->pPursuit->Pursuit().GetDetection().m_nCandidateWorldGeneration = 0;
