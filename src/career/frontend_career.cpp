@@ -156,11 +156,14 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
     nfs::UserProfileView(userProfile).ReadCurrentCar(currentCar);
     result.previousCar = currentCar;
     result.selectedCar = currentCar;
-    if (m_pScopedUserProfile != userProfile)
+    const auto profileIdentity = g_pGame->pCareer->PoliceCareerProfile().ActiveIdentity();
+    if (m_pScopedUserProfile != userProfile || m_profileIdentity != profileIdentity)
     {
         m_pScopedUserProfile = userProfile;
+        m_profileIdentity = profileIdentity;
         m_lastCivilianCar = nPreferredRacerCar;
         m_lastPoliceCar = nPreferredServiceCar;
+        m_policeBranchActive = false;
     }
 
     if (!PlayerCarDatabaseView::CanCreateCareerCar() || !CareerCarContext::CanCaptureCarStable())
@@ -242,15 +245,17 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         }
     }
 
-    // Preserve the actual racer selection before isolating the Police Career
-    // list. Repeated GarageMain/Car_Select startups while already in Police
-    // Career must not overwrite it with the service-car selection.
+    // Selection belongs to the branch, not the model. An owned civilian car
+    // can be the service selection without replacing the racer's selection.
     auto* const currentRecord = records.FindCarRecordByKey(currentCar);
-    if (records.IsCareerVehicleRecord(currentRecord) && !ContainsRecord(allPoliceRecords, currentRecord))
+    const bool currentCarIsCivilian = records.IsCareerVehicleRecord(currentRecord) &&
+        !ContainsRecord(allPoliceRecords, currentRecord);
+    const bool currentCarAllowed = currentCarIsCivilian || currentCarIsUnlockedPolice;
+    if (!m_policeBranchActive && currentCarIsCivilian)
     {
         m_lastCivilianCar = currentCar;
     }
-    else if (currentCarIsUnlockedPolice)
+    else if (m_policeBranchActive && currentCarAllowed)
     {
         m_lastPoliceCar = currentCar;
     }
@@ -268,6 +273,9 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
             }
         }
     }
+    auto* rememberedService = records.FindCarRecordByKey(m_lastPoliceCar);
+    const bool rememberedUndercover = records.IsCareerVehicleRecord(rememberedService) &&
+        !ContainsRecord(allPoliceRecords, rememberedService);
     auto* const rememberedCivilian = records.FindCarRecordByKey(m_lastCivilianCar);
     if (!records.IsCareerVehicleRecord(rememberedCivilian) || ContainsRecord(allPoliceRecords, rememberedCivilian))
     {
@@ -295,23 +303,31 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
             break;
         }
     }
-    bool needsCivilianHide = false;
+    bool needsCivilianRestore = false;
     for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
     {
         auto* record = records.CarRecord(index);
-        if (records.IsCarRecordUsed(index) && records.IsCareerVehicleVisible(record) && !ContainsRecord(
+        if (records.IsCarRecordUsed(index) && records.IsCareerVehicleRecord(record) &&
+            !records.IsCareerVehicleVisible(record) && !ContainsRecord(
                 allPoliceRecords,
                 record
             ))
         {
-            needsCivilianHide = true;
+            needsCivilianRestore = true;
             break;
         }
     }
-    const bool needsPoliceSelection = !currentCarIsUnlockedPolice && (hasPreferredPoliceCar || candidateCount > 0);
-    if (candidateCount == 0 && !needsVisibilityRestore && !needsCivilianHide && !needsPoliceSelection)
+    const bool keepCurrentService = m_policeBranchActive && currentCarAllowed;
+    const bool needsPoliceSelection = !keepCurrentService &&
+        (rememberedUndercover || hasPreferredPoliceCar || candidateCount > 0);
+    if (candidateCount == 0 && !needsVisibilityRestore && !needsCivilianRestore && !needsPoliceSelection)
     {
         context.SelectCurrentCar(result.selectedCar);
+        if (currentCarAllowed)
+        {
+            m_lastPoliceCar = currentCar;
+        }
+        m_policeBranchActive = true;
         result.racerCar = m_lastCivilianCar;
         result.serviceCar = m_lastPoliceCar;
         return result;
@@ -359,9 +375,8 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
             result.failedVehicleMask |= vehicleBit;
         }
     }
-    // Police Career owns an isolated car list. Hide every career vehicle that
-    // is not one of the service records before the stock package builds its
-    // carousel.
+    // Restore owned civilian/prize cars hidden by earlier versions. They use
+    // native ownership and customization records, just like fleet vehicles.
     for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
     {
         auto* record = records.CarRecord(index);
@@ -372,28 +387,33 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         {
             continue;
         }
-        if (!records.IsCareerVehicleVisible(record))
+        if (records.IsCareerVehicleVisible(record))
         {
-            ++result.civilianAlreadyHidden;
+            ++result.civilianAlreadyVisible;
             continue;
         }
-        records.SetCareerVehicleVisible(record, false);
-        ++result.civilianHidden;
+        records.SetCareerVehicleVisible(record, true);
+        ++result.civilianRestored;
     }
-    // Switching from ordinary Career leaves its civilian car in the shared
-    // profile field. Select the most advanced unlocked service car unless an
-    // unlocked police car is already current.
-    if (!currentCarIsUnlockedPolice && hasPreferredPoliceCar && preferredPoliceCarKey != kUnusedCarRecord)
+    // Re-enter the remembered service car (including undercover cars). While
+    // already in Police Career, never replace a valid selection on refresh.
+    if (!keepCurrentService && rememberedUndercover)
+    {
+        preferredPoliceCarKey = m_lastPoliceCar;
+        hasPreferredPoliceCar = true;
+    }
+    if (!keepCurrentService && hasPreferredPoliceCar && preferredPoliceCarKey != kUnusedCarRecord)
     {
         context.SelectCurrentCar(preferredPoliceCarKey);
         result.selectedCar = preferredPoliceCarKey;
         result.serviceVehicleSelected = true;
     }
     context.SelectCurrentCar(result.selectedCar);
-    if (result.selectedCar != kUnusedCarRecord && (result.serviceVehicleSelected || currentCarIsUnlockedPolice))
+    if (result.selectedCar != kUnusedCarRecord && (result.serviceVehicleSelected || currentCarAllowed))
     {
         m_lastPoliceCar = result.selectedCar;
     }
+    m_policeBranchActive = true;
     result.racerCar = m_lastCivilianCar;
     result.serviceCar = m_lastPoliceCar;
     return result;
@@ -491,11 +511,14 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
 
     auto* playerCarDatabase = userProfile + game::layout::UserProfilePlayerCarDatabase;
     const PlayerCarDatabaseView records(playerCarDatabase);
-    if (m_pScopedUserProfile != userProfile)
+    const auto profileIdentity = g_pGame->pCareer->PoliceCareerProfile().ActiveIdentity();
+    if (m_pScopedUserProfile != userProfile || m_profileIdentity != profileIdentity)
     {
         m_pScopedUserProfile = userProfile;
+        m_profileIdentity = profileIdentity;
         m_lastCivilianCar = nPreferredRacerCar;
         m_lastPoliceCar = nPreferredServiceCar;
+        m_policeBranchActive = false;
     }
     std::array<std::uint8_t*, kPoliceFleetVehicleCount> policeRecords{};
     const auto& fleet = g_pGame->pCareer->pFleet->Vehicles();
@@ -518,7 +541,8 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
     result.selectedCar = currentCar;
     auto* const currentRecord = records.FindCarRecordByKey(currentCar);
     const bool currentCarIsPolice = ContainsRecord(policeRecords, currentRecord);
-    if (currentCarIsPolice)
+    const bool leavingPoliceBranch = m_policeBranchActive;
+    if ((leavingPoliceBranch && records.IsCareerVehicleRecord(currentRecord)) || currentCarIsPolice)
     {
         m_lastPoliceCar = currentCar;
     }
@@ -527,7 +551,7 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
         m_lastCivilianCar = currentCar;
     }
     auto* rememberedPolice = records.FindCarRecordByKey(m_lastPoliceCar);
-    if (!ContainsRecord(policeRecords, rememberedPolice))
+    if (!records.IsCareerVehicleRecord(rememberedPolice))
     {
         m_lastPoliceCar = kUnusedCarRecord;
     }
@@ -575,12 +599,13 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
     {
         m_lastCivilianCar = kUnusedCarRecord;
     }
-    const bool needsCivilianSelection = currentCarIsPolice || !records.IsCareerVehicleRecord(currentRecord) || !records.
-                                        IsCareerVehicleVisible(currentRecord);
+    const bool needsCivilianSelection = leavingPoliceBranch || currentCarIsPolice ||
+        !records.IsCareerVehicleRecord(currentRecord) || !records.IsCareerVehicleVisible(currentRecord);
     requiresMutation = requiresMutation || needsCivilianSelection;
     if (!requiresMutation)
     {
         context.SelectCurrentCar(result.selectedCar);
+        m_policeBranchActive = false;
         result.racerCar = m_lastCivilianCar;
         result.serviceCar = m_lastPoliceCar;
         return result;
@@ -629,6 +654,7 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
         }
     }
     context.SelectCurrentCar(result.selectedCar);
+    m_policeBranchActive = false;
     result.racerCar = m_lastCivilianCar;
     result.serviceCar = m_lastPoliceCar;
     return result;

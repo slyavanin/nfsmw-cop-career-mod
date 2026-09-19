@@ -63,15 +63,15 @@ void CCareerSystem::PrepareCarList(void* package)
             {
                 wsprintfA(
                     line,
-                    "police garage isolated: bin=%u unlocked=%u issued=%u existing=%u civilianHidden=%u "
-                    "existingHidden=%u unsupported=%u failed=%u selected=%u car=%X->%X branch(racer/service)=%X/%X "
+                    "police garage with undercover cars: bin=%u unlocked=%u issued=%u existing=%u civilianRestored=%u "
+                    "civilianVisible=%u unsupported=%u failed=%u selected=%u car=%X->%X branch(racer/service)=%X/%X "
                     "masks(i/e/u/f)=%X/%X/%X/%X",
                     static_cast<unsigned>(result.currentBin),
                     static_cast<unsigned>(result.unlocked),
                     static_cast<unsigned>(result.issued),
                     static_cast<unsigned>(result.alreadyIssued),
-                    static_cast<unsigned>(result.civilianHidden),
-                    static_cast<unsigned>(result.civilianAlreadyHidden),
+                    static_cast<unsigned>(result.civilianRestored),
+                    static_cast<unsigned>(result.civilianAlreadyVisible),
                     static_cast<unsigned>(result.unsupported),
                     static_cast<unsigned>(result.failed),
                     result.serviceVehicleSelected ? 1u : 0u,

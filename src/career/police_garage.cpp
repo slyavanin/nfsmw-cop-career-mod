@@ -64,21 +64,19 @@ static std::uint32_t SelectedKey(void* screen)
     return nfs::CarSelectView(screen).GetSelectedKey();
 }
 
-static bool HasReplacementPoliceCar(void* screen)
+static bool HasReplacementServiceCar(void* screen)
 {
     const auto selected = SelectedKey(screen);
     if (selected == invalidKey)
     {
         return false;
     }
-    // Only the selector's visible list can replace a departing service car;
-    // hidden racer cars in the shared profile are not candidates.
+    // The owned selector includes undercover cars as well as fleet models.
     auto entries = nfs::CarSelectView(screen).GetEntries();
     nfs::CarSelectEntry entry{};
     while (entries.Next(entry))
     {
-        if (entry.key != selected && entry.key != invalidKey && CFrontendCareer::PoliceVehicleIndex(entry.key) <
-            kPoliceFleetVehicleCount)
+        if (entry.key != selected && entry.key != invalidKey && !entry.locked)
         {
             return true;
         }
@@ -246,7 +244,7 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
     // Showcase, so neither that input nor its queued request is a sale guard.
     // Native 0x007C1F45 credits cash and deletes the record before selecting
     // the next car; validate the current list immediately before that branch.
-    if (Active() && !Dealer() && Package(screen) && message == game::feng_message::SellCar && !HasReplacementPoliceCar(
+    if (Active() && !Dealer() && Package(screen) && message == game::feng_message::SellCar && !HasReplacementServiceCar(
             screen
         ))
     {
@@ -262,8 +260,8 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
             noticeOpen = g_pGame->pFrontend->pDialog->ShowOk(
                 Package(screen),
                 Text(
-                    "You cannot sell your last police vehicle.",
-                    L"Нельзя продать последний полицейский автомобиль.",
+                    "You cannot sell your last available service vehicle.",
+                    L"Нельзя продать последний доступный автомобиль для службы.",
                     text,
                     sizeof(text)
                 )
@@ -474,13 +472,13 @@ void CPoliceGarage::OnRefresh(void* screen)
 
 std::uint32_t CPoliceGarage::RecordCurrentVehicleArrest(float heat)
 {
-    if (!installed || !Active())
+    if (!installed || !Active() || g_pGame->pRace->GetStatus().GetContext() != nfs::RaceContext::Career)
     {
         return 0u;
     }
     const auto nativeProfile = nfs::FrontendDatabaseView::Get().GetUserProfile();
     auto key = invalidKey;
-    if (nativeProfile.ReadCurrentCar(key) && CFrontendCareer::PoliceVehicleIndex(key) >= kPoliceFleetVehicleCount)
+    if (!nativeProfile.ReadCurrentCar(key))
     {
         key = invalidKey;
     }
@@ -538,9 +536,7 @@ void CPoliceGarage::PresentVehicleArrests(std::uint32_t key)
     char label[kLabelCapacity]{};
     static constexpr std::size_t kCountCapacity = 24;
     char count[kCountCapacity]{};
-    const auto arrests = CFrontendCareer::PoliceVehicleIndex(key) < kPoliceFleetVehicleCount
-                             ? profile->VehicleArrests(key)
-                             : 0u;
+    const auto arrests = key != invalidKey ? profile->VehicleArrests(key) : 0u;
     std::snprintf(count, sizeof(count), "%lu", static_cast<unsigned long>(arrests));
     package.SetLiteralTextNode(game::garage_widget::BountyLabel, Text("Arrests:", L"Аресты:", label, sizeof(label)));
     package.SetLiteralTextNode(game::garage_widget::BountyValue, count);
