@@ -264,12 +264,12 @@ bool CPlayerBarrierFilter::IsAppliedTo(const ISimableView& currentPlayer) const
     void* player = currentPlayer.GetNativeObject();
     void* body = nullptr;
     void* collider = nullptr;
-    return m_player && m_player == player && PlayerCollisionObjects(player, body, collider) && m_body == body &&
-           m_collider == collider && (game::Field<std::uint32_t>(body, game::layout::RigidBodyExclusionMask) &
-                                      kBarrierExclusion) && (game::Field<std::uint32_t>(
-                                                                 collider,
-                                                                 game::layout::WorldColliderExclusionMask
-                                                             ) & kBarrierExclusion);
+    return m_player && m_player == player
+           && PlayerCollisionObjects(player, body, collider)
+           && m_body == body
+           && m_collider == collider
+           && (game::Field<std::uint32_t>(body, game::layout::RigidBodyExclusionMask) & kBarrierExclusion)
+           && (game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask) & kBarrierExclusion);
 }
 
 bool CCameraBarrierFilter::Install(bool (*enabled)())
