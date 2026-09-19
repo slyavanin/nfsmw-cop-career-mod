@@ -9,6 +9,7 @@
 #include "nfs/pursuit.hpp"
 #include "nfs/vehicle.hpp"
 #include <cstdio>
+#include <cstring>
 
 namespace cpa
 {
@@ -24,6 +25,8 @@ void* collisionTrampoline = nullptr;
 struct CollisionParticipants
 {
     std::uint32_t first = 0, second = 0;
+    bool policeRole = false;
+    native::ISimable* offender = nullptr;
 };
 
 CollisionParticipants collisionParticipants{};
@@ -33,10 +36,54 @@ using AirborneSourceFn = void(CPA_CDECL*)(native::ISimable*);
 AirborneSourceFn processAirborneSource = nullptr;
 void* airborneSourceTrampoline = nullptr;
 
+bool CPA_CDECL CollisionInvolvesOffender(void* player, void* participant)
+{
+    using Equal = bool(CPA_CDECL*)(void*, void*);
+    const auto equal = GameMemory::RebasedFunction<Equal>(0x401F50u);
+    if (collisionParticipants.policeRole)
+    {
+        return collisionParticipants.offender && participant && equal(collisionParticipants.offender, participant);
+    }
+    return equal(player, participant);
+}
+
+int CPA_FASTCALL CollisionDriverClass(native::IVehicle* vehicle, void*)
+{
+    using DriverClass = int(CPA_THISCALL*)(void*);
+    const int driver = GameMemory::VirtualFunction<DriverClass>(vehicle, game::slot::VehicleDriverClass)(vehicle);
+    if (!collisionParticipants.policeRole)
+    {
+        return driver;
+    }
+    // Only within SoundAI's scenery-collision branch, class 0 selects the
+    // suspect report. Do not change the actual vehicle or its driver class.
+    if (collisionParticipants.offender &&
+        nfs::IVehicleView(vehicle).GetSimable().GetNativeObject() == collisionParticipants.offender)
+    {
+        return 0;
+    }
+    return driver == 0 ? 1 : driver;
+}
+
 void CPA_FASTCALL ProcessCollision(void* sound, void*, const void* event)
 {
     const auto previous = collisionParticipants;
     collisionParticipants = {};
+    collisionParticipants.policeRole = g_pGame && g_pGame->pPursuit->PoliceRuntimeHooksActive();
+    if (collisionParticipants.policeRole)
+    {
+        const auto& radio = g_pGame->pSound->Radio();
+        const nfs::IPursuitView pursuit(radio.Pursuit());
+        if (radio.IsActive() && pursuit.IsValid() && !pursuit.IsPerpBusted() && !pursuit.IsInCooldown())
+        {
+            const auto target = nfs::ISimableView(pursuit.GetTargetSimable());
+            const auto vehicle = target.GetVehicle();
+            if (vehicle.IsValid() && vehicle.IsActive())
+            {
+                collisionParticipants.offender = target.GetNativeObject();
+            }
+        }
+    }
     // 71B9E6 / 71BA2A resolve these HSIMABLE values through the native
     // instance table. They describe this collision, not the radio's pursuit.
     if (GameMemory::IsReadable(event, 0x50))
@@ -68,26 +115,9 @@ bool AllowImpactReport(void* actor)
     {
         return false;
     }
-    const auto other = collisionParticipants.first == handle
-                           ? collisionParticipants.second
-                           : collisionParticipants.second == handle
-                           ? collisionParticipants.first
-                           : 0u;
-    if (!other || other == handle)
-    {
-        return false;
-    }
-    // A sign, wall or scenery object cannot establish a head-on/car impact.
-    const auto vehicles = g_pGame->pWorld->GetVehicles();
-    for (int i = 0; i < vehicles.GetCount(); ++i)
-    {
-        const auto vehicle = vehicles.GetVehicle(i);
-        if (vehicle.IsValid() && vehicle.IsActive() && vehicle.GetSimable().GetHandle() == other)
-        {
-            return true;
-        }
-    }
-    return false;
+    // Static scenery may have no Simable handle. The suspect's participation
+    // is sufficient; the native dispatcher decides impact type and severity.
+    return collisionParticipants.first == handle || collisionParticipants.second == handle;
 }
 
 bool IsSelectedOffender(native::ISimable* simable)
@@ -154,6 +184,26 @@ void InstallAirborneObservationHook()
 
 void InstallCollisionObservationHook()
 {
+    // 71BC76: mov edx,[eax]; mov ecx,eax; call [edx+58h].
+    // 71C5A1/71C5BD: compare the local player's Simable with either participant.
+    // These are source-selection sites; damage thresholds and event dispatch
+    // remain native, including the delayed CollWorld scenery reports.
+    struct SourcePatch
+    {
+        std::uintptr_t address;
+        std::uint8_t expected[7];
+        std::uint8_t replacement[7];
+        std::size_t size;
+        std::size_t callOffset;
+        const void* callback;
+    } patches[] = {
+        {0x71BC76u, {0x8B, 0x10, 0x8B, 0xC8, 0xFF, 0x52, 0x58}, {0x8B, 0xC8, 0xE8},
+         7, 2, reinterpret_cast<const void*>(&CollisionDriverClass)},
+        {0x71C5A1u, {0xE8, 0xAA, 0x59, 0xCE, 0xFF}, {0xE8},
+         5, 0, reinterpret_cast<const void*>(&CollisionInvolvesOffender)},
+        {0x71C5BDu, {0xE8, 0x8E, 0x59, 0xCE, 0xFF}, {0xE8},
+         5, 0, reinterpret_cast<const void*>(&CollisionInvolvesOffender)},
+    };
     // One complete instruction, no relative operands: mov eax,fs:[0].
     constexpr std::uint8_t signature[] = {
         0x64,
@@ -172,7 +222,34 @@ void InstallCollisionObservationHook()
         0x50
     };
     auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(0x71B990u));
-    if (!GameMemory::MatchesBytes(entry, signature, sizeof(signature)) || !CodePatcher::InstallDetour(
+    if (!GameMemory::MatchesBytes(entry, signature, sizeof(signature)))
+    {
+        Logger::Write("police radio collision observer: unsupported native entry", true);
+        return;
+    }
+    for (auto& patch : patches)
+    {
+        if (!GameMemory::MatchesBytes(reinterpret_cast<const void*>(GameMemory::Rebase(patch.address)),
+                                      patch.expected, patch.size))
+        {
+            Logger::Write("police radio collision observer: unsupported source selection", true);
+            return;
+        }
+        const auto displacement = static_cast<std::int32_t>(
+            reinterpret_cast<std::uintptr_t>(patch.callback) - GameMemory::Rebase(patch.address) -
+            patch.callOffset - 5u);
+        std::memcpy(patch.replacement + patch.callOffset + 1, &displacement, sizeof(displacement));
+    }
+    std::size_t applied = 0;
+    for (const auto& patch : patches)
+    {
+        if (!CodePatcher::Patch(patch.address, patch.expected, patch.replacement, patch.size, false))
+        {
+            break;
+        }
+        ++applied;
+    }
+    if (applied != sizeof(patches) / sizeof(*patches) || !CodePatcher::InstallDetour(
             entry,
             6,
             &ProcessCollision,
@@ -180,11 +257,16 @@ void InstallCollisionObservationHook()
             collisionTrampoline
         ))
     {
+        while (applied)
+        {
+            const auto& patch = patches[--applied];
+            CodePatcher::Patch(patch.address, patch.replacement, patch.expected, patch.size, true);
+        }
         Logger::Write("police radio collision observer unavailable; unverified player impact reports suppressed", true);
         return;
     }
     Logger::Write(
-        "police radio collision observer: impact reports require selected offender and another vehicle",
+        "police radio collision observer: selected offender drives vehicle and scenery impact reports",
         true
     );
 }
