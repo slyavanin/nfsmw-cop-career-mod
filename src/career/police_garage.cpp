@@ -221,6 +221,7 @@ bool CPoliceGarage::Install(
     }
     g_pGame->pPhone->SetOriginalMessageLookup(hooks.smsHook.trampoline);
     g_pGame->pFrontend->pLanguage->SetOriginalLookup(hooks.languageHook.trampoline);
+    g_pGame->pCareer->pPerformance->Install(logger);
     installed = true;
     if (logger)
     {

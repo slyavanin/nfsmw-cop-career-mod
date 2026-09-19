@@ -13,6 +13,9 @@ inline constexpr std::uintptr_t PreferredImageBase = 0x00400000u;
 
 namespace function
 {
+inline constexpr std::uintptr_t IsCustomizationPartLocked = 0x007A4E50u;
+inline constexpr std::uintptr_t GetCustomizationUnlockHash = 0x007B5EF0u;
+inline constexpr std::uintptr_t GetPhysicsUpgradeMaxLevel = 0x00672E80u;
 inline constexpr std::uintptr_t SelectGlobalPursuitLevelAttrib = 0x00419910u;
 inline constexpr std::uintptr_t PursuitCopRequest = 0x0042BA50u;
 inline constexpr std::uintptr_t PlacePursuitCop = 0x00430E60u;

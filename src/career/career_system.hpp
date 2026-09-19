@@ -5,6 +5,7 @@
 #include "campaign/police_fleet.hpp"
 
 #include "career/police_garage.hpp"
+#include "career/police_performance.hpp"
 #include "career/promotion_messages.hpp"
 
 #include "career/frontend_career.hpp"
@@ -23,12 +24,14 @@ using career::CPoliceCareerProfile;
 class CCareerSystem final
 {
     career::CPoliceGarage m_garage;
+    career::CPolicePerformance m_performance;
     PoliceCampaignDirector m_campaign;
     PoliceCareerProgression m_progression;
     PoliceFleetProgression m_fleet;
 
 public:
     career::CPoliceGarage* const pGarage = &m_garage;
+    career::CPolicePerformance* const pPerformance = &m_performance;
     PoliceCampaignDirector* const pCampaign = &m_campaign;
     PoliceCareerProgression* const pProgression = &m_progression;
     PoliceFleetProgression* const pFleet = &m_fleet;
