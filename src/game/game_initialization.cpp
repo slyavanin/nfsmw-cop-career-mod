@@ -1,5 +1,6 @@
 #include "game/game.hpp"
 #include "nfs/racer_catchup.hpp"
+#include "nfs/racer_recovery.hpp"
 
 #include "nfs/mw05/executable_profile.hpp"
 #include "runtime/constants/runtime_constants.hpp"
@@ -135,6 +136,11 @@ DWORD CGame::Initialize()
             : "racer catch-up profile mismatch or patch failure; native behavior retained where unpatched"
     );
     pPlatform->HookInstaller().InstallOffRoadPerpetratorGuard();
+    pPlatform->DebugWrite(
+        nfs::RacerRecovery::Install()
+            ? "recovering AI racers use one-second native arrest progression"
+            : "recovery arrest hook unsupported; native behavior retained"
+    );
     pPlatform->InstallFinalAudioSnapshotHook();
     pPlatform->HookInstaller().InstallSoundControlFlagHook();
     pPlatform->HookInstaller().InstallNotifyRaceFinishedDetour();

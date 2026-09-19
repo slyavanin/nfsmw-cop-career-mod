@@ -214,6 +214,7 @@ set(CPA_GAME_SOURCES
         src/nfs/racer_factory.cpp
         src/nfs/opponent_generator.cpp
         src/nfs/racer_catchup.cpp
+        src/nfs/racer_recovery.cpp
         src/nfs/vehicle_interface_handles.cpp
         src/nfs/vehicle_audio.cpp
         src/nfs/sound_ai.hpp
