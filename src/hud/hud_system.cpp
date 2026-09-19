@@ -168,7 +168,9 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
         return nullptr;
     }
     if (g_pGame->pPlatform->Configuration().m_bEnabled && g_pGame->pPlayer->HasPoliceRole() &&
-        g_pGame->pRace->GetStatus().GetPlayMode() == nfs::eRPM_Racing && !g_pGame->pRace->UsesStandardRacerRules())
+        g_pGame->pRace->GetStatus().GetPlayMode() == nfs::eRPM_Racing &&
+        g_pGame->pRace->GetStatus().GetRaceType() != static_cast<int>(nfs::RaceType::Tollbooth) &&
+        !g_pGame->pRace->UsesStandardRacerRules())
         m_hud.SuppressStockRaceBoard();
     g_pGame->pPlatform->LogMessage("stock HUD_SingleRace.fng loaded; loading custom overlay");
 
@@ -540,21 +542,39 @@ bool CHudSystem::UpdateRacePanel()
         m_racePanelElapsed = 0;
         m_raceStartingExperience = g_pGame->pCareer->PoliceCareerProfile().State().nExperience;
     }
+    // The objective controller starts with driving; the frontend roster is
+    // already available during the countdown. Do not start gameplay early.
+    const bool objectiveRunning = rules.IsRunning();
+    int opponentCount = rules.OpponentCount();
+    int requiredArrests = rules.RequiredArrestCount();
+    const int arrestedCount = objectiveRunning ? rules.ArrestedCount() : 0;
+    if (!objectiveRunning)
+    {
+        opponentCount = 0;
+        const auto player = g_pGame->pPlayer->GetSimable().GetNativeObject();
+        for (int i = 0; i < race.GetRacerCount(); ++i)
+        {
+            const auto racer = race.GetRacer(i);
+            if (racer.IsValid() && racer.GetSimable() != player) ++opponentCount;
+        }
+        requiredArrests = race.GetRaceType() == static_cast<int>(nfs::RaceType::Sprint) &&
+                          !race.GetBlacklistOpponentBin() && opponentCount > 0 ? 1 : opponentCount;
+    }
     PoliceRacePanel model{};
     const auto title = RaceLabel("INTERCEPTION", L"ПЕРЕХВАТ");
     std::snprintf(model.title, sizeof(model.title), "%s %02lu:%02lu", title.c_str(),
                   static_cast<unsigned long>(m_racePanelElapsed / 60000u),
                   static_cast<unsigned long>((m_racePanelElapsed / 1000u) % 60u));
     const auto count = RaceLabel("ARRESTED", L"ЗАДЕРЖАНО");
-    std::snprintf(model.count, sizeof(model.count), "%s %d/%d | %s: %d", count.c_str(), rules.ArrestedCount(),
-                  rules.OpponentCount(), RaceLabel("GOAL", L"ЦЕЛЬ").c_str(), rules.RequiredArrestCount());
+    std::snprintf(model.count, sizeof(model.count), "%s %d/%d | %s: %d", count.c_str(), arrestedCount,
+                  opponentCount, RaceLabel("GOAL", L"ЦЕЛЬ").c_str(), requiredArrests);
     const auto player = g_pGame->pPlayer->GetSimable().GetNativeObject();
     const auto selected = g_pGame->pPlayer->Session().activeTarget
                               ? g_pGame->pPlayer->Session().activeTarget
                               : g_pGame->pPursuit->Pursuit().FocusTarget();
     int row = 0;
     // Larger custom rosters paginate rather than drawing over the speedometer.
-    const int pages = std::max(1, (rules.OpponentCount() + 7) / 8);
+    const int pages = std::max(1, (opponentCount + 7) / 8);
     const int page = static_cast<int>((GetTickCount() / 5000u) % static_cast<DWORD>(pages));
     if (pages > 1)
         std::snprintf(model.title, sizeof(model.title), "%s %d/%d", title.c_str(), page + 1, pages);
@@ -608,7 +628,8 @@ bool CHudSystem::UpdateRacePanel()
                           static_cast<int>(model.arrestProgress * 100.0f));
         }
     }
-    else if (selected && g_pGame->pPursuit->pTargeting->FindPursuitTarget(selected) &&
+    else if (race.IsRaceTimerRunning() && selected &&
+             g_pGame->pPursuit->pTargeting->FindPursuitTarget(selected) &&
              !g_pGame->pPlayer->Session().IsJoining())
     {
         const auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(selected);
@@ -627,10 +648,10 @@ bool CHudSystem::UpdateRacePanel()
     }
     if (!model.action[0])
         std::snprintf(model.action, sizeof(model.action), "%s: %d",
-                      RaceLabel("ARRESTS REQUIRED", L"НУЖНО АРЕСТОВ").c_str(), rules.RequiredArrestCount());
-    if (rules.RequiredArrestCount() > 0 && rules.ArrestedCount() >= rules.RequiredArrestCount())
-        std::snprintf(model.count, sizeof(model.count), "%s %d/%d - %s", count.c_str(), rules.ArrestedCount(),
-                      rules.OpponentCount(), RaceLabel("SUCCESS", L"УСПЕХ").c_str());
+                      RaceLabel("ARRESTS REQUIRED", L"НУЖНО АРЕСТОВ").c_str(), requiredArrests);
+    if (requiredArrests > 0 && arrestedCount >= requiredArrests)
+        std::snprintf(model.count, sizeof(model.count), "%s %d/%d - %s", count.c_str(), arrestedCount,
+                      opponentCount, RaceLabel("SUCCESS", L"УСПЕХ").c_str());
     const auto nextKey = g_pGame->pPlatform->Configuration().m_nNextTargetKey;
     if (nextKey > 0)
     {
@@ -873,6 +894,18 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
 void CHudSystem::ApplyPursuitHud(CHudWidgetArray& hud)
 {
     const auto raceStatus = g_pGame->pRace->GetStatus();
+    // Tollbooth is a solo timed event, including its countdown: retain the
+    // native checkpoint/time widgets and never offer an arrest target panel.
+    if (!raceStatus.IsFreeroam() &&
+        raceStatus.GetRaceType() == static_cast<int>(nfs::RaceType::Tollbooth))
+    {
+        m_hud.HideCustomTargetPanel();
+        if (raceStatus.GetPlayMode() == nfs::eRPM_Racing &&
+            !g_pGame->pSound->IsGameAudioPaused() && !Hud().IsServiceScreenActive() &&
+            !g_pGame->pFrontend->GetPackage("PostRace_Results.fng").IsLoaded())
+            m_hud.RestoreStockRaceBoard();
+        return;
+    }
     const bool policeRaceHud = g_pGame->pPlatform->Configuration().m_bEnabled &&
                                g_pGame->pPlayer->HasPoliceRole() &&
                                raceStatus.GetPlayMode() == nfs::eRPM_Racing &&
@@ -888,6 +921,15 @@ void CHudSystem::ApplyPursuitHud(CHudWidgetArray& hud)
     if (resultsOpen)
     {
         m_hud.HideCustomTargetPanel();
+        return;
+    }
+    // Presentation is ready before IsActivelyRacing and police pursuit mode.
+    if (policeRaceHud && !m_hasRaceResult && g_pGame->pWorld->IsAvailable() &&
+        !g_pGame->pWorld->IsLoading() && !g_pGame->pSound->IsGameAudioPaused() &&
+        !Hud().IsServiceScreenActive())
+    {
+        m_hud.HideTargetPanel(hud);
+        UpdateRacePanel();
         return;
     }
     if (!g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) || !g_pGame->pWorld->IsAvailable() || g_pGame->pSound->
