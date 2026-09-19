@@ -77,6 +77,9 @@ set(CPA_GAME_SOURCES
         src/career/police_career_profile.hpp
         src/career/police_garage.cpp
         src/career/police_garage.hpp
+        src/career/police_performance.cpp
+        src/career/police_performance.hpp
+        src/nfs/performance_parts.hpp
 
         src/contracts/ability_key_binding.hpp
         src/contracts/pursuit_music_request.hpp
