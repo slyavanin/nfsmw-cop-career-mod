@@ -69,6 +69,7 @@ public:
     }
 
     bool RaceIsActive();
+    bool UsesStandardRacerRules() const;
     native::GRaceParameters* RaceParameters();
     bool PoliceArrestRaceActive();
     bool PoliceRaceFeaturesEnabled();
@@ -84,6 +85,21 @@ public:
     bool IsStoppedFinishedVehicle(native::IVehicle* vehicle) const;
 
 private:
+    bool UpdateRaceArrestObjective(
+        native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode
+    );
+    bool UpdateSprintRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateCircuitRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateDragRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateKnockoutRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateTollboothRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateSpeedtrapRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateCheckpointRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateCashGrabRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateChallengeRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateJumpToSpeedtrapRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateJumpToMilestoneRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateNativeOtherRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
     int CurrentRaceType();
     bool IsRaceOpponent(native::ISimable* racerSimable, native::ISimable* playerSimable);
     PoliceRaceRoster ReadPoliceRaceRoster(native::ISimable* playerSimable);

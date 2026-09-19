@@ -1,0 +1,11 @@
+#include "race/race_system.hpp"
+
+namespace cpa::runtime
+{
+bool CRaceSystem::UpdateCircuitRace(
+    native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode
+)
+{
+    return UpdateRaceArrestObjective(playerVehicle, playerSimable, now, raceMode);
+}
+} // namespace cpa::runtime
