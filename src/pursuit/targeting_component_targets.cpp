@@ -1086,9 +1086,36 @@ void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
             }
             continue;
         }
-        if (copAi.HasGoal("AIGoalPatrol"))
+
+        const auto currentPursuit = copAi.GetPursuit();
+        if (!g_pGame->pRace->GetStatus().IsActivelyRacing() && currentPursuit.IsValid() &&
+            cpa::nfs::IsCompletedPursuit(currentPursuit.GetPursuitStatus(), currentPursuit.IsPerpBusted()))
         {
-            g_pGame->pVehicles->GetVehicle(vehicle).SetPoliceLights(false);
+            // A completed free-roam pursuit must release its AI units back to
+            // traffic. Do not immediately transfer them to another registered
+            // racer: the native patrol goal owns their next encounter.
+            currentPursuit.RemoveVehicle(vehicle);
+            g_pGame->pAI->GetCopManager().ClearPursuitRequestVehicleIf(vehicle);
+            if (copAi.StartPatrol())
+            {
+                liveVehicle.SetPoliceLights(false);
+            }
+            continue;
+        }
+
+        if (!currentPursuit.IsValid())
+        {
+            // Traffic-created police cars can arrive with a stale personal
+            // target or emergency equipment state. Establish the stock patrol
+            // goal before considering a new, locally observed violation.
+            if (copAi.HasGoal("AIGoalPatrol") || copAi.StartPatrol())
+            {
+                liveVehicle.SetPoliceLights(false);
+            }
+        }
+        else if (copAi.HasGoal("AIGoalPatrol"))
+        {
+            liveVehicle.SetPoliceLights(false);
         }
 
 
@@ -1099,15 +1126,15 @@ void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
             // A collision reaction may have enabled emergency equipment
             // without creating a pursuit target. Restore patrol after the
             // native reaction has returned; StartPatrol alone leaves glare on.
-            if (!copAi.GetPursuit().IsValid())
+            if (!currentPursuit.IsValid())
             {
                 if (copAi.HasGoal("AIGoalPatrol") || copAi.StartPatrol())
                 {
-                    g_pGame->pVehicles->GetVehicle(vehicle).SetPoliceLights(false);
+                    liveVehicle.SetPoliceLights(false);
                 }
             }
             // Join a nearby active chase, or start enforcement for a
-            // confirmed violation. Ordinary traffic never activates a patrol.
+            // confirmed violation. Ordinary traffic does not start a pursuit.
             auto* offender = SelectBalancedTarget(vehicle, true);
             if (offender)
             {
@@ -1142,7 +1169,7 @@ void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
             // Retire the old pursuit driving goal as well as its target.
             if (copAi.StartPatrol())
             {
-                g_pGame->pVehicles->GetVehicle(vehicle).SetPoliceLights(false);
+                liveVehicle.SetPoliceLights(false);
             }
         }
     }
