@@ -63,6 +63,8 @@ void CSoundSystem::OnSetSoundControlFlag(int enabled, int flagIndex, int source)
     constexpr int kPauseMenuFlagIndex = 1;
     const bool pauseTransition = flagIndex == kPauseMenuFlagIndex;
 
+    if (pauseTransition) g_pGame->pHUD->ResetRacePanelClock();
+
     // HUD updates stop before the pause menu becomes active. Mute the
     // existing voice first so the gain reaches the audio backend while the
     // normal CARSFX update path is still running.

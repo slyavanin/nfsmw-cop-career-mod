@@ -38,7 +38,8 @@ def build(data):
     chunks = {c.tag: c for _, c in fng.walk_chunks(source, fng.chunk_at(source, 0))
               if c.tag in (b'RsNm', b'RsRq')}
     names = report['resource_names']
-    selected = [0, names.index('FONT_MW_BODY.ffn'), names.index('White16x16.bmp')]
+    selected = [0, names.index('FONT_MW_BODY.ffn'), names.index('White16x16.bmp'),
+                names.index('BasePoly.tga'), names.index('Time_Backing.tga')]
     requests = chunks[b'RsRq']
     count = struct.unpack_from('<I', source, requests.data_offset)[0]
     if requests.data_size != 4 + count * 24:
@@ -68,7 +69,9 @@ def build(data):
         # Match the stock white text's SA values: four 32-bit components
         # in the 0..255 range, NOT four packed ARGB colors. Keep parent
         # groups neutral too, since their tint affects the children.
-        struct.pack_into('<IIII', visual, 0, *color)
+        # FEng stores four 32-bit BGRA channels (stock timer: 115,195,255,255).
+        red, green, blue, alpha = color
+        struct.pack_into('<IIII', visual, 0, blue, green, red, alpha)
         struct.pack_into('<fff', visual, 0x10, 0, 0, 0)
         struct.pack_into('<fff', visual, 0x1C, *xy, z)
         struct.pack_into('<fff', visual, 0x28, 0, 0, 0)
@@ -106,6 +109,53 @@ def build(data):
         node(0x814918CA, 'COPPLAYER_REQUEST_ACTION', 0x43500015, 0x43500010, 1,
              (0, 14), (1, 1), text=True, z=19, color=(64, 180, 255, 255)),
     ])
+    race_root = 0x43500100
+    # Native row/header graphics use z around 200; text at 19 lies in front.
+    race_nodes = [
+        node(0xAB9C1D4D, 'COPPLAYER_RACE', race_root, None, 0, (210, -190), (.72, .72), z=650),
+        node(0x4FDDD64C, 'COPPLAYER_RACE_BACK', race_root + 1, race_root, 3,
+             (0, 100), (210, 260), z=220, color=(0, 0, 0, 185)),
+        node(0x861B2B3C, 'COPPLAYER_RACE_ACCENT', race_root + 2, race_root, 4,
+             (0, -5), (210, 52), z=200, color=(255, 255, 255, 235)),
+    ]
+    for index, name in enumerate(['TITLE', 'COUNT', 'ACTION']):
+        race_nodes.append(node(0x814918CA, 'COPPLAYER_RACE_' + name,
+            race_root + 3 + index, race_root, 1, (0, [-22, 2, 206][index]),
+            (.85, .85), text=True, z=19, color=(225, 174, 100, 255)))
+    race_nodes.append(node(0x814918CA, 'COPPLAYER_RACE_HINT',
+        race_root + 6, race_root, 1, (0, 228), (.7, .7),
+        text=True, z=19, color=(205, 205, 195, 255)))
+    for index in range(8):
+        race_nodes.append(node(0x814918CA, 'COPPLAYER_RACE_ROW_' + str(index),
+            race_root + 16 + index, race_root, 1, (0, 28 + index * 22),
+            (.75, .75), text=True, z=19, color=(0, 0, 0, 255)))
+    for index in range(8):
+        race_nodes.append(node(0x4FDDD64C, 'COPPLAYER_RACE_BACK_' + str(index),
+            race_root + 48 + index, race_root, 3, (0, 38 + index * 22),
+            (210, 21), z=180, color=(205, 205, 195, 210)))
+    race_nodes.extend([
+        node(0x4FDDD64C, 'COPPLAYER_RACE_SELECTED', race_root + 32, race_root, 3,
+             (0, 38), (210, 21), z=170, color=(220, 159, 60, 225)),
+        node(0x4E4566E5, 'COPPLAYER_RACE_PROGRESS', race_root + 33, race_root, 2,
+             (0, 198), (190, 3), z=18, color=(225, 174, 100, 255)),
+    ])
+    result_root = 0x43500200
+    race_nodes.extend([
+        node(0xAB9C1D4D, 'COPPLAYER_RESULTS', result_root, None, 0, (0, -110), (1, 1), z=650),
+        node(0x4E4566E5, 'COPPLAYER_RESULTS_BACK', result_root + 1, result_root, 2,
+             (0, 100), (580, 310), z=1, color=(12, 14, 16, 255)),
+        node(0x4E4566E5, 'COPPLAYER_RESULTS_ACCENT', result_root + 2, result_root, 2,
+             (0, -52), (580, 3), z=6, color=(255, 195, 115, 255)),
+    ])
+    for index, name in enumerate(['TITLE', 'COUNT', 'ACTION']):
+        race_nodes.append(node(0x814918CA, 'COPPLAYER_RESULTS_' + name,
+            result_root + 3 + index, result_root, 1, (0, [-35, -5, 226][index]),
+            (.9, .9), text=True, z=19, color=(255, 195, 115, 255)))
+    for index in range(8):
+        race_nodes.append(node(0x814918CA, 'COPPLAYER_RESULTS_ROW_' + str(index),
+            result_root + 16 + index, result_root, 1, (0, 30 + index * 24),
+            (.8, .8), text=True, z=19))
+    children += b''.join(race_nodes)
     name = b'CopPlayerHUD.fng\0'
     path = b'Global\\FEng_Screens\\Stripped\\CopPlayerHUD.fng\0'
     header = struct.pack('<6I', 0x20000, 0, len(selected), 3, len(name), len(path)) + name + path

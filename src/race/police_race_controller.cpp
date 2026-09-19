@@ -47,6 +47,7 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
     arrestedCount_ = roster.arrested;
     escapedCount_ = roster.escaped;
     disabledCount_ = roster.disabledWithoutArrest;
+    singleArrestObjective_ = roster.singleArrestObjective;
     update.objectiveChanged = previousOpponents != opponentCount_ || previousArrested != arrestedCount_ ||
                               previousEscaped != escapedCount_ || previousDisabled != disabledCount_;
 
@@ -64,11 +65,11 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
         }
         else if (opponentCount_ > 0 && arrestedCount_ + escapedCount_ + disabledCount_ >= opponentCount_)
         {
-            // A racer that crosses the finish line is no longer a valid
-            // pursuit target, but the police objective continues for the
-            // remaining racers. Resolve the race as a defeat only after no
-            // arrestable opponent remains.
-            outcome_ = PoliceRaceOutcome::FailurePending;
+            // Keep remaining suspects available for additional arrests.
+            // In a regular sprint, an escape cannot revoke an earned win.
+            outcome_ = singleArrestObjective_ && arrestedCount_ >= RequiredArrestCount()
+                           ? PoliceRaceOutcome::VictoryPending
+                           : PoliceRaceOutcome::FailurePending;
         }
     }
 
@@ -92,6 +93,7 @@ void PoliceRaceController::Reset()
     arrestedCount_ = 0;
     escapedCount_ = 0;
     disabledCount_ = 0;
+    singleArrestObjective_ = false;
 }
 
 void PoliceRaceController::MarkFinalized()
@@ -131,5 +133,10 @@ int PoliceRaceController::OpponentCount() const
 int PoliceRaceController::ArrestedCount() const
 {
     return arrestedCount_;
+}
+
+int PoliceRaceController::RequiredArrestCount() const
+{
+    return singleArrestObjective_ && opponentCount_ > 0 ? 1 : opponentCount_;
 }
 } // namespace cpa

@@ -11,6 +11,7 @@ struct PoliceRaceRoster
     int arrested = 0;
     int escaped = 0;
     int disabledWithoutArrest = 0;
+    bool singleArrestObjective = false;
 };
 
 struct PoliceRaceUpdate

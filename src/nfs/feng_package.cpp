@@ -25,6 +25,11 @@ void* CFEngPackage::Load(void* manager, std::uint32_t category) const
     return load ? load(manager, m_szPackageName, category) : nullptr;
 }
 
+void* CFEngPackage::Load(std::uint32_t category) const
+{
+    return Load(GetManager(), category);
+}
+
 bool CFEngPackage::IsLoaded() const
 {
     void* pManager = GetManager();

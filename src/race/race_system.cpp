@@ -194,7 +194,9 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         if (race.GetParameters() == event && player == g_pGame->pPlayer->GetSimable().GetNativeObject() && race.
             FindRacer(player).IsValid() && g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
         {
-            if (m_raceState.m_nBossOpponentBin && !race.PublishPoliceResult(player, true))
+            const bool singleArrestSprint = race.GetRaceType() == static_cast<int>(nfs::RaceType::Sprint) &&
+                                           !race.GetBlacklistOpponentBin();
+            if ((m_raceState.m_nBossOpponentBin || singleArrestSprint) && !race.PublishPoliceResult(player, true))
             {
                 m_raceState.m_pPendingVictoryPlayer = player;
                 m_raceState.m_pPendingVictoryEvent = event;
@@ -207,15 +209,30 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 g_pGame->pPlatform->LogMessage("police victory dispatched through native player finish");
                 g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished(player);
             }
-            if (m_raceState.m_nBossOpponentBin && race.GetParameters() == event)
+            // Native finish processing may rank escaped racers ahead of us.
+            // Restore the arrest-based result before opening the results UI.
+            if (singleArrestSprint && race.GetParameters() == event &&
+                player == g_pGame->pPlayer->GetSimable().GetNativeObject() && !race.PublishPoliceResult(player, true))
             {
-                if (!race.EnsureBlacklistRaceWin(player))
+                m_raceState.m_pPendingVictoryPlayer = player;
+                m_raceState.m_pPendingVictoryEvent = event;
+                m_raceState.m_bPostRaceResultsPending = true;
+                return;
+            }
+            const bool needsCareerWin = m_raceState.m_nBossOpponentBin ||
+                                        (singleArrestSprint && race.GetContext() == nfs::RaceContext::Career);
+            if (needsCareerWin && race.GetParameters() == event &&
+                player == g_pGame->pPlayer->GetSimable().GetNativeObject())
+            {
+                // PhotoFinish and published rankings do not themselves record
+                // completion in the native career event database.
+                if (!race.EnsureCareerRaceWin(player))
                 {
                     if (!m_raceState.m_bBossExitFailureLogged)
                     {
                         m_raceState.m_bBossExitFailureLogged = true;
                         g_pGame->pPlatform->LogMessage(
-                            "police boss victory deferred: native event win flag is missing; finish/rewards will not be "
+                            "police career victory deferred: native event win flag is missing; finish/rewards will not be "
                             "replayed"
                         );
                     }
@@ -225,7 +242,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                     return;
                 }
                 g_pGame->pPlatform->LogMessage(
-                    "police boss victory: native event win flag verified before PhotoFinish"
+                    "police career victory: native event win flag verified before PhotoFinish"
                 );
             }
             // Complete the actual boss activity so the owning scenario can
@@ -439,7 +456,13 @@ bool CRaceSystem::UpdateRaceArrestObjective(
         m_race.GetRuntime().m_dwNextPursuit = now;
         static constexpr std::size_t kLineCapacity = 160;
         char line[kLineCapacity]{};
-        wsprintfA(line, "police race objective active: mode=%ld arrest all %ld racers", raceMode, roster.opponents);
+        wsprintfA(
+            line,
+            "police race objective active: mode=%ld required=%ld opponents=%ld",
+            raceMode,
+            m_race.GetRules().RequiredArrestCount(),
+            roster.opponents
+        );
         g_pGame->pPlatform->LogMessage(line);
     }
     if (update.objectiveChanged)
@@ -689,6 +712,8 @@ PoliceRaceRoster CRaceSystem::ReadPoliceRaceRoster(native::ISimable* playerSimab
 {
     PoliceRaceRoster roster{};
     const GRaceStatusView race = GetStatus();
+    roster.singleArrestObjective = race.GetRaceType() == static_cast<int>(nfs::RaceType::Sprint) &&
+                                   !race.GetBlacklistOpponentBin();
     for (int index = 0; index < race.GetRacerCount(); ++index)
     {
         const auto info = race.GetRacer(index);
@@ -898,6 +923,8 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     m_raceState.m_dwRaceDefeatMessageAt = 0;
     m_raceState.m_bPostRaceResultsPending = true;
     m_race.GetRuntime().m_bResolutionInProgress = false;
+    g_pGame->pHUD->CaptureRaceResult(victory, m_race.GetRules().ArrestedCount(),
+                                    m_race.GetFinishedOpponentCount());
     m_race.GetRules().MarkFinalized();
 
     // The frontend consumes the summary asynchronously. Preserve the

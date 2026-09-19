@@ -17,6 +17,8 @@ public:
     // Load through the caller's current FEng context. The returned package is
     // game-owned and may be invalidated by the next frontend transition.
     void* Load(void* manager, std::uint32_t category) const;
+    // Resolve the current frontend manager; never retain it across a transition.
+    void* Load(std::uint32_t category) const;
     bool IsLoaded() const;
     // Compare the name of a borrowed native package with this package name.
     bool MatchesNativePackage(const void* package) const;
