@@ -133,11 +133,16 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
 
     m_pPreviousFactory = *pFactoryField;
     m_pAddOption = GameMemory::RebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
-    std::uint8_t replacementCall[x86::RelativeBranchSize]{};
+    std::uint8_t replacementNewCall[x86::RelativeBranchSize]{};
+    std::uint8_t replacementRapSheetCall[x86::RelativeBranchSize]{};
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(m_pAddOption)) || !BuildRelativeCall(
             game::address::callsite::CareerNewAddOption,
             reinterpret_cast<const void*>(&AddCareerNewOption),
-            replacementCall
+            replacementNewCall
+        ) || !BuildRelativeCall(
+            game::address::callsite::CareerRapSheetAddOption,
+            reinterpret_cast<const void*>(&AddCareerNewOption),
+            replacementRapSheetCall
         ))
     {
         m_pPreviousFactory = nullptr;
@@ -149,8 +154,8 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     if (!CodePatcher::Patch(
         game::address::callsite::CareerNewAddOption,
         profile::kExpectedCareerNewAddOptionCall,
-        replacementCall,
-        sizeof(replacementCall),
+        replacementNewCall,
+        sizeof(replacementNewCall),
         false
     ))
     {
@@ -160,14 +165,42 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
         Log("IconScroller menu framework unavailable: Career AddOption call changed");
         return false;
     }
+    if (!CodePatcher::Patch(
+        game::address::callsite::CareerRapSheetAddOption,
+        profile::kExpectedCareerRapSheetAddOptionCall,
+        replacementRapSheetCall,
+        sizeof(replacementRapSheetCall),
+        false
+    ))
+    {
+        CodePatcher::Patch(
+            game::address::callsite::CareerNewAddOption,
+            profile::kExpectedCareerNewAddOptionCall,
+            replacementNewCall,
+            sizeof(replacementNewCall),
+            true
+        );
+        s_pInstance = nullptr;
+        m_pPreviousFactory = nullptr;
+        m_pAddOption = nullptr;
+        Log("IconScroller menu framework unavailable: Career Rap Sheet AddOption call changed");
+        return false;
+    }
     DWORD nOldProtection = 0u;
     if (!VirtualProtect(pFactoryField, sizeof(*pFactoryField), PAGE_READWRITE, &nOldProtection))
     {
         CodePatcher::Patch(
             game::address::callsite::CareerNewAddOption,
             profile::kExpectedCareerNewAddOptionCall,
-            replacementCall,
-            sizeof(replacementCall),
+            replacementNewCall,
+            sizeof(replacementNewCall),
+            true
+        );
+        CodePatcher::Patch(
+            game::address::callsite::CareerRapSheetAddOption,
+            profile::kExpectedCareerRapSheetAddOptionCall,
+            replacementRapSheetCall,
+            sizeof(replacementRapSheetCall),
             true
         );
         s_pInstance = nullptr;

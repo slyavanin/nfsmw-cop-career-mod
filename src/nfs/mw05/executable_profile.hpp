@@ -266,6 +266,7 @@ inline constexpr std::uint8_t kExpectedRaceStatusUpdateRanksPrologue[] = {
 inline constexpr std::uint8_t kExpectedUIMainBuildOptionsCall[] = {0xE8, 0x3A, 0x51, 0xFF, 0xFF};
 inline constexpr std::uint8_t kExpectedUIMainFinalizeOptionsCall[] = {0xE8, 0x88, 0xCC, 0x02, 0x00};
 inline constexpr std::uint8_t kExpectedCareerNewAddOptionCall[] = {0xE8, 0x95, 0x16, 0x04, 0x00};
+inline constexpr std::uint8_t kExpectedCareerRapSheetAddOptionCall[] = {0xE8, 0xF7, 0x15, 0x04, 0x00};
 
 inline constexpr std::uint8_t kExpectedCreateResourceFilePrologue[] = {
     0x6A,
