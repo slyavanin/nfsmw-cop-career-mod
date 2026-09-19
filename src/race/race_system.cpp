@@ -74,12 +74,12 @@ bool CRaceSystem::PoliceArrestRaceActive()
     // installed knockout/finish guards pass PlayerCar to the stock script
     // and the arrest objective never runs (pursuitRaces=0, require=1).
     // Keep protection and objective completion behind the same boundary.
-    return RaceIsActive();
+    return RaceIsActive() && !UsesStandardRacerRules();
 }
 
 bool CRaceSystem::PoliceRaceFeaturesEnabled()
 {
-    return RaceIsActive() && g_pGame->pPlatform->Configuration().m_bReworkPursuitRacesEnabled;
+    return PoliceArrestRaceActive() && g_pGame->pPlatform->Configuration().m_bReworkPursuitRacesEnabled;
 }
 
 bool CRaceSystem::IsResolvedRaceOpponent(native::ISimable* racerSimable)
@@ -560,6 +560,10 @@ int CRaceSystem::OnNotifyRaceFinished(native::ISimable* racerSimable)
     if (!g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
     {
         return 0;
+    }
+    if (UsesStandardRacerRules())
+    {
+        return g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished(racerSimable);
     }
     // SetActivelyRacing(false) disables PoliceArrestRaceActive before the
     // car necessarily leaves the finish trigger. Keep the published result

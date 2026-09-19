@@ -7,6 +7,10 @@ bool CRaceSystem::UpdatePoliceRaceObjective(
     native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now
 )
 {
+    if (UsesStandardRacerRules())
+    {
+        return UpdateDragRace(playerVehicle, playerSimable, now, static_cast<int>(nfs::RaceType::Drag));
+    }
     if (!PoliceArrestRaceActive())
     {
         // Keep key-edge observation and controller reset active outside races.

@@ -19,6 +19,10 @@ nfs::ISimableView CPlayerSystem::GetSimable() const
 
 bool CPlayerSystem::HasPoliceRole() const
 {
+    if (g_pGame->pRace->UsesStandardRacerRules())
+    {
+        return false;
+    }
     const auto context = nfs::GRaceStatusView::Get().GetContext();
     if (context == nfs::RaceContext::Career)
     {

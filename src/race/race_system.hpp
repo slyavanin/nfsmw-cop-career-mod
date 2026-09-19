@@ -69,6 +69,7 @@ public:
     }
 
     bool RaceIsActive();
+    bool UsesStandardRacerRules() const;
     native::GRaceParameters* RaceParameters();
     bool PoliceArrestRaceActive();
     bool PoliceRaceFeaturesEnabled();
