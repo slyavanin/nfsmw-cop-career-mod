@@ -24,6 +24,7 @@ public:
     void PrepareRefresh(void* screen);
     void OnRefresh(void* screen);
     std::uint32_t RecordCurrentVehicleArrest(float heat);
+    void OnPackageStarting(const char* packageName);
     void OnPackageReady(const char* packageName);
 
 private:
@@ -45,6 +46,7 @@ private:
     std::uint32_t pendingIdentity = 0u;
     bool noticeOpen = false;
     void* noticeScreen = nullptr;
+    std::uint32_t displayedCarKey = game::car_record::InvalidKey;
     void PresentVehicleArrests(std::uint32_t key);
 };
 } // namespace cpa::career
