@@ -13,15 +13,15 @@ namespace
 constexpr std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount> kDefaultPoliceFleet{
     {
         {"COPMIDSIZE", "service vehicle", 16, "Patrol sedan", L"Патрульный седан"},
-        {"COPGTO", "service vehicle", 12, "Pontiac GTO police interceptor", L"Полицейский Pontiac GTO"},
-        {"COPSPORT", "service vehicle", 7, "Cross Corvette", L"Corvette Кросса"},
-        {"COPSPORTHENCH", "service vehicle", 9, "Federal Corvette", L"Федеральный Corvette"},
         {"COPMIDSIZEINT", "service vehicle", 15, "Patrol sedan INT", L"Патрульный седан INT"},
         {"COPGHOST", "service vehicle", 14, "Undercover patrol sedan", L"Патрульный седан под прикрытием"},
         {"COPSUVL", "service vehicle", 13, "Light Rhino", L"Лёгкий Rhino"},
+        {"COPGTO", "service vehicle", 12, "Pontiac GTO police interceptor", L"Полицейский Pontiac GTO"},
         {"COPSUV", "service vehicle", 11, "Rhino", L"Rhino"},
         {"COPGTOGHOST", "service vehicle", 10, "Undercover Pontiac GTO", L"Pontiac GTO под прикрытием"},
+        {"COPSPORTHENCH", "service vehicle", 9, "Federal Corvette", L"Федеральный Corvette"},
         {"COPSPORTGHOST", "service vehicle", 8, "Undercover Corvette", L"Corvette под прикрытием"},
+        {"COPSPORT", "service vehicle", 7, "Cross Corvette", L"Corvette Кросса"},
     }
 };
 } // namespace

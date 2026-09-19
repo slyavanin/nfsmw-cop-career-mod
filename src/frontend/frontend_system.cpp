@@ -41,6 +41,14 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
         }
     }
     g_pGame->pCareer->PrepareCarList(package);
+    if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
+    {
+        const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
+        if (g_pGame->pPlatform->pMemory->IsReadable(name, sizeof("Car_Select.fng")))
+        {
+            g_pGame->pCareer->pGarage->OnPackageStarting(name);
+        }
+    }
     const bool started = g_pGame->pPlatform->Hooks().m_pFEPackageStartup
                              ? g_pGame->pPlatform->Hooks().m_pFEPackageStartup(package, gameInterface)
                              : false;

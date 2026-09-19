@@ -17,6 +17,9 @@ using CaptureCarStableFn = void(CPA_THISCALL*)(void*);
 constexpr std::uint32_t kUnusedCarRecord = game::car_record::InvalidKey;
 constexpr std::uint32_t kRecordCategoryMask = 0x000F0000u;
 constexpr std::uint32_t kCareerRecordBit = 0x00000002u;
+// Native prize-car creation at 0x005A427A adds this to the career flags.
+// It survives hiding the career bit and must not change record ownership.
+constexpr std::uint32_t kPrizeRecordBit = 0x00000040u;
 constexpr std::uint32_t kRecordSubtypeMask = 0x0000FFFFu;
 } // namespace
 
@@ -117,7 +120,7 @@ bool PlayerCarDatabaseView::IsCareerVehicleRecord(const std::uint8_t* record) co
         return false;
     }
     const std::uint32_t filter = game::Field<const std::uint32_t>(record, game::layout::FECarRecordFilterBits);
-    const std::uint32_t subtype = filter & kRecordSubtypeMask;
+    const std::uint32_t subtype = filter & (kRecordSubtypeMask & ~kPrizeRecordBit);
     return (filter & kRecordCategoryMask) != 0 && (subtype == kCareerRecordBit || subtype == 0u);
 }
 
@@ -178,9 +181,7 @@ std::uint8_t* PlayerCarDatabaseView::FindCareerVehicle(
         {
             continue;
         }
-        const std::uint32_t filter = game::Field<const std::uint32_t>(record, game::layout::FECarRecordFilterBits);
-        const std::uint32_t subtype = filter & kRecordSubtypeMask;
-        if ((filter & kRecordCategoryMask) != 0 && (subtype == kCareerRecordBit || subtype == 0u))
+        if (IsCareerVehicleRecord(record))
         {
             return record;
         }

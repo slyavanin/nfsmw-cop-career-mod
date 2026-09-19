@@ -27,6 +27,11 @@ struct CollisionParticipants
 };
 
 CollisionParticipants collisionParticipants{};
+native::ISimable* airborneSimable = nullptr;
+
+using AirborneSourceFn = void(CPA_CDECL*)(native::ISimable*);
+AirborneSourceFn processAirborneSource = nullptr;
+void* airborneSourceTrampoline = nullptr;
 
 void CPA_FASTCALL ProcessCollision(void* sound, void*, const void* event)
 {
@@ -85,6 +90,68 @@ bool AllowImpactReport(void* actor)
     return false;
 }
 
+bool IsSelectedOffender(native::ISimable* simable)
+{
+    if (!g_pGame || !g_pGame->pSound || !simable)
+    {
+        return false;
+    }
+    const nfs::IPursuitView pursuit(g_pGame->pSound->Radio().Pursuit());
+    return pursuit.IsValid() && pursuit.GetTargetSimable() == simable;
+}
+
+bool AllowAirborneReport(void* actor)
+{
+    if (!g_pGame || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || actor != g_pGame->pSound->PlayerVoice().
+        VoiceActor())
+    {
+        return true;
+    }
+    return IsSelectedOffender(airborneSimable);
+}
+
+void CPA_CDECL ProcessAirborneSource(native::ISimable* simable)
+{
+    auto* previous = airborneSimable;
+    airborneSimable = simable;
+    processAirborneSource(simable);
+    airborneSimable = previous;
+}
+
+void InstallAirborneObservationHook()
+{
+    // 479F80 receives the Simable whose landing/air-time metrics are being
+    // evaluated. The eventual 70A6E0 call is synchronous, so the source never
+    // escapes this stack frame.
+    constexpr std::uint8_t signature[] = {
+        0x55,
+        0x8B,
+        0xEC,
+        0x83,
+        0xE4,
+        0xF0,
+        0x81,
+        0xEC,
+        0x84,
+        0x00,
+        0x00,
+        0x00
+    };
+    auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(0x479F80u));
+    if (!GameMemory::MatchesBytes(entry, signature, sizeof(signature)) || !CodePatcher::InstallDetour(
+            entry,
+            6,
+            &ProcessAirborneSource,
+            processAirborneSource,
+            airborneSourceTrampoline
+        ))
+    {
+        Logger::Write("police radio airborne observer unavailable; player airborne reports suppressed", true);
+        return;
+    }
+    Logger::Write("police radio airborne observer: reports require selected offender physics", true);
+}
+
 void InstallCollisionObservationHook()
 {
     // One complete instruction, no relative operands: mov eax,fs:[0].
@@ -138,11 +205,19 @@ void CPA_FASTCALL Report0(void* actor, void*)
 template <PoliceSpeechEvent Event>
 void CPA_FASTCALL Report1(void* actor, void*, std::uint32_t argument)
 {
-    if constexpr (Event == PoliceSpeechEvent::ImpactHeadOn || Event == PoliceSpeechEvent::ImpactRear || Event ==
-                  PoliceSpeechEvent::ImpactSide || Event == PoliceSpeechEvent::ImpactTbone)
+    if constexpr (Event == PoliceSpeechEvent::CollisionCivilian || Event == PoliceSpeechEvent::ImpactHeadOn || Event ==
+                  PoliceSpeechEvent::ImpactRear || Event == PoliceSpeechEvent::ImpactSide || Event ==
+                  PoliceSpeechEvent::ImpactTbone)
     {
         // Filter before the original can enqueue speech, and before retry capture.
         if (!AllowImpactReport(actor))
+        {
+            return;
+        }
+    }
+    if constexpr (Event == PoliceSpeechEvent::Airborne)
+    {
+        if (!AllowAirborneReport(actor))
         {
             return;
         }
@@ -187,6 +262,7 @@ void PoliceRadioController::InstallNativeReportObservers()
     attempted = true;
     InstallRolloverObservationHook();
     InstallCollisionObservationHook();
+    InstallAirborneObservationHook();
     const Observer observers[] = {
         {PoliceSpeechEvent::InitialBackup, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::InitialBackup>)},
         {PoliceSpeechEvent::BackupRequest, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::BackupRequest>)},
@@ -249,6 +325,10 @@ void PoliceRadioController::InstallNativeReportObservers()
         {PoliceSpeechEvent::Spotted, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::Spotted>)},
         {PoliceSpeechEvent::PursuitUpdate, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::PursuitUpdate>)},
         {PoliceSpeechEvent::Weather, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::Weather>)},
+        {
+            PoliceSpeechEvent::CollisionCivilian,
+            reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::CollisionCivilian>)
+        },
         {PoliceSpeechEvent::Flip, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::Flip>)},
         {PoliceSpeechEvent::Airborne, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::Airborne>)},
         {PoliceSpeechEvent::Spin, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::Spin>)},

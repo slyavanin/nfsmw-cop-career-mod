@@ -390,6 +390,9 @@ inline constexpr std::uintptr_t UIMainFinalizeOptions = 0x005451F3u;
 // "New Career" item. Police variants suppress this call before the native
 // controller finalizes positions and animation.
 inline constexpr std::uintptr_t CareerNewAddOption = 0x005322C6u;
+// Same constructor -> AddOption call for the conditional Rap Sheet item.
+// Police Career suppresses it before native carousel finalization.
+inline constexpr std::uintptr_t CareerRapSheetAddOption = 0x00532364u;
 // SoundAI::UpdateStateMachines -> SoundAI::SyncPursuit.
 inline constexpr std::uintptr_t SoundAiSyncPursuit = 0x00720887u;
 // After local-offender telemetry and native actor updates, before speech queues.

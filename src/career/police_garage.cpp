@@ -432,7 +432,11 @@ void CPoliceGarage::OnRefresh(void* screen)
     {
         return;
     }
-    PresentVehicleArrests(SelectedKey(screen));
+    if (lstrcmpiA(packageName, "Car_Select.fng") == 0)
+    {
+        displayedCarKey = SelectedKey(screen);
+        PresentVehicleArrests(displayedCarKey);
+    }
     if (noticeScreen != screen)
     {
         noticeOpen = false;
@@ -484,18 +488,23 @@ std::uint32_t CPoliceGarage::RecordCurrentVehicleArrest(float heat)
     return profile->RecordVehicleArrest(key, heat);
 }
 
+void CPoliceGarage::OnPackageStarting(const char* packageName)
+{
+    if (packageName && lstrcmpiA(packageName, "Car_Select.fng") == 0)
+    {
+        displayedCarKey = invalidKey;
+    }
+}
+
 void CPoliceGarage::OnPackageReady(const char* packageName)
 {
     if (!packageName || lstrcmpiA(packageName, "Car_Select.fng") != 0)
     {
         return;
     }
-    const auto nativeProfile = nfs::FrontendDatabaseView::Get().GetUserProfile();
-    std::uint32_t key = invalidKey;
-    if (nativeProfile.ReadCurrentCar(key))
-    {
-        PresentVehicleArrests(key);
-    }
+    // Refresh during startup identifies the carousel selection. CurrentCar
+    // identifies the driven car and can belong to a different garage entry.
+    PresentVehicleArrests(displayedCarKey);
 }
 
 std::uint32_t CPA_FASTCALL CPoliceGarage::HookPrice(void* record, void*)
@@ -529,7 +538,10 @@ void CPoliceGarage::PresentVehicleArrests(std::uint32_t key)
     char label[kLabelCapacity]{};
     static constexpr std::size_t kCountCapacity = 24;
     char count[kCountCapacity]{};
-    std::snprintf(count, sizeof(count), "%lu", static_cast<unsigned long>(profile->VehicleArrests(key)));
+    const auto arrests = CFrontendCareer::PoliceVehicleIndex(key) < kPoliceFleetVehicleCount
+                             ? profile->VehicleArrests(key)
+                             : 0u;
+    std::snprintf(count, sizeof(count), "%lu", static_cast<unsigned long>(arrests));
     package.SetLiteralTextNode(game::garage_widget::BountyLabel, Text("Arrests:", L"Аресты:", label, sizeof(label)));
     package.SetLiteralTextNode(game::garage_widget::BountyValue, count);
 }
