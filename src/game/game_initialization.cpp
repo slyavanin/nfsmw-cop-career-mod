@@ -1,6 +1,9 @@
 #include "game/game.hpp"
+#include "career/police_milestones.hpp"
 #include "nfs/racer_catchup.hpp"
 #include "nfs/racer_recovery.hpp"
+#include "nfs/racer_tire_damage.hpp"
+#include "nfs/pursuit_intro.hpp"
 #include "nfs/race_results.hpp"
 
 #include "nfs/mw05/executable_profile.hpp"
@@ -65,6 +68,10 @@ DWORD CGame::Initialize()
         pPlatform->DebugWrite("Police Career main-menu entry could not be installed");
     }
     pPlatform->HookInstaller().InstallFEPackageStartupHook();
+    if (!nfs::InstallPolicePursuitIntro())
+        pPlatform->LogMessage("Police pursuit intro unavailable: native camera signature mismatch");
+    if (!career::InstallPoliceMilestones())
+        pPlatform->LogMessage("Police milestones unavailable: native menu signature mismatch");
     if (!nfs::InstallRaceResultsPresentation([] { g_pGame->pHUD->OnRaceResultsRefreshed(); }))
         pPlatform->LogMessage("Police race results unavailable: native refresh signature mismatch");
     if (!pPlatform->Hooks().m_bFEPackageStartupInstalled || !pFrontend->InstallQuickRaceRoleOption())
@@ -133,6 +140,11 @@ DWORD CGame::Initialize()
     pPlatform->HookInstaller().InstallRacerBustedUpdateRanksHook();
     pPlatform->HookInstaller().InstallVehicleForceStopOffHook();
     pPlatform->HookInstaller().InstallRacerDriveTaskArrestHook();
+    pPlatform->DebugWrite(
+        nfs::RacerTireDamage::Install()
+            ? "damaged racer tires retain native full physics"
+            : "racer tire physics profile mismatch or patch failure"
+    );
     pPlatform->DebugWrite(
         nfs::RacerCatchup::Install()
             ? "police race catch-up skill corrections disabled"

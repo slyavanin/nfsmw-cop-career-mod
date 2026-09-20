@@ -273,7 +273,8 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
     std::uint8_t nArrests,
     std::uint8_t nEscapedSuspects,
     std::uint32_t nCashReward,
-    std::uint8_t nBlacklistOpponentBin
+    std::uint8_t nBlacklistOpponentBin,
+    bool bBossSeriesCompleted
 )
 {
     PoliceCampaignResult result{};
@@ -284,18 +285,20 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
     EnterCriticalSection(&m_lock);
     if (m_bActivePoliceProfile)
     {
+        const auto rewardCaseBin = m_state.nCurrentBin;
         result = g_pGame->pCareer->pCampaign->RecordRaceResult(
             m_state,
             bVictory,
             nArrests,
             nEscapedSuspects,
-            nBlacklistOpponentBin
+            nBlacklistOpponentBin,
+            bBossSeriesCompleted
         );
         // Completion XP also applies after the last story case, and on replays.
         const auto experienceReward = bVictory ? g_pGame->pCareer->pProgression->RaceExperience(nCashReward) : 0u;
         if (experienceReward != 0u)
         {
-            AwardExperienceLocked(experienceReward);
+            AwardExperienceLocked(experienceReward, rewardCaseBin);
             result.nAwardedExperience = experienceReward;
             result.bChanged = true;
             ++m_state.nProgressGeneration;
@@ -405,6 +408,30 @@ std::uint32_t CPoliceCareerProfile::VehicleArrests(std::uint32_t key) const
     }
     LeaveCriticalSection(&m_lock);
     return count;
+}
+
+bool CPoliceCareerProfile::TrackMilestone(std::uint8_t index)
+{
+    if (!m_bInstalled || (index >= PoliceMilestoneCount && index != 0xFFu)) return false;
+    EnterCriticalSection(&m_lock);
+    const bool active = m_bActivePoliceProfile && !m_state.nCampaignCompleted;
+    if (active) m_state.nTrackedMilestone = index;
+    LeaveCriticalSection(&m_lock);
+    if (active) FlushActive();
+    return active;
+}
+
+std::uint8_t CPoliceCareerProfile::RecordMilestoneArrest(
+    std::uint32_t identity, std::uint8_t bin, const PoliceMilestoneArrest& arrest)
+{
+    if (!m_bInstalled || !identity) return 0u;
+    EnterCriticalSection(&m_lock);
+    const bool active = m_bActivePoliceProfile && m_state.nCurrentBin == bin && !m_state.nCampaignCompleted &&
+        identity == StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath));
+    const auto completed = active ? PoliceCampaignDirector::RecordMilestoneArrest(m_state, arrest) : 0u;
+    LeaveCriticalSection(&m_lock);
+    if (active) FlushActive();
+    return static_cast<std::uint8_t>(completed);
 }
 
 std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float heat)
@@ -968,10 +995,15 @@ void CPoliceCareerProfile::Log(const char* szMessage) const
     }
 }
 
-void CPoliceCareerProfile::AwardExperienceLocked(std::uint32_t reward)
+void CPoliceCareerProfile::AwardExperienceLocked(std::uint32_t reward, std::uint8_t caseBin)
 {
+    const auto caseIndex = PoliceCampaignDirector::CaseIndexForBin(caseBin ? caseBin : m_state.nCurrentBin);
+    const auto oldExperience = m_state.nExperience;
     const auto previousBin = m_state.ServiceBin();
     m_state.nExperience = g_pGame->pCareer->pProgression->AddExperience(m_state.nExperience, reward);
+    if (caseIndex < PoliceCampaignCaseCount)
+        m_state.nCaseExperience[caseIndex] = g_pGame->pCareer->pProgression->AddExperience(
+            m_state.nCaseExperience[caseIndex], m_state.nExperience - oldExperience);
     const auto currentBin = m_state.ServiceBin();
     for (const auto& rank : g_pGame->pCareer->pProgression->Ranks())
     {

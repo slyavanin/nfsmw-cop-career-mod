@@ -61,6 +61,34 @@ bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
 }
 
 
+bool GameHookInstaller::InstallHelicopterPursuitProfileGuard()
+{
+    static bool installed = false;
+    if (installed) return true;
+    constexpr auto address = game::address::callsite::HelicopterPursuitLevelProfile;
+    // 412F6A resolves IPerpetrator, but the native call dereferences even a
+    // null result (also explicitly produced at 412F71). The police player
+    // has no perpetrator. Preserve the existing null-profile exit at 412F7C.
+    // mov edx,[eax]; mov ecx,eax; call [edx+10h] -> mov ecx,eax; call guard.
+    constexpr std::uint8_t expected[] = {0x8B, 0x10, 0x8B, 0xC8, 0xFF, 0x52, 0x10};
+    constexpr std::uint8_t continuation[] = {0x85, 0xC0, 0x0F, 0x84, 0xFA, 0x00, 0x00, 0x00};
+    if (!GameMemory::MatchesCode(address + sizeof(expected), continuation))
+    {
+        DebugWrite("helicopter pursuit profile guard: unsupported native continuation");
+        return false;
+    }
+    std::array<std::uint8_t, sizeof(expected)> replacement{0x8B, 0xC8, 0xE8};
+    const auto displacement = static_cast<std::int32_t>(
+        reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) -
+        GameMemory::Rebase(address) - replacement.size());
+    std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
+    installed = CodePatcher::Patch(address, expected, replacement.data(), replacement.size(), false);
+    DebugWrite(installed
+        ? "helicopter pursuit profile guard installed: absent perpetrator uses native skip"
+        : "helicopter pursuit profile guard installation failed");
+    return installed;
+}
+
 bool GameHookInstaller::InstallScriptSpawnCopDetour()
 {
     if (m_hooks.m_bScriptSpawnCopInstalled)
@@ -261,7 +289,7 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
 
 bool GameHookInstaller::InstallCopManagerUpdateHook()
 {
-    if (!InstallHelicopterPerpetratorGuard())
+    if (!InstallHelicopterPerpetratorGuard() || !InstallHelicopterPursuitProfileGuard())
     {
         return false;
     }

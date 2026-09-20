@@ -27,6 +27,7 @@ public:
 
     bool InstallOffRoadPerpetratorGuard();
     bool InstallHelicopterPerpetratorGuard();
+    bool InstallHelicopterPursuitProfileGuard();
     bool InstallRacerDriveTaskArrestHook();
     bool InstallVehicleForceStopOffHook();
     bool InstallArrestedRacerMinimapHook();

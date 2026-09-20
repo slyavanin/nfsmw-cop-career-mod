@@ -147,7 +147,7 @@ bool IVehicleAIView::HasGoal(const char* name) const
     // StartRoadBlock (4234A9) and StartPatrol (423341) use BuildStringHash.
     const auto address = GameMemory::Rebase(game::address::function::BuildStringHash);
     static constexpr std::uint8_t signature[] = {0x8B, 0x44, 0x24, 0x04, 0x85, 0xC0};
-    if (!IsPoliceUnit() || !GameMemory::IsReadable(m_pNativeAI, 0x7C) || !
+    if (!IsPoliceCar() || !GameMemory::IsReadable(m_pNativeAI, 0x7C) || !
         GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !GameMemory::IsReadable(
             reinterpret_cast<void*>(address),
             sizeof(signature)
@@ -163,7 +163,7 @@ bool IVehicleAIView::StartPatrol() const
 {
     static constexpr std::uint8_t signature[] = {0x51, 0x56, 0x8B, 0xF1, 0x8B, 0x06, 0x6A, 0x00};
     const auto address = GameMemory::Rebase(0x00423320u);
-    if (!IsPoliceUnit() || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !
+    if (!IsPoliceCar() || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !
         GameMemory::IsReadable(reinterpret_cast<void*>(address), sizeof(signature)) || std::memcmp(
             reinterpret_cast<void*>(address),
             signature,
@@ -185,8 +185,9 @@ bool IVehicleAIView::StartPatrol() const
 
 IPursuitAIView IVehicleAIView::GetPursuitAI() const
 {
+    // This interface displacement is recovered for AICopCar only.
     return IPursuitAIView(
-        m_pNativeAI
+        IsPoliceCar()
             ? reinterpret_cast<native::IPursuitAI*>(
                 reinterpret_cast<std::uint8_t*>(m_pNativeAI) + game::layout::AiCopPursuitInterfaceDelta)
             : nullptr

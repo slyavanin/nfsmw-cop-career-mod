@@ -303,7 +303,7 @@ bool CPoliceHUD::UpdatePursuitRequest(const char* target, const char* action)
             kRequestTargetHash,
             kRequestTextWidth,
             1.0f
-        ) || !m_package.FitTextWidth(kRequestActionHash, kRequestTextWidth, 1.0f) || !m_package.SetObjectVisible(
+        ) || (action && *action && !m_package.FitTextWidth(kRequestActionHash, kRequestTextWidth, 1.0f)) || !m_package.SetObjectVisible(
             kRequestHash,
             true
         ))
@@ -339,6 +339,11 @@ bool CPoliceHUD::IsServiceScreenActive()
         }
     }
     return false;
+}
+
+void CPoliceHUD::QueueServiceNotice(const char* text)
+{
+    if (text && *text) m_arrestNotices.emplace_back(text);
 }
 
 void CPoliceHUD::QueueArrestExperience(const char* vehicleName, std::uint32_t experience)

@@ -49,6 +49,9 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
         {
             // The service frontend may stop HUD ticks immediately on entry.
             g_pGame->pHUD->Hud().HideCustomTargetPanel();
+            g_pGame->pSound->OnServiceFrontendOpening();
+            if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
+                g_pGame->pFrontend->GetPackage("HUD_SingleRace.fng").SetObjectVisible(0x2269D232u, false);
         }
     }
     if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))

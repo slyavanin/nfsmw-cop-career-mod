@@ -84,6 +84,8 @@ public:
     int GetNumCopsDestroyed() const;
     int GetNumCopsRemainingInWave() const;
     float GetPursuitDuration() const;
+    // Unknown telemetry must not look like a zero-duration, zero-loss pursuit.
+    bool ReadOutcomeStatistics(float& duration, int& destroyedCops) const;
     float GetEvadeLevel() const;
     float GetCoolDownTimeRemaining() const;
     float GetCoolDownTimeRequired() const;

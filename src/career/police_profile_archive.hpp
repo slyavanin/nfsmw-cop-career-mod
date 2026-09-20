@@ -16,6 +16,9 @@ constexpr std::uint16_t kPhoneSidecarVersion = 5u;
 constexpr std::uint16_t kVehicleSidecarVersion = 6u;
 constexpr std::uint16_t kExperienceSidecarVersion = 7u;
 constexpr std::uint16_t kModelFleetSidecarVersion = 8u;
+constexpr std::uint16_t kMilestoneSidecarVersion = 9u;
+constexpr std::uint16_t kCaseExperienceSidecarVersion = 10u;
+constexpr std::uint16_t kQuickArrestsSidecarVersion = 11u;
 
 #pragma pack(push, 1)
 struct SLegacySidecarFile final
@@ -189,13 +192,54 @@ struct SModelFleetSidecarFile final
         ser.Value("nChecksum", nChecksum);
     }
 };
+struct SMilestoneSidecarFile final
+{
+    SModelFleetSidecarFile previous{};
+    std::uint8_t masks[PoliceCampaignCaseCount]{};
+    std::uint16_t arrests[PoliceCampaignCaseCount]{};
+    std::uint8_t tracked = 0xFFu;
+    std::uint32_t nChecksum = 0u;
+
+    void Serialize(Serializer& ser)
+    {
+        ser.Value("previous", previous);
+        ser.Value("masks", masks);
+        ser.Value("arrests", arrests);
+        ser.Value("tracked", tracked);
+        ser.Value("nChecksum", nChecksum);
+    }
+};
+struct SCaseExperienceSidecarFile final
+{
+    SMilestoneSidecarFile previous{};
+    std::uint32_t experience[PoliceCampaignCaseCount]{};
+    std::uint32_t nChecksum = 0u;
+    void Serialize(Serializer& ser)
+    {
+        ser.Value("previous", previous);
+        ser.Value("experience", experience);
+        ser.Value("nChecksum", nChecksum);
+    }
+};
+struct SQuickArrestsSidecarFile final
+{
+    SCaseExperienceSidecarFile previous{};
+    std::uint16_t arrests[PoliceCampaignCaseCount]{};
+    std::uint32_t nChecksum = 0u;
+    void Serialize(Serializer& ser)
+    {
+        ser.Value("previous", previous);
+        ser.Value("arrests", arrests);
+        ser.Value("nChecksum", nChecksum);
+    }
+};
 #pragma pack(pop)
 
 static_assert(
     sizeof(SLegacySidecarFile) == kLegacySidecarSize && sizeof(SCarIsolationSidecarFile) == kCarIsolationSidecarSize &&
     sizeof(SSidecarFile) == kCampaignSidecarSize && sizeof(SPhoneSidecarFile) == kPhoneSidecarSize && sizeof(
         SVehicleSidecarFile) == kVehicleSidecarSize && sizeof(SExperienceSidecarFile) == kExperienceSidecarSize &&
-    sizeof(SModelFleetSidecarFile) == 1832u,
+    sizeof(SModelFleetSidecarFile) == 1832u && sizeof(SMilestoneSidecarFile) == 1882u,
     "Police sidecar ABI changed without matching migration logic"
 );
 

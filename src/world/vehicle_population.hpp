@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "nfs/vehicle.hpp"
+#include "world/world_vehicle_ref.hpp"
 #include "nfs/vehicle_customization.hpp"
 
 namespace cpa
@@ -15,6 +16,13 @@ class VehiclePopulation final
 public:
     static constexpr std::size_t MaximumRacers = 3;
     void Reset();
+    void RequestMilestoneRacer()
+    {
+        if (!m_spawnRequested) m_nextSpawn = 0u;
+        m_spawnRequested = true;
+    }
+    void ReleaseMilestoneRacer() { m_spawnRequested = false; m_milestoneRacer = {}; }
+    WorldVehicleRef MilestoneRacer() const;
     void Update(const nfs::IVehicleView& player, bool enabled, bool paused, std::uint32_t now);
     bool KeepsVehicle(const nfs::IVehicleView& vehicle) const;
 
@@ -31,6 +39,7 @@ private:
     struct Racer
     {
         std::uint32_t handle = 0;
+        std::uint64_t order = 0;
         RacerState state = RacerState::Empty;
         std::uint32_t distantSince = 0;
         std::uint32_t nextPlacement = 0;
@@ -39,6 +48,7 @@ private:
         void Reset()
         {
             handle = 0;
+            order = 0;
             state = RacerState::Empty;
             distantSince = 0;
             nextPlacement = 0;
@@ -47,9 +57,12 @@ private:
     };
 
     std::array<Racer, MaximumRacers> m_racers{};
+    WorldVehicleRef m_milestoneRacer{};
+    std::uint64_t m_creationOrder = 0;
     std::uint32_t m_nextSpawn = 0;
     std::uint32_t m_nextUpdate = 0;
     bool m_wasReady = false;
+    bool m_spawnRequested = false;
     unsigned m_lastPerformanceBand = 0;
 };
 } // namespace cpa

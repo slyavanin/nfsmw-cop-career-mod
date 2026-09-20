@@ -505,6 +505,44 @@ int GRaceStatusView::GetBlacklistOpponentBin() const
     return 0;
 }
 
+bool GRaceStatusView::IsFinalBossRace() const
+{
+    if (!GetBlacklistOpponentBin()) return false;
+    auto* parameters = GetParameters();
+    const auto* record = game::Field<const std::uint8_t*>(parameters, 4);
+    if (!GameMemory::IsReadable(record, 0x18)) return false;
+
+    // The native rival list is read at 60325E/603277. Its entries resolve
+    // to career event keys (601020 -> 5FAB40), not activity keys.
+    constexpr std::uint8_t countSignature[] = {0x6A, 0xFF, 0x68, 0xD8, 0x4B, 0x87, 0x00};
+    constexpr std::uint8_t keySignature[] = {0x8B, 0x44, 0x24, 0x04, 0x50, 0x68, 0xAA, 0x74, 0xA1, 0xD5};
+    const auto* countCode = reinterpret_cast<const void*>(GameMemory::Rebase(0x005D97A0u));
+    const auto* keyCode = reinterpret_cast<const void*>(GameMemory::Rebase(0x00601020u));
+    if (!GameMemory::IsExecutableAddress(countCode) || !GameMemory::IsExecutableAddress(keyCode) ||
+        !GameMemory::IsReadable(countCode, sizeof(countSignature)) ||
+        !GameMemory::IsReadable(keyCode, sizeof(keySignature)) ||
+        std::memcmp(countCode, countSignature, sizeof(countSignature)) ||
+        std::memcmp(keyCode, keySignature, sizeof(keySignature))) return false;
+
+    auto* slot = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E004u));
+    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, 0x28)) return false;
+    const auto count = game::Field<std::uint32_t>(*slot, 0x20);
+    auto* bins = game::Field<std::uint8_t*>(*slot, 0x24);
+    if (!count || count > 32u || !GameMemory::IsReadable(bins, count * 0x1Cu)) return false;
+    for (std::uint32_t i = 0; i < count; ++i)
+    {
+        void* bin = bins + i * 0x1Cu;
+        if (game::Field<void*>(bin, 0x14) != game::Field<void*>(parameters, 0x0C)) continue;
+        const auto races = reinterpret_cast<unsigned(CPA_THISCALL*)(void*)>(
+            GameMemory::Rebase(0x005D97A0u))(bin);
+        if (!races || races > 32u) return false;
+        const auto lastKey = reinterpret_cast<std::uint32_t(CPA_THISCALL*)(void*, unsigned)>(
+            GameMemory::Rebase(0x00601020u))(bin, races - 1u);
+        return lastKey && lastKey == game::Field<std::uint32_t>(record, 0x14);
+    }
+    return false;
+}
+
 bool GRaceStatusView::CanLeavePoliceOperation() const
 {
     constexpr std::uint8_t construct[] = {0x51, 0x56, 0x8D, 0x44, 0x24, 0x04, 0x50, 0x8B, 0xF1};

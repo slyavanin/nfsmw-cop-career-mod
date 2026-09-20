@@ -14,6 +14,7 @@
 #include "nfs/cop_manager.hpp"
 #include "nfs/mw05/native.hpp"
 #include "nfs/pursuit.hpp"
+#include "nfs/pursuit_intro.hpp"
 #include "nfs/vehicle.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
 #include "pursuit/targeting_component.hpp"
@@ -339,6 +340,8 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
     const bool targetSwitchCompleted = m_pursuit.GetTargetSelector().CompleteIfMatches(target);
     if (firstActivation)
     {
+        if (!targetSwitchCompleted)
+            nfs::StartPolicePursuitIntro(currentTarget->vehicle);
         g_pGame->pPlatform->LogMessage("PlayerCar joined native AI-racer pursuit as police");
     }
     if (targetSwitchCompleted)

@@ -80,7 +80,7 @@ RacerCreationResult RacerFactory::Create(
     const Vector3& position,
     const Vector3& heading,
     VehicleCustomization& customization,
-    const VehiclePerformance& performance
+    const VehiclePerformance& performance, bool useStockSetup
 )
 {
     RacerCreationResult result;
@@ -97,7 +97,7 @@ RacerCreationResult RacerFactory::Create(
     {
         return std::isfinite(value) && value >= 0.0f && value <= 1.0f;
     };
-    if (!key || customization.ModelKey() != key || !customization.GetNativeObject() || !finite(position) || !
+    if (!key || (!useStockSetup && (customization.ModelKey() != key || !customization.GetNativeObject())) || !finite(position) || !
         finite(heading) || heading.x * heading.x + heading.y * heading.y + heading.z * heading.z < 0.001f || !
         validRating(performance.topSpeed) || !validRating(performance.handling) || !validRating(
             performance.acceleration
@@ -110,8 +110,10 @@ RacerCreationResult RacerFactory::Create(
     params.key = key;
     params.position = &position;
     params.direction = &heading;
-    params.customization = customization.GetNativeObject();
-    params.performance = &performance;
+    // ConstructVehicle 6898D8..68995D resolves the model's default ride when
+    // customization is null; 68995D skips MatchPerformance when it is null.
+    params.customization = useStockSetup ? nullptr : customization.GetNativeObject();
+    params.performance = useStockSetup ? nullptr : &performance;
     Native<void(CPA_CDECL*)(void*)>(kInitVehicleParamType)(&params);
     result.simable = ISimableView(Native<native::ISimable*(CPA_CDECL*)(SimParam)>(kConstructVehicle)(params.base));
     result.status = result.simable.IsValid() && result.simable.GetVehicle().IsValid()

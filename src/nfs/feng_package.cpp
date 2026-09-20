@@ -147,6 +147,17 @@ bool CFEngPackage::SetObjectVisible(std::uint32_t nObjectHash, bool bVisible) co
     return true;
 }
 
+bool CFEngPackage::SetObjectColor(std::uint32_t hash, std::uint32_t color) const
+{
+    void* object = ResolveObject(hash);
+    using SetColor = void(CPA_CDECL*)(void*, std::uint32_t);
+    const auto setColor = reinterpret_cast<SetColor>(GameMemory::Rebase(game::address::function::SetUiObjectColor));
+    if (!GameMemory::IsReadable(object, sizeof(void*)) ||
+        !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(setColor))) return false;
+    setColor(object, color);
+    return true;
+}
+
 bool CFEngPackage::GetObjectTransform(std::uint32_t hash, float& x, float& y, float& scaleX, float& scaleY) const
 {
     void* object = ResolveObject(hash);

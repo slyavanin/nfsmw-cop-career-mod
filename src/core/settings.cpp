@@ -142,6 +142,29 @@ int SettingsLoader::ParseVirtualKey(const char* text, int fallback)
 Settings SettingsLoader::Load()
 {
     Settings settings{};
+    char casesFile[MAX_PATH]{};
+    const auto casesLength = GetFullPathNameA(
+        "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Cases.ini", MAX_PATH, casesFile, nullptr);
+    if (casesLength && casesLength < MAX_PATH)
+    {
+        for (const auto& definition : PoliceCampaignDirector::Cases())
+        {
+            auto value = PoliceCampaignDirector::MilestoneRequirements(definition.nActiveBin);
+            const auto read = [&](const char* key, unsigned fallback, unsigned low, unsigned high)
+            {
+                return std::clamp(static_cast<unsigned>(GetPrivateProfileIntA(
+                    definition.szSuspectId, key, fallback, casesFile)), low, high);
+            };
+            value.caseExperience = read("CaseXP", value.caseExperience, 0u, 100000000u);
+            value.requiredMilestones = static_cast<std::uint8_t>(read("RequiredMilestones", value.requiredMilestones, 1u, 5u));
+            value.quickArrests = static_cast<std::uint16_t>(read("QuickArrests", value.quickArrests, 1u, 65535u));
+            value.maximumSeconds = static_cast<float>(read("QuickArrestSeconds", static_cast<unsigned>(value.maximumSeconds), 1u, 3600u));
+            value.arrests = static_cast<std::uint16_t>(read("PatrolArrests", value.arrests, 1u, 65535u));
+            value.minimumHeat = static_cast<float>(read("MinimumHeat", static_cast<unsigned>(value.minimumHeat), 1u, 10u));
+            value.cleanSeconds = static_cast<float>(read("CleanArrestSeconds", static_cast<unsigned>(value.cleanSeconds), 0u, 3600u));
+            PoliceCampaignDirector::ConfigureCase(definition.nActiveBin, value);
+        }
+    }
     char objectivesFile[MAX_PATH]{};
     const DWORD objectivesPathLength = GetFullPathNameA(
         "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Objectives.ini",

@@ -34,11 +34,18 @@ bool CSoundSystem::IsGameAudioPaused()
     return game::AudioManager::IsMenuPaused();
 }
 
+void CSoundSystem::OnServiceFrontendOpening()
+{
+    // Package startup can suspend HUD ticks without setting the audio pause flag.
+    if (g_pGame->pPlatform->Configuration().m_bSirenEnabled) SetPlayerSirenMixerMuted(true);
+}
+
 void CSoundSystem::UpdatePlayerSirenMixer()
 {
     const bool pitchChanged = UpdatePlayerSirenPitch();
-    const bool shouldMute = IsGameAudioPaused() || !g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) || m_siren.
-                            GetState().m_nLiveState == kNativeSirenOff;
+    const bool shouldMute = IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive() ||
+                            !g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) ||
+                            m_siren.GetState().m_nLiveState == kNativeSirenOff;
     const bool muteChanged = shouldMute != m_siren.GetState().m_bMixerMuted;
     if (muteChanged)
     {
@@ -73,6 +80,8 @@ void CSoundSystem::OnSetSoundControlFlag(int enabled, int flagIndex, int source)
         // No further HUD tick is guaranteed until resume. Re-resolve the
         // overlay here instead of keeping a HudWidgetArray pointer alive.
         g_pGame->pHUD->Hud().HideCustomTargetPanel();
+        if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
+            g_pGame->pFrontend->GetPackage("HUD_SingleRace.fng").SetObjectVisible(0x2269D232u, false);
         if (g_pGame->pPlatform->Configuration().m_bSirenEnabled)
         {
             SetPlayerSirenMixerMuted(true);
@@ -522,7 +531,8 @@ bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::Vehicl
         m_siren.GetState().m_nPitchCents = m_siren.GetState().m_nBasePitchCents;
     }
     m_siren.GetState().m_activeMixer.SetSirenVolumePercent(PlayerSirenVolumePercent());
-    m_siren.GetState().m_bMixerMuted = m_siren.GetState().m_nLiveState == kNativeSirenOff || !g_pGame->pPursuit->
+    m_siren.GetState().m_bMixerMuted = IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive() ||
+                                       m_siren.GetState().m_nLiveState == kNativeSirenOff || !g_pGame->pPursuit->
                                        PolicePlayerMode(nullptr, nullptr);
     if (m_siren.GetState().m_bMixerMuted)
     {

@@ -110,12 +110,12 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        // Use this car's native ratings, including its performance upgrades,
-        // rather than the player's car or the racer's roster position.
-        // Keep fractions so improvements also matter within a Heat tier.
+        // Freeroam scales the floor with this car's performance. In races,
+        // MaxHeatLevel is an escalation ceiling, not a performance-based start
+        // level: upgraded opponents must not immediately start at that ceiling.
         nfs::VehiclePerformance performance{};
         float vehicleMinimum = minimum;
-        if (vehicle.GetPerformance(performance))
+        if (!bRaceContext && vehicle.GetPerformance(performance))
         {
             const float rating = (std::min(performance.topSpeed, 1.0f) + std::min(performance.handling, 1.0f) +
                                   std::min(performance.acceleration, 1.0f)) / 3.0f;

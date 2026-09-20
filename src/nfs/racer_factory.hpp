@@ -20,6 +20,6 @@ public:
     // customization stable for the lifetime of the returned native vehicle.
     // Desired performance is separate from OpponentGenerator's model selection.
     static RacerCreationResult Create(std::uint32_t modelKey, const Vector3& position, const Vector3& heading,
-        VehicleCustomization& customization, const VehiclePerformance& desiredPerformance);
+        VehicleCustomization& customization, const VehiclePerformance& desiredPerformance, bool useStockSetup = false);
 };
 }

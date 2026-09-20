@@ -73,6 +73,8 @@ set(CPA_GAME_SOURCES
         src/career/police_career_menu.hpp
         src/career/promotion_messages.cpp
         src/career/police_profile_codec.cpp
+        src/career/police_milestones.cpp
+        src/nfs/milestone_menu.cpp
         src/career/police_career_profile.cpp
         src/career/police_career_profile.hpp
         src/career/police_garage.cpp
@@ -214,6 +216,8 @@ set(CPA_GAME_SOURCES
         src/nfs/racer_factory.cpp
         src/nfs/opponent_generator.cpp
         src/nfs/racer_catchup.cpp
+        src/nfs/racer_tire_damage.cpp
+        src/nfs/pursuit_intro.cpp
         src/nfs/racer_recovery.cpp
         src/nfs/race_results.cpp
         src/nfs/vehicle_interface_handles.cpp

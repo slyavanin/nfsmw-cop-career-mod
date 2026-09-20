@@ -112,6 +112,20 @@ int IPursuitView::GetNumCopsRemainingInWave() const
     return function ? function(m_pNativePursuit) : 0;
 }
 
+bool IPursuitView::ReadOutcomeStatistics(float& duration, int& destroyedCops) const
+{
+    duration = -1.0f;
+    destroyedCops = -1;
+    using Duration = float(CPA_THISCALL*)(native::IPursuit*);
+    using Losses = int(CPA_THISCALL*)(native::IPursuit*);
+    const auto time = GameMemory::ExecutableVirtualFunction<Duration>(m_pNativePursuit, game::slot::PursuitElapsedSeconds);
+    const auto losses = GameMemory::ExecutableVirtualFunction<Losses>(m_pNativePursuit, game::slot::PursuitDestroyedCopCount);
+    if (!IsValid() || !time || !losses) return false;
+    duration = time(m_pNativePursuit);
+    destroyedCops = losses(m_pNativePursuit);
+    return true;
+}
+
 float IPursuitView::GetPursuitDuration() const
 {
     using Function = float(CPA_THISCALL*)(native::IPursuit*);
