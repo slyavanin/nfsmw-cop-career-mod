@@ -10,7 +10,7 @@ using Profile = game::mw05::MilestoneMenu;
 void MapInterpolatorView::SetDestination(
 const float (&position)[2]) const
 {
-    using Set = void(CPA_THISCALL*)(void*, const float*);
+    using Set = void(CPA_THISCALL*)(native::MapInterpolator*, const float*);
     GameMemory::RebasedFunction<Set>(Profile::SetMapDestination)(m_object, position);
 }
 void MapInterpolatorView::SnapToDestination() const
@@ -29,25 +29,27 @@ bool FrontendMapView::IsValid() const
     return GameMemory::IsReadable(m_object, Profile::MapState + sizeof(std::uint32_t));
 }
 void FrontendMapView::Setup(
-void* resource) const
+native::FrontendMapResource* resource) const
 {
-    using Setup = void(CPA_THISCALL*)(void*, unsigned, void*, unsigned, unsigned);
+    using Setup = void(CPA_THISCALL*)(native::FrontendMap*, unsigned, native::FrontendMapResource*, unsigned, unsigned);
     GameMemory::RebasedFunction<Setup>(Profile::SetupMap)(m_object, 0u, resource, 0u, 0u);
     game::Field<std::uint8_t>(m_object, Profile::MapState) = 0u;
 }
 MapInterpolatorView FrontendMapView::GetZoom() const
 {
-    return MapInterpolatorView(static_cast<std::uint8_t*>(m_object) + Profile::MapZoom);
+    return MapInterpolatorView(
+    reinterpret_cast<native::MapInterpolator*>(reinterpret_cast<std::uint8_t*>(m_object) + Profile::MapZoom));
 }
 MapInterpolatorView FrontendMapView::GetPosition() const
 {
-    return MapInterpolatorView(static_cast<std::uint8_t*>(m_object) + Profile::MapPosition);
+    return MapInterpolatorView(
+    reinterpret_cast<native::MapInterpolator*>(reinterpret_cast<std::uint8_t*>(m_object) + Profile::MapPosition));
 }
 void FrontendMapView::Update() const
 {
     if (!IsValid())
         return;
-    using Update = void(CPA_THISCALL*)(void*);
+    using Update = void(CPA_THISCALL*)(native::FrontendMap*);
     GameMemory::RebasedFunction<Update>(Profile::UpdateMap)(m_object);
 }
 } // namespace cpa::nfs

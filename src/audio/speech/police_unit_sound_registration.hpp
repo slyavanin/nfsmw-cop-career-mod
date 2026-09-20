@@ -1,6 +1,6 @@
 #pragma once
-
 #include "platform/mw05/types.hpp"
+
 
 #include "audio/speech/sound_ai.hpp"
 
@@ -25,7 +25,7 @@ struct SoundAiRegistrationUpdate
     int voiceActorsBefore = -1;
     int voiceActorsAfter = -1;
     std::uint32_t voiceActorId = 0;
-    void* voiceActor = nullptr;
+    native::EAXCop* voiceActor = nullptr;
     bool staleRegistrationForgotten = false;
     bool activityUnavailable = false;
 };
@@ -54,7 +54,7 @@ public:
     native::IActivity* Activity() const;
     native::IVehicle* Vehicle() const;
     native::ISimable* Simable() const;
-    void* VoiceActor() const;
+    native::EAXCop* VoiceActor() const;
     native::IActivity* ResolveActivity(native::AICopManager* copManager) const;
 
 private:
@@ -63,7 +63,7 @@ private:
     native::IVehicle* vehicle_ = nullptr;
     native::ISimable* simable_ = nullptr;
     std::uint32_t voiceActorId_ = 0;
-    void* voiceActor_ = nullptr;
+    native::EAXCop* voiceActor_ = nullptr;
     bool ownsActivityAttachment_ = false;
 };
 } // namespace cpa

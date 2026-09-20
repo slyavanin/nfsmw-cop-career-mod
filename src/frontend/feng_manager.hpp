@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include "frontend/fe_package.hpp"
 namespace cpa::nfs
 {
@@ -6,7 +7,7 @@ class FEngManagerView final
 {
 public:
     static FEngManagerView Get();
-    void* GetNativeObject() const
+    native::FEngManager* GetNativeObject() const
     {
         return m_manager;
     }
@@ -14,10 +15,10 @@ public:
 
 private:
     explicit FEngManagerView(
-    void* manager) :
+    native::FEngManager* manager) :
         m_manager(manager)
     {
     }
-    void* m_manager;
+    native::FEngManager* m_manager;
 };
 } // namespace cpa::nfs

@@ -1,27 +1,30 @@
 #include "frontend/frontend_screen.hpp"
 #include "career/frontend/ui_milestones.hpp"
+#include "platform/game_memory.hpp"
 #include "platform/mw05/audio_objects.hpp"
 #include "platform/mw05/milestone_menu.hpp"
 namespace cpa::nfs
 {
 using Profile = game::mw05::MilestoneMenu;
 UIMilestonesView UIMilestonesView::FromGrid(
-void* grid)
+native::GridMenu* grid)
 {
-    return UIMilestonesView(static_cast<std::uint8_t*>(grid) - Profile::GridOffset);
+    return UIMilestonesView(
+    reinterpret_cast<native::UIMilestones*>(reinterpret_cast<std::uint8_t*>(grid) - Profile::GridOffset));
 }
 const char* UIMilestonesView::GetPackageName() const
 {
-    return FrontendScreenView(static_cast<native::FrontendScreen*>(m_object)).GetPackageName();
+    return FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(m_object)).GetPackageName();
 }
 GridMenuView UIMilestonesView::GetGrid() const
 {
-    return GridMenuView(static_cast<std::uint8_t*>(m_object) + Profile::GridOffset);
+    return GridMenuView(
+    reinterpret_cast<native::GridMenu*>(reinterpret_cast<std::uint8_t*>(m_object) + Profile::GridOffset));
 }
 unsigned UIMilestonesView::GetSelectedIndex(
 unsigned count) const
 {
-    const auto selected = game::Field<void*>(m_object, Profile::Selected);
+    const auto selected = game::Field<native::GridMenuOption*>(m_object, Profile::Selected);
     for (unsigned i = 0; i < count; ++i)
         if (selected && GetGrid().GetOption(i).GetNativeObject() == selected)
             return i;
@@ -40,10 +43,10 @@ std::uint32_t message, void* object, std::uint32_t param1, std::uint32_t param2)
 }
 FrontendMapView UIMilestonesView::GetMap() const
 {
-    return FrontendMapView(game::Field<void*>(m_object, Profile::Map));
+    return FrontendMapView(game::Field<native::FrontendMap*>(m_object, Profile::Map));
 }
-void* UIMilestonesView::GetMapResource() const
+native::FrontendMapResource* UIMilestonesView::GetMapResource() const
 {
-    return game::Field<void*>(m_object, Profile::MapResource);
+    return game::Field<native::FrontendMapResource*>(m_object, Profile::MapResource);
 }
 } // namespace cpa::nfs

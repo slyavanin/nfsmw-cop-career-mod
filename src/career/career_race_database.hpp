@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include "career/career_race_record.hpp"
+#include "career/race_bin.hpp"
 
 namespace cpa::nfs
 {
@@ -11,6 +13,8 @@ class CareerRaceDatabaseView final
 {
 public:
     static CareerRaceDatabaseView Get();
+    GRaceBinView FindBin(unsigned number) const;
+    GRaceBinView FindBinForEvent(native::GRaceParameters* parameters) const;
     bool CanRecordRaceResult(std::uint32_t eventKey) const;
     // Read-only query; unlike the native query, does not create missing records.
     bool HasWonRace(std::uint32_t eventKey) const;
@@ -19,8 +23,9 @@ public:
     bool RecordCurrentRaceResult(std::uint32_t expectedEventKey, bool won) const;
 
 private:
-    bool ReadRecords(const std::uint8_t*& records, std::uint32_t& count) const;
+    bool ReadRecords(const native::CareerRaceRecord*& records, std::uint32_t& count) const;
+    static CareerRaceRecordView RecordAt(const native::CareerRaceRecord* records, std::uint32_t index);
     bool HasResultRecorder() const;
-    void* m_database = nullptr;
+    native::CareerRaceDatabase* m_database = nullptr;
 };
 } // namespace cpa::nfs

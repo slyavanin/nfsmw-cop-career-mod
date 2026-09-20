@@ -32,7 +32,7 @@ namespace
 constexpr std::uint32_t kBarrierExclusion = 0x40;
 
 bool PlayerCollisionObjects(
-void* player, void*& body, void*& collider)
+native::ISimable* player, native::RigidBody*& body, native::WCollider*& collider)
 {
     const auto rigid = RigidBodyView::Find(static_cast<native::ISimable*>(player));
     body = rigid.GetNativeObject();
@@ -42,7 +42,7 @@ void* player, void*& body, void*& collider)
 }
 
 void ClearCollisionCache(
-void* collider)
+native::WCollider* collider)
 {
     WColliderView(collider).ClearCache();
 }
@@ -50,10 +50,10 @@ void* collider)
 bool (*CameraBarrierEnabled)() = nullptr;
 
 bool CPA_FASTCALL CorrectCamera(
-void* camera, void*, void* position, void* target)
+native::CameraCollision* camera, void*, native::CameraVector* position, native::CameraVector* target)
 {
     const CameraCollisionView view(camera);
-    void* collider = nullptr;
+    native::WCollider* collider = nullptr;
     if (CameraBarrierEnabled && CameraBarrierEnabled())
     {
         const auto world = view.GetWorldCollider();
@@ -85,7 +85,7 @@ void* camera, void*, void* position, void* target)
 }
 
 int CPA_FASTCALL CameraWorldQuery(
-void* query, void*, void* segment, void* result, int flags)
+WorldCollisionQuery* query, void*, CollisionSegment* segment, WorldCollisionResult* result, int flags)
 {
     const WorldCollisionQueryView view(query);
     if (!CameraBarrierEnabled || !CameraBarrierEnabled())
@@ -137,9 +137,9 @@ const ISimableView& currentPlayer)
     {
         return false;
     }
-    void* player = currentPlayer.GetNativeObject();
-    void* body = nullptr;
-    void* collider = nullptr;
+    auto* player = currentPlayer.GetNativeObject();
+    native::RigidBody* body = nullptr;
+    native::WCollider* collider = nullptr;
     if (!PlayerCollisionObjects(player, body, collider))
     {
         return false;
@@ -169,9 +169,9 @@ const ISimableView& currentPlayer)
 void CPlayerBarrierFilter::Restore(
 const ISimableView& currentPlayer)
 {
-    void* player = currentPlayer.GetNativeObject();
-    void* body = nullptr;
-    void* collider = nullptr;
+    auto* player = currentPlayer.GetNativeObject();
+    native::RigidBody* body = nullptr;
+    native::WCollider* collider = nullptr;
     // Reacquire through the live player: the old world may already be destroyed.
     if (
     m_player && m_player == player && IsSupported() && PlayerCollisionObjects(player, body, collider) && m_body == body)
@@ -187,16 +187,18 @@ const ISimableView& currentPlayer)
             ClearCollisionCache(collider);
         }
     }
-    m_player = m_body = m_collider = nullptr;
+    m_player = nullptr;
+    m_body = nullptr;
+    m_collider = nullptr;
     m_bodyBit = m_colliderBit = 0;
 }
 
 bool CPlayerBarrierFilter::IsAppliedTo(
 const ISimableView& currentPlayer) const
 {
-    void* player = currentPlayer.GetNativeObject();
-    void* body = nullptr;
-    void* collider = nullptr;
+    auto* player = currentPlayer.GetNativeObject();
+    native::RigidBody* body = nullptr;
+    native::WCollider* collider = nullptr;
     return m_player && m_player == player && PlayerCollisionObjects(player, body, collider) && m_body == body &&
            m_collider == collider && (RigidBodyView(body).GetExclusionMask() & kBarrierExclusion) &&
            (WColliderView(collider).GetExclusionMask() & kBarrierExclusion);

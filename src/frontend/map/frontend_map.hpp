@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 namespace cpa::nfs
 {
 // Borrowed native interpolators/map. Entry points are validated by the menu
@@ -7,7 +8,7 @@ class MapInterpolatorView final
 {
 public:
     explicit MapInterpolatorView(
-    void* object) :
+    native::MapInterpolator* object) :
         m_object(object)
     {
     }
@@ -15,23 +16,23 @@ public:
     void SnapToDestination() const;
 
 private:
-    void* m_object;
+    native::MapInterpolator* m_object;
 };
 class FrontendMapView final
 {
 public:
     explicit FrontendMapView(
-    void* object) :
+    native::FrontendMap* object) :
         m_object(object)
     {
     }
     bool IsValid() const;
-    void Setup(void* resource) const;
+    void Setup(native::FrontendMapResource* resource) const;
     MapInterpolatorView GetZoom() const;
     MapInterpolatorView GetPosition() const;
     void Update() const;
 
 private:
-    void* m_object;
+    native::FrontendMap* m_object;
 };
 } // namespace cpa::nfs

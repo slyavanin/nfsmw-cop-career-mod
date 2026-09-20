@@ -312,7 +312,7 @@ bool CSoundSystem::OnBuildVehicleAudioSnapshot(
     return built;
 }
 
-void CSoundSystem::OnInitializeCarSfxContainer(void* self, std::uint32_t componentMask)
+void CSoundSystem::OnInitializeCarSfxContainer(game::CARSFX_Container* self, std::uint32_t componentMask)
 {
     g_pGame->pPlatform->Hooks().m_pInitializeCarSfxContainer(self, componentMask);
     if (!g_pGame->pPlatform->pMemory->IsReadable(self, game::CARSFX_Container::MinimumReadableSize))
@@ -322,7 +322,7 @@ void CSoundSystem::OnInitializeCarSfxContainer(void* self, std::uint32_t compone
     m_siren.RecordContainer(static_cast<game::CARSFX_Container*>(self));
 }
 
-void CSoundSystem::OnCarSfxSirenBind(void* self, void* owner)
+void CSoundSystem::OnCarSfxSirenBind(game::CARSFX_Siren* self, game::CARSFX_Container* owner)
 {
     g_pGame->pPlatform->Hooks().m_pCarSfxSirenBind(self, owner);
     auto* siren = static_cast<game::CARSFX_Siren*>(self);

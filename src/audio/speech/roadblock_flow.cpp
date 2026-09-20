@@ -27,7 +27,7 @@ std::uint32_t RoadblockFlowView::GetFlags() const
 }
 void RoadblockFlowView::Update() const
 {
-    using Call = void(CPA_THISCALL*)(void*);
+    using Call = void(CPA_THISCALL*)(native::RoadblockFlow*);
     GameMemory::VirtualFunction<Call>(m_object, game::slot::RoadblockFlowUpdate)(m_object);
 }
 bool StrategyFlowView::ReadStage(

@@ -14,11 +14,11 @@ namespace cpa::nfs
 class CHudMinimap final
 {
 public:
-    explicit CHudMinimap(void* pNativeMinimap);
+    explicit CHudMinimap(native::HudMinimap* pNativeMinimap);
 
     bool IsValid() const;
-    void* GetNativeObject() const;
-    void* GetPlayerMarker(EPlayerMinimapMarker marker) const;
+    native::HudMinimap* GetNativeObject() const;
+    native::FEObject* GetPlayerMarker(EPlayerMinimapMarker marker) const;
     std::uint32_t GetColorCycle() const;
 
     // Temporarily bypass the stock pursuit visibility gate for this marker update.
@@ -29,8 +29,8 @@ public:
     static std::uint32_t ResolvePolicePlayerColor(EPolicePlayerMinimapState state, std::uint32_t nColorCycle);
 
 private:
-    bool SetMarkerColor(void* pMarker, std::uint32_t color) const;
+    bool SetMarkerColor(native::FEObject* pMarker, std::uint32_t color) const;
 
-    void* m_pNativeMinimap = nullptr;
+    native::HudMinimap* m_pNativeMinimap = nullptr;
 };
 } // namespace cpa::nfs

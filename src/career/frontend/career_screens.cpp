@@ -20,11 +20,11 @@ unsigned BountyOptionView::GetEventIndex() const
 }
 BountyOptionView BountyScreenView::GetSelectedOption() const
 {
-    return BountyOptionView(game::Field<void*>(m_object, Profile::Selected));
+    return BountyOptionView(game::Field<native::BountyOption*>(m_object, Profile::Selected));
 }
 const char* BountyScreenView::GetPackageName() const
 {
-    return FrontendScreenView(static_cast<native::FrontendScreen*>(m_object)).GetPackageName();
+    return FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(m_object)).GetPackageName();
 }
 void ReputationOverviewView::SetChallengeEligibility(
 bool eligible) const
@@ -34,6 +34,6 @@ bool eligible) const
 }
 const char* ReputationOverviewView::GetPackageName() const
 {
-    return FrontendScreenView(static_cast<native::FrontendScreen*>(m_object)).GetPackageName();
+    return FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(m_object)).GetPackageName();
 }
 } // namespace cpa::nfs

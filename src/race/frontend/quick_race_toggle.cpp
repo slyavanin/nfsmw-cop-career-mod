@@ -18,7 +18,7 @@ std::uintptr_t address)
 void SetLiteral(
 void* node, const char* text)
 {
-    const CFEText label(node);
+    const CFEText label(static_cast<native::FEText*>(node));
     if (label.IsValid() && text)
     {
         Native<void(CPA_CDECL*)(void*, std::uint32_t)>(qr::SetTextLanguageHash)(node, 0u);

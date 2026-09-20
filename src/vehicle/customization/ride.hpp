@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include <cstdint>
 namespace cpa::nfs
 {
@@ -9,33 +10,34 @@ class RideView final
 {
 public:
     explicit RideView(
-    void* object) :
+    native::Ride* object) :
         m_object(object)
     {
     }
     void Initialize(int carType) const;
     void RandomizeParts() const;
     void RandomizePaint() const;
-    const void* GetNativeObject() const
+    const native::Ride* GetNativeObject() const
     {
         return m_object;
     }
 
 private:
-    void* m_object;
+    native::Ride* m_object;
 };
 class FECustomizationRecordView final
 {
 public:
     explicit FECustomizationRecordView(
-    void* object) :
+    native::FECustomizationRecord* object) :
         m_object(object)
     {
     }
     void Initialize() const;
+    bool IsFree() const;
     void WriteRide(RideView ride) const;
 
 private:
-    void* m_object;
+    native::FECustomizationRecord* m_object;
 };
 } // namespace cpa::nfs

@@ -11,7 +11,7 @@ class CHudGenericMessage final
 {
 public:
     CHudGenericMessage() = default;
-    explicit CHudGenericMessage(void* pNativeWidget);
+    explicit CHudGenericMessage(native::HudGenericMessage* pNativeWidget);
 
     bool IsValid() const;
     // Returns the native acceptance result; lower-priority messages may be rejected.
@@ -23,7 +23,7 @@ public:
 
 private:
     void* GetInterface() const;
-    void* m_pNativeWidget = nullptr;
+    native::HudGenericMessage* m_pNativeWidget = nullptr;
 };
 
 struct PursuitMilestoneDisplay final
@@ -39,10 +39,10 @@ class CHudPursuitBoard final
 {
 public:
     CHudPursuitBoard() = default;
-    explicit CHudPursuitBoard(void* pNativeWidget);
+    explicit CHudPursuitBoard(native::HudPursuitBoard* pNativeWidget);
 
     bool IsValid() const;
-    void* GetNativeObject() const;
+    native::HudPursuitBoard* GetNativeObject() const;
     bool SetVisible(bool bVisible) const;
     bool SetSecondaryVisible(bool bVisible) const;
     bool SetAuxiliaryProgress(float fProgress) const;
@@ -63,14 +63,14 @@ public:
 
 private:
     void* GetInterface() const;
-    void* m_pNativeWidget = nullptr;
+    native::HudPursuitBoard* m_pNativeWidget = nullptr;
 };
 
 class CHudBustedMeter final
 {
 public:
     CHudBustedMeter() = default;
-    explicit CHudBustedMeter(void* pNativeWidget);
+    explicit CHudBustedMeter(native::HudBustedMeter* pNativeWidget);
 
     bool IsValid() const;
     bool SetVisible(bool bVisible) const;
@@ -81,14 +81,14 @@ public:
 
 private:
     void* GetInterface() const;
-    void* m_pNativeWidget = nullptr;
+    native::HudBustedMeter* m_pNativeWidget = nullptr;
 };
 
 class CHudGetAwayMeter final
 {
 public:
     CHudGetAwayMeter() = default;
-    explicit CHudGetAwayMeter(void* pNativeWidget);
+    explicit CHudGetAwayMeter(native::HudGetAwayMeter* pNativeWidget);
 
     bool IsValid() const;
     bool SetVisible(bool bVisible) const;
@@ -96,7 +96,21 @@ public:
 
 private:
     void* GetInterface() const;
-    void* m_pNativeWidget = nullptr;
+    native::HudGetAwayMeter* m_pNativeWidget = nullptr;
+};
+
+class CHudHeatMeter final
+{
+public:
+    explicit CHudHeatMeter(
+    native::HudHeatMeter* object) :
+        m_object(object)
+    {
+    }
+    bool SetPursuitHeat(float heat) const;
+
+private:
+    native::HudHeatMeter* m_object;
 };
 
 // Root stock HUD widget array passed to HUD::Update. Child lookup and every
@@ -105,11 +119,11 @@ class CHudWidgetArray final
 {
 public:
     CHudWidgetArray() = default;
-    explicit CHudWidgetArray(void* pNativeHud);
+    explicit CHudWidgetArray(native::HudWidgetArray* pNativeHud);
 
     bool IsValid() const;
     bool IsPresentationEnabled() const;
-    void* GetNativeObject() const;
+    native::HudWidgetArray* GetNativeObject() const;
     CHudGenericMessage GetGenericMessage() const;
     CHudPursuitBoard GetPursuitBoard() const;
     bool SetPursuitHeat(float fHeat) const;
@@ -118,6 +132,6 @@ public:
 
 private:
     void* GetWidget(std::size_t nOffset) const;
-    void* m_pNativeHud = nullptr;
+    native::HudWidgetArray* m_pNativeHud = nullptr;
 };
 } // namespace cpa::nfs

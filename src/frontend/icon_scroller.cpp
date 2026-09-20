@@ -15,7 +15,7 @@ CFEText IconScrollerView::GetPrimaryText() const
 {
     return CFEText(
     GameMemory::IsReadable(m_object, game::layout::IconScrollerPrimaryText + sizeof(void*))
-    ? game::Field<void*>(m_object, game::layout::IconScrollerPrimaryText)
+    ? game::Field<native::FEText*>(m_object, game::layout::IconScrollerPrimaryText)
     : nullptr);
 }
 bool IconScrollerView::IsAcceptEnabled() const

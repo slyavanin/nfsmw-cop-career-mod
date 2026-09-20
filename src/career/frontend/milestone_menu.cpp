@@ -84,7 +84,7 @@ void* screen, void*, std::uint32_t message, void* object, std::uint32_t param1, 
     (message == Profile::Accept || message == Profile::Confirm || message == Profile::Launch))
     {
         // Same selected event lookup as native RefreshMap 548386..548393.
-        const BountyScreenView view(screen);
+        const BountyScreenView view(static_cast<native::BountyScreen*>(screen));
         const auto option = view.GetSelectedOption();
         if (option.IsLocked())
             return;
@@ -114,7 +114,7 @@ void* screen, void*)
     const bool ready = callbacks.warrant(bin, GRaceBinView::Find(bin).RaceWinsComplete());
     // 52F197 writes the native eligible flag; 55A5E6 consumes it before
     // opening RivalChallenge. Override only frontend eligibility, never save flags.
-    const ReputationOverviewView view(screen);
+    const ReputationOverviewView view(static_cast<native::ReputationOverview*>(screen));
     view.SetChallengeEligibility(ready);
     const auto name = view.GetPackageName();
     const CFEngPackage package(name);
@@ -140,7 +140,7 @@ void* screen, void*)
 unsigned Selected(
 void* screen)
 {
-    return UIMilestonesView(screen).GetSelectedIndex(callbacks.count);
+    return UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetSelectedIndex(callbacks.count);
 }
 
 std::uint32_t ResolveMilestoneIcon(
@@ -152,7 +152,7 @@ void* screen, MilestoneIcon icon)
         return Profile::HeatIcon;
     if (icon == MilestoneIcon::Completed)
         return Profile::CompletedIcon;
-    const auto package = UIMilestonesView(screen).GetPackageName();
+    const auto package = UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetPackageName();
     return !lstrcmpiA(package, "InGameMilestones.fng") ? Profile::InGameArrestIcon : Profile::SafehouseArrestIcon;
 }
 
@@ -172,7 +172,7 @@ void* screen)
     // Stock UIMilestones::RefreshMap, 54826A: event -> coordinates/district.
     if (!GManagerView::Get().GetEventMapLocation(event, position, district))
         return;
-    const UIMilestonesView view(screen);
+    const UIMilestonesView view(static_cast<native::UIMilestones*>(screen));
     const auto map = view.GetMap();
     if (map.IsValid())
     {
@@ -184,7 +184,7 @@ void* screen)
         const float close[2] = {0.27f, 0.27f};
         map.GetZoom().SetDestination(close);
     }
-    const auto name = UIMilestonesView(screen).GetPackageName();
+    const auto name = UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetPackageName();
     auto* label = Native<void*(CPA_CDECL*)(const char*, std::uint32_t)>(game::address::function::FEngFindObject)(
     name, Profile::DistrictLabel);
     if (label)
@@ -197,10 +197,10 @@ void* screen)
     MilestoneMenuPresentation model;
     const auto index = Selected(screen);
     callbacks.present(index, model);
-    const CFEngPackage package(UIMilestonesView(screen).GetPackageName());
+    const CFEngPackage package(UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetPackageName());
     // Stock grid renderer owns icons, focus, scrolling and mouse hit testing.
     // It consumes only the native base option (18 bytes), not career events.
-    UIMilestonesView(screen).GetGrid().Refresh();
+    UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetGrid().Refresh();
     package.SetLiteralTextNode(Profile::Title, model.title);
     package.SetLiteralTextNode(Profile::TitleShadow, model.title);
     package.SetLiteralTextNode(Profile::Description, model.description);
@@ -236,7 +236,7 @@ void* screen, void*)
         reinterpret_cast<void(CPA_THISCALL*)(void*)>(buildHook.trampoline)(screen);
         return;
     }
-    UIMilestonesView(screen).GetGrid().Clear();
+    UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetGrid().Clear();
     // Base GridMenuOption: constructor 5881C0 takes icon and language hashes;
     // native deleting destructor 51D2B0 frees with the game's allocator.
     for (unsigned i = 0; i < callbacks.count; ++i)
@@ -246,10 +246,10 @@ void* screen, void*)
         const auto option = GridMenuOptionView::Create(ResolveMilestoneIcon(screen, model.icon), 0u);
         if (!option.GetNativeObject())
             break;
-        UIMilestonesView(screen).GetGrid().AddOption(option);
+        UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetGrid().AddOption(option);
     }
-    UIMilestonesView(screen).SetTitleObject(Profile::Title);
-    UIMilestonesView(screen).GetGrid().Select(0);
+    UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).SetTitleObject(Profile::Title);
+    UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetGrid().Select(0);
     Present(screen);
     PresentLocation(screen);
 }
@@ -269,7 +269,7 @@ void* screen, void*)
 void CPA_FASTCALL RefreshGrid(
 void* grid, void*)
 {
-    auto* screen = UIMilestonesView::FromGrid(grid).GetNativeObject();
+    auto* screen = UIMilestonesView::FromGrid(static_cast<native::GridMenu*>(grid)).GetNativeObject();
     if (Active(screen))
     {
         Present(screen);
@@ -292,7 +292,7 @@ void* screen, void*, std::uint32_t message, void* object, std::uint32_t param1, 
     message == Profile::Confirm || message == Profile::Launch)
     {
         const auto index = Selected(screen);
-        if (index < callbacks.count && callbacks.select(index, UIMilestonesView(screen).GetPackageName()))
+        if (index < callbacks.count && callbacks.select(index, UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetPackageName()))
             return;
         Present(screen);
         return;
@@ -300,14 +300,14 @@ void* screen, void*, std::uint32_t message, void* object, std::uint32_t param1, 
     // Stock UIMilestones::Notify also dereferences racer-specific options.
     // Only its GridMenu base receives navigation/mouse/animation messages.
     const auto previous = Selected(screen);
-    UIMilestonesView(screen).NotifyGrid(message, object, param1, param2);
+    UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).NotifyGrid(message, object, param1, param2);
     Present(screen);
     if (Selected(screen) != previous)
         PresentLocation(screen);
     if (message == Profile::UpdateMessage)
     {
         // UIMilestones::Notify 552311 also ticks/draws the embedded map.
-        UIMilestonesView(screen).GetMap().Update();
+        UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetMap().Update();
     }
 }
 } // namespace

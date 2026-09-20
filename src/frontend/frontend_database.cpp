@@ -11,7 +11,9 @@ PlayerCarDatabaseView UserProfileView::GetCars() const
     const bool readable = GameMemory::IsReadable(
     m_profile, game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize);
     return PlayerCarDatabaseView(
-    readable ? static_cast<std::uint8_t*>(m_profile) + game::layout::UserProfilePlayerCarDatabase : nullptr);
+    readable ? reinterpret_cast<native::PlayerCarDatabase*>(
+               reinterpret_cast<std::uint8_t*>(m_profile) + game::layout::UserProfilePlayerCarDatabase)
+             : nullptr);
 }
 
 bool FrontendDatabaseView::ReadMenuMode(
@@ -66,11 +68,11 @@ std::uint32_t key) const
 }
 
 FrontendDatabaseView FrontendDatabaseView::FromNative(
-void* database)
+native::FrontendDatabase* database)
 {
     FrontendDatabaseView result;
     if (GameMemory::IsReadable(database, game::layout::FrontendDatabaseModeExtent))
-        result.m_database = static_cast<std::uint8_t*>(database);
+        result.m_database = database;
     return result;
 }
 
@@ -111,7 +113,8 @@ UserProfileView profile, std::uint32_t carKey) const
 FrontendDatabaseView FrontendDatabaseView::Get()
 {
     FrontendDatabaseView result;
-    auto** slot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(game::address::global::FrontendDatabase));
+    auto** slot =
+    reinterpret_cast<native::FrontendDatabase**>(GameMemory::Rebase(game::address::global::FrontendDatabase));
     if (GameMemory::IsReadable(slot) && GameMemory::IsReadable(*slot, game::layout::FrontendDatabaseModeExtent))
     {
         result.m_database = *slot;
@@ -122,7 +125,7 @@ FrontendDatabaseView FrontendDatabaseView::Get()
 UserProfileView FrontendDatabaseView::GetUserProfile() const
 {
     return UserProfileView(
-    m_database ? game::Field<void*>(m_database, game::layout::FrontendDatabaseUserProfile) : nullptr);
+    m_database ? game::Field<native::UserProfile*>(m_database, game::layout::FrontendDatabaseUserProfile) : nullptr);
 }
 
 bool FrontendDatabaseView::HasMenuMode(

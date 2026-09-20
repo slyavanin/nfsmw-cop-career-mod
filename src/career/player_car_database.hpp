@@ -39,8 +39,8 @@ private:
 class PlayerCarDatabaseView final
 {
 public:
-    explicit PlayerCarDatabaseView(std::uint8_t* database);
-    std::uint8_t* GetNativeObject() const
+    explicit PlayerCarDatabaseView(native::PlayerCarDatabase* database);
+    native::PlayerCarDatabase* GetNativeObject() const
     {
         return database;
     }
@@ -66,7 +66,7 @@ public:
     std::size_t FreeCareerRecordCount() const;
 
 private:
-    std::uint8_t* database = nullptr;
+    native::PlayerCarDatabase* database = nullptr;
 };
 
 // Local pair of borrowed native objects, resolved for one frontend operation.
@@ -79,7 +79,7 @@ struct CareerCarContext final
     void CaptureCarStable() const;
     bool SelectCurrentCar(std::uint32_t carKey) const;
 
-    std::uint8_t* frontendDatabase = nullptr;
-    std::uint8_t* userProfile = nullptr;
+    native::FrontendDatabase* frontendDatabase = nullptr;
+    native::UserProfile* userProfile = nullptr;
 };
 } // namespace cpa::nfs

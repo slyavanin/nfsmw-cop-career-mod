@@ -1,4 +1,5 @@
 #pragma once
+#include "frontend/feng_screen_metadata.hpp"
 
 #include <array>
 #include <cstdint>
@@ -33,17 +34,15 @@ public:
     }
 
 private:
-    using TScreenFactory = void*(CPA_CDECL*)(void* pConstructorData);
-    using TAssociateFactory = void*(CPA_THISCALL*)(void* pMetadata, void* pResourceChunk);
-    using TInstantiateScreen = void(CPA_THISCALL*)(void* pMetadata, void* pFrontendOwner, void* pContext);
+    using TScreenFactory = FEngScreenFactory;
+    using TAssociateFactory = native::FEngScreenMetadata*(CPA_THISCALL*)(native::FEngScreenMetadata * pMetadata,
+                                                                         native::FEngResourceChunk* pResourceChunk);
+    using TInstantiateScreen = void(CPA_THISCALL*)(
+    native::FEngScreenMetadata* pMetadata,
+    native::FrontendOwner* pFrontendOwner,
+    native::FrontendScreenContext* pContext);
 
-    // This layout is the native {name, factory} pair consumed by
-    // CFrontendScreen's constructor data.
-    struct SFactoryRecord
-    {
-        const char* szPackageName = nullptr;
-        TScreenFactory pFactory = nullptr;
-    };
+    using SFactoryRecord = FEngScreenFactoryRecord;
 
     struct SRegisteredAlias
     {
@@ -54,12 +53,20 @@ private:
         bool bConstructed = false;
     };
 
-    static void* CPA_FASTCALL AssociateFactory(void* pMetadata, void* pEdx, void* pResourceChunk);
-    static void CPA_FASTCALL InstantiateScreen(void* pMetadata, void* pEdx, void* pFrontendOwner, void* pContext);
-    void* OnAssociateFactory(void* pMetadata, void* pResourceChunk);
-    void OnInstantiateScreen(void* pMetadata, void* pFrontendOwner, void* pContext);
+    static native::FEngScreenMetadata* CPA_FASTCALL
+    AssociateFactory(native::FEngScreenMetadata* pMetadata, void* pEdx, native::FEngResourceChunk* pResourceChunk);
+    static void CPA_FASTCALL InstantiateScreen(
+    native::FEngScreenMetadata* pMetadata,
+    void* pEdx,
+    native::FrontendOwner* pFrontendOwner,
+    native::FrontendScreenContext* pContext);
+    native::FEngScreenMetadata*
+    OnAssociateFactory(native::FEngScreenMetadata* pMetadata, native::FEngResourceChunk* pResourceChunk);
+    void OnInstantiateScreen(
+    native::FEngScreenMetadata* pMetadata,
+    native::FrontendOwner* pFrontendOwner,
+    native::FrontendScreenContext* pContext);
     bool ResolveNativeFactories();
-    const char* ResourcePackageName(void* pResourceChunk) const;
     void Log(const char* szMessage) const;
 
     static CFEngScreenFactoryRegistry* s_pInstance;

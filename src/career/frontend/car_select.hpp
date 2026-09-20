@@ -2,9 +2,19 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "platform/mw05/layouts.hpp"
 
 namespace cpa::nfs
 {
+struct CarSelectNode final
+{
+    CarSelectNode* next;
+    CarSelectNode* previous;
+    std::uint32_t key;
+    std::uint8_t locked;
+    std::uint8_t padding[game::layout::CarSelectNodePadding];
+};
+static_assert(sizeof(CarSelectNode) == game::layout::CarSelectNodeSize);
 struct CarSelectEntry final
 {
     std::uint32_t key;
@@ -20,9 +30,27 @@ public:
 
 private:
     friend class CarSelectView;
-    void* m_sentinel = nullptr;
-    void* m_next = nullptr;
+    friend class CarSelectListView;
+    CarSelectNode* m_sentinel = nullptr;
+    CarSelectNode* m_next = nullptr;
     std::size_t m_remaining = 0;
+};
+
+// Borrowed native list. Explicit Clear releases nodes with the game's allocator.
+class CarSelectListView final
+{
+public:
+    explicit CarSelectListView(
+    CarSelectNode* sentinel) :
+        m_sentinel(sentinel)
+    {
+    }
+    void Append(CarSelectNode* node) const;
+    void Clear() const;
+    CarSelectIterator GetEntries(std::size_t limit) const;
+
+private:
+    CarSelectNode* m_sentinel;
 };
 
 // Borrowed frontend screen. Resolve it again after package transitions.
@@ -30,7 +58,11 @@ private:
 class CarSelectView final
 {
 public:
-    explicit CarSelectView(void* screen) : m_screen(screen) {}
+    explicit CarSelectView(
+    void* screen) :
+        m_screen(screen)
+    {
+    }
     const char* GetPackageName() const;
     std::uint32_t GetSelectedKey() const;
     CarSelectIterator GetEntries() const;

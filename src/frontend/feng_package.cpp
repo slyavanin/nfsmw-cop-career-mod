@@ -68,7 +68,7 @@ CFEText CFEngPackage::ResolveTextNode(std::uint32_t nObjectHash) const
         return CFEText();
     }
 
-    using TFindText = void*(CPA_CDECL*)(const char*, std::uint32_t);
+    using TFindText = native::FEText*(CPA_CDECL*)(const char*, std::uint32_t);
     const auto findText = reinterpret_cast<TFindText>(GameMemory::Rebase(game::address::function::FEngFindTextObject));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(findText)))
     {
@@ -186,19 +186,19 @@ void* CFEngPackage::GetManager() const
     return FEngManagerView::Get().GetNativeObject();
 }
 
-void* CFEngPackage::ResolveObject(std::uint32_t hash) const
+native::FEObject* CFEngPackage::ResolveObject(std::uint32_t hash) const
 {
     if (!GetManager() || !m_szPackageName)
     {
         return nullptr;
     }
-    using Find = void*(CPA_CDECL*)(const char*, std::uint32_t);
+    using Find = native::FEObject*(CPA_CDECL*)(const char*, std::uint32_t);
     const auto find = reinterpret_cast<Find>(GameMemory::Rebase(game::address::function::FEngFindObject));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(find)))
     {
         return nullptr;
     }
-    void* object = find(m_szPackageName, hash);
+    auto* object = find(m_szPackageName, hash);
     return GameMemory::IsReadable(object, game::layout::FEObjectSize) ? object : nullptr;
 }
 void CFEngPackage::AnimateObject(

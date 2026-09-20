@@ -15,10 +15,10 @@ constexpr std::uint32_t rankTextBase = 0xC9F12000u;
 bool Active()
 {
     return g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() &&
-        nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::MainMenuSubA);
+           nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::MainMenuSubA);
 }
 
-}
+} // namespace
 
 CPolicePerformance::Configuration CPolicePerformance::DefaultConfiguration()
 {
@@ -26,28 +26,28 @@ CPolicePerformance::Configuration CPolicePerformance::DefaultConfiguration()
     const auto count = PoliceCareerProgression::Ranks().size();
     for (std::size_t type = 0; type < configuration.rankIndices.size(); ++type)
     {
-        const auto packages = static_cast<std::size_t>(
-            nfs::PerformancePackageCount(static_cast<nfs::PerformancePartType>(type)));
+        const auto packages =
+        static_cast<std::size_t>(nfs::PerformancePackageCount(static_cast<nfs::PerformancePartType>(type)));
         for (std::size_t level = 1; level <= packages; ++level)
         {
-            configuration.rankIndices[type][level - 1] = static_cast<std::uint8_t>(
-                (level * (count - 1) + packages - 1) / packages);
+            configuration.rankIndices[type][level - 1] =
+            static_cast<std::uint8_t>((level * (count - 1) + packages - 1) / packages);
         }
     }
     return configuration;
 }
 
-bool CPolicePerformance::Configure(const Configuration& configuration)
+bool CPolicePerformance::Configure(
+const Configuration& configuration)
 {
     for (std::size_t type = 0; type < configuration.rankIndices.size(); ++type)
     {
-        const auto packages = static_cast<std::size_t>(
-            nfs::PerformancePackageCount(static_cast<nfs::PerformancePartType>(type)));
+        const auto packages =
+        static_cast<std::size_t>(nfs::PerformancePackageCount(static_cast<nfs::PerformancePartType>(type)));
         const auto& ranks = configuration.rankIndices[type];
         for (std::size_t level = 0; level < packages; ++level)
         {
-            if (ranks[level] >= PoliceCareerProgression::Ranks().size() ||
-                (level && ranks[level] < ranks[level - 1]))
+            if (ranks[level] >= PoliceCareerProgression::Ranks().size() || (level && ranks[level] < ranks[level - 1]))
             {
                 return false;
             }
@@ -57,14 +57,19 @@ bool CPolicePerformance::Configure(const Configuration& configuration)
     return true;
 }
 
-std::size_t CPolicePerformance::RequiredRank(nfs::PerformancePartType type, int level) const
+std::size_t CPolicePerformance::RequiredRank(
+nfs::PerformancePartType type, int level) const
 {
     return m_configuration.rankIndices[static_cast<std::size_t>(type)][level - 1];
 }
 
-bool CPolicePerformance::Install(void (*logger)(const char*))
+bool CPolicePerformance::Install(
+void (*logger)(const char*))
 {
-    if (m_installed) { return true; }
+    if (m_installed)
+    {
+        return true;
+    }
     // Verified against speed.exe SHA256 325304a2cdd5...: whole instructions,
     // no relative operands. IsPartLocked and GetUnlockHash both return with ret 8.
 
@@ -75,7 +80,10 @@ bool CPolicePerformance::Install(void (*logger)(const char*))
     game::mw05::VehiclePerformance::GetPhysicsUpgradeMaxLevelSignature) ||
     !language.AddTextSource(&ResolveText, this))
     {
-        if (logger) { logger("Police performance unlocks unavailable: dependency or text provider rejected"); }
+        if (logger)
+        {
+            logger("Police performance unlocks unavailable: dependency or text provider rejected");
+        }
         return false;
     }
     if (
@@ -93,22 +101,34 @@ bool CPolicePerformance::Install(void (*logger)(const char*))
         m_locked.Restore();
         m_unlockHash.Restore();
         language.RemoveTextSource(this);
-        if (logger) { logger("Police performance unlock hooks rejected: executable signature mismatch or patch failure"); }
+        if (logger)
+        {
+            logger("Police performance unlock hooks rejected: executable signature mismatch or patch failure");
+        }
         return false;
     }
     m_installed = true;
-    if (logger) { logger("Police performance packages now unlock by service rank"); }
+    if (logger)
+    {
+        logger("Police performance packages now unlock by service rank");
+    }
     return true;
 }
 
-bool CPA_FASTCALL CPolicePerformance::IsPartLocked(void* manager, void*, void* part, int nativeLevel)
+bool CPA_FASTCALL CPolicePerformance::IsPartLocked(
+native::CarCustomizeManager* manager, void*, native::SelectablePart* part, int nativeLevel)
 {
     auto& self = *g_pGame->pCareer->pPerformance;
     nfs::PerformancePartType type{};
     int level = 0;
-    if (Active() && nfs::ReadPerformancePackage(manager, part, type, level))
+    if (
+    Active() &&
+    nfs::CarCustomizeManagerView(manager).ReadPerformancePackage(nfs::SelectablePartView(part), type, level))
     {
-        if (!level) { return false; }
+        if (!level)
+        {
+            return false;
+        }
         const auto& rank = PoliceCareerProgression::Ranks()[self.RequiredRank(type, level)];
         return g_pGame->pCareer->PoliceCareerProfile().State().nExperience < rank.experienceRequired;
     }
@@ -116,12 +136,12 @@ bool CPA_FASTCALL CPolicePerformance::IsPartLocked(void* manager, void*, void* p
     return reinterpret_cast<Original>(self.m_locked.trampoline)(manager, part, nativeLevel);
 }
 
-std::uint32_t CPA_FASTCALL CPolicePerformance::UnlockHash(void* manager, void*, int menu, int level)
+std::uint32_t CPA_FASTCALL CPolicePerformance::UnlockHash(
+native::CarCustomizeManager* manager, void*, int menu, int level)
 {
     auto& self = *g_pGame->pCareer->pPerformance;
     nfs::PerformancePartType type{};
-    if (Active() && nfs::PerformanceMenuType(menu, type) && level > 0 &&
-        level <= nfs::PerformancePackageCount(type))
+    if (Active() && nfs::PerformanceMenuType(menu, type) && level > 0 && level <= nfs::PerformancePackageCount(type))
     {
         return rankTextBase + static_cast<std::uint32_t>(self.RequiredRank(type, level));
     }
@@ -129,23 +149,36 @@ std::uint32_t CPA_FASTCALL CPolicePerformance::UnlockHash(void* manager, void*, 
     return reinterpret_cast<Original>(self.m_unlockHash.trampoline)(manager, menu, level);
 }
 
-bool CPolicePerformance::ResolveText(void* owner, std::uint32_t hash, const char*& text)
+bool CPolicePerformance::ResolveText(
+void* owner, std::uint32_t hash, const char*& text)
 {
     const auto index = hash - rankTextBase;
     const auto& ranks = PoliceCareerProgression::Ranks();
-    if (index >= ranks.size()) { return false; }
+    if (index >= ranks.size())
+    {
+        return false;
+    }
     auto& self = *static_cast<CPolicePerformance*>(owner);
     auto& buffer = self.m_text[index];
     const auto& rank = ranks[index];
     auto& language = *g_pGame->pFrontend->pLanguage;
-    std::snprintf(buffer.data(), buffer.size(), "Unlocks at service rank %u: %s (%lu XP).",
-        static_cast<unsigned>(rank.rank), rank.displayName, static_cast<unsigned long>(rank.experienceRequired));
+    std::snprintf(
+    buffer.data(),
+    buffer.size(),
+    "Unlocks at service rank %u: %s (%lu XP).",
+    static_cast<unsigned>(rank.rank),
+    rank.displayName,
+    static_cast<unsigned long>(rank.experienceRequired));
     if (language.IsLanguage(game::frontend_language::Russian))
     {
         wchar_t russian[512]{};
-        std::swprintf(russian, 512, L"Откроется на ранге %u: %ls (%lu XP).",
-            static_cast<unsigned>(rank.rank), rank.russianDisplayName,
-            static_cast<unsigned long>(rank.experienceRequired));
+        std::swprintf(
+        russian,
+        512,
+        L"Откроется на ранге %u: %ls (%lu XP).",
+        static_cast<unsigned>(rank.rank),
+        rank.russianDisplayName,
+        static_cast<unsigned long>(rank.experienceRequired));
         char encoded[512]{};
         if (language.EncodeText(russian, encoded, sizeof(encoded)))
         {

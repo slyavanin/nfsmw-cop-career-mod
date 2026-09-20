@@ -8,7 +8,8 @@ namespace cpa::nfs
 using Profile = game::mw05::SoundAI;
 VoiceRegistryView VoiceRegistryView::Get()
 {
-    return VoiceRegistryView(reinterpret_cast<void*>(GameMemory::Rebase(Profile::VoiceRegistry)));
+    return VoiceRegistryView(
+    reinterpret_cast<native::VoiceRegistry*>(reinterpret_cast<void*>(GameMemory::Rebase(Profile::VoiceRegistry))));
 }
 bool VoiceRegistryView::CanExchange() const
 {

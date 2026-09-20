@@ -1,3 +1,4 @@
+#include "platform/mw05/types.hpp"
 #include "game/platform_system.hpp"
 #include "game/game.hpp"
 
@@ -16,43 +17,43 @@ int enabled, int flagIndex, int source)
 }
 
 void CPA_THISCALL CPlatformSystem::HookSoundAiSyncPursuit(
-void* soundAi)
+native::SoundAI* soundAi)
 {
     g_pGame->pSound->OnSoundAiSyncPursuit(soundAi);
 }
 
 void CPA_THISCALL CPlatformSystem::HookSoundAiUpdateVoiceActors(
-void* soundAi)
+native::SoundAI* soundAi)
 {
     g_pGame->pSound->OnSoundAiUpdateVoiceActors(soundAi);
 }
 
 void CPA_THISCALL CPlatformSystem::HookSoundAiUpdatePoliceVehicles(
-void* soundAi)
+native::SoundAI* soundAi)
 {
     g_pGame->pSound->OnSoundAiUpdatePoliceVehicles(soundAi);
 }
 
 void CPA_THISCALL CPlatformSystem::HookMusicFlowSetControl(
-void* musicFlow, const void* message)
+native::MusicFlow* musicFlow, const void* message)
 {
     g_pGame->pSound->OnMusicFlowSetControl(musicFlow, message);
 }
 
 void CPA_THISCALL CPlatformSystem::HookMusicFlowStopInteractive(
-void* musicFlow)
+native::MusicFlow* musicFlow)
 {
     g_pGame->pSound->OnMusicFlowStopInteractive(musicFlow);
 }
 
 void CPA_THISCALL CPlatformSystem::HookMusicFlowStartLicensed(
-void* musicFlow, std::uint32_t eventId)
+native::MusicFlow* musicFlow, std::uint32_t eventId)
 {
     g_pGame->pSound->OnMusicFlowStartLicensed(musicFlow, eventId);
 }
 
 void CPA_THISCALL CPlatformSystem::HookEaxCopLostVisual(
-void* eaxCop)
+native::EAXCop* eaxCop)
 {
     g_pGame->pSound->OnEaxCopLostVisual(eaxCop);
 }
@@ -64,13 +65,13 @@ game::ActiveVehicleAudioComponent* component, game::VehicleAudioSnapshot* snapsh
 }
 
 void CPA_THISCALL CPlatformSystem::HookInitializeCarSfxContainer(
-void* self, std::uint32_t componentMask)
+game::CARSFX_Container* self, std::uint32_t componentMask)
 {
     g_pGame->pSound->OnInitializeCarSfxContainer(self, componentMask);
 }
 
 void CPA_THISCALL CPlatformSystem::HookCarSfxSirenBind(
-void* self, void* owner)
+game::CARSFX_Siren* self, game::CARSFX_Container* owner)
 {
     g_pGame->pSound->OnCarSfxSirenBind(self, owner);
 }

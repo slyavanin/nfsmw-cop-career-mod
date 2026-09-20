@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include "platform/calling_conventions.hpp"
 #include <cstdint>
 namespace cpa::nfs
@@ -7,9 +8,9 @@ namespace cpa::nfs
 class MusicFlowView final
 {
 public:
-    using StopFunction = void(CPA_THISCALL*)(void*);
+    using StopFunction = void(CPA_THISCALL*)(native::MusicFlow*);
     explicit MusicFlowView(
-    void* object) :
+    native::MusicFlow* object) :
         m_object(object)
     {
     }
@@ -28,6 +29,6 @@ public:
     bool StopInteractive(StopFunction original = nullptr) const;
 
 private:
-    void* m_object;
+    native::MusicFlow* m_object;
 };
 } // namespace cpa::nfs

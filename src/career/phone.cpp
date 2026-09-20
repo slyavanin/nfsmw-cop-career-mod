@@ -1,3 +1,4 @@
+#include "career/sms_context.hpp"
 #include "career/phone.hpp"
 
 #include "platform/calling_conventions.hpp"
@@ -8,16 +9,6 @@
 
 namespace cpa::nfs
 {
-namespace
-{
-using QueueFn = void(CPA_THISCALL*)(void*, unsigned);
-
-void* ResolveContext()
-{
-    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::SmsContext));
-    return GameMemory::IsReadable(slot) ? *slot : nullptr;
-}
-}
 
 bool Phone::AddMessageSource(MessageSource source, void* owner)
 {
@@ -164,22 +155,12 @@ PhoneMessage* Phone::FindMessage(void* nativeCareer, unsigned id) const
 
 bool Phone::CanQueueMessage() const
 {
-    const auto queue = GameMemory::RebasedFunction<QueueFn>(game::address::function::QueueSmsMessage);
-    return ResolveContext() && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(queue));
+    return SmsContextView::Get().CanQueue();
 }
 
 bool Phone::QueueMessage(unsigned id) const
 {
-    auto* context = ResolveContext();
-    const auto queue = GameMemory::RebasedFunction<QueueFn>(game::address::function::QueueSmsMessage);
-    if (!context || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(queue)))
-    {
-        return false;
-    }
-    // Stock queued delivery (0x6202C9). The context owns the queue and removes
-    // duplicate IDs; actual delivery and inbox flags are handled by native UI.
-    queue(context, id);
-    return true;
+    return SmsContextView::Get().Queue(id);
 }
 
 bool Phone::ResolveApplication(void* owner, unsigned id, PhoneMessage*& message)

@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 
 #include "vehicle/vehicle.hpp"
 
@@ -16,9 +17,9 @@ public:
     bool IsAppliedTo(const ISimableView& currentPlayer) const;
 
 private:
-    void* m_player = nullptr;
-    void* m_body = nullptr;
-    void* m_collider = nullptr;
+    native::ISimable* m_player = nullptr;
+    native::RigidBody* m_body = nullptr;
+    native::WCollider* m_collider = nullptr;
     std::uint32_t m_bodyBit = 0;
     std::uint32_t m_colliderBit = 0;
 };

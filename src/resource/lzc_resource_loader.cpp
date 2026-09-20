@@ -85,7 +85,7 @@ void* CPA_CDECL CLzcResourceLoader::HookCreateResourceFile(
     {
         return nullptr;
     }
-    void* resource = loader->CreateOriginal(path, phase, memoryClass, fileOffset, sizeOverride);
+    native::ResourceFile* resource = loader->CreateOriginal(path, phase, memoryClass, fileOffset, sizeOverride);
     if (resource)
     {
         loader->QueueFollowers(path, phase, memoryClass);
@@ -187,7 +187,7 @@ bool CLzcResourceLoader::QueueResource(
     const std::uint32_t memoryClass = descriptor.inheritParentContext && !explicitRequest
                                           ? inheritedMemoryClass
                                           : descriptor.explicitMemoryClass;
-    void* resource = CreateOriginal(descriptor.path, phase, memoryClass, 0u, 0u);
+    native::ResourceFile* resource = CreateOriginal(descriptor.path, phase, memoryClass, 0u, 0u);
     if (!resource)
     {
         InterlockedExchange(&runtime.state, static_cast<long>(EState::Failed));
@@ -381,7 +381,7 @@ bool CLzcResourceLoader::ValidateTexturePack(const char* path) const
            .nFileSizeLow;
 }
 
-void* CLzcResourceLoader::CreateOriginal(
+native::ResourceFile* CLzcResourceLoader::CreateOriginal(
     const char* path,
     std::uint32_t phase,
     std::uint32_t memoryClass,

@@ -34,7 +34,8 @@ std::uint32_t IconOptionView::GetIconHash() const
 }
 FEObjectView IconOptionView::GetBoundObject() const
 {
-    return FEObjectView(IsValid() ? game::Field<void*>(m_object, game::layout::IconOptionBoundObject) : nullptr);
+    return FEObjectView(
+    IsValid() ? game::Field<native::FEObject*>(m_object, game::layout::IconOptionBoundObject) : nullptr);
 }
 void IconOptionView::SetIconHash(
 std::uint32_t hash) const

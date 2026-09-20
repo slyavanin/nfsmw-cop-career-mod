@@ -1,3 +1,5 @@
+#include "platform/mw05/types.hpp"
+#include "physics/vehicle_events.hpp"
 #include "platform/mw05/police_radio_observers.hpp"
 #include "audio/speech/police_radio_controller.hpp"
 #include "audio/sound_system.hpp"
@@ -20,7 +22,7 @@ using RadioObserverProfile = game::mw05::PoliceRadioObservers;
 using nfs::PoliceSpeechEvent;
 // SoundAI collision dispatch (71B990, thiscall, ret 4). Keep the native
 // collision processing intact; only qualify the player's impact speech.
-using CollisionFn = void(CPA_THISCALL*)(void*, const void*);
+using CollisionFn = void(CPA_THISCALL*)(native::SoundAI*, const native::CollisionEvent*);
 CollisionFn processCollision = nullptr;
 void* collisionTrampoline = nullptr;
 
@@ -38,14 +40,16 @@ using AirborneSourceFn = void(CPA_CDECL*)(native::ISimable*);
 AirborneSourceFn processAirborneSource = nullptr;
 void* airborneSourceTrampoline = nullptr;
 
-using TireEventFn = void(CPA_THISCALL*)(void*);
+using TireEventFn = void(CPA_THISCALL*)(native::TireDamageEvent*);
 TireEventFn processTireEvent = nullptr;
-CollisionFn reportTireDamage = nullptr;
+using TireReportFn = void(CPA_THISCALL*)(native::SoundAI*, const native::TireBlowoutMessage*);
+TireReportFn reportTireDamage = nullptr;
 void* tireEventTrampoline = nullptr;
 void* tireReportTrampoline = nullptr;
 bool tireSourceInstalled = false;
 
-void CPA_FASTCALL ReportTireDamage(void* sound, void*, const void* event)
+void CPA_FASTCALL ReportTireDamage(
+native::SoundAI* sound, void*, const native::TireBlowoutMessage* event)
 {
     // TireBlo has no offender check in SoundAI. In police mode the source
     // observer below supplies the report; keep the native message for racers.
@@ -55,13 +59,16 @@ void CPA_FASTCALL ReportTireDamage(void* sound, void*, const void* event)
     }
 }
 
-void CPA_FASTCALL ProcessTireEvent(void* event, void*)
+void CPA_FASTCALL ProcessTireEvent(
+native::TireDamageEvent* event, void*)
 {
     // ETirePunctured's native destructor resolves the damaged Simable from
     // +8, but emits TireBlo only when ISimable::IsPlayer returns true.
-    const auto handle = game::Field<const std::uint32_t>(event, RadioObserverProfile::TireEventSimable);
+    std::uint32_t handle = 0;
+    const bool valid = nfs::TireDamageEventView(event).ReadSimableHandle(handle);
     processTireEvent(event);
-    if (!tireSourceInstalled || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || !g_pGame->pWorld->IsAvailable())
+    if (
+    !valid || !tireSourceInstalled || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || !g_pGame->pWorld->IsAvailable())
     {
         return;
     }
@@ -80,7 +87,7 @@ void CPA_FASTCALL ProcessTireEvent(void* event, void*)
     {
         return;
     }
-    if (void* primary = sound.pSpeech->ResolvePrimary(sound.PlayerVoice().Activity()))
+    if (native::SoundAI* primary = sound.pSpeech->ResolvePrimary(sound.PlayerVoice().Activity()))
     {
         // 7132A0 ignores its message argument (ret 4). It drives the existing
         // tire-damage conversation flow; no synthetic voice or global event.
@@ -110,9 +117,10 @@ void InstallTireObservationHooks()
     Logger::Write("police radio tire observer: reports follow selected offender punctures", true);
 }
 
-bool CPA_CDECL CollisionInvolvesOffender(void* player, void* participant)
+bool CPA_CDECL CollisionInvolvesOffender(
+native::ISimable* player, native::ISimable* participant)
 {
-    using Equal = bool(CPA_CDECL*)(void*, void*);
+    using Equal = bool(CPA_CDECL*)(native::ISimable*, native::ISimable*);
     const auto equal = GameMemory::RebasedFunction<Equal>(RadioObserverProfile::SimableEquals);
     if (collisionParticipants.policeRole)
     {
@@ -123,7 +131,7 @@ bool CPA_CDECL CollisionInvolvesOffender(void* player, void* participant)
 
 int CPA_FASTCALL CollisionDriverClass(native::IVehicle* vehicle, void*)
 {
-    using DriverClass = int(CPA_THISCALL*)(void*);
+    using DriverClass = int(CPA_THISCALL*)(native::IVehicle*);
     const int driver = GameMemory::VirtualFunction<DriverClass>(vehicle, game::slot::VehicleDriverClass)(vehicle);
     if (!collisionParticipants.policeRole)
     {
@@ -139,7 +147,8 @@ int CPA_FASTCALL CollisionDriverClass(native::IVehicle* vehicle, void*)
     return driver == 0 ? 1 : driver;
 }
 
-void CPA_FASTCALL ProcessCollision(void* sound, void*, const void* event)
+void CPA_FASTCALL ProcessCollision(
+native::SoundAI* sound, void*, const native::CollisionEvent* event)
 {
     const auto previous = collisionParticipants;
     collisionParticipants = {};
@@ -160,16 +169,13 @@ void CPA_FASTCALL ProcessCollision(void* sound, void*, const void* event)
     }
     // 71B9E6 / 71BA2A resolve these HSIMABLE values through the native
     // instance table. They describe this collision, not the radio's pursuit.
-    if (GameMemory::IsReadable(event, 0x50))
-    {
-        collisionParticipants.first = game::Field<const std::uint32_t>(event, RadioObserverProfile::CollisionFirstSimable);
-        collisionParticipants.second = game::Field<const std::uint32_t>(event, RadioObserverProfile::CollisionSecondSimable);
-    }
+    nfs::CollisionEventView(event).ReadParticipants(collisionParticipants.first, collisionParticipants.second);
     processCollision(sound, event);
     collisionParticipants = previous;
 }
 
-bool AllowImpactReport(void* actor)
+bool AllowImpactReport(
+native::EAXCop* actor)
 {
     if (!g_pGame || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || actor != g_pGame->pSound->PlayerVoice().
         VoiceActor())
@@ -204,7 +210,8 @@ bool IsSelectedOffender(native::ISimable* simable)
     return pursuit.IsValid() && pursuit.GetTargetSimable() == simable;
 }
 
-bool AllowAirborneReport(void* actor)
+bool AllowAirborneReport(
+native::EAXCop* actor)
 {
     if (!g_pGame || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || actor != g_pGame->pSound->PlayerVoice().
         VoiceActor())
@@ -314,10 +321,11 @@ void InstallCollisionObservationHook()
 // Observe after the unmodified native call. Other actors retain their voice
 // and every native condition/argument; only failed PlayerCar reports are retried.
 template <PoliceSpeechEvent Event>
-void CPA_FASTCALL Report0(void* actor, void*)
+void CPA_FASTCALL Report0(
+native::EAXCop* actor, void*)
 {
     const auto& spec = nfs::GetPoliceSpeechSpec(Event);
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(spec.method)(actor);
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(native::EAXCop*)>(spec.method)(actor);
     if (g_pGame && g_pGame->pSound)
     {
         g_pGame->pSound->Radio().ObserveNativeReport(Event, actor, 0, 0);
@@ -325,7 +333,8 @@ void CPA_FASTCALL Report0(void* actor, void*)
 }
 
 template <PoliceSpeechEvent Event>
-void CPA_FASTCALL Report1(void* actor, void*, std::uint32_t argument)
+void CPA_FASTCALL Report1(
+native::EAXCop* actor, void*, std::uint32_t argument)
 {
     // CollisionCivilian is delivered asynchronously by the native collision
     // flow (70050C), after ProcessCollision has restored its scoped handles.
@@ -349,7 +358,7 @@ void CPA_FASTCALL Report1(void* actor, void*, std::uint32_t argument)
         }
     }
     const auto& spec = nfs::GetPoliceSpeechSpec(Event);
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t)>(spec.method)(actor, argument);
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(native::EAXCop*, std::uint32_t)>(spec.method)(actor, argument);
     if (g_pGame && g_pGame->pSound)
     {
         g_pGame->pSound->Radio().ObserveNativeReport(Event, actor, argument, 0);
@@ -357,14 +366,12 @@ void CPA_FASTCALL Report1(void* actor, void*, std::uint32_t argument)
 }
 
 template <PoliceSpeechEvent Event>
-void CPA_FASTCALL Report2(void* actor, void*, std::uint32_t argument, std::uint32_t second)
+void CPA_FASTCALL Report2(
+native::EAXCop* actor, void*, std::uint32_t argument, std::uint32_t second)
 {
     const auto& spec = nfs::GetPoliceSpeechSpec(Event);
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t)>(spec.method)(
-        actor,
-        argument,
-        second
-    );
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(native::EAXCop*, std::uint32_t, std::uint32_t)>(spec.method)(
+    actor, argument, second);
     if (g_pGame && g_pGame->pSound)
     {
         g_pGame->pSound->Radio().ObserveNativeReport(Event, actor, argument, second);

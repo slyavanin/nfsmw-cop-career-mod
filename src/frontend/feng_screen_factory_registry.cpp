@@ -19,18 +19,6 @@ namespace
 constexpr std::size_t kNativeFactoryRecordSize = 8u;
 constexpr std::size_t kNativeFactoryNameOffset = 0u;
 constexpr std::size_t kNativeFactoryFunctionOffset = 4u;
-constexpr std::size_t kMetadataFactoryRecordOffset = 0x28u;
-constexpr std::size_t kMetadataScreenOffset = 0x1Cu;
-
-constexpr std::uint32_t kUncompressedResourceChunk = 0x00030203u;
-constexpr std::uint32_t kFEngChunkSignature = 0xE76E4546u;
-constexpr std::uint32_t kPackageHeaderSignature = 0x64486B50u;
-constexpr std::size_t kResourcePayloadOffset = 0x08u;
-constexpr std::size_t kFEngSignatureOffset = 0x00u;
-constexpr std::size_t kPackageSignatureOffset = 0x08u;
-constexpr std::size_t kPackageVersionOffset = 0x10u;
-constexpr std::size_t kPackageNameOffset = 0x28u;
-constexpr std::uint32_t kMinimumPackageVersion = 0x00020000u;
 } // namespace
 
 bool CFEngScreenFactoryRegistry::RegisterAlias(const SControllerAlias& descriptor)
@@ -164,16 +152,16 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     return true;
 }
 
-void* CPA_FASTCALL CFEngScreenFactoryRegistry::AssociateFactory(void* pMetadata, void*, void* pResourceChunk)
+native::FEngScreenMetadata* CPA_FASTCALL CFEngScreenFactoryRegistry::AssociateFactory(native::FEngScreenMetadata* pMetadata, void*, native::FEngResourceChunk* pResourceChunk)
 {
     return s_pInstance ? s_pInstance->OnAssociateFactory(pMetadata, pResourceChunk) : pMetadata;
 }
 
 void CPA_FASTCALL CFEngScreenFactoryRegistry::InstantiateScreen(
-    void* pMetadata,
+    native::FEngScreenMetadata* pMetadata,
     void*,
-    void* pFrontendOwner,
-    void* pContext
+    native::FrontendOwner* pFrontendOwner,
+    native::FrontendScreenContext* pContext
 )
 {
     if (s_pInstance)
@@ -182,14 +170,14 @@ void CPA_FASTCALL CFEngScreenFactoryRegistry::InstantiateScreen(
     }
 }
 
-void* CFEngScreenFactoryRegistry::OnAssociateFactory(void* pMetadata, void* pResourceChunk)
+native::FEngScreenMetadata* CFEngScreenFactoryRegistry::OnAssociateFactory(native::FEngScreenMetadata* pMetadata, native::FEngResourceChunk* pResourceChunk)
 {
-    void* const pResult = m_pAssociateFactory ? m_pAssociateFactory(pMetadata, pResourceChunk) : pMetadata;
-    if (!pResult || !GameMemory::IsReadable(pMetadata, kMetadataFactoryRecordOffset + sizeof(void*)))
+    native::FEngScreenMetadata* const pResult = m_pAssociateFactory ? m_pAssociateFactory(pMetadata, pResourceChunk) : pMetadata;
+    if (!pResult || !FEngScreenMetadataView(pMetadata).IsValid())
     {
         return pResult;
     }
-    const char* const szPackageName = ResourcePackageName(pResourceChunk);
+    const char* const szPackageName = FEngResourceChunkView(pResourceChunk).GetPackageName();
     if (!GameMemory::IsReadable(szPackageName, 1u))
     {
         return pResult;
@@ -202,8 +190,7 @@ void* CFEngScreenFactoryRegistry::OnAssociateFactory(void* pMetadata, void* pRes
         {
             continue;
         }
-        *reinterpret_cast<SFactoryRecord**>(static_cast<std::uint8_t*>(pMetadata) + kMetadataFactoryRecordOffset) = &
-        alias.record;
+        FEngScreenMetadataView(pMetadata).SetFactory(&alias.record);
         if (!alias.bBound)
         {
             alias.bBound = true;
@@ -222,23 +209,22 @@ void* CFEngScreenFactoryRegistry::OnAssociateFactory(void* pMetadata, void* pRes
     return pResult;
 }
 
-void CFEngScreenFactoryRegistry::OnInstantiateScreen(void* pMetadata, void* pFrontendOwner, void* pContext)
+void CFEngScreenFactoryRegistry::OnInstantiateScreen(native::FEngScreenMetadata* pMetadata, native::FrontendOwner* pFrontendOwner, native::FrontendScreenContext* pContext)
 {
     if (m_pInstantiateScreen)
     {
         m_pInstantiateScreen(pMetadata, pFrontendOwner, pContext);
     }
-    if (!GameMemory::IsReadable(pMetadata, kMetadataFactoryRecordOffset + sizeof(void*)))
+    if (!FEngScreenMetadataView(pMetadata).IsValid())
     {
         return;
     }
-    auto*& pScreen = *reinterpret_cast<void**>(static_cast<std::uint8_t*>(pMetadata) + kMetadataScreenOffset);
+    auto* pScreen = FEngScreenMetadataView(pMetadata).GetScreen();
     if (pScreen)
     {
         return;
     }
-    const auto* const pRecord = *reinterpret_cast<SFactoryRecord* const*>(
-        static_cast<std::uint8_t*>(pMetadata) + kMetadataFactoryRecordOffset);
+    const auto* const pRecord = FEngScreenMetadataView(pMetadata).GetFactory();
     for (std::uint32_t nAlias = 0u; nAlias < m_nAliasCount; ++nAlias)
     {
         auto& alias = m_aliases[nAlias];
@@ -246,13 +232,9 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(void* pMetadata, void* pFro
         {
             continue;
         }
-        struct SConstructorData
-        {
-            const char* szPackageName;
-            void* pFrontendOwner;
-            void* pContext;
-        } constructorData{alias.descriptor.szPackageName, pFrontendOwner, pContext};
+        FEngScreenConstructorData constructorData{alias.descriptor.szPackageName, pFrontendOwner, pContext};
         pScreen = alias.pNativeFactory ? alias.pNativeFactory(&constructorData) : nullptr;
+        FEngScreenMetadataView(pMetadata).SetScreen(pScreen);
         if (pScreen && alias.descriptor.pPostConstruct)
         {
             alias.descriptor.pPostConstruct(pScreen);
@@ -318,23 +300,6 @@ bool CFEngScreenFactoryRegistry::ResolveNativeFactories()
     return true;
 }
 
-const char* CFEngScreenFactoryRegistry::ResourcePackageName(void* pResourceChunk) const
-{
-    const auto* const pChunk = static_cast<const std::uint8_t*>(pResourceChunk);
-    if (!GameMemory::IsReadable(pChunk, kResourcePayloadOffset + kPackageNameOffset + 1u) || *reinterpret_cast<const
-            std::uint32_t*>(pChunk) != kUncompressedResourceChunk)
-    {
-        return nullptr;
-    }
-    const auto* const pPayload = pChunk + kResourcePayloadOffset;
-    if (*reinterpret_cast<const std::uint32_t*>(pPayload + kFEngSignatureOffset) != kFEngChunkSignature || *
-        reinterpret_cast<const std::uint32_t*>(pPayload + kPackageSignatureOffset) != kPackageHeaderSignature || *
-        reinterpret_cast<const std::uint32_t*>(pPayload + kPackageVersionOffset) < kMinimumPackageVersion)
-    {
-        return nullptr;
-    }
-    return reinterpret_cast<const char*>(pPayload + kPackageNameOffset);
-}
 
 void CFEngScreenFactoryRegistry::Log(const char* szMessage) const
 {

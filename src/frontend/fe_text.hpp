@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include <cstdint>
 namespace cpa::nfs
 {
@@ -8,10 +9,10 @@ class CFEText final
 {
 public:
     CFEText() = default;
-    explicit CFEText(void* pNativeText);
+    explicit CFEText(native::FEText* pNativeText);
 
     bool IsValid() const;
-    void* GetNativeObject() const;
+    native::FEText* GetNativeObject() const;
     bool IsVisible() const;
     bool GetCenter(float& fX, float& fY) const;
     bool SetCenter(float fX, float fY) const;
@@ -20,7 +21,7 @@ public:
     bool SetVisible(bool bVisible) const;
 
 private:
-    void* m_pNativeText = nullptr;
+    native::FEText* m_pNativeText = nullptr;
 };
 
 } // namespace cpa::nfs

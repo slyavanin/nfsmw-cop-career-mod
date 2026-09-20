@@ -8,6 +8,14 @@ namespace cpa::nfs
 {
 struct PoliceSpeechSpec;
 class EAXCopView;
+// Native SoundAI-owned record, released by its existing cleanup path.
+struct VehiclePaintDescription final
+{
+    std::uint32_t color;
+    std::uint32_t flags;
+};
+static_assert(sizeof(VehiclePaintDescription) == 8);
+
 // Borrowed Speech::SoundAI primary and its secondary Sim::IActivity.
 class SoundAIView final
 {
@@ -15,18 +23,18 @@ public:
     struct VoiceActorPair
     {
         std::uint32_t unitId;
-        void* actor;
+        native::EAXCop* actor;
     };
     bool ReadVoiceActors(VoiceActorPair** begin, VoiceActorPair** end) const;
     explicit SoundAIView(
-    void* object = nullptr) :
+    native::SoundAI* object = nullptr) :
         m_object(object)
     {
     }
     static SoundAIView FromActivity(native::IActivity* activity);
     static bool IsSupportedActivity(native::IActivity* activity);
     bool IsValid() const;
-    void* GetNativeObject() const
+    native::SoundAI* GetNativeObject() const
     {
         return IsValid() ? m_object : nullptr;
     }
@@ -34,17 +42,17 @@ public:
     // Caller validates all entrypoints before starting a registration transaction.
     void AddCop(native::IVehicle* vehicle) const;
     void RemoveCop(std::uint32_t actorId) const;
-    bool MakeLeader(void* actor) const;
+    bool MakeLeader(native::EAXCop* actor) const;
     bool ExchangeFreeVoice(EAXCopView actor, int wantedId) const;
     // Field access requires IsValid() in the current native callback.
-    void* GetDispatcher() const;
-    void* GetLeader() const;
-    void* GetLatestCop() const;
+    native::SpeechDispatcher* GetDispatcher() const;
+    native::EAXCop* GetLeader() const;
+    native::EAXCop* GetLatestCop() const;
     native::IPursuit* GetPursuit() const;
-    void* GetAiPursuit() const;
-    void* GetStrategyFlow() const;
-    void* GetRoadblockFlow() const;
-    void* GetSetupFlow() const;
+    native::IPursuit* GetAiPursuit() const;
+    native::StrategyFlow* GetStrategyFlow() const;
+    native::RoadblockFlow* GetRoadblockFlow() const;
+    native::SetupFlow* GetSetupFlow() const;
     std::uint32_t GetFlags() const;
     int GetFocus() const;
     int GetPursuitState() const;
@@ -61,18 +69,18 @@ public:
     void SetStreet(int street) const;
     int GetDirection() const;
     int GetStreet() const;
-    void* GetPaintDescription() const;
+    VehiclePaintDescription* GetPaintDescription() const;
     void* GetModelAttributes() const;
 
 
 private:
-    void* m_object;
+    native::SoundAI* m_object;
 };
 class EAXCopView final
 {
 public:
     explicit EAXCopView(
-    void* object) :
+    native::EAXCop* object) :
         m_object(object)
     {
     }
@@ -98,6 +106,6 @@ public:
     void SetActive(bool active) const;
 
 private:
-    void* m_object;
+    native::EAXCop* m_object;
 };
 } // namespace cpa::nfs

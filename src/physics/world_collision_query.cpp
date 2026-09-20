@@ -8,21 +8,21 @@ namespace cpa::nfs
 {
 std::uint32_t WorldCollisionQueryView::GetExclusionMask() const
 {
-    return *static_cast<std::uint32_t*>(m_query);
+    return m_query->exclusions;
 }
 void WorldCollisionQueryView::SetExclusionMask(
 std::uint32_t mask) const
 {
-    *static_cast<std::uint32_t*>(m_query) = mask;
+    m_query->exclusions = mask;
 }
 bool WorldCollisionQueryView::IsSupported()
 {
     return GameMemory::MatchesCode(game::address::function::QueryWorldCollision, profile::kExpectedQueryWorldCollision);
 }
 int WorldCollisionQueryView::Execute(
-void* segment, void* result, int flags) const
+CollisionSegment* segment, WorldCollisionResult* result, int flags) const
 {
-    using Query = int(CPA_THISCALL*)(void*, void*, void*, int);
+    using Query = int(CPA_THISCALL*)(WorldCollisionQuery*, CollisionSegment*, WorldCollisionResult*, int);
     return GameMemory::RebasedFunction<Query>(game::address::function::QueryWorldCollision)(
     m_query, segment, result, flags);
 }
@@ -31,13 +31,12 @@ const Vector3& from, const Vector3& to, std::uint32_t exclusions, std::uint32_t 
 {
     if (!IsSupported())
         return -1;
-    alignas(game::layout::NativeVectorAlignment) float segment[game::world_collision::SegmentFloatCount] = {
-    from.x, from.y, from.z, 0.0f, to.x, to.y, to.z, 0.0f};
-    for (float coordinate : segment)
+    CollisionSegment segment{{from.x, from.y, from.z, 0.0f, to.x, to.y, to.z, 0.0f}};
+    for (float coordinate : segment.coordinates)
         if (!std::isfinite(coordinate))
             return -1;
-    std::uint32_t query[game::world_collision::QueryWordCount] = {exclusions, flags};
-    alignas(game::layout::NativeVectorAlignment) std::uint8_t result[game::layout::WorldCollisionResultSize]{};
-    return WorldCollisionQueryView(query).Execute(segment, result, mode);
+    WorldCollisionQuery query{exclusions, flags};
+    WorldCollisionResult result{};
+    return WorldCollisionQueryView(&query).Execute(&segment, &result, mode);
 }
 } // namespace cpa::nfs

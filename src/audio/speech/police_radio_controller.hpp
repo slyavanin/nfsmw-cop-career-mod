@@ -1,8 +1,8 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 
 #include "platform/atomic_pointer.hpp"
 
-#include "platform/mw05/types.hpp"
 
 #include <cstdint>
 
@@ -14,9 +14,9 @@ namespace cpa
 {
 struct PoliceRadioPromotion
 {
-    void* soundAi = nullptr;
+    native::SoundAI* soundAi = nullptr;
     native::IPursuit* previousPursuit = nullptr;
-    void* nativeAiPursuit = nullptr;
+    native::IPursuit* nativeAiPursuit = nullptr;
     native::IPursuit* selectedPursuit = nullptr;
     int previousState = -1;
     int focus = -1;
@@ -64,7 +64,7 @@ public:
     void SetPursuit(native::IPursuit* pursuit, bool active);
     void BeginTargetSwitch(native::IPursuit* currentPursuit, std::uint32_t now);
     void QueueRoadblockReport(native::IPursuit* pursuit, std::uint32_t now);
-    bool DispatchPoliceTactic(native::IActivity* activity, void* actor, std::uint32_t now);
+    bool DispatchPoliceTactic(native::IActivity* activity, native::EAXCop* actor, std::uint32_t now);
     void QueueVehicleReport(native::IActivity* activity, std::uint32_t now);
     void QueueReport(
         nfs::PoliceSpeechEvent event,
@@ -74,32 +74,28 @@ public:
         std::uint32_t secondArgument = 0
     );
     void ObserveNativeReport(
-        nfs::PoliceSpeechEvent event,
-        void* actor,
-        std::uint32_t argument,
-        std::uint32_t secondArgument
-    );
-    void SynchronizeReports(native::IActivity* activity, void* actor, std::uint32_t now, bool hasSight);
+    nfs::PoliceSpeechEvent event, native::EAXCop* actor, std::uint32_t argument, std::uint32_t secondArgument);
+    void SynchronizeReports(native::IActivity* activity, native::EAXCop* actor, std::uint32_t now, bool hasSight);
     void InstallNativeReportObservers();
     void Clear();
     PoliceRadioStateUpdate Synchronize(
-        native::IActivity* soundAiActivity,
-        void* voiceActor,
-        native::IPursuit* pursuit,
-        bool pursuitActive,
-        bool pursuitInCooldown,
-        bool offenderBusted,
-        std::uint32_t now
-    );
+    native::IActivity* soundAiActivity,
+    native::EAXCop* voiceActor,
+    native::IPursuit* pursuit,
+    bool pursuitActive,
+    bool pursuitInCooldown,
+    bool offenderBusted,
+    std::uint32_t now);
 
     native::IPursuit* Pursuit() const;
     bool IsActive() const;
-    nfs::SoundAiBustedOutcomeUpdate DispatchPendingOutcome(native::IActivity* activity, void* actor, std::uint32_t now);
-    void RestoreOutcomeVoiceContext(void* soundAi, void* actor) const;
+    nfs::SoundAiBustedOutcomeUpdate
+    DispatchPendingOutcome(native::IActivity* activity, native::EAXCop* actor, std::uint32_t now);
+    void RestoreOutcomeVoiceContext(native::SoundAI* soundAi, native::EAXCop* actor) const;
     bool AllowsObservationSpeech(std::uint32_t now) const;
     bool ShouldSuppressLostVisual(std::uint32_t now) const;
 
-    PoliceRadioPromotion PromoteAfterNativeSync(void* soundAi);
+    PoliceRadioPromotion PromoteAfterNativeSync(native::SoundAI* soundAi);
 
 private:
     void InstallRolloverObservationHook();
@@ -129,7 +125,7 @@ private:
     float outcomeDuration_ = 0.0f;
     bool outcomeHoldFinished_ = false;
     native::IPursuit* startReportPursuit_ = nullptr;
-    void* startReportActor_ = nullptr;
+    native::EAXCop* startReportActor_ = nullptr;
     bool startReportPending_ = false;
     std::uint32_t observationSpeechAfter_ = 0;
     bool startContextPrepared_ = false;
@@ -154,6 +150,6 @@ private:
     void ForgetOutcomeState();
     void ForgetTargetSwitch();
     void ForgetRoadblockReport();
-    void QueuePursuitStartReport(native::IPursuit* pursuit, void* voiceActor);
+    void QueuePursuitStartReport(native::IPursuit* pursuit, native::EAXCop* voiceActor);
 };
 } // namespace cpa

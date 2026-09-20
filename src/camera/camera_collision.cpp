@@ -8,13 +8,13 @@ WColliderView CameraCollisionView::GetWorldCollider() const
 {
     return WColliderView(
     GameMemory::IsReadable(m_object, game::layout::CameraWorldCollider + sizeof(void*))
-    ? game::Field<void*>(m_object, game::layout::CameraWorldCollider)
+    ? game::Field<native::WCollider*>(m_object, game::layout::CameraWorldCollider)
     : nullptr);
 }
 bool CameraCollisionView::Correct(
-void* position, void* target) const
+native::CameraVector* position, native::CameraVector* target) const
 {
-    using Correct = bool(CPA_THISCALL*)(void*, void*, void*);
+    using Correct = bool(CPA_THISCALL*)(native::CameraCollision*, native::CameraVector*, native::CameraVector*);
     return GameMemory::RebasedFunction<Correct>(game::address::function::CorrectCameraCollision)(
     m_object, position, target);
 }

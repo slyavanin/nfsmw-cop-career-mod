@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 
 #include "career/police_fleet.hpp"
 
@@ -59,21 +60,18 @@ class CFrontendCareer final
 public:
     static bool IsCareerCarListPackage(const void* package);
     PoliceFleetIssueResult IssueUnlockedPoliceFleet(
-        std::uint8_t nPoliceCareerBin,
-        std::uint32_t nPreferredServiceCar,
-        std::uint32_t nPreferredRacerCar,
-        std::size_t purchaseIndex = static_cast<std::size_t>(-1)
-    );
+    std::uint8_t nPoliceCareerBin,
+    std::uint32_t nPreferredServiceCar,
+    std::uint32_t nPreferredRacerCar,
+    std::size_t purchaseIndex = static_cast<std::size_t>(-1));
     // Catalog records are stock model sources; ownership uses separate career records.
     std::array<std::uint32_t, kPoliceFleetVehicleCount> PreparePoliceDealerCatalog();
     static std::size_t PoliceVehicleIndex(std::uint32_t carKey);
-    PoliceFleetHideResult HidePoliceFleetFromCareer(
-        std::uint32_t nPreferredRacerCar,
-        std::uint32_t nPreferredServiceCar
-    );
+    PoliceFleetHideResult
+    HidePoliceFleetFromCareer(std::uint32_t nPreferredRacerCar, std::uint32_t nPreferredServiceCar);
 
 private:
-    void* m_pScopedUserProfile = nullptr;
+    native::UserProfile* m_pScopedUserProfile = nullptr;
     std::uint32_t m_profileIdentity = 0u;
     bool m_policeBranchActive = false;
     std::uint32_t m_lastCivilianCar = game::car_record::InvalidKey;

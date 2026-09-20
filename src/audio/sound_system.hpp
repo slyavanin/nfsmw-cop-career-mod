@@ -1,4 +1,10 @@
 #pragma once
+#include "platform/mw05/types.hpp"
+namespace game
+{
+class CARSFX_Container;
+class CARSFX_Siren;
+} // namespace game
 
 #include "audio/music/police_pursuit_music.hpp"
 #include "audio/speech/police_radio_controller.hpp"
@@ -6,7 +12,6 @@
 #include "audio/speech/police_unit_sound_registration.hpp"
 #include "audio/vehicle_audio.hpp"
 
-#include "platform/mw05/types.hpp"
 
 #include "audio/police_siren.hpp"
 #include "audio/audio_state.hpp"
@@ -87,22 +92,19 @@ public:
     }
 
     void SynchronizePlayerSoundAiRegistration(
-        native::IVehicle* playerVehicle,
-        native::ISimable* playerSimable,
-        bool registrationAllowed
-    );
+    native::IVehicle* playerVehicle, native::ISimable* playerSimable, bool registrationAllowed);
     void SynchronizePoliceRadioContext();
     void StopPolicePursuitMusic(bool preserveContinuation = false);
     void SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle, bool policeArrestRace);
     void SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DWORD now);
     void SynchronizeSuspectObservations(DWORD now);
-    void OnSoundAiSyncPursuit(void* soundAi);
-    void OnSoundAiUpdateVoiceActors(void* soundAi);
-    void OnSoundAiUpdatePoliceVehicles(void* soundAi);
-    void OnMusicFlowSetControl(void* musicFlow, const void* message);
-    void OnMusicFlowStopInteractive(void* musicFlow);
-    void OnMusicFlowStartLicensed(void* musicFlow, std::uint32_t eventId);
-    void OnEaxCopLostVisual(void* eaxCop);
+    void OnSoundAiSyncPursuit(native::SoundAI* soundAi);
+    void OnSoundAiUpdateVoiceActors(native::SoundAI* soundAi);
+    void OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi);
+    void OnMusicFlowSetControl(native::MusicFlow* musicFlow, const void* message);
+    void OnMusicFlowStopInteractive(native::MusicFlow* musicFlow);
+    void OnMusicFlowStartLicensed(native::MusicFlow* musicFlow, std::uint32_t eventId);
+    void OnEaxCopLostVisual(native::EAXCop* eaxCop);
     void UpdatePlayerPoliceLights(native::IVehicle* playerVehicle, bool active);
     bool PolicePlayerEmergencyEquipmentActive();
     bool IsGameAudioPaused();
@@ -110,24 +112,19 @@ public:
     void OnServiceFrontendOpening();
     void OnSetSoundControlFlag(int enabled, int flagIndex, int source);
     void UpdatePoliceSirenBackingState();
-    bool OnBuildVehicleAudioSnapshot(
-        game::ActiveVehicleAudioComponent* component,
-        game::VehicleAudioSnapshot* snapshot
-    );
-    void OnInitializeCarSfxContainer(void* self, std::uint32_t componentMask);
-    void OnCarSfxSirenBind(void* self, void* owner);
+    bool
+    OnBuildVehicleAudioSnapshot(game::ActiveVehicleAudioComponent* component, game::VehicleAudioSnapshot* snapshot);
+    void OnInitializeCarSfxContainer(game::CARSFX_Container* self, std::uint32_t componentMask);
+    void OnCarSfxSirenBind(game::CARSFX_Siren* self, game::CARSFX_Container* owner);
 
 private:
     void DebugAudioState(const char* owner, const game::VehicleAudioState* state);
-    void DebugSirenController(
-        const char* label,
-        const game::CARSFX_Siren* controller,
-        const game::CARSFX_Container* owner
-    );
+    void
+    DebugSirenController(const char* label, const game::CARSFX_Siren* controller, const game::CARSFX_Container* owner);
     void DebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice);
     void LogPlayerSoundAiRegistration(const SoundAiRegistrationUpdate& update, int rosterBefore, int rosterAfter);
     bool PlayerHasPursuitSight(native::IPursuit* pursuit);
-    bool SynchronizePlayerSpeechContext(void* soundAi);
+    bool SynchronizePlayerSpeechContext(native::SoundAI* soundAi);
     bool EnsurePlayerSiren(game::CARSFX_Container* owner, game::VehicleAudioState* audioState);
     void SubmitPlayerSirenMixer();
     void SetPlayerSirenMixerMuted(bool shouldMute);

@@ -1,3 +1,4 @@
+#include "platform/mw05/types.hpp"
 #include "audio/audio_manager.hpp"
 #include "audio/speech/speech_objects.hpp"
 #include "platform/mw05/music_flow.hpp"
@@ -24,7 +25,7 @@ namespace cpa::nfs
 namespace
 {
 using MusicFlow = game::mw05::MusicFlow;
-using StopInteractiveMusicFn = void(CPA_THISCALL*)(void*);
+using StopInteractiveMusicFn = void(CPA_THISCALL*)(native::MusicFlow*);
 constexpr std::size_t kMusicFlowDiscoveryBudget = 1024u * 1024u;
 constexpr DWORD kMusicFlowDiscoverySweepIntervalMs = 1000u;
 
@@ -98,7 +99,7 @@ native::IActivity* pSoundAiActivity, const contracts::PursuitMusicRequest& updat
         return result;
     }
 
-    void* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
+    native::SoundAI* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
     // Rebind SoundAI below without restarting the score when cycling racers
     // in the same world. Only a race exit replaces the native score context.
     if (m_bPreviousRaceWorld && !update.m_bRaceWorld)
@@ -115,7 +116,7 @@ native::IActivity* pSoundAiActivity, const contracts::PursuitMusicRequest& updat
     result.m_pSoundAi = pSoundAi;
     result.m_pPursuit = update.m_pPursuit;
 
-    void* pAiPursuit = SoundAIView(pSoundAi).GetAiPursuit();
+    native::IPursuit* pAiPursuit = SoundAIView(pSoundAi).GetAiPursuit();
     if (SoundAIView(pSoundAi).GetPursuit() != update.m_pPursuit && pAiPursuit != update.m_pPursuit)
     {
         // SoundAI must first accept the AI-racer pursuit through its native
@@ -183,7 +184,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(
 native::IActivity* pSoundAiActivity)
 {
     SInteractiveMusicFlowUpdate result{};
-    void* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
+    native::SoundAI* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
     if (!pSoundAi || pSoundAi != m_pPublishedSoundAi)
     {
         // SoundAI can detach before the music lease is released.
@@ -220,7 +221,7 @@ native::IActivity* pSoundAiActivity)
 }
 
 bool CInteractiveMusicFlow::OverridePursuitControl(
-void* pMusicFlow, const void* pMessage, void* pOutputMessage, std::size_t nOutputSize) const
+native::MusicFlow* pMusicFlow, const void* pMessage, void* pOutputMessage, std::size_t nOutputSize) const
 {
     (void)pMusicFlow;
     (void)pMessage;
@@ -230,7 +231,7 @@ void* pMusicFlow, const void* pMessage, void* pOutputMessage, std::size_t nOutpu
 }
 
 bool CInteractiveMusicFlow::ShouldHoldInteractiveScore(
-void* pMusicFlow) const
+native::MusicFlow* pMusicFlow) const
 {
     // The closed-race music controller does not know that PlayerCar is the
     // pursuing police unit.  It may consequently stop the pursuit bank or
@@ -254,7 +255,7 @@ void CInteractiveMusicFlow::Reset()
     m_bScoreRestartPending = false;
 }
 
-void* CInteractiveMusicFlow::ResolveMusicFlow()
+native::MusicFlow* CInteractiveMusicFlow::ResolveMusicFlow()
 {
     if (IsSupportedMusicFlow(m_pMusicFlow))
     {
@@ -298,7 +299,7 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
                     continue;
                 }
 
-                void* candidate = reinterpret_cast<void*>(address);
+                auto* candidate = reinterpret_cast<native::MusicFlow*>(address);
                 if (IsSupportedMusicFlow(candidate))
                 {
                     m_pMusicFlow = candidate;
@@ -331,7 +332,7 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
 }
 
 bool CInteractiveMusicFlow::IsSupportedMusicFlow(
-void* object) const
+native::MusicFlow* object) const
 {
     return MusicFlowView(object).IsValid();
 }
@@ -344,7 +345,7 @@ SInteractiveMusicFlowUpdate& update)
         return;
     }
 
-    void* musicFlow = ResolveMusicFlow();
+    native::MusicFlow* musicFlow = ResolveMusicFlow();
     update.m_pMusicFlow = musicFlow;
     if (!musicFlow)
     {
@@ -481,7 +482,7 @@ SInteractiveMusicFlowUpdate& update)
 void CInteractiveMusicFlow::StopInteractiveScore(
 SInteractiveMusicFlowUpdate& update)
 {
-    void* musicFlow = ResolveMusicFlow();
+    native::MusicFlow* musicFlow = ResolveMusicFlow();
     update.m_pMusicFlow = musicFlow;
     if (!musicFlow)
     {
@@ -537,7 +538,7 @@ const contracts::PursuitMusicRequest& source, SInteractiveMusicFlowUpdate& updat
 }
 
 int CInteractiveMusicFlow::GetCurrentSlotState(
-void* object) const
+native::MusicFlow* object) const
 {
     return MusicFlowView(object).GetCurrentSlotState();
 }
@@ -552,7 +553,7 @@ int nState) const
 void CInteractiveMusicFlow::RestoreRaceScore(
 SInteractiveMusicFlowUpdate& update)
 {
-    void* musicFlow = update.m_pMusicFlow;
+    native::MusicFlow* musicFlow = update.m_pMusicFlow;
     if (!musicFlow)
     {
         return;

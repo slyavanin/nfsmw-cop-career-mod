@@ -1,3 +1,5 @@
+#include "career/fe_career_record.hpp"
+#include "vehicle/customization/ride.hpp"
 #include "platform/mw05/car_record.hpp"
 #include "career/player_car_database.hpp"
 #include "frontend/frontend_database.hpp"
@@ -74,7 +76,7 @@ bool visible) const
 }
 
 PlayerCarDatabaseView::PlayerCarDatabaseView(
-std::uint8_t* database) :
+native::PlayerCarDatabase* database) :
     database(database)
 {
 }
@@ -133,7 +135,7 @@ native::FECarRecord* PlayerCarDatabaseView::CarRecord(
 std::size_t index) const
 {
     return reinterpret_cast<native::FECarRecord*>(
-    database + game::layout::FEPlayerCarRecordOffset + index * game::layout::FEPlayerCarRecordStride);
+    reinterpret_cast<std::uint8_t*>(database) + game::layout::FEPlayerCarRecordOffset + index * game::layout::FEPlayerCarRecordStride);
 }
 
 bool PlayerCarDatabaseView::IsCarRecordUsed(
@@ -258,10 +260,12 @@ std::size_t PlayerCarDatabaseView::FreeCustomizationRecordCount() const
     std::size_t count = 0;
     for (std::size_t index = 0; index < game::layout::FECustomizationRecordCount; ++index)
     {
-        const std::size_t offset = game::layout::FECustomizationRecordOffset +
-                                   index * game::layout::FECustomizationRecordStride +
-                                   game::layout::FECustomizationRecordAllocation;
-        if (game::Field<const std::uint8_t>(database, offset) == game::car_record::InvalidIndex)
+        const std::size_t offset =
+        game::layout::FECustomizationRecordOffset + index * game::layout::FECustomizationRecordStride;
+        if (
+        FECustomizationRecordView(
+        reinterpret_cast<native::FECustomizationRecord*>(reinterpret_cast<std::uint8_t*>(database) + offset))
+        .IsFree())
         {
             ++count;
         }
@@ -275,7 +279,10 @@ std::size_t PlayerCarDatabaseView::FreeCareerRecordCount() const
     for (std::size_t index = 0; index < game::layout::FECareerRecordCount; ++index)
     {
         const std::size_t offset = game::layout::FECareerRecordOffset + index * game::layout::FECareerRecordStride;
-        if (game::Field<const std::uint8_t>(database, offset) == game::car_record::InvalidIndex)
+        if (
+        FECareerRecordView(
+        reinterpret_cast<const native::FECareerRecord*>(reinterpret_cast<const std::uint8_t*>(database) + offset))
+        .IsFree())
         {
             ++count;
         }
@@ -285,13 +292,13 @@ std::size_t PlayerCarDatabaseView::FreeCareerRecordCount() const
 
 CareerCarContext CareerCarContext::Resolve()
 {
-    auto** slot = reinterpret_cast<std::uint8_t**>(GameMemory::Rebase(game::address::global::FrontendDatabase));
+    auto** slot = reinterpret_cast<native::FrontendDatabase**>(GameMemory::Rebase(game::address::global::FrontendDatabase));
     if (
     !GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, game::layout::FrontendDatabaseMinimumReadableSize))
     {
         return {};
     }
-    auto* profile = game::Field<std::uint8_t*>(*slot, game::layout::FrontendDatabaseUserProfile);
+    auto* profile = game::Field<native::UserProfile*>(*slot, game::layout::FrontendDatabaseUserProfile);
     if (!GameMemory::IsReadable(
         profile, game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize))
     {

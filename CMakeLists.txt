@@ -105,6 +105,12 @@ set(CPA_GAME_SOURCES
         src/camera/camera.hpp
 
         # career
+        src/career/fe_career_record.cpp
+        src/career/fe_career_record.hpp
+        src/career/sms_context.cpp
+        src/career/sms_context.hpp
+        src/career/career_race_record.hpp
+        src/career/career_race_record.cpp
         src/career/frontend/car_select.cpp
         src/career/frontend/car_select.hpp
         src/career/frontend/career_screens.cpp
@@ -167,6 +173,10 @@ set(CPA_GAME_SOURCES
         src/core/vector3.hpp
 
         # frontend
+        src/frontend/icon_scroller_controller.cpp
+        src/frontend/icon_scroller_controller.hpp
+        src/frontend/feng_screen_metadata.hpp
+        src/frontend/feng_screen_metadata.cpp
         src/frontend/frontend_screen.cpp
         src/frontend/frontend_screen.hpp
         src/frontend/icon_option.cpp
@@ -244,6 +254,8 @@ set(CPA_GAME_SOURCES
         src/hud/race_results.hpp
 
         # physics
+        src/physics/vehicle_events.hpp
+        src/physics/vehicle_events.cpp
         src/physics/rigid_vehicle.cpp
         src/physics/rigid_vehicle.hpp
         src/physics/world_collision_query.cpp
@@ -460,6 +472,7 @@ set(CPA_GAME_SOURCES
         src/vehicle/vehicle_navigation.hpp
         src/vehicle/customization/car_model_attributes.cpp
         src/vehicle/customization/car_model_attributes.hpp
+        src/vehicle/customization/performance_parts.cpp
         src/vehicle/customization/performance_parts.hpp
         src/vehicle/customization/pvehicle_attributes.cpp
         src/vehicle/customization/pvehicle_attributes.hpp
@@ -478,6 +491,8 @@ set(CPA_GAME_SOURCES
         src/vehicle/vehicle_system.hpp
 
         # world
+        src/world/sim_object.cpp
+        src/world/sim_object.hpp
         src/world/road_navigation_view.cpp
         src/world/road_navigation_view.hpp
         src/world/sim_activity.cpp

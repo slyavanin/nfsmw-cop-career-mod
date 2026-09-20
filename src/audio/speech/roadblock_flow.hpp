@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include <cstdint>
 namespace cpa::nfs
 {
@@ -7,7 +8,7 @@ class RoadblockFlowView final
 {
 public:
     explicit RoadblockFlowView(
-    void* object) :
+    native::RoadblockFlow* object) :
         m_object(object)
     {
     }
@@ -16,19 +17,19 @@ public:
     std::uint32_t GetFlags() const;
     void Update() const; // Requires CanUpdate() before the operation.
 private:
-    void* m_object;
+    native::RoadblockFlow* m_object;
 };
 class StrategyFlowView final
 {
 public:
     explicit StrategyFlowView(
-    void* object) :
+    native::StrategyFlow* object) :
         m_object(object)
     {
     }
     bool ReadStage(int& stage) const;
 
 private:
-    void* m_object;
+    native::StrategyFlow* m_object;
 };
 } // namespace cpa::nfs

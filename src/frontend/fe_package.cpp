@@ -15,7 +15,7 @@ const char* FEPackageView::GetName() const
 FEObjectView FEPackageView::FindObject(
 std::uint32_t hash) const
 {
-    using Find = void*(CPA_THISCALL*)(void*, std::uint32_t);
+    using Find = native::FEObject*(CPA_THISCALL*)(native::FEPackage*, std::uint32_t);
     const auto find = GameMemory::RebasedFunction<Find>(game::address::function::FEPackageFindObjectByHash);
     return FEObjectView(
     IsValid() && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(find)) ? find(m_package, hash)

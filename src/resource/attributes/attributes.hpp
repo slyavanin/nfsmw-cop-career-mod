@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include <array>
 #include <cstdint>
 namespace cpa::nfs
@@ -7,26 +8,26 @@ class AttributeCollectionView final
 {
 public:
     explicit AttributeCollectionView(
-    void* object = nullptr) :
+    native::AttributeCollection* object = nullptr) :
         m_object(object)
     {
     }
     static AttributeCollectionView Find(std::uint32_t type, std::uint32_t key);
     bool IsValid() const;
     std::uint32_t GetKey() const;
-    void* GetNativeObject() const
+    native::AttributeCollection* GetNativeObject() const
     {
         return m_object;
     }
 
 private:
-    void* m_object;
+    native::AttributeCollection* m_object;
 };
 class AttributeInstanceView final
 {
 public:
     explicit AttributeInstanceView(
-    void* object) :
+    native::AttributeInstance* object) :
         m_object(object)
     {
     }
@@ -35,6 +36,6 @@ public:
     const std::uint32_t* Get(std::uint32_t key, unsigned index) const;
 
 private:
-    void* m_object;
+    native::AttributeInstance* m_object;
 };
 } // namespace cpa::nfs

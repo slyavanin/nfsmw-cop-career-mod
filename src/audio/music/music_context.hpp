@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 namespace cpa::nfs
 {
 // Partial borrowed native music context. Identity is opaque and must be
@@ -7,11 +8,11 @@ class MusicContextView final
 {
 public:
     explicit MusicContextView(
-    void* object = nullptr) :
+    native::MusicContext* object = nullptr) :
         m_object(object)
     {
     }
-    void* GetIdentity() const
+    native::MusicContext* GetIdentity() const
     {
         return m_object;
     }
@@ -19,6 +20,6 @@ public:
     bool SetPursuitReferences(int count) const;
 
 private:
-    void* m_object;
+    native::MusicContext* m_object;
 };
 } // namespace cpa::nfs

@@ -10,7 +10,7 @@ using nfs::IVehicleView;
 using namespace cpa::hooks;
 
 void CPA_THISCALL CPlatformSystem::HookHudTick(
-void* self, std::uint32_t argument1, std::uint32_t argument2)
+native::HudWidgetArray* self, std::uint32_t argument1, std::uint32_t argument2)
 {
     g_pGame->pHUD->OnHudTick(self, argument1, argument2);
 }
@@ -22,7 +22,7 @@ void* manager, void*, const char* packageName, std::uint32_t category)
 }
 
 void CPA_THISCALL CPlatformSystem::HookMinimapTick(
-void* self, void* player)
+native::HudMinimap* self, void* player)
 {
     g_pGame->pHUD->OnMinimapTick(self, player);
 }
@@ -34,7 +34,7 @@ native::IVehicle* vehicle)
 }
 
 void CPA_THISCALL CPlatformSystem::HookMinimapUpdatePolice(
-void* minimap, native::IVehicle* vehicle)
+native::HudMinimap* minimap, native::IVehicle* vehicle)
 {
     g_pGame->pHUD->OnMinimapUpdatePolice(minimap, vehicle);
 }

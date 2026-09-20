@@ -1,5 +1,6 @@
 #pragma once
 #include "platform/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 #include <cstdint>
 namespace cpa::nfs
 {
@@ -8,12 +9,12 @@ class FEObjectView final
 {
 public:
     explicit FEObjectView(
-    void* object) :
-        m_object(static_cast<native::FEObject*>(object))
+    native::FEObject* object) :
+        m_object(object)
     {
     }
     bool IsValid() const;
-    void* GetNativeObject() const
+    native::FEObject* GetNativeObject() const
     {
         return m_object;
     }

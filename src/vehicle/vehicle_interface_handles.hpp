@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 
 namespace cpa::nfs
 {
@@ -10,8 +11,8 @@ struct VehicleInterfaceHandles final
     static VehicleInterfaceHandles Resolve();
     bool IsValid() const;
 
-    void* m_pAttachable = nullptr;
-    void* m_pPursuitAI = nullptr;
-    void* m_pPerpetrator = nullptr;
+    native::InterfaceHandle* m_pAttachable = nullptr;
+    native::InterfaceHandle* m_pPursuitAI = nullptr;
+    native::InterfaceHandle* m_pPerpetrator = nullptr;
 };
 } // namespace cpa::nfs

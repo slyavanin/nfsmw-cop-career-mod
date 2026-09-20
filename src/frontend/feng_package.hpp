@@ -37,7 +37,7 @@ public:
 
 private:
     void* GetManager() const;
-    void* ResolveObject(std::uint32_t hash) const;
+    native::FEObject* ResolveObject(std::uint32_t hash) const;
 
     const char* m_szPackageName = nullptr;
 };

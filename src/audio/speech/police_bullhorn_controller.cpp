@@ -1,5 +1,5 @@
-#include "audio/speech/police_bullhorn_controller.hpp"
 #include "platform/mw05/types.hpp"
+#include "audio/speech/police_bullhorn_controller.hpp"
 
 namespace cpa
 {
@@ -24,13 +24,12 @@ void PoliceBullhornController::Clear()
 }
 
 PoliceBullhornUpdate PoliceBullhornController::Synchronize(
-    native::IActivity* soundAiActivity,
-    void* voiceActor,
-    native::IPursuit* pursuit,
-    bool pursuitActive,
-    bool commandEligible,
-    std::uint32_t now
-)
+native::IActivity* soundAiActivity,
+native::EAXCop* voiceActor,
+native::IPursuit* pursuit,
+bool pursuitActive,
+bool commandEligible,
+std::uint32_t now)
 {
     PoliceBullhornUpdate update{};
     if (!pursuitActive || !pursuit)

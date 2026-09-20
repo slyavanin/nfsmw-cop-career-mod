@@ -59,7 +59,7 @@ void* pInterface, std::size_t nSlot, TArgs... args)
 } // namespace
 
 CHudGenericMessage::CHudGenericMessage(
-void* pNativeWidget) :
+native::HudGenericMessage* pNativeWidget) :
     m_pNativeWidget(pNativeWidget)
 {
 }
@@ -142,14 +142,14 @@ CFEText CHudGenericMessage::GetPersistentTextAnchor() const
     {
         return CFEText();
     }
-    return CFEText(game::Field<void*>(m_pNativeWidget, game::layout::GenericMessageSecondLine));
+    return CFEText(game::Field<native::FEText*>(m_pNativeWidget, game::layout::GenericMessageSecondLine));
 }
 
 void CHudGenericMessage::HideText() const
 {
     if (!IsValid() || !GameMemory::IsReadable(m_pNativeWidget, game::layout::GenericMessageExtent))
         return;
-    CFEText(game::Field<void*>(m_pNativeWidget, game::layout::GenericMessageFirstLine)).SetVisible(false);
+    CFEText(game::Field<native::FEText*>(m_pNativeWidget, game::layout::GenericMessageFirstLine)).SetVisible(false);
     GetPersistentTextAnchor().SetVisible(false);
 }
 
@@ -172,7 +172,7 @@ void* CHudGenericMessage::GetInterface() const
 }
 
 CHudPursuitBoard::CHudPursuitBoard(
-void* pNativeWidget) :
+native::HudPursuitBoard* pNativeWidget) :
     m_pNativeWidget(pNativeWidget)
 {
 }
@@ -182,7 +182,7 @@ bool CHudPursuitBoard::IsValid() const
     return GetInterface() != nullptr;
 }
 
-void* CHudPursuitBoard::GetNativeObject() const
+native::HudPursuitBoard* CHudPursuitBoard::GetNativeObject() const
 {
     return IsValid() ? m_pNativeWidget : nullptr;
 }
@@ -401,7 +401,7 @@ void* CHudPursuitBoard::GetInterface() const
 }
 
 CHudBustedMeter::CHudBustedMeter(
-void* pNativeWidget) :
+native::HudBustedMeter* pNativeWidget) :
     m_pNativeWidget(pNativeWidget)
 {
 }
@@ -458,7 +458,7 @@ void* CHudBustedMeter::GetInterface() const
 }
 
 CHudGetAwayMeter::CHudGetAwayMeter(
-void* pNativeWidget) :
+native::HudGetAwayMeter* pNativeWidget) :
     m_pNativeWidget(pNativeWidget)
 {
 }
@@ -492,7 +492,7 @@ void* CHudGetAwayMeter::GetInterface() const
 }
 
 CHudWidgetArray::CHudWidgetArray(
-void* pNativeHud) :
+native::HudWidgetArray* pNativeHud) :
     m_pNativeHud(pNativeHud)
 {
 }
@@ -503,22 +503,29 @@ bool CHudWidgetArray::IsValid() const
            HasVTable(m_pNativeHud, game::address::vtable::HudWidgetArray);
 }
 
-void* CHudWidgetArray::GetNativeObject() const
+native::HudWidgetArray* CHudWidgetArray::GetNativeObject() const
 {
     return IsValid() ? m_pNativeHud : nullptr;
 }
 
 CHudGenericMessage CHudWidgetArray::GetGenericMessage() const
 {
-    return CHudGenericMessage(GetWidget(game::layout::HudGenericMessage));
+    return CHudGenericMessage(static_cast<native::HudGenericMessage*>(GetWidget(game::layout::HudGenericMessage)));
 }
 
 CHudPursuitBoard CHudWidgetArray::GetPursuitBoard() const
 {
-    return CHudPursuitBoard(GetWidget(game::layout::HudPursuitBoard));
+    return CHudPursuitBoard(static_cast<native::HudPursuitBoard*>(GetWidget(game::layout::HudPursuitBoard)));
 }
 
 bool CHudWidgetArray::SetPursuitHeat(
+float heat) const
+{
+    return CHudHeatMeter(static_cast<native::HudHeatMeter*>(GetWidget(game::layout::HudHeatMeter)))
+    .SetPursuitHeat(heat);
+}
+
+bool CHudHeatMeter::SetPursuitHeat(
 float fHeat) const
 {
     if (!std::isfinite(fHeat) || fHeat < 0.0f)
@@ -528,7 +535,7 @@ float fHeat) const
     // Constructor 0x59CEC0; array assignment 0x5A6A45. Both inputs must
     // be published: primary +0x3C overrides the ordinary +0x40 heat.
     void* pInterface = ValidateInterface(
-    GetWidget(game::layout::HudHeatMeter),
+    m_object,
     game::address::vtable::HudHeatMeter,
     game::address::vtable::HudHeatMeterInterface,
     game::layout::HudHeatMeterSize);
@@ -548,12 +555,12 @@ float fHeat) const
 
 CHudBustedMeter CHudWidgetArray::GetBustedMeter() const
 {
-    return CHudBustedMeter(GetWidget(game::layout::HudBustedMeter));
+    return CHudBustedMeter(static_cast<native::HudBustedMeter*>(GetWidget(game::layout::HudBustedMeter)));
 }
 
 CHudGetAwayMeter CHudWidgetArray::GetGetAwayMeter() const
 {
-    return CHudGetAwayMeter(GetWidget(game::layout::HudGetAwayMeter));
+    return CHudGetAwayMeter(static_cast<native::HudGetAwayMeter*>(GetWidget(game::layout::HudGetAwayMeter)));
 }
 
 void* CHudWidgetArray::GetWidget(

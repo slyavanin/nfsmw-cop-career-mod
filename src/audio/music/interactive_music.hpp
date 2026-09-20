@@ -1,6 +1,6 @@
 #pragma once
-
 #include "platform/mw05/types.hpp"
+
 
 #include "audio/music/pursuit_music_request.hpp"
 #include "platform/calling_conventions.hpp"
@@ -10,9 +10,9 @@ namespace cpa::nfs
 {
 struct SInteractiveMusicFlowUpdate
 {
-    void* m_pSoundAi = nullptr;
+    native::SoundAI* m_pSoundAi = nullptr;
     native::IPursuit* m_pPursuit = nullptr;
-    void* m_pMusicFlow = nullptr;
+    native::MusicFlow* m_pMusicFlow = nullptr;
     int m_nPreviousState = -1;
     int m_nState = -1;
     int m_nPreviousFocus = -1;
@@ -50,23 +50,23 @@ struct SInteractiveMusicFlowUpdate
 class CInteractiveMusicFlow final
 {
 public:
-    using StopInteractiveMusicFn = void(CPA_THISCALL*)(void*);
+    using StopInteractiveMusicFn = void(CPA_THISCALL*)(native::MusicFlow*);
     void SetStopInteractiveOriginal(StopInteractiveMusicFn original);
     SInteractiveMusicFlowUpdate
     Synchronize(native::IActivity* pSoundAiActivity, const contracts::PursuitMusicRequest& update);
     SInteractiveMusicFlowUpdate Release(native::IActivity* pSoundAiActivity);
-    bool
-    OverridePursuitControl(void* pMusicFlow, const void* pMessage, void* pOutputMessage, std::size_t nOutputSize) const;
-    bool ShouldHoldInteractiveScore(void* pMusicFlow) const;
+    bool OverridePursuitControl(
+    native::MusicFlow* pMusicFlow, const void* pMessage, void* pOutputMessage, std::size_t nOutputSize) const;
+    bool ShouldHoldInteractiveScore(native::MusicFlow* pMusicFlow) const;
     void Reset();
 
 private:
-    void* ResolveMusicFlow();
-    bool IsSupportedMusicFlow(void* pMusicFlow) const;
+    native::MusicFlow* ResolveMusicFlow();
+    bool IsSupportedMusicFlow(native::MusicFlow* pMusicFlow) const;
     void StartInteractiveScore(SInteractiveMusicFlowUpdate& update);
     void StopInteractiveScore(SInteractiveMusicFlowUpdate& update);
     void PublishPursuitControl(const contracts::PursuitMusicRequest& source, SInteractiveMusicFlowUpdate& update);
-    int GetCurrentSlotState(void* pMusicFlow) const;
+    int GetCurrentSlotState(native::MusicFlow* pMusicFlow) const;
     bool IsAudibleSlotState(int nState) const;
     void RestoreRaceScore(SInteractiveMusicFlowUpdate& update);
     void ResetRaceFallback();
@@ -74,9 +74,9 @@ private:
     void ReleasePursuitAudioGate(SInteractiveMusicFlowUpdate* pUpdate = nullptr);
 
     StopInteractiveMusicFn m_pStopInteractiveOriginal = nullptr;
-    void* m_pPublishedSoundAi = nullptr;
+    native::SoundAI* m_pPublishedSoundAi = nullptr;
     native::IPursuit* m_pPublishedPursuit = nullptr;
-    void* m_pMusicFlow = nullptr;
+    native::MusicFlow* m_pMusicFlow = nullptr;
     native::IPursuit* m_pRaceFallbackPursuit = nullptr;
     std::uint32_t m_nRaceMusicEvent = 0;
     std::uint32_t m_dwRaceFallbackStartedAt = 0;
@@ -85,7 +85,7 @@ private:
     bool m_bPursuitScoreOwned = false;
     bool m_bPreviousRaceWorld = false;
     bool m_bScoreRestartPending = false;
-    void* m_pPursuitAudioContext = nullptr;
+    native::MusicContext* m_pPursuitAudioContext = nullptr;
     int m_nPursuitAudioGatePrevious = 0;
     int m_nLastRequestedControl = -1;
     std::uintptr_t m_nMusicFlowDiscoveryCursor = 0;

@@ -6,15 +6,15 @@ namespace cpa::nfs
 {
 FEngManagerView FEngManagerView::Get()
 {
-    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::FEngManager));
+    auto** slot = reinterpret_cast<native::FEngManager**>(GameMemory::Rebase(game::address::global::FEngManager));
     if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot))
         return FEngManagerView(nullptr);
-    return FEngManagerView(GameMemory::IsReadable(*static_cast<void**>(*slot)) ? *slot : nullptr);
+    return FEngManagerView(GameMemory::IsReadable(game::Field<void*>(*slot, 0u)) ? *slot : nullptr);
 }
 FEPackageView FEngManagerView::FindPackage(
 const char* name) const
 {
-    using Find = void*(CPA_THISCALL*)(void*, const char*);
+    using Find = native::FEPackage*(CPA_THISCALL*)(native::FEngManager*, const char*);
     const auto find = GameMemory::RebasedFunction<Find>(game::address::function::FEngFindPackage);
     return FEPackageView(
     m_manager && name && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(find)) ? find(m_manager, name)

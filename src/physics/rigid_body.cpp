@@ -15,8 +15,9 @@ bool IRigidBodyView::StopMotion() const
     using SetVectorFn = void(CPA_THISCALL*)(void*, const Vector3*);
     const auto setAngular = GameMemory::VirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetAngularVelocity);
     const auto setLinear = GameMemory::VirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetLinearVelocity);
-    if (!setAngular || !setLinear || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setAngular)) || !
-        GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setLinear)))
+    if (
+    !setAngular || !setLinear || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setAngular)) ||
+    !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setLinear)))
     {
         return false;
     }
@@ -29,54 +30,68 @@ bool IRigidBodyView::StopMotion() const
 
 namespace
 {
-bool IsWritableObject(void* object, std::size_t size)
+bool IsWritableObject(
+void* object, std::size_t size)
 {
     MEMORY_BASIC_INFORMATION info{};
-    if (!object || !VirtualQuery(object, &info, sizeof(info)) || info.State != MEM_COMMIT || (
-            info.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+    if (
+    !object || !VirtualQuery(object, &info, sizeof(info)) || info.State != MEM_COMMIT ||
+    (info.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
     {
         return false;
     }
     const auto protection = info.Protect & platform::PageProtectionMask;
     const auto start = reinterpret_cast<std::uintptr_t>(object);
     const auto end = reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize;
-    return (protection == PAGE_READWRITE || protection == PAGE_WRITECOPY || protection == PAGE_EXECUTE_READWRITE ||
-            protection == PAGE_EXECUTE_WRITECOPY) && start <= end && size <= end - start;
+    return (
+           protection == PAGE_READWRITE || protection == PAGE_WRITECOPY || protection == PAGE_EXECUTE_READWRITE ||
+           protection == PAGE_EXECUTE_WRITECOPY) &&
+           start <= end && size <= end - start;
 }
 
-}
-RigidBodyView RigidBodyView::Find(native::ISimable* player)
+} // namespace
+RigidBodyView RigidBodyView::Find(
+native::ISimable* player)
 {
     // ISimable::GetRigidBody returns the secondary IRigidBody at RigidBody+48h.
-    if (!GameMemory::IsReadable(player, game::layout::SimableRigidBody + sizeof(void*)) || GameMemory::VirtualFunction<
-            void*>(player, game::slot::SimableGetRigidBody) != reinterpret_cast<void*>(GameMemory::Rebase(
-            game::address::function::SimableGetRigidBody
-        )))
+    if (
+    !GameMemory::IsReadable(player, game::layout::SimableRigidBody + sizeof(void*)) ||
+    GameMemory::VirtualFunction<void*>(player, game::slot::SimableGetRigidBody) !=
+    reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::SimableGetRigidBody)))
     {
         return RigidBodyView{};
     }
     auto* rigid = game::Field<std::uint8_t*>(player, game::layout::SimableRigidBody);
-    if (reinterpret_cast<std::uintptr_t>(rigid) < game::layout::RigidBodyInterface || GameMemory::VirtualFunction<void
-            *>(rigid, game::slot::RigidBodyGetSimable) != reinterpret_cast<void*>(GameMemory::Rebase(
-            game::address::function::RigidBodyGetSimable
-        )))
+    if (
+    reinterpret_cast<std::uintptr_t>(rigid) < game::layout::RigidBodyInterface ||
+    GameMemory::VirtualFunction<void*>(rigid, game::slot::RigidBodyGetSimable) !=
+    reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::RigidBodyGetSimable)))
     {
         return RigidBodyView{};
     }
-    void* body = rigid - game::layout::RigidBodyInterface;
-    if (!IsWritableObject(body, game::layout::RigidBodyExclusionMask + sizeof(std::uint32_t)) || game::Field<void*>(
-            body,
-            game::layout::RigidBodySimable
-        ) != player)
+    auto* body = reinterpret_cast<native::RigidBody*>(rigid - game::layout::RigidBodyInterface);
+    if (
+    !IsWritableObject(body, game::layout::RigidBodyExclusionMask + sizeof(std::uint32_t)) ||
+    game::Field<void*>(body, game::layout::RigidBodySimable) != player)
     {
         return RigidBodyView{};
     }
     return RigidBodyView(body);
 }
 
-bool WColliderView::IsWritable() const { return IsWritableObject(m_object, game::layout::WorldColliderSize); }
-std::uint32_t WColliderView::GetExclusionMask() const { return game::Field<std::uint32_t>(m_object, game::layout::WorldColliderExclusionMask); }
-void WColliderView::SetExclusionMask(std::uint32_t mask) const { game::Field<std::uint32_t>(m_object, game::layout::WorldColliderExclusionMask) = mask; }
+bool WColliderView::IsWritable() const
+{
+    return IsWritableObject(m_object, game::layout::WorldColliderSize);
+}
+std::uint32_t WColliderView::GetExclusionMask() const
+{
+    return game::Field<std::uint32_t>(m_object, game::layout::WorldColliderExclusionMask);
+}
+void WColliderView::SetExclusionMask(
+std::uint32_t mask) const
+{
+    game::Field<std::uint32_t>(m_object, game::layout::WorldColliderExclusionMask) = mask;
+}
 void WColliderView::ClearCache() const
 {
     using Clear = void(CPA_THISCALL*)(void*);
@@ -84,8 +99,16 @@ void WColliderView::ClearCache() const
 }
 WColliderView RigidBodyView::GetWorldCollider() const
 {
-    return WColliderView(m_object ? game::Field<void*>(m_object, game::layout::RigidBodyWorldCollider) : nullptr);
+    return WColliderView(
+    m_object ? game::Field<native::WCollider*>(m_object, game::layout::RigidBodyWorldCollider) : nullptr);
 }
-std::uint32_t RigidBodyView::GetExclusionMask() const { return game::Field<std::uint32_t>(m_object, game::layout::RigidBodyExclusionMask); }
-void RigidBodyView::SetExclusionMask(std::uint32_t mask) const { game::Field<std::uint32_t>(m_object, game::layout::RigidBodyExclusionMask) = mask; }
+std::uint32_t RigidBodyView::GetExclusionMask() const
+{
+    return game::Field<std::uint32_t>(m_object, game::layout::RigidBodyExclusionMask);
+}
+void RigidBodyView::SetExclusionMask(
+std::uint32_t mask) const
+{
+    game::Field<std::uint32_t>(m_object, game::layout::RigidBodyExclusionMask) = mask;
+}
 } // namespace cpa::nfs

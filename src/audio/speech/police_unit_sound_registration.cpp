@@ -1,5 +1,5 @@
-#include "audio/speech/police_unit_sound_registration.hpp"
 #include "platform/mw05/types.hpp"
+#include "audio/speech/police_unit_sound_registration.hpp"
 
 #include "platform/game_memory.hpp"
 
@@ -44,7 +44,8 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
         if (ownsActivityAttachment_ && m_speech.IsSupportedActivity(activity_) && GameMemory::IsReadable(vehicle_))
         {
             update.detachAttempted = true;
-            update.detachSucceeded = m_speech.DetachObject(activity_, vehicle_);
+            update.detachSucceeded =
+            m_speech.DetachObject(activity_, reinterpret_cast<native::SimInterface*>(vehicle_));
         }
         else
         {
@@ -71,11 +72,11 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
     update.attachAttempted = true;
     update.activity = desiredActivity;
     update.vehicle = playerVehicle;
-    update.activityAlreadyAttached = m_speech.IsObjectAttached(desiredActivity, playerVehicle);
-    update.activityAttachSucceeded = update.activityAlreadyAttached || m_speech.AttachObject(
-                                         desiredActivity,
-                                         playerVehicle
-                                     );
+    update.activityAlreadyAttached =
+    m_speech.IsObjectAttached(desiredActivity, reinterpret_cast<native::SimInterface*>(playerVehicle));
+    update.activityAttachSucceeded =
+    update.activityAlreadyAttached ||
+    m_speech.AttachObject(desiredActivity, reinterpret_cast<native::SimInterface*>(playerVehicle));
     const bool ownsActivityAttachment = update.activityAttachSucceeded && !update.activityAlreadyAttached;
     if (update.activityAttachSucceeded)
     {
@@ -112,7 +113,7 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
         }
         if (ownsActivityAttachment)
         {
-            m_speech.DetachObject(desiredActivity, playerVehicle);
+            m_speech.DetachObject(desiredActivity, reinterpret_cast<native::SimInterface*>(playerVehicle));
         }
     }
     return update;
@@ -148,7 +149,7 @@ native::ISimable* PoliceUnitSoundRegistration::Simable() const
     return simable_;
 }
 
-void* PoliceUnitSoundRegistration::VoiceActor() const
+native::EAXCop* PoliceUnitSoundRegistration::VoiceActor() const
 {
     return voiceActor_;
 }

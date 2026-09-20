@@ -1,3 +1,4 @@
+#include "career/career_race_database.hpp"
 #include "career/race_bin.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/game_memory.hpp"
@@ -16,35 +17,12 @@ bool GRaceBinView::IsValid() const
 GRaceBinView GRaceBinView::Find(
 unsigned number)
 {
-    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(Profile::Database));
-    if (
-    !GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, Profile::DatabaseBinsExtent) ||
-    !GameMemory::MatchesCode(Menu::FindBin, Menu::FindBinSignature))
-        return GRaceBinView{};
-    using FindBin = native::GRaceBin*(CPA_THISCALL*)(void*, unsigned);
-    return GRaceBinView(GameMemory::RebasedFunction<FindBin>(Menu::FindBin)(*slot, number));
+    return CareerRaceDatabaseView::Get().FindBin(number);
 }
-
 GRaceBinView GRaceBinView::FindForEvent(
 native::GRaceParameters* parameters)
 {
-    if (!GameMemory::IsReadable(parameters, Profile::ParametersParent + sizeof(void*)))
-        return GRaceBinView{};
-    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(Profile::Database));
-    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, Profile::DatabaseBinsExtent))
-        return GRaceBinView{};
-    const auto count = game::Field<std::uint32_t>(*slot, Profile::BinCount);
-    auto* bins = game::Field<std::uint8_t*>(*slot, Profile::Bins);
-    const auto* parent = game::Field<void*>(parameters, Profile::ParametersParent);
-    if (!parent || !count || count > Profile::MaximumBins || !GameMemory::IsReadable(bins, count * Profile::BinSize))
-        return GRaceBinView{};
-    for (std::uint32_t i = 0; i < count; ++i)
-    {
-        auto* bin = bins + i * Profile::BinSize;
-        if (game::Field<void*>(bin, Profile::BinParent) == parent)
-            return GRaceBinView(reinterpret_cast<native::GRaceBin*>(bin));
-    }
-    return GRaceBinView{};
+    return CareerRaceDatabaseView::Get().FindBinForEvent(parameters);
 }
 
 int GRaceBinView::GetNumber() const

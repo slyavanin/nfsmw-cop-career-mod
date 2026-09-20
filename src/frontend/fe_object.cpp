@@ -88,7 +88,7 @@ bool FEObjectView::IsValid() const
 FEObjectView FEObjectView::Clone(
 bool copyChildren) const
 {
-    using Clone = void*(CPA_THISCALL*)(void*, bool);
+    using Clone = native::FEObject*(CPA_THISCALL*)(native::FEObject*, bool);
     const auto clone =
     IsValid() ? GameMemory::ExecutableVirtualFunction<Clone>(m_object, game::slot::FEObjectClone) : nullptr;
     return FEObjectView(clone ? clone(m_object, copyChildren) : nullptr);

@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include "platform/calling_conventions.hpp"
 #include <cstdint>
 namespace cpa::nfs
@@ -10,24 +11,24 @@ class GridMenuOptionView final
 {
 public:
     explicit GridMenuOptionView(
-    void* object = nullptr) :
+    native::GridMenuOption* object = nullptr) :
         m_object(object)
     {
     }
     static GridMenuOptionView Create(std::uint32_t icon, std::uint32_t language);
-    void* GetNativeObject() const
+    native::GridMenuOption* GetNativeObject() const
     {
         return m_object;
     }
 
 private:
-    void* m_object;
+    native::GridMenuOption* m_object;
 };
 class GridMenuView final
 {
 public:
     explicit GridMenuView(
-    void* object) :
+    native::GridMenu* object) :
         m_object(object)
     {
     }
@@ -38,6 +39,6 @@ public:
     void Select(int index) const;
 
 private:
-    void* m_object;
+    native::GridMenu* m_object;
 };
 } // namespace cpa::nfs

@@ -1,6 +1,6 @@
+#include "platform/mw05/types.hpp"
 #include "pursuit/police_suspect_observation_controller.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
 #include "core/numeric_constants.hpp"
 
 #include <cstdint>
@@ -49,13 +49,12 @@ void CPoliceSuspectObservationController::Reset()
 }
 
 SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize(
-    native::IActivity* pSoundAiActivity,
-    void* pVoiceActor,
-    native::IPursuit* pPursuit,
-    native::IVehicle* pTargetVehicle,
-    bool bPursuitActive,
-    DWORD dwNow
-)
+native::IActivity* pSoundAiActivity,
+native::EAXCop* pVoiceActor,
+native::IPursuit* pPursuit,
+native::IVehicle* pTargetVehicle,
+bool bPursuitActive,
+DWORD dwNow)
 {
     SPoliceSuspectObservationUpdate update{};
     if (!bPursuitActive || !pPursuit || !pTargetVehicle || !g_pGame->pVehicles->GetVehicle(pTargetVehicle).IsValid())

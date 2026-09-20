@@ -40,7 +40,7 @@ bool EAXDispatchView::IsValid() const
 }
 void EAXDispatchView::AcknowledgePursuit() const
 {
-    using Call = void(CPA_THISCALL*)(void*);
+    using Call = void(CPA_THISCALL*)(native::SpeechDispatcher*);
     GameMemory::RebasedFunction<Call>(game::address::function::EaxDispatchAcknowledgePursuit)(m_object);
 }
 bool SetupFlowView::CanReset() const
@@ -60,13 +60,13 @@ bool SetupFlowView::CanReset() const
 }
 void SetupFlowView::Reset() const
 {
-    using Call = void(CPA_THISCALL*)(void*);
+    using Call = void(CPA_THISCALL*)(native::SetupFlow*);
     GameMemory::VirtualFunction<Call>(m_object, game::slot::FlowReset)(m_object);
 }
 void SetupFlowView::SetState(
 int state) const
 {
-    using Call = void(CPA_THISCALL*)(void*, int);
+    using Call = void(CPA_THISCALL*)(native::SetupFlow*, int);
     GameMemory::VirtualFunction<Call>(m_object, game::slot::FlowSetState)(m_object, state);
 }
 void SetupFlowView::SetType(

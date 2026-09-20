@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include <cstdint>
 namespace cpa::nfs
 {
@@ -8,7 +9,7 @@ class SetupFlowView final
 {
 public:
     explicit SetupFlowView(
-    void* object) :
+    native::SetupFlow* object) :
         m_object(object)
     {
     }
@@ -25,13 +26,13 @@ public:
     void SetStage(int stage) const;
 
 private:
-    void* m_object;
+    native::SetupFlow* m_object;
 };
 class EAXDispatchView final
 {
 public:
     explicit EAXDispatchView(
-    void* object) :
+    native::SpeechDispatcher* object) :
         m_object(object)
     {
     }
@@ -39,6 +40,6 @@ public:
     void AcknowledgePursuit() const;
 
 private:
-    void* m_object;
+    native::SpeechDispatcher* m_object;
 };
 } // namespace cpa::nfs

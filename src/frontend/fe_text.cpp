@@ -6,7 +6,7 @@
 namespace cpa::nfs
 {
 CFEText::CFEText(
-void* pNativeText) :
+native::FEText* pNativeText) :
     m_pNativeText(pNativeText)
 {
 }
@@ -17,7 +17,7 @@ bool CFEText::IsValid() const
            game::Field<int>(m_pNativeText, game::layout::FEObjectType) == game::layout::FEObjectTypeText;
 }
 
-void* CFEText::GetNativeObject() const
+native::FEText* CFEText::GetNativeObject() const
 {
     return IsValid() ? m_pNativeText : nullptr;
 }

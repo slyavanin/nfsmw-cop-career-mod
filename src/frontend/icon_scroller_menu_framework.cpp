@@ -230,7 +230,8 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     return true;
 }
 
-void* CPA_CDECL CIconScrollerMenuFramework::CreateScreen(void* pConstructorData)
+native::IconScroller* CPA_CDECL CIconScrollerMenuFramework::CreateScreen(
+FEngScreenConstructorData* pConstructorData)
 {
     return s_pInstance ? s_pInstance->OnCreateScreen(pConstructorData) : nullptr;
 }
@@ -276,7 +277,8 @@ void* CPA_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(native::IconSc
     return s_pInstance ? s_pInstance->OnAddCareerNewOption(pScreen, pOption) : nullptr;
 }
 
-void* CIconScrollerMenuFramework::OnCreateScreen(void* pConstructorData)
+native::IconScroller* CIconScrollerMenuFramework::OnCreateScreen(
+FEngScreenConstructorData* pConstructorData)
 {
     if (!m_pPreviousFactory)
     {
@@ -508,7 +510,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegis
                     reinterpret_cast<const void*>(pSetTexture)
                 ))
             {
-                FEObjectView(pObject).SetTexture(descriptor.nIconHash);
+                FEObjectView(static_cast<native::FEObject*>(pObject)).SetTexture(descriptor.nIconHash);
             }
         }
         if (descriptor.nLanguageHash != 0u)
@@ -591,7 +593,7 @@ void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScre
         void* const pText = IconScrollerView(pScreen).GetPrimaryText().GetNativeObject();
         if (GameMemory::IsReadable(pText, game::layout::FEObjectRenderState + sizeof(void*)))
         {
-            CFEText(pText).SetText(m_activeItems[nSelectedItem].pDescriptor->szSelectedLabel);
+            CFEText(static_cast<native::FEText*>(pText)).SetText(m_activeItems[nSelectedItem].pDescriptor->szSelectedLabel);
         }
     }
 

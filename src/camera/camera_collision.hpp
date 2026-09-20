@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include "physics/rigid_body.hpp"
 namespace cpa::nfs
 {
@@ -8,15 +9,15 @@ class CameraCollisionView final
 {
 public:
     explicit CameraCollisionView(
-    void* object) :
+    native::CameraCollision* object) :
         m_object(object)
     {
     }
     WColliderView GetWorldCollider() const;
     // Entry point validated by collision hook installation.
-    bool Correct(void* position, void* target) const;
+    bool Correct(native::CameraVector* position, native::CameraVector* target) const;
 
 private:
-    void* m_object;
+    native::CameraCollision* m_object;
 };
 } // namespace cpa::nfs

@@ -13,14 +13,15 @@ constexpr std::uint32_t kBlueCycleEnd = 2u;
 constexpr std::uint32_t kRedCycleBegin = 4u;
 constexpr std::uint32_t kRedCycleEnd = 6u;
 
-using TSetUIObjectColor = void(CPA_CDECL*)(void*, std::uint32_t);
+using TSetUIObjectColor = void(CPA_CDECL*)(native::FEObject*, std::uint32_t);
 
 constexpr std::uint32_t kPatrolColor = 0xFFCCCCCCu;
 constexpr std::uint32_t kPursuitBlue = 0xFF0000FFu;
 constexpr std::uint32_t kPursuitRed = 0xFFA00000u;
 } // namespace
 
-CHudMinimap::CHudMinimap(void* pNativeMinimap) :
+CHudMinimap::CHudMinimap(
+native::HudMinimap* pNativeMinimap) :
     m_pNativeMinimap(pNativeMinimap)
 {
 }
@@ -36,12 +37,13 @@ bool CHudMinimap::IsValid() const
            ));
 }
 
-void* CHudMinimap::GetNativeObject() const
+native::HudMinimap* CHudMinimap::GetNativeObject() const
 {
     return IsValid() ? m_pNativeMinimap : nullptr;
 }
 
-void* CHudMinimap::GetPlayerMarker(EPlayerMinimapMarker marker) const
+native::FEObject* CHudMinimap::GetPlayerMarker(
+EPlayerMinimapMarker marker) const
 {
     if (!IsValid())
     {
@@ -50,7 +52,7 @@ void* CHudMinimap::GetPlayerMarker(EPlayerMinimapMarker marker) const
     const std::size_t offset = marker == ePMM_Overlay
                                    ? game::layout::HudMinimapPlayerMarkerOverlay
                                    : game::layout::HudMinimapPlayerMarker;
-    void* pMarker = game::Field<void*>(m_pNativeMinimap, offset);
+    native::FEObject* pMarker = game::Field<native::FEObject*>(m_pNativeMinimap, offset);
     return GameMemory::IsReadable(pMarker) ? pMarker : nullptr;
 }
 
@@ -61,7 +63,7 @@ std::uint32_t CHudMinimap::GetColorCycle() const
 
 void CHudMinimap::UpdatePoliceVehicle(native::IVehicle* pVehicle, bool bypassPursuitVisibilityGate) const
 {
-    using UpdateFn = void(CPA_THISCALL*)(void*, void*);
+    using UpdateFn = void(CPA_THISCALL*)(native::HudMinimap*, native::IVehicle*);
     const auto update = reinterpret_cast<UpdateFn>(GameMemory::Rebase(
         game::address::function::UpdateMinimapPoliceVehicle
     ));
@@ -109,7 +111,8 @@ std::uint32_t CHudMinimap::ResolvePolicePlayerColor(EPolicePlayerMinimapState st
     return kPatrolColor;
 }
 
-bool CHudMinimap::SetMarkerColor(void* pMarker, std::uint32_t color) const
+bool CHudMinimap::SetMarkerColor(
+native::FEObject* pMarker, std::uint32_t color) const
 {
     if (!GameMemory::IsReadable(pMarker))
     {

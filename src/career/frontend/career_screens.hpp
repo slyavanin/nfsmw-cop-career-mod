@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include <cstdint>
 namespace cpa::nfs
 {
@@ -7,7 +8,7 @@ class BountyOptionView final
 {
 public:
     explicit BountyOptionView(
-    void* object) :
+    native::BountyOption* object) :
         m_object(object)
     {
     }
@@ -16,13 +17,13 @@ public:
     unsigned GetEventIndex() const;
 
 private:
-    void* m_object;
+    native::BountyOption* m_object;
 };
 class BountyScreenView final
 {
 public:
     explicit BountyScreenView(
-    void* object) :
+    native::BountyScreen* object) :
         m_object(object)
     {
     }
@@ -30,13 +31,13 @@ public:
     const char* GetPackageName() const;
 
 private:
-    void* m_object;
+    native::BountyScreen* m_object;
 };
 class ReputationOverviewView final
 {
 public:
     explicit ReputationOverviewView(
-    void* object) :
+    native::ReputationOverview* object) :
         m_object(object)
     {
     }
@@ -44,6 +45,6 @@ public:
     const char* GetPackageName() const;
 
 private:
-    void* m_object;
+    native::ReputationOverview* m_object;
 };
 } // namespace cpa::nfs

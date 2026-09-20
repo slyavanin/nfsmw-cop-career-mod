@@ -1,3 +1,4 @@
+#include "platform/mw05/types.hpp"
 #include "audio/speech/speech_objects.hpp"
 #include "audio/speech/voice_registry.hpp"
 #include "audio/speech/police_speech_events.hpp"
@@ -15,7 +16,7 @@ native::IActivity* SoundAIView::GetActivity() const
         return nullptr;
     }
     return reinterpret_cast<native::IActivity*>(
-    static_cast<std::uint8_t*>(m_object) + game::layout::SoundAiActivityInterface);
+    reinterpret_cast<std::uint8_t*>(m_object) + game::layout::SoundAiActivityInterface);
 }
 
 SoundAIView SoundAIView::FromActivity(
@@ -26,7 +27,7 @@ native::IActivity* activity)
         return SoundAIView{};
     }
     auto* primary = reinterpret_cast<std::uint8_t*>(activity) - game::layout::SoundAiActivityInterface;
-    return SoundAIView(primary);
+    return SoundAIView(reinterpret_cast<native::SoundAI*>(primary));
 }
 
 bool SoundAIView::IsSupportedActivity(
@@ -64,7 +65,7 @@ bool SoundAIView::IsValid() const
         return false;
     }
     auto* activity =
-    reinterpret_cast<native::IActivity*>(static_cast<std::uint8_t*>(m_object) + game::layout::SoundAiActivityInterface);
+    reinterpret_cast<native::IActivity*>(reinterpret_cast<std::uint8_t*>(m_object) + game::layout::SoundAiActivityInterface);
     return IsSupportedActivity(activity);
 }
 
@@ -85,7 +86,7 @@ std::size_t slot) const
 {
     if (!IsValid() || slot >= game::slot::EaxCopMethodCount)
         return 0u;
-    auto** table = *static_cast<void***>(m_object);
+    auto** table = *reinterpret_cast<void***>(m_object);
     return GameMemory::IsExecutableAddress(table[slot]) ? reinterpret_cast<std::uintptr_t>(table[slot]) : 0u;
 }
 bool EAXCopView::SetupBullhorn() const
@@ -125,37 +126,37 @@ float distance, bool hasSight) const
     game::Field<bool>(m_object, game::layout::EaxCopActive) = true;
     game::Field<bool>(m_object, game::layout::EaxCopHasSight) = hasSight;
 }
-void* SoundAIView::GetDispatcher() const
+native::SpeechDispatcher* SoundAIView::GetDispatcher() const
 {
-    return game::Field<void*>(m_object, game::layout::SoundAiDispatch);
+    return game::Field<native::SpeechDispatcher*>(m_object, game::layout::SoundAiDispatch);
 }
-void* SoundAIView::GetLeader() const
+native::EAXCop* SoundAIView::GetLeader() const
 {
-    return game::Field<void*>(m_object, game::layout::SoundAiLeader);
+    return game::Field<native::EAXCop*>(m_object, game::layout::SoundAiLeader);
 }
-void* SoundAIView::GetLatestCop() const
+native::EAXCop* SoundAIView::GetLatestCop() const
 {
-    return game::Field<void*>(m_object, game::layout::SoundAiLatestCop);
+    return game::Field<native::EAXCop*>(m_object, game::layout::SoundAiLatestCop);
 }
 native::IPursuit* SoundAIView::GetPursuit() const
 {
     return game::Field<native::IPursuit*>(m_object, game::layout::SoundAiPursuit);
 }
-void* SoundAIView::GetAiPursuit() const
+native::IPursuit* SoundAIView::GetAiPursuit() const
 {
-    return game::Field<void*>(m_object, game::layout::SoundAiAiPursuit);
+    return game::Field<native::IPursuit*>(m_object, game::layout::SoundAiAiPursuit);
 }
-void* SoundAIView::GetStrategyFlow() const
+native::StrategyFlow* SoundAIView::GetStrategyFlow() const
 {
-    return game::Field<void*>(m_object, game::layout::SoundAiStrategyFlow);
+    return game::Field<native::StrategyFlow*>(m_object, game::layout::SoundAiStrategyFlow);
 }
-void* SoundAIView::GetRoadblockFlow() const
+native::RoadblockFlow* SoundAIView::GetRoadblockFlow() const
 {
-    return game::Field<void*>(m_object, game::layout::SoundAiRoadblockFlow);
+    return game::Field<native::RoadblockFlow*>(m_object, game::layout::SoundAiRoadblockFlow);
 }
-void* SoundAIView::GetSetupFlow() const
+native::SetupFlow* SoundAIView::GetSetupFlow() const
 {
-    return game::Field<void*>(m_object, game::layout::SoundAiSetupFlow);
+    return game::Field<native::SetupFlow*>(m_object, game::layout::SoundAiSetupFlow);
 }
 std::uint32_t SoundAIView::GetFlags() const
 {
@@ -193,7 +194,7 @@ bool SoundAIView::DescribeVehiclePaint(
 native::IVehicle* vehicle) const
 {
     using SoundAI = game::mw05::SoundAI;
-    auto*& description = game::Field<void*>(m_object, SoundAI::PaintDescription);
+    auto*& description = game::Field<VehiclePaintDescription*>(m_object, SoundAI::PaintDescription);
     if (
     !GameMemory::MatchesCode(SoundAI::DescribeVehiclePaint, SoundAI::DescribeVehiclePaintSignature) ||
     !GameMemory::MatchesCode(SoundAI::Allocate, SoundAI::AllocateSignature))
@@ -203,15 +204,15 @@ native::IVehicle* vehicle) const
     if (!description)
     {
         // Use the allocator paired with SoundAI's native cleanup (652B00).
-        description = GameMemory::RebasedFunction<void*(CPA_CDECL*)(unsigned)>(SoundAI::Allocate)(8u);
+        description = static_cast<VehiclePaintDescription*>(GameMemory::RebasedFunction<void*(CPA_CDECL*)(unsigned)>(SoundAI::Allocate)(sizeof(VehiclePaintDescription)));
     }
-    if (!GameMemory::IsReadable(description, 8))
+    if (!GameMemory::IsReadable(description, sizeof(VehiclePaintDescription)))
     {
         return false;
     }
-    game::Field<std::uint32_t>(description, SoundAI::DescriptionColor) = 0;
-    game::Field<std::uint32_t>(description, SoundAI::DescriptionFlags) = 0;
-    GameMemory::RebasedFunction<bool(CPA_THISCALL*)(void*, native::IVehicle*, void*)>(SoundAI::DescribeVehiclePaint)(
+    description->color = 0;
+    description->flags = 0;
+    GameMemory::RebasedFunction<bool(CPA_THISCALL*)(void*, native::IVehicle*, VehiclePaintDescription*)>(SoundAI::DescribeVehiclePaint)(
     m_object, vehicle, description);
 
     return true;
@@ -254,9 +255,9 @@ int SoundAIView::GetStreet() const
 {
     return game::Field<int>(m_object, game::mw05::SoundAI::Street);
 }
-void* SoundAIView::GetPaintDescription() const
+VehiclePaintDescription* SoundAIView::GetPaintDescription() const
 {
-    return game::Field<void*>(m_object, game::mw05::SoundAI::PaintDescription);
+    return game::Field<VehiclePaintDescription*>(m_object, game::mw05::SoundAI::PaintDescription);
 }
 void* SoundAIView::GetModelAttributes() const
 {
@@ -385,7 +386,7 @@ EPoliceSuspectManeuver maneuver) const
 bool SoundAIView::ReadVoiceActors(
 VoiceActorPair** begin, VoiceActorPair** end) const
 {
-    void* soundAi = GetNativeObject();
+    native::SoundAI* soundAi = GetNativeObject();
     constexpr int kMaximumVoiceActors = 64;
     if (!soundAi)
     {
@@ -445,7 +446,7 @@ std::uint32_t actorId) const
     GameMemory::RebasedFunction<Call>(game::address::function::SoundAiRemoveCop)(m_object, actorId);
 }
 bool SoundAIView::MakeLeader(
-void* actor) const
+native::EAXCop* actor) const
 {
     using Call = bool(CPA_THISCALL*)(void*, void*);
     return GameMemory::RebasedFunction<Call>(game::address::function::SoundAiMakeLeader)(m_object, actor);

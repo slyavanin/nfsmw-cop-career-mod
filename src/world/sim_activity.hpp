@@ -7,20 +7,20 @@ namespace cpa::nfs
 class AttachableView final
 {
 public:
-    static bool IsUsableObject(void* object);
-    static AttachableView Resolve(void* object);
-    void* GetNativeObject() const
+    static bool IsUsableObject(native::SimInterface* object);
+    static AttachableView Resolve(native::SimInterface* object);
+    native::SimAttachable* GetNativeObject() const
     {
         return m_object;
     }
 
 private:
     explicit AttachableView(
-    void* object) :
+    native::SimAttachable* object) :
         m_object(object)
     {
     }
-    void* m_object;
+    native::SimAttachable* m_object;
 };
 class SimActivityView final
 {
@@ -31,8 +31,8 @@ public:
     {
     }
     bool Contains(AttachableView object) const;
-    bool Attach(void* object) const;
-    bool Detach(void* object) const;
+    bool Attach(native::SimInterface* object) const;
+    bool Detach(native::SimInterface* object) const;
 
 private:
     native::IActivity* m_activity;

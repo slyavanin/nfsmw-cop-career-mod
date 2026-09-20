@@ -55,7 +55,7 @@ bool MusicFlowView::TryStartPursuitMusic() const
     !GameMemory::MatchesCode(
     game::address::function::MusicFlowTryStartPursuitMusic, profile::kExpectedMusicFlowTryStartPursuitPrologue))
         return false;
-    using Start = bool(CPA_THISCALL*)(void*);
+    using Start = bool(CPA_THISCALL*)(native::MusicFlow*);
     return GameMemory::RebasedFunction<Start>(game::address::function::MusicFlowTryStartPursuitMusic)(m_object);
 }
 bool MusicFlowView::StartInteractive(
@@ -66,7 +66,7 @@ std::uint32_t event) const
     !GameMemory::MatchesCode(
     game::address::function::MusicFlowStartInteractive, profile::kExpectedMusicFlowStartInteractivePrologue))
         return false;
-    using Start = void(CPA_THISCALL*)(void*, std::uint32_t);
+    using Start = void(CPA_THISCALL*)(native::MusicFlow*, std::uint32_t);
     GameMemory::RebasedFunction<Start>(game::address::function::MusicFlowStartInteractive)(m_object, event);
     return true;
 }
@@ -77,7 +77,7 @@ std::uint32_t event) const
     !IsValid() || !GameMemory::MatchesCode(
                   game::address::function::MusicFlowStartLicensed, profile::kExpectedMusicFlowStartLicensedPrologue))
         return false;
-    using Start = void(CPA_THISCALL*)(void*, std::uint32_t);
+    using Start = void(CPA_THISCALL*)(native::MusicFlow*, std::uint32_t);
     GameMemory::RebasedFunction<Start>(game::address::function::MusicFlowStartLicensed)(m_object, event);
     return true;
 }

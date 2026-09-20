@@ -1,6 +1,6 @@
+#include "platform/mw05/types.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
 
 #include "audio/sound_system.hpp"
 #include "pursuit/backup/backup_component.hpp"
@@ -370,8 +370,8 @@ void CPursuitSystem::UpdateController()
         g_pGame->pPlayer->PolicePlayer().GetAttachable().Reset();
         g_pGame->pPlayer->PolicePlayer().SetAIObject(nullptr);
     }
-    void* playerAiComObject = g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, game::layout::ComObjectSize)
-                                  ? *reinterpret_cast<void**>(
+    native::SimObject* playerAiComObject = g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, game::layout::ComObjectSize)
+                                  ? *reinterpret_cast<native::SimObject**>(
                                       reinterpret_cast<std::uint8_t*>(playerVehicle) + sizeof(void*))
                                   : nullptr;
     g_pGame->pPlayer->PolicePlayer().SetAIObject(
@@ -644,7 +644,7 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
     int soundNearestCopDecimeters = -1;
     int soundObservationCount = -1;
     int soundPerpSpeedMph = -1;
-    void* soundAi = nullptr;
+    native::SoundAI* soundAi = nullptr;
     void* managerSupportPursuit = nullptr;
     const auto manager = g_pGame->pAI->GetCopManager(g_pGame->pAI->GetCopManager().GetNativeObject());
     managerActiveCount = manager.GetActivePoliceCount();

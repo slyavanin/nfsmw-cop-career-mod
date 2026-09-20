@@ -1,6 +1,7 @@
+#include "audio/speech/speech_objects.hpp"
+#include "platform/mw05/types.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
 
 #include "audio/audio_constants.hpp"
 #include "audio/music/police_pursuit_music.hpp"
@@ -138,7 +139,7 @@ void CSoundSystem::SynchronizePlayerSoundAiRegistration(
 void CSoundSystem::SynchronizePoliceRadioContext()
 {
     native::IActivity* soundActivity = PlayerVoice().Activity();
-    void* voiceActor = PlayerVoice().VoiceActor();
+    native::EAXCop* voiceActor = PlayerVoice().VoiceActor();
     native::IPursuit* pursuit = g_pGame->pAI->GetPursuit(g_pGame->pPursuit->Pursuit().NativePursuit()).IsValid()
                                     ? g_pGame->pPursuit->Pursuit().NativePursuit()
                                     : nullptr;
@@ -153,7 +154,7 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         const auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(
             g_pGame->pAI->GetPursuit(pursuit).GetTargetSimable()
         );
-        void* soundAi = pSpeech->ResolvePrimary(soundActivity);
+        native::SoundAI* soundAi = pSpeech->ResolvePrimary(soundActivity);
         if (soundAi && target && target->lastPursuitHeat >= 1.0f)
         {
             game::Field<int>(soundAi, game::layout::SoundAiHeat) = static_cast<int>(target->lastPursuitHeat);
@@ -176,7 +177,7 @@ void CSoundSystem::SynchronizePoliceRadioContext()
     // to promote PlayerCar's selected target. Maintain the two native
     // slots here every gameplay frame, immediately before MusicFlow reads
     // them below.
-    void* soundAi = pSpeech->ResolvePrimary(soundActivity);
+    native::SoundAI* soundAi = pSpeech->ResolvePrimary(soundActivity);
     const auto promotion = Radio().PromoteAfterNativeSync(soundAi);
     // The new pursuit must own both native slots before publishing offender
     // Heat/sight. The next start-report tick then sees this pursuit's data.
@@ -730,7 +731,8 @@ void CSoundSystem::SynchronizeSuspectObservations(DWORD now)
     g_pGame->pPlatform->LogMessage(line);
 }
 
-void CSoundSystem::OnSoundAiSyncPursuit(void* soundAi)
+void CSoundSystem::OnSoundAiSyncPursuit(
+native::SoundAI* soundAi)
 {
     if (!g_pGame->pPlatform->Hooks().m_pSoundAiSyncPursuit)
     {
@@ -801,7 +803,8 @@ void CSoundSystem::OnSoundAiSyncPursuit(void* soundAi)
     }
 }
 
-void CSoundSystem::OnSoundAiUpdateVoiceActors(void* soundAi)
+void CSoundSystem::OnSoundAiUpdateVoiceActors(
+native::SoundAI* soundAi)
 {
     if (!g_pGame->pPlatform->Hooks().m_pSoundAiUpdateVoiceActors)
     {
@@ -845,7 +848,8 @@ void CSoundSystem::OnSoundAiUpdateVoiceActors(void* soundAi)
     }
 }
 
-void CSoundSystem::OnSoundAiUpdatePoliceVehicles(void* soundAi)
+void CSoundSystem::OnSoundAiUpdatePoliceVehicles(
+native::SoundAI* soundAi)
 {
     if (!g_pGame->pPlatform->Hooks().m_pSoundAiUpdatePoliceVehicles)
     {
@@ -866,8 +870,8 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(void* soundAi)
     }
 
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
-    const void* soundPursuit = game::Field<void*>(soundAi, game::layout::SoundAiPursuit);
-    const void* soundAiPursuit = game::Field<void*>(soundAi, game::layout::SoundAiAiPursuit);
+    const auto* soundPursuit = nfs::SoundAIView(soundAi).GetPursuit();
+    const auto* soundAiPursuit = nfs::SoundAIView(soundAi).GetAiPursuit();
     if ((pursuit != soundPursuit && pursuit != soundAiPursuit) || !g_pGame->pAI->GetPursuit(pursuit).IsValid())
     {
         return;
@@ -909,7 +913,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(void* soundAi)
     }
 }
 
-void CSoundSystem::OnMusicFlowSetControl(void* musicFlow, const void* message)
+void CSoundSystem::OnMusicFlowSetControl(native::MusicFlow* musicFlow, const void* message)
 {
     if (!g_pGame->pPlatform->Hooks().m_pMusicFlowSetControl)
     {
@@ -924,7 +928,7 @@ void CSoundSystem::OnMusicFlowSetControl(void* musicFlow, const void* message)
     g_pGame->pPlatform->Hooks().m_pMusicFlowSetControl(musicFlow, effectiveMessage);
 }
 
-void CSoundSystem::OnMusicFlowStopInteractive(void* musicFlow)
+void CSoundSystem::OnMusicFlowStopInteractive(native::MusicFlow* musicFlow)
 {
     if (!g_pGame->pPlatform->Hooks().m_pMusicFlowStopInteractive)
     {
@@ -938,7 +942,7 @@ void CSoundSystem::OnMusicFlowStopInteractive(void* musicFlow)
     g_pGame->pPlatform->Hooks().m_pMusicFlowStopInteractive(musicFlow);
 }
 
-void CSoundSystem::OnMusicFlowStartLicensed(void* musicFlow, std::uint32_t eventId)
+void CSoundSystem::OnMusicFlowStartLicensed(native::MusicFlow* musicFlow, std::uint32_t eventId)
 {
     if (!g_pGame->pPlatform->Hooks().m_pMusicFlowStartLicensed)
     {
@@ -959,7 +963,8 @@ void CSoundSystem::OnMusicFlowStartLicensed(void* musicFlow, std::uint32_t event
     g_pGame->pPlatform->Hooks().m_pMusicFlowStartLicensed(musicFlow, eventId);
 }
 
-void CSoundSystem::OnEaxCopLostVisual(void* eaxCop)
+void CSoundSystem::OnEaxCopLostVisual(
+native::EAXCop* eaxCop)
 {
     if (!g_pGame->pPlatform->Hooks().m_pEaxCopLostVisual)
     {
@@ -1095,7 +1100,8 @@ bool CSoundSystem::PlayerHasPursuitSight(native::IPursuit* pursuit)
                                              nativePursuit.IsPerpInSight());
 }
 
-bool CSoundSystem::SynchronizePlayerSpeechContext(void* soundAi)
+bool CSoundSystem::SynchronizePlayerSpeechContext(
+native::SoundAI* soundAi)
 {
     if (!g_pGame->pPursuit->PoliceRuntimeHooksActive() || !Radio().IsActive() || !soundAi || pSpeech->ResolvePrimary(
             PlayerVoice().Activity()

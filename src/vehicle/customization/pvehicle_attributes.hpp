@@ -15,7 +15,8 @@ public:
     PVehicleAttributes& operator=(const PVehicleAttributes&) = delete;
     AttributeInstanceView GetInstance()
     {
-        return AttributeInstanceView(m_constructed ? m_storage.data() : nullptr);
+        return AttributeInstanceView(
+        reinterpret_cast<native::AttributeInstance*>(m_constructed ? m_storage.data() : nullptr));
     }
 
 private:

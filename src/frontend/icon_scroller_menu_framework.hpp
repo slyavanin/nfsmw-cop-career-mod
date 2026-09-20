@@ -1,4 +1,5 @@
 #pragma once
+#include "frontend/feng_screen_metadata.hpp"
 #include "platform/mw05/types.hpp"
 
 #include "platform/mw05/virtual_slots.hpp"
@@ -110,7 +111,7 @@ public:
     }
 
 private:
-    using TScreenFactory = native::IconScroller*(CPA_CDECL*)(void* pConstructorData);
+    using TScreenFactory = native::IconScroller*(CPA_CDECL*)(FEngScreenConstructorData * pConstructorData);
     using TScreenNotify = void(CPA_THISCALL*)(
         native::IconScroller* pScreen,
         std::uint32_t nMessage,
@@ -142,7 +143,7 @@ private:
         TItemReact pPreviousReact = nullptr;
     };
 
-    static void* CPA_CDECL CreateScreen(void* pConstructorData);
+    static native::IconScroller* CPA_CDECL CreateScreen(FEngScreenConstructorData* pConstructorData);
     static std::uint32_t CPA_FASTCALL ReactItem(
         native::IconOption* pOption,
         void* pEdx,
@@ -163,7 +164,7 @@ private:
     static void CPA_FASTCALL RefreshScreen(native::IconScroller* pScreen, void* pEdx);
     static void* CPA_FASTCALL AddCareerNewOption(native::IconScroller* pScreen, void* pEdx, native::IconOption* pOption);
 
-    void* OnCreateScreen(void* pConstructorData);
+    native::IconScroller* OnCreateScreen(FEngScreenConstructorData* pConstructorData);
     std::uint32_t OnReactItem(
         native::IconOption* pOption,
         const char* szPackageName,

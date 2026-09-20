@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 namespace cpa::nfs
 {
 // Borrowed native registry. Validate both operations before exchanging a voice.
@@ -12,10 +13,10 @@ public:
 
 private:
     explicit VoiceRegistryView(
-    void* object) :
+    native::VoiceRegistry* object) :
         m_object(object)
     {
     }
-    void* m_object;
+    native::VoiceRegistry* m_object;
 };
 } // namespace cpa::nfs

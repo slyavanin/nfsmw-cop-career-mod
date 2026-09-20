@@ -6,49 +6,48 @@
 
 namespace cpa::nfs
 {
-namespace
+void CarSelectListView::Append(
+CarSelectNode* node) const
 {
-struct Node
-{
-    Node* next;
-    Node* previous;
-    std::uint32_t key;
-    std::uint8_t locked;
-    std::uint8_t padding[game::layout::CarSelectNodePadding];
-};
-
-static_assert(sizeof(Node) == game::layout::CarSelectNodeSize);
-
-void Append(Node* sentinel, Node* node)
-{
+    auto* sentinel = m_sentinel;
     node->previous = sentinel->previous;
     node->next = sentinel;
     sentinel->previous->next = node;
     sentinel->previous = node;
 }
 
-void Clear(Node* sentinel)
+void CarSelectListView::Clear() const
 {
-    using Free = void(CPA_CDECL*)(void*);
+    auto* sentinel = m_sentinel;
+    using Free = void(CPA_CDECL*)(CarSelectNode*);
     const auto free = GameMemory::RebasedFunction<Free>(game::address::function::FreeCarSelectNode);
     while (sentinel->next != sentinel)
     {
-        Node* node = sentinel->next;
+        CarSelectNode* node = sentinel->next;
         sentinel->next = node->next;
         node->next->previous = sentinel;
         free(node);
     }
 }
-} // namespace
-
-bool CarSelectIterator::Next(CarSelectEntry& entry)
+CarSelectIterator CarSelectListView::GetEntries(
+std::size_t limit) const
 {
-    if (!m_remaining || m_next == m_sentinel || !GameMemory::IsReadable(m_next, sizeof(Node)))
+    CarSelectIterator result;
+    result.m_sentinel = m_sentinel;
+    result.m_next = m_sentinel->next;
+    result.m_remaining = limit;
+    return result;
+}
+
+bool CarSelectIterator::Next(
+CarSelectEntry& entry)
+{
+    if (!m_remaining || m_next == m_sentinel || !GameMemory::IsReadable(m_next, sizeof(CarSelectNode)))
     {
         m_remaining = 0;
         return false;
     }
-    const auto* node = static_cast<const Node*>(m_next);
+    const auto* node = static_cast<const CarSelectNode*>(m_next);
     entry = {node->key, node->locked != 0};
     m_next = node->next;
     --m_remaining;
@@ -75,8 +74,8 @@ std::uint32_t CarSelectView::GetSelectedKey() const
     {
         return game::car_record::InvalidKey;
     }
-    const auto* node = game::Field<Node*>(m_screen, game::layout::CarSelectSelectedNode);
-    return GameMemory::IsReadable(node, sizeof(Node)) ? node->key : game::car_record::InvalidKey;
+    const auto* node = game::Field<CarSelectNode*>(m_screen, game::layout::CarSelectSelectedNode);
+    return GameMemory::IsReadable(node, sizeof(CarSelectNode)) ? node->key : game::car_record::InvalidKey;
 }
 
 CarSelectIterator CarSelectView::GetEntries() const
@@ -86,21 +85,20 @@ CarSelectIterator CarSelectView::GetEntries() const
     {
         return result;
     }
-    auto* sentinel = reinterpret_cast<Node*>(static_cast<std::uint8_t*>(m_screen) + game::layout::CarSelectList);
-    result.m_sentinel = sentinel;
-    result.m_next = sentinel->next;
-    result.m_remaining = game::layout::FEPlayerCarRecordCount;
-    return result;
+    auto* sentinel =
+    reinterpret_cast<CarSelectNode*>(static_cast<std::uint8_t*>(m_screen) + game::layout::CarSelectList);
+    return CarSelectListView(sentinel).GetEntries(game::layout::FEPlayerCarRecordCount);
 }
 
-bool CarSelectView::SetSelectedLocked(bool locked) const
+bool CarSelectView::SetSelectedLocked(
+bool locked) const
 {
     if (!GetPackageName())
     {
         return false;
     }
-    auto* node = game::Field<Node*>(m_screen, game::layout::CarSelectSelectedNode);
-    if (!GameMemory::IsReadable(node, sizeof(Node)))
+    auto* node = game::Field<CarSelectNode*>(m_screen, game::layout::CarSelectSelectedNode);
+    if (!GameMemory::IsReadable(node, sizeof(CarSelectNode)))
     {
         return false;
     }
@@ -109,7 +107,8 @@ bool CarSelectView::SetSelectedLocked(bool locked) const
     return true;
 }
 
-bool CarSelectView::ReplaceCatalog(const CarSelectEntry* entries, std::size_t count) const
+bool CarSelectView::ReplaceCatalog(
+const CarSelectEntry* entries, std::size_t count) const
 {
     if (!GetPackageName() || (!entries && count))
     {
@@ -117,13 +116,13 @@ bool CarSelectView::ReplaceCatalog(const CarSelectEntry* entries, std::size_t co
     }
     using Allocate = void*(CPA_CDECL*)(std::size_t);
     const auto allocate = GameMemory::RebasedFunction<Allocate>(game::address::function::AllocateCarSelectNode);
-    Node pending{};
+    CarSelectNode pending{};
     pending.next = &pending;
     pending.previous = &pending;
     bool ready = true;
     for (std::size_t i = 0; i < count; ++i)
     {
-        auto* node = static_cast<Node*>(allocate(sizeof(Node)));
+        auto* node = static_cast<CarSelectNode*>(allocate(sizeof(CarSelectNode)));
         if (!node)
         {
             ready = false;
@@ -132,27 +131,29 @@ bool CarSelectView::ReplaceCatalog(const CarSelectEntry* entries, std::size_t co
         *node = {};
         node->key = entries[i].key;
         node->locked = entries[i].locked;
-        Append(&pending, node);
+        CarSelectListView(&pending).Append(node);
     }
-    auto* sentinel = reinterpret_cast<Node*>(static_cast<std::uint8_t*>(m_screen) + game::layout::CarSelectList);
-    Clear(sentinel);
+    auto* sentinel =
+    reinterpret_cast<CarSelectNode*>(static_cast<std::uint8_t*>(m_screen) + game::layout::CarSelectList);
+    CarSelectListView(sentinel).Clear();
     game::Field<void*>(m_screen, game::layout::CarSelectSelectedNode) = nullptr;
     if (!ready)
     {
-        Clear(&pending);
+        CarSelectListView(&pending).Clear();
         return false;
     }
     while (pending.next != &pending)
     {
-        Node* node = pending.next;
+        CarSelectNode* node = pending.next;
         pending.next = node->next;
         node->next->previous = &pending;
-        Append(sentinel, node);
+        CarSelectListView(sentinel).Append(node);
     }
     return true;
 }
 
-void CarSelectView::RestoreSelection(std::size_t count) const
+void CarSelectView::RestoreSelection(
+std::size_t count) const
 {
     auto& selection = game::Field<int>(m_screen, game::layout::CarSelectSelectionIndex);
     if (selection < 0 || static_cast<std::size_t>(selection) >= count)

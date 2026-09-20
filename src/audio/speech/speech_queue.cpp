@@ -8,7 +8,7 @@ namespace cpa::nfs
 {
 using Profile = game::mw05::SoundAI;
 bool SpeechEventView::Matches(
-void* actor, std::uintptr_t descriptor) const
+native::EAXCop* actor, std::uintptr_t descriptor) const
 {
     // 713CEE: descriptor at +0; 713CFA: actor at +0C.
     return GameMemory::IsReadable(m_object, Profile::SpeechEventExtent) &&
@@ -16,7 +16,7 @@ void* actor, std::uintptr_t descriptor) const
            (!descriptor || game::Field<std::uintptr_t>(m_object, Profile::EventDescriptor) == GameMemory::Rebase(descriptor));
 }
 SpeechSearchResult SpeechQueueView::Find(
-void* actor, std::uintptr_t descriptor) const
+native::EAXCop* actor, std::uintptr_t descriptor) const
 {
     if (!GameMemory::IsReadable(m_object, 8))
         return SpeechSearchResult::Unreadable;
@@ -28,29 +28,31 @@ void* actor, std::uintptr_t descriptor) const
     if (bytes > 4096u || bytes % sizeof(void*) || !GameMemory::IsReadable(first, bytes))
         return SpeechSearchResult::Unreadable;
     for (auto* item = first; item != last; ++item)
-        if (SpeechEventView(*item).Matches(actor, descriptor))
+        if (SpeechEventView(reinterpret_cast<native::SpeechEvent*>(*item)).Matches(actor, descriptor))
             return SpeechSearchResult::Found;
     return SpeechSearchResult::Absent;
 }
 SpeechEventView SpeechEventView::Pending()
 {
     auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(Profile::PendingEvent));
-    return SpeechEventView(GameMemory::IsReadable(slot) ? *slot : nullptr);
+    return SpeechEventView(reinterpret_cast<native::SpeechEvent*>(GameMemory::IsReadable(slot) ? *slot : nullptr));
 }
 SpeechEventView SpeechEventView::Playing()
 {
     auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(Profile::SpeechRuntime));
     return SpeechEventView(
+    reinterpret_cast<native::SpeechEvent*>(
     GameMemory::IsReadable(slot) && GameMemory::IsReadable(*slot, Profile::RuntimeExtent)
     ? game::Field<void*>(*slot, Profile::RuntimePlayingEvent)
-    : nullptr);
+    : nullptr));
 }
 SpeechSearchResult SpeechQueueView::FindQueued(
-void* actor, std::uintptr_t descriptor)
+native::EAXCop* actor, std::uintptr_t descriptor)
 {
     for (std::uintptr_t offset = 0; offset < Profile::SpeechQueuesExtent; offset += Profile::SpeechQueueStride)
     {
-        const SpeechQueueView queue(reinterpret_cast<void*>(GameMemory::Rebase(Profile::SpeechQueues + offset)));
+        const SpeechQueueView queue(
+        reinterpret_cast<native::SpeechQueue*>(GameMemory::Rebase(Profile::SpeechQueues + offset)));
         const auto result = queue.Find(actor, descriptor);
         if (result != SpeechSearchResult::Absent)
             return result;

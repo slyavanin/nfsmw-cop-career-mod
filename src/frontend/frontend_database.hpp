@@ -10,11 +10,11 @@ class UserProfileView final
 {
 public:
     explicit UserProfileView(
-    void* profile) :
+    native::UserProfile* profile) :
         m_profile(profile)
     {
     }
-    void* GetNativeObject() const
+    native::UserProfile* GetNativeObject() const
     {
         return m_profile;
     }
@@ -24,7 +24,7 @@ public:
     PlayerCarDatabaseView GetCars() const;
 
 private:
-    void* m_profile = nullptr;
+    native::UserProfile* m_profile = nullptr;
 };
 
 // Resolve on each frontend operation. Mode checks do not validate the entire
@@ -33,7 +33,7 @@ class FrontendDatabaseView final
 {
 public:
     static FrontendDatabaseView Get();
-    static FrontendDatabaseView FromNative(void* database);
+    static FrontendDatabaseView FromNative(native::FrontendDatabase* database);
     bool SelectCurrentCar(UserProfileView profile, std::uint32_t key) const;
     UserProfileView GetUserProfile() const;
     bool HasMenuMode(std::uint32_t mask) const;
@@ -42,6 +42,6 @@ public:
     bool SetMenuMode(std::uint32_t mode) const;
 
 private:
-    std::uint8_t* m_database = nullptr;
+    native::FrontendDatabase* m_database = nullptr;
 };
 } // namespace cpa::nfs

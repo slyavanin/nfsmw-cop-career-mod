@@ -53,7 +53,7 @@ cpa::nfs::MusicContextView AudioManager::GetMusicContext() const
 {
     return cpa::nfs::MusicContextView(
     cpa::GameMemory::IsReadable(this, layout::AudioManagerMusicContext + sizeof(void*))
-    ? Field<void*>(this, layout::AudioManagerMusicContext)
+    ? Field<cpa::native::MusicContext*>(this, layout::AudioManagerMusicContext)
     : nullptr);
 }
 } // namespace game

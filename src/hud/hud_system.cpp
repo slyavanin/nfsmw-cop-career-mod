@@ -48,7 +48,8 @@ using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
 
-void CHudSystem::OnMinimapUpdatePolice(void* minimap, native::IVehicle* vehicle)
+void CHudSystem::OnMinimapUpdatePolice(
+native::HudMinimap* minimap, native::IVehicle* vehicle)
 {
     GetMinimap(minimap).UpdatePoliceVehicle(vehicle, Hud().GetState().m_bPoliceMinimapEnabled);
 }
@@ -97,7 +98,8 @@ void CHudSystem::SetPolicePlayerMinimapClassification(bool enabled)
     );
 }
 
-void CHudSystem::OnHudTick(void* self, std::uint32_t argument1, std::uint32_t argument2)
+void CHudSystem::OnHudTick(
+native::HudWidgetArray* self, std::uint32_t argument1, std::uint32_t argument2)
 {
     g_pGame->RefreshWorld();
     auto hud = GetWidgets(self);
@@ -218,7 +220,8 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
     return stockPackage;
 }
 
-void CHudSystem::OnMinimapTick(void* self, void* player)
+void CHudSystem::OnMinimapTick(
+native::HudMinimap* self, void* player)
 {
     m_hudState.m_bInsideMinimapTick = true;
     g_pGame->pPlatform->Hooks().m_pMinimapTick(self, player);

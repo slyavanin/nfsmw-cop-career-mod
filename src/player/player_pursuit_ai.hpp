@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 
 #include "platform/mw05/types.hpp"
 
@@ -32,7 +33,7 @@ public:
     // This layout is consumed through the native IPursuitAI vtable. Keep the
     // vtable and COM owner as the first two 32-bit fields.
     void** vtable = nullptr;
-    void* comObject = nullptr;
+    native::SimObject* comObject = nullptr;
     native::AITarget* pursuitTarget = nullptr;
     native::ISimable* targetSimable = nullptr;
     native::IVehicle* targetVehicle = nullptr;

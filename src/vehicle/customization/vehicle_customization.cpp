@@ -70,11 +70,11 @@ std::uint32_t key)
             return VehicleCustomizationStatus::InvalidModel;
     } // Release native attribute references before constructing the ride.
     alignas(4) std::uint8_t storage[Profile::RideSize]{};
-    const RideView ride(storage);
+    const RideView ride(reinterpret_cast<native::Ride*>(storage));
     ride.Initialize(type);
     ride.RandomizeParts();
     ride.RandomizePaint();
-    const FECustomizationRecordView customization(m_record.data());
+    const FECustomizationRecordView customization(reinterpret_cast<native::FECustomizationRecord*>(m_record.data()));
     customization.Initialize();
     customization.WriteRide(ride);
     m_modelKey = key;

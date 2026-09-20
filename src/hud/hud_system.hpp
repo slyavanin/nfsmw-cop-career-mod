@@ -26,7 +26,7 @@ class CHudSystem final : public nfs::IRaceResultsListener
 {
 public:
     CHudSystem() = default;
-    void OnMinimapUpdatePolice(void* minimap, native::IVehicle* vehicle);
+    void OnMinimapUpdatePolice(native::HudMinimap* minimap, native::IVehicle* vehicle);
     bool OnMinimapRacerIsActive(native::IVehicle* vehicle);
     CHudSystem(const CHudSystem&) = delete;
     CHudSystem& operator=(const CHudSystem&) = delete;
@@ -51,12 +51,14 @@ public:
         return m_hudState;
     }
 
-    CHudWidgetArray GetWidgets(void* object) const
+    CHudWidgetArray GetWidgets(
+    native::HudWidgetArray* object) const
     {
         return CHudWidgetArray(object);
     }
 
-    CHudMinimap GetMinimap(void* object) const
+    CHudMinimap GetMinimap(
+    native::HudMinimap* object) const
     {
         return CHudMinimap(object);
     }
@@ -66,9 +68,9 @@ public:
     void OnFrontendPackageReady(const char* name);
     void CaptureRaceResult(bool victory, int arrested, int escaped);
     void SetPolicePlayerMinimapClassification(bool enabled);
-    void OnHudTick(void* self, std::uint32_t argument1, std::uint32_t argument2);
+    void OnHudTick(native::HudWidgetArray* self, std::uint32_t argument1, std::uint32_t argument2);
     void* OnHudPackageLoad(void* manager, const char* packageName, std::uint32_t category);
-    void OnMinimapTick(void* self, void* player);
+    void OnMinimapTick(native::HudMinimap* self, void* player);
 
 private:
     bool UpdateRacePanel();

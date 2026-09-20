@@ -1,6 +1,6 @@
 #pragma once
-
 #include "platform/mw05/types.hpp"
+
 
 #include "game/settings_constants.hpp"
 
@@ -36,7 +36,7 @@ public:
 
     PoliceBullhornUpdate Synchronize(
     native::IActivity* soundAiActivity,
-    void* voiceActor,
+    native::EAXCop* voiceActor,
     native::IPursuit* pursuit,
     bool pursuitActive,
     bool commandEligible,
@@ -47,7 +47,7 @@ private:
     static bool DeadlineReached(std::uint32_t deadline, std::uint32_t now);
 
     native::IPursuit* pursuit_ = nullptr;
-    void* voiceActor_ = nullptr;
+    native::EAXCop* voiceActor_ = nullptr;
     std::uint32_t nextRequestAt_ = 0;
     std::uint32_t initialDelayMs_ = settings_constant::DefaultBullhornInitialDelayMs;
     std::uint32_t repeatIntervalMs_ = settings_constant::DefaultBullhornRepeatIntervalMs;

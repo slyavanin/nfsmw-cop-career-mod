@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 #include "frontend/fe_object.hpp"
 namespace cpa::nfs
 {
@@ -7,11 +8,11 @@ class FEPackageView final
 {
 public:
     explicit FEPackageView(
-    void* package = nullptr) :
+    native::FEPackage* package = nullptr) :
         m_package(package)
     {
     }
-    void* GetNativeObject() const
+    native::FEPackage* GetNativeObject() const
     {
         return m_package;
     }
@@ -22,6 +23,6 @@ public:
     bool CloneAfter(FEObjectView source, std::uint32_t name) const;
 
 private:
-    void* m_package;
+    native::FEPackage* m_package;
 };
 } // namespace cpa::nfs
