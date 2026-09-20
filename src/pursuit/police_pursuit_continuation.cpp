@@ -1,5 +1,5 @@
 #include "pursuit/police_pursuit_continuation.hpp"
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 #include "core/vector3.hpp"
 
 #include <cstring>

@@ -1,10 +1,10 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 
-#include "nfs/mw05/types.hpp"
 
 #include <windows.h>
 
-#include "nfs/sound_ai.hpp"
+#include "audio/speech/sound_ai.hpp"
 #include "core/vector3.hpp"
 
 namespace cpa
@@ -32,13 +32,12 @@ public:
     void Reset();
 
     SPoliceSuspectObservationUpdate Synchronize(
-        native::IActivity* pSoundAiActivity,
-        void* pVoiceActor,
-        native::IPursuit* pPursuit,
-        native::IVehicle* pTargetVehicle,
-        bool bPursuitActive,
-        DWORD dwNow
-    );
+    native::IActivity* pSoundAiActivity,
+    native::EAXCop* pVoiceActor,
+    native::IPursuit* pPursuit,
+    native::IVehicle* pTargetVehicle,
+    bool bPursuitActive,
+    DWORD dwNow);
 
 private:
     static bool DeadlineReached(DWORD dwDeadline, DWORD dwNow);

@@ -1,14 +1,15 @@
 #pragma once
+#include "hud/race_results.hpp"
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "hooks/ability_key_patcher.hpp"
+#include "hud/ability_key_patcher.hpp"
 #include "hud/police_hud.hpp"
-#include "hud/types/hud_state.hpp"
-#include "nfs/hud_minimap.hpp"
-#include "nfs/hud_widgets.hpp"
-#include "nfs/mw05/native.hpp"
-#include "pursuit/types/pursuit_target.hpp"
+#include "hud/hud_state.hpp"
+#include "hud/hud_minimap.hpp"
+#include "hud/hud_widgets.hpp"
+#include "platform/mw05/native.hpp"
+#include "pursuit/pursuit_target.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,11 +22,11 @@ using nfs::CHudMinimap;
 using nfs::CHudWidgetArray;
 
 // Owns police HUD presentation, pending package activation and ability key patches.
-class CHudSystem final
+class CHudSystem final : public nfs::IRaceResultsListener
 {
 public:
     CHudSystem() = default;
-    void OnMinimapUpdatePolice(void* minimap, native::IVehicle* vehicle);
+    void OnMinimapUpdatePolice(native::HudMinimap* minimap, native::IVehicle* vehicle);
     bool OnMinimapRacerIsActive(native::IVehicle* vehicle);
     CHudSystem(const CHudSystem&) = delete;
     CHudSystem& operator=(const CHudSystem&) = delete;
@@ -50,24 +51,26 @@ public:
         return m_hudState;
     }
 
-    CHudWidgetArray GetWidgets(void* object) const
+    CHudWidgetArray GetWidgets(
+    native::HudWidgetArray* object) const
     {
         return CHudWidgetArray(object);
     }
 
-    CHudMinimap GetMinimap(void* object) const
+    CHudMinimap GetMinimap(
+    native::HudMinimap* object) const
     {
         return CHudMinimap(object);
     }
 
     void ResetRacePanelClock() { m_racePanelTick = 0; }
-    void OnRaceResultsRefreshed();
+    void OnRaceResultsRefreshed() override;
     void OnFrontendPackageReady(const char* name);
     void CaptureRaceResult(bool victory, int arrested, int escaped);
     void SetPolicePlayerMinimapClassification(bool enabled);
-    void OnHudTick(void* self, std::uint32_t argument1, std::uint32_t argument2);
+    void OnHudTick(native::HudWidgetArray* self, std::uint32_t argument1, std::uint32_t argument2);
     void* OnHudPackageLoad(void* manager, const char* packageName, std::uint32_t category);
-    void OnMinimapTick(void* self, void* player);
+    void OnMinimapTick(native::HudMinimap* self, void* player);
 
 private:
     bool UpdateRacePanel();

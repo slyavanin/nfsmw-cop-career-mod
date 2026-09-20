@@ -1,34 +1,34 @@
-#include "career/police_milestones.hpp"
+#include "career/frontend/police_milestones.hpp"
 #include "hud/hud_system.hpp"
 #include "game/game.hpp"
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
 #include "audio/sound_system.hpp"
 #include "pursuit/backup/backup_component.hpp"
 #include "career/career_system.hpp"
-#include "career/police_garage.hpp"
-#include "core/code_patch.hpp"
-#include "core/constants/numeric_constants.hpp"
-#include "core/constants/platform_constants.hpp"
-#include "core/game_memory.hpp"
-#include "core/logger.hpp"
-#include "hooks/game_hooks.hpp"
-#include "hooks/police_hook_state.hpp"
-#include "hud/constants/hud_constants.hpp"
-#include "nfs/feng_package.hpp"
-#include "nfs/hud_minimap.hpp"
-#include "nfs/hud_widgets.hpp"
-#include "nfs/mw05/constants.hpp"
-#include "nfs/mw05/native.hpp"
-#include "nfs/perpetrator.hpp"
-#include "nfs/pursuit.hpp"
-#include "nfs/vehicle.hpp"
-#include "nfs/vehicle_audio.hpp"
+#include "career/frontend/police_garage.hpp"
+#include "platform/code_patch.hpp"
+#include "core/numeric_constants.hpp"
+#include "platform/platform_constants.hpp"
+#include "platform/game_memory.hpp"
+#include "platform/logger.hpp"
+#include "game/game_hooks.hpp"
+#include "game/police_hook_state.hpp"
+#include "hud/hud_constants.hpp"
+#include "frontend/feng_package.hpp"
+#include "hud/hud_minimap.hpp"
+#include "hud/hud_widgets.hpp"
+#include "platform/mw05/constants.hpp"
+#include "platform/mw05/native.hpp"
+#include "pursuit/perpetrator.hpp"
+#include "pursuit/pursuit.hpp"
+#include "vehicle/vehicle.hpp"
+#include "audio/vehicle_audio.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/targeting_component.hpp"
-#include "pursuit/types/pursuit_target.hpp"
+#include "pursuit/pursuit_target.hpp"
 #include "race/race_system.hpp"
-#include "runtime/types/police_configuration.hpp"
+#include "game/police_configuration.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -48,7 +48,8 @@ using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
 
-void CHudSystem::OnMinimapUpdatePolice(void* minimap, native::IVehicle* vehicle)
+void CHudSystem::OnMinimapUpdatePolice(
+native::HudMinimap* minimap, native::IVehicle* vehicle)
 {
     GetMinimap(minimap).UpdatePoliceVehicle(vehicle, Hud().GetState().m_bPoliceMinimapEnabled);
 }
@@ -97,7 +98,8 @@ void CHudSystem::SetPolicePlayerMinimapClassification(bool enabled)
     );
 }
 
-void CHudSystem::OnHudTick(void* self, std::uint32_t argument1, std::uint32_t argument2)
+void CHudSystem::OnHudTick(
+native::HudWidgetArray* self, std::uint32_t argument1, std::uint32_t argument2)
 {
     g_pGame->RefreshWorld();
     auto hud = GetWidgets(self);
@@ -218,7 +220,8 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
     return stockPackage;
 }
 
-void CHudSystem::OnMinimapTick(void* self, void* player)
+void CHudSystem::OnMinimapTick(
+native::HudMinimap* self, void* player)
 {
     m_hudState.m_bInsideMinimapTick = true;
     g_pGame->pPlatform->Hooks().m_pMinimapTick(self, player);

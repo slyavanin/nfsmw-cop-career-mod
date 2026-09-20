@@ -1,9 +1,9 @@
 #pragma once
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "pursuit/backup/types/backup_state.hpp"
-#include "nfs/cop_manager.hpp"
+#include "pursuit/backup/backup_state.hpp"
+#include "pursuit/cop_manager.hpp"
 
 #include <cstddef>
 #include <cstdint>

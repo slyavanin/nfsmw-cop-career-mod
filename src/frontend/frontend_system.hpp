@@ -1,13 +1,13 @@
 #pragma once
 
-#include "career/police_career_menu.hpp"
-#include "nfs/feng_package.hpp"
-#include "nfs/feng_screen_factory_registry.hpp"
-#include "nfs/frontend_dialog.hpp"
-#include "nfs/icon_scroller_menu_framework.hpp"
-#include "nfs/language.hpp"
-#include "nfs/main_menu_framework.hpp"
-#include "nfs/quick_race_options.hpp"
+#include "career/frontend/police_career_menu.hpp"
+#include "frontend/feng_package.hpp"
+#include "frontend/feng_screen_factory_registry.hpp"
+#include "frontend/frontend_dialog.hpp"
+#include "frontend/icon_scroller_menu_framework.hpp"
+#include "frontend/language.hpp"
+#include "frontend/main_menu_framework.hpp"
+#include "race/frontend/quick_race_options.hpp"
 
 namespace cpa
 {

@@ -1,18 +1,19 @@
 #pragma once
+#include "world/world_listener.hpp"
 
-#include "nfs/race_status.hpp"
-#include "nfs/activity.hpp"
+#include "race/race_status.hpp"
+#include "world/activity.hpp"
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "nfs/hud_widgets.hpp"
+#include "hud/hud_widgets.hpp"
 #include "race/police_race.hpp"
-#include "race/types/police_objective_settings.hpp"
+#include "race/police_objective_settings.hpp"
 #include "race/police_race_controller.hpp"
-#include "race/types/race_state.hpp"
+#include "race/race_state.hpp"
 #include "world/world_vehicle_ref.hpp"
 
-#include "race/constants/race_constants.hpp"
+#include "race/race_constants.hpp"
 
 #include <array>
 #include <cstddef>
@@ -24,10 +25,14 @@ namespace cpa::runtime
 using nfs::CHudWidgetArray;
 
 // Owns police race completion and the event-scoped, deferred results state.
-class CRaceSystem final
+class CRaceSystem final : public IWorldListener
 {
 public:
     CRaceSystem() = default;
+    void OnWorldGenerationChanged(std::uint32_t previous, std::uint32_t) override
+    {
+        if (previous) OnWorldUnloading();
+    }
     void OnRacerBustedUpdateRanks(native::GRaceStatus* nativeStatus);
     CRaceSystem(const CRaceSystem&) = delete;
     CRaceSystem& operator=(const CRaceSystem&) = delete;

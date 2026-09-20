@@ -1,6 +1,6 @@
 #include "career/police_profile_codec.hpp"
 #include "career/police_profile_archive.hpp"
-#include "campaign/police_fleet.hpp"
+#include "career/police_fleet.hpp"
 
 #include <algorithm>
 #include <iterator>

@@ -1,9 +1,10 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 
-#include "campaign/police_career.hpp"
-#include "core/calling_conventions.hpp"
-#include "core/function_detour.hpp"
-#include "nfs/performance_parts.hpp"
+#include "career/police_career.hpp"
+#include "platform/calling_conventions.hpp"
+#include "platform/function_detour.hpp"
+#include "vehicle/customization/performance_parts.hpp"
 #include <array>
 
 namespace cpa::career
@@ -22,8 +23,9 @@ public:
 
 private:
     std::size_t RequiredRank(nfs::PerformancePartType type, int level) const;
-    static bool CPA_FASTCALL IsPartLocked(void* manager, void*, void* part, int level);
-    static std::uint32_t CPA_FASTCALL UnlockHash(void* manager, void*, int menu, int level);
+    static bool CPA_FASTCALL
+    IsPartLocked(native::CarCustomizeManager* manager, void*, native::SelectablePart* part, int level);
+    static std::uint32_t CPA_FASTCALL UnlockHash(native::CarCustomizeManager* manager, void*, int menu, int level);
     static bool ResolveText(void* owner, std::uint32_t hash, const char*& text);
     FunctionDetour m_locked;
     FunctionDetour m_unlockHash;

@@ -1,6 +1,6 @@
 #include "world/world_system.hpp"
-#include "nfs/race_status.hpp"
-#include "core/game_memory.hpp"
+#include "race/race_status.hpp"
+#include "platform/game_memory.hpp"
 
 namespace cpa
 {
@@ -17,6 +17,11 @@ void CWorldSystem::Update(bool statusValid, bool loading, bool driving)
     if (previousGeneration != GetGeneration())
     {
         m_population.Reset();
+        const auto generation = GetGeneration();
+        m_listeners.NotifyListeners([&](IWorldListener& listener)
+        {
+            listener.OnWorldGenerationChanged(previousGeneration, generation);
+        });
     }
 }
 

@@ -38,245 +38,370 @@ if (CPA_BUILD_FNG_EDITOR)
 endif ()
 
 set(CPA_GAME_SOURCES
-        src/audio/sound_system.cpp
-        src/audio/sound_system.hpp
-        src/audio/sound_system_siren.cpp
-        src/audio/sound_system_speech.cpp
-        src/audio/constants/audio_constants.hpp
-        src/audio/police_pursuit_music.cpp
-        src/audio/police_pursuit_music.hpp
+
+        # ai
+        src/ai/ai_system.cpp
+        src/ai/ai_system.hpp
+        src/ai/ai_target.cpp
+        src/ai/ai_target.hpp
+
+        # audio
+        src/audio/music/music_context.cpp
+        src/audio/music/music_context.hpp
+        src/audio/speech/roadblock_flow.cpp
+        src/audio/speech/roadblock_flow.hpp
+        src/audio/speech/voice_registry.cpp
+        src/audio/speech/voice_registry.hpp
+        src/audio/music/interactive_music.cpp
+        src/audio/music/interactive_music.hpp
+        src/audio/music/music_flow.cpp
+        src/audio/music/music_flow.hpp
+        src/audio/music/police_pursuit_music.cpp
+        src/audio/music/police_pursuit_music.hpp
+        src/audio/music/pursuit_music_request.hpp
+        src/audio/speech/police_bullhorn_controller.cpp
+        src/audio/speech/police_bullhorn_controller.hpp
+        src/audio/speech/police_radio_controller.cpp
+        src/audio/speech/police_radio_controller.hpp
+        src/audio/speech/police_radio_events.cpp
+        src/audio/speech/police_radio_native_events.cpp
+        src/audio/speech/police_radio_rollover.cpp
+        src/audio/speech/police_report_queue.hpp
+        src/audio/speech/police_speech_events.cpp
+        src/audio/speech/police_speech_events.hpp
+        src/audio/speech/police_unit_sound_registration.cpp
+        src/audio/speech/police_unit_sound_registration.hpp
+        src/audio/speech/setup_flow.cpp
+        src/audio/speech/setup_flow.hpp
+        src/audio/speech/sound_ai.cpp
+        src/audio/speech/sound_ai.hpp
+        src/audio/speech/sound_ai_enums.hpp
+        src/audio/speech/speech_objects.cpp
+        src/audio/speech/speech_objects.hpp
+        src/audio/speech/speech_queue.cpp
+        src/audio/speech/speech_queue.hpp
+        src/audio/audio_constants.hpp
+        src/audio/audio_manager.cpp
+        src/audio/audio_manager.hpp
+        src/audio/audio_state.hpp
+        src/audio/car_sfx.cpp
+        src/audio/install_audio.cpp
+        src/audio/native_callbacks.cpp
         src/audio/police_siren.cpp
         src/audio/police_siren.hpp
         src/audio/siren_math.cpp
         src/audio/siren_math.hpp
-        src/audio/types/audio_state.hpp
+        src/audio/sound_system.cpp
+        src/audio/sound_system.hpp
+        src/audio/sound_system_siren.cpp
+        src/audio/sound_system_speech.cpp
+        src/audio/vehicle_audio.cpp
+        src/audio/vehicle_audio.hpp
 
-        src/pursuit/backup/backup_component.cpp
-        src/pursuit/backup/backup_component.hpp
-        src/pursuit/backup/types/backup_state.hpp
+        # camera
+        src/camera/camera_collision.cpp
+        src/camera/camera_collision.hpp
+        src/camera/camera.cpp
+        src/camera/camera.hpp
 
-        src/campaign/enums/police_campaign_enums.hpp
-        src/campaign/enums/police_career_enums.hpp
-        src/campaign/police_campaign.cpp
-        src/campaign/police_campaign.hpp
-        src/campaign/police_career.cpp
-        src/campaign/police_career.hpp
-        src/campaign/police_fleet.cpp
-        src/campaign/police_fleet.hpp
-
+        # career
+        src/career/fe_career_record.cpp
+        src/career/fe_career_record.hpp
+        src/career/sms_context.cpp
+        src/career/sms_context.hpp
+        src/career/career_race_record.hpp
+        src/career/career_race_record.cpp
+        src/career/frontend/car_select.cpp
+        src/career/frontend/car_select.hpp
+        src/career/frontend/career_screens.cpp
+        src/career/frontend/career_screens.hpp
+        src/career/frontend/frontend_career.cpp
+        src/career/frontend/frontend_career.hpp
+        src/career/frontend/garage_hooks.hpp
+        src/career/frontend/install_garage.cpp
+        src/career/frontend/milestone_menu.cpp
+        src/career/frontend/milestone_menu.hpp
+        src/career/frontend/native_callbacks.cpp
+        src/career/frontend/police_career_menu.cpp
+        src/career/frontend/police_career_menu.hpp
+        src/career/frontend/police_garage.cpp
+        src/career/frontend/police_garage.hpp
+        src/career/frontend/police_milestones.cpp
+        src/career/frontend/police_milestones.hpp
+        src/career/frontend/ui_milestones.cpp
+        src/career/frontend/ui_milestones.hpp
+        src/career/career_constants.hpp
+        src/career/career_race_database.cpp
+        src/career/career_race_database.hpp
         src/career/career_system.cpp
         src/career/career_system.hpp
-        src/career/constants/career_constants.hpp
-        src/career/frontend_career.cpp
-        src/career/frontend_career.hpp
-        src/career/police_career_menu.cpp
-        src/career/police_career_menu.hpp
-        src/career/promotion_messages.cpp
-        src/career/police_profile_codec.cpp
-        src/career/police_milestones.cpp
-        src/nfs/milestone_menu.cpp
+        src/career/game_manager.cpp
+        src/career/game_manager.hpp
+        src/career/milestone.cpp
+        src/career/milestone.hpp
+        src/career/phone.cpp
+        src/career/phone.hpp
+        src/career/player_car_database.cpp
+        src/career/player_car_database.hpp
+        src/career/police_campaign.cpp
+        src/career/police_campaign.hpp
+        src/career/police_campaign_enums.hpp
+        src/career/police_career.cpp
+        src/career/police_career.hpp
+        src/career/police_career_enums.hpp
         src/career/police_career_profile.cpp
         src/career/police_career_profile.hpp
-        src/career/police_garage.cpp
-        src/career/police_garage.hpp
+        src/career/police_fleet.cpp
+        src/career/police_fleet.hpp
         src/career/police_performance.cpp
         src/career/police_performance.hpp
-        src/nfs/performance_parts.hpp
+        src/career/police_profile_archive.hpp
+        src/career/police_profile_codec.cpp
+        src/career/police_profile_codec.hpp
+        src/career/promotion_messages.cpp
+        src/career/promotion_messages.hpp
+        src/career/race_bin.cpp
+        src/career/race_bin.hpp
 
-        src/contracts/ability_key_binding.hpp
-        src/contracts/pursuit_music_request.hpp
-
-        src/core/save_game_file.cpp
-        src/core/calling_conventions.hpp
-        src/core/code_patch.cpp
-        src/core/code_patch.hpp
-        src/core/constants/core_constants.hpp
-        src/core/constants/numeric_constants.hpp
-        src/core/constants/platform_constants.hpp
-        src/core/constants/settings_constants.hpp
-        src/core/constants/text_constants.hpp
-        src/core/game_memory.cpp
-        src/core/game_memory.hpp
-        src/core/logger.cpp
-        src/core/logger.hpp
-        src/core/settings.cpp
-        src/core/settings.hpp
+        # core
+        src/core/core_constants.hpp
+        src/core/listeners.hpp
+        src/core/numeric_constants.hpp
+        src/core/serializer.hpp
+        src/core/string_hash.hpp
+        src/core/text_constants.hpp
         src/core/vector3.hpp
 
+        # frontend
+        src/frontend/icon_scroller_controller.cpp
+        src/frontend/icon_scroller_controller.hpp
+        src/frontend/feng_screen_metadata.hpp
+        src/frontend/feng_screen_metadata.cpp
+        src/frontend/frontend_screen.cpp
+        src/frontend/frontend_screen.hpp
+        src/frontend/icon_option.cpp
+        src/frontend/icon_option.hpp
+        src/frontend/icon_scroller.cpp
+        src/frontend/icon_scroller.hpp
+        src/frontend/fe_package.cpp
+        src/frontend/fe_package.hpp
+        src/frontend/feng_manager.cpp
+        src/frontend/feng_manager.hpp
+        src/frontend/map/frontend_map.cpp
+        src/frontend/map/frontend_map.hpp
+        src/frontend/fe_object.cpp
+        src/frontend/fe_object.hpp
+        src/frontend/fe_text.cpp
+        src/frontend/fe_text.hpp
+        src/frontend/feng_package.cpp
+        src/frontend/feng_package.hpp
+        src/frontend/feng_screen_factory_registry.cpp
+        src/frontend/feng_screen_factory_registry.hpp
+        src/frontend/frontend_database.cpp
+        src/frontend/frontend_database.hpp
+        src/frontend/frontend_dialog.cpp
+        src/frontend/frontend_dialog.hpp
+        src/frontend/frontend_system.cpp
+        src/frontend/frontend_system.hpp
+        src/frontend/grid_menu.cpp
+        src/frontend/grid_menu.hpp
+        src/frontend/icon_scroller_menu_framework.cpp
+        src/frontend/icon_scroller_menu_framework.hpp
+        src/frontend/install_frontend.cpp
+        src/frontend/language.cpp
+        src/frontend/language.hpp
+        src/frontend/main_menu_framework.cpp
+        src/frontend/main_menu_framework.hpp
+        src/frontend/native_callbacks.cpp
 
-        src/hooks/install_resources.cpp
-        src/hooks/install_garage.cpp
-        src/hooks/ability_key_patcher.cpp
-        src/hooks/ability_key_patcher.hpp
-        src/hooks/game_hook_callbacks.hpp
-        src/hooks/game_hook_installer.hpp
-        src/hooks/game_hooks.hpp
-        src/hooks/install_audio.cpp
-        src/hooks/install_police_notifications.cpp
-        src/hooks/install_frontend.cpp
-        src/hooks/install_pursuit.cpp
-        src/hooks/install_race.cpp
-        src/hooks/player_pursuit_ai_bridge.cpp
-        src/hooks/police_hook_state.hpp
+        # game
+        src/game/game.cpp
+        src/game/game.hpp
+        src/game/game_hook_callbacks.hpp
+        src/game/game_hook_installer.hpp
+        src/game/game_hooks.hpp
+        src/game/game_initialization.cpp
+        src/game/game_random.cpp
+        src/game/game_random.hpp
+        src/game/platform_system.hpp
+        src/game/platform_system_callbacks.cpp
+        src/game/platform_system_initialization.cpp
+        src/game/police_configuration.hpp
+        src/game/police_hook_state.hpp
+        src/game/settings.cpp
+        src/game/settings.hpp
+        src/game/settings_constants.hpp
 
-        src/hud/constants/hud_constants.hpp
+        # hud
+        src/hud/ability_key_patcher.cpp
+        src/hud/ability_key_patcher.hpp
+        src/hud/hud_constants.hpp
+        src/hud/hud_minimap.cpp
+        src/hud/hud_minimap.hpp
+        src/hud/hud_minimap_enums.hpp
+        src/hud/hud_state.hpp
         src/hud/hud_system.cpp
         src/hud/hud_system.hpp
         src/hud/hud_system_abilities.cpp
+        src/hud/hud_widgets.cpp
+        src/hud/hud_widgets.hpp
+        src/hud/native_callbacks.cpp
         src/hud/police_hud.cpp
         src/hud/police_hud.hpp
-        src/hud/types/hud_state.hpp
+        src/hud/race_hud.cpp
+        src/hud/race_hud.hpp
+        src/hud/race_results.cpp
+        src/hud/race_results.hpp
 
-        src/nfs/activity.cpp
-        src/nfs/activity.hpp
-        src/nfs/quick_race_options.cpp
-        src/nfs/quick_race_options.hpp
-        src/nfs/mw05/quick_race_options.hpp
-        src/nfs/ai_target.cpp
-        src/nfs/ai_target.hpp
-        src/nfs/mw05/activity.hpp
-        src/nfs/collision_filters.cpp
-        src/nfs/collision_filters.hpp
-        src/game/game.cpp
-        src/game/game.hpp
-        src/game/game_initialization.cpp
-        src/frontend/frontend_system.cpp
-        src/frontend/frontend_system.hpp
-        src/player/player_system.cpp
-        src/player/player_system.hpp
-        src/player/enums/player_role.hpp
+        # physics
+        src/physics/vehicle_events.hpp
+        src/physics/vehicle_events.cpp
+        src/physics/rigid_vehicle.cpp
+        src/physics/rigid_vehicle.hpp
+        src/physics/world_collision_query.cpp
+        src/physics/world_collision_query.hpp
+        src/physics/collision_filters.cpp
+        src/physics/collision_filters.hpp
+        src/physics/native_callbacks.cpp
         src/physics/physics_system.hpp
-        src/nfs/racer_drive_task.cpp
-        src/nfs/rigid_body.cpp
-        src/resources/resource_system.hpp
-        src/vehicles/vehicle_system.hpp
-        src/nfs/ai_system.cpp
-        src/nfs/ai_system.hpp
-        src/nfs/cop_manager.cpp
-        src/nfs/cop_manager.hpp
-        src/nfs/cop_spawn_service.cpp
-        src/nfs/cop_spawn_service.hpp
-        src/nfs/enums/hud_minimap_enums.hpp
-        src/nfs/enums/pursuit_enums.hpp
-        src/nfs/enums/race_status_enums.hpp
-        src/nfs/enums/sound_ai_enums.hpp
-        src/nfs/feng_package.cpp
-        src/nfs/feng_package.hpp
-        src/nfs/feng_screen_factory_registry.cpp
-        src/nfs/feng_screen_factory_registry.hpp
-        src/world/vehicle_population.cpp
-        src/world/vehicle_population.hpp
-        src/nfs/frontend_dialog.cpp
-        src/nfs/frontend_dialog.hpp
-        src/nfs/hud_minimap.cpp
-        src/nfs/hud_minimap.hpp
-        src/nfs/hud_widgets.cpp
-        src/nfs/hud_widgets.hpp
-        src/nfs/icon_scroller_menu_framework.cpp
-        src/nfs/icon_scroller_menu_framework.hpp
-        src/nfs/interactive_music.cpp
-        src/nfs/interactive_music.hpp
-        src/nfs/language.hpp
-        src/nfs/main_menu_framework.cpp
-        src/nfs/main_menu_framework.hpp
-        src/nfs/mw05/addresses.hpp
-        src/nfs/mw05/audio_objects.hpp
-        src/nfs/mw05/constants.hpp
-        src/nfs/mw05/executable_profile.hpp
-        src/nfs/mw05/interface_slots.hpp
-        src/nfs/mw05/layouts.hpp
-        src/nfs/mw05/native.hpp
-        src/nfs/mw05/types.hpp
-        src/nfs/mw05/virtual_slots.hpp
-        src/nfs/perpetrator.cpp
-        src/nfs/perpetrator.hpp
-        src/nfs/pursuit.cpp
-        src/nfs/pursuit.hpp
-        src/nfs/race_status.cpp
-        src/nfs/race_parameters.cpp
-        src/nfs/race_status.hpp
-        src/nfs/police_speech_events.cpp
-        src/nfs/police_speech_events.hpp
-        src/audio/police_report_queue.hpp
-        src/audio/police_radio_events.cpp
-        src/audio/police_radio_rollover.cpp
-        src/audio/police_radio_native_events.cpp
-        src/nfs/sound_ai.cpp
-        src/nfs/audio_manager.cpp
-        src/nfs/simulation_clock.cpp
-        src/nfs/phone.cpp
-        src/nfs/language.cpp
-        src/nfs/frontend_database.cpp
-        src/nfs/car_select.cpp
-        src/nfs/car_model_attributes.cpp
-        src/nfs/player_car_database.cpp
-        src/nfs/car_sfx.cpp
-        src/nfs/vehicle_perception.cpp
-        src/nfs/vehicle_customization.cpp
-        src/nfs/racer_factory.cpp
-        src/nfs/opponent_generator.cpp
-        src/nfs/racer_catchup.cpp
-        src/nfs/racer_tire_damage.cpp
-        src/nfs/pursuit_intro.cpp
-        src/nfs/racer_recovery.cpp
-        src/nfs/race_results.cpp
-        src/nfs/vehicle_interface_handles.cpp
-        src/nfs/vehicle_audio.cpp
-        src/nfs/sound_ai.hpp
-        src/nfs/vehicle_list.cpp
-        src/nfs/vehicle.cpp
-        src/nfs/pursuit_ai.cpp
-        src/nfs/vehicle.hpp
+        src/physics/rigid_body.cpp
+        src/physics/rigid_body.hpp
 
-        src/player/police_player.cpp
-        src/player/police_player.hpp
-        src/player/types/police_player_types.hpp
+        # platform
+        src/platform/mw05/ability_key.hpp
+        src/platform/mw05/activity.hpp
+        src/platform/mw05/addresses.hpp
+        src/platform/mw05/audio_objects.hpp
+        src/platform/mw05/car_model_attributes.hpp
+        src/platform/mw05/car_record.hpp
+        src/platform/mw05/career_menu.hpp
+        src/platform/mw05/career_race.hpp
+        src/platform/mw05/constants.hpp
+        src/platform/mw05/executable_profile.hpp
+        src/platform/mw05/frontend_dialog.hpp
+        src/platform/mw05/frontend_hooks.hpp
+        src/platform/mw05/game_random.hpp
+        src/platform/mw05/garage_hooks.hpp
+        src/platform/mw05/interface_slots.hpp
+        src/platform/mw05/language.hpp
+        src/platform/mw05/layouts.hpp
+        src/platform/mw05/milestone_menu.hpp
+        src/platform/mw05/music_flow.hpp
+        src/platform/mw05/native.hpp
+        src/platform/mw05/opponent_generator.hpp
+        src/platform/mw05/police_notifications.hpp
+        src/platform/mw05/police_radio_observers.hpp
+        src/platform/mw05/police_speech.hpp
+        src/platform/mw05/pursuit.hpp
+        src/platform/mw05/pursuit_hooks.hpp
+        src/platform/mw05/pursuit_intro.hpp
+        src/platform/mw05/quick_race_options.hpp
+        src/platform/mw05/race_hooks.hpp
+        src/platform/mw05/race_presentation.hpp
+        src/platform/mw05/race_vehicle_cache.hpp
+        src/platform/mw05/racer_catchup.hpp
+        src/platform/mw05/racer_factory.hpp
+        src/platform/mw05/racer_recovery.hpp
+        src/platform/mw05/racer_tire_damage.hpp
+        src/platform/mw05/racer_vehicle.hpp
+        src/platform/mw05/road_navigation.hpp
+        src/platform/mw05/sound_ai.hpp
+        src/platform/mw05/types.hpp
+        src/platform/mw05/vehicle.hpp
+        src/platform/mw05/vehicle_customization.hpp
+        src/platform/mw05/vehicle_performance.hpp
+        src/platform/mw05/virtual_slots.hpp
+        src/platform/atomic_pointer.hpp
+        src/platform/borrowed_sources.hpp
+        src/platform/calling_conventions.hpp
+        src/platform/code_patch.cpp
+        src/platform/code_patch.hpp
+        src/platform/critical_section.hpp
+        src/platform/function_detour.hpp
+        src/platform/game_memory.cpp
+        src/platform/game_memory.hpp
+        src/platform/logger.cpp
+        src/platform/logger.hpp
+        src/platform/platform_constants.hpp
+        src/platform/runtime_constants.hpp
+        src/platform/save_game_file.cpp
+        src/platform/save_game_file.hpp
+        src/platform/x86.hpp
 
-        src/pursuit/constants/pursuit_constants.hpp
-        src/player/enums/police_player_session_enums.hpp
-        src/pursuit/enums/police_pursuit_continuation_enums.hpp
-        src/pursuit/enums/pursuit_target_enums.hpp
+        # player
+        src/player/ability_key_binding.hpp
+        src/player/native_callbacks.cpp
         src/player/player_attachable.cpp
         src/player/player_attachable.hpp
         src/player/player_pursuit_ai.cpp
         src/player/player_pursuit_ai.hpp
-        src/audio/police_bullhorn_controller.cpp
-        src/audio/police_bullhorn_controller.hpp
+        src/player/player_pursuit_ai_bridge.cpp
+        src/player/player_role.hpp
+        src/player/player_system.cpp
+        src/player/player_system.hpp
+        src/player/police_player.cpp
+        src/player/police_player.hpp
+        src/player/police_player_context.hpp
+        src/player/police_player_lifecycle.cpp
+        src/player/police_player_lifecycle.hpp
+        src/player/police_player_lifecycle_enums.hpp
         src/player/police_player_session.cpp
         src/player/police_player_session.hpp
+        src/player/police_player_session_enums.hpp
+        src/player/police_player_types.hpp
+
+        # pursuit
+        src/pursuit/backup/backup_component.cpp
+        src/pursuit/backup/backup_component.hpp
+        src/pursuit/backup/backup_state.hpp
+        src/pursuit/cop_manager.cpp
+        src/pursuit/cop_manager.hpp
+        src/pursuit/cop_spawn_service.cpp
+        src/pursuit/cop_spawn_service.hpp
+        src/pursuit/install_police_notifications.cpp
+        src/pursuit/install_pursuit.cpp
+        src/pursuit/native_callbacks.cpp
+        src/pursuit/perpetrator.cpp
+        src/pursuit/perpetrator.hpp
         src/pursuit/police_pursuit.cpp
         src/pursuit/police_pursuit.hpp
         src/pursuit/police_pursuit_continuation.cpp
         src/pursuit/police_pursuit_continuation.hpp
-        src/audio/police_radio_controller.cpp
-        src/audio/police_radio_controller.hpp
+        src/pursuit/police_pursuit_continuation_enums.hpp
+        src/pursuit/police_pursuit_intro.cpp
+        src/pursuit/police_pursuit_intro.hpp
         src/pursuit/police_suspect_observation_controller.cpp
         src/pursuit/police_suspect_observation_controller.hpp
+        src/pursuit/police_suspect_snapshot.hpp
         src/pursuit/police_target_selector.cpp
         src/pursuit/police_target_selector.hpp
-        src/audio/police_unit_sound_registration.cpp
-        src/audio/police_unit_sound_registration.hpp
+        src/pursuit/pursuit.cpp
+        src/pursuit/pursuit.hpp
+        src/pursuit/pursuit_ai.cpp
+        src/pursuit/pursuit_ai.hpp
+        src/pursuit/pursuit_constants.hpp
+        src/pursuit/pursuit_enums.hpp
+        src/pursuit/pursuit_state.hpp
         src/pursuit/pursuit_system.cpp
         src/pursuit/pursuit_system.hpp
         src/pursuit/pursuit_system_arrests.cpp
         src/pursuit/pursuit_system_membership.cpp
+        src/pursuit/pursuit_target.hpp
+        src/pursuit/pursuit_target_enums.hpp
+        src/pursuit/racer_bust_state.cpp
+        src/pursuit/racer_bust_state.hpp
         src/pursuit/racer_heat_controller.cpp
         src/pursuit/racer_heat_controller.hpp
         src/pursuit/targeting_component.cpp
         src/pursuit/targeting_component.hpp
         src/pursuit/targeting_component_detection.cpp
         src/pursuit/targeting_component_targets.cpp
-        src/pursuit/types/police_suspect_snapshot.hpp
-        src/pursuit/types/pursuit_state.hpp
-        src/pursuit/types/pursuit_target.hpp
 
-        src/race/constants/race_constants.hpp
-        src/race/enums/police_race_controller_enums.hpp
-        src/race/police_race.cpp
-        src/race/police_race.hpp
-        src/race/police_race_controller.cpp
-        src/race/police_race_controller.hpp
-        src/race/race_mode_dispatch.cpp
+        # race
+        src/race/frontend/quick_race_options.cpp
+        src/race/frontend/quick_race_options.hpp
+        src/race/frontend/quick_race_toggle.cpp
+        src/race/frontend/quick_race_toggle.hpp
         src/race/modes/cash_grab_race.cpp
         src/race/modes/challenge_race.cpp
         src/race/modes/checkpoint_race.cpp
@@ -289,27 +414,106 @@ set(CPA_GAME_SOURCES
         src/race/modes/speedtrap_race.cpp
         src/race/modes/sprint_race.cpp
         src/race/modes/tollbooth_race.cpp
+        src/race/install_race.cpp
+        src/race/native_callbacks.cpp
+        src/race/opponent_generator.cpp
+        src/race/opponent_generator.hpp
+        src/race/police_objective_settings.hpp
+        src/race/police_race.cpp
+        src/race/police_race.hpp
+        src/race/police_race_controller.cpp
+        src/race/police_race_controller.hpp
+        src/race/police_race_controller_enums.hpp
+        src/race/police_race_results.cpp
+        src/race/police_race_results.hpp
+        src/race/police_race_types.hpp
+        src/race/race_constants.hpp
+        src/race/race_mode_dispatch.cpp
+        src/race/race_parameters.cpp
+        src/race/race_parameters.hpp
+        src/race/race_state.hpp
+        src/race/race_status.cpp
+        src/race/race_status.hpp
+        src/race/race_status_enums.hpp
         src/race/race_system.cpp
         src/race/race_system.hpp
-        src/race/types/police_race_types.hpp
-        src/race/types/race_state.hpp
+        src/race/race_vehicle_cache.cpp
+        src/race/race_vehicle_cache.hpp
+        src/race/racer_catchup.cpp
+        src/race/racer_catchup.hpp
+        src/race/racer_drive_task.cpp
+        src/race/racer_drive_task.hpp
+        src/race/racer_factory.cpp
+        src/race/racer_factory.hpp
+        src/race/racer_recovery.cpp
+        src/race/racer_recovery.hpp
+        src/race/racer_tire_damage.cpp
+        src/race/racer_tire_damage.hpp
+        src/race/racer_vehicle.cpp
+        src/race/racer_vehicle.hpp
 
-        src/resources/resource_system.cpp
-        src/resources/lzc_resource_loader.cpp
-        src/resources/lzc_resource_loader.hpp
+        # resource
+        src/resource/texture_info.cpp
+        src/resource/texture_info.hpp
+        src/resource/attributes/attributes.cpp
+        src/resource/attributes/attributes.hpp
+        src/resource/install_resources.cpp
+        src/resource/lzc_resource_loader.cpp
+        src/resource/lzc_resource_loader.hpp
+        src/resource/native_callbacks.cpp
+        src/resource/resource_file.hpp
+        src/resource/resource_system.cpp
+        src/resource/resource_system.hpp
 
-        src/runtime/constants/runtime_constants.hpp
-        src/player/enums/police_player_lifecycle_enums.hpp
-        src/world/world_system.cpp
+        # vehicle
+        src/vehicle/spikeable.cpp
+        src/vehicle/spikeable.hpp
+        src/vehicle/vehicle_navigation.cpp
+        src/vehicle/vehicle_navigation.hpp
+        src/vehicle/customization/car_model_attributes.cpp
+        src/vehicle/customization/car_model_attributes.hpp
+        src/vehicle/customization/performance_parts.cpp
+        src/vehicle/customization/performance_parts.hpp
+        src/vehicle/customization/pvehicle_attributes.cpp
+        src/vehicle/customization/pvehicle_attributes.hpp
+        src/vehicle/customization/ride.cpp
+        src/vehicle/customization/ride.hpp
+        src/vehicle/customization/vehicle_customization.cpp
+        src/vehicle/customization/vehicle_customization.hpp
+        src/vehicle/car_type_database.cpp
+        src/vehicle/car_type_database.hpp
+        src/vehicle/vehicle.cpp
+        src/vehicle/vehicle.hpp
+        src/vehicle/vehicle_interface_handles.cpp
+        src/vehicle/vehicle_interface_handles.hpp
+        src/vehicle/vehicle_perception.cpp
+        src/vehicle/vehicle_perception.hpp
+        src/vehicle/vehicle_system.hpp
+
+        # world
+        src/world/sim_object.cpp
+        src/world/sim_object.hpp
+        src/world/road_navigation_view.cpp
+        src/world/road_navigation_view.hpp
+        src/world/sim_activity.cpp
+        src/world/sim_activity.hpp
+        src/world/activity.cpp
+        src/world/activity.hpp
+        src/world/road_navigation.cpp
+        src/world/road_navigation.hpp
+        src/world/simulation_clock.cpp
+        src/world/vehicle_list.cpp
+        src/world/vehicle_list.hpp
+        src/world/vehicle_population.cpp
+        src/world/vehicle_population.hpp
         src/world/world_lifecycle.cpp
+        src/world/world_lifecycle.hpp
+        src/world/world_listener.hpp
+        src/world/world_system.cpp
+        src/world/world_system.hpp
+        src/world/world_vehicle_ref.hpp
         src/world/world_vehicle_registry.cpp
-        src/player/police_player_lifecycle.cpp
-        src/player/police_player_lifecycle.hpp
-        src/runtime/platform_system.hpp
-        src/runtime/platform_system_callbacks.cpp
-        src/runtime/platform_system_initialization.cpp
-        src/runtime/types/police_configuration.hpp
-        src/runtime/types/police_player_context.hpp
+        src/world/world_vehicle_registry.hpp
 )
 add_library(CopPlayerAlly SHARED src/dllmain.cpp src/plugin.cpp src/plugin.hpp ${CPA_GAME_SOURCES})
 target_include_directories(CopPlayerAlly PRIVATE src)
@@ -354,7 +558,7 @@ endif ()
 if (CPA_BUILD_LOAD_TEST)
     add_executable(CopPlayerPoliceReportTest
             tests/police_report_queue_test.cpp
-            src/nfs/police_speech_events.cpp
+            src/audio/speech/police_speech_events.cpp
     )
     target_include_directories(CopPlayerPoliceReportTest PRIVATE src)
     set_target_properties(CopPlayerPoliceReportTest PROPERTIES

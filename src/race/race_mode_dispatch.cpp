@@ -1,6 +1,6 @@
 #include "race/race_system.hpp"
 #include "game/game.hpp"
-#include "nfs/enums/race_status_enums.hpp"
+#include "race/race_status_enums.hpp"
 
 namespace cpa::runtime
 {

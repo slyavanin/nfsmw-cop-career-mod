@@ -1,24 +1,25 @@
+#include "hud/race_hud.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "audio/constants/audio_constants.hpp"
+#include "audio/audio_constants.hpp"
 #include "audio/siren_math.hpp"
-#include "core/constants/numeric_constants.hpp"
-#include "core/game_memory.hpp"
-#include "hooks/game_hooks.hpp"
-#include "hooks/police_hook_state.hpp"
+#include "core/numeric_constants.hpp"
+#include "platform/game_memory.hpp"
+#include "game/game_hooks.hpp"
+#include "game/police_hook_state.hpp"
 #include "hud/hud_system.hpp"
-#include "nfs/mw05/constants.hpp"
-#include "nfs/vehicle.hpp"
-#include "nfs/vehicle_audio.hpp"
-#include "nfs/audio_manager.hpp"
-#include "nfs/mw05/native.hpp"
-#include "pursuit/constants/pursuit_constants.hpp"
+#include "platform/mw05/constants.hpp"
+#include "vehicle/vehicle.hpp"
+#include "audio/vehicle_audio.hpp"
+#include "audio/audio_manager.hpp"
+#include "platform/mw05/native.hpp"
+#include "pursuit/pursuit_constants.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "race/race_system.hpp"
-#include "runtime/types/police_configuration.hpp"
+#include "game/police_configuration.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -81,7 +82,7 @@ void CSoundSystem::OnSetSoundControlFlag(int enabled, int flagIndex, int source)
         // overlay here instead of keeping a HudWidgetArray pointer alive.
         g_pGame->pHUD->Hud().HideCustomTargetPanel();
         if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
-            g_pGame->pFrontend->GetPackage("HUD_SingleRace.fng").SetObjectVisible(0x2269D232u, false);
+            nfs::RaceHud().SetMilestonesVisible(false);
         if (g_pGame->pPlatform->Configuration().m_bSirenEnabled)
         {
             SetPlayerSirenMixerMuted(true);
@@ -311,7 +312,7 @@ bool CSoundSystem::OnBuildVehicleAudioSnapshot(
     return built;
 }
 
-void CSoundSystem::OnInitializeCarSfxContainer(void* self, std::uint32_t componentMask)
+void CSoundSystem::OnInitializeCarSfxContainer(game::CARSFX_Container* self, std::uint32_t componentMask)
 {
     g_pGame->pPlatform->Hooks().m_pInitializeCarSfxContainer(self, componentMask);
     if (!g_pGame->pPlatform->pMemory->IsReadable(self, game::CARSFX_Container::MinimumReadableSize))
@@ -321,7 +322,7 @@ void CSoundSystem::OnInitializeCarSfxContainer(void* self, std::uint32_t compone
     m_siren.RecordContainer(static_cast<game::CARSFX_Container*>(self));
 }
 
-void CSoundSystem::OnCarSfxSirenBind(void* self, void* owner)
+void CSoundSystem::OnCarSfxSirenBind(game::CARSFX_Siren* self, game::CARSFX_Container* owner)
 {
     g_pGame->pPlatform->Hooks().m_pCarSfxSirenBind(self, owner);
     auto* siren = static_cast<game::CARSFX_Siren*>(self);

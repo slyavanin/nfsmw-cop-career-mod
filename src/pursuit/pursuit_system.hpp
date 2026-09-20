@@ -1,15 +1,16 @@
 #pragma once
+#include "world/world_listener.hpp"
 
 #include "pursuit/backup/backup_component.hpp"
 #include "pursuit/targeting_component.hpp"
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "runtime/types/police_player_context.hpp"
+#include "player/police_player_context.hpp"
 #include "pursuit/police_pursuit.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
-#include "pursuit/types/pursuit_state.hpp"
-#include "pursuit/types/pursuit_target.hpp"
+#include "pursuit/pursuit_state.hpp"
+#include "pursuit/pursuit_target.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,7 +22,7 @@ using PursuitTargetContext = PursuitTarget;
 
 // Owns pursuit rules, target selection, backup and world-transition cleanup.
 // Coordinates the gameplay update in the native callback order.
-class CPursuitSystem final
+class CPursuitSystem final : public IWorldListener
 {
     TargetingComponent m_targeting;
     BackupComponent m_backup;
@@ -30,6 +31,11 @@ public:
     TargetingComponent* const pTargeting = &m_targeting;
     BackupComponent* const pBackup = &m_backup;
     CPursuitSystem() = default;
+    void OnWorldGenerationChanged(std::uint32_t previous, std::uint32_t) override
+    {
+        // Native detach must remain in its safe post-AICopManager phase.
+        if (previous) m_pursuit.ResetTargets();
+    }
     void Reset();
     void ResetNativeRegistration();
     void OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint32_t flags);

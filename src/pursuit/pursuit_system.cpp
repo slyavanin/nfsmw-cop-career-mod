@@ -1,33 +1,33 @@
+#include "platform/mw05/types.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
-#include "nfs/mw05/types.hpp"
 
 #include "audio/sound_system.hpp"
 #include "pursuit/backup/backup_component.hpp"
 #include "career/career_system.hpp"
-#include "core/calling_conventions.hpp"
-#include "core/code_patch.hpp"
-#include "core/constants/core_constants.hpp"
-#include "core/constants/numeric_constants.hpp"
-#include "core/constants/platform_constants.hpp"
-#include "core/game_memory.hpp"
-#include "core/logger.hpp"
-#include "hooks/game_hooks.hpp"
-#include "hooks/police_hook_state.hpp"
-#include "hud/constants/hud_constants.hpp"
+#include "platform/calling_conventions.hpp"
+#include "platform/code_patch.hpp"
+#include "core/core_constants.hpp"
+#include "core/numeric_constants.hpp"
+#include "platform/platform_constants.hpp"
+#include "platform/game_memory.hpp"
+#include "platform/logger.hpp"
+#include "game/game_hooks.hpp"
+#include "game/police_hook_state.hpp"
+#include "hud/hud_constants.hpp"
 #include "hud/hud_system.hpp"
-#include "nfs/cop_manager.hpp"
-#include "nfs/mw05/native.hpp"
-#include "nfs/pursuit.hpp"
-#include "nfs/race_status.hpp"
-#include "nfs/sound_ai.hpp"
-#include "nfs/vehicle.hpp"
-#include "pursuit/constants/pursuit_constants.hpp"
+#include "pursuit/cop_manager.hpp"
+#include "platform/mw05/native.hpp"
+#include "pursuit/pursuit.hpp"
+#include "race/race_status.hpp"
+#include "audio/speech/sound_ai.hpp"
+#include "vehicle/vehicle.hpp"
+#include "pursuit/pursuit_constants.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "race/race_system.hpp"
 #include "player/police_player_lifecycle.hpp"
-#include "runtime/types/police_configuration.hpp"
+#include "game/police_configuration.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -90,7 +90,7 @@ void CPursuitSystem::SynchronizePlayerPursuitSight()
     {
         return;
     }
-    const bool restoredActiveChase = nativePursuit.RestoreActiveChaseFromPlayerSight();
+    const bool restoredActiveChase = nativePursuit.RestoreActiveChase();
     if (!g_pGame->pPlayer->PolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized)
     {
         g_pGame->pPlatform->LogMessage("police-player target visibility synchronized with AIPursuit");
@@ -370,8 +370,8 @@ void CPursuitSystem::UpdateController()
         g_pGame->pPlayer->PolicePlayer().GetAttachable().Reset();
         g_pGame->pPlayer->PolicePlayer().SetAIObject(nullptr);
     }
-    void* playerAiComObject = g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, game::layout::ComObjectSize)
-                                  ? *reinterpret_cast<void**>(
+    native::SimObject* playerAiComObject = g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, game::layout::ComObjectSize)
+                                  ? *reinterpret_cast<native::SimObject**>(
                                       reinterpret_cast<std::uint8_t*>(playerVehicle) + sizeof(void*))
                                   : nullptr;
     g_pGame->pPlayer->PolicePlayer().SetAIObject(
@@ -644,7 +644,7 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
     int soundNearestCopDecimeters = -1;
     int soundObservationCount = -1;
     int soundPerpSpeedMph = -1;
-    void* soundAi = nullptr;
+    native::SoundAI* soundAi = nullptr;
     void* managerSupportPursuit = nullptr;
     const auto manager = g_pGame->pAI->GetCopManager(g_pGame->pAI->GetCopManager().GetNativeObject());
     managerActiveCount = manager.GetActivePoliceCount();

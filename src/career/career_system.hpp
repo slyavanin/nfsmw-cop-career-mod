@@ -1,14 +1,14 @@
 #pragma once
 
-#include "campaign/police_campaign.hpp"
-#include "campaign/police_career.hpp"
-#include "campaign/police_fleet.hpp"
+#include "career/police_campaign.hpp"
+#include "career/police_career.hpp"
+#include "career/police_fleet.hpp"
 
-#include "career/police_garage.hpp"
+#include "career/frontend/police_garage.hpp"
 #include "career/police_performance.hpp"
 #include "career/promotion_messages.hpp"
 
-#include "career/frontend_career.hpp"
+#include "career/frontend/frontend_career.hpp"
 #include "career/police_career_profile.hpp"
 
 #include <cstddef>

@@ -1,25 +1,25 @@
-#include "nfs/vehicle_interface_handles.hpp"
+#include "vehicle/vehicle_interface_handles.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
 #include "audio/sound_system.hpp"
 #include "pursuit/backup/backup_component.hpp"
 #include "career/career_system.hpp"
-#include "core/game_memory.hpp"
-#include "hooks/game_hooks.hpp"
-#include "hooks/police_hook_state.hpp"
-#include "hud/constants/hud_constants.hpp"
+#include "platform/game_memory.hpp"
+#include "game/game_hooks.hpp"
+#include "game/police_hook_state.hpp"
+#include "hud/hud_constants.hpp"
 #include "hud/hud_system.hpp"
-#include "nfs/cop_manager.hpp"
-#include "nfs/mw05/native.hpp"
-#include "nfs/pursuit.hpp"
-#include "nfs/pursuit_intro.hpp"
-#include "nfs/vehicle.hpp"
-#include "pursuit/constants/pursuit_constants.hpp"
+#include "pursuit/cop_manager.hpp"
+#include "platform/mw05/native.hpp"
+#include "pursuit/pursuit.hpp"
+#include "pursuit/police_pursuit_intro.hpp"
+#include "vehicle/vehicle.hpp"
+#include "pursuit/pursuit_constants.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "race/race_system.hpp"
-#include "runtime/types/police_configuration.hpp"
+#include "game/police_configuration.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -341,7 +341,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
     if (firstActivation)
     {
         if (!targetSwitchCompleted)
-            nfs::StartPolicePursuitIntro(currentTarget->vehicle);
+            PolicePursuitIntro::Start(currentTarget->vehicle);
         g_pGame->pPlatform->LogMessage("PlayerCar joined native AI-racer pursuit as police");
     }
     if (targetSwitchCompleted)

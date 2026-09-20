@@ -2,8 +2,8 @@
 #include "career/police_profile_codec.hpp"
 #include "core/serializer.hpp"
 #include "game/game.hpp"
-#include "career/constants/career_constants.hpp"
-#include "nfs/mw05/constants.hpp"
+#include "career/career_constants.hpp"
+#include "platform/mw05/constants.hpp"
 
 #include <windows.h>
 
@@ -13,10 +13,10 @@
 #include <cstring>
 #include <iterator>
 
-#include "campaign/police_fleet.hpp"
-#include "core/game_memory.hpp"
-#include "core/save_game_file.hpp"
-#include "nfs/mw05/native.hpp"
+#include "career/police_fleet.hpp"
+#include "platform/game_memory.hpp"
+#include "platform/save_game_file.hpp"
+#include "platform/mw05/native.hpp"
 
 namespace cpa::career
 {

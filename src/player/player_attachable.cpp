@@ -1,5 +1,5 @@
 #include "player/player_attachable.hpp"
-#include "nfs/mw05/virtual_slots.hpp"
+#include "platform/mw05/virtual_slots.hpp"
 
 #include <algorithm>
 
@@ -10,7 +10,8 @@ PlayerAttachableAdapter::PlayerAttachableAdapter() :
 {
 }
 
-void PlayerAttachableAdapter::SetComObject(void* owner)
+void PlayerAttachableAdapter::SetComObject(
+native::SimObject* owner)
 {
     if (comObject == owner)
     {
@@ -27,7 +28,8 @@ void PlayerAttachableAdapter::Reset()
     comObject = nullptr;
 }
 
-bool PlayerAttachableAdapter::AttachActivity(native::IActivity* activity)
+bool PlayerAttachableAdapter::AttachActivity(
+native::IActivity* activity)
 {
     if (!activity || !comObject)
     {
@@ -45,7 +47,8 @@ bool PlayerAttachableAdapter::AttachActivity(native::IActivity* activity)
     return true;
 }
 
-bool PlayerAttachableAdapter::DetachActivity(native::IActivity* activity)
+bool PlayerAttachableAdapter::DetachActivity(
+native::IActivity* activity)
 {
     if (!activity)
     {
@@ -63,7 +66,8 @@ bool PlayerAttachableAdapter::DetachActivity(native::IActivity* activity)
     return true;
 }
 
-bool PlayerAttachableAdapter::ContainsActivity(native::IActivity* activity) const
+bool PlayerAttachableAdapter::ContainsActivity(
+native::IActivity* activity) const
 {
     const auto end = activities_.begin() + static_cast<std::ptrdiff_t>(activityCount_);
     return activity && std::find(activities_.begin(), end, activity) != end;
@@ -74,22 +78,26 @@ std::size_t PlayerAttachableAdapter::ActivityCount() const
     return activityCount_;
 }
 
-void* CPA_THISCALL PlayerAttachableAdapter::DestroyNative(PlayerAttachableAdapter* self, unsigned)
+void* CPA_THISCALL PlayerAttachableAdapter::DestroyNative(
+PlayerAttachableAdapter* self, unsigned)
 {
     return self;
 }
 
-bool CPA_THISCALL PlayerAttachableAdapter::AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
+bool CPA_THISCALL PlayerAttachableAdapter::AttachNative(
+PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->AttachActivity(activity);
 }
 
-bool CPA_THISCALL PlayerAttachableAdapter::DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
+bool CPA_THISCALL PlayerAttachableAdapter::DetachNative(
+PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->DetachActivity(activity);
 }
 
-bool CPA_THISCALL PlayerAttachableAdapter::ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity)
+bool CPA_THISCALL PlayerAttachableAdapter::ContainsNative(
+PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->ContainsActivity(activity);
 }
@@ -97,10 +105,10 @@ bool CPA_THISCALL PlayerAttachableAdapter::ContainsNative(PlayerAttachableAdapte
 std::array<void*, game::slot::AttachableVirtualCount>& PlayerAttachableAdapter::NativeVtable()
 {
     static std::array<void*, game::slot::AttachableVirtualCount> table = {
-        reinterpret_cast<void*>(&DestroyNative),
-        reinterpret_cast<void*>(&AttachNative),
-        reinterpret_cast<void*>(&DetachNative),
-        reinterpret_cast<void*>(&ContainsNative),
+    reinterpret_cast<void*>(&DestroyNative),
+    reinterpret_cast<void*>(&AttachNative),
+    reinterpret_cast<void*>(&DetachNative),
+    reinterpret_cast<void*>(&ContainsNative),
     };
     return table;
 }

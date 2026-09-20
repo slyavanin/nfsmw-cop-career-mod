@@ -1,0 +1,12 @@
+#pragma once
+#include <cstdint>
+
+namespace game::mw05
+{
+struct Vehicle final
+{
+    static constexpr std::uint8_t SimableKillSignature[] = {0x51, 0x56, 0x8B, 0xF1, 0x57, 0x8D, 0x46, 0xD4};
+    static constexpr std::uint8_t GoalHashSignature[] = {0x8B, 0x44, 0x24, 0x04, 0x85, 0xC0};
+    static constexpr std::uint8_t StartPatrolSignature[] = {0x51, 0x56, 0x8B, 0xF1, 0x8B, 0x06, 0x6A, 0x00};
+};
+} // namespace game::mw05

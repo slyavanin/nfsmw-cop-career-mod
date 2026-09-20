@@ -1,14 +1,15 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "nfs/mw05/virtual_slots.hpp"
+#include "platform/mw05/virtual_slots.hpp"
 
 #include <array>
 #include <cstddef>
 #include <type_traits>
 
-#include "core/calling_conventions.hpp"
+#include "platform/calling_conventions.hpp"
 
 namespace cpa
 {
@@ -22,7 +23,7 @@ public:
 
     PlayerAttachableAdapter();
 
-    void SetComObject(void* owner);
+    void SetComObject(native::SimObject* owner);
     void Reset();
 
     bool AttachActivity(native::IActivity* activity);
@@ -40,7 +41,7 @@ private:
 public:
     // Native ABI: vtable and COM owner must be the first two fields.
     void** vtable = nullptr;
-    void* comObject = nullptr;
+    native::SimObject* comObject = nullptr;
 
     // Internal bookkeeping follows the ABI prefix. Keep all data members at
     // one access level so the type remains standard-layout.

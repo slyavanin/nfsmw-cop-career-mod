@@ -1,12 +1,12 @@
 #pragma once
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "core/constants/settings_constants.hpp"
+#include "game/settings_constants.hpp"
 
 #include <cstddef>
 
-#include "pursuit/types/pursuit_target.hpp"
+#include "pursuit/pursuit_target.hpp"
 
 namespace cpa
 {
@@ -38,12 +38,8 @@ public:
     void Configure(const SRacerHeatConfiguration& configuration);
     void Reset();
 
-    SRacerHeatUpdate Synchronize(
-        PursuitTarget* pTargets,
-        int nTargetCount,
-        bool bRaceContext,
-        float fAuthoritativeMaximum
-    );
+    SRacerHeatUpdate
+    Synchronize(PursuitTarget* pTargets, int nTargetCount, bool bRaceContext, float fAuthoritativeMaximum);
 
     static float ClampMinimum(float fConfiguredMinimum, float fMaximum);
 

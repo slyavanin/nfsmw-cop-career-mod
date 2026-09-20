@@ -7,7 +7,7 @@
 #include <deque>
 #include <string>
 
-#include "nfs/feng_package.hpp"
+#include "frontend/feng_package.hpp"
 
 namespace cpa::nfs
 {
@@ -31,6 +31,7 @@ struct SPoliceHUDPanelModel
 
 struct PoliceRacePanel
 {
+    static constexpr int RowCapacity = 8;
     int rowCount = 0;
     int selectedRow = -1;
     float arrestProgress = -1.0f;
@@ -38,7 +39,7 @@ struct PoliceRacePanel
     char count[96]{};
     char action[192]{};
     char hint[96]{};
-    char rows[8][192]{};
+    char rows[RowCapacity][192]{};
 };
 
 struct SPoliceHUDState
