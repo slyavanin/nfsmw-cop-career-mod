@@ -211,6 +211,7 @@ set(CPA_GAME_SOURCES
         src/frontend/language.cpp
         src/frontend/language.hpp
         src/frontend/main_menu_framework.cpp
+        src/frontend/pause_menu.cpp
         src/frontend/main_menu_framework.hpp
         src/frontend/native_callbacks.cpp
 

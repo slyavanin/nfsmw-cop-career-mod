@@ -75,6 +75,8 @@ public:
 
     void SynchronizePlayerPursuitSight();
     void DetachPlayerFromPursuit(bool preserveTargetSwitch = false);
+    bool CanLeavePursuit();
+    bool RequestLeavePursuit();
     bool PoliceRuntimeHooksActive();
     bool PolicePlayerMode(native::IVehicle** playerVehicleOut, native::ISimable** playerSimableOut);
     bool ClearPlayerLocalOffenderPursuitLink(native::IVehicle* playerVehicle);
@@ -120,5 +122,7 @@ private:
     CPolicePursuit m_pursuit;
     CPolicePursuitContinuation m_pursuitContinuation;
     PursuitState m_pursuitState;
+    bool m_leaveRequested = false;
+    std::uint32_t m_leaveWorldGeneration = 0;
 };
 } // namespace cpa::runtime

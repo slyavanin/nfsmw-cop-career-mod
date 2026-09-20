@@ -18,7 +18,12 @@ public:
     void Reset();
     void RequestMilestoneRacer()
     {
-        if (!m_spawnRequested) m_nextSpawn = 0u;
+        if (!m_spawnRequested)
+        {
+            m_nextSpawn = 0u;
+            m_nextUpdate = 0u;
+            for (auto& racer : m_racers) racer.nextPlacement = 0u;
+        }
         m_spawnRequested = true;
     }
     void ReleaseMilestoneRacer() { m_spawnRequested = false; m_milestoneRacer = {}; }
@@ -56,7 +61,8 @@ private:
         }
     };
 
-    std::array<Racer, MaximumRacers> m_racers{};
+    // A foreground assignment must not wait for ambient retirement.
+    std::array<Racer, MaximumRacers + 1u> m_racers{};
     WorldVehicleRef m_milestoneRacer{};
     std::uint64_t m_creationOrder = 0;
     std::uint32_t m_nextSpawn = 0;

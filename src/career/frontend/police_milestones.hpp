@@ -9,6 +9,8 @@
 namespace cpa::career
 {
 bool InstallPoliceMilestones();
+void CancelMilestonePursuit();
+bool HasPendingMilestonePursuit();
 bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable, std::uint32_t now);
 nfs::PursuitMilestoneDisplay MilestoneHud();
 void NotifyMilestonesCompleted(std::uint8_t mask);

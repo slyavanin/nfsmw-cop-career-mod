@@ -24,7 +24,6 @@ struct PendingPursuit
     std::uint32_t profile = 0;
     std::uint8_t bin = 0;
     std::uint32_t requestedAt = 0;
-    std::uint32_t drivingAt = 0;
 } pending;
 
 
@@ -191,7 +190,7 @@ bool Select(unsigned index, const char* package)
     }
     ++locationSequence;
     profile.TrackMilestone(static_cast<std::uint8_t>(index));
-    pending = {identity, state.nCurrentBin, GetTickCount(), 0u};
+    pending = {identity, state.nCurrentBin, GetTickCount()};
     return true; // The native transition can destroy the menu.
 }
 
@@ -202,11 +201,22 @@ bool Warrant(unsigned opponentBin, bool raceWinsComplete)
     // Only the active case can open a rival challenge. Completed opponents
     // remain viewable in the blacklist, but cannot be challenged again.
     if (state.nCampaignCompleted) return false;
-    if (opponentBin + 1u != state.nCurrentBin || !raceWinsComplete) return false;
-    const auto index = PoliceCampaignDirector::CaseIndexForBin(state.nCurrentBin);
+    if (!raceWinsComplete) return false;
+    if (opponentBin + 1u != state.nCurrentBin)
+    {
+        // A police victory can commit before the native rival series advances.
+        // Permit that one outstanding native rival after a failed continuation;
+        // never rewrite the sidecar or grant access to a future opponent.
+        unsigned storyBin = 0u;
+        if (opponentBin != state.nCurrentBin ||
+            !nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentBin(storyBin) ||
+            storyBin != opponentBin) return false;
+    }
+    const auto caseBin = static_cast<std::uint8_t>(opponentBin + 1u);
+    const auto index = PoliceCampaignDirector::CaseIndexForBin(caseBin);
     return index < PoliceCampaignCaseCount &&
-        PoliceCampaignDirector::CompletedMilestones(state, index) >= PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin).requiredMilestones &&
-        state.nCaseExperience[index] >= PoliceCampaignDirector::RequiredCaseExperience(state.nCurrentBin);
+        PoliceCampaignDirector::CompletedMilestones(state, index) >= PoliceCampaignDirector::MilestoneRequirements(caseBin).requiredMilestones &&
+        state.nCaseExperience[index] >= PoliceCampaignDirector::RequiredCaseExperience(caseBin);
 }
 
 void StartBountyPursuit(const char* package, std::uint32_t event)
@@ -224,19 +234,21 @@ void StartBountyPursuit(const char* package, std::uint32_t event)
     if (!nfs::LaunchPursuitLocation(package, event)) return;
     g_pGame->pWorld->Population().ReleaseMilestoneRacer();
     profile.TrackMilestone(0xFFu); // Bounty earns case XP, not a stale assignment.
-    pending = {identity, bin, GetTickCount(), 0u};
+    pending = {identity, bin, GetTickCount()};
 }
 
-void Overview(const char* name, unsigned)
+void Overview(const char* name, unsigned opponentBin)
 {
+    if (opponentBin < 1u || opponentBin > 15u) return;
     const auto state = g_pGame->pCareer->PoliceCareerProfile().State();
-    // Match Present(): the police Milestones menu belongs to the active case,
-    // regardless of the racer rival selected by the native overview.
-    const auto index = PoliceCampaignDirector::CaseIndexForBin(state.nCurrentBin);
+    // The blacklist overview belongs to the selected rival, including when
+    // browsing ahead or returning to a previous, completed case.
+    const auto caseBin = static_cast<std::uint8_t>(opponentBin + 1u);
+    const auto index = PoliceCampaignDirector::CaseIndexForBin(caseBin);
     if (index >= PoliceCampaignCaseCount) return;
     const auto completed = static_cast<unsigned>(PoliceCampaignDirector::CompletedMilestones(state, index));
-    const auto required = PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin).requiredMilestones;
-    const auto requiredXP = PoliceCampaignDirector::RequiredCaseExperience(state.nCurrentBin);
+    const auto required = PoliceCampaignDirector::MilestoneRequirements(caseBin).requiredMilestones;
+    const auto requiredXP = PoliceCampaignDirector::RequiredCaseExperience(caseBin);
     const nfs::MilestoneOverviewScreen screen(name);
     screen.SetMilestones(Text("Service milestones", L"Служебные задания").c_str(), completed, required);
     screen.SetChecks(completed >= required, state.nCaseExperience[index] >= requiredXP);
@@ -250,6 +262,20 @@ bool InstallPoliceMilestones()
         &Active, &Present, &Select, &Warrant, &Overview, &StartBountyPursuit,
         static_cast<unsigned>(PoliceMilestoneCount), &ResolveMilestoneLocation
     });
+}
+
+void CancelMilestonePursuit()
+{
+    pending = {};
+    g_pGame->pWorld->Population().ReleaseMilestoneRacer();
+    g_pGame->pCareer->PoliceCareerProfile().TrackMilestone(0xFFu);
+}
+
+bool HasPendingMilestonePursuit()
+{
+    const auto& profile = g_pGame->pCareer->PoliceCareerProfile();
+    return pending.profile && profile.ActiveIdentity() == pending.profile &&
+           profile.State().nCurrentBin == pending.bin;
 }
 
 bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable, std::uint32_t now)
@@ -288,9 +314,6 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
         return true;
     }
     if (g_pGame->pPlayer->Session().IsJoining()) return true;
-    if (!pending.drivingAt) pending.drivingAt = now;
-    // Allow native relocation/streaming to settle before resolving new-world cars.
-    if (now - pending.drivingAt < 1000u) return true;
     if (g_pGame->pPlayer->Session().HasJoinFailed())
     {
         // Membership has already rolled back the native request. Consume its

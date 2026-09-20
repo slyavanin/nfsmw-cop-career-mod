@@ -349,13 +349,15 @@ bool GRaceStatusView::IsFinalBossRace() const
 {
     if (!GetBlacklistOpponentBin()) return false;
     auto* parameters = GetParameters();
-    const auto* record = game::Field<const std::uint8_t*>(parameters, CareerRace::ParametersIndex);
-    if (!GameMemory::IsReadable(record, CareerRace::EventRecordExtent)) return false;
+    // Frontend clones can have no compact index. Resolve their event through
+    // the native attribute fallback, as career result recording already does.
+    const auto eventKey = GRaceParametersView(parameters).GetEventKey();
+    if (!eventKey) return false;
     const auto bin = GRaceBinView::FindForEvent(parameters);
     const auto count = bin.GetRivalRaceCount();
     if (!count) return false;
     const auto lastKey = bin.GetRivalRaceKey(count - 1u);
-    return lastKey && lastKey == game::Field<std::uint32_t>(record, CareerRace::EventRecordKey);
+    return lastKey && lastKey == eventKey;
 }
 
 bool GRaceStatusView::CanNotifyRaceAbandoned() const
