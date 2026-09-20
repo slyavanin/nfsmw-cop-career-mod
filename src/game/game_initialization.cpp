@@ -1,13 +1,13 @@
 #include "game/game.hpp"
-#include "career/police_milestones.hpp"
-#include "nfs/racer_catchup.hpp"
-#include "nfs/racer_recovery.hpp"
-#include "nfs/racer_tire_damage.hpp"
+#include "career/frontend/police_milestones.hpp"
+#include "race/racer_catchup.hpp"
+#include "race/racer_recovery.hpp"
+#include "race/racer_tire_damage.hpp"
 #include "pursuit/police_pursuit_intro.hpp"
-#include "nfs/race_results.hpp"
+#include "hud/race_results.hpp"
 
-#include "nfs/mw05/executable_profile.hpp"
-#include "runtime/constants/runtime_constants.hpp"
+#include "platform/mw05/executable_profile.hpp"
+#include "platform/runtime_constants.hpp"
 
 namespace cpa
 {

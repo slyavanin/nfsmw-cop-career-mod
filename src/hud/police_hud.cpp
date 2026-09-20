@@ -6,12 +6,12 @@
 #include <cstdio>
 #include <cstring>
 
-#include "core/logger.hpp"
-#include "nfs/hud_minimap.hpp"
-#include "nfs/hud_widgets.hpp"
-#include "nfs/race_hud.hpp"
-#include "nfs/race_results.hpp"
-#include "nfs/string_hash.hpp"
+#include "platform/logger.hpp"
+#include "hud/hud_minimap.hpp"
+#include "hud/hud_widgets.hpp"
+#include "hud/race_hud.hpp"
+#include "hud/race_results.hpp"
+#include "core/string_hash.hpp"
 
 namespace cpa
 {

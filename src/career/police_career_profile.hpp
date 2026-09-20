@@ -1,11 +1,11 @@
 #pragma once
 
-#include "career/constants/career_constants.hpp"
+#include "career/career_constants.hpp"
 #include "core/serializer.hpp"
-#include "core/critical_section.hpp"
-#include "nfs/phone.hpp"
+#include "platform/critical_section.hpp"
+#include "career/phone.hpp"
 
-#include "nfs/mw05/constants.hpp"
+#include "platform/mw05/constants.hpp"
 
 #include <windows.h>
 
@@ -13,8 +13,8 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "campaign/police_campaign.hpp"
-#include "campaign/police_career.hpp"
+#include "career/police_campaign.hpp"
+#include "career/police_career.hpp"
 
 namespace cpa::career
 {

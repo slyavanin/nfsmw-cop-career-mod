@@ -1,6 +1,6 @@
 #pragma once
 
-#include "nfs/collision_filters.hpp"
+#include "physics/collision_filters.hpp"
 
 namespace cpa::nfs
 {

@@ -1,15 +1,15 @@
 #pragma once
-#include "nfs/race_results.hpp"
+#include "hud/race_results.hpp"
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "hooks/ability_key_patcher.hpp"
+#include "hud/ability_key_patcher.hpp"
 #include "hud/police_hud.hpp"
-#include "hud/types/hud_state.hpp"
-#include "nfs/hud_minimap.hpp"
-#include "nfs/hud_widgets.hpp"
-#include "nfs/mw05/native.hpp"
-#include "pursuit/types/pursuit_target.hpp"
+#include "hud/hud_state.hpp"
+#include "hud/hud_minimap.hpp"
+#include "hud/hud_widgets.hpp"
+#include "platform/mw05/native.hpp"
+#include "pursuit/pursuit_target.hpp"
 
 #include <cstddef>
 #include <cstdint>

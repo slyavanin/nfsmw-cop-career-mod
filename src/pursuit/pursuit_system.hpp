@@ -4,13 +4,13 @@
 #include "pursuit/backup/backup_component.hpp"
 #include "pursuit/targeting_component.hpp"
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "runtime/types/police_player_context.hpp"
+#include "player/police_player_context.hpp"
 #include "pursuit/police_pursuit.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
-#include "pursuit/types/pursuit_state.hpp"
-#include "pursuit/types/pursuit_target.hpp"
+#include "pursuit/pursuit_state.hpp"
+#include "pursuit/pursuit_target.hpp"
 
 #include <cstddef>
 #include <cstdint>

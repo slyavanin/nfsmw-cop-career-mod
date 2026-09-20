@@ -1,6 +1,6 @@
 #include "frontend/frontend_system.hpp"
 #include "game/game.hpp"
-#include "nfs/race_hud.hpp"
+#include "hud/race_hud.hpp"
 
 namespace cpa
 {

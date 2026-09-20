@@ -1,10 +1,10 @@
 #include "player/player_system.hpp"
 #include "game/game.hpp"
 
-#include "core/game_memory.hpp"
-#include "runtime/platform_system.hpp"
-#include "nfs/frontend_database.hpp"
-#include "nfs/enums/race_status_enums.hpp"
+#include "platform/game_memory.hpp"
+#include "game/platform_system.hpp"
+#include "frontend/frontend_database.hpp"
+#include "race/race_status_enums.hpp"
 
 namespace cpa
 {
@@ -22,8 +22,7 @@ bool CPlayerSystem::HasPoliceRole() const
 {
     const auto race = nfs::GRaceStatusView::Get();
     // Tollbooth keeps native checkpoint/time rules without changing the player's role.
-    if (g_pGame->pRace->UsesStandardRacerRules() &&
-        race.GetRaceType() != static_cast<int>(nfs::RaceType::Tollbooth))
+    if (g_pGame->pRace->UsesStandardRacerRules() && race.GetRaceType() != static_cast<int>(nfs::RaceType::Tollbooth))
     {
         return false;
     }
@@ -32,8 +31,8 @@ bool CPlayerSystem::HasPoliceRole() const
     {
         return g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer();
     }
-    return context == nfs::RaceContext::QuickRace &&
-        nfs::FrontendDatabaseView::Get().IsOfflineQuickRace() && QuickRaceRole() == PlayerRole::Police;
+    return context == nfs::RaceContext::QuickRace && nfs::FrontendDatabaseView::Get().IsOfflineQuickRace() &&
+           QuickRaceRole() == PlayerRole::Police;
 }
 
 PlayerRole CPlayerSystem::QuickRaceRole() const
@@ -42,7 +41,8 @@ PlayerRole CPlayerSystem::QuickRaceRole() const
     return profile && profile == m_quickRaceProfile ? m_quickRaceRole : PlayerRole::Racer;
 }
 
-void CPlayerSystem::SetQuickRaceRole(PlayerRole role)
+void CPlayerSystem::SetQuickRaceRole(
+PlayerRole role)
 {
     const auto frontend = nfs::FrontendDatabaseView::Get();
     if (!frontend.IsOfflineQuickRace())

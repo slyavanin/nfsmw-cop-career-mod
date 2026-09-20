@@ -1,11 +1,11 @@
 #include "world/vehicle_population.hpp"
-#include "nfs/vehicle_list.hpp"
-#include "nfs/opponent_generator.hpp"
-#include "nfs/racer_factory.hpp"
-#include "nfs/road_navigation.hpp"
-#include "nfs/racer_vehicle.hpp"
-#include "nfs/race_vehicle_cache.hpp"
-#include "nfs/game_random.hpp"
+#include "world/vehicle_list.hpp"
+#include "race/opponent_generator.hpp"
+#include "race/racer_factory.hpp"
+#include "world/road_navigation.hpp"
+#include "race/racer_vehicle.hpp"
+#include "race/race_vehicle_cache.hpp"
+#include "game/game_random.hpp"
 #include "game/game.hpp"
 
 #include <cstddef>
@@ -15,8 +15,8 @@
 #include <cstdio>
 #include <cstring>
 
-#include "core/logger.hpp"
-#include "nfs/race_status.hpp"
+#include "platform/logger.hpp"
+#include "race/race_status.hpp"
 
 namespace cpa
 {

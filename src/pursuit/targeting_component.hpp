@@ -1,12 +1,12 @@
 #pragma once
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
 #include "core/vector3.hpp"
-#include "nfs/mw05/native.hpp"
+#include "platform/mw05/native.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/racer_heat_controller.hpp"
-#include "pursuit/types/pursuit_target.hpp"
+#include "pursuit/pursuit_target.hpp"
 
 #include <cstddef>
 #include <cstdint>

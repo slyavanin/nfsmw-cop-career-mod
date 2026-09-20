@@ -1,8 +1,8 @@
 #include "career/promotion_messages.hpp"
 
-#include "career/police_career_menu.hpp"
-#include "campaign/police_fleet.hpp"
-#include "nfs/mw05/constants.hpp"
+#include "career/frontend/police_career_menu.hpp"
+#include "career/police_fleet.hpp"
+#include "platform/mw05/constants.hpp"
 
 #include <cstdio>
 #include <cstring>

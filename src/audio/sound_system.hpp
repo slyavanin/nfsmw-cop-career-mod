@@ -1,18 +1,18 @@
 #pragma once
 
-#include "audio/police_pursuit_music.hpp"
-#include "audio/police_radio_controller.hpp"
-#include "audio/police_bullhorn_controller.hpp"
-#include "audio/police_unit_sound_registration.hpp"
-#include "nfs/vehicle_audio.hpp"
+#include "audio/music/police_pursuit_music.hpp"
+#include "audio/speech/police_radio_controller.hpp"
+#include "audio/speech/police_bullhorn_controller.hpp"
+#include "audio/speech/police_unit_sound_registration.hpp"
+#include "audio/vehicle_audio.hpp"
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
 #include "audio/police_siren.hpp"
-#include "audio/types/audio_state.hpp"
-#include "nfs/interactive_music.hpp"
-#include "nfs/mw05/native.hpp"
-#include "nfs/sound_ai.hpp"
+#include "audio/audio_state.hpp"
+#include "audio/music/interactive_music.hpp"
+#include "platform/mw05/native.hpp"
+#include "audio/speech/sound_ai.hpp"
 
 #include <cstddef>
 #include <cstdint>

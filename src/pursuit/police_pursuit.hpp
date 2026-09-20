@@ -1,15 +1,15 @@
 #pragma once
 
-#include "core/atomic_pointer.hpp"
+#include "platform/atomic_pointer.hpp"
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
 #include <windows.h>
 
-#include "nfs/ai_target.hpp"
+#include "ai/ai_target.hpp"
 #include "pursuit/police_suspect_observation_controller.hpp"
 #include "pursuit/police_target_selector.hpp"
-#include "pursuit/types/pursuit_target.hpp"
+#include "pursuit/pursuit_target.hpp"
 
 namespace cpa
 {

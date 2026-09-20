@@ -1,10 +1,10 @@
 #pragma once
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "race/types/police_race_types.hpp"
+#include "race/police_race_types.hpp"
 
-#include "race/enums/police_race_controller_enums.hpp"
+#include "race/police_race_controller_enums.hpp"
 
 #include <cstdint>
 

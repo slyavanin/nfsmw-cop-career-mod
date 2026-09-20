@@ -1,7 +1,7 @@
 #pragma once
 #include "world/world_vehicle_ref.hpp"
 #include "world/world_lifecycle.hpp"
-#include "nfs/vehicle_list.hpp"
+#include "world/vehicle_list.hpp"
 
 namespace cpa
 {

@@ -7,7 +7,7 @@
 #include <deque>
 #include <string>
 
-#include "nfs/feng_package.hpp"
+#include "frontend/feng_package.hpp"
 
 namespace cpa::nfs
 {

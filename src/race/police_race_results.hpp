@@ -1,6 +1,6 @@
 #pragma once
 
-#include "nfs/race_status.hpp"
+#include "race/race_status.hpp"
 
 namespace cpa
 {

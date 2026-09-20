@@ -1,18 +1,18 @@
 #pragma once
 
 #include "audio/sound_system.hpp"
-#include "nfs/phone.hpp"
+#include "career/phone.hpp"
 #include "career/career_system.hpp"
 #include "frontend/frontend_system.hpp"
 #include "hud/hud_system.hpp"
-#include "nfs/ai_system.hpp"
+#include "ai/ai_system.hpp"
 #include "physics/physics_system.hpp"
 #include "player/player_system.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "race/race_system.hpp"
-#include "resources/resource_system.hpp"
-#include "runtime/platform_system.hpp"
-#include "vehicles/vehicle_system.hpp"
+#include "resource/resource_system.hpp"
+#include "game/platform_system.hpp"
+#include "vehicle/vehicle_system.hpp"
 #include "world/world_system.hpp"
 
 namespace cpa

@@ -1,6 +1,6 @@
 #include "audio/police_siren.hpp"
 
-#include "core/game_memory.hpp"
+#include "platform/game_memory.hpp"
 
 namespace cpa
 {

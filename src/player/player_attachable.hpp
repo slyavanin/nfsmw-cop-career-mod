@@ -1,14 +1,14 @@
 #pragma once
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "nfs/mw05/virtual_slots.hpp"
+#include "platform/mw05/virtual_slots.hpp"
 
 #include <array>
 #include <cstddef>
 #include <type_traits>
 
-#include "core/calling_conventions.hpp"
+#include "platform/calling_conventions.hpp"
 
 namespace cpa
 {

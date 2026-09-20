@@ -1,10 +1,10 @@
 #pragma once
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "runtime/types/police_player_context.hpp"
+#include "player/police_player_context.hpp"
 
-#include "player/enums/police_player_lifecycle_enums.hpp"
+#include "player/police_player_lifecycle_enums.hpp"
 
 #include <cstdint>
 

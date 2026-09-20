@@ -1,7 +1,7 @@
 #pragma once
 
 #include "career/police_career_profile.hpp"
-#include "nfs/language.hpp"
+#include "frontend/language.hpp"
 
 namespace cpa::career
 {

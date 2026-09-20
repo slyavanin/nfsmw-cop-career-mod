@@ -1,10 +1,10 @@
 #pragma once
 
-#include "player/types/police_player_types.hpp"
+#include "player/police_player_types.hpp"
 
 #include <windows.h>
 
-#include "nfs/vehicle.hpp"
+#include "vehicle/vehicle.hpp"
 #include "player/player_attachable.hpp"
 #include "player/player_pursuit_ai.hpp"
 

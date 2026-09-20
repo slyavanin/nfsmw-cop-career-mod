@@ -1,13 +1,13 @@
 #include "pursuit/racer_heat_controller.hpp"
 #include "game/game.hpp"
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-#include "nfs/perpetrator.hpp"
-#include "nfs/pursuit.hpp"
-#include "nfs/vehicle.hpp"
+#include "pursuit/perpetrator.hpp"
+#include "pursuit/pursuit.hpp"
+#include "vehicle/vehicle.hpp"
 
 namespace cpa
 {

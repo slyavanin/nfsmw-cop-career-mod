@@ -1,8 +1,8 @@
 #include "race/police_race_results.hpp"
 
-#include "nfs/activity.hpp"
-#include "nfs/career_race_database.hpp"
-#include "nfs/race_parameters.hpp"
+#include "world/activity.hpp"
+#include "career/career_race_database.hpp"
+#include "race/race_parameters.hpp"
 
 #include <algorithm>
 #include <array>

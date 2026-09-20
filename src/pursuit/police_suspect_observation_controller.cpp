@@ -1,11 +1,11 @@
 #include "pursuit/police_suspect_observation_controller.hpp"
 #include "game/game.hpp"
-#include "nfs/mw05/types.hpp"
-#include "core/constants/numeric_constants.hpp"
+#include "platform/mw05/types.hpp"
+#include "core/numeric_constants.hpp"
 
 #include <cstdint>
 
-#include "nfs/vehicle.hpp"
+#include "vehicle/vehicle.hpp"
 
 namespace cpa
 {

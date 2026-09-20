@@ -1,14 +1,14 @@
 #include "pursuit/backup/backup_component.hpp"
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "core/game_memory.hpp"
-#include "hooks/game_hooks.hpp"
-#include "hooks/police_hook_state.hpp"
-#include "nfs/cop_manager.hpp"
+#include "platform/game_memory.hpp"
+#include "game/game_hooks.hpp"
+#include "game/police_hook_state.hpp"
+#include "pursuit/cop_manager.hpp"
 #include "game/game.hpp"
-#include "nfs/pursuit.hpp"
+#include "pursuit/pursuit.hpp"
 #include "audio/sound_system.hpp"
-#include "nfs/vehicle.hpp"
+#include "vehicle/vehicle.hpp"
 #include "pursuit/pursuit_system.hpp"
 
 #include <cmath>

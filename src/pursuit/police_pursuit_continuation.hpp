@@ -1,10 +1,10 @@
 #pragma once
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "pursuit/types/police_suspect_snapshot.hpp"
+#include "pursuit/police_suspect_snapshot.hpp"
 
-#include "pursuit/enums/police_pursuit_continuation_enums.hpp"
+#include "pursuit/police_pursuit_continuation_enums.hpp"
 
 #include <cstddef>
 

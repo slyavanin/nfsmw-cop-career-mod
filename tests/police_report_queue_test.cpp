@@ -1,4 +1,4 @@
-#include "audio/police_report_queue.hpp"
+#include "audio/speech/police_report_queue.hpp"
 #include <cassert>
 #include <cstdint>
 #include <cstdio>

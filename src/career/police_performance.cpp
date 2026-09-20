@@ -1,8 +1,8 @@
-#include "nfs/mw05/vehicle_performance.hpp"
+#include "platform/mw05/vehicle_performance.hpp"
 #include "career/police_performance.hpp"
 #include "game/game.hpp"
-#include "nfs/frontend_database.hpp"
-#include "nfs/performance_parts.hpp"
+#include "frontend/frontend_database.hpp"
+#include "vehicle/customization/performance_parts.hpp"
 #include <cstdio>
 #include <cwchar>
 

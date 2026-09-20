@@ -1,0 +1,40 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include "race/race_status_enums.hpp"
+
+namespace cpa
+{
+struct PoliceObjectiveSettings
+{
+    bool nativeRules = false;
+    // Zero means all opponents; positive values are capped to the roster size.
+    int requiredArrests = 0;
+
+    int RequiredArrestCount(int opponents) const
+    {
+        return requiredArrests > 0 ? std::min(requiredArrests, opponents) : opponents;
+    }
+};
+
+struct PoliceObjectivesSettings
+{
+    std::array<PoliceObjectiveSettings, 11> modes = []
+    {
+        std::array<PoliceObjectiveSettings, 11> values{};
+        values[static_cast<int>(nfs::RaceType::Sprint)].requiredArrests = 1;
+        values[static_cast<int>(nfs::RaceType::Drag)].nativeRules = true;
+        values[static_cast<int>(nfs::RaceType::Tollbooth)].nativeRules = true;
+        return values;
+    }();
+    PoliceObjectiveSettings boss;
+    PoliceObjectiveSettings other;
+
+    const PoliceObjectiveSettings& ForRace(int mode, bool blacklistOpponent) const
+    {
+        if (blacklistOpponent) return boss;
+        return mode >= 0 && static_cast<std::size_t>(mode) < modes.size() ? modes[mode] : other;
+    }
+};
+} // namespace cpa

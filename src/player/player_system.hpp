@@ -3,7 +3,7 @@
 #include "player/police_player.hpp"
 #include "player/police_player_session.hpp"
 #include "player/police_player_lifecycle.hpp"
-#include "player/enums/player_role.hpp"
+#include "player/player_role.hpp"
 
 namespace cpa
 {

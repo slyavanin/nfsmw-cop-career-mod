@@ -1,5 +1,5 @@
 #include "player/player_attachable.hpp"
-#include "nfs/mw05/virtual_slots.hpp"
+#include "platform/mw05/virtual_slots.hpp"
 
 #include <algorithm>
 

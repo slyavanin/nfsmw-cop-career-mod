@@ -3,9 +3,9 @@
 #include <array>
 #include <cstdint>
 
-#include "nfs/vehicle.hpp"
+#include "vehicle/vehicle.hpp"
 #include "world/world_vehicle_ref.hpp"
-#include "nfs/vehicle_customization.hpp"
+#include "vehicle/customization/vehicle_customization.hpp"
 
 namespace cpa
 {

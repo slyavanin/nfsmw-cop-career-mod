@@ -1,11 +1,11 @@
 #include "pursuit/police_pursuit_intro.hpp"
-#include "nfs/camera.hpp"
-#include "nfs/mw05/pursuit_intro.hpp"
-#include "core/calling_conventions.hpp"
-#include "core/code_patch.hpp"
-#include "core/game_memory.hpp"
+#include "camera/camera.hpp"
+#include "platform/mw05/pursuit_intro.hpp"
+#include "platform/calling_conventions.hpp"
+#include "platform/code_patch.hpp"
+#include "platform/game_memory.hpp"
 #include "game/game.hpp"
-#include "nfs/vehicle.hpp"
+#include "vehicle/vehicle.hpp"
 #include "world/world_vehicle_ref.hpp"
 
 #include <array>

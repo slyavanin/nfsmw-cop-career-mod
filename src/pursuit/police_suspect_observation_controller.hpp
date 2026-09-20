@@ -1,10 +1,10 @@
 #pragma once
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
 #include <windows.h>
 
-#include "nfs/sound_ai.hpp"
+#include "audio/speech/sound_ai.hpp"
 #include "core/vector3.hpp"
 
 namespace cpa

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "player/enums/police_player_session_enums.hpp"
+#include "player/police_player_session_enums.hpp"
 
 #include <cstdint>
 

@@ -1,11 +1,11 @@
 #pragma once
 
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
 #include <windows.h>
 
 #include "core/vector3.hpp"
-#include "nfs/mw05/interface_slots.hpp"
+#include "platform/mw05/interface_slots.hpp"
 
 #include <cstddef>
 #include <cstdint>

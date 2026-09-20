@@ -1,8 +1,8 @@
 #include "race/police_race.hpp"
 #include "game/game.hpp"
-#include "nfs/mw05/types.hpp"
+#include "platform/mw05/types.hpp"
 
-#include "nfs/pursuit.hpp"
+#include "pursuit/pursuit.hpp"
 
 namespace cpa
 {
