@@ -4,6 +4,7 @@
 #include "core/game_memory.hpp"
 #include "runtime/platform_system.hpp"
 #include "nfs/frontend_database.hpp"
+#include "nfs/enums/race_status_enums.hpp"
 
 namespace cpa
 {
@@ -19,11 +20,14 @@ nfs::ISimableView CPlayerSystem::GetSimable() const
 
 bool CPlayerSystem::HasPoliceRole() const
 {
-    if (g_pGame->pRace->UsesStandardRacerRules())
+    const auto race = nfs::GRaceStatusView::Get();
+    // Tollbooth keeps native checkpoint/time rules without changing the player's role.
+    if (g_pGame->pRace->UsesStandardRacerRules() &&
+        race.GetRaceType() != static_cast<int>(nfs::RaceType::Tollbooth))
     {
         return false;
     }
-    const auto context = nfs::GRaceStatusView::Get().GetContext();
+    const auto context = race.GetContext();
     if (context == nfs::RaceContext::Career)
     {
         return g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer();
