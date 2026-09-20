@@ -1,0 +1,99 @@
+#include "nfs/music_flow.hpp"
+#include "core/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
+#include "nfs/mw05/executable_profile.hpp"
+namespace cpa::nfs
+{
+bool MusicFlowView::IsValid() const
+{
+    if (!GameMemory::IsReadable(m_object, game::layout::MusicFlowMode + sizeof(std::uint32_t)))
+    {
+        return false;
+    }
+
+    auto** table = *reinterpret_cast<void***>(m_object);
+    if (
+    table != reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::MusicFlow)) ||
+    !GameMemory::IsReadable(table + game::slot::MusicFlowLastValidatedSlot, sizeof(void*)))
+    {
+        return false;
+    }
+
+    const int mode = game::Field<int>(m_object, game::layout::MusicFlowMode);
+    const int track = game::Field<int>(m_object, game::layout::MusicFlowTrack);
+    return mode >= game::layout::MusicFlowModeStopped && mode <= game::layout::MusicFlowModeLicensed && track >= 0 &&
+           track < game::music_flow::TrackCount &&
+           table[game::slot::MusicFlowStartInteractive] ==
+           reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::MusicFlowStartInteractive));
+}
+
+int MusicFlowView::GetCurrentSlotState() const
+{
+    if (!IsValid())
+    {
+        return -1;
+    }
+
+    const int slot = game::Field<int>(m_object, game::layout::MusicFlowCurrentSlot);
+    if (slot < 0 || slot >= game::music_flow::SlotCount)
+    {
+        return -1;
+    }
+    return game::Field<int>(
+    m_object, static_cast<std::size_t>(slot) * game::layout::MusicFlowSlotStride + game::layout::MusicFlowSlotState);
+}
+
+
+int MusicFlowView::GetMode() const
+{
+    return IsValid() ? game::Field<int>(m_object, game::layout::MusicFlowMode) : -1;
+}
+bool MusicFlowView::TryStartPursuitMusic() const
+{
+    if (
+    !IsValid() ||
+    !GameMemory::MatchesCode(
+    game::address::function::MusicFlowTryStartPursuitMusic, profile::kExpectedMusicFlowTryStartPursuitPrologue))
+        return false;
+    using Start = bool(CPA_THISCALL*)(void*);
+    return GameMemory::RebasedFunction<Start>(game::address::function::MusicFlowTryStartPursuitMusic)(m_object);
+}
+bool MusicFlowView::StartInteractive(
+std::uint32_t event) const
+{
+    if (
+    !IsValid() ||
+    !GameMemory::MatchesCode(
+    game::address::function::MusicFlowStartInteractive, profile::kExpectedMusicFlowStartInteractivePrologue))
+        return false;
+    using Start = void(CPA_THISCALL*)(void*, std::uint32_t);
+    GameMemory::RebasedFunction<Start>(game::address::function::MusicFlowStartInteractive)(m_object, event);
+    return true;
+}
+bool MusicFlowView::StartLicensed(
+std::uint32_t event) const
+{
+    if (
+    !IsValid() || !GameMemory::MatchesCode(
+                  game::address::function::MusicFlowStartLicensed, profile::kExpectedMusicFlowStartLicensedPrologue))
+        return false;
+    using Start = void(CPA_THISCALL*)(void*, std::uint32_t);
+    GameMemory::RebasedFunction<Start>(game::address::function::MusicFlowStartLicensed)(m_object, event);
+    return true;
+}
+bool MusicFlowView::StopInteractive(
+StopFunction original) const
+{
+    if (!IsValid())
+        return false;
+    if (!original)
+    {
+        if (!GameMemory::MatchesCode(
+            game::address::function::MusicFlowStopInteractive, profile::kExpectedMusicFlowStopInteractivePrologue))
+            return false;
+        original = GameMemory::RebasedFunction<StopFunction>(game::address::function::MusicFlowStopInteractive);
+    }
+    original(m_object);
+    return true;
+}
+} // namespace cpa::nfs

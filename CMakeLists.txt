@@ -75,6 +75,8 @@ set(CPA_GAME_SOURCES
         src/career/police_profile_codec.cpp
         src/career/police_milestones.cpp
         src/nfs/milestone_menu.cpp
+        src/nfs/milestone.cpp
+        src/nfs/milestone.hpp
         src/career/police_career_profile.cpp
         src/career/police_career_profile.hpp
         src/career/police_garage.cpp
@@ -225,7 +227,10 @@ set(CPA_GAME_SOURCES
         src/nfs/pursuit.cpp
         src/nfs/pursuit.hpp
         src/nfs/race_status.cpp
+        src/nfs/career_race_database.cpp
+        src/nfs/career_race_database.hpp
         src/nfs/race_parameters.cpp
+        src/nfs/race_parameters.hpp
         src/nfs/race_status.hpp
         src/nfs/police_speech_events.cpp
         src/nfs/police_speech_events.hpp
@@ -257,7 +262,29 @@ set(CPA_GAME_SOURCES
         src/nfs/opponent_generator.cpp
         src/nfs/racer_catchup.cpp
         src/nfs/racer_tire_damage.cpp
-        src/nfs/pursuit_intro.cpp
+        src/nfs/attributes.cpp
+        src/nfs/attributes.hpp
+        src/nfs/fe_object.cpp
+        src/nfs/fe_object.hpp
+        src/nfs/game_manager.cpp
+        src/nfs/game_manager.hpp
+        src/nfs/grid_menu.cpp
+        src/nfs/grid_menu.hpp
+        src/nfs/music_flow.cpp
+        src/nfs/music_flow.hpp
+        src/nfs/race_bin.cpp
+        src/nfs/race_bin.hpp
+        src/nfs/racer_bust_state.cpp
+        src/nfs/racer_bust_state.hpp
+        src/nfs/speech_objects.cpp
+        src/nfs/speech_objects.hpp
+        src/nfs/resource_file.hpp
+        src/core/listeners.hpp
+        src/world/world_listener.hpp
+        src/nfs/camera.cpp
+        src/nfs/camera.hpp
+        src/pursuit/police_pursuit_intro.cpp
+        src/pursuit/police_pursuit_intro.hpp
         src/nfs/racer_recovery.cpp
         src/nfs/race_hud.cpp
         src/nfs/race_hud.hpp
@@ -319,6 +346,8 @@ set(CPA_GAME_SOURCES
         src/race/police_race.hpp
         src/race/police_race_controller.cpp
         src/race/police_race_controller.hpp
+        src/race/police_race_results.cpp
+        src/race/police_race_results.hpp
         src/race/race_mode_dispatch.cpp
         src/race/modes/cash_grab_race.cpp
         src/race/modes/challenge_race.cpp

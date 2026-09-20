@@ -99,7 +99,6 @@ public:
     void SetPoliceLights(bool bEnabled) const;
     bool ForceStopOn() const;
     bool ForceStopOn(std::uint32_t nStopType) const;
-    bool CommitRacerBust() const;
 
 private:
     NativeType* m_pNativeVehicle = nullptr;

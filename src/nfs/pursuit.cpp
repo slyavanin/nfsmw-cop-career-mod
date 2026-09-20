@@ -383,7 +383,7 @@ bool IPursuitView::ReportPerpSighted() const
     return true;
 }
 
-bool IPursuitView::RestoreActiveChaseFromPlayerSight() const
+bool IPursuitView::RestoreActiveChase() const
 {
     if (!IsValid() || GetPursuitStatus() != PursuitStatus::Cooldown || !GameMemory::IsReadable(
             m_pNativePursuit,

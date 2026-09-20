@@ -13,7 +13,7 @@ public:
     explicit RacerDriveTaskView(void* task) : m_task(task) {}
     bool IsValid() const;
     native::IVehicle* GetVehicle() const;
-    RigidBodyView GetRigidBody() const;
+    IRigidBodyView GetRigidBody() const;
     void Update(float dt) const;
 
 private:

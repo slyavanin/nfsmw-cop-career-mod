@@ -37,7 +37,8 @@ class CGame final
     runtime::CPursuitSystem m_pursuit;
 
 public:
-    CGame() = default;
+    CGame();
+    ~CGame();
     CGame(const CGame&) = delete;
     CGame& operator=(const CGame&) = delete;
 

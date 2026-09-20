@@ -1,3 +1,4 @@
+#include "nfs/frontend_database.hpp"
 #include "nfs/mw05/language.hpp"
 #include "nfs/mw05/career_menu.hpp"
 #include "career/police_career_menu.hpp"
@@ -43,24 +44,8 @@ constexpr std::uint32_t kDialogAccepted = nfs::CFrontendDialog::DismissedMessage
 
 bool HasCompletedRacerPrologue()
 {
-    const auto slot = reinterpret_cast<std::uint8_t**>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::global::FrontendDatabase
-    ));
-    if (!g_pGame->pPlatform->pMemory->IsReadable(slot, sizeof(*slot)) || !g_pGame->pPlatform->pMemory->IsReadable(
-            *slot,
-            game::layout::FrontendDatabaseUserProfile + sizeof(void*)
-        ))
-    {
-        return false;
-    }
-    const auto profile = game::Field<std::uint8_t*>(*slot, game::layout::FrontendDatabaseUserProfile);
-    if (!g_pGame->pPlatform->pMemory->IsReadable(profile, game::layout::UserProfileCurrentBin + 1u) || !profile[0])
-    {
-        return false;
-    }
-    // Stock frontend distinguishes introductory bin 16 at 0x005326EA and
-    // 0x00561393. Bins 15..1 are Blacklist progression; 0 is completion.
-    return profile[game::layout::UserProfileCurrentBin] <= kLastBlacklistBin;
+    unsigned bin = 0u;
+    return nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentBin(bin) && bin <= kLastBlacklistBin;
 }
 
 // Recovered from the MainMenu_Sub.fng ObjD records adjacent to the three
@@ -707,22 +692,13 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
 
 bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
 {
-    auto** const pDatabaseSlot = reinterpret_cast<std::uint8_t**>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::global::FrontendDatabase
-    ));
-    if (!g_pGame->pPlatform->pMemory->IsReadable(pDatabaseSlot, sizeof(*pDatabaseSlot)) || !g_pGame->pPlatform->pMemory
-        ->IsReadable(*pDatabaseSlot, game::layout::FrontendDatabaseMainMenuMode + sizeof(std::uint32_t)))
-    {
-        return false;
-    }
-
-    auto& nMode = game::Field<std::uint32_t>(*pDatabaseSlot, game::layout::FrontendDatabaseMainMenuMode);
-    const std::uint32_t nPreviousMode = nMode;
-    // Use the stock main-menu Career car list. The branch switch has already
-    // filtered owned records and restored the Police selection. Clear dealer
-    // mode as well so this route cannot select the purchase catalog.
-    nMode = (nMode & ~(game::frontend_mode::StockMask | game::frontend_mode::CarDealer)) |
-            game::frontend_mode::MainMenuSubA;
+    const auto database = nfs::FrontendDatabaseView::Get();
+    std::uint32_t nPreviousMode = 0;
+    if (!database.ReadMenuMode(nPreviousMode)) return false;
+    // Police branch policy chooses the stock Career list, clearing dealer mode.
+    const auto nMode = (nPreviousMode & ~(game::frontend_mode::StockMask | game::frontend_mode::CarDealer)) |
+                       game::frontend_mode::MainMenuSubA;
+    if (!database.SetMenuMode(nMode)) return false;
 
     static constexpr std::size_t kLineCapacity = 128;
     char szLine[kLineCapacity]{};

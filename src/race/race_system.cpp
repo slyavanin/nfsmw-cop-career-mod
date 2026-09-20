@@ -22,6 +22,7 @@
 #include "pursuit/types/pursuit_target.hpp"
 #include "race/constants/race_constants.hpp"
 #include "race/police_race_controller.hpp"
+#include "race/police_race_results.hpp"
 #include "runtime/types/police_configuration.hpp"
 
 #include <algorithm>
@@ -168,7 +169,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         }
         // Commit happened once in FinalizePoliceRace. Never recalculate the
         // result or replay awards when the frontend transition needs a retry.
-        if (race.LeavePoliceOperation())
+        if (race.NotifyRaceAbandoned())
         {
             m_raceState.m_bPostRaceResultsPending = false;
             g_pGame->pPlatform->LogMessage(
@@ -196,7 +197,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         {
             const bool arrestQuota = CurrentObjective().requiredArrests > 0 &&
                                      !race.GetBlacklistOpponentBin();
-            if ((m_raceState.m_nBossOpponentBin || arrestQuota) && !race.PublishPoliceResult(player, true))
+            if ((m_raceState.m_nBossOpponentBin || arrestQuota) && !PoliceRaceResults::Publish(race, player, true))
             {
                 m_raceState.m_pPendingVictoryPlayer = player;
                 m_raceState.m_pPendingVictoryEvent = event;
@@ -212,7 +213,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
             // Native finish processing may rank escaped racers ahead of us.
             // Restore the arrest-based result before opening the results UI.
             if (arrestQuota && race.GetParameters() == event &&
-                player == g_pGame->pPlayer->GetSimable().GetNativeObject() && !race.PublishPoliceResult(player, true))
+                player == g_pGame->pPlayer->GetSimable().GetNativeObject() && !PoliceRaceResults::Publish(race, player, true))
             {
                 m_raceState.m_pPendingVictoryPlayer = player;
                 m_raceState.m_pPendingVictoryEvent = event;
@@ -226,7 +227,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
             {
                 // PhotoFinish and published rankings do not themselves record
                 // completion in the native career event database.
-                if (!race.EnsureCareerRaceWin(player))
+                if (!PoliceRaceResults::EnsureCareerWin(race, player))
                 {
                     if (!m_raceState.m_bBossExitFailureLogged)
                     {
@@ -256,7 +257,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
                 m_raceState.m_bPostRaceResultsPending = true;
                 std::uint32_t queuedActivityKey = 0u;
                 const bool queued = m_raceState.m_nBossOpponentBin
-                                        ? finishedRace.QueueBossRaceVictory(player, queuedActivityKey)
+                                        ? PoliceRaceResults::QueueBossVictory(finishedRace, player, queuedActivityKey)
                                         : finishedRace.ShowWinningPostRaceScreen();
                 if (!queued)
                 {
@@ -819,7 +820,7 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     // A successful arrest uses the ordinary native rival-series victory.
     // Only failures retain the police notice and return-to-patrol path.
     const bool bossOperation = m_raceState.m_nBossOpponentBin != 0 && !victory;
-    if (bossOperation && !GetStatus().CanLeavePoliceOperation())
+    if (bossOperation && !GetStatus().CanNotifyRaceAbandoned())
     {
         if (!m_raceState.m_bBossExitFailureLogged)
         {
@@ -913,10 +914,8 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     const bool directResult = bossOperation || !victory;
     // Keep PlayerCar unfinished in a boss operation. Publishing Finished
     // would let AllRacersDone enter the stock standings during our notice.
-    const bool playerPublished = bossOperation || (directResult && raceStatus.PublishPoliceResult(
-                                                       playerSimable,
-                                                       victory
-                                                   ));
+    const bool playerPublished = bossOperation ||
+                                 (directResult && PoliceRaceResults::Publish(raceStatus, playerSimable, victory));
     const bool raceClosed = directResult && playerPublished && raceStatus.SetActivelyRacing(false);
     if (directResult && !raceClosed)
     {

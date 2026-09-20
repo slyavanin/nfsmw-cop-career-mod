@@ -13,10 +13,12 @@ namespace cpa::nfs
 class GRacerInfoView final
 {
 public:
+    using NativeType = native::GRacerInfo;
     GRacerInfoView();
     GRacerInfoView(native::GRaceStatus* pRaceStatus, int nIndex);
 
     bool IsValid() const;
+    NativeType* GetNativeObject() const;
     int GetIndex() const;
     NFSPluginSDK::MW05::ISimable* GetSimable() const;
 
@@ -33,6 +35,10 @@ public:
     bool PublishBustedDidNotFinish() const;
     bool PublishFinished() const;
     bool PublishDidNotFinish() const;
+    int GetRanking() const;
+    // Local field update matching both ranking columns used by UpdateRanks.
+    // Does not run native ranking calculation or finish/reward processing.
+    bool SetRanking(int ranking) const;
 
 private:
     bool ReadFlag(std::size_t nOffset) const;
@@ -48,6 +54,7 @@ class GRaceStatusView final
 {
 public:
     using NativeType = NFSPluginSDK::MW05::GRaceStatus;
+    static constexpr int MaximumRacers = 16;
     GRaceStatusView();
     explicit GRaceStatusView(NativeType* pNativeStatus);
 
@@ -64,18 +71,15 @@ public:
     bool IsRaceTimerRunning() const;
     bool IsDrivingSessionActive() const;
     bool SetActivelyRacing(bool bActive) const;
-    // Publish standings only; this does not advance the native race scenario.
-    bool PublishPoliceResult(native::ISimable* pPlayer, bool bVictory) const;
-    // Verify/record the native career event win without replaying finish rewards.
-    bool EnsureCareerRaceWin(native::ISimable* player) const;
 
     native::GRaceParameters* GetParameters() const;
     int GetRaceType() const;
     // Native Blacklist number (15 Sonny .. 1 Razor), zero for other events.
     int GetBlacklistOpponentBin() const;
     bool IsFinalBossRace() const;
-    bool CanLeavePoliceOperation() const;
-    bool LeavePoliceOperation() const;
+    // Native unpause/abandon-message sequence; preserves rival-series records.
+    bool CanNotifyRaceAbandoned() const;
+    bool NotifyRaceAbandoned() const;
     float GetMaximumHeatLevel() const;
     std::uint32_t GetCareerCashReward() const;
     int GetRacerCount() const;
@@ -84,12 +88,6 @@ public:
     bool ShowRaceOverMessage() const;
     bool ShowPostRaceResults() const;
     bool ShowWinningPostRaceScreen() const;
-    // After publishing/recording the win, queue first place for the boss
-    // scenario through Game.NotifyRacePlacement. Call once per victory.
-    // true means queued, not that the frontend/world transition has finished.
-    // queuedActivityKey receives the current activity key on success, otherwise
-    // zero. It is diagnostic output, never a caller-supplied event selector.
-    bool QueueBossRaceVictory(native::ISimable* player, std::uint32_t& queuedActivityKey) const;
     GRacerInfoView GetRacer(int nIndex) const;
     GRacerInfoView FindRacer(native::ISimable* pSimable) const;
     bool ContainsRacer(native::ISimable* pSimable) const;

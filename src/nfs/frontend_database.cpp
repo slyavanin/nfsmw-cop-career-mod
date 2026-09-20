@@ -5,6 +5,35 @@
 
 namespace cpa::nfs
 {
+PlayerCarDatabaseView UserProfileView::GetCars() const
+{
+    const bool readable = GameMemory::IsReadable(m_profile,
+        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize);
+    return PlayerCarDatabaseView(readable ? static_cast<std::uint8_t*>(m_profile) + game::layout::UserProfilePlayerCarDatabase : nullptr);
+}
+
+bool FrontendDatabaseView::ReadMenuMode(std::uint32_t& mode) const
+{
+    if (!m_database) return false;
+    mode = game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode);
+    return true;
+}
+
+bool FrontendDatabaseView::SetMenuMode(std::uint32_t mode) const
+{
+    if (!m_database) return false;
+    game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) = mode;
+    return true;
+}
+
+bool UserProfileView::ReadCurrentBin(unsigned& bin) const
+{
+    if (!GameMemory::IsReadable(m_profile, game::layout::UserProfileCurrentBin + 1u) ||
+        !game::Field<std::uint8_t>(m_profile, 0u)) return false;
+    bin = game::Field<std::uint8_t>(m_profile, game::layout::UserProfileCurrentBin);
+    return true;
+}
+
 bool UserProfileView::ReadCurrentCar(std::uint32_t& key) const
 {
     if (!GameMemory::IsReadable(m_profile, game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)))

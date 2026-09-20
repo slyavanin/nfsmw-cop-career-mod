@@ -1,4 +1,5 @@
 #include "nfs/race_results.hpp"
+#include "core/listeners.hpp"
 #include "nfs/feng_package.hpp"
 #include "nfs/mw05/race_presentation.hpp"
 
@@ -16,12 +17,16 @@ using Profile = game::mw05::RaceResults;
 // notify calls 5A7377/5A73B0/5A73E3 pass only ECX; epilogue 5A1C79 is
 // pop edi; pop esi; ret. Page 0 at +1E4 selects standings (5964A0).
 FunctionDetour refresh;
-void (*onStandingsRefreshed)() = nullptr;
+Listeners<IRaceResultsListener>& Observers()
+{
+    static Listeners<IRaceResultsListener> listeners;
+    return listeners;
+}
 
 void CPA_FASTCALL Refresh(void* screen, void*)
 {
     reinterpret_cast<void(CPA_THISCALL*)(void*)>(refresh.trampoline)(screen);
-    if (!onStandingsRefreshed || !GameMemory::IsReadable(screen, Profile::ScreenExtent))
+    if (!GameMemory::IsReadable(screen, Profile::ScreenExtent))
         return;
     const auto* bytes = static_cast<const unsigned char*>(screen);
     const auto* name = *reinterpret_cast<const char* const*>(bytes + Profile::ScreenPackageName);
@@ -29,26 +34,18 @@ void CPA_FASTCALL Refresh(void* screen, void*)
     if (
     GameMemory::IsReadable(name, sizeof(package)) && !lstrcmpiA(name, package) &&
     *reinterpret_cast<const int*>(bytes + Profile::ScreenPage) == Profile::StandingsPage)
-        onStandingsRefreshed();
+        Observers().NotifyListeners([](IRaceResultsListener& listener) { listener.OnRaceResultsRefreshed(); });
 }
 }
 
-bool InstallRaceResultsPresentation(void (*callback)())
+void RaceResultsScreen::AddListener(IRaceResultsListener* listener) { Observers().AddListener(listener); }
+void RaceResultsScreen::RemoveListener(IRaceResultsListener* listener) { Observers().RemoveListener(listener); }
+
+bool RaceResultsScreen::InstallObserver()
 {
-    if (refresh.address) return onStandingsRefreshed == callback;
-    if (!callback) return false;
-    // Three complete instructions, no relative operands in the trampoline.
-
-    onStandingsRefreshed = callback;
-    if (
-    refresh.Attach(
-    Profile::Refresh,
-    reinterpret_cast<const void*>(&Refresh),
-    Profile::RefreshSignature,
-    sizeof(Profile::RefreshSignature)))
-        return true;
-    onStandingsRefreshed = nullptr;
-    return false;
+    if (refresh.address) return true;
+    return refresh.Attach(Profile::Refresh, reinterpret_cast<const void*>(&Refresh),
+                          Profile::RefreshSignature, sizeof(Profile::RefreshSignature));
 }
 
 bool RaceResultsScreen::IsLoaded() const

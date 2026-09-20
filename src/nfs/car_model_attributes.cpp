@@ -1,5 +1,6 @@
 #include "nfs/mw05/car_model_attributes.hpp"
 #include "nfs/car_model_attributes.hpp"
+#include "nfs/attributes.hpp"
 
 #include <array>
 #include <cstring>
@@ -43,50 +44,14 @@ bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std:
     {
         return false;
     }
-    using Hash = std::uint32_t(CPA_CDECL*)(const char*);
-    using Find = void*(CPA_CDECL*)(std::uint32_t, std::uint32_t);
-    using Construct = void(CPA_THISCALL*)(void*, std::uint32_t, void*, unsigned);
-    using Get = const std::uint32_t*(CPA_THISCALL*)(void*, std::uint32_t, unsigned);
-    using Destroy = void(CPA_THISCALL*)(void*);
-    const auto hash = reinterpret_cast<Hash>(GameMemory::Rebase(game::address::function::BuildStringHash));
-    const auto find = reinterpret_cast<Find>(GameMemory::Rebase(game::address::function::AttribFindCollection));
-    const auto construct = reinterpret_cast<Construct>(GameMemory::Rebase(
-        game::address::function::ConstructPVehicleAttributes
-    ));
-    const auto get = reinterpret_cast<Get>(GameMemory::Rebase(game::address::function::AttributeGet));
-    const auto destroy = reinterpret_cast<Destroy>(GameMemory::Rebase(
-        game::address::function::DestroyAttributeInstance
-    ));
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(hash)) || !
-        GameMemory::IsExecutableAddress(reinterpret_cast<void*>(find)) || !
-        GameMemory::IsExecutableAddress(reinterpret_cast<void*>(construct)) || !GameMemory::IsExecutableAddress(
-            reinterpret_cast<void*>(get)
-        ) || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(destroy)))
-    {
-        return false;
-    }
-    pvehicleKey = hash(lower);
-    constexpr std::uint32_t pvehicleClass = game::car_model_attribute::PvehicleClass;
-    if (!find(pvehicleClass, pvehicleKey))
-    {
-        return false;
-    }
-    // Same pvehicle -> ecar RefSpec lookup as FEPlayerCarDB's stock catalog.
-    // Attrib::Instance is 0x14 bytes, owns references, and must be destroyed.
-    alignas(4) std::array<std::uint8_t, 0x14> instance{};
-    construct(instance.data(), pvehicleKey, nullptr, 0);
-    bool valid = false;
-    if (game::Field<void*>(instance.data(), game::layout::AttributeInstanceCollection))
-    {
-        const auto* reference = get(instance.data(), game::car_model_attribute::EcarReference, 0);
-        if (GameMemory::IsReadable(reference, 12) && reference[0] && reference[1] && find(reference[0], reference[1]))
-        {
-            ecarKey = reference[1];
-            valid = true;
-        }
-    }
-    destroy(instance.data());
-    return valid;
+    pvehicleKey = HashName(lower);
+    if (!AttributeCollectionView::Find(game::car_model_attribute::PvehicleClass, pvehicleKey).IsValid()) return false;
+    PVehicleAttributes attributes(pvehicleKey);
+    const auto* reference = attributes.GetInstance().Get(game::car_model_attribute::EcarReference, 0);
+    if (!GameMemory::IsReadable(reference, 12) || !reference[0] || !reference[1] ||
+        !AttributeCollectionView::Find(reference[0], reference[1]).IsValid()) return false;
+    ecarKey = reference[1];
+    return true;
 }
 
 std::uint32_t CarModelAttributes::HashName(const char* name)

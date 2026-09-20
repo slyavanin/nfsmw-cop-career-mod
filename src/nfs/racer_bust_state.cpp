@@ -1,0 +1,60 @@
+#include "nfs/racer_bust_state.hpp"
+#include "nfs/vehicle.hpp"
+#include "core/calling_conventions.hpp"
+#include "core/game_memory.hpp"
+#include "nfs/mw05/native.hpp"
+#include <limits>
+namespace cpa::nfs
+{
+namespace
+{
+using ReadyFn = bool(CPA_THISCALL*)(void*);
+using CommitFn = void(CPA_THISCALL*)(void*);
+} // namespace
+IRacerBustStateView IRacerBustStateView::Find(
+const IVehicleView& vehicle)
+{
+    IRacerBustStateView result;
+    result.m_object = vehicle.FindInterface(game::address::function::GetRacerBustStateInterfaceHandle);
+    return result;
+}
+bool IRacerBustStateView::IsValid() const
+{
+    return GameMemory::IsReadable(m_object, game::layout::RacerBustStateProgress + sizeof(float)) &&
+           *static_cast<void**>(m_object) ==
+           reinterpret_cast<void*>(GameMemory::Rebase(game::address::vtable::RacerBustStateInterface));
+}
+bool IRacerBustStateView::CanCommit() const
+{
+    return IsValid() && GameMemory::ExecutableVirtualFunction<ReadyFn>(m_object, game::slot::RacerBustStateReady) &&
+           GameMemory::ExecutableVirtualFunction<CommitFn>(m_object, game::slot::RacerBustStateCommit);
+}
+bool IRacerBustStateView::Ready() const
+{
+    const auto ready =
+    IsValid() ? GameMemory::ExecutableVirtualFunction<ReadyFn>(m_object, game::slot::RacerBustStateReady) : nullptr;
+    return ready && ready(m_object);
+}
+bool IRacerBustStateView::Commit() const
+{
+    const auto commit =
+    IsValid() ? GameMemory::ExecutableVirtualFunction<CommitFn>(m_object, game::slot::RacerBustStateCommit) : nullptr;
+    if (!commit)
+        return false;
+    commit(m_object);
+    return true;
+}
+float IRacerBustStateView::GetProgress() const
+{
+    return IsValid() ? game::Field<float>(m_object, game::layout::RacerBustStateProgress)
+                     : std::numeric_limits<float>::quiet_NaN();
+}
+bool IRacerBustStateView::SetProgress(
+float progress) const
+{
+    if (!IsValid())
+        return false;
+    game::Field<float>(m_object, game::layout::RacerBustStateProgress) = progress;
+    return true;
+}
+} // namespace cpa::nfs

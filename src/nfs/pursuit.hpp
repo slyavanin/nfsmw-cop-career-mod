@@ -118,7 +118,7 @@ public:
     // Completes the stock rediscovery transaction recovered from
     // AIPursuit::OnTask: clear the cooldown presentation and return the
     // pursuit state machine to active chase.
-    bool RestoreActiveChaseFromPlayerSight() const;
+    bool RestoreActiveChase() const;
     bool ReadRuntimeState(PursuitRuntimeState& state) const;
     // Bounds consumed by the native fractional heat escalation in OnTask.
     // Does not assign heat or change the tier/profile itself.

@@ -17,10 +17,10 @@ native::IVehicle* RacerDriveTaskView::GetVehicle() const
     return IsValid() ? game::Field<native::IVehicle*>(m_task, game::layout::RacerDriveTaskVehicle) : nullptr;
 }
 
-RigidBodyView RacerDriveTaskView::GetRigidBody() const
+IRigidBodyView RacerDriveTaskView::GetRigidBody() const
 {
     // 0x42EEAC stores the result of Simable::GetRigidBody at task +0x48.
-    return RigidBodyView(IsValid() ? game::Field<void*>(m_task, game::layout::RacerDriveTaskRigidBody) : nullptr);
+    return IRigidBodyView(IsValid() ? game::Field<void*>(m_task, game::layout::RacerDriveTaskRigidBody) : nullptr);
 }
 
 void RacerDriveTaskView::Update(float dt) const

@@ -11,6 +11,8 @@
 
 namespace cpa::nfs
 {
+std::size_t PlayerCarDatabaseView::Capacity() { return game::layout::FEPlayerCarRecordCount; }
+
 namespace
 {
 using CarRecord = game::mw05::CarRecord;

@@ -84,7 +84,7 @@ bool ResolveFleetModel(const char* model, FleetModelIdentity& result)
     char sourceName[80]{};
     std::snprintf(sourceName, sizeof(sourceName), "cpa_model_%s", lower);
     result.sourceKey = nfs::CarModelAttributes::HashName(sourceName);
-    if (!valid || (result.sourceKey == kUnusedCarRecord || result.sourceKey < game::layout::FEPlayerCarRecordCount))
+    if (!valid || (result.sourceKey == kUnusedCarRecord || result.sourceKey < PlayerCarDatabaseView::Capacity()))
     {
         return false;
     }
@@ -150,7 +150,12 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         return result;
     }
 
-    auto* playerCarDatabase = userProfile + game::layout::UserProfilePlayerCarDatabase;
+    auto* playerCarDatabase = nfs::UserProfileView(userProfile).GetCars().GetNativeObject();
+    if (!playerCarDatabase)
+    {
+        result.profileUnavailable = true;
+        return result;
+    }
     const PlayerCarDatabaseView records(playerCarDatabase);
     std::uint32_t currentCar = kUnusedCarRecord;
     nfs::UserProfileView(userProfile).ReadCurrentCar(currentCar);
@@ -304,7 +309,7 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         }
     }
     bool needsCivilianRestore = false;
-    for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
+    for (std::size_t index = 0; index < PlayerCarDatabaseView::Capacity(); ++index)
     {
         auto* record = records.CarRecord(index);
         if (records.IsCarRecordUsed(index) && records.IsCareerVehicleRecord(record) &&
@@ -377,7 +382,7 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
     }
     // Restore owned civilian/prize cars hidden by earlier versions. They use
     // native ownership and customization records, just like fleet vehicles.
-    for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
+    for (std::size_t index = 0; index < PlayerCarDatabaseView::Capacity(); ++index)
     {
         auto* record = records.CarRecord(index);
         if (!records.IsCarRecordUsed(index) || !records.IsCareerVehicleRecord(record) || ContainsRecord(
@@ -429,7 +434,11 @@ std::array<std::uint32_t, kPoliceFleetVehicleCount> CFrontendCareer::PreparePoli
         return keys;
     }
     auto* profile = context.userProfile;
-    auto* database = profile + game::layout::UserProfilePlayerCarDatabase;
+    auto* database = nfs::UserProfileView(profile).GetCars().GetNativeObject();
+    if (!database)
+    {
+        return keys;
+    }
     const PlayerCarDatabaseView records(database);
     if (!CareerCarContext::CanCaptureCarStable())
     {
@@ -467,7 +476,11 @@ std::size_t CFrontendCareer::PoliceVehicleIndex(std::uint32_t carKey)
         return missing;
     }
     auto* profile = context.userProfile;
-    const PlayerCarDatabaseView records(profile + game::layout::UserProfilePlayerCarDatabase);
+    const auto records = nfs::UserProfileView(profile).GetCars();
+    if (!records.GetNativeObject())
+    {
+        return missing;
+    }
     auto* record = records.FindCarRecordByKey(carKey);
     if (!record)
     {
@@ -509,7 +522,12 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
         return result;
     }
 
-    auto* playerCarDatabase = userProfile + game::layout::UserProfilePlayerCarDatabase;
+    auto* playerCarDatabase = nfs::UserProfileView(userProfile).GetCars().GetNativeObject();
+    if (!playerCarDatabase)
+    {
+        result.profileUnavailable = true;
+        return result;
+    }
     const PlayerCarDatabaseView records(playerCarDatabase);
     const auto profileIdentity = g_pGame->pCareer->PoliceCareerProfile().ActiveIdentity();
     if (m_pScopedUserProfile != userProfile || m_profileIdentity != profileIdentity)
@@ -569,7 +587,7 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
         }
         requiresMutation = true;
     }
-    for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
+    for (std::size_t index = 0; index < PlayerCarDatabaseView::Capacity(); ++index)
     {
         auto* record = records.CarRecord(index);
         if (!records.IsCarRecordUsed(index) || !records.IsCareerVehicleRecord(record) || ContainsRecord(
@@ -615,7 +633,7 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
     // Restore all owned racer cars before the ordinary Career package builds
     // its list, including cars hidden by a Police Career session before this
     // ASI instance was started.
-    for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
+    for (std::size_t index = 0; index < PlayerCarDatabaseView::Capacity(); ++index)
     {
         auto* record = records.CarRecord(index);
         if (!records.IsCarRecordUsed(index) || !records.IsCareerVehicleRecord(record) || ContainsRecord(

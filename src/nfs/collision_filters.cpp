@@ -1,4 +1,5 @@
 #include "nfs/collision_filters.hpp"
+#include "nfs/rigid_body.hpp"
 #include "physics/physics_system.hpp"
 #include "nfs/mw05/constants.hpp"
 #include "core/x86.hpp"
@@ -28,58 +29,16 @@ namespace
 // instances have C0h; traffic uses 40h, while PlayerCar and racers use zero.
 constexpr std::uint32_t kBarrierExclusion = 0x40;
 
-bool IsWritableObject(void* object, std::size_t size)
-{
-    MEMORY_BASIC_INFORMATION info{};
-    if (!object || !VirtualQuery(object, &info, sizeof(info)) || info.State != MEM_COMMIT || (
-            info.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
-    {
-        return false;
-    }
-    const auto protection = info.Protect & platform::PageProtectionMask;
-    const auto start = reinterpret_cast<std::uintptr_t>(object);
-    const auto end = reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize;
-    return (protection == PAGE_READWRITE || protection == PAGE_WRITECOPY || protection == PAGE_EXECUTE_READWRITE ||
-            protection == PAGE_EXECUTE_WRITECOPY) && start <= end && size <= end - start;
-}
-
 bool PlayerCollisionObjects(void* player, void*& body, void*& collider)
 {
-    // ISimable::GetRigidBody returns the secondary IRigidBody at RigidBody+48h.
-    if (!GameMemory::IsReadable(player, game::layout::SimableRigidBody + sizeof(void*)) || GameMemory::VirtualFunction<
-            void*>(player, game::slot::SimableGetRigidBody) != reinterpret_cast<void*>(GameMemory::Rebase(
-            game::address::function::SimableGetRigidBody
-        )))
-    {
-        return false;
-    }
-    auto* rigid = game::Field<std::uint8_t*>(player, game::layout::SimableRigidBody);
-    if (reinterpret_cast<std::uintptr_t>(rigid) < game::layout::RigidBodyInterface || GameMemory::VirtualFunction<void
-            *>(rigid, game::slot::RigidBodyGetSimable) != reinterpret_cast<void*>(GameMemory::Rebase(
-            game::address::function::RigidBodyGetSimable
-        )))
-    {
-        return false;
-    }
-    body = rigid - game::layout::RigidBodyInterface;
-    if (!IsWritableObject(body, game::layout::RigidBodyExclusionMask + sizeof(std::uint32_t)) || game::Field<void*>(
-            body,
-            game::layout::RigidBodySimable
-        ) != player)
-    {
-        return false;
-    }
-    collider = game::Field<void*>(body, game::layout::RigidBodyWorldCollider);
-    return IsWritableObject(collider, game::layout::WorldColliderSize);
+    const auto rigid = RigidBodyView::Find(static_cast<native::ISimable*>(player));
+    body = rigid.GetNativeObject();
+    const auto world = rigid.GetWorldCollider();
+    collider = world.GetNativeObject();
+    return body && world.IsWritable();
 }
 
-void ClearCollisionCache(void* collider)
-{
-    // Native thiscall, no stack arguments. Releases cached lists and clears
-    // WCollider+80h; the next native update rebuilds them using the new mask.
-    using Function = void(CPA_THISCALL*)(void*);
-    reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::ClearWorldColliderCache))(collider);
-}
+void ClearCollisionCache(void* collider) { WColliderView(collider).ClearCache(); }
 
 using CorrectCameraFn = bool(CPA_THISCALL*)(void*, void*, void*);
 using QueryWorldFn = int(CPA_THISCALL*)(void*, void*, void*, int);
@@ -97,7 +56,7 @@ bool CPA_FASTCALL CorrectCamera(void* camera, void*, void* position, void* targe
         ))
     {
         collider = game::Field<void*>(camera, game::layout::CameraWorldCollider);
-        if (!IsWritableObject(collider, game::layout::WorldColliderSize))
+        if (!WColliderView(collider).IsWritable())
         {
             collider = nullptr;
         }
@@ -106,11 +65,12 @@ bool CPA_FASTCALL CorrectCamera(void* camera, void*, void* position, void* targe
     {
         return original(camera, position, target);
     }
-    auto& mask = game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask);
+    auto mask = WColliderView(collider).GetExclusionMask();
     const auto savedBit = mask & kBarrierExclusion;
     if (!savedBit)
     {
         mask |= kBarrierExclusion;
+        WColliderView(collider).SetExclusionMask(mask);
         ClearCollisionCache(collider);
     }
     // 470FE0h updates the camera's WCollider, then uses its cached candidates
@@ -118,7 +78,8 @@ bool CPA_FASTCALL CorrectCamera(void* camera, void*, void* position, void* targe
     const bool result = original(camera, position, target);
     if (!savedBit)
     {
-        mask &= ~kBarrierExclusion;
+        mask = WColliderView(collider).GetExclusionMask() & ~kBarrierExclusion;
+        WColliderView(collider).SetExclusionMask(mask);
         ClearCollisionCache(collider);
     }
     return result;
@@ -222,16 +183,18 @@ bool CPlayerBarrierFilter::Apply(const ISimableView& currentPlayer)
         m_player = player;
         m_body = body;
         m_collider = collider;
-        m_bodyBit = game::Field<std::uint32_t>(body, game::layout::RigidBodyExclusionMask) & kBarrierExclusion;
-        m_colliderBit = game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask) &
+        m_bodyBit = RigidBodyView(body).GetExclusionMask() & kBarrierExclusion;
+        m_colliderBit = WColliderView(collider).GetExclusionMask() &
                         kBarrierExclusion;
     }
-    auto& bodyMask = game::Field<std::uint32_t>(body, game::layout::RigidBodyExclusionMask);
-    auto& colliderMask = game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask);
+    auto bodyMask = RigidBodyView(body).GetExclusionMask();
+    auto colliderMask = WColliderView(collider).GetExclusionMask();
     if (!(bodyMask & kBarrierExclusion) || !(colliderMask & kBarrierExclusion))
     {
         bodyMask |= kBarrierExclusion;
         colliderMask |= kBarrierExclusion;
+        RigidBodyView(body).SetExclusionMask(bodyMask);
+        WColliderView(collider).SetExclusionMask(colliderMask);
         ClearCollisionCache(collider);
     }
     return true;
@@ -246,12 +209,14 @@ void CPlayerBarrierFilter::Restore(const ISimableView& currentPlayer)
     if (m_player && m_player == player && IsSupported() && PlayerCollisionObjects(player, body, collider) && m_body ==
         body)
     {
-        auto& mask = game::Field<std::uint32_t>(body, game::layout::RigidBodyExclusionMask);
+        auto mask = RigidBodyView(body).GetExclusionMask();
         mask = (mask & ~kBarrierExclusion) | m_bodyBit;
+        RigidBodyView(body).SetExclusionMask(mask);
         if (m_collider == collider)
         {
-            auto& worldMask = game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask);
+            auto worldMask = WColliderView(collider).GetExclusionMask();
             worldMask = (worldMask & ~kBarrierExclusion) | m_colliderBit;
+            WColliderView(collider).SetExclusionMask(worldMask);
             ClearCollisionCache(collider);
         }
     }
@@ -268,8 +233,8 @@ bool CPlayerBarrierFilter::IsAppliedTo(const ISimableView& currentPlayer) const
            && PlayerCollisionObjects(player, body, collider)
            && m_body == body
            && m_collider == collider
-           && (game::Field<std::uint32_t>(body, game::layout::RigidBodyExclusionMask) & kBarrierExclusion)
-           && (game::Field<std::uint32_t>(collider, game::layout::WorldColliderExclusionMask) & kBarrierExclusion);
+           && (RigidBodyView(body).GetExclusionMask() & kBarrierExclusion)
+           && (WColliderView(collider).GetExclusionMask() & kBarrierExclusion);
 }
 
 bool CCameraBarrierFilter::Install(bool (*enabled)())

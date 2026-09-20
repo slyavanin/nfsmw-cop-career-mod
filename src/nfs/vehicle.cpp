@@ -579,44 +579,6 @@ bool IVehicleView::ForceStopOn(std::uint32_t stopType) const
     return true;
 }
 
-bool IVehicleView::CommitRacerBust() const
-{
-    void* bustState = FindInterface(game::address::function::GetRacerBustStateInterfaceHandle);
-    if (!GameMemory::IsReadable(bustState, game::layout::RacerBustStateProgress + sizeof(float)) || *reinterpret_cast<
-            void**>(bustState) != reinterpret_cast<void*>(GameMemory::Rebase(
-            game::address::vtable::RacerBustStateInterface
-        )))
-    {
-        return false;
-    }
-
-    using ReadyFn = bool(CPA_THISCALL*)(void*);
-    using CommitFn = void(CPA_THISCALL*)(void*);
-    const auto ready = GameMemory::VirtualFunction<ReadyFn>(bustState, game::slot::RacerBustStateReady);
-    const auto commit = GameMemory::VirtualFunction<CommitFn>(bustState, game::slot::RacerBustStateCommit);
-    if (!ready || !commit || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(ready)) || !
-        GameMemory::IsExecutableAddress(reinterpret_cast<void*>(commit)))
-    {
-        return false;
-    }
-
-    // ReworkExtras calls Ready() and then Commit(). Native AIPursuit marks
-    // its own offender as busted, but in police-player mode it does not feed
-    // this separate racer-controller progress value. Synchronize only after
-    // AIPursuit has already confirmed Busted, then use the exact native
-    // commit method instead of freezing physics or player controls.
-    float& progress = game::Field<float>(bustState, game::layout::RacerBustStateProgress);
-    if (!std::isfinite(progress) || progress < 1.0f)
-    {
-        progress = 1.0f;
-    }
-    if (!ready(bustState))
-    {
-        return false;
-    }
-    commit(bustState);
-    return true;
-}
 bool IVehicleView::IsRacer() const
 {
     const auto query =

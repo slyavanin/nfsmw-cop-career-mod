@@ -1,4 +1,5 @@
 #pragma once
+#include "nfs/resource_file.hpp"
 
 #include <array>
 #include <cstddef>
@@ -59,15 +60,9 @@ public:
     ResourceId Register(const SDescriptor& descriptor);
 
 private:
-    using CreateResourceFileFn = void*(CPA_CDECL*)(
-        const char*,
-        std::uint32_t,
-        std::uint32_t,
-        std::uint32_t,
-        std::uint32_t
-    );
-    using NativeResourceReadyFn = void(CPA_CDECL*)(void*);
-    using StartResourceFileFn = void(CPA_THISCALL*)(void*, NativeResourceReadyFn, void*);
+    using CreateResourceFileFn = nfs::ResourceFileView::CreateFunction;
+    using NativeResourceReadyFn = nfs::ResourceFileView::Ready;
+    using StartResourceFileFn = nfs::ResourceFileView::StartFunction;
 
     enum class EState : long
     {

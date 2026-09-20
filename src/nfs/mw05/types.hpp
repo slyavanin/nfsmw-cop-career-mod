@@ -27,6 +27,14 @@ struct IVehicleAI;
 struct ISimable;
 struct IPerpetrator;
 struct GRaceStatus;
+struct GRacerInfo;
+struct GMilestone;
+struct GManager;
+struct GRaceBin;
+struct RigidBody;
+struct IRigidBody;
+struct WCollider;
+struct FEObject;
 struct GRaceParameters;
 } // namespace NFSPluginSDK::MW05
 

@@ -1,10 +1,10 @@
-#include "nfs/pursuit_intro.hpp"
+#include "pursuit/police_pursuit_intro.hpp"
+#include "nfs/camera.hpp"
 #include "nfs/mw05/pursuit_intro.hpp"
 #include "core/calling_conventions.hpp"
 #include "core/code_patch.hpp"
 #include "core/game_memory.hpp"
 #include "game/game.hpp"
-#include "nfs/mw05/native.hpp"
 #include "nfs/vehicle.hpp"
 #include "world/world_vehicle_ref.hpp"
 
@@ -12,8 +12,12 @@
 #include <cstring>
 #include <cmath>
 
-namespace cpa::nfs
+namespace cpa
 {
+using nfs::CameraAIView;
+using nfs::TrackCopCameraMoverView;
+using nfs::ScreenEffectsView;
+using nfs::IVehicleView;
 using PursuitCamera = game::mw05::PursuitCamera;
 namespace
 {
@@ -24,30 +28,11 @@ constexpr std::uintptr_t kBeginImpact = PursuitCamera::BeginImpact;
 WorldVehicleRef introTarget{};
 bool installed = false;
 
-void* PlayerCamera()
+bool CPA_FASTCALL IntroLookAt(game::TrackCopCameraMover* mover, void*, Vector3* position)
 {
-    auto** listSlot = reinterpret_cast<void***>(GameMemory::Rebase(PursuitCamera::CameraList));
-    auto* countSlot = reinterpret_cast<unsigned*>(GameMemory::Rebase(PursuitCamera::CameraCount));
-    if (!GameMemory::IsReadable(listSlot) || !GameMemory::IsReadable(countSlot)) return nullptr;
-    const auto count = *countSlot;
-    if (count > PursuitCamera::MaximumCameras || !GameMemory::IsReadable(*listSlot, count * sizeof(void*)))
-        return nullptr;
-    for (unsigned i = 0; i < count; ++i)
-    {
-        auto* camera = (*listSlot)[i];
-        if (
-        GameMemory::IsReadable(camera, PursuitCamera::Extent) &&
-        game::Field<int>(camera, PursuitCamera::ViewId) == PursuitCamera::PlayerViewId)
-            return camera;
-    }
-    return nullptr;
-}
-
-bool CPA_FASTCALL IntroLookAt(void* mover, void*, Vector3* position)
-{
-    auto* camera = PlayerCamera();
+    const auto camera = CameraAIView::GetPlayer();
     if (
-    camera && game::Field<float>(camera, PursuitCamera::ImpactTime) > 0.0f && g_pGame->pPlayer->HasPoliceRole() &&
+    camera.IsImpactActive() && g_pGame->pPlayer->HasPoliceRole() &&
     introTarget.handle)
     {
         // Keep the player's camera subject intact. TrackCop separately selects
@@ -63,26 +48,15 @@ bool CPA_FASTCALL IntroLookAt(void* mover, void*, Vector3* position)
             !std::isfinite(worldPosition->x) || !std::isfinite(worldPosition->y) ||
             !std::isfinite(worldPosition->z)) return false;
         // Same world -> camera conversion as 475273..4752F3: (z, -x, y).
-        *position = {worldPosition->z, -worldPosition->x, worldPosition->y};
+        *position = TrackCopCameraMoverView::WorldToCameraPosition(*worldPosition);
         return true;
     }
-    using FindCopPosition = bool(CPA_THISCALL*)(void*, Vector3*);
-    return reinterpret_cast<FindCopPosition>(GameMemory::Rebase(PursuitCamera::FindCopPosition))(mover, position);
+    return TrackCopCameraMoverView(mover).FindCopPosition(position);
 }
 
-void FlashScreen()
-{
-    // ENISScreenFlash (623500) calls this singleton and thiscall(float).
-    // 472B59..472B69 uses the same path with 0.2 seconds for a camera flash.
-    using GetScreenEffects = void*(CPA_CDECL*)();
-    using ScreenFlash = void(CPA_THISCALL*)(void*, float);
-    auto* effects = reinterpret_cast<GetScreenEffects>(GameMemory::Rebase(PursuitCamera::GetScreenEffects))();
-    if (effects)
-        reinterpret_cast<ScreenFlash>(GameMemory::Rebase(PursuitCamera::ScreenFlash))(effects, 0.2f);
-}
-}
+} // namespace
 
-bool InstallPolicePursuitIntro()
+bool PolicePursuitIntro::Install()
 {
     if (installed) return true;
     // TrackCopCameraMover::Init calls FindCopPosition(this, Vector3*), ret 4.
@@ -110,27 +84,23 @@ bool InstallPolicePursuitIntro()
     return true;
 }
 
-bool StartPolicePursuitIntro(native::IVehicle* target)
+bool PolicePursuitIntro::Start(native::IVehicle* target)
 {
     if (!installed || !g_pGame->pWorld->IsAvailable() || !g_pGame->pPlayer->HasPoliceRole() ||
         g_pGame->pSound->IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive()) return false;
     const auto vehicle = IVehicleView(target);
     if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed()) return false;
-    auto* camera = PlayerCamera();
-    if (
-    !camera || game::Field<float>(camera, PursuitCamera::ImpactTime) > 0.0f ||
-    game::Field<float>(camera, PursuitCamera::TrackCopTime) > 0.0f)
-        return false;
-    // Match the native cinematic/replay gates in 471BF0 before starting effects.
-    auto* cinematic = reinterpret_cast<int*>(GameMemory::Rebase(PursuitCamera::CinematicCount));
-    auto* replay = reinterpret_cast<void**>(GameMemory::Rebase(PursuitCamera::Replay));
-    auto* overrideCamera = reinterpret_cast<unsigned char*>(GameMemory::Rebase(PursuitCamera::CameraOverride));
-    if (!GameMemory::IsReadable(cinematic) || !GameMemory::IsReadable(replay) ||
-        !GameMemory::IsReadable(overrideCamera) || *cinematic > 0 || *replay || *overrideCamera) return false;
+    const auto camera = CameraAIView::GetPlayer();
+    if (!camera.CanBeginImpact()) return false;
     introTarget = g_pGame->pWorld->TrackVehicle(vehicle);
     if (!introTarget.handle) return false;
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(GameMemory::Rebase(kBeginImpact))(camera);
-    FlashScreen();
+    if (!camera.BeginImpact())
+    {
+        introTarget = {};
+        return false;
+    }
+    // Stock camera-flash duration at 472B59..472B69; optional visual effect.
+    ScreenEffectsView::Get().Flash(0.2f);
     return true;
 }
 }

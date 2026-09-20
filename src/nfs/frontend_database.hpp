@@ -1,4 +1,5 @@
 #pragma once
+#include "nfs/player_car_database.hpp"
 
 #include <cstdint>
 
@@ -11,6 +12,8 @@ public:
     explicit UserProfileView(void* profile) : m_profile(profile) {}
     void* GetNativeObject() const { return m_profile; }
     bool ReadCurrentCar(std::uint32_t& key) const;
+    bool ReadCurrentBin(unsigned& bin) const;
+    PlayerCarDatabaseView GetCars() const;
 
 private:
     void* m_profile = nullptr;
@@ -25,6 +28,8 @@ public:
     UserProfileView GetUserProfile() const;
     bool HasMenuMode(std::uint32_t mask) const;
     bool IsOfflineQuickRace() const;
+    bool ReadMenuMode(std::uint32_t& mode) const;
+    bool SetMenuMode(std::uint32_t mode) const;
 
 private:
     std::uint8_t* m_database = nullptr;

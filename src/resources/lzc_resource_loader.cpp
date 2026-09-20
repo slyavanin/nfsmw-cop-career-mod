@@ -203,7 +203,7 @@ bool CLzcResourceLoader::QueueResource(
     }
     runtime.resource = resource;
     InterlockedExchange(&runtime.state, static_cast<long>(EState::Queued));
-    m_startResourceFile(resource, &OnResourceReady, &runtime);
+    nfs::ResourceFileView(resource).Start(m_startResourceFile, &OnResourceReady, &runtime);
     static constexpr std::size_t kLineCapacity = 256;
     char line[kLineCapacity]{};
     wsprintfA(
@@ -389,7 +389,7 @@ void* CLzcResourceLoader::CreateOriginal(
     std::uint32_t sizeOverride
 ) const
 {
-    return m_createOriginal ? m_createOriginal(path, phase, memoryClass, fileOffset, sizeOverride) : nullptr;
+    return nfs::ResourceFileView::Create(m_createOriginal, path, phase, memoryClass, fileOffset, sizeOverride).GetNativeObject();
 }
 
 void CLzcResourceLoader::Log(const char* message) const

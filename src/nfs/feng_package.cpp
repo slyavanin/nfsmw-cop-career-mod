@@ -1,4 +1,5 @@
 #include "nfs/feng_package.hpp"
+#include "nfs/fe_object.hpp"
 
 #include <cmath>
 #include <cstring>
@@ -118,92 +119,22 @@ bool CFEngPackage::SetLiteralTextNode(std::uint32_t nObjectHash, const char* szT
     return SetTextNode(nObjectHash, szText);
 }
 
-bool CFEngPackage::SetObjectVisible(std::uint32_t nObjectHash, bool bVisible) const
+bool CFEngPackage::SetObjectVisible(std::uint32_t hash, bool visible) const
 {
-    if (!GetManager() || !m_szPackageName || !*m_szPackageName)
-    {
-        return false;
-    }
-
-    using TFindObject = void*(CPA_CDECL*)(const char*, std::uint32_t);
-    using TSetVisible = void(CPA_CDECL*)(void*);
-    const auto findObject = reinterpret_cast<TFindObject>(GameMemory::Rebase(game::address::function::FEngFindObject));
-    const auto setVisible = reinterpret_cast<TSetVisible>(GameMemory::Rebase(
-        bVisible ? game::address::function::FEngShowObject : game::address::function::FEngHideObject
-    ));
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(findObject)) || !GameMemory::IsExecutableAddress(
-            reinterpret_cast<const void*>(setVisible)
-        ))
-    {
-        return false;
-    }
-
-    void* const pObject = findObject(m_szPackageName, nObjectHash);
-    if (!GameMemory::IsReadable(pObject, sizeof(void*)))
-    {
-        return false;
-    }
-    setVisible(pObject);
-    return true;
+    return FEObjectView(ResolveObject(hash)).SetVisible(visible);
 }
 
 bool CFEngPackage::SetObjectColor(std::uint32_t hash, std::uint32_t color) const
 {
-    void* object = ResolveObject(hash);
-    using SetColor = void(CPA_CDECL*)(void*, std::uint32_t);
-    const auto setColor = reinterpret_cast<SetColor>(GameMemory::Rebase(game::address::function::SetUiObjectColor));
-    if (!GameMemory::IsReadable(object, sizeof(void*)) ||
-        !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(setColor))) return false;
-    setColor(object, color);
-    return true;
+    return FEObjectView(ResolveObject(hash)).SetColor(color);
 }
-
 bool CFEngPackage::GetObjectTransform(std::uint32_t hash, float& x, float& y, float& scaleX, float& scaleY) const
 {
-    void* object = ResolveObject(hash);
-    if (!object)
-    {
-        return false;
-    }
-    void* state = game::Field<void*>(object, game::layout::FEObjectRenderState);
-    if (!GameMemory::IsReadable(state, game::layout::FERenderStateScaleY + sizeof(float)))
-    {
-        return false;
-    }
-    x = game::Field<float>(state, game::layout::FERenderStateCenterX);
-    y = game::Field<float>(state, game::layout::FERenderStateCenterY);
-    scaleX = game::Field<float>(state, game::layout::FERenderStateScaleX);
-    scaleY = game::Field<float>(state, game::layout::FERenderStateScaleY);
-    return std::isfinite(x) && std::isfinite(y) && std::isfinite(scaleX) && std::isfinite(scaleY) && scaleX > 0.0f &&
-           scaleY > 0.0f;
+    return FEObjectView(ResolveObject(hash)).GetTransform(x, y, scaleX, scaleY);
 }
-
 bool CFEngPackage::SetObjectTransform(std::uint32_t hash, float x, float y, float scaleX, float scaleY) const
 {
-    void* object = ResolveObject(hash);
-    if (!object || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(scaleX) || !std::isfinite(scaleY) || scaleX
-        <= 0 || scaleY <= 0)
-    {
-        return false;
-    }
-    void* state = game::Field<void*>(object, game::layout::FEObjectRenderState);
-    if (!GameMemory::IsReadable(state, game::layout::FERenderStateScaleY + sizeof(float)))
-    {
-        return false;
-    }
-    using Set = void(CPA_CDECL*)(void*, float, float);
-    const auto size = reinterpret_cast<Set>(GameMemory::Rebase(game::address::function::FEngSetObjectSize));
-    const auto center = reinterpret_cast<Set>(GameMemory::Rebase(game::address::function::FEngSetObjectCenter));
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(size)) || !GameMemory::IsExecutableAddress(
-            reinterpret_cast<void*>(center)
-        ))
-    {
-        return false;
-    }
-    // For groups/text, +0x38/+0x3C hold scale; for images they hold dimensions.
-    size(object, scaleX, scaleY);
-    center(object, x, y);
-    return true;
+    return FEObjectView(ResolveObject(hash)).SetTransform(x, y, scaleX, scaleY);
 }
 
 bool CFEngPackage::FitTextWidth(std::uint32_t hash, float maximumWidth, float baseScale) const

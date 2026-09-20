@@ -90,7 +90,7 @@ void CPursuitSystem::SynchronizePlayerPursuitSight()
     {
         return;
     }
-    const bool restoredActiveChase = nativePursuit.RestoreActiveChaseFromPlayerSight();
+    const bool restoredActiveChase = nativePursuit.RestoreActiveChase();
     if (!g_pGame->pPlayer->PolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized)
     {
         g_pGame->pPlatform->LogMessage("police-player target visibility synchronized with AIPursuit");

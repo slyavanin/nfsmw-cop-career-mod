@@ -19,6 +19,7 @@
 #include "nfs/racer_drive_task.hpp"
 #include "nfs/racer_tire_damage.hpp"
 #include "nfs/vehicle.hpp"
+#include "nfs/racer_bust_state.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "pursuit/types/pursuit_target.hpp"
@@ -42,6 +43,20 @@ using nfs::IVehicleView;
 using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
+
+namespace
+{
+bool CommitRacerBust(const IVehicleView& vehicle)
+{
+    const auto state = nfs::IRacerBustStateView::Find(vehicle);
+    if (!state.CanCommit()) return false;
+    // Police arrests must synchronize the racer controller after AIPursuit
+    // confirms Busted. This policy is not an IVehicle native method.
+    const float progress = state.GetProgress();
+    if ((!std::isfinite(progress) || progress < 1.0f) && !state.SetProgress(1.0f)) return false;
+    return state.Ready() && state.Commit();
+}
+}
 
 void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint32_t flags)
 {
@@ -387,7 +402,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     // CommitRacerBust can detach the native offender synchronously. Retain
     // the terminal radio state before that transition, as in free roam.
     g_pGame->pSound->SynchronizePoliceRadioContext();
-    if (racerVehicle.CommitRacerBust())
+    if (CommitRacerBust(racerVehicle))
     {
         const bool recorded = g_pGame->pRace->Race().AddArrestedOpponent(
             g_pGame->pRace->RaceParameters(),

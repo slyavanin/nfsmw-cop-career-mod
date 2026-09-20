@@ -1,4 +1,5 @@
 #pragma once
+#include "nfs/race_results.hpp"
 
 #include "nfs/mw05/types.hpp"
 
@@ -21,7 +22,7 @@ using nfs::CHudMinimap;
 using nfs::CHudWidgetArray;
 
 // Owns police HUD presentation, pending package activation and ability key patches.
-class CHudSystem final
+class CHudSystem final : public nfs::IRaceResultsListener
 {
 public:
     CHudSystem() = default;
@@ -61,7 +62,7 @@ public:
     }
 
     void ResetRacePanelClock() { m_racePanelTick = 0; }
-    void OnRaceResultsRefreshed();
+    void OnRaceResultsRefreshed() override;
     void OnFrontendPackageReady(const char* name);
     void CaptureRaceResult(bool victory, int arrested, int escaped);
     void SetPolicePlayerMinimapClassification(bool enabled);

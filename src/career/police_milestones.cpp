@@ -2,18 +2,23 @@
 
 #include "game/game.hpp"
 #include "nfs/milestone_menu.hpp"
+#include "nfs/milestone.hpp"
+#include "nfs/game_manager.hpp"
+#include "nfs/frontend_database.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cwchar>
 #include <string>
+#include <vector>
 
 namespace cpa::career
 {
 namespace
 {
-static_assert(PoliceMilestoneCount == nfs::MilestoneMenuPresentation::Count);
+static_assert(PoliceMilestoneCount <= nfs::MilestoneMenuPresentation::Capacity);
+unsigned locationSequence = 0u;
 struct PendingPursuit
 {
     std::uint32_t profile = 0;
@@ -53,6 +58,9 @@ std::string Title(unsigned index)
 
 void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
 {
+    model.icon = index == static_cast<unsigned>(PoliceMilestone::QuickArrest) ? nfs::MilestoneIcon::QuickArrest
+                 : index == static_cast<unsigned>(PoliceMilestone::Heat) ? nfs::MilestoneIcon::Heat
+                 : nfs::MilestoneIcon::Arrest;
     const auto state = g_pGame->pCareer->PoliceCareerProfile().State();
     const auto caseIndex = PoliceCampaignDirector::CaseIndexForBin(state.nCurrentBin);
     const auto requirements = PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin);
@@ -127,6 +135,33 @@ void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
         : Text("Enter to start pursuit", L"Enter — начать погоню").c_str());
 }
 
+std::uint32_t ResolveMilestoneLocation(unsigned opponentBin)
+{
+    if (opponentBin < 1u || opponentBin > 15u) return 0u;
+    // City access belongs to the native racer story, not the police sidecar.
+    // Lower bins are later in the story; never borrow a locked city's start.
+    unsigned storyBin = 0u;
+    if (!nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentBin(storyBin) || storyBin > 15u) return 0u;
+    opponentBin = std::max(opponentBin, storyBin);
+    const auto milestones = nfs::GManagerView::Get();
+    std::vector<std::uint32_t> events;
+    const auto count = milestones.GetMilestoneCount();
+    for (unsigned i = 0; i < count; ++i)
+    {
+        const auto milestone = milestones.GetMilestone(i);
+        const auto bin = milestone.GetOpponentBin();
+        if (bin < opponentBin || bin > 15u) continue;
+        const auto event = milestone.GetEventKey();
+        if (!event || std::find(events.begin(), events.end(), event) != events.end()) continue;
+        float position[2]{};
+        std::uint32_t district = 0u;
+        if (milestones.GetEventMapLocation(event, position, district)) events.push_back(event);
+    }
+    // Advance only after successful launch. Preview and Enter resolve the
+    // same event, and no native record pointer is retained between callbacks.
+    return events.empty() ? 0u : events[locationSequence % events.size()];
+}
+
 bool Select(unsigned index, const char* package)
 {
     auto& profile = g_pGame->pCareer->PoliceCareerProfile();
@@ -148,12 +183,13 @@ bool Select(unsigned index, const char* package)
     g_pGame->pWorld->Population().ReleaseMilestoneRacer();
     const auto identity = profile.ActiveIdentity();
     if (!identity) return false;
-    if (!nfs::LaunchMilestonePursuit(package, state.nCurrentBin - 1u))
+    if (!nfs::LaunchPursuitLocation(package, ResolveMilestoneLocation(state.nCurrentBin - 1u)))
     {
         g_pGame->pFrontend->pDialog->ShowOk(package,
             Text("Unable to start this pursuit right now.", L"Сейчас не удалось начать погоню.").c_str());
         return true; // A dialog now owns focus.
     }
+    ++locationSequence;
     profile.TrackMilestone(static_cast<std::uint8_t>(index));
     pending = {identity, state.nCurrentBin, GetTickCount(), 0u};
     return true; // The native transition can destroy the menu.
@@ -185,7 +221,7 @@ void StartBountyPursuit(const char* package, std::uint32_t event)
     const auto identity = profile.ActiveIdentity();
     const auto bin = profile.State().nCurrentBin;
     if (!identity) return;
-    if (!nfs::LaunchPolicePursuitEvent(package, event)) return;
+    if (!nfs::LaunchPursuitLocation(package, event)) return;
     g_pGame->pWorld->Population().ReleaseMilestoneRacer();
     profile.TrackMilestone(0xFFu); // Bounty earns case XP, not a stale assignment.
     pending = {identity, bin, GetTickCount(), 0u};
@@ -203,14 +239,17 @@ void Overview(const char* name, unsigned)
     const auto requiredXP = PoliceCampaignDirector::RequiredCaseExperience(state.nCurrentBin);
     const nfs::MilestoneOverviewScreen screen(name);
     screen.SetMilestones(Text("Service milestones", L"Служебные задания").c_str(), completed, required);
-    nfs::SetPoliceOverviewChecks(name, completed >= required, state.nCaseExperience[index] >= requiredXP);
+    screen.SetChecks(completed >= required, state.nCaseExperience[index] >= requiredXP);
     screen.SetExperience(Text("Case XP", L"Опыт по делу").c_str(), state.nCaseExperience[index], requiredXP);
 }
 } // namespace
 
 bool InstallPoliceMilestones()
 {
-    return nfs::InstallMilestoneMenu({&Active, &Present, &Select, &Warrant, &Overview, &StartBountyPursuit});
+    return nfs::InstallMilestoneMenu({
+        &Active, &Present, &Select, &Warrant, &Overview, &StartBountyPursuit,
+        static_cast<unsigned>(PoliceMilestoneCount), &ResolveMilestoneLocation
+    });
 }
 
 bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable, std::uint32_t now)

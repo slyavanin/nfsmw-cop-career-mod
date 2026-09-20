@@ -3,7 +3,7 @@
 #include "nfs/racer_catchup.hpp"
 #include "nfs/racer_recovery.hpp"
 #include "nfs/racer_tire_damage.hpp"
-#include "nfs/pursuit_intro.hpp"
+#include "pursuit/police_pursuit_intro.hpp"
 #include "nfs/race_results.hpp"
 
 #include "nfs/mw05/executable_profile.hpp"
@@ -68,11 +68,11 @@ DWORD CGame::Initialize()
         pPlatform->DebugWrite("Police Career main-menu entry could not be installed");
     }
     pPlatform->HookInstaller().InstallFEPackageStartupHook();
-    if (!nfs::InstallPolicePursuitIntro())
+    if (!PolicePursuitIntro::Install())
         pPlatform->LogMessage("Police pursuit intro unavailable: native camera signature mismatch");
     if (!career::InstallPoliceMilestones())
         pPlatform->LogMessage("Police milestones unavailable: native menu signature mismatch");
-    if (!nfs::InstallRaceResultsPresentation([] { g_pGame->pHUD->OnRaceResultsRefreshed(); }))
+    if (!nfs::RaceResultsScreen::InstallObserver())
         pPlatform->LogMessage("Police race results unavailable: native refresh signature mismatch");
     if (!pPlatform->Hooks().m_bFEPackageStartupInstalled || !pFrontend->InstallQuickRaceRoleOption())
     {

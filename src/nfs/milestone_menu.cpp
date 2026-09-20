@@ -1,4 +1,8 @@
 #include "nfs/milestone_menu.hpp"
+#include "nfs/grid_menu.hpp"
+#include "nfs/milestone.hpp"
+#include "nfs/race_bin.hpp"
+#include "nfs/game_manager.hpp"
 #include "nfs/mw05/milestone_menu.hpp"
 #include "nfs/string_hash.hpp"
 
@@ -9,8 +13,6 @@
 
 #include <cstdio>
 #include <cstring>
-#include <algorithm>
-#include <vector>
 
 namespace cpa::nfs
 {
@@ -74,14 +76,11 @@ void CPA_FASTCALL BountyNotify(void* screen, void*, std::uint32_t message, void*
     {
         // Same selected event lookup as native RefreshMap 548386..548393.
         const auto option = game::Field<void*>(screen, Profile::Selected);
-        auto** slot = Native<void**>(Profile::Career);
         if (
         !GameMemory::IsReadable(option, Profile::OptionExtent) ||
-        game::Field<std::uint8_t>(option, Profile::OptionLocked) || !GameMemory::IsReadable(slot, sizeof(*slot)) ||
-        !GameMemory::IsReadable(*slot, Profile::CareerExtent))
+        game::Field<std::uint8_t>(option, Profile::OptionLocked))
             return;
-        const auto event = Native<std::uint32_t(CPA_THISCALL*)(void*, unsigned)>(Profile::BountyEvent)(
-        *slot, game::Field<unsigned>(option, Profile::OptionEventIndex));
+        const auto event = GManagerView::Get().GetBountyEvent(game::Field<unsigned>(option, Profile::OptionEventIndex));
         if (event)
             callbacks.bounty(game::Field<const char*>(screen, Profile::Package), event);
         return; // Launch may destroy this screen; no native offender path.
@@ -96,25 +95,6 @@ unsigned OpponentBin()
     return GameMemory::IsReadable(value, sizeof(*value)) ? *value : 0u;
 }
 
-bool RaceWinsComplete(unsigned bin)
-{
-    // Same record and getters used by 52EE50..52EF48 for Race Wins and its check.
-
-    auto** slot = Native<void**>(Profile::CareerRecords);
-    if (
-    !GameMemory::MatchesCode(Profile::FindBin, Profile::FindBinSignature) ||
-    !GameMemory::MatchesCode(Profile::RaceWins, Profile::RaceWinsSignature) ||
-    !GameMemory::MatchesCode(Profile::RequiredRaceWins, Profile::RequiredRaceWinsSignature) ||
-    !GameMemory::IsReadable(slot, sizeof(*slot)) || !GameMemory::IsReadable(*slot, Profile::RecordsExtent))
-        return false;
-    void* record = Native<void*(CPA_THISCALL*)(void*, unsigned)>(Profile::FindBin)(*slot, bin);
-    if (!GameMemory::IsReadable(record, Profile::BinExtent))
-        return false;
-    const int current = Native<int(CPA_THISCALL*)(void*)>(Profile::RaceWins)(record);
-    const int target = Native<int(CPA_THISCALL*)(void*)>(Profile::RequiredRaceWins)(record);
-    return target >= 0 && current >= target;
-}
-
 void CPA_FASTCALL Overview(void* screen, void*)
 {
     reinterpret_cast<void(CPA_THISCALL*)(void*)>(overviewHook.trampoline)(screen);
@@ -122,7 +102,7 @@ void CPA_FASTCALL Overview(void* screen, void*)
         screen, "InGameReputationOverview.fng", "SafehouseReputationOverview.fng", Profile::OverviewExtent))
         return;
     const auto bin = OpponentBin();
-    const bool ready = callbacks.warrant(bin, RaceWinsComplete(bin));
+    const bool ready = callbacks.warrant(bin, GRaceBinView::Find(bin).RaceWinsComplete());
     // 52F197 writes the native eligible flag; 55A5E6 consumes it before
     // opening RivalChallenge. Override only frontend eligibility, never save flags.
     game::Field<std::uint8_t>(screen, Profile::OverviewEligible) = ready ? 1u : 0u;
@@ -148,96 +128,34 @@ void CPA_FASTCALL Overview(void* screen, void*)
 // Eligibility is established on the overview. Once RivalChallenge is open,
 // its native Accept/Back and post-race continuation must run without another gate.
 
-void* Grid(
-void* screen)
-{
-    return static_cast<std::uint8_t*>(screen) + Profile::GridOffset;
-}
-
-void* Option(void* screen, unsigned index)
-{
-    return Native<void*(CPA_THISCALL*)(void*, int)>(Profile::GridOption)(Grid(screen), static_cast<int>(index));
-}
-
 unsigned Selected(void* screen)
 {
-    const auto selected = game::Field<void*>(screen, Profile::Selected);
-    for (unsigned i = 0; i < MilestoneMenuPresentation::Count; ++i)
-        if (selected && Option(screen, i) == selected) return i;
-    return MilestoneMenuPresentation::Count;
+    return UIMilestonesView(screen).GetSelectedIndex(callbacks.count);
 }
 
-std::uint32_t ResolveMilestoneIcon(void* screen, unsigned index)
+std::uint32_t ResolveMilestoneIcon(void* screen, MilestoneIcon icon)
 {
-    if (index == 1u)
+    if (icon == MilestoneIcon::QuickArrest)
         return Profile::QuickArrestIcon;
-    if (index == 2u)
+    if (icon == MilestoneIcon::Heat)
         return Profile::HeatIcon;
+    if (icon == MilestoneIcon::Completed) return Profile::CompletedIcon;
     const auto package = game::Field<const char*>(screen, Profile::Package);
     return !lstrcmpiA(package, "InGameMilestones.fng") ? Profile::InGameArrestIcon : Profile::SafehouseArrestIcon;
-}
-
-unsigned locationSequence = 0u;
-
-std::uint32_t ResolveMilestoneEvent(void* career, unsigned opponentBin)
-{
-    if (opponentBin < 1u || opponentBin > 15u || !GameMemory::IsReadable(career, Profile::CareerExtent))
-        return 0u;
-    // City access belongs to the native racer story, not the police sidecar.
-    // Lower bins are later in the story. Never borrow a start from a later
-    // rival while the racer profile still has that part of the city locked.
-    // Resolve on both preview and launch; do not retain profile pointers.
-    auto** database = Native<void**>(game::address::global::FrontendDatabase);
-    if (!GameMemory::IsReadable(database, sizeof(*database)) ||
-        !GameMemory::IsReadable(*database, game::layout::FrontendDatabaseUserProfile + sizeof(void*))) return 0u;
-    const auto* profile = game::Field<std::uint8_t*>(*database, game::layout::FrontendDatabaseUserProfile);
-    if (!GameMemory::IsReadable(profile, game::layout::UserProfileCurrentBin + 1u) || !profile[0]) return 0u;
-    const unsigned storyBin = profile[game::layout::UserProfileCurrentBin];
-    if (storyBin > 15u) return 0u; // No regular pursuit starts during the prologue.
-    if (opponentBin < storyBin) opponentBin = storyBin;
-    // 5DDA70 iterates the career's 0x14-byte records using count +A4,
-    // array +A8 and opponent WORD +0A. Collect distinct stock start events
-    // from this and earlier rivals; never use a later, locked story tier.
-    const auto count = game::Field<unsigned>(career, Profile::MilestoneCount);
-    auto* records = game::Field<std::uint8_t*>(career, Profile::MilestoneRecords);
-    if (!count || count > 4096u || !GameMemory::IsReadable(records, count * Profile::MilestoneSize))
-        return 0u;
-    std::vector<std::uint32_t> events;
-    for (unsigned i = 0; i < count; ++i)
-    {
-        auto* record = records + i * Profile::MilestoneSize;
-        const auto bin = game::Field<std::uint16_t>(record, Profile::MilestoneBin);
-        if (bin < opponentBin || bin > 15u) continue;
-        const auto event = Native<std::uint32_t(CPA_THISCALL*)(void*)>(Profile::MilestoneEvent)(record);
-        if (!event || std::find(events.begin(), events.end(), event) != events.end()) continue;
-        float position[2]{};
-        std::uint32_t district = 0u;
-        if (
-        Native<bool(CPA_THISCALL*)(void*, std::uint32_t, float*, std::uint32_t*)>(Profile::EventMapLocation)(
-        career, event, position, &district))
-            events.push_back(event);
-    }
-    // Advance only after launch: repeated preview refreshes must show the
-    // exact event that Enter will use. No native record pointer is retained.
-    return events.empty() ? 0u : events[locationSequence % events.size()];
 }
 
 void PresentLocation(void* screen)
 {
     MilestoneMenuPresentation model;
     const auto index = Selected(screen);
-    if (index >= model.Count) return;
+    if (index >= callbacks.count) return;
     callbacks.present(index, model);
-    auto** slot = Native<void**>(Profile::Career);
-    if (!GameMemory::IsReadable(slot, sizeof(*slot))) return;
-    const auto event = ResolveMilestoneEvent(*slot, model.locationBin);
+    const auto event = callbacks.location(model.locationBin);
     if (!event) return;
     float position[2]{};
     std::uint32_t district = 0u;
-    // Stock UIMilestones::RefreshMap, 54826A: event -> map coordinates and district.
-    if (!Native<bool(CPA_THISCALL*)(void*, std::uint32_t, float*, std::uint32_t*)>(Profile::EventMapLocation)(
-        *slot, event, position, &district))
-        return;
+    // Stock UIMilestones::RefreshMap, 54826A: event -> coordinates/district.
+    if (!GManagerView::Get().GetEventMapLocation(event, position, district)) return;
     auto* map = game::Field<void*>(screen, Profile::Map);
     if (GameMemory::IsReadable(map, 0xD0u))
     {
@@ -278,7 +196,7 @@ void Present(void* screen)
     const CFEngPackage package(game::Field<const char*>(screen, Profile::Package));
     // Stock grid renderer owns icons, focus, scrolling and mouse hit testing.
     // It consumes only the native base option (18 bytes), not career events.
-    Native<void(CPA_THISCALL*)(void*)>(Profile::RefreshGrid)(Grid(screen));
+    UIMilestonesView(screen).GetGrid().Refresh();
     package.SetLiteralTextNode(Profile::Title, model.title);
     package.SetLiteralTextNode(Profile::TitleShadow, model.title);
     package.SetLiteralTextNode(Profile::Description, model.description);
@@ -287,22 +205,23 @@ void Present(void* screen)
     package.SetLiteralTextNode(Profile::Progress, model.progress);
     package.SetLiteralTextNode(Profile::SecondaryStatus, "");
     char number[24]{};
-    std::snprintf(number, sizeof(number), "%u", index < model.Count ? index + 1u : 0u);
+    std::snprintf(number, sizeof(number), "%u", index < callbacks.count ? index + 1u : 0u);
     package.SetLiteralTextNode(Profile::CompletedCount, number);
-    package.SetLiteralTextNode(Profile::RequiredCount, "5");
+    std::snprintf(number, sizeof(number), "%u", callbacks.count);
+    package.SetLiteralTextNode(Profile::RequiredCount, number);
     // The stock renderer sets these badges from racer event flags. Resolve
     // them by package each time; no FEng object survives this callback.
-    for (unsigned i = 0; i < 9u; ++i)
+    for (unsigned i = 0; i < MilestoneMenuPresentation::Capacity; ++i)
     {
         char name[32]{};
         std::snprintf(name, sizeof(name), "MEDAL_THUMB_%u", i + 1u);
         const auto hash = StringHash::From(name);
         // 52FF51 selects CHECK for completion; 52FEEC selects LOCK.
         package.SetTextureNode(hash, Profile::CompletedIcon);
-        package.SetObjectVisible(hash, i < model.Count && model.completed[i]);
+        package.SetObjectVisible(hash, i < callbacks.count && model.completed[i]);
     }
-    if (index < model.Count)
-        package.SetTextureNode(Profile::SelectedIcon, ResolveMilestoneIcon(screen, index));
+    if (index < callbacks.count)
+        package.SetTextureNode(Profile::SelectedIcon, ResolveMilestoneIcon(screen, model.icon));
 }
 
 void CPA_FASTCALL Build(void* screen, void*)
@@ -312,19 +231,19 @@ void CPA_FASTCALL Build(void* screen, void*)
         reinterpret_cast<void(CPA_THISCALL*)(void*)>(buildHook.trampoline)(screen);
         return;
     }
-    Native<void(CPA_THISCALL*)(void*)>(Profile::ClearGrid)(Grid(screen));
+    UIMilestonesView(screen).GetGrid().Clear();
     // Base GridMenuOption: constructor 5881C0 takes icon and language hashes;
     // native deleting destructor 51D2B0 frees with the game's allocator.
-    for (unsigned i = 0; i < MilestoneMenuPresentation::Count; ++i)
+    for (unsigned i = 0; i < callbacks.count; ++i)
     {
-        void* option = Native<void*(CPA_CDECL*)(std::size_t)>(Profile::AllocateOption)(Profile::OptionSize);
-        if (!option) break; // Never pass null to the intrusive native list.
-        Native<void*(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t)>(Profile::ConstructOption)(
-        option, ResolveMilestoneIcon(screen, i), 0u);
-        Native<void(CPA_THISCALL*)(void*, void*)>(Profile::AddOption)(Grid(screen), option);
+        MilestoneMenuPresentation model;
+        callbacks.present(i, model);
+        const auto option = GridMenuOptionView::Create(ResolveMilestoneIcon(screen, model.icon), 0u);
+        if (!option.GetNativeObject()) break;
+        UIMilestonesView(screen).GetGrid().AddOption(option);
     }
-    game::Field<std::uint32_t>(screen, Profile::TitleObject) = Profile::Title;
-    Native<void(CPA_THISCALL*)(void*, int)>(Profile::SelectOption)(Grid(screen), 0);
+    UIMilestonesView(screen).SetTitleObject(Profile::Title);
+    UIMilestonesView(screen).GetGrid().Select(0);
     Present(screen);
     PresentLocation(screen);
 }
@@ -337,7 +256,7 @@ void CPA_FASTCALL RefreshMap(void* screen, void*)
 
 void CPA_FASTCALL RefreshGrid(void* grid, void*)
 {
-    auto* screen = static_cast<std::uint8_t*>(grid) - Profile::GridOffset;
+    auto* screen = UIMilestonesView::FromGrid(grid).GetNativeObject();
     if (Active(screen)) { Present(screen); return; }
     reinterpret_cast<void(CPA_THISCALL*)(void*)>(gridHook.trampoline)(grid);
 }
@@ -357,7 +276,7 @@ void CPA_FASTCALL Notify(void* screen, void*, std::uint32_t message, void* objec
     {
         const auto index = Selected(screen);
         if (
-        index < MilestoneMenuPresentation::Count &&
+        index < callbacks.count &&
         callbacks.select(index, game::Field<const char*>(screen, Profile::Package)))
             return;
         Present(screen);
@@ -366,7 +285,7 @@ void CPA_FASTCALL Notify(void* screen, void*, std::uint32_t message, void* objec
     // Stock UIMilestones::Notify also dereferences racer-specific options.
     // Only its GridMenu base receives navigation/mouse/animation messages.
     const auto previous = Selected(screen);
-    Native<NotifyFn>(Profile::BaseNotify)(screen, message, object, param1, param2);
+    UIMilestonesView(screen).NotifyGrid(message, object, param1, param2);
     Present(screen);
     if (Selected(screen) != previous) PresentLocation(screen);
     if (message == Profile::UpdateMessage)
@@ -379,12 +298,12 @@ void CPA_FASTCALL Notify(void* screen, void*, std::uint32_t message, void* objec
 }
 } // namespace
 
-void SetPoliceOverviewChecks(const char* package, bool milestonesComplete, bool experienceComplete)
+void MilestoneOverviewScreen::SetChecks(bool milestonesComplete, bool experienceComplete) const
 {
-    if (!installed || !package) return;
+    if (!installed || !m_package) return;
     // Same checkmark animations as UIMilestones overview at 52EF48..52F0CA.
     // Replace both outcomes: a native completion must also be cleared.
-    const CFEngPackage screen(package);
+    const CFEngPackage screen(m_package);
     // The race-win check remains native, matching the RaceSheet completion flags.
     screen.AnimateObject(
     Profile::MilestoneCheck, milestonesComplete ? Profile::CheckComplete : Profile::CheckIncomplete, true);
@@ -392,30 +311,17 @@ void SetPoliceOverviewChecks(const char* package, bool milestonesComplete, bool 
     Profile::ExperienceCheck, experienceComplete ? Profile::CheckComplete : Profile::CheckIncomplete, true);
 }
 
-bool LaunchMilestonePursuit(const char* package, unsigned opponentBin)
-{
-    auto** slot = Native<void**>(Profile::Career);
-    if (!installed || !GameMemory::IsReadable(slot, sizeof(*slot))) return false;
-    const auto event = ResolveMilestoneEvent(*slot, opponentBin);
-    if (!LaunchPolicePursuitEvent(package, event)) return false;
-    ++locationSequence;
-    return true;
-}
-
-bool LaunchPolicePursuitEvent(const char* package, std::uint32_t event)
+bool LaunchPursuitLocation(const char* package, std::uint32_t event)
 {
     if (!installed || !package || !event) return false;
     const bool inGame = !lstrcmpiA(package, "InGameMilestones.fng") || !lstrcmpiA(package, "InGameBounty.fng");
     if (!inGame && lstrcmpiA(package, "SafehouseMilestones.fng") && lstrcmpiA(package, "SafehouseBounty.fng")) return false;
-    auto** slot = Native<void**>(Profile::Career);
-    if (!GameMemory::IsReadable(slot, sizeof(*slot)) || !GameMemory::IsReadable(*slot, Profile::CareerExtent))
-        return false;
-    auto* career = *slot;
+    const auto career = GManagerView::Get();
     if (inGame)
     {
         // Same relocation as stock Yes (5522B8), but do not start a racer
         // pursuit against the police player. Gameplay joins a suspect instead.
-        if (!Native<bool(CPA_THISCALL*)(void*, std::uint32_t, bool)>(Profile::RelocateToEvent)(career, event, false))
+        if (!career.RelocateToEvent(event, false))
             return false;
         // Native resume event: allocator queues storage, ctor writes type 10.
         auto* resume = Native<void*(CPA_CDECL*)(unsigned)>(Profile::AllocateEvent)(8u);
@@ -425,9 +331,7 @@ bool LaunchPolicePursuitEvent(const char* package, std::uint32_t event)
     else
     {
         // Safehouse branch of 5522D2; leave the racer profile/bin untouched.
-        game::Field<std::uint32_t>(career, Profile::LaunchEvent) = event;
-        game::Field<std::uint8_t>(career, Profile::LaunchFromSafehouse) = 0u;
-        game::Field<std::uint32_t>(career, Profile::LaunchRace) = 0u;
+        if (!career.PrepareFreeRoamFromSafehouse(event)) return false;
         Native<void(CPA_CDECL*)()>(Profile::LeaveSafehouse)();
     }
     return true;
@@ -439,7 +343,8 @@ bool InstallMilestoneMenu(const MilestoneMenuCallbacks& value)
     if (!GameMemory::MatchesCode(
         Profile::MilestoneHudTick, Profile::MilestoneHudTickSignature, sizeof(Profile::MilestoneHudTickSignature)))
         return false;
-    if (!value.active || !value.present || !value.select || !value.warrant || !value.overview || !value.bounty) return false;
+    if (!value.active || !value.present || !value.select || !value.warrant || !value.overview || !value.bounty ||
+        !value.location || !value.count || value.count > MilestoneMenuPresentation::Capacity) return false;
     // Validate all detours before changing any entry point.
     if (
     !GameMemory::MatchesCode(Profile::Notify, Profile::NotifySignature, sizeof(Profile::NotifySignature)) ||

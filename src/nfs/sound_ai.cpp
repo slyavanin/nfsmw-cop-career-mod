@@ -1,4 +1,6 @@
 #include "nfs/sound_ai.hpp"
+#include "nfs/speech_objects.hpp"
+#include "nfs/attributes.hpp"
 #include "nfs/mw05/sound_ai.hpp"
 #include "nfs/mw05/types.hpp"
 #include "nfs/mw05/constants.hpp"
@@ -28,7 +30,6 @@ using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 using AddNewCopFn = void(CPA_THISCALL*)(void*, void*);
 using RemoveCopFn = void(CPA_THISCALL*)(void*, std::uint32_t);
 using MakeLeaderFn = bool(CPA_THISCALL*)(void*, void*);
-using SetupBullhornFn = void(CPA_THISCALL*)(void*);
 using ReportSuspectManeuverFn = void(CPA_THISCALL*)(void*);
 using ReportVisualContactFn = void(CPA_THISCALL*)(void*);
 
@@ -74,72 +75,11 @@ native::IActivity* SoundAiFacade::ResolveActivity(native::AICopManager* copManag
     return IsSupportedActivity(activity) ? activity : nullptr;
 }
 
-native::IActivity* SoundAiFacade::ResolveActivityFromPrimary(void* soundAi) const
-{
-    if (!IsSupportedPrimary(soundAi))
-    {
-        return nullptr;
-    }
-    return reinterpret_cast<native::IActivity*>(static_cast<std::uint8_t*>(soundAi) +
-                                                game::layout::SoundAiActivityInterface);
-}
-
-void* SoundAiFacade::ResolvePrimary(native::IActivity* activity) const
-{
-    if (!IsSupportedActivity(activity))
-    {
-        return nullptr;
-    }
-    auto* primary = reinterpret_cast<std::uint8_t*>(activity) - game::layout::SoundAiActivityInterface;
-    return IsSupportedPrimary(primary) ? primary : nullptr;
-}
-
-bool SoundAiFacade::IsSupportedActivity(native::IActivity* activity) const
-{
-    if (!GameMemory::IsReadable(activity))
-    {
-        return false;
-    }
-    auto** table = *reinterpret_cast<void***>(activity);
-    if (table != reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::SoundAiActivity)) || !
-        GameMemory::IsReadable(table + game::slot::ActivityDetach, sizeof(void*)))
-    {
-        return false;
-    }
-    return table[game::slot::ActivityAttach] == reinterpret_cast<void*>(
-               GameMemory::Rebase(game::address::function::SoundAiActivityAttach)) && table[game::slot::ActivityDetach]
-           == reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::SoundAiActivityDetach)) &&
-           GameMemory::IsExecutableAddress(table[game::slot::ActivityAttach]) && GameMemory::IsExecutableAddress(
-               table[game::slot::ActivityDetach]
-           );
-}
-
-bool SoundAiFacade::IsSupportedPrimary(void* soundAi) const
-{
-    if (!GameMemory::IsReadable(soundAi, game::layout::SoundAiObjectSize))
-    {
-        return false;
-    }
-    auto** table = *reinterpret_cast<void***>(soundAi);
-    if (table != reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::SoundAi)))
-    {
-        return false;
-    }
-    auto* activity = reinterpret_cast<native::IActivity*>(
-        static_cast<std::uint8_t*>(soundAi) + game::layout::SoundAiActivityInterface);
-    return IsSupportedActivity(activity);
-}
-
-bool SoundAiFacade::IsSupportedVoiceActor(void* actor) const
-{
-    if (!GameMemory::IsReadable(actor, game::layout::EaxCopObjectSize))
-    {
-        return false;
-    }
-    auto** table = *reinterpret_cast<void***>(actor);
-    return table == reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::EaxCop)) &&
-           GameMemory::IsReadable(table, game::slot::EaxCopMethodCount * sizeof(void*));
-}
+native::IActivity* SoundAiFacade::ResolveActivityFromPrimary(void* soundAi) const { return SoundAIView(soundAi).GetActivity(); }
+void* SoundAiFacade::ResolvePrimary(native::IActivity* activity) const { return SoundAIView::FromActivity(activity).GetNativeObject(); }
+bool SoundAiFacade::IsSupportedActivity(native::IActivity* activity) const { return SoundAIView::IsSupportedActivity(activity); }
+bool SoundAiFacade::IsSupportedPrimary(void* soundAi) const { return SoundAIView(soundAi).IsValid(); }
+bool SoundAiFacade::IsSupportedVoiceActor(void* actor) const { return EAXCopView(actor).IsValid(); }
 
 bool SoundAiFacade::SynchronizePlayerContext(
     native::IActivity* activity,
@@ -200,8 +140,6 @@ bool SoundAiFacade::SynchronizePlayerContext(
     // Rebind the owned Attrib instance with the same collection transaction
     // as 0x71D1A9..0x71D1EE; never memcpy a reference-counted Attrib instance.
     using GetAttributesFn = void*(CPA_THISCALL*)(void*);
-    using FindCollectionFn = void*(CPA_CDECL*)(std::uint32_t, std::uint32_t);
-    using AssignCollectionFn = void(CPA_THISCALL*)(void*, void*);
     native::ISimable* simable = target.GetSimable().GetNativeObject();
     auto getAttributes = GameMemory::VirtualFunction<GetAttributesFn>(simable, game::slot::SimableGetAttributes);
     if (!getAttributes || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getAttributes)) || !
@@ -213,36 +151,15 @@ bool SoundAiFacade::SynchronizePlayerContext(
     {
         return false;
     }
-    void* attributes = getAttributes(simable);
-    if (!GameMemory::IsReadable(attributes, game::layout::AttributeInstanceCollectionExtent))
+    const auto collection = AttributeInstanceView(getAttributes(simable)).GetCollection();
+    if (!collection.IsValid()) return false;
+    const auto key = collection.GetKey();
+    const AttributeInstanceView soundAttributes(static_cast<std::uint8_t*>(soundAi) + game::layout::SoundAiPerpAttributes);
+    const auto current = soundAttributes.GetCollection();
+    if (!current.IsValid() || current.GetKey() != key)
     {
-        return false;
-    }
-    void* collection = game::Field<void*>(attributes, game::layout::AttributeInstanceCollection);
-    if (!GameMemory::IsReadable(collection, game::layout::AttributeCollectionSize))
-    {
-        return false;
-    }
-    const auto key = game::Field<std::uint32_t>(collection, game::layout::AttributeCollectionKey);
-    void* soundAttributes = static_cast<std::uint8_t*>(soundAi) + game::layout::SoundAiPerpAttributes;
-    void* currentCollection = game::Field<void*>(soundAttributes, game::layout::AttributeInstanceCollection);
-    if (!GameMemory::IsReadable(currentCollection, game::layout::AttributeCollectionSize) || game::Field<std::uint32_t>(
-            currentCollection,
-            game::layout::AttributeCollectionKey
-        ) != key)
-    {
-        auto findCollection = reinterpret_cast<FindCollectionFn>(GameMemory::Rebase(
-            game::address::function::AttribFindCollection
-        ));
-        void* replacement = findCollection(game::sound_ai::PerpetratorAttributeClass, key);
-        if (!replacement)
-        {
+        if (!soundAttributes.AssignCollection(AttributeCollectionView::Find(game::sound_ai::PerpetratorAttributeClass, key)))
             return false;
-        }
-        reinterpret_cast<AssignCollectionFn>(GameMemory::Rebase(game::address::function::AttribAssignCollection))(
-            soundAttributes,
-            replacement
-        );
     }
     // Native UpdatePerpVehicle caches LocalPlayer's paint at +230h. Refresh
     // that native-owned 8-byte record from the selected IVehicle instead.
@@ -325,13 +242,7 @@ bool SoundAiFacade::SynchronizePlayerContext(
 
 std::uintptr_t SoundAiFacade::GetVoiceMethodAddress(void* actor, std::size_t slot) const
 {
-    if (slot >= game::slot::EaxCopMethodCount || !IsSupportedVoiceActor(actor))
-    {
-        return 0;
-    }
-    auto** table = *reinterpret_cast<void***>(actor);
-    void* method = table[slot];
-    return GameMemory::IsExecutableAddress(method) ? reinterpret_cast<std::uintptr_t>(method) : 0;
+    return EAXCopView(actor).GetMethodAddress(slot);
 }
 
 SoundAiRuntimeState SoundAiFacade::ReadRuntimeState(native::IActivity* activity) const
@@ -1058,7 +969,10 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
     update.attempted = true;
     // +0x12C is the dedicated loudspeaker event. +0x80 is the initial
     // pursuit RADIO report and repeating it restarts that exchange.
-    reinterpret_cast<SetupBullhornFn>(setupFunction)(actor);
+    if (!EAXCopView(actor).SetupBullhorn())
+    {
+        return update;
+    }
     update.setupInvoked = true;
     update.invoked = true;
     update.actorState = game::Field<int>(actor, game::layout::EaxCopState);

@@ -24,6 +24,7 @@ public:
     }
     void SetMilestones(const char* title, unsigned completed, unsigned required) const;
     void SetExperience(const char* label, std::uint32_t current, std::uint32_t required) const;
+    void SetChecks(bool milestonesComplete, bool experienceComplete) const;
 
 private:
     const char* m_package;
@@ -31,8 +32,10 @@ private:
 
 struct MilestoneMenuPresentation final
 {
-    static constexpr unsigned Count = 5u;
-    std::array<bool, Count> completed{};
+    // Nine medal slots in the native package; assignment count is caller-owned.
+    static constexpr unsigned Capacity = 9u;
+    std::array<bool, Capacity> completed{};
+    MilestoneIcon icon = MilestoneIcon::Arrest;
     unsigned locationBin = 0u;
     char title[128]{};
     char description[768]{};
@@ -43,16 +46,21 @@ struct MilestoneMenuPresentation final
 struct MilestoneMenuCallbacks final
 {
     bool (*active)() = nullptr;
+    // Read-only presentation; may be requested for each option during Build.
     void (*present)(unsigned index, MilestoneMenuPresentation& model) = nullptr;
+    // true transfers focus or starts a transition; the screen may be destroyed.
     bool (*select)(unsigned index, const char* package) = nullptr;
     bool (*warrant)(unsigned opponentBin, bool raceWinsComplete) = nullptr;
     void (*overview)(const char* package, unsigned opponentBin) = nullptr;
     void (*bounty)(const char* package, std::uint32_t event) = nullptr;
+    unsigned count = 0u;
+    // Preview only. The caller advances any location rotation after launch.
+    std::uint32_t (*location)(unsigned opponentBin) = nullptr;
 };
 
-bool LaunchPolicePursuitEvent(const char* package, std::uint32_t event);
-bool LaunchMilestonePursuit(const char* package, unsigned opponentBin);
-void SetPoliceOverviewChecks(const char* package, bool milestonesComplete, bool experienceComplete);
+// Relocate/resume or leave the safehouse at an event, without creating a
+// native offender pursuit. The caller owns the subsequent gameplay scenario.
+bool LaunchPursuitLocation(const char* package, std::uint32_t event);
 
 bool InstallMilestoneMenu(const MilestoneMenuCallbacks& callbacks);
 } // namespace cpa::nfs

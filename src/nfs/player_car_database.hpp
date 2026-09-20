@@ -25,6 +25,8 @@ class PlayerCarDatabaseView final
 {
 public:
     explicit PlayerCarDatabaseView(std::uint8_t* database);
+    std::uint8_t* GetNativeObject() const { return database; }
+    static std::size_t Capacity();
     static bool CanCreateCareerCar();
     // Initialize a stock source record off-list, then publish into a free slot.
     // Existing keys must match both identities. No career ownership is added.
