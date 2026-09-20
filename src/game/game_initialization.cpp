@@ -2,6 +2,7 @@
 #include "career/police_milestones.hpp"
 #include "nfs/racer_catchup.hpp"
 #include "nfs/racer_recovery.hpp"
+#include "nfs/racer_tire_damage.hpp"
 #include "nfs/race_results.hpp"
 
 #include "nfs/mw05/executable_profile.hpp"
@@ -136,6 +137,11 @@ DWORD CGame::Initialize()
     pPlatform->HookInstaller().InstallRacerBustedUpdateRanksHook();
     pPlatform->HookInstaller().InstallVehicleForceStopOffHook();
     pPlatform->HookInstaller().InstallRacerDriveTaskArrestHook();
+    pPlatform->DebugWrite(
+        nfs::RacerTireDamage::Install()
+            ? "damaged racer tires retain native full physics"
+            : "racer tire physics profile mismatch or patch failure"
+    );
     pPlatform->DebugWrite(
         nfs::RacerCatchup::Install()
             ? "police race catch-up skill corrections disabled"

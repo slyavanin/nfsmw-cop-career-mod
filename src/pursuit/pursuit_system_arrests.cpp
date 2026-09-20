@@ -17,6 +17,7 @@
 #include "nfs/pursuit.hpp"
 #include "nfs/race_status.hpp"
 #include "nfs/racer_drive_task.hpp"
+#include "nfs/racer_tire_damage.hpp"
 #include "nfs/vehicle.hpp"
 #include "pursuit/constants/pursuit_constants.hpp"
 #include "pursuit/targeting_component.hpp"
@@ -113,6 +114,12 @@ void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
         }
     }
     driveTask.Update(dt);
+    // Transition after the native task has finished using its borrowed body.
+    // Physics-mode changes can replace that body and its suspension interfaces.
+    if (driveTask.IsValid())
+    {
+        nfs::RacerTireDamage::Update(nfs::IVehicleView(driveTask.GetVehicle()));
+    }
 }
 
 void CPursuitSystem::ResetBustedAiStopState()
