@@ -264,6 +264,20 @@ bool InstallPoliceMilestones()
     });
 }
 
+void CancelMilestonePursuit()
+{
+    pending = {};
+    g_pGame->pWorld->Population().ReleaseMilestoneRacer();
+    g_pGame->pCareer->PoliceCareerProfile().TrackMilestone(0xFFu);
+}
+
+bool HasPendingMilestonePursuit()
+{
+    const auto& profile = g_pGame->pCareer->PoliceCareerProfile();
+    return pending.profile && profile.ActiveIdentity() == pending.profile &&
+           profile.State().nCurrentBin == pending.bin;
+}
+
 bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable, std::uint32_t now)
 {
     if (!pending.profile) return false;

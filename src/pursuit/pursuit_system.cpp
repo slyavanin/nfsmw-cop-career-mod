@@ -5,6 +5,7 @@
 #include "audio/sound_system.hpp"
 #include "pursuit/backup/backup_component.hpp"
 #include "career/career_system.hpp"
+#include "career/frontend/police_milestones.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/code_patch.hpp"
 #include "core/core_constants.hpp"
@@ -248,9 +249,53 @@ bool CPursuitSystem::PlayerPursuitPresentationActive()
     return !cpa::nfs::IsTerminalPursuitStatus(g_pGame->pAI->GetPursuit(pursuit).GetPursuitStatus());
 }
 
+bool CPursuitSystem::CanLeavePursuit()
+{
+    return g_pGame->pPlayer->HasPoliceRole() && g_pGame->pWorld->IsAvailable() &&
+           !g_pGame->pWorld->IsLoading() && g_pGame->pRace->GetStatus().IsFreeroam() &&
+           (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining() ||
+            m_pursuitContinuation.IsPending() || career::HasPendingMilestonePursuit());
+}
+
+bool CPursuitSystem::RequestLeavePursuit()
+{
+    if (!CanLeavePursuit()) return false;
+    m_leaveRequested = true;
+    m_leaveWorldGeneration = g_pGame->pWorld->GetGeneration();
+    return true;
+}
+
 void CPursuitSystem::UpdateController()
 {
     g_pGame->RefreshWorld();
+    if (m_leaveRequested)
+    {
+        if (g_pGame->pWorld->IsLoading() || m_leaveWorldGeneration != g_pGame->pWorld->GetGeneration())
+            m_leaveRequested = false;
+        else if (!g_pGame->pSound->IsGameAudioPaused())
+        {
+            m_leaveRequested = false;
+            if (CanLeavePursuit())
+            {
+                career::CancelMilestonePursuit();
+                m_pursuitContinuation.Reset();
+                g_pGame->pSound->StopPolicePursuitMusic();
+                g_pGame->pSound->Radio().Clear();
+                g_pGame->pSound->Bullhorn().Clear();
+                CancelOutgoingPolicePlayerPursuitRequest(g_pGame->pAI->GetCopManager().GetNativeObject());
+                DetachPlayerFromPursuit();
+                m_pursuit.FocusTarget() = nullptr;
+                const bool pursuitKeyWasDown = m_pursuit.GetDetection().m_bPursuitKeyWasDown;
+                m_pursuit.GetDetection() = {};
+                m_pursuit.GetDetection().m_bPursuitKeyWasDown = pursuitKeyWasDown;
+                m_pursuit.GetDetection().m_dwNextRequest =
+                    GetTickCount() + g_pGame->pPlatform->Configuration().m_dwPursuitRequestCooldown;
+                m_pursuit.GetRequestTarget().Reset();
+                g_pGame->pPlayer->PolicePlayer().GetPursuitAI().pursuitTarget = nullptr;
+                g_pGame->pPlatform->LogMessage("player voluntarily left the freeroam pursuit");
+            }
+        }
+    }
     const bool debugArrestKeyDown = (GetAsyncKeyState('Y') & platform::KeyDownMask) != 0;
     const bool debugArrestPressed = debugArrestKeyDown && !m_pursuitState.m_bDebugArrestKeyWasDown && !g_pGame->pSound->
                                     IsGameAudioPaused();
