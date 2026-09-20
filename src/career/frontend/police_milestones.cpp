@@ -201,11 +201,22 @@ bool Warrant(unsigned opponentBin, bool raceWinsComplete)
     // Only the active case can open a rival challenge. Completed opponents
     // remain viewable in the blacklist, but cannot be challenged again.
     if (state.nCampaignCompleted) return false;
-    if (opponentBin + 1u != state.nCurrentBin || !raceWinsComplete) return false;
-    const auto index = PoliceCampaignDirector::CaseIndexForBin(state.nCurrentBin);
+    if (!raceWinsComplete) return false;
+    if (opponentBin + 1u != state.nCurrentBin)
+    {
+        // A police victory can commit before the native rival series advances.
+        // Permit that one outstanding native rival after a failed continuation;
+        // never rewrite the sidecar or grant access to a future opponent.
+        unsigned storyBin = 0u;
+        if (opponentBin != state.nCurrentBin ||
+            !nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentBin(storyBin) ||
+            storyBin != opponentBin) return false;
+    }
+    const auto caseBin = static_cast<std::uint8_t>(opponentBin + 1u);
+    const auto index = PoliceCampaignDirector::CaseIndexForBin(caseBin);
     return index < PoliceCampaignCaseCount &&
-        PoliceCampaignDirector::CompletedMilestones(state, index) >= PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin).requiredMilestones &&
-        state.nCaseExperience[index] >= PoliceCampaignDirector::RequiredCaseExperience(state.nCurrentBin);
+        PoliceCampaignDirector::CompletedMilestones(state, index) >= PoliceCampaignDirector::MilestoneRequirements(caseBin).requiredMilestones &&
+        state.nCaseExperience[index] >= PoliceCampaignDirector::RequiredCaseExperience(caseBin);
 }
 
 void StartBountyPursuit(const char* package, std::uint32_t event)
@@ -226,16 +237,18 @@ void StartBountyPursuit(const char* package, std::uint32_t event)
     pending = {identity, bin, GetTickCount()};
 }
 
-void Overview(const char* name, unsigned)
+void Overview(const char* name, unsigned opponentBin)
 {
+    if (opponentBin < 1u || opponentBin > 15u) return;
     const auto state = g_pGame->pCareer->PoliceCareerProfile().State();
-    // Match Present(): the police Milestones menu belongs to the active case,
-    // regardless of the racer rival selected by the native overview.
-    const auto index = PoliceCampaignDirector::CaseIndexForBin(state.nCurrentBin);
+    // The blacklist overview belongs to the selected rival, including when
+    // browsing ahead or returning to a previous, completed case.
+    const auto caseBin = static_cast<std::uint8_t>(opponentBin + 1u);
+    const auto index = PoliceCampaignDirector::CaseIndexForBin(caseBin);
     if (index >= PoliceCampaignCaseCount) return;
     const auto completed = static_cast<unsigned>(PoliceCampaignDirector::CompletedMilestones(state, index));
-    const auto required = PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin).requiredMilestones;
-    const auto requiredXP = PoliceCampaignDirector::RequiredCaseExperience(state.nCurrentBin);
+    const auto required = PoliceCampaignDirector::MilestoneRequirements(caseBin).requiredMilestones;
+    const auto requiredXP = PoliceCampaignDirector::RequiredCaseExperience(caseBin);
     const nfs::MilestoneOverviewScreen screen(name);
     screen.SetMilestones(Text("Service milestones", L"Служебные задания").c_str(), completed, required);
     screen.SetChecks(completed >= required, state.nCaseExperience[index] >= requiredXP);
