@@ -5,6 +5,19 @@ namespace game::mw05
 {
 struct VehicleCustomization final
 {
+    static constexpr std::size_t PartSlotCount = 139;
+    static constexpr std::size_t InstalledParts = 0;
+    static constexpr std::size_t RideCarType = 0;
+    static constexpr std::uintptr_t GetRidePart = 0x739C70;
+    static constexpr std::uint8_t GetRidePartSignature[] = {0x8B, 0x44, 0x24, 0x04, 0x8B, 0x44, 0x81, 0x48};
+    // GetPartPrice: thiscall(manager, SelectablePart*), ret 4 at 7AEFD0/7AF00A.
+    // List builders 7AF834/7AFA4C store its result at SelectablePart +24h;
+    // AddToCart copies that field at 7B5974..7B5977; cart totals read it at
+    // 7AEDE5/7AEE16 (and the trade-in value at 7AEE35).
+    static constexpr std::uintptr_t GetPartPrice = 0x7AEF70;
+    static constexpr std::uint8_t GetPartPriceSignature[] = {0x53, 0x56, 0x8B, 0x74, 0x24, 0x0C};
+    static constexpr std::size_t SelectablePartPrice = 0x24;
+
     static constexpr std::uint8_t ConstructPvehicleSignature[16] = {
     0x6a, 0xff, 0x68, 0x98, 0xcd, 0x86, 0x00, 0x64, 0xa1, 0x00, 0x00, 0x00, 0x00, 0x50, 0x64, 0x89};
     static constexpr std::uint8_t DestroyAttributeSignature[16] = {

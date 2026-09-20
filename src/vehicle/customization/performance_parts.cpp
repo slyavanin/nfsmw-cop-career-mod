@@ -1,7 +1,26 @@
 #include "vehicle/customization/performance_parts.hpp"
 #include "platform/mw05/native.hpp"
+#include "platform/mw05/vehicle_customization.hpp"
 namespace cpa::nfs
 {
+bool SelectablePartView::ReadPrice(
+int& price) const
+{
+    constexpr auto offset = game::mw05::VehicleCustomization::SelectablePartPrice;
+    if (!GameMemory::IsReadable(m_part, offset + sizeof(int)))
+        return false;
+    price = game::Field<int>(m_part, offset);
+    return true;
+}
+bool SelectablePartView::SetPrice(
+int price) const
+{
+    constexpr auto offset = game::mw05::VehicleCustomization::SelectablePartPrice;
+    if (price < 0 || !GameMemory::IsReadable(m_writable, offset + sizeof(int)))
+        return false;
+    game::Field<int>(m_writable, offset) = price;
+    return true;
+}
 bool SelectablePartView::ReadPerformanceUpgrade(
 PerformancePartType& type, int& upgradeLevel) const
 {

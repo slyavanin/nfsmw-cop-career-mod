@@ -466,6 +466,8 @@ set(CPA_GAME_SOURCES
         src/resource/resource_system.hpp
 
         # vehicle
+        src/vehicle/vehicle_prices.cpp
+        src/vehicle/vehicle_prices.hpp
         src/vehicle/spikeable.cpp
         src/vehicle/spikeable.hpp
         src/vehicle/vehicle_navigation.cpp

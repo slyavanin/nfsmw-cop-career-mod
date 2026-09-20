@@ -61,10 +61,20 @@ public:
         m_part(part)
     {
     }
+    explicit SelectablePartView(
+    native::SelectablePart* part) :
+        m_part(part),
+        m_writable(part)
+    {
+    }
+    bool ReadPrice(int& price) const;
+    // Changes this live selection/cart record; a later native recalculation uses VehiclePrices.
+    bool SetPrice(int price) const;
     bool ReadPerformanceUpgrade(PerformancePartType& type, int& upgradeLevel) const;
 
 private:
     const native::SelectablePart* m_part;
+    native::SelectablePart* m_writable = nullptr;
 };
 class CarCustomizeManagerView final
 {

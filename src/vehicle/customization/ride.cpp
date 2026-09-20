@@ -6,6 +6,44 @@
 namespace cpa::nfs
 {
 using Profile = game::mw05::VehicleCustomization;
+bool RideView::ReadCarType(int& type) const
+{
+    type = Profile::InvalidCarType;
+    if (!GameMemory::IsReadable(m_object, Profile::RideSize)) return false;
+    type = game::Field<int>(m_object, Profile::RideCarType);
+    return type >= 0 && type < Profile::InvalidCarType;
+}
+
+bool RideView::ReadPart(std::size_t slot, const native::CarPart*& part) const
+{
+    part = nullptr;
+    if (slot >= Profile::PartSlotCount || !GameMemory::IsReadable(m_object, Profile::RideSize) ||
+        !GameMemory::MatchesCode(Profile::GetRidePart, Profile::GetRidePartSignature)) return false;
+    using Get = const native::CarPart*(CPA_THISCALL*)(const native::Ride*, unsigned);
+    part = GameMemory::RebasedFunction<Get>(Profile::GetRidePart)(m_object, static_cast<unsigned>(slot));
+    return true;
+}
+
+bool FECustomizationRecordView::ReadInstalledPart(std::size_t slot, std::int16_t& partIndex) const
+{
+    partIndex = -1;
+    if (slot >= Profile::PartSlotCount ||
+        !GameMemory::IsReadable(m_object, game::layout::FECustomizationRecordStride)) return false;
+    partIndex = game::Field<std::int16_t>(m_object, Profile::InstalledParts + slot * sizeof(std::int16_t));
+    return true;
+}
+
+bool FECustomizationRecordView::TryWriteInstalledParts(RideView ride) const
+{
+    if (!GameMemory::IsReadable(m_object, game::layout::FECustomizationRecordStride) || IsFree() ||
+        !GameMemory::IsReadable(ride.GetNativeObject(), Profile::RideSize) ||
+        !GameMemory::MatchesCode(Profile::WriteRide, Profile::WriteRideSignature)) return false;
+    // Native 56F2F0 writes exactly the 139 int16 part slots; do not reinitialize
+    // the record here, as that would release its allocation handle.
+    WriteRide(ride);
+    return true;
+}
+
 void RideView::Initialize(
 int type) const
 {
