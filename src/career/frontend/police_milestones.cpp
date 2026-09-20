@@ -24,7 +24,6 @@ struct PendingPursuit
     std::uint32_t profile = 0;
     std::uint8_t bin = 0;
     std::uint32_t requestedAt = 0;
-    std::uint32_t drivingAt = 0;
 } pending;
 
 
@@ -191,7 +190,7 @@ bool Select(unsigned index, const char* package)
     }
     ++locationSequence;
     profile.TrackMilestone(static_cast<std::uint8_t>(index));
-    pending = {identity, state.nCurrentBin, GetTickCount(), 0u};
+    pending = {identity, state.nCurrentBin, GetTickCount()};
     return true; // The native transition can destroy the menu.
 }
 
@@ -224,7 +223,7 @@ void StartBountyPursuit(const char* package, std::uint32_t event)
     if (!nfs::LaunchPursuitLocation(package, event)) return;
     g_pGame->pWorld->Population().ReleaseMilestoneRacer();
     profile.TrackMilestone(0xFFu); // Bounty earns case XP, not a stale assignment.
-    pending = {identity, bin, GetTickCount(), 0u};
+    pending = {identity, bin, GetTickCount()};
 }
 
 void Overview(const char* name, unsigned)
@@ -288,9 +287,6 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
         return true;
     }
     if (g_pGame->pPlayer->Session().IsJoining()) return true;
-    if (!pending.drivingAt) pending.drivingAt = now;
-    // Allow native relocation/streaming to settle before resolving new-world cars.
-    if (now - pending.drivingAt < 1000u) return true;
     if (g_pGame->pPlayer->Session().HasJoinFailed())
     {
         // Membership has already rolled back the native request. Consume its
