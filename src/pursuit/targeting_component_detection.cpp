@@ -1,4 +1,5 @@
 #include "pursuit/targeting_component.hpp"
+#include "career/police_milestones.hpp"
 #include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
 
@@ -161,6 +162,8 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
         g_pGame->pPlayer->Session().SelectCandidate(nullptr);
         return;
     }
+
+    if (career::UpdateMilestonePursuit(playerVehicle, playerSimable, now)) return;
 
     if (g_pGame->pPlayer->Session().HasJoinFailed())
     {

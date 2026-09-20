@@ -1,3 +1,4 @@
+#include "career/police_milestones.hpp"
 #include "hud/hud_system.hpp"
 #include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
@@ -133,6 +134,16 @@ void CHudSystem::OnHudTick(void* self, std::uint32_t argument1, std::uint32_t ar
     // Apply after the stock tick so a local-player pursuit writer cannot
     // restore BUSTED/EVADE values during this HUD pass.
     ApplyPursuitHud(hud);
+    if (!hud.IsPresentationEnabled())
+    {
+        // Native camera visibility is authoritative. Do this after all police
+        // writers, otherwise they can reveal their overlays again this frame.
+        m_hud.HideCustomTargetPanel();
+        hud.GetPursuitBoard().SetMilestones({});
+        hud.GetGenericMessage().HideText();
+        g_pGame->pRace->ShowPendingPostRaceResults(hud);
+        return;
+    }
     if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() && (
             g_pGame->pWorld->IsAvailable() || g_pGame->pRace->State().m_bPostRaceResultsPending))
     {
@@ -877,6 +888,8 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
             rewardText
         );
     }
+
+    board.SetMilestones(hud.IsPresentationEnabled() ? career::MilestoneHud() : nfs::PursuitMilestoneDisplay{});
 
     if (active && !m_hud.GetState().m_bPursuitBoardLogged)
     {

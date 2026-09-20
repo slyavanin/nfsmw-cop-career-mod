@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "career/police_milestones.hpp"
 #include "nfs/racer_catchup.hpp"
 #include "nfs/racer_recovery.hpp"
 #include "nfs/race_results.hpp"
@@ -65,6 +66,8 @@ DWORD CGame::Initialize()
         pPlatform->DebugWrite("Police Career main-menu entry could not be installed");
     }
     pPlatform->HookInstaller().InstallFEPackageStartupHook();
+    if (!career::InstallPoliceMilestones())
+        pPlatform->LogMessage("Police milestones unavailable: native menu signature mismatch");
     if (!nfs::InstallRaceResultsPresentation([] { g_pGame->pHUD->OnRaceResultsRefreshed(); }))
         pPlatform->LogMessage("Police race results unavailable: native refresh signature mismatch");
     if (!pPlatform->Hooks().m_bFEPackageStartupInstalled || !pFrontend->InstallQuickRaceRoleOption())

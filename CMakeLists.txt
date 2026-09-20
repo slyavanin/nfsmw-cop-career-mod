@@ -73,6 +73,8 @@ set(CPA_GAME_SOURCES
         src/career/police_career_menu.hpp
         src/career/promotion_messages.cpp
         src/career/police_profile_codec.cpp
+        src/career/police_milestones.cpp
+        src/nfs/milestone_menu.cpp
         src/career/police_career_profile.cpp
         src/career/police_career_profile.hpp
         src/career/police_garage.cpp

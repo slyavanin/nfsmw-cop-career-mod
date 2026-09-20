@@ -944,7 +944,8 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
             static_cast<std::uint8_t>(std::min(std::max(arrestedCount, 0), kMaximumCampaignResultCount)),
             static_cast<std::uint8_t>(std::min(std::max(escapedCount, 0), kMaximumCampaignResultCount)),
             victory ? raceStatus.GetCareerCashReward() : 0u,
-            static_cast<std::uint8_t>(m_raceState.m_nBossOpponentBin)
+            static_cast<std::uint8_t>(m_raceState.m_nBossOpponentBin),
+            victory && raceStatus.IsFinalBossRace()
         );
         if (campaignResult.bChanged)
         {

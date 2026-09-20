@@ -268,7 +268,30 @@ int main(int argc, char** argv) {
             Require(result.nOperationIndex == operation);
             Require(!result.bCaseClosed);
         }
+        Require(!PoliceCampaignDirector::IsWarrantUnlocked(state));
+        Require(!PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u, 15u).bCaseClosed);
+        // No assignment means no progress; each pursuit credits only its snapshot.
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {}) == 0u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {60.0f, 5.0f, 0, 0u}) == 0x01u);
+        Require(!PoliceCampaignDirector::IsWarrantUnlocked(state));
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {90.0f, 5.0f, 0, 1u}) == 0u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {89.0f, 5.0f, 0, 1u}) == 0u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {120.0f, 5.0f, 0, 1u}) == 0x02u);
+        Require(!PoliceCampaignDirector::IsWarrantUnlocked(state));
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {60.0f, 3.0f, 0, 2u}) == 0x04u);
+        Require(!PoliceCampaignDirector::IsWarrantUnlocked(state));
+        state.nCaseExperience[0] = PoliceCampaignDirector::RequiredCaseExperience(state.nCurrentBin);
         Require(PoliceCampaignDirector::IsWarrantUnlocked(state));
+        Require(state.nMilestoneArrests[0] == 0u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {60.0f, 3.0f, 0, 3u}) == 0u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {60.0f, 3.0f, 0, 3u}) == 0u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {60.0f, 3.0f, 0, 3u}) == 0x08u);
+        Require(state.nMilestoneArrests[0] == 3u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {-1.0f, 3.0f, 0, 4u}) == 0u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {119.0f, 3.0f, 0, 4u}) == 0u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {120.0f, 3.0f, -1, 4u}) == 0u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {120.0f, 3.0f, 0, 4u}) == 0x10u);
+        Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {120.0f, 3.0f, 0, 4u}) == 0u);
         Require(state.nServicePoints == 0u);
 
         // Only this case's arrested boss can execute the warrant. Ordinary
@@ -280,7 +303,10 @@ int main(int argc, char** argv) {
         Require(state.nCompletedOperationMasks[0] == preparedMask);
         Require(state.nCurrentBin == 16u);
 
-        const auto warrant = PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u, 15u);
+        Require(!PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u, 15u).bCaseClosed);
+        Require(state.nMilestoneMasks[0] == 0x1Fu);
+        Require(state.nCaseExperience[0] == PoliceCampaignDirector::RequiredCaseExperience(16u));
+        const auto warrant = PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u, 15u, true);
         Require(warrant.bWarrantCompleted);
         Require(warrant.bCaseClosed);
         Require(!warrant.bCampaignCompleted);
@@ -290,6 +316,8 @@ int main(int argc, char** argv) {
         Require(!PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u, 15u).bCaseClosed);
         Require(state.nCurrentBin == 15u);
         Require(state.nCompletedOperationMasks[1] == 0u);
+        Require(state.nMilestoneMasks[1] == 0u);
+        Require(!PoliceCampaignDirector::IsWarrantUnlocked(state));
         Require(state.nServicePoints == 0u);
         Require(lstrcmpA(
             PoliceCampaignDirector::ActiveCase(state)->szSuspectId,
@@ -326,8 +354,10 @@ int main(int argc, char** argv) {
                         campaign, true, 1u, 0u);
                 Require(result.bRegularOperationCompleted);
             }
+            for (std::uint8_t assignment = 0u; assignment < 3u; ++assignment)
+                cpa::PoliceCampaignDirector::RecordMilestoneArrest(campaign, {30.0f, 5.0f, 0, assignment});
             const auto warrant = cpa::PoliceCampaignDirector::RecordRaceResult(
-            campaign, true, 1u, 0u, static_cast<std::uint8_t>(campaign.nCurrentBin - 1u)
+            campaign, true, 1u, 0u, static_cast<std::uint8_t>(campaign.nCurrentBin - 1u), true
             );
             Require(warrant.bWarrantCompleted);
         }

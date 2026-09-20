@@ -2,6 +2,7 @@
 
 #include "nfs/mw05/types.hpp"
 #include "world/world_vehicle_ref.hpp"
+#include "campaign/police_campaign.hpp"
 
 #include "pursuit/enums/pursuit_target_enums.hpp"
 
@@ -39,6 +40,12 @@ struct PursuitTarget
     bool arrestedInFreeRoam = false;
     bool arrestStopApplied = false;
     bool arrestPhysicsApplied = false;
+    // Borrowed pursuit identity has the same world lifetime as this target.
+    native::IPursuit* milestonePursuit = nullptr;
+    std::uint32_t milestoneProfile = 0u;
+    std::uint8_t milestoneBin = 0u;
+    float milestoneJoinedAt = -1.0f;
+    PoliceMilestoneArrest milestoneArrest{};
 
     // Carry the physical arrest across refreshes of the same world identity.
     // Heat and violation history have source-specific retention rules.
@@ -50,6 +57,11 @@ struct PursuitTarget
         arrestStopApplied = previous.arrestStopApplied;
         arrestPhysicsApplied = previous.arrestPhysicsApplied;
         nextArrestStopEnforcement = previous.nextArrestStopEnforcement;
+        milestonePursuit = previous.milestonePursuit;
+        milestoneProfile = previous.milestoneProfile;
+        milestoneBin = previous.milestoneBin;
+        milestoneJoinedAt = previous.milestoneJoinedAt;
+        milestoneArrest = previous.milestoneArrest;
     }
 };
 } // namespace cpa

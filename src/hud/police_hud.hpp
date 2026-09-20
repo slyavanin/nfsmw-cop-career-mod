@@ -91,6 +91,7 @@ public:
     static bool IsServicePackage(const char* name);
     static bool IsServiceScreenActive();
     void QueueArrestExperience(const char* vehicleName, std::uint32_t experience);
+    void QueueServiceNotice(const char* text);
     // Returns true while an arrest notice is queued or still being displayed.
     bool ShowArrestExperience(nfs::CHudWidgetArray& hud);
     void ClearArrestExperience();

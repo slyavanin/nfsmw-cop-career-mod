@@ -91,7 +91,8 @@ public:
         std::uint8_t nArrests,
         std::uint8_t nEscapedSuspects,
         std::uint32_t nCashReward,
-        std::uint8_t nBlacklistOpponentBin = 0u
+        std::uint8_t nBlacklistOpponentBin = 0u,
+        bool bBossSeriesCompleted = false
     );
     bool PendingFleetNotification(std::size_t& nFleetIndex) const;
     bool MarkFleetNotificationShown(std::size_t nFleetIndex);
@@ -103,6 +104,9 @@ public:
     // place, exactly as for native SMSDatum records. Pointer remains stable.
     SPhoneMessage* PromotionMessage(std::size_t index);
     std::uint32_t ActiveIdentity() const;
+    bool TrackMilestone(std::uint8_t index);
+    std::uint8_t RecordMilestoneArrest(std::uint32_t identity, std::uint8_t bin,
+                                     const PoliceMilestoneArrest& arrest);
 
     // Public for deterministic core tests and executable-profile validation.
     static bool IsNativeProfilePath(const char* szPath);
@@ -161,7 +165,7 @@ private:
     static bool FingerprintNativeFile(const char* szNativePath, SNativeFingerprint& fingerprint);
     static std::uint32_t StateChecksum(const void* pData, std::size_t nSize);
     void Log(const char* szMessage) const;
-    void AwardExperienceLocked(std::uint32_t reward);
+    void AwardExperienceLocked(std::uint32_t reward, std::uint8_t caseBin = 0u);
 
     static CPoliceCareerProfile* s_pInstance;
 

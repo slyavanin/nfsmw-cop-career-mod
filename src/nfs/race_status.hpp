@@ -73,6 +73,7 @@ public:
     int GetRaceType() const;
     // Native Blacklist number (15 Sonny .. 1 Razor), zero for other events.
     int GetBlacklistOpponentBin() const;
+    bool IsFinalBossRace() const;
     bool CanLeavePoliceOperation() const;
     bool LeavePoliceOperation() const;
     float GetMaximumHeatLevel() const;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -37,10 +38,20 @@ public:
     bool RequestPoliceRaceDefeat() const;
     bool RequestLocalized(const char* english, const wchar_t* russian, int priority) const;
     CFEText GetPersistentTextAnchor() const;
+    void HideText() const;
 
 private:
     void* GetInterface() const;
     void* m_pNativeWidget = nullptr;
+};
+
+struct PursuitMilestoneDisplay final
+{
+    bool visible = false;
+    std::array<std::uint32_t, 4> icons{};
+    std::array<bool, 4> iconCompleted{};
+    char completed[24]{};
+    char progress[192]{};
 };
 
 class CHudPursuitBoard final
@@ -66,6 +77,7 @@ public:
     bool SetScore(std::uint32_t nScore) const;
     bool SetSpecialUnitPresent(bool bPresent) const;
     bool SetBounty(std::uint32_t nBounty) const;
+    bool SetMilestones(const PursuitMilestoneDisplay& display) const;
     bool SetModel(bool bVisible, float fArrestProgress, bool bBusted, float fBackupSeconds, int nUnitCount) const;
 
 private:
@@ -115,6 +127,7 @@ public:
     explicit CHudWidgetArray(void* pNativeHud);
 
     bool IsValid() const;
+    bool IsPresentationEnabled() const;
     void* GetNativeObject() const;
     CHudGenericMessage GetGenericMessage() const;
     CHudPursuitBoard GetPursuitBoard() const;

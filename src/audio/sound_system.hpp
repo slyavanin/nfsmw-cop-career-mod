@@ -107,6 +107,7 @@ public:
     bool PolicePlayerEmergencyEquipmentActive();
     bool IsGameAudioPaused();
     void UpdatePlayerSirenMixer();
+    void OnServiceFrontendOpening();
     void OnSetSoundControlFlag(int enabled, int flagIndex, int source);
     void UpdatePoliceSirenBackingState();
     bool OnBuildVehicleAudioSnapshot(

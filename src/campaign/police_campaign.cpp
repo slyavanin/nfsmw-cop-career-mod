@@ -1,12 +1,24 @@
 #include "campaign/police_campaign.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace cpa
 {
 namespace
 {
+std::array<PoliceMilestoneRequirements, PoliceCampaignCaseCount> caseRequirements = []
+{
+    std::array<PoliceMilestoneRequirements, PoliceCampaignCaseCount> values{};
+    for (std::size_t i = 0; i < values.size(); ++i)
+    {
+        values[i].caseExperience = 5000u + 2500u * static_cast<unsigned>(i);
+        values[i].minimumHeat = 3.0f + static_cast<float>(i / 5u);
+        values[i].arrests = static_cast<std::uint16_t>(3u + i / 5u);
+    }
+    return values;
+}();
 constexpr std::uint8_t kMaximumOperationRating = 3u;
 constexpr std::uint8_t kIntermediateOperationRating = 2u;
 constexpr std::uint8_t kLastActiveCaseBin = 2u;
@@ -268,11 +280,79 @@ std::size_t PoliceCampaignDirector::CompletedRegularOperations(const PoliceCampa
     return CountBits(state.nCompletedOperationMasks[nCaseIndex]);
 }
 
+std::uint32_t PoliceCampaignDirector::RequiredCaseExperience(std::uint8_t bin)
+{
+    const auto index = CaseIndexForBin(bin);
+    return index < PoliceCampaignCaseCount ? caseRequirements[index].caseExperience : 0u;
+}
+
 bool PoliceCampaignDirector::IsWarrantUnlocked(const PoliceCampaignState& state)
 {
     const std::size_t nIndex = CaseIndexForBin(state.nCurrentBin);
     const PoliceCaseDefinition* const pCase = ActiveCase(state);
-    return pCase && CompletedRegularOperations(state, nIndex) >= pCase->nRequiredOperations;
+    return pCase && CompletedRegularOperations(state, nIndex) >= pCase->nRequiredOperations &&
+           CompletedMilestones(state, nIndex) >= MilestoneRequirements(state.nCurrentBin).requiredMilestones &&
+           state.nCaseExperience[nIndex] >= RequiredCaseExperience(state.nCurrentBin);
+}
+
+void PoliceCampaignDirector::ConfigureCase(std::uint8_t bin, const PoliceMilestoneRequirements& requirements)
+{
+    const auto index = CaseIndexForBin(bin);
+    if (index < PoliceCampaignCaseCount) caseRequirements[index] = requirements;
+}
+
+PoliceMilestoneRequirements PoliceCampaignDirector::MilestoneRequirements(std::uint8_t bin)
+{
+    const auto index = CaseIndexForBin(bin);
+    return index < PoliceCampaignCaseCount ? caseRequirements[index] : PoliceMilestoneRequirements{};
+}
+
+std::size_t PoliceCampaignDirector::CompletedMilestones(const PoliceCampaignState& state, std::size_t index)
+{
+    return index < PoliceCampaignCaseCount ? CountBits(state.nMilestoneMasks[index] & 0x1Fu) : 0u;
+}
+
+std::uint8_t PoliceCampaignDirector::RecordMilestoneArrest(
+    PoliceCampaignState& state, const PoliceMilestoneArrest& arrest)
+{
+    const auto index = CaseIndexForBin(state.nCurrentBin);
+    if (index >= PoliceCampaignCaseCount) return 0u;
+    if (arrest.assignment >= PoliceMilestoneCount) return 0u;
+    const auto bit = static_cast<std::uint8_t>(1u << arrest.assignment);
+    auto& mask = state.nMilestoneMasks[index];
+    if (mask & bit) return 0u;
+    const auto requirements = MilestoneRequirements(state.nCurrentBin);
+    const bool timed = std::isfinite(arrest.seconds) && arrest.seconds > 0.0f;
+    bool complete = false;
+    switch (static_cast<PoliceMilestone>(arrest.assignment))
+    {
+    case PoliceMilestone::Arrest:
+        complete = true;
+        break;
+    case PoliceMilestone::QuickArrest:
+        if (timed && arrest.seconds <= requirements.maximumSeconds &&
+            state.nQuickMilestoneArrests[index] < requirements.quickArrests)
+            ++state.nQuickMilestoneArrests[index];
+        complete = state.nQuickMilestoneArrests[index] >= requirements.quickArrests;
+        break;
+    case PoliceMilestone::Heat:
+        complete = std::isfinite(arrest.heat) && arrest.heat >= requirements.minimumHeat;
+        break;
+    case PoliceMilestone::RepeatArrests:
+        if (state.nMilestoneArrests[index] < requirements.arrests) ++state.nMilestoneArrests[index];
+        complete = state.nMilestoneArrests[index] >= requirements.arrests;
+        break;
+    case PoliceMilestone::CleanArrest:
+        complete = timed && arrest.seconds >= requirements.cleanSeconds && arrest.copsDestroyed == 0;
+        break;
+    }
+    if (complete)
+    {
+        mask |= bit;
+        if (state.nTrackedMilestone == arrest.assignment) state.nTrackedMilestone = 0xFFu;
+    }
+    ++state.nProgressGeneration;
+    return complete ? bit : 0u;
 }
 
 PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
@@ -280,7 +360,8 @@ PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
     bool bVictory,
     std::uint8_t nArrests,
     std::uint8_t nEscapedSuspects,
-    std::uint8_t nBlacklistOpponentBin
+    std::uint8_t nBlacklistOpponentBin,
+    bool bBossSeriesCompleted
 )
 {
     Normalize(state);
@@ -329,8 +410,10 @@ PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
             break;
         }
     }
-    else if (nBlacklistOpponentBin + 1u == state.nCurrentBin && nArrests > 0u && (nCompletedMask & nRequiredMask) ==
-             nRequiredMask)
+    // The frontend already authorized this native rival challenge from the
+    // displayed requirements. Do not reject its result using a different
+    // police operation counter after the rival has been arrested.
+    else if (bBossSeriesCompleted && nBlacklistOpponentBin + 1u == state.nCurrentBin)
     {
         const std::uint16_t nWarrantBit = static_cast<std::uint16_t>(1u << nCaseIndex);
         if ((state.nCompletedWarrantMask & nWarrantBit) == 0u)
@@ -339,6 +422,9 @@ PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
             result.bWarrantCompleted = true;
             result.bCaseClosed = true;
             state.nCurrentBin = static_cast<std::uint8_t>(state.nCurrentBin - 1u);
+            state.nTrackedMilestone = 0xFFu;
+            // Every case owns its saved progress. Advancing only selects the
+            // next record; a fresh profile already initializes every record to zero.
             state.nClosedCases = static_cast<std::uint8_t>(PoliceCampaignFirstBin - state.nCurrentBin);
             if (state.nCurrentBin == PoliceCampaignCompletedBin)
             {
@@ -373,6 +459,8 @@ void PoliceCampaignDirector::Normalize(PoliceCampaignState& state)
     }
     state.nClosedCases = static_cast<std::uint8_t>(PoliceCampaignFirstBin - state.nCurrentBin);
     state.nCampaignCompleted = state.nCurrentBin == PoliceCampaignCompletedBin ? 1u : 0u;
+    if (state.nTrackedMilestone >= PoliceMilestoneCount || state.nCampaignCompleted)
+        state.nTrackedMilestone = 0xFFu;
 
     const std::uint16_t nLegacyCompletedOperations = state.nCompletedOperations;
     const std::size_t nActiveCaseIndex = CaseIndexForBin(state.nCurrentBin);
@@ -382,6 +470,16 @@ void PoliceCampaignDirector::Normalize(PoliceCampaignState& state)
     for (std::size_t nCaseIndex = 0u; nCaseIndex < PoliceCampaignCaseCount; ++nCaseIndex)
     {
         const auto& definition = Cases()[nCaseIndex];
+        state.nMilestoneMasks[nCaseIndex] &= 0x1Fu;
+        // Preserve completed rapid interceptions from older profiles.
+        state.nQuickMilestoneArrests[nCaseIndex] =
+            (state.nMilestoneMasks[nCaseIndex] & (1u << static_cast<unsigned>(PoliceMilestone::QuickArrest)))
+                ? MilestoneRequirements(definition.nActiveBin).quickArrests
+                : std::min(state.nQuickMilestoneArrests[nCaseIndex], MilestoneRequirements(definition.nActiveBin).quickArrests);
+        state.nMilestoneArrests[nCaseIndex] = std::min(
+            state.nMilestoneArrests[nCaseIndex], MilestoneRequirements(definition.nActiveBin).arrests);
+        // Normalize values within their own case without clearing inactive
+        // records or manufacturing milestone completions from story position.
         const std::uint8_t nAllowedMask = static_cast<std::uint8_t>((1u << definition.nRequiredOperations) - 1u);
         state.nCompletedOperationMasks[nCaseIndex] = static_cast<std::uint8_t>(
             state.nCompletedOperationMasks[nCaseIndex] & nAllowedMask);
@@ -390,12 +488,6 @@ void PoliceCampaignDirector::Normalize(PoliceCampaignState& state)
             state.nCompletedOperationMasks[nCaseIndex] = nAllowedMask;
             nClosedWarrantMask = static_cast<std::uint16_t>(
                 nClosedWarrantMask | static_cast<std::uint16_t>(1u << nCaseIndex));
-        }
-        else if (nCaseIndex != nActiveCaseIndex)
-        {
-            // A future case cannot contain progress. This also sanitizes a
-            // partially written or manually edited sidecar deterministically.
-            state.nCompletedOperationMasks[nCaseIndex] = 0u;
         }
         nKnownCompletedOperations = static_cast<std::uint16_t>(nKnownCompletedOperations + CountBits(
                                                                    state.nCompletedOperationMasks[nCaseIndex]

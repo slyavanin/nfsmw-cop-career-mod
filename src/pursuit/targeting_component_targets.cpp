@@ -677,6 +677,14 @@ void TargetingComponent::RefreshNativePursuitState()
     for (int i = 0; i < g_pGame->pPursuit->Pursuit().TargetCount(); ++i)
     {
         auto& target = g_pGame->pPursuit->Pursuit().GetTargets()[i];
+        if (target.milestonePursuit != target.pursuit)
+        {
+            target.milestonePursuit = target.pursuit;
+            target.milestoneProfile = 0u;
+            target.milestoneBin = 0u;
+            target.milestoneJoinedAt = -1.0f;
+            target.milestoneArrest = {};
+        }
         if (!target.pursuit)
         {
             continue;
@@ -702,6 +710,48 @@ void TargetingComponent::RefreshNativePursuitState()
                                               ? cooldownSeconds
                                               : 0.0f;
         const float elapsedSeconds = g_pGame->pAI->GetPursuit(target.pursuit).GetPursuitDuration();
+        const auto nativePursuit = g_pGame->pAI->GetPursuit(target.pursuit);
+        float observedSeconds = -1.0f;
+        int observedLosses = -1;
+        const bool statistics = nativePursuit.ReadOutcomeStatistics(observedSeconds, observedLosses) &&
+            std::isfinite(observedSeconds) && observedSeconds >= 0.0f;
+        const bool live = nativePursuit.IsValid() && !nfs::IsCompletedPursuit(
+            nativePursuit.GetPursuitStatus(), nativePursuit.IsPerpBusted());
+        const bool playerParticipating = g_pGame->pPlayer->Session().IsActive() &&
+            g_pGame->pPlayer->Session().activeTarget == target.simable &&
+            g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() &&
+            g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile() &&
+            // Free-roam pursuit starts do not establish a GRaceStatus career
+            // context. Restrict that context check to actual races.
+            (!g_pGame->pRace->GetStatus().IsRacing() ||
+             g_pGame->pRace->GetStatus().GetContext() == nfs::RaceContext::Career);
+        if (live && playerParticipating && target.milestoneJoinedAt == -1.0f && statistics)
+        {
+            auto& profile = g_pGame->pCareer->PoliceCareerProfile();
+            target.milestoneJoinedAt = observedSeconds;
+            target.milestoneProfile = profile.ActiveIdentity();
+            const auto state = profile.State();
+            target.milestoneBin = state.nCurrentBin;
+            target.milestoneArrest.assignment = state.nTrackedMilestone;
+        }
+        if (live && target.milestoneJoinedAt >= 0.0f && statistics && observedSeconds < target.milestoneJoinedAt)
+        {
+            // A live task reset cannot restart an attempt for free. Terminal
+            // cleanup may reset the native clock; keep the last live snapshot then.
+            target.milestoneJoinedAt = -2.0f;
+            target.milestoneArrest.seconds = -1.0f;
+        }
+        if (target.milestoneJoinedAt >= 0.0f && statistics)
+        {
+            target.milestoneArrest.seconds = std::max(target.milestoneArrest.seconds,
+                observedSeconds - target.milestoneJoinedAt);
+            if (live)
+            {
+                target.milestoneArrest.heat = target.lastPursuitHeat;
+                if (observedLosses >= 0) target.milestoneArrest.copsDestroyed =
+                    std::max(target.milestoneArrest.copsDestroyed, observedLosses);
+            }
+        }
         target.pursuitElapsedSeconds = std::isfinite(elapsedSeconds) && elapsedSeconds >= 0.0f ? elapsedSeconds : 0.0f;
         const float arrestProgress = g_pGame->pAI->GetPursuit(target.pursuit).GetArrestProgress();
         target.arrestProgress = std::isfinite(arrestProgress) && arrestProgress >= 0.0f ? arrestProgress : 0.0f;
