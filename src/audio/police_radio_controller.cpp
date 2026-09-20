@@ -372,7 +372,7 @@ void PoliceRadioController::RestoreOutcomeVoiceContext(void* soundAi, void* acto
     // The stopped offender may already be detached. Keep value snapshots,
     // rather than reading a destroyed pursuit or the patrol player's zero Heat.
     game::Field<int>(soundAi, game::layout::SoundAiHeat) = outcomeHeat_;
-    game::Field<float>(soundAi, 0x140) = outcomeDuration_;
+    game::Field<float>(soundAi, game::layout::SoundAiPursuitDuration) = outcomeDuration_;
     if (m_speech.IsSupportedVoiceActor(actor))
     {
         game::Field<bool>(actor, game::layout::EaxCopActive) = true;

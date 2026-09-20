@@ -1,3 +1,4 @@
+#include "nfs/mw05/pursuit.hpp"
 #include "nfs/pursuit.hpp"
 #include "core/vector3.hpp"
 
@@ -43,24 +44,33 @@ PursuitFormation IPursuitView::GetFormationType() const
 {
     // StrategyFlow reads IPursuit +68h at 71A5BB, then passes the result
     // directly to EAXCop +A0h (RollingStrategy_InitStrategy) at 71A5FE.
-    static constexpr std::uint8_t signature[] = {0x8B, 0x81, 0xC0, 0, 0, 0, 0xC3};
+
     const auto method = GetMethodAddress(mw05::IPursuitSlot::GetFormationType);
-    if (!IsValid() || reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(0x40AA70u) || !
-        GameMemory::MatchesCode(0x40AA70u, signature))
+    if (
+    !IsValid() ||
+    reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(game::address::function::PursuitFormationType) ||
+    !GameMemory::MatchesCode(
+    game::address::function::PursuitFormationType, game::mw05::Pursuit::FormationTypeSignature))
     {
         return PursuitFormation::None;
     }
     using Function = int(CPA_THISCALL*)(native::IPursuit*);
     const int value = reinterpret_cast<Function>(method)(m_pNativePursuit);
-    return value >= 0 && value <= 7 ? static_cast<PursuitFormation>(value) : PursuitFormation::None;
+    return value >= static_cast<int>(PursuitFormation::None) &&
+           value <= static_cast<int>(PursuitFormation::StaggerFollow)
+           ? static_cast<PursuitFormation>(value)
+           : PursuitFormation::None;
 }
 
 bool IPursuitView::IsCollapseActive() const
 {
-    static constexpr std::uint8_t signature[] = {0x8A, 0x81, 0xB8, 0, 0, 0, 0xC3};
+
     const auto method = GetMethodAddress(mw05::IPursuitSlot::IsCollapseActive);
-    if (!IsValid() || reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(0x433930u) || !
-        GameMemory::MatchesCode(0x433930u, signature))
+    if (
+    !IsValid() ||
+    reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(game::address::function::PursuitCollapseActive) ||
+    !GameMemory::MatchesCode(
+    game::address::function::PursuitCollapseActive, game::mw05::Pursuit::CollapseActiveSignature))
     {
         return false;
     }

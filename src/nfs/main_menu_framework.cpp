@@ -481,7 +481,7 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     {
         return false;
     }
-    const auto pClone = GameMemory::VirtualFunction<TClone>(pCloneTarget, 1u);
+    const auto pClone = GameMemory::VirtualFunction<TClone>(pCloneTarget, game::slot::FEObjectClone);
     if (!pClone || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pClone)))
     {
         return false;
@@ -641,7 +641,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
         void* pProbeLink = pItemLink;
         for (std::uint32_t nProbe = 0u; nProbe < kMaximumMainMenuOptionIndex; ++nProbe)
         {
-            pProbeLink = game::Field<void*>(pProbeLink, 0u);
+            pProbeLink = game::Field<void*>(pProbeLink, game::layout::IntrusiveListNext);
             if (pProbeLink == pItemLink || !GameMemory::IsReadable(pProbeLink, game::layout::IntrusiveListLinkSize))
             {
                 break;
@@ -663,7 +663,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
     }
 
     auto* const pAnchorLink = reinterpret_cast<std::uint8_t*>(pAnchorOption) + game::layout::IconOptionNextLink;
-    void* const pFirstAfterAnchor = game::Field<void*>(pAnchorLink, 0u);
+    void* const pFirstAfterAnchor = game::Field<void*>(pAnchorLink, game::layout::IntrusiveListNext);
     if (pFirstAfterAnchor == pItemLink)
     {
         return true;
@@ -690,7 +690,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
         {
             break;
         }
-        pProbeLink = game::Field<void*>(pProbeLink, 0u);
+        pProbeLink = game::Field<void*>(pProbeLink, game::layout::IntrusiveListNext);
     }
     if (!bItemReachable)
     {
@@ -706,7 +706,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
     pProbeLink = pFirstAfterAnchor;
     while (pProbeLink != pItemLink)
     {
-        void* const pNextLink = game::Field<void*>(pProbeLink, 0u);
+        void* const pNextLink = game::Field<void*>(pProbeLink, game::layout::IntrusiveListNext);
         auto* const pProbeOption = static_cast<std::uint8_t*>(pProbeLink) - game::layout::IconOptionNextLink;
         auto* const pNextOption = static_cast<std::uint8_t*>(pNextLink) - game::layout::IconOptionNextLink;
         if (!GameMemory::IsReadable(pProbeOption, game::layout::IconOptionSize) || !GameMemory::IsReadable(
@@ -725,7 +725,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
     game::Field<float>(m_items[nItem].pOption, game::layout::IconOptionCarouselPosition) = fItemPosition;
 
     void* const pItemPrevious = game::Field<void*>(pItemLink, sizeof(void*));
-    void* const pItemNext = game::Field<void*>(pItemLink, 0u);
+    void* const pItemNext = game::Field<void*>(pItemLink, game::layout::IntrusiveListNext);
     if (!GameMemory::IsReadable(pItemPrevious, game::layout::IntrusiveListLinkSize) || !GameMemory::IsReadable(
             pItemNext,
             game::layout::IntrusiveListLinkSize
@@ -733,11 +733,11 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
     {
         return false;
     }
-    game::Field<void*>(pItemPrevious, 0u) = pItemNext;
+    game::Field<void*>(pItemPrevious, game::layout::IntrusiveListNext) = pItemNext;
     game::Field<void*>(pItemNext, sizeof(void*)) = pItemPrevious;
-    game::Field<void*>(pAnchorLink, 0u) = pItemLink;
+    game::Field<void*>(pAnchorLink, game::layout::IntrusiveListNext) = pItemLink;
     game::Field<void*>(pItemLink, sizeof(void*)) = pAnchorLink;
-    game::Field<void*>(pItemLink, 0u) = pFirstAfterAnchor;
+    game::Field<void*>(pItemLink, game::layout::IntrusiveListNext) = pFirstAfterAnchor;
     game::Field<void*>(pFirstAfterAnchor, sizeof(void*)) = pItemLink;
 
     static constexpr std::size_t kLineCapacity = 160;

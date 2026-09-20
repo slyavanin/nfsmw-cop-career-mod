@@ -1,3 +1,4 @@
+#include "nfs/mw05/car_record.hpp"
 #include "nfs/player_car_database.hpp"
 #include "nfs/car_model_attributes.hpp"
 
@@ -12,15 +13,12 @@ namespace cpa::nfs
 {
 namespace
 {
+using CarRecord = game::mw05::CarRecord;
 using CreateCareerCarFn = void*(CPA_THISCALL*)(void*, std::uint32_t);
 using CaptureCarStableFn = void(CPA_THISCALL*)(void*);
 constexpr std::uint32_t kUnusedCarRecord = game::car_record::InvalidKey;
-constexpr std::uint32_t kRecordCategoryMask = 0x000F0000u;
-constexpr std::uint32_t kCareerRecordBit = 0x00000002u;
 // Native prize-car creation at 0x005A427A adds this to the career flags.
 // It survives hiding the career bit and must not change record ownership.
-constexpr std::uint32_t kPrizeRecordBit = 0x00000040u;
-constexpr std::uint32_t kRecordSubtypeMask = 0x0000FFFFu;
 } // namespace
 
 std::uint32_t CarRecordView::GetKey() const
@@ -41,7 +39,8 @@ bool CarRecordView::MatchesModel(std::uint32_t ecar, std::uint32_t pvehicle) con
 
 bool CarRecordView::HasCareerVisibility() const
 {
-    return (game::Field<std::uint32_t>(m_record, game::layout::FECarRecordFilterBits) & kCareerRecordBit) != 0;
+    return (game::Field<std::uint32_t>(m_record, game::layout::FECarRecordFilterBits) & CarRecord::CareerRecordBit) !=
+           0;
 }
 
 PlayerCarDatabaseView::PlayerCarDatabaseView(std::uint8_t* database) :
@@ -120,16 +119,15 @@ bool PlayerCarDatabaseView::IsCareerVehicleRecord(const std::uint8_t* record) co
         return false;
     }
     const std::uint32_t filter = game::Field<const std::uint32_t>(record, game::layout::FECarRecordFilterBits);
-    const std::uint32_t subtype = filter & (kRecordSubtypeMask & ~kPrizeRecordBit);
-    return (filter & kRecordCategoryMask) != 0 && (subtype == kCareerRecordBit || subtype == 0u);
+    const std::uint32_t subtype = filter & (CarRecord::RecordSubtypeMask & ~CarRecord::PrizeRecordBit);
+    return (filter & CarRecord::RecordCategoryMask) != 0 && (subtype == CarRecord::CareerRecordBit || subtype == 0u);
 }
 
 bool PlayerCarDatabaseView::IsCareerVehicleVisible(const std::uint8_t* record) const
 {
-    return IsCareerVehicleRecord(record) && (game::Field<const std::uint32_t>(
-                                                 record,
-                                                 game::layout::FECarRecordFilterBits
-                                             ) & kCareerRecordBit) != 0;
+    return IsCareerVehicleRecord(record) &&
+           (game::Field<const std::uint32_t>(record, game::layout::FECarRecordFilterBits) & CarRecord::CareerRecordBit) !=
+           0;
 }
 
 std::uint8_t* PlayerCarDatabaseView::FindCarRecordByKey(std::uint32_t key) const
@@ -198,11 +196,11 @@ void PlayerCarDatabaseView::SetCareerVehicleVisible(std::uint8_t* record, bool v
     auto& filter = game::Field<std::uint32_t>(record, game::layout::FECarRecordFilterBits);
     if (visible)
     {
-        filter |= kCareerRecordBit;
+        filter |= CarRecord::CareerRecordBit;
     }
     else
     {
-        filter &= ~kCareerRecordBit;
+        filter &= ~CarRecord::CareerRecordBit;
     }
 }
 

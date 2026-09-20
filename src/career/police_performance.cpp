@@ -1,3 +1,4 @@
+#include "nfs/mw05/vehicle_performance.hpp"
 #include "career/police_performance.hpp"
 #include "game/game.hpp"
 #include "nfs/frontend_database.hpp"
@@ -66,20 +67,28 @@ bool CPolicePerformance::Install(void (*logger)(const char*))
     if (m_installed) { return true; }
     // Verified against speed.exe SHA256 325304a2cdd5...: whole instructions,
     // no relative operands. IsPartLocked and GetUnlockHash both return with ret 8.
-    constexpr std::uint8_t locked[] = {0x8B, 0x44, 0x24, 0x04, 0x56, 0x8B, 0xF1};
-    constexpr std::uint8_t hash[] = {0x8B, 0x44, 0x24, 0x04, 0x83, 0xEC, 0x64};
-    constexpr std::uint8_t maxLevel[] = {0x6A, 0xFF, 0x68, 0x58, 0xA9, 0x87, 0x00};
+
     auto& language = *g_pGame->pFrontend->pLanguage;
-    if (!GameMemory::MatchesCode(game::address::function::GetPhysicsUpgradeMaxLevel, maxLevel) ||
-        !language.AddTextSource(&ResolveText, this))
+    if (
+    !GameMemory::MatchesCode(
+    game::address::function::GetPhysicsUpgradeMaxLevel,
+    game::mw05::VehiclePerformance::GetPhysicsUpgradeMaxLevelSignature) ||
+    !language.AddTextSource(&ResolveText, this))
     {
         if (logger) { logger("Police performance unlocks unavailable: dependency or text provider rejected"); }
         return false;
     }
-    if (!m_locked.Attach(game::address::function::IsCustomizationPartLocked,
-            reinterpret_cast<const void*>(&IsPartLocked), locked, sizeof(locked)) ||
-        !m_unlockHash.Attach(game::address::function::GetCustomizationUnlockHash,
-            reinterpret_cast<const void*>(&UnlockHash), hash, sizeof(hash)))
+    if (
+    !m_locked.Attach(
+    game::address::function::IsCustomizationPartLocked,
+    reinterpret_cast<const void*>(&IsPartLocked),
+    game::mw05::VehiclePerformance::IsCustomizationPartLockedSignature,
+    sizeof(game::mw05::VehiclePerformance::IsCustomizationPartLockedSignature)) ||
+    !m_unlockHash.Attach(
+    game::address::function::GetCustomizationUnlockHash,
+    reinterpret_cast<const void*>(&UnlockHash),
+    game::mw05::VehiclePerformance::GetCustomizationUnlockHashSignature,
+    sizeof(game::mw05::VehiclePerformance::GetCustomizationUnlockHashSignature)))
     {
         m_locked.Restore();
         m_unlockHash.Restore();

@@ -1,4 +1,6 @@
 #include "nfs/race_results.hpp"
+#include "nfs/feng_package.hpp"
+#include "nfs/mw05/race_presentation.hpp"
 
 #include "core/calling_conventions.hpp"
 #include "core/function_detour.hpp"
@@ -7,6 +9,7 @@ namespace cpa::nfs
 {
 namespace
 {
+using Profile = game::mw05::RaceResults;
 // Verified against speed.exe SHA256
 // 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 // 5A19C0 refreshes the PostRace_Results table. Constructor 5A709D and
@@ -18,12 +21,14 @@ void (*onStandingsRefreshed)() = nullptr;
 void CPA_FASTCALL Refresh(void* screen, void*)
 {
     reinterpret_cast<void(CPA_THISCALL*)(void*)>(refresh.trampoline)(screen);
-    if (!onStandingsRefreshed || !GameMemory::IsReadable(screen, 0x1E8)) return;
+    if (!onStandingsRefreshed || !GameMemory::IsReadable(screen, Profile::ScreenExtent))
+        return;
     const auto* bytes = static_cast<const unsigned char*>(screen);
-    const auto* name = *reinterpret_cast<const char* const*>(bytes + 0x10);
-    constexpr char package[] = "PostRace_Results.fng";
-    if (GameMemory::IsReadable(name, sizeof(package)) && !lstrcmpiA(name, package) &&
-        *reinterpret_cast<const int*>(bytes + 0x1E4) == 0)
+    const auto* name = *reinterpret_cast<const char* const*>(bytes + Profile::ScreenPackageName);
+    constexpr auto& package = Profile::Package;
+    if (
+    GameMemory::IsReadable(name, sizeof(package)) && !lstrcmpiA(name, package) &&
+    *reinterpret_cast<const int*>(bytes + Profile::ScreenPage) == Profile::StandingsPage)
         onStandingsRefreshed();
 }
 }
@@ -33,11 +38,69 @@ bool InstallRaceResultsPresentation(void (*callback)())
     if (refresh.address) return onStandingsRefreshed == callback;
     if (!callback) return false;
     // Three complete instructions, no relative operands in the trampoline.
-    constexpr std::uint8_t prologue[] = {0x56, 0x8B, 0xF1, 0x8B, 0x86, 0xCC, 0x01, 0x00, 0x00};
+
     onStandingsRefreshed = callback;
-    if (refresh.Attach(0x005A19C0u, reinterpret_cast<const void*>(&Refresh), prologue, sizeof(prologue)))
+    if (
+    refresh.Attach(
+    Profile::Refresh,
+    reinterpret_cast<const void*>(&Refresh),
+    Profile::RefreshSignature,
+    sizeof(Profile::RefreshSignature)))
         return true;
     onStandingsRefreshed = nullptr;
     return false;
+}
+
+bool RaceResultsScreen::IsLoaded() const
+{
+    return CFEngPackage(Profile::Package).IsLoaded();
+}
+
+bool RaceResultsScreen::SetMetricHeading(
+const char* title, const char* count) const
+{
+    const CFEngPackage package(Profile::Package);
+    bool ready = true;
+    const auto text = [&](std::uint32_t hash, const char* value, float width, float scale)
+    {
+        ready = package.SetLiteralTextNode(hash, value) && ready;
+        if (*value)
+            ready = package.FitTextWidth(hash, width, scale) && ready;
+    };
+    text(Profile::Title, title, Profile::TitleWidth, Profile::TitleScale);
+    text(Profile::TitleShadow, title, Profile::TitleWidth, Profile::TitleScale);
+    text(Profile::PrimaryHeader, count, Profile::HeaderWidth, Profile::TextScale);
+    text(Profile::SecondaryHeader, "", 1, Profile::TextScale);
+    text(Profile::TimeHeader, "", 1, Profile::TextScale);
+    for (const auto row : Profile::MetricRows)
+        package.SetObjectVisible(row, true);
+    package.SetObjectVisible(Profile::PrimaryHeader, true);
+    return ready;
+}
+
+bool RaceResultsScreen::SetMetricRow(
+unsigned index, const char* label, const char* value, bool visible) const
+{
+    if (index >= RowCount)
+        return false;
+    const CFEngPackage package(Profile::Package);
+    const auto rowHash = [index](std::uint32_t single, std::uint32_t multiple)
+    { return index < Profile::SingleDigitRowCount ? single + index : multiple + index - Profile::SingleDigitRowCount; };
+    const auto position = rowHash(Profile::PositionSingleDigit, Profile::PositionDoubleDigit);
+    const auto name = rowHash(Profile::NameSingleDigit, Profile::NameDoubleDigit);
+    const auto time = rowHash(Profile::TimeSingleDigit, Profile::TimeDoubleDigit);
+    bool ready = true;
+    const auto text = [&](std::uint32_t hash, const char* content, float width)
+    {
+        ready = package.SetLiteralTextNode(hash, content) && ready;
+        if (*content)
+            ready = package.FitTextWidth(hash, width, Profile::TextScale) && ready;
+    };
+    text(position, label, Profile::LabelWidth);
+    text(name, "", 1);
+    text(time, value, Profile::ValueWidth);
+    package.SetObjectVisible(position, visible);
+    package.SetObjectVisible(time, visible);
+    return ready;
 }
 }

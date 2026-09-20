@@ -1,3 +1,4 @@
+#include "nfs/mw05/police_radio_observers.hpp"
 #include "audio/police_radio_controller.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
@@ -15,6 +16,7 @@ namespace cpa
 {
 namespace
 {
+using RadioObserverProfile = game::mw05::PoliceRadioObservers;
 using nfs::PoliceSpeechEvent;
 // SoundAI collision dispatch (71B990, thiscall, ret 4). Keep the native
 // collision processing intact; only qualify the player's impact speech.
@@ -57,7 +59,7 @@ void CPA_FASTCALL ProcessTireEvent(void* event, void*)
 {
     // ETirePunctured's native destructor resolves the damaged Simable from
     // +8, but emits TireBlo only when ISimable::IsPlayer returns true.
-    const auto handle = game::Field<const std::uint32_t>(event, 0x08);
+    const auto handle = game::Field<const std::uint32_t>(event, RadioObserverProfile::TireEventSimable);
     processTireEvent(event);
     if (!tireSourceInstalled || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || !g_pGame->pWorld->IsAvailable())
     {
@@ -88,14 +90,17 @@ void CPA_FASTCALL ProcessTireEvent(void* event, void*)
 
 void InstallTireObservationHooks()
 {
-    constexpr std::uint8_t sourceBytes[] = {0x6A, 0xFF, 0x68, 0xA8, 0x95, 0x87, 0x00};
-    constexpr std::uint8_t reportBytes[] = {0x56, 0x8B, 0xF1, 0x8B, 0x86, 0x08, 0x02, 0x00, 0x00};
-    auto* source = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(0x63BCC0u));
-    auto* report = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(0x7132A0u));
-    if (!GameMemory::MatchesBytes(source, sourceBytes, sizeof(sourceBytes)) ||
-        !GameMemory::MatchesBytes(report, reportBytes, sizeof(reportBytes)) ||
-        !CodePatcher::InstallDetour(report, sizeof(reportBytes), &ReportTireDamage, reportTireDamage, tireReportTrampoline) ||
-        !CodePatcher::InstallDetour(source, sizeof(sourceBytes), &ProcessTireEvent, processTireEvent, tireEventTrampoline))
+
+    auto* source = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(RadioObserverProfile::TireEventSource));
+    auto* report = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(RadioObserverProfile::ReportTireDamage));
+    if (
+    !GameMemory::MatchesBytes(source, RadioObserverProfile::TireEventSourceSignature, sizeof(RadioObserverProfile::TireEventSourceSignature)) ||
+    !GameMemory::MatchesBytes(
+    report, RadioObserverProfile::ReportTireDamageSignature, sizeof(RadioObserverProfile::ReportTireDamageSignature)) ||
+    !CodePatcher::InstallDetour(
+    report, sizeof(RadioObserverProfile::ReportTireDamageSignature), &ReportTireDamage, reportTireDamage, tireReportTrampoline) ||
+    !CodePatcher::InstallDetour(
+    source, sizeof(RadioObserverProfile::TireEventSourceSignature), &ProcessTireEvent, processTireEvent, tireEventTrampoline))
     {
         // A report-only installation remains a transparent pass-through.
         Logger::Write("police radio tire observer unavailable; native tire reports retained", true);
@@ -108,7 +113,7 @@ void InstallTireObservationHooks()
 bool CPA_CDECL CollisionInvolvesOffender(void* player, void* participant)
 {
     using Equal = bool(CPA_CDECL*)(void*, void*);
-    const auto equal = GameMemory::RebasedFunction<Equal>(0x401F50u);
+    const auto equal = GameMemory::RebasedFunction<Equal>(RadioObserverProfile::SimableEquals);
     if (collisionParticipants.policeRole)
     {
         return collisionParticipants.offender && participant && equal(collisionParticipants.offender, participant);
@@ -157,8 +162,8 @@ void CPA_FASTCALL ProcessCollision(void* sound, void*, const void* event)
     // instance table. They describe this collision, not the radio's pursuit.
     if (GameMemory::IsReadable(event, 0x50))
     {
-        collisionParticipants.first = game::Field<const std::uint32_t>(event, 0x3C);
-        collisionParticipants.second = game::Field<const std::uint32_t>(event, 0x4C);
+        collisionParticipants.first = game::Field<const std::uint32_t>(event, RadioObserverProfile::CollisionFirstSimable);
+        collisionParticipants.second = game::Field<const std::uint32_t>(event, RadioObserverProfile::CollisionSecondSimable);
     }
     processCollision(sound, event);
     collisionParticipants = previous;
@@ -222,28 +227,11 @@ void InstallAirborneObservationHook()
     // 479F80 receives the Simable whose landing/air-time metrics are being
     // evaluated. The eventual 70A6E0 call is synchronous, so the source never
     // escapes this stack frame.
-    constexpr std::uint8_t signature[] = {
-        0x55,
-        0x8B,
-        0xEC,
-        0x83,
-        0xE4,
-        0xF0,
-        0x81,
-        0xEC,
-        0x84,
-        0x00,
-        0x00,
-        0x00
-    };
-    auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(0x479F80u));
-    if (!GameMemory::MatchesBytes(entry, signature, sizeof(signature)) || !CodePatcher::InstallDetour(
-            entry,
-            6,
-            &ProcessAirborneSource,
-            processAirborneSource,
-            airborneSourceTrampoline
-        ))
+
+    auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(RadioObserverProfile::AirborneSource));
+    if (
+    !GameMemory::MatchesBytes(entry, RadioObserverProfile::AirborneSourceSignature, sizeof(RadioObserverProfile::AirborneSourceSignature)) ||
+    !CodePatcher::InstallDetour(entry, 6, &ProcessAirborneSource, processAirborneSource, airborneSourceTrampoline))
     {
         Logger::Write("police radio airborne observer unavailable; player airborne reports suppressed", true);
         return;
@@ -260,38 +248,21 @@ void InstallCollisionObservationHook()
     struct SourcePatch
     {
         std::uintptr_t address;
-        std::uint8_t expected[7];
+        const std::uint8_t (&expected)[7];
         std::uint8_t replacement[7];
         std::size_t size;
         std::size_t callOffset;
         const void* callback;
     } patches[] = {
-        {0x71BC76u, {0x8B, 0x10, 0x8B, 0xC8, 0xFF, 0x52, 0x58}, {0x8B, 0xC8, 0xE8},
-         7, 2, reinterpret_cast<const void*>(&CollisionDriverClass)},
-        {0x71C5A1u, {0xE8, 0xAA, 0x59, 0xCE, 0xFF}, {0xE8},
-         5, 0, reinterpret_cast<const void*>(&CollisionInvolvesOffender)},
-        {0x71C5BDu, {0xE8, 0x8E, 0x59, 0xCE, 0xFF}, {0xE8},
-         5, 0, reinterpret_cast<const void*>(&CollisionInvolvesOffender)},
+    {RadioObserverProfile::CollisionDriverQuery, RadioObserverProfile::CollisionDriverQuerySignature, {0x8B, 0xC8, 0xE8}, 7, 2, reinterpret_cast<const void*>(&CollisionDriverClass)},
+    {RadioObserverProfile::CollisionFirstParticipant, RadioObserverProfile::CollisionFirstParticipantSignature, {0xE8}, 5, 0, reinterpret_cast<const void*>(&CollisionInvolvesOffender)},
+    {RadioObserverProfile::CollisionSecondParticipant, RadioObserverProfile::CollisionSecondParticipantSignature, {0xE8}, 5, 0, reinterpret_cast<const void*>(&CollisionInvolvesOffender)},
     };
     // One complete instruction, no relative operands: mov eax,fs:[0].
-    constexpr std::uint8_t signature[] = {
-        0x64,
-        0xA1,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x6A,
-        0xFF,
-        0x68,
-        0xB8,
-        0x02,
-        0x88,
-        0x00,
-        0x50
-    };
-    auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(0x71B990u));
-    if (!GameMemory::MatchesBytes(entry, signature, sizeof(signature)))
+
+    auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(RadioObserverProfile::CollisionObserver));
+    if (!GameMemory::MatchesBytes(
+        entry, RadioObserverProfile::CollisionObserverSignature, sizeof(RadioObserverProfile::CollisionObserverSignature)))
     {
         Logger::Write("police radio collision observer: unsupported native entry", true);
         return;

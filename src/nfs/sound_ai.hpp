@@ -172,6 +172,7 @@ public:
     bool HasVoiceActor(native::IActivity* activity, std::uint32_t actorId, void* expectedActor = nullptr) const;
     SoundAiVoiceActorUpdate AddPoliceVoiceActor(native::IActivity* activity, native::IVehicle* vehicle) const;
     bool SynchronizeVehicleVoice(native::IActivity* activity, void* actor, native::IVehicle* vehicle) const;
+    bool HasLostVisualReport(void* actor) const;
     bool HasPendingSpeech(void* actor, std::uintptr_t eventDescriptor = 0) const;
     bool RemovePoliceVoiceActor(native::IActivity* activity, std::uint32_t actorId) const;
     SoundAiPursuitStartReportUpdate DispatchPursuitStartReport(

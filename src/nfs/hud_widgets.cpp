@@ -1,3 +1,5 @@
+#include "nfs/mw05/language.hpp"
+#include "nfs/mw05/race_presentation.hpp"
 #include "nfs/hud_widgets.hpp"
 #include "nfs/feng_package.hpp"
 
@@ -218,26 +220,16 @@ bool CHudGenericMessage::RequestLocalized(const char* english, const wchar_t* ru
     const auto* language = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(activeLanguage));
     const auto* map = reinterpret_cast<void* const*>(GameMemory::Rebase(characterMap));
     const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(encodeText));
-    constexpr std::uint8_t signature[] = {
-        0x8B,
-        0x44,
-        0x24,
-        0x0C,
-        0x8B,
-        0x4C,
-        0x24,
-        0x08,
-        0x8B,
-        0x54,
-        0x24,
-        0x04,
-        0x50,
-        0x51
-    };
-    if (!GameMemory::IsReadable(language, sizeof(*language)) || *language != game::frontend_language::Russian || !
-        GameMemory::IsReadable(map, sizeof(*map)) || !
-        GameMemory::IsReadable(*map, game::layout::FrontendCharacterMapSize) || !GameMemory::IsExecutableAddress(code)
-        || !GameMemory::IsReadable(code, sizeof(signature)) || std::memcmp(code, signature, sizeof(signature)) != 0)
+
+    if (
+    !GameMemory::IsReadable(language, sizeof(*language)) || *language != game::frontend_language::Russian ||
+    !GameMemory::IsReadable(map, sizeof(*map)) ||
+    !GameMemory::IsReadable(*map, game::layout::FrontendCharacterMapSize) || !GameMemory::IsExecutableAddress(code) ||
+    !GameMemory::IsReadable(code, sizeof(game::mw05::Language::EncodeFrontendTextSignature)) ||
+    std::memcmp(
+    code,
+    game::mw05::Language::EncodeFrontendTextSignature,
+    sizeof(game::mw05::Language::EncodeFrontendTextSignature)) != 0)
     {
         return Request(english, priority);
     }
@@ -262,8 +254,9 @@ CFEText CHudGenericMessage::GetPersistentTextAnchor() const
 
 void CHudGenericMessage::HideText() const
 {
-    if (!IsValid() || !GameMemory::IsReadable(m_pNativeWidget, 0x44u)) return;
-    CFEText(game::Field<void*>(m_pNativeWidget, 0x3Cu)).SetVisible(false);
+    if (!IsValid() || !GameMemory::IsReadable(m_pNativeWidget, game::layout::GenericMessageExtent))
+        return;
+    CFEText(game::Field<void*>(m_pNativeWidget, game::layout::GenericMessageFirstLine)).SetVisible(false);
     GetPersistentTextAnchor().SetVisible(false);
 }
 
@@ -271,9 +264,9 @@ bool CHudWidgetArray::IsPresentationEnabled() const
 {
     // HUD::Update 58CA50..58CA67 stores the native camera/context mask here.
     // A zero mask suppresses the stock HUD, including during rear view.
-    return IsValid() && GameMemory::IsReadable(m_pNativeHud, 0x20u) &&
-        (game::Field<std::uint32_t>(m_pNativeHud, 0x18u) |
-         game::Field<std::uint32_t>(m_pNativeHud, 0x1Cu)) != 0u;
+    return IsValid() && GameMemory::IsReadable(m_pNativeHud, game::layout::HudPresentationExtent) &&
+           (game::Field<std::uint32_t>(m_pNativeHud, game::layout::HudCameraMask) | game::Field<std::uint32_t>(m_pNativeHud, game::layout::HudContextMask)) !=
+           0u;
 }
 
 void* CHudGenericMessage::GetInterface() const
@@ -410,42 +403,45 @@ bool CHudPursuitBoard::SetMilestones(const PursuitMilestoneDisplay& display) con
     // Existing HUD_SingleRace.fng subtree under the pursuit timer/bounty.
     // Native dispatcher updates it before the police model is applied.
     const CFEngPackage package("HUD_SingleRace.fng");
-    constexpr std::uint32_t root = 0x2269D232u;
+    constexpr std::uint32_t root = game::mw05::MilestoneHud::Root;
     if (!display.visible) return package.SetObjectVisible(root, false);
     if (!IsValid()) return false;
     // INIT chains to HIDE on these native groups. Showing the object flag
     // alone leaves their animation's alpha at zero. Do not restart an already
     // selected animation each frame (the last argument must remain false).
-    using Animate = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t, bool);
-    const auto animate = reinterpret_cast<Animate>(GameMemory::Rebase(0x00524920u));
-    animate(package.GetName(), 0x5AB48C86u, 0x5079C8F8u, false);
-    animate(package.GetName(), 0x5AB1F0A3u, 0x5079C8F8u, false);
-    animate(package.GetName(), 0xF4405EC0u, 0x001CA7C0u, false);
-    animate(package.GetName(), 0x5C697702u, 0x001CA7C0u, false); // Amber progress backing.
+    package.AnimateObject(game::mw05::MilestoneHud::Header, game::mw05::MilestoneHud::ShowRowsAnimation, false);
+    package.AnimateObject(game::mw05::MilestoneHud::Icons, game::mw05::MilestoneHud::ShowRowsAnimation, false);
+    package.AnimateObject(
+    game::mw05::MilestoneHud::ProgressGroup, game::mw05::MilestoneHud::ShowProgressAnimation, false);
+    package.AnimateObject(
+    game::mw05::MilestoneHud::ProgressBacking,
+    game::mw05::MilestoneHud::ShowProgressAnimation,
+    false); // Amber progress backing.
     package.SetObjectVisible(root, true);
-    package.SetObjectVisible(0x5AB48C86u, true); // Header/count row.
-    package.SetObjectVisible(0x5AB1F0A3u, true); // Icons/progress row.
-    package.SetObjectVisible(0xF4405EC0u, true); // Progress text group.
-    package.SetLiteralTextNode(0x894662C5u, display.completed);
-    package.SetLiteralTextNode(0xC3E48FBFu, display.progress);
-    package.FitTextWidth(0x894662C5u, 40.0f, 0.7f);
-    package.FitTextWidth(0xC3E48FBFu, 225.0f, 0.7f);
-    using SetTexture = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t);
-    const auto setTexture = reinterpret_cast<SetTexture>(GameMemory::Rebase(0x00527EE0u));
+    package.SetObjectVisible(game::mw05::MilestoneHud::Header, true);        // Header/count row.
+    package.SetObjectVisible(game::mw05::MilestoneHud::Icons, true);         // Icons/progress row.
+    package.SetObjectVisible(game::mw05::MilestoneHud::ProgressGroup, true); // Progress text group.
+    package.SetLiteralTextNode(game::mw05::MilestoneHud::CompletedText, display.completed);
+    package.SetLiteralTextNode(game::mw05::MilestoneHud::ProgressText, display.progress);
+    package.FitTextWidth(game::mw05::MilestoneHud::CompletedText, 40.0f, 0.7f);
+    package.FitTextWidth(game::mw05::MilestoneHud::ProgressText, 225.0f, 0.7f);
     for (unsigned i = 0; i < display.icons.size(); ++i)
     {
-        const auto icon = 0xD21AABC2u + i;
+        const auto icon = game::mw05::MilestoneHud::FirstIcon + i;
         package.SetObjectVisible(icon, display.icons[i] != 0u);
         // A completed assignment remains completed when replayed. Restore both
         // states each frame because these FEng slots are reused across pursuits.
-        package.SetObjectVisible(0xA3811755u + i,
-            i == 0u && display.icons[i] != 0u && !display.iconCompleted[i]);
+        package.SetObjectVisible(
+        game::mw05::MilestoneHud::FirstIconMarker + i, i == 0u && display.icons[i] != 0u && !display.iconCompleted[i]);
         if (display.icons[i])
         {
-            setTexture(package.GetName(), icon, display.icons[i]);
+            package.SetTextureNode(icon, display.icons[i]);
             // Native milestone tick 59FB23..59FB74 uses alpha 1.0 / 0.25
             // (255 / 63) for incomplete / completed icons.
-            package.SetObjectColor(icon, display.iconCompleted[i] ? 0x3FFFFFFFu : 0xFFFFFFFFu);
+            package.SetObjectColor(
+            icon,
+            display.iconCompleted[i] ? game::mw05::MilestoneHud::CompletedColor
+                                     : game::mw05::MilestoneHud::ActiveColor);
         }
     }
     return true;

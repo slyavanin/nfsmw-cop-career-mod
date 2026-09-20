@@ -1,4 +1,5 @@
 #include "nfs/racer_factory.hpp"
+#include "nfs/mw05/racer_factory.hpp"
 #include "core/calling_conventions.hpp"
 #include "core/game_memory.hpp"
 #include "nfs/mw05/native.hpp"
@@ -8,9 +9,8 @@ namespace cpa::nfs
 {
 namespace
 {
+using Profile = game::mw05::VehicleFactory;
 // Installed PE32 SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
-constexpr std::uintptr_t kConstructVehicle = 0x689820;
-constexpr std::uintptr_t kInitVehicleParamType = 0x4040F0;
 
 template <typename Function>
 Function Native(std::uintptr_t address)
@@ -23,11 +23,11 @@ bool Supported()
     struct Signature
     {
         std::uintptr_t address;
-        std::uint8_t bytes[16];
+        const std::uint8_t (&bytes)[16];
     };
     static constexpr Signature signatures[] = {
-        {kConstructVehicle, {0x64, 0xa1, 0, 0, 0, 0, 0x6a, 0xff, 0x68, 0x7c, 0xbd, 0x87, 0, 0x50, 0x64, 0x89}},
-        {kInitVehicleParamType, {0x64, 0xa1, 0, 0, 0, 0, 0x8a, 0x0d, 0xfc, 0xd8, 0x90, 0, 0x6a, 0xff, 0x68, 0xee}},
+    {Profile::ConstructVehicle, Profile::ConstructVehicleSignature},
+    {Profile::InitVehicleParamType, Profile::InitVehicleParamTypeSignature},
     };
     for (const auto& signature : signatures)
     {
@@ -70,8 +70,9 @@ bool RacerFactory::IsAvailable()
 {
     // ConstructVehicle calls MatchPerformance at 689967 and checks AL. Verify
     // that entry too: a desired rating does not mean an exact installed level.
-    static constexpr std::uint8_t matchPerformance[] = {0x6a, 0xff, 0x68, 0x28, 0xae, 0x87, 0x00};
-    static const bool available = Supported() && GameMemory::MatchesCode(0x67C310u, matchPerformance);
+
+    static const bool available =
+    Supported() && GameMemory::MatchesCode(Profile::MatchPerformance, Profile::MatchPerformanceSignature);
     return available;
 }
 
@@ -114,8 +115,9 @@ RacerCreationResult RacerFactory::Create(
     // customization is null; 68995D skips MatchPerformance when it is null.
     params.customization = useStockSetup ? nullptr : customization.GetNativeObject();
     params.performance = useStockSetup ? nullptr : &performance;
-    Native<void(CPA_CDECL*)(void*)>(kInitVehicleParamType)(&params);
-    result.simable = ISimableView(Native<native::ISimable*(CPA_CDECL*)(SimParam)>(kConstructVehicle)(params.base));
+    Native<void(CPA_CDECL*)(void*)>(Profile::InitVehicleParamType)(&params);
+    result.simable =
+    ISimableView(Native<native::ISimable*(CPA_CDECL*)(SimParam)>(Profile::ConstructVehicle)(params.base));
     result.status = result.simable.IsValid() && result.simable.GetVehicle().IsValid()
                         ? RacerCreationStatus::Created
                         : RacerCreationStatus::NativeFailure;

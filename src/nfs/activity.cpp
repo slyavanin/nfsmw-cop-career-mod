@@ -23,7 +23,7 @@ bool Matches(std::uintptr_t address, const std::uint8_t (&signature)[Size])
 game::GActivity* Resolve(std::uint32_t key)
 {
     const auto address = GameMemory::Rebase(game::address::function::ResolveGameplayActivity);
-    auto** manager = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E00Cu));
+    auto** manager = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::CareerManager));
     if (!key || !GameMemory::IsReadable(manager) || !*manager || !Matches(address, game::activity::ResolveSignature))
     {
         return nullptr;

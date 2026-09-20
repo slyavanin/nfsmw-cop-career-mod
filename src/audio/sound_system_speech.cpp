@@ -999,7 +999,7 @@ void CSoundSystem::OnEaxCopLostVisual(void* eaxCop)
     {
         // 718C28 queues this descriptor. Acceptance, not the attempted call,
         // completes delivery for this cooldown episode.
-        State().m_bLostVisualQueued = pSpeech->HasPendingSpeech(eaxCop, 0x00901E0Cu);
+        State().m_bLostVisualQueued = pSpeech->HasLostVisualReport(eaxCop);
     }
 }
 

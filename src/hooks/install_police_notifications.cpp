@@ -1,3 +1,4 @@
+#include "nfs/mw05/police_notifications.hpp"
 #include "hooks/game_hook_installer.hpp"
 #include "core/calling_conventions.hpp"
 #include "core/code_patch.hpp"
@@ -42,17 +43,21 @@ bool GameHookInstaller::InstallPoliceTakedownNotificationHook()
     }
     // sub esp,40h; push ebx; mov ebx,[esp+48h]. Whole instructions with no
     // relative operands. Four stack arguments, original epilogue ret 10h.
-    constexpr std::uint8_t expected[] = {0x83, 0xEC, 0x40, 0x53, 0x8B, 0x5C, 0x24, 0x48};
+
     auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
         game::address::function::SetPursuitBoardTakedownCount
     ));
-    if (!GameMemory::MatchesBytes(entry, expected, sizeof(expected)) || !CodePatcher::InstallDetour(
-            entry,
-            sizeof(expected),
-            &SetPoliceTakedownCount,
-            setTakedownCount,
-            takedownTrampoline
-        ))
+    if (
+    !GameMemory::MatchesBytes(
+    entry,
+    game::mw05::PoliceNotifications::SetPursuitBoardTakedownCountSignature,
+    sizeof(game::mw05::PoliceNotifications::SetPursuitBoardTakedownCountSignature)) ||
+    !CodePatcher::InstallDetour(
+    entry,
+    sizeof(game::mw05::PoliceNotifications::SetPursuitBoardTakedownCountSignature),
+    &SetPoliceTakedownCount,
+    setTakedownCount,
+    takedownTrampoline))
     {
         DebugWrite("police takedown notification hook unavailable");
         return false;

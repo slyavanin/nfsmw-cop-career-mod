@@ -284,4 +284,20 @@ void* CFEngPackage::ResolveObject(std::uint32_t hash) const
     void* object = find(m_szPackageName, hash);
     return GameMemory::IsReadable(object, game::layout::FEObjectSize) ? object : nullptr;
 }
+void CFEngPackage::AnimateObject(
+std::uint32_t hash, std::uint32_t animation, bool restart) const
+{
+    using Animate = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t, bool);
+    GameMemory::RebasedFunction<Animate>(game::address::function::FEngAnimateObject)(
+    m_szPackageName, hash, animation, restart);
+}
+
+void CFEngPackage::SetTextureNode(
+std::uint32_t hash, std::uint32_t texture) const
+{
+    using SetTexture = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t);
+    GameMemory::RebasedFunction<SetTexture>(game::address::function::FEngSetNamedTexture)(
+    m_szPackageName, hash, texture);
+}
+
 } // namespace cpa::nfs

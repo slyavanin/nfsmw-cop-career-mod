@@ -13,6 +13,11 @@ inline constexpr std::uintptr_t PreferredImageBase = 0x00400000u;
 
 namespace function
 {
+inline constexpr std::uintptr_t FEngAnimateObject = 0x00524920u;
+inline constexpr std::uintptr_t FEngSetNamedTexture = 0x00527EE0u;
+inline constexpr std::uintptr_t PursuitFormationType = 0x0040AA70u;
+inline constexpr std::uintptr_t PursuitCollapseActive = 0x00433930u;
+inline constexpr std::uintptr_t StartPolicePatrol = 0x00423320u;
 inline constexpr std::uintptr_t IsCustomizationPartLocked = 0x007A4E50u;
 inline constexpr std::uintptr_t GetCustomizationUnlockHash = 0x007B5EF0u;
 inline constexpr std::uintptr_t GetPhysicsUpgradeMaxLevel = 0x00672E80u;
@@ -408,6 +413,8 @@ inline constexpr std::uintptr_t CopManagerAddVehicle = 0x0043EE8Fu;
 
 namespace global
 {
+inline constexpr std::uintptr_t CareerManager = 0x0091E00Cu;
+inline constexpr std::uintptr_t CarTypeDatabase = 0x009B26A8u;
 inline constexpr std::uintptr_t ActiveVehicleList = 0x92CD18;
 
 inline constexpr std::uintptr_t MinimapShowAllPolice = 0x0091CF00u;

@@ -112,7 +112,8 @@ bool CAICopManager::VehicleSpawningEnabled() const
     // creation rather than despawning; the native method is read-only.
     auto* service = reinterpret_cast<std::uint8_t*>(m_pNativeManager) + game::layout::CopManagerCopInterface;
     using Function = bool(CPA_THISCALL*)(void*, bool);
-    const auto function = GameMemory::ExecutableVirtualFunction<Function>(service, 1);
+    const auto function =
+    GameMemory::ExecutableVirtualFunction<Function>(service, game::slot::CopManagerVehicleSpawningEnabled);
     return function && function(service, false);
 }
 

@@ -1,3 +1,4 @@
+#include "nfs/mw05/garage_hooks.hpp"
 #include "hooks/garage_hooks.hpp"
 #include "nfs/mw05/addresses.hpp"
 #include "nfs/mw05/executable_profile.hpp"
@@ -45,31 +46,36 @@ bool GarageHooks::Install(
         }
         return false;
     }
-    constexpr std::uint8_t list[] = {0x83, 0xEC, 0x0C, 0x53, 0x8B, 0xD9};
-    constexpr std::uint8_t price[] = {0x8B, 0x41, 0x04, 0x83, 0xEC, 0x14};
-    constexpr std::uint8_t sms[] = {0x8B, 0x44, 0x24, 0x04, 0x3D, 0x96, 0x00, 0x00, 0x00};
-    constexpr std::uint8_t language[] = {0x53, 0x8B, 0x1D, 0x80, 0xCF, 0x91, 0x00};
-    constexpr std::uint8_t mailbox[] = {0xBF, 0x95, 0x00, 0x00, 0x00};
+
     std::uint8_t extendedMailbox[] = {0xBF, 0, 0, 0, 0};
     std::memcpy(extendedMailbox + 1, &mailboxLastId, sizeof(mailboxLastId));
-    if (!listHook.Attach(game::address::function::BuildDealerCarList, listCallback, list, sizeof(list)) || !priceHook.
-        Attach(game::address::function::GetDealerCarPrice, priceCallback, price, sizeof(price)) || !smsHook.Attach(
-            game::address::function::GetSmsMessage,
-            smsCallback,
-            sms,
-            sizeof(sms)
-        ) || !languageHook.Attach(
-            game::address::function::GetLocalizedString,
-            languageCallback,
-            language,
-            sizeof(language)
-        ) || !CodePatcher::Patch(
-            game::address::function::MailboxMessageLimitPatch,
-            mailbox,
-            extendedMailbox,
-            sizeof(mailbox),
-            false
-        ))
+    if (
+    !listHook.Attach(
+    game::address::function::BuildDealerCarList,
+    listCallback,
+    game::mw05::GarageHooks::BuildDealerCarListSignature,
+    sizeof(game::mw05::GarageHooks::BuildDealerCarListSignature)) ||
+    !priceHook.Attach(
+    game::address::function::GetDealerCarPrice,
+    priceCallback,
+    game::mw05::GarageHooks::GetDealerCarPriceSignature,
+    sizeof(game::mw05::GarageHooks::GetDealerCarPriceSignature)) ||
+    !smsHook.Attach(
+    game::address::function::GetSmsMessage,
+    smsCallback,
+    game::mw05::GarageHooks::GetSmsMessageSignature,
+    sizeof(game::mw05::GarageHooks::GetSmsMessageSignature)) ||
+    !languageHook.Attach(
+    game::address::function::GetLocalizedString,
+    languageCallback,
+    game::mw05::GarageHooks::GetLocalizedStringSignature,
+    sizeof(game::mw05::GarageHooks::GetLocalizedStringSignature)) ||
+    !CodePatcher::Patch(
+    game::address::function::MailboxMessageLimitPatch,
+    game::mw05::GarageHooks::MailboxMessageLimitSignature,
+    extendedMailbox,
+    sizeof(game::mw05::GarageHooks::MailboxMessageLimitSignature),
+    false))
     {
         listHook.Restore();
         priceHook.Restore();

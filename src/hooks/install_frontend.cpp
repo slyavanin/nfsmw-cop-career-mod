@@ -1,3 +1,4 @@
+#include "nfs/mw05/frontend_hooks.hpp"
 #include "core/x86.hpp"
 #include "hooks/game_hook_installer.hpp"
 
@@ -19,13 +20,18 @@ bool GameHookInstaller::InstallArrestedRacerMinimapHook()
     }
     // Only the racer marker list's IsActive call is redirected. Native
     // code skips this vehicle, packs remaining markers, then hides unused slots.
-    constexpr std::uint8_t expected[] = {0xFF, 0x92, 0x88, 0, 0, 0};
+
     std::uint8_t replacement[] = {x86::CallRelative, 0, 0, 0, 0, x86::Nop};
     constexpr auto address = game::address::callsite::MinimapRacerIsActive;
     const auto displacement = reinterpret_cast<std::intptr_t>(m_callbacks.HookMinimapRacerIsActive) - static_cast<
                                   std::intptr_t>(GameMemory::Rebase(address) + x86::RelativeBranchSize);
     std::memcpy(replacement + 1, &displacement, sizeof(displacement));
-    if (!CodePatcher::Patch(address, expected, replacement, sizeof(expected), false))
+    if (!CodePatcher::Patch(
+        address,
+        game::mw05::FrontendHooks::MinimapRacerIsActiveSignature,
+        replacement,
+        sizeof(game::mw05::FrontendHooks::MinimapRacerIsActiveSignature),
+        false))
     {
         DebugWrite("minimap racer filter signature mismatch; arrest and visibility filters disabled");
         return false;
@@ -41,22 +47,27 @@ bool GameHookInstaller::InstallPoliceMinimapVisibilityHook()
     {
         return true;
     }
-    constexpr std::uint8_t gate[] = {0x8A, 0x0D, 0x00, 0xCF, 0x91, 0x00};
+
     const auto* gateAddress = reinterpret_cast<const void*>(GameMemory::Rebase(
         game::address::function::MinimapPoliceVisibilityGate
     ));
-    if (!GameMemory::MatchesBytes(gateAddress, gate))
+    if (!GameMemory::MatchesBytes(gateAddress, game::mw05::FrontendHooks::MinimapPoliceVisibilityGateSignature))
     {
         DebugWrite("police minimap visibility signature mismatch; override disabled");
         return false;
     }
-    constexpr std::uint8_t expected[] = {x86::CallRelative, 0xFE, 0xC0, 0xFD, 0xFF};
+
     std::uint8_t replacement[] = {x86::CallRelative, 0, 0, 0, 0};
     constexpr auto address = game::address::callsite::MinimapUpdatePolice;
     const auto displacement = reinterpret_cast<std::intptr_t>(m_callbacks.HookMinimapUpdatePolice) - static_cast<
                                   std::intptr_t>(GameMemory::Rebase(address) + x86::RelativeBranchSize);
     std::memcpy(replacement + 1, &displacement, sizeof(displacement));
-    if (!CodePatcher::Patch(address, expected, replacement, sizeof(expected), false))
+    if (!CodePatcher::Patch(
+        address,
+        game::mw05::FrontendHooks::MinimapUpdatePoliceSignature,
+        replacement,
+        sizeof(game::mw05::FrontendHooks::MinimapUpdatePoliceSignature),
+        false))
     {
         DebugWrite("police minimap call signature mismatch; override disabled");
         return false;

@@ -1,3 +1,4 @@
+#include "nfs/mw05/race_hooks.hpp"
 #include "core/x86.hpp"
 #include "hooks/game_hook_installer.hpp"
 
@@ -42,57 +43,11 @@ bool GameHookInstaller::InstallOffRoadPerpetratorGuard()
     // offender-specific prediction and road-nav updates for this tick.
     // At 420503: target position = [esp+10..18], own = [esp+68..70],
     // output pointer = [esp+A0]; EBX/EBP/ESI/EDI are saved, x87 is empty.
-    constexpr std::uint8_t nullTarget[] = {
-        0x8B,
-        0x84,
-        0x24,
-        0xA0,
-        0,
-        0,
-        0,
-        // mov eax,[esp+A0]
-        0xD9,
-        0x44,
-        0x24,
-        0x10,
-        // fld target.x
-        0xD8,
-        0x64,
-        0x24,
-        0x68,
-        0xD9,
-        0x18,
-        // fsub own.x; fstp [eax]
-        0xD9,
-        0x44,
-        0x24,
-        0x14,
-        // fld target.y
-        0xD8,
-        0x64,
-        0x24,
-        0x6C,
-        0xD9,
-        0x58,
-        0x04,
-        0xD9,
-        0x44,
-        0x24,
-        0x18,
-        // fld target.z
-        0xD8,
-        0x64,
-        0x24,
-        0x70,
-        0xD9,
-        0x58,
-        0x08,
-        0x5D,
-        0x5B // pop ebp; pop ebx
-    };
+
     constexpr std::size_t originalSize = sizeof(kExpectedOffRoadTargetInterfaces);
     constexpr std::size_t nullOffset = kOffRoadNullGuardSize + originalSize + x86::RelativeBranchSize;
-    constexpr std::size_t stubSize = nullOffset + sizeof(nullTarget) + x86::RelativeBranchSize;
+    constexpr std::size_t stubSize =
+    nullOffset + sizeof(game::mw05::RaceHooks::OffRoadNullTargetReturnCode) + x86::RelativeBranchSize;
     auto* stub = static_cast<std::uint8_t*>(VirtualAlloc(
         nullptr,
         stubSize,
@@ -111,8 +66,12 @@ bool GameHookInstaller::InstallOffRoadPerpetratorGuard()
         stub + kOffRoadNullGuardSize + originalSize,
         reinterpret_cast<void*>(GameMemory::Rebase(game::address::callsite::OffRoadTargetContinuation))
     );
-    std::memcpy(stub + nullOffset, nullTarget, sizeof(nullTarget));
-    CodePatcher::WriteRelativeJump(stub + nullOffset + sizeof(nullTarget), fallback);
+    std::memcpy(
+    stub + nullOffset,
+    game::mw05::RaceHooks::OffRoadNullTargetReturnCode,
+    sizeof(game::mw05::RaceHooks::OffRoadNullTargetReturnCode));
+    CodePatcher::WriteRelativeJump(
+    stub + nullOffset + sizeof(game::mw05::RaceHooks::OffRoadNullTargetReturnCode), fallback);
     FlushInstructionCache(GetCurrentProcess(), stub, stubSize);
 
     std::uint8_t replacement[x86::RelativeBranchSize] = {x86::JumpRelative, 0, 0, 0, 0};

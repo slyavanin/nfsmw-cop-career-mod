@@ -26,6 +26,8 @@ public:
     bool SetTextNode(std::uint32_t nObjectHash, const char* szText) const;
     bool SetLiteralTextNode(std::uint32_t nObjectHash, const char* szText) const;
     bool SetObjectVisible(std::uint32_t nObjectHash, bool bVisible) const;
+    void AnimateObject(std::uint32_t hash, std::uint32_t animation, bool restart) const;
+    void SetTextureNode(std::uint32_t hash, std::uint32_t texture) const;
     bool SetObjectColor(std::uint32_t hash, std::uint32_t color) const;
     bool GetObjectTransform(std::uint32_t hash, float& x, float& y, float& scaleX, float& scaleY) const;
     bool SetObjectTransform(std::uint32_t hash, float x, float y, float scaleX, float scaleY) const;

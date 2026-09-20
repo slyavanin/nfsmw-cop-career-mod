@@ -1,4 +1,5 @@
 #include "nfs/racer_catchup.hpp"
+#include "nfs/mw05/racer_catchup.hpp"
 
 #include "core/calling_conventions.hpp"
 #include "core/code_patch.hpp"
@@ -13,18 +14,13 @@ namespace cpa::nfs
 {
 namespace
 {
+using Profile = game::mw05::RacerCatchup;
 // Installed PE32 SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 // These are interface-relative fields, not an assumed complete AIPerpVehicle
 // layout. GetSkill adds [IVehicleAI+760] to base skill [IVehicleAI+75C];
 // GetShortcutSkill adds [IVehicleAI+76C] to that same base. GetCatchupCheat
 // consumes the same skill pair through ICheater+40/+3C. All return in ST(0),
 // take only ECX and end with RET (409379/409381, 433429/433431, 4093DC/4093F8).
-constexpr std::uintptr_t kGetSkill = 0x00409340u;
-constexpr std::uintptr_t kGetShortcutSkill = 0x004333F0u;
-constexpr std::uintptr_t kGetCatchupCheat = 0x00409390u;
-constexpr std::size_t kAiGlueSkill = 0x760;
-constexpr std::size_t kAiGlueOutput = 0x76C;
-constexpr std::size_t kCheaterGlueSkill = 0x40;
 using GetRating = float(CPA_THISCALL*)(void*);
 
 float WithoutCatchup(void* nativeInterface, std::uintptr_t address, std::size_t correctionOffset)
@@ -51,17 +47,17 @@ float WithoutCatchup(void* nativeInterface, std::uintptr_t address, std::size_t 
 
 float CPA_THISCALL GetSkill(void* ai)
 {
-    return WithoutCatchup(ai, kGetSkill, kAiGlueSkill);
+    return WithoutCatchup(ai, Profile::GetSkill, Profile::AiGlueSkill);
 }
 
 float CPA_THISCALL GetShortcutSkill(void* ai)
 {
-    return WithoutCatchup(ai, kGetShortcutSkill, kAiGlueOutput);
+    return WithoutCatchup(ai, Profile::GetShortcutSkill, Profile::AiGlueOutput);
 }
 
 float CPA_THISCALL GetCatchupCheat(void* cheater)
 {
-    return WithoutCatchup(cheater, kGetCatchupCheat, kCheaterGlueSkill);
+    return WithoutCatchup(cheater, Profile::GetCatchupCheat, Profile::CheaterGlueSkill);
 }
 }
 
@@ -75,11 +71,11 @@ bool RacerCatchup::Install()
     const struct
     {
         std::uintptr_t address;
-        std::uint8_t bytes[13];
+        const std::uint8_t (&bytes)[13];
     } signatures[] = {
-        {kGetSkill, {0x51, 0xD9, 0x81, 0x60, 0x07, 0, 0, 0xD8, 0x81, 0x5C, 0x07, 0, 0}},
-        {kGetShortcutSkill, {0x51, 0xD9, 0x81, 0x6C, 0x07, 0, 0, 0xD8, 0x81, 0x5C, 0x07, 0, 0}},
-        {kGetCatchupCheat, {0x51, 0xD9, 0x41, 0x40, 0xD8, 0x41, 0x3C, 0xD8, 0x25, 0x6C, 0x09, 0x89, 0}},
+    {Profile::GetSkill, Profile::GetSkillSignature},
+    {Profile::GetShortcutSkill, Profile::GetShortcutSkillSignature},
+    {Profile::GetCatchupCheat, Profile::GetCatchupCheatSignature},
     };
     const struct
     {
@@ -87,12 +83,12 @@ bool RacerCatchup::Install()
         std::uintptr_t original;
         GetRating replacement;
     } slots[] = {
-        {0x00892384u, kGetSkill, &GetSkill},
-        {0x0089270Cu, kGetSkill, &GetSkill},
-        {0x00892388u, kGetShortcutSkill, &GetShortcutSkill},
-        {0x00892710u, kGetShortcutSkill, &GetShortcutSkill},
-        {0x00892240u, kGetCatchupCheat, &GetCatchupCheat},
-        {0x008925C8u, kGetCatchupCheat, &GetCatchupCheat},
+    {Profile::RacerSkillSlot, Profile::GetSkill, &GetSkill},
+    {Profile::TrafficRacerSkillSlot, Profile::GetSkill, &GetSkill},
+    {Profile::RacerShortcutSkillSlot, Profile::GetShortcutSkill, &GetShortcutSkill},
+    {Profile::TrafficRacerShortcutSkillSlot, Profile::GetShortcutSkill, &GetShortcutSkill},
+    {Profile::RacerCatchupSlot, Profile::GetCatchupCheat, &GetCatchupCheat},
+    {Profile::TrafficRacerCatchupSlot, Profile::GetCatchupCheat, &GetCatchupCheat},
     };
     // Validate every consumer before changing any slot. PlayerCar's separate
     // AIVehicleHuman tables and methods are deliberately outside this patch.

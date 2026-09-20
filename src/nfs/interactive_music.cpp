@@ -1,3 +1,4 @@
+#include "nfs/mw05/music_flow.hpp"
 #include "nfs/interactive_music.hpp"
 #include "game/game.hpp"
 #include "nfs/mw05/virtual_slots.hpp"
@@ -19,15 +20,13 @@ namespace cpa::nfs
 {
 namespace
 {
+using MusicFlow = game::mw05::MusicFlow;
 using TryStartPursuitMusicFn = bool(CPA_THISCALL*)(void*);
 using StartInteractiveMusicFn = void(CPA_THISCALL*)(void*, std::uint32_t);
 using StartLicensedMusicFn = void(CPA_THISCALL*)(void*, std::uint32_t);
 using StopInteractiveMusicFn = void(CPA_THISCALL*)(void*);
-constexpr std::uintptr_t kMusicFlowHeapScanBegin = 0x01000000u;
-constexpr std::uintptr_t kMusicFlowHeapScanEnd = 0x10000000u;
 constexpr std::size_t kMusicFlowDiscoveryBudget = 1024u * 1024u;
 constexpr DWORD kMusicFlowDiscoverySweepIntervalMs = 1000u;
-constexpr std::uint32_t kDefaultPursuitMusicEvent = 0x016E7282u;
 
 // Discovery reads pointer-sized vtable addresses, so scan only aligned slots.
 constexpr std::uintptr_t AlignUpToPointer(std::uintptr_t address)
@@ -268,12 +267,12 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
     }
 
     const auto expectedVtable = GameMemory::Rebase(game::address::vtable::MusicFlow);
-    std::uintptr_t cursor = m_nMusicFlowDiscoveryCursor >= kMusicFlowHeapScanBegin && m_nMusicFlowDiscoveryCursor <
-                            kMusicFlowHeapScanEnd
-                                ? m_nMusicFlowDiscoveryCursor
-                                : kMusicFlowHeapScanBegin;
+    std::uintptr_t cursor = m_nMusicFlowDiscoveryCursor >= MusicFlow::MusicFlowHeapScanBegin &&
+                            m_nMusicFlowDiscoveryCursor < MusicFlow::MusicFlowHeapScanEnd
+                            ? m_nMusicFlowDiscoveryCursor
+                            : MusicFlow::MusicFlowHeapScanBegin;
     std::size_t bytesScanned = 0;
-    while (cursor < kMusicFlowHeapScanEnd && bytesScanned < kMusicFlowDiscoveryBudget)
+    while (cursor < MusicFlow::MusicFlowHeapScanEnd && bytesScanned < kMusicFlowDiscoveryBudget)
     {
         MEMORY_BASIC_INFORMATION region{};
         if (!VirtualQuery(reinterpret_cast<const void*>(cursor), &region, sizeof(region)))
@@ -287,7 +286,7 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
         {
             const std::uintptr_t scanBegin = AlignUpToPointer(std::max(cursor, regionBegin));
             std::uintptr_t address = scanBegin;
-            const std::uintptr_t scanEnd = std::min(regionEnd, kMusicFlowHeapScanEnd);
+            const std::uintptr_t scanEnd = std::min(regionEnd, MusicFlow::MusicFlowHeapScanEnd);
             const std::uintptr_t budgetEnd = std::min(scanEnd, address + (kMusicFlowDiscoveryBudget - bytesScanned));
             const std::uintptr_t alignedBudgetEnd = AlignDownToPointer(budgetEnd);
             for (; address + sizeof(void*) <= alignedBudgetEnd; address += alignof(void*))
@@ -321,9 +320,9 @@ void* CInteractiveMusicFlow::ResolveMusicFlow()
         cursor = regionEnd;
     }
     m_nMusicFlowDiscoveryCursor = cursor;
-    if (cursor >= kMusicFlowHeapScanEnd)
+    if (cursor >= MusicFlow::MusicFlowHeapScanEnd)
     {
-        m_nMusicFlowDiscoveryCursor = kMusicFlowHeapScanBegin;
+        m_nMusicFlowDiscoveryCursor = MusicFlow::MusicFlowHeapScanBegin;
         m_dwNextMusicFlowDiscoverySweep = now + kMusicFlowDiscoverySweepIntervalMs;
     }
     return nullptr;
@@ -398,7 +397,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     update.m_bMusicAudible = IsAudibleSlotState(update.m_nMusicSlotState);
     const auto currentEvent = game::Field<std::uint32_t>(musicFlow, game::layout::MusicFlowCurrentEvent);
     update.m_nCurrentMusicEvent = currentEvent;
-    const bool pursuitEventNamed = currentEvent == kDefaultPursuitMusicEvent;
+    const bool pursuitEventNamed = currentEvent == MusicFlow::DefaultPursuitMusicEvent;
     const bool pursuitEventStarting = update.m_bRaceOperation && m_pRaceFallbackPursuit == update.m_pPursuit &&
                                       m_dwRaceFallbackStartedAt != 0 && currentEvent == 0;
     const bool pursuitEventOwned = pursuitEventNamed || pursuitEventStarting;
@@ -480,7 +479,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
         const auto startInteractive = reinterpret_cast<StartInteractiveMusicFn>(GameMemory::Rebase(
             game::address::function::MusicFlowStartInteractive
         ));
-        startInteractive(musicFlow, kDefaultPursuitMusicEvent);
+        startInteractive(musicFlow, MusicFlow::DefaultPursuitMusicEvent);
         m_dwRaceFallbackStartedAt = GetTickCount();
         accepted = mode == game::layout::MusicFlowModeInteractive;
     }

@@ -179,6 +179,38 @@ set(CPA_GAME_SOURCES
         src/nfs/language.hpp
         src/nfs/main_menu_framework.cpp
         src/nfs/main_menu_framework.hpp
+        src/nfs/mw05/car_record.hpp
+        src/nfs/mw05/career_menu.hpp
+        src/nfs/mw05/career_race.hpp
+        src/nfs/mw05/frontend_dialog.hpp
+        src/nfs/mw05/game_random.hpp
+        src/nfs/mw05/milestone_menu.hpp
+        src/nfs/mw05/music_flow.hpp
+        src/nfs/mw05/opponent_generator.hpp
+        src/nfs/mw05/police_radio_observers.hpp
+        src/nfs/mw05/police_speech.hpp
+        src/nfs/mw05/pursuit_intro.hpp
+        src/nfs/mw05/race_presentation.hpp
+        src/nfs/mw05/racer_catchup.hpp
+        src/nfs/mw05/racer_factory.hpp
+        src/nfs/mw05/racer_recovery.hpp
+        src/nfs/mw05/racer_tire_damage.hpp
+        src/nfs/mw05/racer_vehicle.hpp
+        src/nfs/mw05/road_navigation.hpp
+        src/nfs/mw05/sound_ai.hpp
+        src/nfs/mw05/vehicle_customization.hpp
+        src/nfs/mw05/ability_key.hpp
+        src/nfs/mw05/car_model_attributes.hpp
+        src/nfs/mw05/frontend_hooks.hpp
+        src/nfs/mw05/garage_hooks.hpp
+        src/nfs/mw05/language.hpp
+        src/nfs/mw05/police_notifications.hpp
+        src/nfs/mw05/pursuit.hpp
+        src/nfs/mw05/pursuit_hooks.hpp
+        src/nfs/mw05/race_hooks.hpp
+        src/nfs/mw05/race_vehicle_cache.hpp
+        src/nfs/mw05/vehicle.hpp
+        src/nfs/mw05/vehicle_performance.hpp
         src/nfs/mw05/addresses.hpp
         src/nfs/mw05/audio_objects.hpp
         src/nfs/mw05/constants.hpp
@@ -213,12 +245,23 @@ set(CPA_GAME_SOURCES
         src/nfs/car_sfx.cpp
         src/nfs/vehicle_perception.cpp
         src/nfs/vehicle_customization.cpp
+        src/nfs/road_navigation.cpp
+        src/nfs/road_navigation.hpp
+        src/nfs/racer_vehicle.cpp
+        src/nfs/racer_vehicle.hpp
+        src/nfs/race_vehicle_cache.cpp
+        src/nfs/race_vehicle_cache.hpp
+        src/nfs/game_random.cpp
+        src/nfs/game_random.hpp
         src/nfs/racer_factory.cpp
         src/nfs/opponent_generator.cpp
         src/nfs/racer_catchup.cpp
         src/nfs/racer_tire_damage.cpp
         src/nfs/pursuit_intro.cpp
         src/nfs/racer_recovery.cpp
+        src/nfs/race_hud.cpp
+        src/nfs/race_hud.hpp
+        src/nfs/string_hash.hpp
         src/nfs/race_results.cpp
         src/nfs/vehicle_interface_handles.cpp
         src/nfs/vehicle_audio.cpp

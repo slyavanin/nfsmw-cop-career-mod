@@ -1,3 +1,4 @@
+#include "nfs/mw05/language.hpp"
 #include "nfs/language.hpp"
 
 #include <cstring>
@@ -53,12 +54,14 @@ const char* CGameLanguage::FindNativeText(std::uint32_t hash)
                               : reinterpret_cast<const void*>(GameMemory::Rebase(
                                   game::address::function::GetLocalizedString
                               ));
-    constexpr std::uint8_t signature[] = {0x53, 0x8B, 0x1D, 0x80, 0xCF, 0x91, 0x00};
-    if (!GameMemory::IsExecutableAddress(address) || !GameMemory::IsReadable(address, sizeof(signature)) || std::memcmp(
-            address,
-            signature,
-            sizeof(signature)
-        ) != 0)
+
+    if (
+    !GameMemory::IsExecutableAddress(address) ||
+    !GameMemory::IsReadable(address, sizeof(game::mw05::Language::GetLocalizedStringSignature)) ||
+    std::memcmp(
+    address,
+    game::mw05::Language::GetLocalizedStringSignature,
+    sizeof(game::mw05::Language::GetLocalizedStringSignature)) != 0)
     {
         return nullptr;
     }

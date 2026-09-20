@@ -5,6 +5,15 @@
 
 namespace game::layout
 {
+inline constexpr std::size_t VehicleAiGoal = 0x78;
+inline constexpr std::size_t IntrusiveListNext = 0;
+inline constexpr std::size_t GenericMessageExtent = 0x44;
+inline constexpr std::size_t GenericMessageFirstLine = 0x3C;
+inline constexpr std::size_t HudPresentationExtent = 0x20;
+inline constexpr std::size_t HudCameraMask = 0x18;
+inline constexpr std::size_t HudContextMask = 0x1C;
+inline constexpr std::size_t SoundAiPursuitDuration = 0x140;
+
 inline constexpr std::size_t CarSelectNodePadding = 3;
 inline constexpr unsigned IntrusiveListDirectionCount = 2u;
 
@@ -43,11 +52,6 @@ inline constexpr std::size_t SetupFlowFlag19 = 0x19;
 inline constexpr std::size_t TextureInfoSize = 0x28u;
 inline constexpr std::size_t TextureInfoNameHash = 0x24u;
 inline constexpr std::size_t RaceParametersReadableSize = 0x14u;
-inline constexpr std::size_t RoadNavSize = 0x2F0;
-inline constexpr std::size_t RoadNavType = 0x78;
-inline constexpr std::size_t RoadNavValid = 0x50;
-inline constexpr std::size_t RoadNavPosition = 0x98;
-inline constexpr std::size_t RoadNavHeading = 0xBC;
 inline constexpr std::size_t SimParamSize = 0x10;
 inline constexpr std::size_t VehicleParamsSize = 0x30;
 inline constexpr std::size_t WorldCollisionResultSize = 0x58;

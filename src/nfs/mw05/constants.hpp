@@ -5,6 +5,12 @@
 
 namespace game
 {
+namespace car_model_attribute
+{
+inline constexpr std::uint32_t PvehicleClass = 0x4A97EC8Fu;
+inline constexpr std::uint32_t EcarReference = 0x85885722u;
+} // namespace car_model_attribute
+
 namespace world_collision
 {
 inline constexpr std::uint32_t VisibilityMask = 3;
@@ -48,7 +54,6 @@ namespace vehicle_parameter
 {
 inline constexpr int RacerDriverClass = 3;
 inline constexpr std::uint32_t SnapToGroundAndCalculatePerformance = 10;
-inline constexpr int RoadNavDirection = 2;
 inline constexpr std::uint32_t Name = 0xA6B47FAC;
 } // namespace vehicle_parameter
 
@@ -58,7 +63,7 @@ inline constexpr float MaximumHeat = 10.0f;
 inline constexpr float MilesPerHourPerMeterPerSecond = 2.2369363f;
 inline constexpr int SetupExchangeState = 2;
 inline constexpr int SetupTerminalState = 999;
-inline constexpr std::uint32_t PerpetratorAttributeClass = 0x4A97EC8Fu;
+inline constexpr std::uint32_t PerpetratorAttributeClass = car_model_attribute::PvehicleClass;
 inline constexpr std::uint32_t RecoveryFlags = 0x1200u;
 } // namespace sound_ai
 namespace dialog

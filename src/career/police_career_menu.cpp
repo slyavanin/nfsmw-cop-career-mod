@@ -1,3 +1,5 @@
+#include "nfs/mw05/language.hpp"
+#include "nfs/mw05/career_menu.hpp"
 #include "career/police_career_menu.hpp"
 #include "game/game.hpp"
 
@@ -26,6 +28,7 @@ namespace cpa::career
 {
 namespace
 {
+using CareerMenu = game::mw05::CareerMenu;
 // Keep Summary pages within five body lines in the native dialog.
 constexpr std::size_t kSummaryOverviewPages = 2u;
 constexpr std::size_t kSummaryRanksPerPage = 2u;
@@ -60,26 +63,9 @@ bool HasCompletedRacerPrologue()
     return profile[game::layout::UserProfileCurrentBin] <= kLastBlacklistBin;
 }
 
-constexpr std::uint32_t kPoliceCareerIconHash = 0x508D9F58u;
-constexpr std::uint32_t kCareerLanguageHash = 0x5815A2B5u;
-constexpr std::uint32_t kStockCareerIconHash = 0x03704F3Du;
-
-constexpr std::uint32_t kContinueCareerIconHash = 0x12BB5EA2u;
-constexpr std::uint32_t kNewCareerIconHash = 0x2C14AC23u;
-constexpr std::uint32_t kLoadCareerIconHash = 0xC6A1A6E0u;
-constexpr std::uint32_t kRapSheetIconHash = 0x2FD8B206u;
-constexpr std::uint32_t kContinueLanguageHash = 0x8098A54Cu;
-constexpr std::uint32_t kTitleObjectHash1 = 0x03C458C1u;
-constexpr std::uint32_t kTitleObjectHash2 = 0xB5C74226u;
-constexpr std::uint32_t kCareerDataObjectHash = 0x403063CAu;
-constexpr std::uint32_t kBountyDataObjectHash = 0x322B18F9u;
-constexpr std::uint32_t kCashDataObjectHash = 0x1930B057u;
 // Recovered from the MainMenu_Sub.fng ObjD records adjacent to the three
 // stock value nodes. Replacing these direct text nodes keeps the change local
 // to the Police variant instead of altering Russian.bin globally.
-constexpr std::uint32_t kCareerLabelObjectHash = 0x176B2D99u;
-constexpr std::uint32_t kBountyLabelObjectHash = 0x72E7EA88u;
-constexpr std::uint32_t kCashLabelObjectHash = 0x31B0D166u;
 
 template <typename TFunction>
 TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
@@ -107,9 +93,9 @@ bool CPoliceCareerMenu::Register(
     m_pLog = pLog;
     nfs::CMainMenuFramework::SItemDescriptor descriptor{};
     descriptor.szId = "police_career";
-    descriptor.nIconHash = kPoliceCareerIconHash;
-    descriptor.nLanguageHash = kCareerLanguageHash;
-    descriptor.nInsertAfterIconHash = kStockCareerIconHash;
+    descriptor.nIconHash = CareerMenu::PoliceCareerIconHash;
+    descriptor.nLanguageHash = CareerMenu::CareerLanguageHash;
+    descriptor.nInsertAfterIconHash = CareerMenu::StockCareerIconHash;
     descriptor.szSelectedLabel = m_szEntryLabel;
     descriptor.pContext = this;
     descriptor.pActivate = &Activate;
@@ -126,28 +112,37 @@ bool CPoliceCareerMenu::Register(
     }
 
     const nfs::CIconScrollerMenuFramework::SItemDescriptor subItems[] = {
-        {
-            "continue_police_career",
-            kContinueCareerIconHash,
-            0u,
-            kContinueLanguageHash,
-            0u,
-            m_szContinueLabel,
-            this,
-            &ActivateSubMenuItem,
-        },
-        {
-            "police_career_summary",
-            kNewCareerIconHash,
-            0u,
-            0u,
-            0u,
-            m_szSummaryLabel,
-            this,
-            &ActivateSubMenuItem,
-        },
-        {"load_police_career", kLoadCareerIconHash, 0u, 0u, 0u, m_szMotorPoolLabel, this, &ActivateSubMenuItem,},
-        {"police_career_hide_rap_sheet", kRapSheetIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
+    {
+    "continue_police_career",
+    CareerMenu::ContinueCareerIconHash,
+    0u,
+    CareerMenu::ContinueLanguageHash,
+    0u,
+    m_szContinueLabel,
+    this,
+    &ActivateSubMenuItem,
+    },
+    {
+    "police_career_summary",
+    CareerMenu::NewCareerIconHash,
+    0u,
+    0u,
+    0u,
+    m_szSummaryLabel,
+    this,
+    &ActivateSubMenuItem,
+    },
+    {
+    "load_police_career",
+    CareerMenu::LoadCareerIconHash,
+    0u,
+    0u,
+    0u,
+    m_szMotorPoolLabel,
+    this,
+    &ActivateSubMenuItem,
+    },
+    {"police_career_hide_rap_sheet", CareerMenu::RapSheetIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
     };
     nfs::CIconScrollerMenuFramework::SMenuDescriptor subMenu{};
     subMenu.szId = "police_career_submenu";
@@ -157,8 +152,8 @@ bool CPoliceCareerMenu::Register(
     subMenu.pPresent = &PresentSubMenu;
     subMenu.pNotify = &NotifySubMenu;
     subMenu.szTitle = m_szMenuTitle;
-    subMenu.nTitleObjectHash1 = kTitleObjectHash1;
-    subMenu.nTitleObjectHash2 = kTitleObjectHash2;
+    subMenu.nTitleObjectHash1 = CareerMenu::TitleObjectHash1;
+    subMenu.nTitleObjectHash2 = CareerMenu::TitleObjectHash2;
     subMenu.pItems = subItems;
     subMenu.nItemCount = sizeof(subItems) / sizeof(subItems[0]);
     if (!subMenuFramework.RegisterMenu(subMenu))
@@ -178,7 +173,7 @@ void CPoliceCareerMenu::OnIconResourceReady()
 {
     if (m_pFramework)
     {
-        m_pFramework->OnTextureResourceReady(kPoliceCareerIconHash);
+        m_pFramework->OnTextureResourceReady(CareerMenu::PoliceCareerIconHash);
     }
 }
 
@@ -359,7 +354,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
     const auto icon = g_pGame->pPlatform->pMemory->IsReadable(action.pOption, game::layout::IconOptionSize)
                           ? game::Field<std::uint32_t>(action.pOption, game::layout::IconOptionIconHash)
                           : 0u;
-    if (icon == kContinueCareerIconHash)
+    if (icon == CareerMenu::ContinueCareerIconHash)
     {
         if (!m_pProfile->EnsureActivePoliceProfile())
         {
@@ -374,11 +369,11 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
         Log("Police Continue delegated to the stock resume event");
         return false;
     }
-    if (icon == kNewCareerIconHash)
+    if (icon == CareerMenu::NewCareerIconHash)
     {
         return OpenSummary();
     }
-    if (icon == kLoadCareerIconHash)
+    if (icon == CareerMenu::LoadCareerIconHash)
     {
         if (!m_pProfile->EnsureActivePoliceProfile())
         {
@@ -455,12 +450,12 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
     }
 
     auto package = g_pGame->pFrontend->GetPackage(kMainMenuSubPackage);
-    const bool bExperienceLabel = package.SetTextNode(kCareerLabelObjectHash, m_szExperienceLabel);
-    const bool bRankLabel = package.SetLiteralTextNode(kBountyLabelObjectHash, m_szRankLabel);
-    const bool bNextRankLabel = package.SetTextNode(kCashLabelObjectHash, m_szNextRankLabel);
-    const bool bExperience = package.SetTextNode(kCareerDataObjectHash, szExperience);
-    const bool bRank = package.SetTextNode(kBountyDataObjectHash, szRank);
-    const bool bRemaining = package.SetTextNode(kCashDataObjectHash, szRemaining);
+    const bool bExperienceLabel = package.SetTextNode(CareerMenu::CareerLabelObjectHash, m_szExperienceLabel);
+    const bool bRankLabel = package.SetLiteralTextNode(CareerMenu::BountyLabelObjectHash, m_szRankLabel);
+    const bool bNextRankLabel = package.SetTextNode(CareerMenu::CashLabelObjectHash, m_szNextRankLabel);
+    const bool bExperience = package.SetTextNode(CareerMenu::CareerDataObjectHash, szExperience);
+    const bool bRank = package.SetTextNode(CareerMenu::BountyDataObjectHash, szRank);
+    const bool bRemaining = package.SetTextNode(CareerMenu::CashDataObjectHash, szRemaining);
     if (!m_bSubMenuPresentationLogged && bExperienceLabel && bRankLabel && bNextRankLabel && bExperience && bRank &&
         bRemaining)
     {
@@ -831,26 +826,14 @@ void CPoliceCareerMenu::RefreshLocalizedText()
     // conversion performed by FEngSetFormattedText. The wrapper is cdecl;
     // it delegates to the character-map thiscall method at 0x0056BE80.
     const auto code = reinterpret_cast<const std::uint8_t*>(g_pGame->pPlatform->pMemory->Rebase(kEncodeFrontendText));
-    constexpr std::uint8_t signature[] = {
-        0x8B,
-        0x44,
-        0x24,
-        0x0C,
-        0x8B,
-        0x4C,
-        0x24,
-        0x08,
-        0x8B,
-        0x54,
-        0x24,
-        0x04,
-        0x50,
-        0x51
-    };
-    if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(code) || !g_pGame->pPlatform->pMemory->IsReadable(
-            code,
-            sizeof(signature)
-        ) || std::memcmp(code, signature, sizeof(signature)) != 0)
+
+    if (
+    !g_pGame->pPlatform->pMemory->IsExecutableAddress(code) ||
+    !g_pGame->pPlatform->pMemory->IsReadable(code, sizeof(game::mw05::Language::EncodeFrontendTextSignature)) ||
+    std::memcmp(
+    code,
+    game::mw05::Language::EncodeFrontendTextSignature,
+    sizeof(game::mw05::Language::EncodeFrontendTextSignature)) != 0)
     {
         return;
     }

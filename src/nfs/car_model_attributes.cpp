@@ -1,3 +1,4 @@
+#include "nfs/mw05/car_model_attributes.hpp"
 #include "nfs/car_model_attributes.hpp"
 
 #include <array>
@@ -20,21 +21,19 @@ bool ModelSignature(std::uintptr_t address, const std::uint8_t (&expected)[N])
 
 bool CarModelAttributes::IsAvailable()
 {
-    static constexpr std::uint8_t hash[] = {0x8B, 0x44, 0x24, 0x04, 0x85, 0xC0};
-    static constexpr std::uint8_t find[] = {0xA1, 0xBC, 0xDC, 0x90, 0x00, 0x56};
-    static constexpr std::uint8_t construct[] = {0x6A, 0xFF, 0x68, 0x98, 0xCD, 0x86, 0x00};
-    static constexpr std::uint8_t get[] = {0x8B, 0x49, 0x04, 0x85, 0xC9, 0x74, 0x05};
-    static constexpr std::uint8_t destroy[] = {0x8B, 0x41, 0x04, 0x85, 0xC0, 0x74, 0x2A};
-    static constexpr std::uint8_t initialize[] = {0x64, 0xA1, 0, 0, 0, 0, 0x6A, 0xFF, 0x68, 0x68, 0x20, 0x87, 0};
+
     // Verify once for this loaded executable; none of these entrypoints is patched by this mod.
-    static const bool available = ModelSignature(game::address::function::BuildStringHash, hash) &&
-                                  ModelSignature(game::address::function::AttribFindCollection, find) && ModelSignature(
-                                      game::address::function::ConstructPVehicleAttributes,
-                                      construct
-                                  ) && ModelSignature(game::address::function::AttributeGet, get) && ModelSignature(
-                                      game::address::function::DestroyAttributeInstance,
-                                      destroy
-                                  ) && ModelSignature(game::address::function::InitializeFECarRecord, initialize);
+    static const bool available =
+    ModelSignature(game::address::function::BuildStringHash, game::mw05::CarModelAttributes::ModelNameHashSignature) &&
+    ModelSignature(
+    game::address::function::AttribFindCollection, game::mw05::CarModelAttributes::FindCollectionSignature) &&
+    ModelSignature(
+    game::address::function::ConstructPVehicleAttributes, game::mw05::CarModelAttributes::ConstructPvehicleSignature) &&
+    ModelSignature(game::address::function::AttributeGet, game::mw05::CarModelAttributes::GetAttributeSignature) &&
+    ModelSignature(
+    game::address::function::DestroyAttributeInstance, game::mw05::CarModelAttributes::DestroyAttributeSignature) &&
+    ModelSignature(
+    game::address::function::InitializeFECarRecord, game::mw05::CarModelAttributes::InitializeCarTypeSignature);
     return available;
 }
 
@@ -67,7 +66,7 @@ bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std:
         return false;
     }
     pvehicleKey = hash(lower);
-    constexpr std::uint32_t pvehicleClass = 0x4A97EC8Fu;
+    constexpr std::uint32_t pvehicleClass = game::car_model_attribute::PvehicleClass;
     if (!find(pvehicleClass, pvehicleKey))
     {
         return false;
@@ -77,9 +76,9 @@ bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std:
     alignas(4) std::array<std::uint8_t, 0x14> instance{};
     construct(instance.data(), pvehicleKey, nullptr, 0);
     bool valid = false;
-    if (game::Field<void*>(instance.data(), 4))
+    if (game::Field<void*>(instance.data(), game::layout::AttributeInstanceCollection))
     {
-        const auto* reference = get(instance.data(), 0x85885722u, 0);
+        const auto* reference = get(instance.data(), game::car_model_attribute::EcarReference, 0);
         if (GameMemory::IsReadable(reference, 12) && reference[0] && reference[1] && find(reference[0], reference[1]))
         {
             ecarKey = reference[1];

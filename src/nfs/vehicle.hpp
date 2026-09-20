@@ -89,6 +89,8 @@ public:
     bool IsPoliceVehicle() const;
     bool IsDestroyed() const;
     bool IsActive() const;
+    bool IsRacer() const;
+    bool IsStoppedOrUnavailable() const;
     IVehicleAIView GetAIVehiclePtr() const;
     native::IPerpetrator* GetPerpetrator() const;
     void* FindInterface(std::uintptr_t nHandleFunction) const;

@@ -1,4 +1,5 @@
 #include "nfs/frontend_dialog.hpp"
+#include "nfs/mw05/frontend_dialog.hpp"
 #include "nfs/mw05/constants.hpp"
 
 #include <windows.h>
@@ -15,20 +16,20 @@
 
 namespace cpa::nfs
 {
+using FrontendDialog = game::mw05::FrontendDialog;
 namespace
 {
 // 0x00598970 is the direct-text ONE-button wrapper (seven fixed args).
 // 0x00598BB0 always builds two buttons; its arguments are not style hashes.
-constexpr std::uint32_t kOkButtonLanguageHash = 0x417B2601u;
+constexpr std::uint32_t kOkButtonLanguageHash = FrontendDialog::OkLanguage;
 // 0x0059842B selects Dialog.fng in frontend and InGameDialog.fng in-game
 // when the override is empty. A dialog request ID is allocated even when an
 // explicit package cannot be opened, so it does not prove screen visibility.
 constexpr char kDialogPackage[] = "";
 // Native dialog descriptor is copied before the asynchronous FNG startup.
 // Keep our literal until that package is ready; clear its localization binding.
-constexpr std::uintptr_t kCurrentDialogRequest = 0x008F5360u;
-constexpr std::uint32_t kDialogBody = 0x1E2640FAu; // UIDialog::Refresh, 0x58F734/0x58F753.
-
+constexpr std::uintptr_t kCurrentDialogRequest = FrontendDialog::CurrentRequest;
+constexpr std::uint32_t kDialogBody = FrontendDialog::Body; // UIDialog::Refresh, 0x58F734/0x58F753.
 
 using TCreateDirectGenericDialog = std::uint32_t(CPA_CDECL*)(
     const char* szOwnerPackage,
@@ -126,12 +127,11 @@ bool CFrontendDialog::ShowYesNo(
     const auto* code = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
         game::address::function::CreateYesNoDialog
     ));
-    constexpr std::uint8_t signature[] = {0x8B, 0x4C, 0x24, 0x28, 0x8B, 0x54, 0x24, 0x24, 0x8D, 0x44, 0x24, 0x2C};
-    if (!GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(signature)) || std::memcmp(
-            code,
-            signature,
-            sizeof(signature)
-        ))
+
+    if (
+    !GameMemory::IsExecutableAddress(code) ||
+    !GameMemory::IsReadable(code, sizeof(FrontendDialog::CreateYesNoDialogSignature)) ||
+    std::memcmp(code, FrontendDialog::CreateYesNoDialogSignature, sizeof(FrontendDialog::CreateYesNoDialogSignature)))
     {
         return false;
     }

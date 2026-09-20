@@ -1,3 +1,4 @@
+#include "nfs/mw05/vehicle.hpp"
 #include "nfs/vehicle.hpp"
 #include "game/game.hpp"
 
@@ -89,11 +90,14 @@ bool ISimableView::RequestDespawn() const
     using KillFn = void(CPA_THISCALL*)(ISimable*);
     const auto kill = GameMemory::VirtualFunction<KillFn>(m_pNativeSimable, game::slot::SimableKill);
     const auto address = GameMemory::Rebase(game::address::function::SimableKill);
-    static constexpr std::uint8_t signature[] = {0x51, 0x56, 0x8B, 0xF1, 0x57, 0x8D, 0x46, 0xD4};
+
     const auto* code = reinterpret_cast<const void*>(address);
-    if (reinterpret_cast<std::uintptr_t>(kill) != address || !GameMemory::IsExecutableAddress(code) || !
-        GameMemory::IsReadable(code, sizeof(signature)) || std::memcmp(code, signature, sizeof(signature)) != 0 || !
-        GameMemory::IsReadable(m_pNativeSimable, game::layout::SimableKilledExtent))
+    if (
+    reinterpret_cast<std::uintptr_t>(kill) != address || !GameMemory::IsExecutableAddress(code) ||
+    !GameMemory::IsReadable(code, sizeof(game::mw05::Vehicle::SimableKillSignature)) ||
+    std::memcmp(code, game::mw05::Vehicle::SimableKillSignature, sizeof(game::mw05::Vehicle::SimableKillSignature)) !=
+    0 ||
+    !GameMemory::IsReadable(m_pNativeSimable, game::layout::SimableKilledExtent))
     {
         return false;
     }
@@ -146,29 +150,33 @@ bool IVehicleAIView::HasGoal(const char* name) const
     // AICopCar::SetGoal (422480) stores the hash at primary+C4 = IVehicleAI+78.
     // StartRoadBlock (4234A9) and StartPatrol (423341) use BuildStringHash.
     const auto address = GameMemory::Rebase(game::address::function::BuildStringHash);
-    static constexpr std::uint8_t signature[] = {0x8B, 0x44, 0x24, 0x04, 0x85, 0xC0};
-    if (!IsPoliceCar() || !GameMemory::IsReadable(m_pNativeAI, 0x7C) || !
-        GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !GameMemory::IsReadable(
-            reinterpret_cast<void*>(address),
-            sizeof(signature)
-        ) || std::memcmp(reinterpret_cast<void*>(address), signature, sizeof(signature)) != 0)
+
+    if (
+    !IsPoliceCar() || !GameMemory::IsReadable(m_pNativeAI, 0x7C) ||
+    !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) ||
+    !GameMemory::IsReadable(reinterpret_cast<void*>(address), sizeof(game::mw05::Vehicle::GoalHashSignature)) ||
+    std::memcmp(
+    reinterpret_cast<void*>(address),
+    game::mw05::Vehicle::GoalHashSignature,
+    sizeof(game::mw05::Vehicle::GoalHashSignature)) != 0)
     {
         return false;
     }
     const auto hash = reinterpret_cast<std::uint32_t(CPA_CDECL*)(const char*)>(address)(name);
-    return game::Field<std::uint32_t>(m_pNativeAI, 0x78) == hash;
+    return game::Field<std::uint32_t>(m_pNativeAI, game::layout::VehicleAiGoal) == hash;
 }
 
 bool IVehicleAIView::StartPatrol() const
 {
-    static constexpr std::uint8_t signature[] = {0x51, 0x56, 0x8B, 0xF1, 0x8B, 0x06, 0x6A, 0x00};
-    const auto address = GameMemory::Rebase(0x00423320u);
-    if (!IsPoliceCar() || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !
-        GameMemory::IsReadable(reinterpret_cast<void*>(address), sizeof(signature)) || std::memcmp(
-            reinterpret_cast<void*>(address),
-            signature,
-            sizeof(signature)
-        ) != 0)
+
+    const auto address = GameMemory::Rebase(game::address::function::StartPolicePatrol);
+    if (
+    !IsPoliceCar() || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) ||
+    !GameMemory::IsReadable(reinterpret_cast<void*>(address), sizeof(game::mw05::Vehicle::StartPatrolSignature)) ||
+    std::memcmp(
+    reinterpret_cast<void*>(address),
+    game::mw05::Vehicle::StartPatrolSignature,
+    sizeof(game::mw05::Vehicle::StartPatrolSignature)) != 0)
     {
         return false;
     }
@@ -609,4 +617,18 @@ bool IVehicleView::CommitRacerBust() const
     commit(bustState);
     return true;
 }
+bool IVehicleView::IsRacer() const
+{
+    const auto query =
+    GameMemory::VirtualFunction<int(CPA_THISCALL*)(void*)>(m_pNativeVehicle, game::slot::VehicleDriverClass);
+    return query && query(m_pNativeVehicle) == game::vehicle_parameter::RacerDriverClass;
+}
+
+bool IVehicleView::IsStoppedOrUnavailable() const
+{
+    const auto query =
+    GameMemory::VirtualFunction<std::uint8_t(CPA_THISCALL*)(void*)>(m_pNativeVehicle, game::slot::VehicleVisible);
+    return !query || query(m_pNativeVehicle) != 0;
+}
+
 } // namespace cpa::nfs

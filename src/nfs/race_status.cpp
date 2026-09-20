@@ -1,4 +1,5 @@
 #include "nfs/race_status.hpp"
+#include "nfs/mw05/career_race.hpp"
 #include "nfs/mw05/types.hpp"
 #include "nfs/activity.hpp"
 #include "nfs/mw05/constants.hpp"
@@ -16,6 +17,7 @@
 
 namespace cpa::nfs
 {
+using CareerRace = game::mw05::CareerRace;
 namespace
 {
 constexpr int MAX_RACERS = 16;
@@ -341,8 +343,7 @@ bool GRaceStatusView::EnsureCareerRaceWin(native::ISimable* player) const
     {
         return false;
     }
-    constexpr std::uint8_t hashSignature[] = {0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x04, 0x85, 0xC0};
-    constexpr std::uint8_t recordSignature[] = {0x83, 0xEC, 0x10, 0xA1, 0x00, 0xE0, 0x91, 0x00};
+
     const auto matches = [](std::uintptr_t address, const std::uint8_t* bytes, std::size_t size)
     {
         const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
@@ -352,25 +353,24 @@ bool GRaceStatusView::EnsureCareerRaceWin(native::ISimable* player) const
                    size
                ) == 0;
     };
-    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E004u));
-    if (!matches(0x005FAB40u, hashSignature, sizeof(hashSignature)) || !matches(
-            0x00602320u,
-            recordSignature,
-            sizeof(recordSignature)
-        ) || !GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, 0x40))
+    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(CareerRace::Database));
+    if (
+    !matches(CareerRace::EventHash, CareerRace::EventHashSignature, sizeof(CareerRace::EventHashSignature)) ||
+    !matches(CareerRace::RecordResult, CareerRace::RecordResultSignature, sizeof(CareerRace::RecordResultSignature)) ||
+    !GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, CareerRace::DatabaseExtent))
     {
         return false;
     }
     void* database = *slot;
-    const auto count = game::Field<std::uint32_t>(database, 0);
-    auto* records = game::Field<std::uint8_t*>(database, 0x3C);
-    if (!count || count > 4096u || !GameMemory::IsReadable(records, count * 0x10u))
+    const auto count = game::Field<std::uint32_t>(database, CareerRace::RecordCount);
+    auto* records = game::Field<std::uint8_t*>(database, CareerRace::Records);
+    if (
+    !count || count > CareerRace::MaximumRecords || !GameMemory::IsReadable(records, count * CareerRace::RecordSize))
     {
         return false;
     }
-    const auto hash = reinterpret_cast<std::uint32_t(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x005FAB40u))(
-        GetParameters()
-    );
+    const auto hash =
+    reinterpret_cast<std::uint32_t(CPA_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::EventHash))(GetParameters());
     if (!hash)
     {
         return false;
@@ -378,7 +378,7 @@ bool GRaceStatusView::EnsureCareerRaceWin(native::ISimable* player) const
     bool hasRecordSlot = false;
     for (std::uint32_t i = 0; i < count; ++i)
     {
-        const auto key = game::Field<std::uint32_t>(records + i * 0x10u, 0);
+        const auto key = game::Field<std::uint32_t>(records + i * CareerRace::RecordSize, CareerRace::RecordKey);
         if (!key || key == hash)
         {
             hasRecordSlot = true;
@@ -394,11 +394,11 @@ bool GRaceStatusView::EnsureCareerRaceWin(native::ISimable* player) const
     {
         for (std::uint32_t i = 0; i < count; ++i)
         {
-            const auto* record = records + i * 0x10u;
-            const auto key = game::Field<std::uint32_t>(record, 0);
+            const auto* record = records + i * CareerRace::RecordSize;
+            const auto key = game::Field<std::uint32_t>(record, CareerRace::RecordKey);
             if (key == hash)
             {
-                return (game::Field<std::uint32_t>(record, 4) & 2u) != 0;
+                return (game::Field<std::uint32_t>(record, CareerRace::RecordFlags) & CareerRace::WonFlag) != 0;
             }
             if (!key)
             {
@@ -418,7 +418,7 @@ bool GRaceStatusView::EnsureCareerRaceWin(native::ISimable* player) const
     {
         return false;
     }
-    reinterpret_cast<void(CPA_THISCALL*)(void*, bool)>(GameMemory::Rebase(0x00602320u))(database, true);
+    reinterpret_cast<void(CPA_THISCALL*)(void*, bool)>(GameMemory::Rebase(CareerRace::RecordResult))(database, true);
     return won();
 }
 
@@ -454,52 +454,57 @@ int GRaceStatusView::GetBlacklistOpponentBin() const
     // Frontend-launched races are clones with mIndex == nullptr (602680).
     // Use the native attribute fallback too; a compact-index-only check
     // would accidentally send precisely those duels to ordinary standings.
-    constexpr std::uint8_t rivalSignature[] = {0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x04, 0x85, 0xC0};
-    const auto* rivalCode = reinterpret_cast<const void*>(GameMemory::Rebase(0x005FBD90u));
-    void* index = game::Field<void*>(parameters, 4);
-    if ((index && !GameMemory::IsReadable(index, 0x1C)) || (
-            !index && !GameMemory::IsReadable(game::Field<void*>(parameters, 8), 0x14)) || !
-        GameMemory::IsExecutableAddress(rivalCode) || !GameMemory::IsReadable(rivalCode, sizeof(rivalSignature)) ||
-        std::memcmp(rivalCode, rivalSignature, sizeof(rivalSignature)))
+
+    const auto* rivalCode = reinterpret_cast<const void*>(GameMemory::Rebase(CareerRace::IsRivalRace));
+    void* index = game::Field<void*>(parameters, CareerRace::ParametersIndex);
+    if (
+    (index && !GameMemory::IsReadable(index, CareerRace::IndexExtent)) ||
+    (!index && !GameMemory::IsReadable(game::Field<void*>(parameters, CareerRace::ParametersAttributes), CareerRace::AttributesExtent)) ||
+    !GameMemory::IsExecutableAddress(rivalCode) ||
+    !GameMemory::IsReadable(rivalCode, sizeof(CareerRace::IsRivalRaceSignature)) ||
+    std::memcmp(rivalCode, CareerRace::IsRivalRaceSignature, sizeof(CareerRace::IsRivalRaceSignature)))
     {
         return 0;
     }
-    if (!reinterpret_cast<bool(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x005FBD90u))(parameters))
+    if (!reinterpret_cast<bool(CPA_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::IsRivalRace))(parameters))
     {
         return 0;
     }
-    constexpr std::uint8_t signature[] = {0x6A, 0, 0x68, 0x62, 0x30, 0xE2, 0x6C};
-    const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(0x005DCEA0u));
-    if (!GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(signature)) || std::memcmp(
-            code,
-            signature,
-            sizeof(signature)
-        ))
+
+    const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(CareerRace::BinNumber));
+    if (
+    !GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(CareerRace::BinNumberSignature)) ||
+    std::memcmp(code, CareerRace::BinNumberSignature, sizeof(CareerRace::BinNumberSignature)))
     {
         return 0;
     }
     // Status+196C follows the RACER profile, even when another police case
     // was selected. Match the event's parent vault instead, as the native
     // cross-bin check does at 5FDCEF..5FDCF3 (params+0C == bin+14).
-    auto* slot = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E004u));
-    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, 0x28))
+    auto* slot = reinterpret_cast<void**>(GameMemory::Rebase(CareerRace::Database));
+    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, CareerRace::DatabaseBinsExtent))
     {
         return 0;
     }
-    const auto count = game::Field<std::uint32_t>(*slot, 0x20);
-    auto* bins = game::Field<std::uint8_t*>(*slot, 0x24);
-    void* parent = game::Field<void*>(parameters, 0x0C);
-    if (!parent || !count || count > 32u || !GameMemory::IsReadable(bins, count * 0x1Cu))
+    const auto count = game::Field<std::uint32_t>(*slot, CareerRace::BinCount);
+    auto* bins = game::Field<std::uint8_t*>(*slot, CareerRace::Bins);
+    void* parent = game::Field<void*>(parameters, CareerRace::ParametersParent);
+    if (
+    !parent || !count || count > CareerRace::MaximumBins || !GameMemory::IsReadable(bins, count * CareerRace::BinSize))
     {
         return 0;
     }
     for (std::uint32_t i = 0; i < count; ++i)
     {
-        void* bin = bins + i * 0x1Cu;
-        if (game::Field<void*>(bin, 0x14) == parent)
+        void* bin = bins + i * CareerRace::BinSize;
+        if (game::Field<void*>(bin, CareerRace::BinParent) == parent)
         {
-            const int number = reinterpret_cast<int(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x005DCEA0u))(bin);
-            return number >= 1 && number <= 15 ? number : 0;
+            const int number =
+            reinterpret_cast<int(CPA_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::BinNumber))(bin);
+            return number >= static_cast<int>(CareerRace::FirstBlacklistBin) &&
+                   number <= static_cast<int>(CareerRace::LastBlacklistBin)
+                   ? number
+                   : 0;
         }
     }
     return 0;
@@ -509,45 +514,50 @@ bool GRaceStatusView::IsFinalBossRace() const
 {
     if (!GetBlacklistOpponentBin()) return false;
     auto* parameters = GetParameters();
-    const auto* record = game::Field<const std::uint8_t*>(parameters, 4);
-    if (!GameMemory::IsReadable(record, 0x18)) return false;
+    const auto* record = game::Field<const std::uint8_t*>(parameters, CareerRace::ParametersIndex);
+    if (!GameMemory::IsReadable(record, CareerRace::EventRecordExtent))
+        return false;
 
     // The native rival list is read at 60325E/603277. Its entries resolve
     // to career event keys (601020 -> 5FAB40), not activity keys.
-    constexpr std::uint8_t countSignature[] = {0x6A, 0xFF, 0x68, 0xD8, 0x4B, 0x87, 0x00};
-    constexpr std::uint8_t keySignature[] = {0x8B, 0x44, 0x24, 0x04, 0x50, 0x68, 0xAA, 0x74, 0xA1, 0xD5};
-    const auto* countCode = reinterpret_cast<const void*>(GameMemory::Rebase(0x005D97A0u));
-    const auto* keyCode = reinterpret_cast<const void*>(GameMemory::Rebase(0x00601020u));
-    if (!GameMemory::IsExecutableAddress(countCode) || !GameMemory::IsExecutableAddress(keyCode) ||
-        !GameMemory::IsReadable(countCode, sizeof(countSignature)) ||
-        !GameMemory::IsReadable(keyCode, sizeof(keySignature)) ||
-        std::memcmp(countCode, countSignature, sizeof(countSignature)) ||
-        std::memcmp(keyCode, keySignature, sizeof(keySignature))) return false;
 
-    auto* slot = reinterpret_cast<void**>(GameMemory::Rebase(0x0091E004u));
-    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, 0x28)) return false;
-    const auto count = game::Field<std::uint32_t>(*slot, 0x20);
-    auto* bins = game::Field<std::uint8_t*>(*slot, 0x24);
-    if (!count || count > 32u || !GameMemory::IsReadable(bins, count * 0x1Cu)) return false;
+    const auto* countCode = reinterpret_cast<const void*>(GameMemory::Rebase(CareerRace::RivalRaceCount));
+    const auto* keyCode = reinterpret_cast<const void*>(GameMemory::Rebase(CareerRace::RivalRaceKey));
+    if (
+    !GameMemory::IsExecutableAddress(countCode) || !GameMemory::IsExecutableAddress(keyCode) ||
+    !GameMemory::IsReadable(countCode, sizeof(CareerRace::RivalRaceCountSignature)) ||
+    !GameMemory::IsReadable(keyCode, sizeof(CareerRace::RivalRaceKeySignature)) ||
+    std::memcmp(countCode, CareerRace::RivalRaceCountSignature, sizeof(CareerRace::RivalRaceCountSignature)) ||
+    std::memcmp(keyCode, CareerRace::RivalRaceKeySignature, sizeof(CareerRace::RivalRaceKeySignature)))
+        return false;
+
+    auto* slot = reinterpret_cast<void**>(GameMemory::Rebase(CareerRace::Database));
+    if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot, CareerRace::DatabaseBinsExtent))
+        return false;
+    const auto count = game::Field<std::uint32_t>(*slot, CareerRace::BinCount);
+    auto* bins = game::Field<std::uint8_t*>(*slot, CareerRace::Bins);
+    if (!count || count > CareerRace::MaximumBins || !GameMemory::IsReadable(bins, count * CareerRace::BinSize))
+        return false;
     for (std::uint32_t i = 0; i < count; ++i)
     {
-        void* bin = bins + i * 0x1Cu;
-        if (game::Field<void*>(bin, 0x14) != game::Field<void*>(parameters, 0x0C)) continue;
-        const auto races = reinterpret_cast<unsigned(CPA_THISCALL*)(void*)>(
-            GameMemory::Rebase(0x005D97A0u))(bin);
-        if (!races || races > 32u) return false;
+        void* bin = bins + i * CareerRace::BinSize;
+        if (
+        game::Field<void*>(bin, CareerRace::BinParent) != game::Field<void*>(parameters, CareerRace::ParametersParent))
+            continue;
+        const auto races =
+        reinterpret_cast<unsigned(CPA_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::RivalRaceCount))(bin);
+        if (!races || races > CareerRace::MaximumRivalRaces)
+            return false;
         const auto lastKey = reinterpret_cast<std::uint32_t(CPA_THISCALL*)(void*, unsigned)>(
-            GameMemory::Rebase(0x00601020u))(bin, races - 1u);
-        return lastKey && lastKey == game::Field<std::uint32_t>(record, 0x14);
+        GameMemory::Rebase(CareerRace::RivalRaceKey))(bin, races - 1u);
+        return lastKey && lastKey == game::Field<std::uint32_t>(record, CareerRace::EventRecordKey);
     }
     return false;
 }
 
 bool GRaceStatusView::CanLeavePoliceOperation() const
 {
-    constexpr std::uint8_t construct[] = {0x51, 0x56, 0x8D, 0x44, 0x24, 0x04, 0x50, 0x8B, 0xF1};
-    constexpr std::uint8_t send[] = {0x6A, 0xFF, 0x68, 0x5F, 0xA0, 0x87, 0};
-    constexpr std::uint8_t unpause[] = {0x8B, 0xC1, 0xC7, 0x40, 0x04, 0x10, 0, 0, 0};
+
     const auto matches = [](std::uintptr_t address, const std::uint8_t* bytes, std::size_t size)
     {
         const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
@@ -558,12 +568,20 @@ bool GRaceStatusView::CanLeavePoliceOperation() const
                ) == 0;
     };
     return IsValid() && !IsLoading() && GetPlayMode() == eRPM_Racing &&
-           matches(0x00510840u, construct, sizeof(construct)) && matches(0x00654AF0u, send, sizeof(send)) &&
-           matches(0x00625870u, unpause, sizeof(unpause)) && matches(
-               game::address::function::AllocateEvent,
-               profile::kExpectedAllocateEventPrologue,
-               sizeof(profile::kExpectedAllocateEventPrologue)
-           );
+           matches(
+           CareerRace::ConstructAbandonedMessage,
+           CareerRace::ConstructAbandonedMessageSignature,
+           sizeof(CareerRace::ConstructAbandonedMessageSignature)) &&
+           matches(
+           CareerRace::SendRaceFlowMessage, CareerRace::SendRaceFlowMessageSignature, sizeof(CareerRace::SendRaceFlowMessageSignature)) &&
+           matches(
+           CareerRace::ConstructUnpauseEvent,
+           CareerRace::ConstructUnpauseEventSignature,
+           sizeof(CareerRace::ConstructUnpauseEventSignature)) &&
+           matches(
+           game::address::function::AllocateEvent,
+           profile::kExpectedAllocateEventPrologue,
+           sizeof(profile::kExpectedAllocateEventPrologue));
 }
 
 bool GRaceStatusView::LeavePoliceOperation() const
@@ -576,15 +594,17 @@ bool GRaceStatusView::LeavePoliceOperation() const
     // MNotifyRaceAbandoned to the race-flow recipient. The script owns world
     // teardown. Deliberately omit 603220: it erases the RACER's rival-series
     // records. This path is for failed police operations, never boss victories.
-    void* event = reinterpret_cast<TAllocateEvent>(GameMemory::Rebase(game::address::function::AllocateEvent))(8u);
-    if (!GameMemory::IsReadable(event, 8u))
+    void* event = reinterpret_cast<TAllocateEvent>(GameMemory::Rebase(game::address::function::AllocateEvent))(
+    CareerRace::UnpauseEventSize);
+    if (!GameMemory::IsReadable(event, CareerRace::UnpauseEventSize))
     {
         return false;
     }
-    reinterpret_cast<void*(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x00625870u))(event);
-    alignas(4) std::uint32_t message[4]{};
-    reinterpret_cast<void*(CPA_THISCALL*)(void*)>(GameMemory::Rebase(0x00510840u))(message);
-    reinterpret_cast<void(CPA_THISCALL*)(void*, std::uint32_t)>(GameMemory::Rebase(0x00654AF0u))(message, 0x20D60DBFu);
+    reinterpret_cast<void*(CPA_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructUnpauseEvent))(event);
+    alignas(CareerRace::MessageAlignment) std::uint32_t message[CareerRace::AbandonedMessageWords]{};
+    reinterpret_cast<void*(CPA_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructAbandonedMessage))(message);
+    reinterpret_cast<void(CPA_THISCALL*)(void*, std::uint32_t)>(GameMemory::Rebase(CareerRace::SendRaceFlowMessage))(
+    message, CareerRace::RaceFlowRecipient);
     return true;
 }
 

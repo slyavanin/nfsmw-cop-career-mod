@@ -7,6 +7,10 @@
 
 namespace game::slot
 {
+inline constexpr std::size_t SimableOwnerHandle = 13;
+inline constexpr std::size_t CopManagerVehicleSpawningEnabled = 1;
+inline constexpr std::size_t FEObjectClone = 1;
+
 inline constexpr std::size_t FrontendScreenVirtualCount = 5u;
 inline constexpr std::size_t FrontendControllerVirtualCount = 17u;
 inline constexpr std::size_t IconOptionVirtualCount = 2;

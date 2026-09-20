@@ -1,5 +1,6 @@
 #include "frontend/frontend_system.hpp"
 #include "game/game.hpp"
+#include "nfs/race_hud.hpp"
 
 namespace cpa
 {
@@ -51,7 +52,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
             g_pGame->pHUD->Hud().HideCustomTargetPanel();
             g_pGame->pSound->OnServiceFrontendOpening();
             if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
-                g_pGame->pFrontend->GetPackage("HUD_SingleRace.fng").SetObjectVisible(0x2269D232u, false);
+                nfs::RaceHud().SetMilestonesVisible(false);
         }
     }
     if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))

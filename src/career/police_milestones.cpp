@@ -198,39 +198,13 @@ void Overview(const char* name, unsigned)
     // regardless of the racer rival selected by the native overview.
     const auto index = PoliceCampaignDirector::CaseIndexForBin(state.nCurrentBin);
     if (index >= PoliceCampaignCaseCount) return;
-    const auto package = g_pGame->pFrontend->GetPackage(name);
-    package.SetLiteralTextNode(0x0A4E0084u, Text("Service milestones", L"Служебные задания").c_str());
-    char value[96]{};
-    auto number = [&](std::uint32_t hash, unsigned count)
-    {
-        std::snprintf(value, sizeof(value), "%u", count);
-        package.SetLiteralTextNode(hash, value);
-    };
-    // Leave race wins/requirements with the native overview: RaceSheet uses
-    // those same event completion records, not the police operation mask.
-    number(0xD802FBA8u, static_cast<unsigned>(PoliceCampaignDirector::CompletedMilestones(state, index)));
-    number(0x7242962Eu, PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin).requiredMilestones);
+    const auto completed = static_cast<unsigned>(PoliceCampaignDirector::CompletedMilestones(state, index));
+    const auto required = PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin).requiredMilestones;
     const auto requiredXP = PoliceCampaignDirector::RequiredCaseExperience(state.nCurrentBin);
-    nfs::SetPoliceOverviewChecks(name,
-        PoliceCampaignDirector::CompletedMilestones(state, index) >= PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin).requiredMilestones,
-        state.nCaseExperience[index] >= requiredXP);
-    // Current and Target are separate native columns, switched by the menu.
-    std::snprintf(value, sizeof(value), "%lu XP", static_cast<unsigned long>(state.nCaseExperience[index]));
-    package.SetLiteralTextNode(0x322B18F9u, value);
-    std::snprintf(value, sizeof(value), "%lu XP", static_cast<unsigned long>(requiredXP));
-    package.SetLiteralTextNode(0x055C6E5Fu, value);
-    const auto label = Text("Case XP", L"Опыт по делу");
-    // FrontB SafeHouse and compressed InGame overview use different labels;
-    // the latter has a second text node for the alternate presentation.
-    for (const auto hash : {0x8EF2B615u, 0x8EF2B617u, 0x323A23D7u})
-        package.SetLiteralTextNode(hash, label.c_str());
-    std::snprintf(value, sizeof(value), "%s: %lu", label.c_str(),
-        static_cast<unsigned long>(state.nCaseExperience[index]));
-    package.SetLiteralTextNode(0xEB406FECu, value); // Native header statistic.
-    package.FitTextWidth(0xEB406FECu, 240.0f, 1.0f);
-    // This is the visible in-game header statistic, not an eligibility hint.
-    package.SetLiteralTextNode(0xF91A59F6u, value);
-    package.FitTextWidth(0xF91A59F6u, 240.0f, 1.0f);
+    const nfs::MilestoneOverviewScreen screen(name);
+    screen.SetMilestones(Text("Service milestones", L"Служебные задания").c_str(), completed, required);
+    nfs::SetPoliceOverviewChecks(name, completed >= required, state.nCaseExperience[index] >= requiredXP);
+    screen.SetExperience(Text("Case XP", L"Опыт по делу").c_str(), state.nCaseExperience[index], requiredXP);
 }
 } // namespace
 
@@ -326,11 +300,14 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
     if (!pursuit.IsValid()) return display;
     const auto completed = PoliceCampaignDirector::CompletedMilestones(state, caseIndex);
     display.visible = true;
-    display.icons[0] = assignment == static_cast<unsigned>(PoliceMilestone::QuickArrest) ? 0x831B7EBEu :
-                       assignment == static_cast<unsigned>(PoliceMilestone::Heat) ? 0xC30EA0A9u : 0x37597C4Eu;
+    display.icons[0] = assignment == static_cast<unsigned>(PoliceMilestone::QuickArrest)
+                       ? nfs::InGameMilestoneIcon(nfs::MilestoneIcon::QuickArrest)
+                       : assignment == static_cast<unsigned>(PoliceMilestone::Heat)
+                         ? nfs::InGameMilestoneIcon(nfs::MilestoneIcon::Heat)
+                         : nfs::InGameMilestoneIcon(nfs::MilestoneIcon::Arrest);
     for (std::size_t i = 1; i < display.icons.size() && i <= completed; ++i)
     {
-        display.icons[i] = 0x028FEADDu;
+        display.icons[i] = nfs::InGameMilestoneIcon(nfs::MilestoneIcon::Completed);
         display.iconCompleted[i] = true;
     }
     std::snprintf(display.completed, sizeof(display.completed), "%u/%u", static_cast<unsigned>(completed),

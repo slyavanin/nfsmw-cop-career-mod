@@ -1,3 +1,4 @@
+#include "nfs/mw05/quick_race_options.hpp"
 #include "nfs/quick_race_options.hpp"
 
 #include "core/code_patch.hpp"
@@ -46,11 +47,7 @@ bool CQuickRaceOptions::Install(const Callbacks& callbacks)
     const auto* table = Native<const std::uintptr_t*>(qr::TrafficToggleVtable);
     // Verify all slots before copying the native toggle ABI. Only React and
     // Refresh are replaced; in particular the game retains its own delete.
-    static constexpr std::uintptr_t expected[] = {
-        0x007B4BC0u, 0x007AC2A0u, 0x00574540u, 0x007AC310u, 0x00589390u,
-        0x005745B0u, 0x005745F0u, 0x00589410u, 0x00589440u, 0x00574630u,
-        0x00574660u, 0x0051A6C0u, 0x00574480u, 0x005744E0u, 0x00574670u
-    };
+    constexpr auto& expected = qr::ExpectedTrafficToggleVtable;
     if (!GameMemory::IsReadable(table, sizeof(expected)))
     {
         return false;
@@ -64,15 +61,16 @@ bool CQuickRaceOptions::Install(const Callbacks& callbacks)
         }
         m_vtable[i] = table[i];
     }
-    static constexpr std::uint8_t constructor[] = {0x8A, 0x54, 0x24, 0x04, 0x8B, 0xC1, 0x33, 0xC9};
-    static constexpr std::uint8_t add[] = {0x83, 0xEC, 0x08, 0x56, 0x8B, 0xF1};
-    static constexpr std::uint8_t select[] = {0x55, 0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x2C};
-    static constexpr std::uint8_t language[] = {0x56, 0x8B, 0x74, 0x24, 0x08, 0x85, 0xF6};
-    if (!GameMemory::MatchesBytes(Native<const void*>(qr::ConstructToggle), constructor) ||
-        !GameMemory::MatchesBytes(Native<const void*>(qr::AddToggle), add) ||
-        !GameMemory::MatchesBytes(Native<const void*>(qr::SelectOption), select) ||
-        !GameMemory::MatchesBytes(Native<const void*>(qr::SetTextLanguageHash), language) ||
-        !GameMemory::IsExecutableAddress(Native<const void*>(qr::Allocate)))
+
+    if (
+    !GameMemory::MatchesBytes(
+    Native<const void*>(qr::ConstructToggle), game::mw05::QuickRaceOptions::ConstructToggleSignature) ||
+    !GameMemory::MatchesBytes(Native<const void*>(qr::AddToggle), game::mw05::QuickRaceOptions::AddToggleSignature) ||
+    !GameMemory::MatchesBytes(
+    Native<const void*>(qr::SelectOption), game::mw05::QuickRaceOptions::SelectOptionSignature) ||
+    !GameMemory::MatchesBytes(
+    Native<const void*>(qr::SetTextLanguageHash), game::mw05::QuickRaceOptions::SetTextLanguageHashSignature) ||
+    !GameMemory::IsExecutableAddress(Native<const void*>(qr::Allocate)))
     {
         return false;
     }

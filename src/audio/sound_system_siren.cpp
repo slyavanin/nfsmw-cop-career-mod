@@ -1,3 +1,4 @@
+#include "nfs/race_hud.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
 #include "nfs/mw05/types.hpp"
@@ -81,7 +82,7 @@ void CSoundSystem::OnSetSoundControlFlag(int enabled, int flagIndex, int source)
         // overlay here instead of keeping a HudWidgetArray pointer alive.
         g_pGame->pHUD->Hud().HideCustomTargetPanel();
         if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
-            g_pGame->pFrontend->GetPackage("HUD_SingleRace.fng").SetObjectVisible(0x2269D232u, false);
+            nfs::RaceHud().SetMilestonesVisible(false);
         if (g_pGame->pPlatform->Configuration().m_bSirenEnabled)
         {
             SetPlayerSirenMixerMuted(true);
