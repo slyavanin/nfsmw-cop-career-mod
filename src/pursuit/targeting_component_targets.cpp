@@ -1043,6 +1043,12 @@ void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
         }
         ++policeCount;
         const auto copAi = g_pGame->pAI->GetVehicleAI(ai);
+        // Helicopters remain native pursuit participants, but their goals and
+        // lifecycle must not pass through AICopCar patrol/target repair.
+        if (!copAi.IsPoliceCar())
+        {
+            continue;
+        }
         if (copAi.HasGoal("AIGoalStaticRoadBlock") || copAi.HasGoal("AIGoalHeliRoadBlock"))
         {
             // Native roadblock AI owns formation, release and chase hand-off.
