@@ -1,5 +1,7 @@
 #include "game/game.hpp"
 #include "nfs/racer_catchup.hpp"
+#include "nfs/racer_recovery.hpp"
+#include "nfs/race_results.hpp"
 
 #include "nfs/mw05/executable_profile.hpp"
 #include "runtime/constants/runtime_constants.hpp"
@@ -63,6 +65,8 @@ DWORD CGame::Initialize()
         pPlatform->DebugWrite("Police Career main-menu entry could not be installed");
     }
     pPlatform->HookInstaller().InstallFEPackageStartupHook();
+    if (!nfs::InstallRaceResultsPresentation([] { g_pGame->pHUD->OnRaceResultsRefreshed(); }))
+        pPlatform->LogMessage("Police race results unavailable: native refresh signature mismatch");
     if (!pPlatform->Hooks().m_bFEPackageStartupInstalled || !pFrontend->InstallQuickRaceRoleOption())
     {
         pPlatform->LogMessage("Quick Race role option unavailable: native frontend signature or startup hook mismatch");
@@ -135,6 +139,11 @@ DWORD CGame::Initialize()
             : "racer catch-up profile mismatch or patch failure; native behavior retained where unpatched"
     );
     pPlatform->HookInstaller().InstallOffRoadPerpetratorGuard();
+    pPlatform->DebugWrite(
+        nfs::RacerRecovery::Install()
+            ? "recovering AI racers use one-second native arrest progression"
+            : "recovery arrest hook unsupported; native behavior retained"
+    );
     pPlatform->InstallFinalAudioSnapshotHook();
     pPlatform->HookInstaller().InstallSoundControlFlagHook();
     pPlatform->HookInstaller().InstallNotifyRaceFinishedDetour();

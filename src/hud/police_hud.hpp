@@ -20,12 +20,25 @@ namespace cpa
 struct SPoliceHUDPanelModel
 {
     bool m_bAssignedPursuitTarget = false;
+    bool m_bRaceObjective = false;
     static constexpr std::size_t kTargetCapacity = 192;
     char m_szTarget[kTargetCapacity]{};
     static constexpr std::size_t kHeatCapacity = 24;
     char m_szHeat[kHeatCapacity]{};
     static constexpr std::size_t kStatusCapacity = 64;
     char m_szStatus[kStatusCapacity]{};
+};
+
+struct PoliceRacePanel
+{
+    int rowCount = 0;
+    int selectedRow = -1;
+    float arrestProgress = -1.0f;
+    char title[96]{};
+    char count[96]{};
+    char action[192]{};
+    char hint[96]{};
+    char rows[8][192]{};
 };
 
 struct SPoliceHUDState
@@ -65,6 +78,11 @@ public:
     bool ApplyPoliceMinimapStyle(nfs::CHudMinimap& minimap, bool bPursuitActive);
     void HidePlayerPursuitMeters(nfs::CHudWidgetArray& hud);
     bool UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPanelModel& model);
+    bool UpdateRaceResults(const PoliceRacePanel& model);
+    bool UpdateRacePanel(const PoliceRacePanel& model);
+    void HideRacePanel();
+    void SuppressStockRaceBoard();
+    void RestoreStockRaceBoard();
     void HideTargetPanel(nfs::CHudWidgetArray& hud);
     // Pause entry can happen after HudWidgetArray has stopped ticking.
     void HideCustomTargetPanel();
@@ -83,6 +101,7 @@ private:
     void ForgetTargetPanel();
     nfs::CFEngPackage m_package;
     SPoliceHUDState m_state;
+    bool m_raceBoardHidden = false;
     std::deque<std::string> m_arrestNotices;
     DWORD m_arrestNoticeAt = 0u;
     bool m_arrestNoticeVisible = false;

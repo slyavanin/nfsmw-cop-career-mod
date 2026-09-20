@@ -335,9 +335,9 @@ bool GRaceStatusView::PublishPoliceResult(native::ISimable* pPlayer, bool bVicto
     return player.PublishFinished();
 }
 
-bool GRaceStatusView::EnsureBlacklistRaceWin(native::ISimable* player) const
+bool GRaceStatusView::EnsureCareerRaceWin(native::ISimable* player) const
 {
-    if (!GetBlacklistOpponentBin() || !FindRacer(player).IsFinished())
+    if (GetContext() != RaceContext::Career || !GetParameters() || !FindRacer(player).IsFinished())
     {
         return false;
     }
@@ -412,7 +412,7 @@ bool GRaceStatusView::EnsureBlacklistRaceWin(native::ISimable* player) const
         return true;
     }
     // The normal finish path can skip RecordRaceResult. Re-establish the
-    // arrested-opponent outcome before its finished-human-winner lookup
+    // police objective outcome before its finished-human-winner lookup
     // (5EB4E0), then use the same recorder as 611CB4. No rewards are replayed.
     if (!PublishPoliceResult(player, true))
     {

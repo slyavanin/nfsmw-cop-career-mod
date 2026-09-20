@@ -1,4 +1,5 @@
 #include "race/police_race_controller.hpp"
+#include <algorithm>
 
 namespace cpa
 {
@@ -47,6 +48,7 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
     arrestedCount_ = roster.arrested;
     escapedCount_ = roster.escaped;
     disabledCount_ = roster.disabledWithoutArrest;
+    requiredArrests_ = roster.requiredArrests;
     update.objectiveChanged = previousOpponents != opponentCount_ || previousArrested != arrestedCount_ ||
                               previousEscaped != escapedCount_ || previousDisabled != disabledCount_;
 
@@ -64,11 +66,11 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
         }
         else if (opponentCount_ > 0 && arrestedCount_ + escapedCount_ + disabledCount_ >= opponentCount_)
         {
-            // A racer that crosses the finish line is no longer a valid
-            // pursuit target, but the police objective continues for the
-            // remaining racers. Resolve the race as a defeat only after no
-            // arrestable opponent remains.
-            outcome_ = PoliceRaceOutcome::FailurePending;
+            // Keep remaining suspects available for additional arrests.
+            // Escapes cannot revoke a fulfilled arrest quota.
+            outcome_ = arrestedCount_ >= RequiredArrestCount()
+                           ? PoliceRaceOutcome::VictoryPending
+                           : PoliceRaceOutcome::FailurePending;
         }
     }
 
@@ -92,6 +94,7 @@ void PoliceRaceController::Reset()
     arrestedCount_ = 0;
     escapedCount_ = 0;
     disabledCount_ = 0;
+    requiredArrests_ = 0;
 }
 
 void PoliceRaceController::MarkFinalized()
@@ -131,5 +134,10 @@ int PoliceRaceController::OpponentCount() const
 int PoliceRaceController::ArrestedCount() const
 {
     return arrestedCount_;
+}
+
+int PoliceRaceController::RequiredArrestCount() const
+{
+    return requiredArrests_ > 0 ? std::min(requiredArrests_, opponentCount_) : opponentCount_;
 }
 } // namespace cpa

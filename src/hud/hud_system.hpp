@@ -60,12 +60,25 @@ public:
         return CHudMinimap(object);
     }
 
+    void ResetRacePanelClock() { m_racePanelTick = 0; }
+    void OnRaceResultsRefreshed();
+    void OnFrontendPackageReady(const char* name);
+    void CaptureRaceResult(bool victory, int arrested, int escaped);
     void SetPolicePlayerMinimapClassification(bool enabled);
     void OnHudTick(void* self, std::uint32_t argument1, std::uint32_t argument2);
     void* OnHudPackageLoad(void* manager, const char* packageName, std::uint32_t category);
     void OnMinimapTick(void* self, void* player);
 
 private:
+    bool UpdateRacePanel();
+    PoliceRacePanel m_raceResult{};
+    bool m_hasRaceResult = false;
+    DWORD m_racePanelElapsed = 0;
+    DWORD m_racePanelTick = 0;
+    std::uint32_t m_raceStartingExperience = 0;
+    native::GRaceParameters* m_panelEvent = nullptr;
+    char m_raceNames[16][96]{};
+
     void InstallAbilityKeyPatches();
     void ApplyPolicePlayerMinimapStyle(CHudMinimap& minimap);
     void LogFocusedTarget(const PursuitTargetContext* target);

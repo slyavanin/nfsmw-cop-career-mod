@@ -1,15 +1,30 @@
 #include "race/race_system.hpp"
+#include "game/game.hpp"
 #include "nfs/enums/race_status_enums.hpp"
 
 namespace cpa::runtime
 {
+PoliceObjectiveSettings CRaceSystem::CurrentObjective() const
+{
+    const auto race = GetStatus();
+    return g_pGame->pPlatform->Configuration().m_objectives.ForRace(
+        race.GetRaceType(), race.GetBlacklistOpponentBin() != 0
+    );
+}
+
+bool CRaceSystem::UsesStandardRacerRules() const
+{
+    return !GetStatus().IsFreeroam() && CurrentObjective().nativeRules;
+}
+
 bool CRaceSystem::UpdatePoliceRaceObjective(
     native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now
 )
 {
     if (UsesStandardRacerRules())
     {
-        return UpdateDragRace(playerVehicle, playerSimable, now, static_cast<int>(nfs::RaceType::Drag));
+        m_race.Reset();
+        return false;
     }
     if (!PoliceArrestRaceActive())
     {

@@ -36,6 +36,7 @@ public:
     PoliceRaceOutcome Outcome() const;
     int OpponentCount() const;
     int ArrestedCount() const;
+    int RequiredArrestCount() const;
 
 private:
     native::GRaceParameters* eventIdentity_ = nullptr;
@@ -45,5 +46,6 @@ private:
     int arrestedCount_ = 0;
     int escapedCount_ = 0;
     int disabledCount_ = 0;
+    int requiredArrests_ = 0;
 };
 } // namespace cpa

@@ -7,6 +7,7 @@
 
 #include "nfs/hud_widgets.hpp"
 #include "race/police_race.hpp"
+#include "race/types/police_objective_settings.hpp"
 #include "race/police_race_controller.hpp"
 #include "race/types/race_state.hpp"
 #include "world/world_vehicle_ref.hpp"
@@ -69,6 +70,7 @@ public:
     }
 
     bool RaceIsActive();
+    PoliceObjectiveSettings CurrentObjective() const;
     bool UsesStandardRacerRules() const;
     native::GRaceParameters* RaceParameters();
     bool PoliceArrestRaceActive();
@@ -81,6 +83,7 @@ public:
     int OnNotifyRaceFinished(native::ISimable* racerSimable);
     void ClearFinishedVehicles();
     void OnWorldUnloading();
+    void SynchronizeRaceLifecycle();
     void UpdateFinishedVehicles(DWORD now);
     bool IsStoppedFinishedVehicle(native::IVehicle* vehicle) const;
 
@@ -116,6 +119,9 @@ private:
     bool IsCurrentFinishedVehicle(const FinishedVehicle& entry) const;
     void StopFinishedVehicle(native::ISimable* simable);
     std::array<FinishedVehicle, kMaxRaceEntries> m_finishedVehicles{};
+
+    native::GRaceParameters* m_observedRaceEvent = nullptr;
+    bool m_observedRacing = false;
 
     CPoliceRace m_race;
     RaceState m_raceState;

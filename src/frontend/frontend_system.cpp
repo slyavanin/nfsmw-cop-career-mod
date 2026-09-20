@@ -96,6 +96,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
         if (g_pGame->pPlatform->pMemory->IsReadable(name, sizeof("Car_Select.fng")))
         {
             m_dialog.OnPackageReady(name);
+            g_pGame->pHUD->OnFrontendPackageReady(name);
             g_pGame->pCareer->pGarage->OnPackageReady(name);
         }
     }

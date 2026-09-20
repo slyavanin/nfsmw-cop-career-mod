@@ -66,8 +66,8 @@ public:
     bool SetActivelyRacing(bool bActive) const;
     // Publish standings only; this does not advance the native race scenario.
     bool PublishPoliceResult(native::ISimable* pPlayer, bool bVictory) const;
-    // Verify/record the career win without replaying finish rewards.
-    bool EnsureBlacklistRaceWin(native::ISimable* player) const;
+    // Verify/record the native career event win without replaying finish rewards.
+    bool EnsureCareerRaceWin(native::ISimable* player) const;
 
     native::GRaceParameters* GetParameters() const;
     int GetRaceType() const;
