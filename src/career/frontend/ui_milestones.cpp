@@ -1,3 +1,4 @@
+#include "frontend/frontend_screen.hpp"
 #include "career/frontend/ui_milestones.hpp"
 #include "platform/mw05/audio_objects.hpp"
 #include "platform/mw05/milestone_menu.hpp"
@@ -11,7 +12,7 @@ void* grid)
 }
 const char* UIMilestonesView::GetPackageName() const
 {
-    return game::Field<const char*>(m_object, Profile::Package);
+    return FrontendScreenView(static_cast<native::FrontendScreen*>(m_object)).GetPackageName();
 }
 GridMenuView UIMilestonesView::GetGrid() const
 {

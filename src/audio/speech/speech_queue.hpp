@@ -11,6 +11,8 @@ public:
         m_object(object)
     {
     }
+    static SpeechEventView Pending();
+    static SpeechEventView Playing();
     bool Matches(void* actor, std::uintptr_t descriptor) const;
 
 private:
@@ -30,6 +32,10 @@ public:
         m_object(object)
     {
     }
+    static SpeechSearchResult FindQueued(void* actor, std::uintptr_t descriptor);
+    static bool CanClearPoliceQueues();
+    // Requires CanClearPoliceQueues() before starting the reset transaction.
+    static void ClearPoliceQueues();
     SpeechSearchResult Find(void* actor, std::uintptr_t descriptor) const;
 
 private:

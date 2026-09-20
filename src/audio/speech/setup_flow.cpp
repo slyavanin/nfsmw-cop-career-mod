@@ -2,6 +2,7 @@
 #include "platform/game_memory.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/mw05/native.hpp"
+#include "platform/mw05/sound_ai.hpp"
 #include "platform/mw05/executable_profile.hpp"
 namespace cpa::nfs
 {
@@ -41,5 +42,41 @@ void EAXDispatchView::AcknowledgePursuit() const
 {
     using Call = void(CPA_THISCALL*)(void*);
     GameMemory::RebasedFunction<Call>(game::address::function::EaxDispatchAcknowledgePursuit)(m_object);
+}
+bool SetupFlowView::CanReset() const
+{
+    using Profile = game::mw05::SoundAI;
+    if (!GameMemory::IsReadable(m_object, game::layout::SetupFlowSize))
+        return false;
+    auto** table = *reinterpret_cast<void***>(m_object);
+    return table == reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::SetupFlow)) &&
+           GameMemory::IsReadable(table, game::slot::FlowVirtualCount * sizeof(void*)) &&
+           table[game::slot::FlowReset] ==
+           reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::SetupFlowReset)) &&
+           table[game::slot::FlowSetState] ==
+           reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::FlowSetState)) &&
+           GameMemory::MatchesCode(game::address::function::SetupFlowReset, Profile::SetupFlowResetSignature) &&
+           GameMemory::MatchesCode(game::address::function::FlowSetState, Profile::FlowSetStateSignature);
+}
+void SetupFlowView::Reset() const
+{
+    using Call = void(CPA_THISCALL*)(void*);
+    GameMemory::VirtualFunction<Call>(m_object, game::slot::FlowReset)(m_object);
+}
+void SetupFlowView::SetState(
+int state) const
+{
+    using Call = void(CPA_THISCALL*)(void*, int);
+    GameMemory::VirtualFunction<Call>(m_object, game::slot::FlowSetState)(m_object, state);
+}
+void SetupFlowView::SetType(
+int type) const
+{
+    game::Field<int>(m_object, game::layout::SetupFlowType) = type;
+}
+void SetupFlowView::ClearExchangeFlags() const
+{
+    game::Field<std::uint8_t>(m_object, game::layout::SetupFlowFlag18) = 0;
+    game::Field<std::uint8_t>(m_object, game::layout::SetupFlowFlag19) = 0;
 }
 } // namespace cpa::nfs

@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 
 #include <cstdint>
 #include <atomic>
@@ -28,11 +29,11 @@ public:
     void OnPackageReady(const char* packageName);
 
 private:
-    static std::uint32_t CPA_FASTCALL HookPrice(void* record, void*);
+    static std::uint32_t CPA_FASTCALL HookPrice(native::FECarRecord* record, void*);
     static void CPA_FASTCALL HookBuildDealerList(void* screen, void*);
     bool Active();
     bool Dealer();
-    std::uint32_t Price(void* record);
+    std::uint32_t Price(native::FECarRecord* record);
     void BuildDealerList(void* screen);
     const char* Text(const char* english, const wchar_t* russian, char* buffer, int size);
     CPoliceCareerMenu* menu = nullptr;

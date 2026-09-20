@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/mw05/types.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -10,13 +11,27 @@ namespace cpa::nfs
 class CarRecordView final
 {
 public:
-    explicit CarRecordView(const void* record) : m_record(record) {}
+    explicit CarRecordView(
+    const native::FECarRecord* record) :
+        m_record(record)
+    {
+    }
+    explicit CarRecordView(
+    native::FECarRecord* record) :
+        m_record(record),
+        m_writable(record)
+    {
+    }
     std::uint32_t GetKey() const;
     bool CanReadKey() const;
     bool MatchesModel(std::uint32_t ecar, std::uint32_t pvehicle) const;
     bool HasCareerVisibility() const;
+    bool IsCareerVehicle() const;
+    bool SetCareerVisibility(bool visible) const;
+
 private:
-    const void* m_record;
+    const native::FECarRecord* m_record;
+    native::FECarRecord* m_writable = nullptr;
 };
 
 // Borrowed database within the current UserProfile. The caller resolves the
@@ -25,25 +40,27 @@ class PlayerCarDatabaseView final
 {
 public:
     explicit PlayerCarDatabaseView(std::uint8_t* database);
-    std::uint8_t* GetNativeObject() const { return database; }
+    std::uint8_t* GetNativeObject() const
+    {
+        return database;
+    }
     static std::size_t Capacity();
     static bool CanCreateCareerCar();
     // Initialize a stock source record off-list, then publish into a free slot.
     // Existing keys must match both identities. No career ownership is added.
     bool EnsureSourceRecord(std::uint32_t identityA, std::uint32_t identityB, std::uint32_t sourceKey) const;
     // Requires CanCreateCareerCar before the mutation transaction begins.
-    std::uint8_t* CreateCareerCar(std::uint32_t sourceKey) const;
-    std::uint8_t* CarRecord(std::size_t index) const;
+    native::FECarRecord* CreateCareerCar(std::uint32_t sourceKey) const;
+    native::FECarRecord* CarRecord(std::size_t index) const;
     bool IsCarRecordUsed(std::size_t index) const;
-    bool IsCareerVehicleRecord(const std::uint8_t* record) const;
-    bool IsCareerVehicleVisible(const std::uint8_t* record) const;
-    std::uint8_t* FindCarRecordByKey(std::uint32_t key) const;
+    bool IsCareerVehicleRecord(const native::FECarRecord* record) const;
+    bool IsCareerVehicleVisible(const native::FECarRecord* record) const;
+    native::FECarRecord* FindCarRecordByKey(std::uint32_t key) const;
     bool HasSource(std::uint32_t sourceKey) const;
-    std::uint8_t* FindCareerVehicle(std::uint32_t identityA, std::uint32_t identityB, std::uint32_t sourceKey) const;
-    void SetCareerVehicleVisible(std::uint8_t* record, bool visible) const;
-    std::uint32_t FirstVisibleCareerVehicleKey(
-        std::uint8_t* const* excluded, std::size_t excludedCount
-    ) const;
+    native::FECarRecord*
+    FindCareerVehicle(std::uint32_t identityA, std::uint32_t identityB, std::uint32_t sourceKey) const;
+    void SetCareerVehicleVisible(native::FECarRecord* record, bool visible) const;
+    std::uint32_t FirstVisibleCareerVehicleKey(native::FECarRecord* const* excluded, std::size_t excludedCount) const;
     std::size_t FreeCarRecordCount() const;
     std::size_t FreeCustomizationRecordCount() const;
     std::size_t FreeCareerRecordCount() const;

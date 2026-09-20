@@ -9,9 +9,17 @@ namespace cpa::nfs
 class UserProfileView final
 {
 public:
-    explicit UserProfileView(void* profile) : m_profile(profile) {}
-    void* GetNativeObject() const { return m_profile; }
+    explicit UserProfileView(
+    void* profile) :
+        m_profile(profile)
+    {
+    }
+    void* GetNativeObject() const
+    {
+        return m_profile;
+    }
     bool ReadCurrentCar(std::uint32_t& key) const;
+    bool SetCurrentCar(std::uint32_t key) const;
     bool ReadCurrentBin(unsigned& bin) const;
     PlayerCarDatabaseView GetCars() const;
 
@@ -25,6 +33,8 @@ class FrontendDatabaseView final
 {
 public:
     static FrontendDatabaseView Get();
+    static FrontendDatabaseView FromNative(void* database);
+    bool SelectCurrentCar(UserProfileView profile, std::uint32_t key) const;
     UserProfileView GetUserProfile() const;
     bool HasMenuMode(std::uint32_t mask) const;
     bool IsOfflineQuickRace() const;

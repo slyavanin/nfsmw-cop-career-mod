@@ -1,4 +1,6 @@
 #include "audio/speech/speech_objects.hpp"
+#include "audio/speech/voice_registry.hpp"
+#include "audio/speech/police_speech_events.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/mw05/native.hpp"
@@ -103,11 +105,11 @@ void EAXCopView::AttemptVehicleStop() const
     using Call = void(CPA_THISCALL*)(void*);
     GameMemory::RebasedFunction<Call>(game::address::function::EaxCopAttemptVehicleStop)(m_object);
 }
-int EAXCopView::GetState() const
+int EAXCopView::GetVoiceId() const
 {
     return game::Field<int>(m_object, game::layout::EaxCopState);
 }
-void EAXCopView::SetState(
+void EAXCopView::SetVoiceId(
 int state) const
 {
     game::Field<int>(m_object, game::layout::EaxCopState) = state;
@@ -269,5 +271,215 @@ void EAXCopView::SetActive(
 bool active) const
 {
     game::Field<bool>(m_object, game::layout::EaxCopActive) = active;
+}
+bool EAXCopView::SupportsReport(
+const PoliceSpeechSpec& report) const
+{
+    return IsValid() && report.arguments <= 2 &&
+           GameMemory::MatchesBytes(
+           reinterpret_cast<void*>(GameMemory::Rebase(report.method)),
+           report.signature.data(),
+           report.signature.size());
+}
+bool EAXCopView::Report(
+const PoliceSpeechSpec& report, std::uint32_t argument, std::uint32_t secondArgument) const
+{
+    if (!SupportsReport(report))
+        return false;
+    if (report.arguments == 0)
+        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(report.method)(m_object);
+    else if (report.arguments == 1)
+        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t)>(report.method)(m_object, argument);
+    else
+        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t)>(report.method)(
+        m_object, argument, secondArgument);
+    return true;
+}
+bool EAXCopView::ReportLocation() const
+{
+    using Profile = game::mw05::SoundAI;
+    if (
+    GetMethodAddress(Profile::ReportLocationSlot) != GameMemory::Rebase(Profile::ReportLocation) ||
+    !GameMemory::MatchesCode(Profile::ReportLocation, Profile::ReportLocationSignature))
+        return false;
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(Profile::ReportLocation)(m_object);
+    return true;
+}
+bool EAXCopView::RegainVisual() const
+{
+    if (
+    GetMethodAddress(game::slot::EaxCopRegainVisual) !=
+    GameMemory::Rebase(game::address::function::EaxCopRegainVisual) ||
+    !GameMemory::MatchesCode(game::address::function::EaxCopRegainVisual, profile::kExpectedEaxCopRegainVisualPrologue))
+        return false;
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(game::address::function::EaxCopRegainVisual)(m_object);
+    return true;
+}
+bool EAXCopView::CanReportArrest() const
+{
+    return GetMethodAddress(game::slot::EaxCopReportArrest) ==
+           GameMemory::Rebase(game::address::function::EaxCopReportArrest) &&
+           GameMemory::MatchesCode(game::address::function::EaxCopReportArrest, profile::kExpectedEaxCopReportArrest);
+}
+void EAXCopView::ReportArrest() const
+{
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(game::address::function::EaxCopReportArrest)(m_object);
+}
+bool EAXCopView::ExecuteStrategy() const
+{
+    using Profile = game::mw05::SoundAI;
+    if (
+    GetMethodAddress(Profile::ExecuteStrategySlot) != GameMemory::Rebase(Profile::ExecuteStrategy) ||
+    !GameMemory::MatchesCode(Profile::ExecuteStrategy, Profile::ExecuteStrategySignature))
+        return false;
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(Profile::ExecuteStrategy)(m_object);
+    return true;
+}
+bool EAXCopView::AnnounceStrategy(
+int formation) const
+{
+    using Profile = game::mw05::SoundAI;
+    if (
+    GetMethodAddress(Profile::AnnounceStrategySlot) != GameMemory::Rebase(Profile::AnnounceStrategy) ||
+    !GameMemory::MatchesCode(Profile::AnnounceStrategy, Profile::AnnounceStrategySignature))
+        return false;
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, int)>(Profile::AnnounceStrategy)(m_object, formation);
+    return true;
+}
+bool EAXCopView::ReportManeuver(
+EPoliceSuspectManeuver maneuver) const
+{
+    std::size_t slot = 0;
+    std::uintptr_t preferredAddress = 0;
+    const std::uint8_t* expected = nullptr;
+    std::size_t expectedSize = 0;
+    switch (maneuver)
+    {
+    case EPoliceSuspectManeuver::Brake:
+        slot = game::slot::EaxCopReportSuspectBrake;
+        preferredAddress = game::address::function::EaxCopReportSuspectBrake;
+        expected = profile::kExpectedEaxCopReportSuspectBrakePrologue;
+        expectedSize = sizeof(profile::kExpectedEaxCopReportSuspectBrakePrologue);
+        break;
+    case EPoliceSuspectManeuver::UTurn:
+        slot = game::slot::EaxCopReportSuspectUTurn;
+        preferredAddress = game::address::function::EaxCopReportSuspectUTurn;
+        expected = profile::kExpectedEaxCopReportSuspectUTurnPrologue;
+        expectedSize = sizeof(profile::kExpectedEaxCopReportSuspectUTurnPrologue);
+        break;
+    case EPoliceSuspectManeuver::Behaviour:
+        slot = game::slot::EaxCopReportSuspectBehaviour;
+        preferredAddress = game::address::function::EaxCopReportSuspectBehaviour;
+        expected = profile::kExpectedEaxCopReportSuspectBehaviourPrologue;
+        expectedSize = sizeof(profile::kExpectedEaxCopReportSuspectBehaviourPrologue);
+        break;
+    }
+
+    if (
+    !preferredAddress || GetMethodAddress(slot) != GameMemory::Rebase(preferredAddress) ||
+    !GameMemory::MatchesCode(preferredAddress, expected, expectedSize))
+        return false;
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(preferredAddress)(m_object);
+    return true;
+}
+bool SoundAIView::ReadVoiceActors(
+VoiceActorPair** begin, VoiceActorPair** end) const
+{
+    void* soundAi = GetNativeObject();
+    constexpr int kMaximumVoiceActors = 64;
+    if (!soundAi)
+    {
+        return false;
+    }
+
+    auto* first = game::Field<VoiceActorPair*>(soundAi, game::layout::SoundAiActorMapBegin);
+    auto* last = game::Field<VoiceActorPair*>(soundAi, game::layout::SoundAiActorMapEnd);
+    auto* capacity = game::Field<VoiceActorPair*>(soundAi, game::layout::SoundAiActorMapCapacity);
+    if (!first && !last && !capacity)
+    {
+        if (begin)
+        {
+            *begin = nullptr;
+        }
+        if (end)
+        {
+            *end = nullptr;
+        }
+        return true;
+    }
+    if (!first || last < first || capacity < last)
+    {
+        return false;
+    }
+
+    const auto count = last - first;
+    const auto capacityCount = capacity - first;
+    if (count < 0 || count > kMaximumVoiceActors || capacityCount < count || capacityCount > kMaximumVoiceActors)
+    {
+        return false;
+    }
+    if (count > 0 && !GameMemory::IsReadable(first, static_cast<std::size_t>(count) * sizeof(VoiceActorPair)))
+    {
+        return false;
+    }
+    if (begin)
+    {
+        *begin = first;
+    }
+    if (end)
+    {
+        *end = last;
+    }
+    return true;
+}
+void SoundAIView::AddCop(
+native::IVehicle* vehicle) const
+{
+    using Call = void(CPA_THISCALL*)(void*, void*);
+    GameMemory::RebasedFunction<Call>(game::address::function::SoundAiAddNewCop)(m_object, vehicle);
+}
+void SoundAIView::RemoveCop(
+std::uint32_t actorId) const
+{
+    using Call = void(CPA_THISCALL*)(void*, std::uint32_t);
+    GameMemory::RebasedFunction<Call>(game::address::function::SoundAiRemoveCop)(m_object, actorId);
+}
+bool SoundAIView::MakeLeader(
+void* actor) const
+{
+    using Call = bool(CPA_THISCALL*)(void*, void*);
+    return GameMemory::RebasedFunction<Call>(game::address::function::SoundAiMakeLeader)(m_object, actor);
+}
+bool SoundAIView::ExchangeFreeVoice(
+EAXCopView actor, int wantedId) const
+{
+    if (!IsValid() || !actor.IsValid())
+        return false;
+    auto* first = game::Field<int*>(m_object, game::mw05::SoundAI::VoiceBegin);
+    auto* last = game::Field<int*>(m_object, game::mw05::SoundAI::VoiceEnd);
+    const auto bytes = reinterpret_cast<std::uintptr_t>(last) - reinterpret_cast<std::uintptr_t>(first);
+    if (
+    actor.GetVoiceId() <= 0 || !first || bytes > 64u || bytes % sizeof(int) || !GameMemory::IsReadable(first, bytes))
+    {
+        return false;
+    }
+
+    const auto registry = VoiceRegistryView::Get();
+    if (!registry.CanExchange())
+        return false;
+    // Exchange with the free voice pool, preserving ownership and capacity.
+    // Only exchange a voice present in the free pool.
+    for (auto* item = first; item != last; ++item)
+    {
+        if (*item == wantedId)
+        {
+            registry.Unregister(actor.GetVoiceId());
+            *item = actor.GetVoiceId();
+            actor.SetVoiceId(wantedId);
+            registry.Register(actor.GetVoiceId());
+            return true;
+        }
+    }
+    return false;
 }
 } // namespace cpa::nfs

@@ -1,4 +1,5 @@
 #pragma once
+#include "audio/music/music_context.hpp"
 
 namespace game
 {
@@ -16,5 +17,6 @@ public:
     // Live normalized profile setting. false means the settings are unreadable
     // or non-finite; the caller chooses its fallback and presentation units.
     bool ReadCarVolume(float& volume) const;
+    cpa::nfs::MusicContextView GetMusicContext() const;
 };
 } // namespace game

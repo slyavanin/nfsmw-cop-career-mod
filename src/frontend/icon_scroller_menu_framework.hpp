@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/mw05/types.hpp"
 
 #include "platform/mw05/virtual_slots.hpp"
 
@@ -26,7 +27,7 @@ public:
     struct SAction
     {
         std::uint32_t nItem = InvalidItem;
-        void* pOption = nullptr;
+        native::IconOption* pOption = nullptr;
         const char* szPackageName = nullptr;
         std::uint32_t nMessage = 0u;
         void* pObject = nullptr;
@@ -40,7 +41,7 @@ public:
 
     struct SPresentation
     {
-        void* pScreen = nullptr;
+        native::IconScroller* pScreen = nullptr;
         const char* szPackageName = nullptr;
         std::uint32_t nSelectedItem = InvalidItem;
     };
@@ -109,24 +110,24 @@ public:
     }
 
 private:
-    using TScreenFactory = void*(CPA_CDECL*)(void* pConstructorData);
+    using TScreenFactory = native::IconScroller*(CPA_CDECL*)(void* pConstructorData);
     using TScreenNotify = void(CPA_THISCALL*)(
-        void* pScreen,
+        native::IconScroller* pScreen,
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    using TScreenRefresh = void(CPA_THISCALL*)(void* pScreen);
+    using TScreenRefresh = void(CPA_THISCALL*)(native::IconScroller* pScreen);
     using TItemReact = std::uint32_t(CPA_THISCALL*)(
-        void* pOption,
+        native::IconOption* pOption,
         const char* szPackageName,
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    using TAddOption = void*(CPA_THISCALL*)(void* pScreen, void* pOption);
+    using TAddOption = void*(CPA_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
 
     struct SRegisteredMenu
     {
@@ -137,13 +138,13 @@ private:
     struct SActiveItem
     {
         const SItemDescriptor* pDescriptor = nullptr;
-        void* pOption = nullptr;
+        native::IconOption* pOption = nullptr;
         TItemReact pPreviousReact = nullptr;
     };
 
     static void* CPA_CDECL CreateScreen(void* pConstructorData);
     static std::uint32_t CPA_FASTCALL ReactItem(
-        void* pOption,
+        native::IconOption* pOption,
         void* pEdx,
         const char* szPackageName,
         std::uint32_t nMessage,
@@ -152,19 +153,19 @@ private:
         std::uint32_t nParam2
     );
     static void CPA_FASTCALL NotifyScreen(
-        void* pScreen,
+        native::IconScroller* pScreen,
         void* pEdx,
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    static void CPA_FASTCALL RefreshScreen(void* pScreen, void* pEdx);
-    static void* CPA_FASTCALL AddCareerNewOption(void* pScreen, void* pEdx, void* pOption);
+    static void CPA_FASTCALL RefreshScreen(native::IconScroller* pScreen, void* pEdx);
+    static void* CPA_FASTCALL AddCareerNewOption(native::IconScroller* pScreen, void* pEdx, native::IconOption* pOption);
 
     void* OnCreateScreen(void* pConstructorData);
     std::uint32_t OnReactItem(
-        void* pOption,
+        native::IconOption* pOption,
         const char* szPackageName,
         std::uint32_t nMessage,
         void* pObject,
@@ -172,21 +173,21 @@ private:
         std::uint32_t nParam2
     );
     void OnNotifyScreen(
-        void* pScreen,
+        native::IconScroller* pScreen,
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    void OnRefreshScreen(void* pScreen);
-    void* OnAddCareerNewOption(void* pScreen, void* pOption);
-    bool ShouldSuppressOption(void* pOption) const;
-    bool ApplyMenu(void* pScreen, SRegisteredMenu& menu);
-    bool ReplaceScreenVTable(void* pScreen);
-    void RefreshPresentation(void* pScreen);
-    void* FindOptionByIconHash(void* pScreen, std::uint32_t nIconHash) const;
-    SActiveItem* FindActiveItem(void* pOption);
-    std::uint32_t FindActiveItemIndex(void* pOption) const;
+    void OnRefreshScreen(native::IconScroller* pScreen);
+    void* OnAddCareerNewOption(native::IconScroller* pScreen, native::IconOption* pOption);
+    bool ShouldSuppressOption(native::IconOption* pOption) const;
+    bool ApplyMenu(native::IconScroller* pScreen, SRegisteredMenu& menu);
+    bool ReplaceScreenVTable(native::IconScroller* pScreen);
+    void RefreshPresentation(native::IconScroller* pScreen);
+    native::IconOption* FindOptionByIconHash(native::IconScroller* pScreen, std::uint32_t nIconHash) const;
+    SActiveItem* FindActiveItem(native::IconOption* pOption);
+    std::uint32_t FindActiveItemIndex(native::IconOption* pOption) const;
     void Log(const char* szMessage) const;
 
     static CIconScrollerMenuFramework* s_pInstance;
@@ -197,7 +198,7 @@ private:
     TScreenRefresh m_pPreviousRefresh = nullptr;
     TAddOption m_pAddOption = nullptr;
     SRegisteredMenu* m_pActiveMenu = nullptr;
-    void* m_pActiveScreen = nullptr;
+    native::IconScroller* m_pActiveScreen = nullptr;
     std::array<SRegisteredMenu, MaximumMenus> m_menus{};
     std::array<SActiveItem, MaximumItems> m_activeItems{};
     std::array<std::array<void*, game::slot::IconOptionVirtualCount>, MaximumItems> m_itemVTables{};

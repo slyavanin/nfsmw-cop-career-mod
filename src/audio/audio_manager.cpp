@@ -21,13 +21,13 @@ AudioManager* AudioManager::Get()
 
 bool AudioManager::IsMenuPaused()
 {
-    const auto* flags = reinterpret_cast<const std::uint32_t*>(cpa::GameMemory::Rebase(
-        address::global::SoundControlFlags
-    ));
+    const auto* flags =
+    reinterpret_cast<const std::uint32_t*>(cpa::GameMemory::Rebase(address::global::SoundControlFlags));
     return cpa::GameMemory::IsReadable(flags, sizeof(*flags)) && (*flags & sound_control_flag::PauseMenu) != 0;
 }
 
-bool AudioManager::ReadCarVolume(float& volume) const
+bool AudioManager::ReadCarVolume(
+float& volume) const
 {
     // AOCarVol::OnChange (0x50F320) publishes the profile audio block through
     // 0x4AECB0. AudioManager +0x24 points to it; car volume is at block +0x18.
@@ -48,5 +48,12 @@ bool AudioManager::ReadCarVolume(float& volume) const
     }
     volume = value;
     return true;
+}
+cpa::nfs::MusicContextView AudioManager::GetMusicContext() const
+{
+    return cpa::nfs::MusicContextView(
+    cpa::GameMemory::IsReadable(this, layout::AudioManagerMusicContext + sizeof(void*))
+    ? Field<void*>(this, layout::AudioManagerMusicContext)
+    : nullptr);
 }
 } // namespace game

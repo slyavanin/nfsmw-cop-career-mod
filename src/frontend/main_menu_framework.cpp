@@ -1,3 +1,7 @@
+#include "frontend/icon_scroller.hpp"
+#include "frontend/frontend_screen.hpp"
+#include "resource/texture_info.hpp"
+#include "frontend/feng_manager.hpp"
 #include "frontend/main_menu_framework.hpp"
 #include "platform/x86.hpp"
 
@@ -195,7 +199,7 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
                                               pPackage,
                                               game::layout::FEPackageName + sizeof(const char*)
                                           )
-                                              ? game::Field<const char*>(pPackage, game::layout::FEPackageName)
+                                              ? FEPackageView(pPackage).GetName()
                                               : nullptr;
         if (GameMemory::IsReadable(szPackageName, sizeof(kMainMenuPackage)) && GameMemory::IsExecutableAddress(
                 reinterpret_cast<const void*>(pSetLastButton)
@@ -223,7 +227,7 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
 bool CMainMenuFramework::RememberItemFocusForNextStartup(TItemHandle nItem)
 {
     if (nItem >= m_nItemCount || !GameMemory::IsReadable(m_pActiveMainMenuScreen, game::layout::UIMainSize) ||
-        game::Field<void*>(m_pActiveMainMenuScreen, game::layout::IconScrollerCurrentOption) != m_items[nItem].pOption)
+        IconScrollerView(m_pActiveMainMenuScreen).GetCurrentOption().GetNativeObject() != m_items[nItem].pOption)
     {
         return false;
     }
@@ -264,7 +268,7 @@ void CMainMenuFramework::OnTextureResourceReady(std::uint32_t nTextureHash)
     }
 }
 
-bool CMainMenuFramework::IsItemOption(TItemHandle nItem, void* pOption) const
+bool CMainMenuFramework::IsItemOption(TItemHandle nItem, native::IconOption* pOption) const
 {
     return nItem < m_nItemCount && pOption && m_items[nItem].pOption == pOption;
 }
@@ -280,7 +284,7 @@ void* CPA_CDECL CMainMenuFramework::CreateMainMenu(void* pConstructorData)
 }
 
 std::uint32_t CPA_FASTCALL CMainMenuFramework::ReactCustomItem(
-    void* pOption,
+    native::IconOption* pOption,
     void*,
     const char* szPackageName,
     std::uint32_t nMessage,
@@ -295,7 +299,7 @@ std::uint32_t CPA_FASTCALL CMainMenuFramework::ReactCustomItem(
 }
 
 void CPA_FASTCALL CMainMenuFramework::NotifyMainMenu(
-    void* pScreen,
+    native::IconScroller* pScreen,
     void*,
     std::uint32_t nMessage,
     void* pObject,
@@ -309,7 +313,7 @@ void CPA_FASTCALL CMainMenuFramework::NotifyMainMenu(
     }
 }
 
-void CPA_FASTCALL CMainMenuFramework::RefreshMainMenu(void* pScreen, void*)
+void CPA_FASTCALL CMainMenuFramework::RefreshMainMenu(native::IconScroller* pScreen, void*)
 {
     if (s_pInstance)
     {
@@ -325,7 +329,7 @@ void CPA_FASTCALL CMainMenuFramework::TickMainMenuController(void* pController, 
     }
 }
 
-void CPA_FASTCALL CMainMenuFramework::BuildMainMenuOptions(void* pScreen, void*)
+void CPA_FASTCALL CMainMenuFramework::BuildMainMenuOptions(native::IconScroller* pScreen, void*)
 {
     if (s_pInstance)
     {
@@ -406,15 +410,10 @@ bool CMainMenuFramework::InstallNativeBuildHooks()
 bool CMainMenuFramework::PrepareNextPackageSlot(void* pPackage)
 {
     using THash = std::uint32_t(CPA_CDECL*)(const char* szText);
-    using TFindObject = void*(CPA_THISCALL*)(void* pPackage, std::uint32_t nHash);
     const auto pHash = GameMemory::RebasedFunction<THash>(game::address::function::FEHashUpper);
-    const auto pFindObject = GameMemory::RebasedFunction<TFindObject>(
-        game::address::function::FEPackageFindObjectByHash
-    );
+
     if (!GameMemory::IsReadable(pPackage, game::layout::FEPackageObjectTail + sizeof(void*)) || !
-        GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)) || !GameMemory::IsExecutableAddress(
-            reinterpret_cast<const void*>(pFindObject)
-        ))
+        GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)))
     {
         return false;
     }
@@ -423,7 +422,7 @@ bool CMainMenuFramework::PrepareNextPackageSlot(void* pPackage)
         static constexpr std::size_t kObjectNameCapacity = 32;
         char szObjectName[kObjectNameCapacity]{};
         wsprintfA(szObjectName, kMainMenuObjectFormat, static_cast<unsigned>(nOptionIndex));
-        if (!pFindObject(pPackage, pHash(szObjectName)))
+        if (!FEPackageView(pPackage).FindObject(pHash(szObjectName)).GetNativeObject())
         {
             return PreparePackageSlot(pPackage, nOptionIndex);
         }
@@ -437,7 +436,7 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     {
         return false;
     }
-    const auto* const szPackageName = game::Field<const char*>(pPackage, game::layout::FEPackageName);
+    const auto* const szPackageName = FEPackageView(pPackage).GetName();
     if (!GameMemory::IsReadable(szPackageName, sizeof(kMainMenuPackage)) || lstrcmpiA(szPackageName, kMainMenuPackage)
         != 0 || nOptionIndex < 1u || nOptionIndex > kMaximumMainMenuOptionIndex)
     {
@@ -445,15 +444,9 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     }
 
     using THash = std::uint32_t(CPA_CDECL*)(const char* szText);
-    using TFindObject = void*(CPA_THISCALL*)(void* pPackage, std::uint32_t nHash);
-    using TClone = void*(CPA_THISCALL*)(void* pObject, bool bCopyChildren);
     const auto pHash = GameMemory::RebasedFunction<THash>(game::address::function::FEHashUpper);
-    const auto pFindObject = GameMemory::RebasedFunction<TFindObject>(
-        game::address::function::FEPackageFindObjectByHash
-    );
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)) || !GameMemory::IsExecutableAddress(
-            reinterpret_cast<const void*>(pFindObject)
-        ))
+
+    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)))
     {
         return false;
     }
@@ -462,7 +455,7 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     char szTargetName[kTargetNameCapacity]{};
     wsprintfA(szTargetName, kMainMenuObjectFormat, static_cast<unsigned>(nOptionIndex));
     const std::uint32_t nTargetHash = pHash(szTargetName);
-    if (pFindObject(pPackage, nTargetHash))
+    if (FEPackageView(pPackage).FindObject(nTargetHash).GetNativeObject())
     {
         return true;
     }
@@ -475,42 +468,13 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     {
         --nSourceIndex;
         wsprintfA(szSourceName, kMainMenuObjectFormat, static_cast<unsigned>(nSourceIndex));
-        pCloneTarget = pFindObject(pPackage, pHash(szSourceName));
+        pCloneTarget = FEPackageView(pPackage).FindObject(pHash(szSourceName)).GetNativeObject();
     }
     if (!GameMemory::IsReadable(pCloneTarget, game::layout::FEObjectSize))
     {
         return false;
     }
-    const auto pClone = GameMemory::VirtualFunction<TClone>(pCloneTarget, game::slot::FEObjectClone);
-    if (!pClone || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pClone)))
-    {
-        return false;
-    }
-    void* const pCloneObject = pClone(pCloneTarget, false);
-    if (!GameMemory::IsReadable(pCloneObject, game::layout::FEObjectSize))
-    {
-        return false;
-    }
-    game::Field<std::uint32_t>(pCloneObject, game::layout::FEObjectNameHash) = nTargetHash;
-    game::Field<void*>(pCloneObject, game::layout::FEObjectCached) = nullptr;
-
-    void* const pNext = game::Field<void*>(pCloneTarget, game::layout::FEObjectNext);
-    game::Field<void*>(pCloneObject, game::layout::FEObjectPrevious) = pCloneTarget;
-    game::Field<void*>(pCloneObject, game::layout::FEObjectNext) = pNext;
-    game::Field<void*>(pCloneTarget, game::layout::FEObjectNext) = pCloneObject;
-    if (GameMemory::IsReadable(pNext, game::layout::FEObjectPrevious + sizeof(void*)))
-    {
-        game::Field<void*>(pNext, game::layout::FEObjectPrevious) = pCloneObject;
-    }
-    if (game::Field<void*>(pPackage, game::layout::FEPackageObjectTail) == pCloneTarget)
-    {
-        game::Field<void*>(pPackage, game::layout::FEPackageObjectTail) = pCloneObject;
-    }
-    ++game::Field<std::uint32_t>(pPackage, game::layout::FEPackageObjectCount);
-    if (!pFindObject(pPackage, nTargetHash))
-    {
-        return false;
-    }
+    if (!FEPackageView(pPackage).CloneAfter(FEObjectView(pCloneTarget), nTargetHash)) return false;
     static constexpr std::size_t kLineCapacity = 160;
     char szLine[kLineCapacity]{};
     wsprintfA(
@@ -525,21 +489,11 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
 
 bool CMainMenuFramework::PrepareActivePackageSlot(std::uint32_t nOptionIndex)
 {
-    auto** const pManager = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::FEngManager));
-    if (!GameMemory::IsReadable(pManager) || !*pManager)
-    {
-        return false;
-    }
-    using TFindPackage = void*(CPA_THISCALL*)(void* pManager, const char* szPackageName);
-    const auto pFindPackage = GameMemory::RebasedFunction<TFindPackage>(game::address::function::FEngFindPackage);
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pFindPackage)))
-    {
-        return false;
-    }
-    return PreparePackageSlot(pFindPackage(*pManager, kMainMenuPackage), nOptionIndex);
+    return PreparePackageSlot(FEngManagerView::Get().FindPackage(kMainMenuPackage).GetNativeObject(), nOptionIndex);
+
 }
 
-bool CMainMenuFramework::AddItem(void* pScreen, TItemHandle nItem, std::uint32_t nOptionIndex)
+bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nItem, std::uint32_t nOptionIndex)
 {
     if (nItem >= m_nItemCount)
     {
@@ -547,12 +501,12 @@ bool CMainMenuFramework::AddItem(void* pScreen, TItemHandle nItem, std::uint32_t
     }
     using TAllocate = void*(CPA_CDECL*)(std::size_t nSize);
     using TConstruct = void*(CPA_THISCALL*)(
-        void* pOption,
+        native::IconOption* pOption,
         std::uint32_t nIconHash,
         std::uint32_t nLanguageHash,
         std::uint32_t nAuxiliaryHash
     );
-    using TAddOption = void*(CPA_THISCALL*)(void* pScreen, void* pOption);
+    using TAddOption = void*(CPA_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
     using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
     const auto pAllocate = GameMemory::RebasedFunction<TAllocate>(game::address::function::GameAllocate);
     const auto pConstruct = GameMemory::RebasedFunction<TConstruct>(game::address::function::ConstructIconOption);
@@ -566,18 +520,10 @@ bool CMainMenuFramework::AddItem(void* pScreen, TItemHandle nItem, std::uint32_t
         return false;
     }
     const auto& descriptor = m_items[nItem].descriptor;
-    void* pOption = pAllocate(game::layout::IconOptionSize);
-    if (!pOption)
-    {
-        return false;
-    }
-    pOption = pConstruct(pOption, descriptor.nIconHash, descriptor.nLanguageHash, descriptor.nAuxiliaryHash);
-    if (!GameMemory::IsReadable(pOption, game::layout::IconOptionSize))
-    {
-        return false;
-    }
+    native::IconOption* pOption = IconOptionView::Create(descriptor.nIconHash, descriptor.nLanguageHash, descriptor.nAuxiliaryHash).GetNativeObject();
+    if (!pOption) return false;
     *reinterpret_cast<void***>(pOption) = m_optionVTable.data();
-    void* const pBoundObject = pAddOption(pScreen, pOption);
+    void* const pBoundObject = IconScrollerView(pScreen).AddOption(IconOptionView(pOption)).GetNativeObject();
     if (!pBoundObject)
     {
         static constexpr std::size_t kLineCapacity = 128;
@@ -591,7 +537,7 @@ bool CMainMenuFramework::AddItem(void* pScreen, TItemHandle nItem, std::uint32_t
         Log(szLine);
         return false;
     }
-    pSetTexture(pBoundObject, descriptor.nIconHash);
+    FEObjectView(pBoundObject).SetTexture(descriptor.nIconHash);
     m_items[nItem].pOption = pOption;
     if (descriptor.nInsertAfterIconHash != 0u && !PlaceItemAfterAnchor(nItem))
     {
@@ -622,7 +568,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
 
     // Items sharing an anchor retain registration order: each later item is
     // placed after the last earlier item already attached to that anchor.
-    void* pAnchorOption = nullptr;
+    native::IconOption* pAnchorOption = nullptr;
     for (std::uint32_t nPreviousItem = 0u; nPreviousItem < nItem; ++nPreviousItem)
     {
         const auto& previous = m_items[nPreviousItem];
@@ -635,110 +581,14 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
         }
     }
 
-    auto* const pItemLink = reinterpret_cast<std::uint8_t*>(m_items[nItem].pOption) + game::layout::IconOptionNextLink;
     if (!pAnchorOption)
-    {
-        void* pProbeLink = pItemLink;
-        for (std::uint32_t nProbe = 0u; nProbe < kMaximumMainMenuOptionIndex; ++nProbe)
-        {
-            pProbeLink = game::Field<void*>(pProbeLink, game::layout::IntrusiveListNext);
-            if (pProbeLink == pItemLink || !GameMemory::IsReadable(pProbeLink, game::layout::IntrusiveListLinkSize))
-            {
-                break;
-            }
-            auto* const pProbeOption = static_cast<std::uint8_t*>(pProbeLink) - game::layout::IconOptionNextLink;
-            if (GameMemory::IsReadable(pProbeOption, game::layout::IconOptionSize) && game::Field<std::uint32_t>(
-                    pProbeOption,
-                    game::layout::IconOptionIconHash
-                ) == nAnchorHash)
-            {
-                pAnchorOption = pProbeOption;
-                break;
-            }
-        }
-    }
+        pAnchorOption = IconScrollerView::FindFrom(IconOptionView(m_items[nItem].pOption), nAnchorHash, kMaximumMainMenuOptionIndex).GetNativeObject();
     if (!pAnchorOption)
     {
         return false;
     }
 
-    auto* const pAnchorLink = reinterpret_cast<std::uint8_t*>(pAnchorOption) + game::layout::IconOptionNextLink;
-    void* const pFirstAfterAnchor = game::Field<void*>(pAnchorLink, game::layout::IntrusiveListNext);
-    if (pFirstAfterAnchor == pItemLink)
-    {
-        return true;
-    }
-    if (!GameMemory::IsReadable(pFirstAfterAnchor, game::layout::IntrusiveListLinkSize))
-    {
-        return false;
-    }
-
-    // Verify that the appended item is reachable after the anchor and rotate
-    // the already-assigned carousel coordinates over the same segment. This
-    // preserves one coordinate per logical slot even on controllers which
-    // do not recompute +0x14 during their finalization pass.
-    bool bItemReachable = false;
-    void* pProbeLink = pFirstAfterAnchor;
-    for (std::uint32_t nProbe = 0u; nProbe < kMaximumMainMenuOptionIndex; ++nProbe)
-    {
-        if (pProbeLink == pItemLink)
-        {
-            bItemReachable = true;
-            break;
-        }
-        if (!GameMemory::IsReadable(pProbeLink, game::layout::IntrusiveListLinkSize))
-        {
-            break;
-        }
-        pProbeLink = game::Field<void*>(pProbeLink, game::layout::IntrusiveListNext);
-    }
-    if (!bItemReachable)
-    {
-        return false;
-    }
-
-    auto* const pFirstOption = static_cast<std::uint8_t*>(pFirstAfterAnchor) - game::layout::IconOptionNextLink;
-    if (!GameMemory::IsReadable(pFirstOption, game::layout::IconOptionSize))
-    {
-        return false;
-    }
-    const float fItemPosition = game::Field<float>(pFirstOption, game::layout::IconOptionCarouselPosition);
-    pProbeLink = pFirstAfterAnchor;
-    while (pProbeLink != pItemLink)
-    {
-        void* const pNextLink = game::Field<void*>(pProbeLink, game::layout::IntrusiveListNext);
-        auto* const pProbeOption = static_cast<std::uint8_t*>(pProbeLink) - game::layout::IconOptionNextLink;
-        auto* const pNextOption = static_cast<std::uint8_t*>(pNextLink) - game::layout::IconOptionNextLink;
-        if (!GameMemory::IsReadable(pProbeOption, game::layout::IconOptionSize) || !GameMemory::IsReadable(
-                pNextOption,
-                game::layout::IconOptionSize
-            ))
-        {
-            return false;
-        }
-        game::Field<float>(pProbeOption, game::layout::IconOptionCarouselPosition) = game::Field<float>(
-            pNextOption,
-            game::layout::IconOptionCarouselPosition
-        );
-        pProbeLink = pNextLink;
-    }
-    game::Field<float>(m_items[nItem].pOption, game::layout::IconOptionCarouselPosition) = fItemPosition;
-
-    void* const pItemPrevious = game::Field<void*>(pItemLink, sizeof(void*));
-    void* const pItemNext = game::Field<void*>(pItemLink, game::layout::IntrusiveListNext);
-    if (!GameMemory::IsReadable(pItemPrevious, game::layout::IntrusiveListLinkSize) || !GameMemory::IsReadable(
-            pItemNext,
-            game::layout::IntrusiveListLinkSize
-        ))
-    {
-        return false;
-    }
-    game::Field<void*>(pItemPrevious, game::layout::IntrusiveListNext) = pItemNext;
-    game::Field<void*>(pItemNext, sizeof(void*)) = pItemPrevious;
-    game::Field<void*>(pAnchorLink, game::layout::IntrusiveListNext) = pItemLink;
-    game::Field<void*>(pItemLink, sizeof(void*)) = pAnchorLink;
-    game::Field<void*>(pItemLink, game::layout::IntrusiveListNext) = pFirstAfterAnchor;
-    game::Field<void*>(pFirstAfterAnchor, sizeof(void*)) = pItemLink;
+    if (!IconScrollerView::PlaceAfter(IconOptionView(m_items[nItem].pOption), IconOptionView(pAnchorOption), kMaximumMainMenuOptionIndex)) return false;
 
     static constexpr std::size_t kLineCapacity = 160;
     char szLine[kLineCapacity]{};
@@ -752,7 +602,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
     return true;
 }
 
-bool CMainMenuFramework::ReplaceMainMenuVTable(void* pScreen)
+bool CMainMenuFramework::ReplaceMainMenuVTable(native::IconScroller* pScreen)
 {
     auto** const pCurrentVTable = *reinterpret_cast<void***>(pScreen);
     if (!GameMemory::IsReadable(pCurrentVTable, kScreenVirtualCount * sizeof(void*)))
@@ -810,7 +660,7 @@ void* CMainMenuFramework::OnCreateMainMenu(void* pConstructorData)
         m_items[nItem].pOption = nullptr;
         m_items[nItem].bPresentationLogged = false;
     }
-    void* const pScreen = m_pPreviousFactory(pConstructorData);
+    native::IconScroller* const pScreen = m_pPreviousFactory(pConstructorData);
     if (!GameMemory::IsReadable(pScreen, game::layout::UIMainSize))
     {
         Log("MainMenu framework: factory returned invalid screen");
@@ -836,19 +686,19 @@ void* CMainMenuFramework::OnCreateMainMenu(void* pConstructorData)
     return pScreen;
 }
 
-void CMainMenuFramework::OnBuildMainMenuOptions(void* pScreen)
+void CMainMenuFramework::OnBuildMainMenuOptions(native::IconScroller* pScreen)
 {
     if (!m_pPreviousBuildOptions)
     {
         return;
     }
-    void* const pPreviousBuildingScreen = m_pBuildingMainMenuScreen;
+    native::IconScroller* const pPreviousBuildingScreen = m_pBuildingMainMenuScreen;
     m_pBuildingMainMenuScreen = pScreen;
     m_pPreviousBuildOptions(pScreen);
     m_pBuildingMainMenuScreen = pPreviousBuildingScreen;
 }
 
-void CMainMenuFramework::OnBeforeMainMenuFinalize(void* pScreen, const char* szPackageName)
+void CMainMenuFramework::OnBeforeMainMenuFinalize(native::IconScroller* pScreen, const char* szPackageName)
 {
     if (!GameMemory::IsReadable(pScreen, game::layout::UIMainSize) || !GameMemory::IsReadable(
             szPackageName,
@@ -890,7 +740,7 @@ void CMainMenuFramework::OnBeforeMainMenuFinalize(void* pScreen, const char* szP
 }
 
 std::uint32_t CMainMenuFramework::OnReactCustomItem(
-    void* pOption,
+    native::IconOption* pOption,
     const char* szPackageName,
     std::uint32_t nMessage,
     void* pObject,
@@ -907,17 +757,17 @@ std::uint32_t CMainMenuFramework::OnReactCustomItem(
 }
 
 void CMainMenuFramework::OnMainMenuNotify(
-    void* pScreen,
+    native::IconScroller* pScreen,
     std::uint32_t nMessage,
     void* pObject,
     std::uint32_t nParam1,
     std::uint32_t nParam2
 )
 {
-    void* pCurrentOption = nullptr;
+    native::IconOption* pCurrentOption = nullptr;
     if (GameMemory::IsReadable(pScreen, game::layout::IconScrollerCurrentOption + sizeof(void*)))
     {
-        pCurrentOption = game::Field<void*>(pScreen, game::layout::IconScrollerCurrentOption);
+        pCurrentOption = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
     }
     const TItemHandle nSelectedItem = FindItem(pCurrentOption);
     const bool bAccept = nMessage == game::feng_message::PadAccept || nMessage == game::feng_message::ButtonPressed;
@@ -927,7 +777,7 @@ void CMainMenuFramework::OnMainMenuNotify(
         bConsumed = ActivateItem(
             nSelectedItem,
             pCurrentOption,
-            game::Field<const char*>(pScreen, game::layout::FrontendScreenPackageName),
+            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
             nMessage,
             pObject,
             nParam1,
@@ -945,7 +795,7 @@ void CMainMenuFramework::OnMainMenuNotify(
     DispatchNotifications(ENotifyPhase::AfterNative, pScreen, nMessage, pObject, nParam1, nParam2, nSelectedItem);
 }
 
-void CMainMenuFramework::OnMainMenuRefresh(void* pScreen)
+void CMainMenuFramework::OnMainMenuRefresh(native::IconScroller* pScreen)
 {
     if (m_pPreviousRefresh)
     {
@@ -960,14 +810,14 @@ void CMainMenuFramework::OnMainMenuControllerTick(void* pController)
     {
         m_pPreviousControllerTick(pController);
     }
-    auto* const pScreen = reinterpret_cast<std::uint8_t*>(pController) - game::layout::IconScrollerController;
+    auto* const pScreen = reinterpret_cast<native::IconScroller*>(reinterpret_cast<std::uint8_t*>(pController) - game::layout::IconScrollerController);
     if (pScreen == m_pActiveMainMenuScreen)
     {
         RefreshPresentations(pScreen);
     }
 }
 
-void CMainMenuFramework::RefreshPresentations(void* pScreen)
+void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
 {
     using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
     using TGetTextureInfo = void*(CPA_CDECL*)(
@@ -979,14 +829,14 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
     const auto pSetTexture = GameMemory::RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
     const auto pGetTextureInfo = GameMemory::RebasedFunction<TGetTextureInfo>(game::address::function::GetTextureInfo);
     const auto pSetText = GameMemory::RebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
-    void* pCurrentOption = nullptr;
+    native::IconOption* pCurrentOption = nullptr;
     void* pText = nullptr;
     const char* szPackageName = nullptr;
     if (GameMemory::IsReadable(pScreen, game::layout::UIMainSize))
     {
-        pCurrentOption = game::Field<void*>(pScreen, game::layout::IconScrollerCurrentOption);
-        pText = game::Field<void*>(pScreen, game::layout::IconScrollerPrimaryText);
-        szPackageName = game::Field<const char*>(pScreen, game::layout::FrontendScreenPackageName);
+        pCurrentOption = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
+        pText = IconScrollerView(pScreen).GetPrimaryText().GetNativeObject();
+        szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName();
     }
 
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
@@ -996,7 +846,7 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
         {
             continue;
         }
-        void* const pBoundObject = game::Field<void*>(item.pOption, game::layout::IconOptionBoundObject);
+        void* const pBoundObject = IconOptionView(item.pOption).GetBoundObject().GetNativeObject();
         if (GameMemory::IsReadable(pBoundObject, game::layout::FEObjectSize) && GameMemory::IsExecutableAddress(
                 reinterpret_cast<const void*>(pSetTexture)
             ))
@@ -1006,16 +856,12 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
                 ))
             {
                 --item.nTextureResolvePolls;
-                void* const pTexture = pGetTextureInfo(item.descriptor.nIconHash, 0, 0);
-                if (GameMemory::IsReadable(pTexture, game::layout::TextureInfoSize) && game::Field<std::uint32_t>(
-                        pTexture,
-                        game::layout::TextureInfoNameHash
-                    ) == item.descriptor.nIconHash)
+                if (TextureInfoView::FindLoaded(item.descriptor.nIconHash).Matches(item.descriptor.nIconHash))
                 {
                     item.bTextureResolved = true;
                     item.bTextureUnavailableLogged = false;
-                    pSetTexture(pBoundObject, 0u);
-                    pSetTexture(pBoundObject, item.descriptor.nIconHash);
+                    FEObjectView(pBoundObject).SetTexture(0u);
+                    FEObjectView(pBoundObject).SetTexture(item.descriptor.nIconHash);
                 }
                 else if (item.nTextureResolvePolls == 0u && !item.bTextureUnavailableLogged)
                 {
@@ -1030,7 +876,7 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
                     item.bTextureUnavailableLogged = true;
                 }
             }
-            pSetTexture(pBoundObject, item.descriptor.nIconHash);
+            FEObjectView(pBoundObject).SetTexture(item.descriptor.nIconHash);
         }
 
         if (pCurrentOption != item.pOption || !item.descriptor.szSelectedLabel || !GameMemory::IsReadable(
@@ -1042,7 +888,7 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
         {
             continue;
         }
-        pSetText(szPackageName, pText, "%s", item.descriptor.szSelectedLabel);
+        CFEText(pText).SetText(item.descriptor.szSelectedLabel);
         if (!item.bPresentationLogged)
         {
             static constexpr std::size_t kLineCapacity = 160;
@@ -1056,7 +902,7 @@ void CMainMenuFramework::RefreshPresentations(void* pScreen)
 
 void CMainMenuFramework::DispatchNotifications(
     ENotifyPhase ePhase,
-    void* pScreen,
+    native::IconScroller* pScreen,
     std::uint32_t nMessage,
     void* pObject,
     std::uint32_t nParam1,
@@ -1087,7 +933,7 @@ void CMainMenuFramework::DispatchNotifications(
 
 bool CMainMenuFramework::ActivateItem(
     TItemHandle nItem,
-    void* pOption,
+    native::IconOption* pOption,
     const char* szPackageName,
     std::uint32_t nMessage,
     void* pObject,
@@ -1111,7 +957,7 @@ bool CMainMenuFramework::ActivateItem(
     return descriptor.pActivate(descriptor.pContext, action);
 }
 
-CMainMenuFramework::TItemHandle CMainMenuFramework::FindItem(void* pOption) const
+CMainMenuFramework::TItemHandle CMainMenuFramework::FindItem(native::IconOption* pOption) const
 {
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {

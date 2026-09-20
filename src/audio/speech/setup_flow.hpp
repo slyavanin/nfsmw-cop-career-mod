@@ -13,6 +13,12 @@ public:
     {
     }
     bool IsValid() const;
+    // Validate reset and state transition together before any transaction writes.
+    bool CanReset() const;
+    void Reset() const;
+    void SetType(int type) const;
+    void ClearExchangeFlags() const;
+    void SetState(int state) const;
     int GetState() const;
     int GetStage() const;
     void SetReportingUnit(std::int16_t unit) const;

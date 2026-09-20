@@ -1,46 +1,110 @@
 #include "frontend/frontend_database.hpp"
 
 #include "platform/game_memory.hpp"
+#include "platform/mw05/car_record.hpp"
 #include "platform/mw05/native.hpp"
 
 namespace cpa::nfs
 {
 PlayerCarDatabaseView UserProfileView::GetCars() const
 {
-    const bool readable = GameMemory::IsReadable(m_profile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize);
-    return PlayerCarDatabaseView(readable ? static_cast<std::uint8_t*>(m_profile) + game::layout::UserProfilePlayerCarDatabase : nullptr);
+    const bool readable = GameMemory::IsReadable(
+    m_profile, game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize);
+    return PlayerCarDatabaseView(
+    readable ? static_cast<std::uint8_t*>(m_profile) + game::layout::UserProfilePlayerCarDatabase : nullptr);
 }
 
-bool FrontendDatabaseView::ReadMenuMode(std::uint32_t& mode) const
+bool FrontendDatabaseView::ReadMenuMode(
+std::uint32_t& mode) const
 {
-    if (!m_database) return false;
+    if (!m_database)
+        return false;
     mode = game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode);
     return true;
 }
 
-bool FrontendDatabaseView::SetMenuMode(std::uint32_t mode) const
+bool FrontendDatabaseView::SetMenuMode(
+std::uint32_t mode) const
 {
-    if (!m_database) return false;
+    if (!m_database)
+        return false;
     game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) = mode;
     return true;
 }
 
-bool UserProfileView::ReadCurrentBin(unsigned& bin) const
+bool UserProfileView::ReadCurrentBin(
+unsigned& bin) const
 {
-    if (!GameMemory::IsReadable(m_profile, game::layout::UserProfileCurrentBin + 1u) ||
-        !game::Field<std::uint8_t>(m_profile, 0u)) return false;
+    if (
+    !GameMemory::IsReadable(m_profile, game::layout::UserProfileCurrentBin + 1u) ||
+    !game::Field<std::uint8_t>(m_profile, 0u))
+        return false;
     bin = game::Field<std::uint8_t>(m_profile, game::layout::UserProfileCurrentBin);
     return true;
 }
 
-bool UserProfileView::ReadCurrentCar(std::uint32_t& key) const
+bool UserProfileView::ReadCurrentCar(
+std::uint32_t& key) const
 {
     if (!GameMemory::IsReadable(m_profile, game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)))
     {
         return false;
     }
     key = game::Field<std::uint32_t>(m_profile, game::layout::UserProfileCurrentCar);
+    return true;
+}
+
+bool UserProfileView::SetCurrentCar(
+std::uint32_t key) const
+{
+    if (
+    key == game::car_record::InvalidKey ||
+    !GameMemory::IsReadable(m_profile, game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)))
+        return false;
+    game::Field<std::uint32_t>(m_profile, game::layout::UserProfileCurrentCar) = key;
+    return true;
+}
+
+FrontendDatabaseView FrontendDatabaseView::FromNative(
+void* database)
+{
+    FrontendDatabaseView result;
+    if (GameMemory::IsReadable(database, game::layout::FrontendDatabaseModeExtent))
+        result.m_database = static_cast<std::uint8_t*>(database);
+    return result;
+}
+
+bool FrontendDatabaseView::SelectCurrentCar(
+UserProfileView profile, std::uint32_t carKey) const
+{
+    if (
+    carKey == game::car_record::InvalidKey ||
+    !GameMemory::IsReadable(m_database, game::layout::FrontendDatabaseMinimumReadableSize) ||
+    !GameMemory::IsReadable(profile.GetNativeObject(), game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)))
+    {
+        return false;
+    }
+
+    const std::uint32_t activePlayer =
+    game::Field<const std::uint32_t>(m_database, game::layout::FrontendDatabaseActivePlayer);
+    if (activePlayer >= game::layout::FrontendDatabasePlayerCount)
+    {
+        return false;
+    }
+    const std::size_t activeCarOffset = game::layout::FrontendDatabasePlayerState +
+                                        activePlayer * game::layout::FrontendDatabasePlayerStateStride +
+                                        game::layout::FrontendDatabasePlayerStateCurrentCar;
+    if (!GameMemory::IsReadable(m_database, activeCarOffset + sizeof(std::uint32_t)))
+    {
+        return false;
+    }
+
+    // Match the two writes made by the stock selector at speed.exe 0x57F620
+    // and 0x57F632. The second location is the source used by frontend car
+    // construction while no career race context is active.
+    if (!profile.SetCurrentCar(carKey))
+        return false;
+    game::Field<std::uint32_t>(m_database, activeCarOffset) = carKey;
     return true;
 }
 
@@ -58,14 +122,14 @@ FrontendDatabaseView FrontendDatabaseView::Get()
 UserProfileView FrontendDatabaseView::GetUserProfile() const
 {
     return UserProfileView(
-        m_database ? game::Field<void*>(m_database, game::layout::FrontendDatabaseUserProfile) : nullptr
-    );
+    m_database ? game::Field<void*>(m_database, game::layout::FrontendDatabaseUserProfile) : nullptr);
 }
 
-bool FrontendDatabaseView::HasMenuMode(std::uint32_t mask) const
+bool FrontendDatabaseView::HasMenuMode(
+std::uint32_t mask) const
 {
-    return m_database && (game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & mask) ==
-           mask;
+    return m_database &&
+           (game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & mask) == mask;
 }
 
 bool FrontendDatabaseView::IsOfflineQuickRace() const
@@ -74,6 +138,6 @@ bool FrontendDatabaseView::IsOfflineQuickRace() const
     // UIMain's quick-race option sets bit 2 at 51AD2F; return from a quick
     // race restores it at 624232. High navigation bits do not change the role.
     return m_database &&
-        (game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & 0x7Fu) == 0x04u;
+           (game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & 0x7Fu) == 0x04u;
 }
 } // namespace cpa::nfs

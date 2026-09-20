@@ -1,3 +1,4 @@
+#include "audio/audio_manager.hpp"
 #include "audio/speech/speech_objects.hpp"
 #include "platform/mw05/music_flow.hpp"
 #include "audio/music/interactive_music.hpp"
@@ -598,74 +599,62 @@ void CInteractiveMusicFlow::ResetRaceFallback()
 bool CInteractiveMusicFlow::AcquirePursuitAudioGate(
 SInteractiveMusicFlowUpdate& update)
 {
-    if (m_pPursuitAudioGate)
+    auto* manager = game::AudioManager::Get();
+    const auto context = manager ? manager->GetMusicContext() : MusicContextView{};
+    if (m_pPursuitAudioContext && m_pPursuitAudioContext != context.GetIdentity())
     {
-        if (!GameMemory::IsReadable(m_pPursuitAudioGate, sizeof(*m_pPursuitAudioGate)))
+        // The old owner is gone. Never restore through a stale field pointer.
+        m_pPursuitAudioContext = nullptr;
+        m_nPursuitAudioGatePrevious = 0;
+    }
+    int references = 0;
+    if (!context.ReadPursuitReferences(references))
+    {
+        m_pPursuitAudioContext = nullptr;
+        m_nPursuitAudioGatePrevious = 0;
+        return false;
+    }
+    if (m_pPursuitAudioContext)
+    {
+        if (references == 0)
         {
-            m_pPursuitAudioGate = nullptr;
-            m_nPursuitAudioGatePrevious = 0;
-            return false;
+            if (!context.SetPursuitReferences(1))
+                return false;
+            references = 1;
         }
-
-        if (*m_pPursuitAudioGate == 0)
-        {
-            *m_pPursuitAudioGate = 1;
-        }
-        update.m_bAudioGateHeld = *m_pPursuitAudioGate > 0;
+        update.m_bAudioGateHeld = references > 0;
         return update.m_bAudioGateHeld;
     }
-
-    auto** ppAudioManager = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::AudioManager));
-    if (
-    !GameMemory::IsReadable(ppAudioManager, sizeof(*ppAudioManager)) ||
-    !GameMemory::IsReadable(*ppAudioManager, game::layout::AudioManagerMusicContext + sizeof(void*)))
-    {
-        return false;
-    }
-
-    void* pMusicContext = game::Field<void*>(*ppAudioManager, game::layout::AudioManagerMusicContext);
-    if (!GameMemory::IsReadable(pMusicContext, game::layout::AudioManagerPursuitScoreReferences + sizeof(int)))
-    {
-        return false;
-    }
-
-    auto* pReferences = reinterpret_cast<int*>(
-    static_cast<std::uint8_t*>(pMusicContext) + game::layout::AudioManagerPursuitScoreReferences);
-    if (*pReferences > 0)
+    if (references > 0)
     {
         update.m_bAudioGateHeld = true;
         return true;
     }
-    if (*pReferences != 0)
-    {
+    if (references != 0 || !context.SetPursuitReferences(1))
         return false;
-    }
-
-    m_pPursuitAudioGate = pReferences;
-    m_nPursuitAudioGatePrevious = *pReferences;
-    *m_pPursuitAudioGate = 1;
+    m_pPursuitAudioContext = context.GetIdentity();
+    m_nPursuitAudioGatePrevious = references;
     update.m_bAudioGateAcquired = true;
     update.m_bAudioGateHeld = true;
     return true;
 }
 
 void CInteractiveMusicFlow::ReleasePursuitAudioGate(
-SInteractiveMusicFlowUpdate* pUpdate)
+SInteractiveMusicFlowUpdate* update)
 {
-    if (!m_pPursuitAudioGate)
-    {
+    if (!m_pPursuitAudioContext)
         return;
-    }
-
-    if (GameMemory::IsReadable(m_pPursuitAudioGate, sizeof(*m_pPursuitAudioGate)) && *m_pPursuitAudioGate == 1)
+    auto* manager = game::AudioManager::Get();
+    const auto context = manager ? manager->GetMusicContext() : MusicContextView{};
+    int references = 0;
+    if (
+    context.GetIdentity() == m_pPursuitAudioContext && context.ReadPursuitReferences(references) && references == 1 &&
+    context.SetPursuitReferences(m_nPursuitAudioGatePrevious))
     {
-        *m_pPursuitAudioGate = m_nPursuitAudioGatePrevious;
-        if (pUpdate)
-        {
-            pUpdate->m_bAudioGateReleased = true;
-        }
+        if (update)
+            update->m_bAudioGateReleased = true;
     }
-    m_pPursuitAudioGate = nullptr;
+    m_pPursuitAudioContext = nullptr;
     m_nPursuitAudioGatePrevious = 0;
 }
 } // namespace cpa::nfs

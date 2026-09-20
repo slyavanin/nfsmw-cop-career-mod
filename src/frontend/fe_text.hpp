@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 namespace cpa::nfs
 {
 // Non-owning wrapper over a type-2 FEng text object. The node remains owned by
@@ -14,6 +15,7 @@ public:
     bool IsVisible() const;
     bool GetCenter(float& fX, float& fY) const;
     bool SetCenter(float fX, float fY) const;
+    static bool SetNamedText(const char* package, std::uint32_t hash, const char* text);
     bool SetText(const char* szText) const;
     bool SetVisible(bool bVisible) const;
 

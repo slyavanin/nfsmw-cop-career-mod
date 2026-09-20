@@ -38,6 +38,7 @@ if (CPA_BUILD_FNG_EDITOR)
 endif ()
 
 set(CPA_GAME_SOURCES
+
         # ai
         src/ai/ai_system.cpp
         src/ai/ai_system.hpp
@@ -45,6 +46,12 @@ set(CPA_GAME_SOURCES
         src/ai/ai_target.hpp
 
         # audio
+        src/audio/music/music_context.cpp
+        src/audio/music/music_context.hpp
+        src/audio/speech/roadblock_flow.cpp
+        src/audio/speech/roadblock_flow.hpp
+        src/audio/speech/voice_registry.cpp
+        src/audio/speech/voice_registry.hpp
         src/audio/music/interactive_music.cpp
         src/audio/music/interactive_music.hpp
         src/audio/music/music_flow.cpp
@@ -92,6 +99,8 @@ set(CPA_GAME_SOURCES
         src/audio/vehicle_audio.hpp
 
         # camera
+        src/camera/camera_collision.cpp
+        src/camera/camera_collision.hpp
         src/camera/camera.cpp
         src/camera/camera.hpp
 
@@ -158,6 +167,16 @@ set(CPA_GAME_SOURCES
         src/core/vector3.hpp
 
         # frontend
+        src/frontend/frontend_screen.cpp
+        src/frontend/frontend_screen.hpp
+        src/frontend/icon_option.cpp
+        src/frontend/icon_option.hpp
+        src/frontend/icon_scroller.cpp
+        src/frontend/icon_scroller.hpp
+        src/frontend/fe_package.cpp
+        src/frontend/fe_package.hpp
+        src/frontend/feng_manager.cpp
+        src/frontend/feng_manager.hpp
         src/frontend/map/frontend_map.cpp
         src/frontend/map/frontend_map.hpp
         src/frontend/fe_object.cpp
@@ -225,6 +244,10 @@ set(CPA_GAME_SOURCES
         src/hud/race_results.hpp
 
         # physics
+        src/physics/rigid_vehicle.cpp
+        src/physics/rigid_vehicle.hpp
+        src/physics/world_collision_query.cpp
+        src/physics/world_collision_query.hpp
         src/physics/collision_filters.cpp
         src/physics/collision_filters.hpp
         src/physics/native_callbacks.cpp
@@ -418,6 +441,8 @@ set(CPA_GAME_SOURCES
         src/race/racer_vehicle.hpp
 
         # resource
+        src/resource/texture_info.cpp
+        src/resource/texture_info.hpp
         src/resource/attributes/attributes.cpp
         src/resource/attributes/attributes.hpp
         src/resource/install_resources.cpp
@@ -429,6 +454,10 @@ set(CPA_GAME_SOURCES
         src/resource/resource_system.hpp
 
         # vehicle
+        src/vehicle/spikeable.cpp
+        src/vehicle/spikeable.hpp
+        src/vehicle/vehicle_navigation.cpp
+        src/vehicle/vehicle_navigation.hpp
         src/vehicle/customization/car_model_attributes.cpp
         src/vehicle/customization/car_model_attributes.hpp
         src/vehicle/customization/performance_parts.hpp
@@ -449,6 +478,10 @@ set(CPA_GAME_SOURCES
         src/vehicle/vehicle_system.hpp
 
         # world
+        src/world/road_navigation_view.cpp
+        src/world/road_navigation_view.hpp
+        src/world/sim_activity.cpp
+        src/world/sim_activity.hpp
         src/world/activity.cpp
         src/world/activity.hpp
         src/world/road_navigation.cpp

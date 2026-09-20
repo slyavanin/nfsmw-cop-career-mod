@@ -87,7 +87,7 @@ static bool HasReplacementServiceCar(void* screen)
 using BuildList = void(CPA_THISCALL*)(void*);
 using RecordValue = std::uint32_t(CPA_THISCALL*)(void*);
 
-std::uint32_t CPoliceGarage::Price(void* record)
+std::uint32_t CPoliceGarage::Price(native::FECarRecord* record)
 {
     if (installed && Dealer() && nfs::CarRecordView(record).CanReadKey() && CFrontendCareer::PoliceVehicleIndex(
             nfs::CarRecordView(record).GetKey()
@@ -506,7 +506,7 @@ void CPoliceGarage::OnPackageReady(const char* packageName)
     PresentVehicleArrests(displayedCarKey);
 }
 
-std::uint32_t CPA_FASTCALL CPoliceGarage::HookPrice(void* record, void*)
+std::uint32_t CPA_FASTCALL CPoliceGarage::HookPrice(native::FECarRecord* record, void*)
 {
     return g_pGame->pCareer->pGarage->Price(record);
 }

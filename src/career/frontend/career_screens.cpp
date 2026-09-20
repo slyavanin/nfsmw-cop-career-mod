@@ -1,3 +1,4 @@
+#include "frontend/frontend_screen.hpp"
 #include "career/frontend/career_screens.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/mw05/audio_objects.hpp"
@@ -23,7 +24,7 @@ BountyOptionView BountyScreenView::GetSelectedOption() const
 }
 const char* BountyScreenView::GetPackageName() const
 {
-    return game::Field<const char*>(m_object, Profile::Package);
+    return FrontendScreenView(static_cast<native::FrontendScreen*>(m_object)).GetPackageName();
 }
 void ReputationOverviewView::SetChallengeEligibility(
 bool eligible) const
@@ -33,6 +34,6 @@ bool eligible) const
 }
 const char* ReputationOverviewView::GetPackageName() const
 {
-    return game::Field<const char*>(m_object, Profile::Package);
+    return FrontendScreenView(static_cast<native::FrontendScreen*>(m_object)).GetPackageName();
 }
 } // namespace cpa::nfs

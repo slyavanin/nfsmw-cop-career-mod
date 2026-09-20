@@ -81,4 +81,37 @@ float x, float y, float scaleX, float scaleY) const
     return true;
 }
 
+bool FEObjectView::IsValid() const
+{
+    return GameMemory::IsReadable(m_object, game::layout::FEObjectSize);
+}
+FEObjectView FEObjectView::Clone(
+bool copyChildren) const
+{
+    using Clone = void*(CPA_THISCALL*)(void*, bool);
+    const auto clone =
+    IsValid() ? GameMemory::ExecutableVirtualFunction<Clone>(m_object, game::slot::FEObjectClone) : nullptr;
+    return FEObjectView(clone ? clone(m_object, copyChildren) : nullptr);
+}
+void FEObjectView::SetNameHash(
+std::uint32_t hash) const
+{
+    if (IsValid())
+        game::Field<std::uint32_t>(m_object, game::layout::FEObjectNameHash) = hash;
+}
+void FEObjectView::ClearCachedObject() const
+{
+    if (IsValid())
+        game::Field<void*>(m_object, game::layout::FEObjectCached) = nullptr;
+}
+bool FEObjectView::SetTexture(
+std::uint32_t hash) const
+{
+    using Set = void(CPA_CDECL*)(void*, std::uint32_t);
+    const auto call = GameMemory::RebasedFunction<Set>(game::address::function::FEngSetObjectTexture);
+    if (!IsValid() || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)))
+        return false;
+    call(m_object, hash);
+    return true;
+}
 } // namespace cpa::nfs

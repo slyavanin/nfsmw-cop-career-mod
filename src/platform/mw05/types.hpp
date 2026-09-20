@@ -35,6 +35,15 @@ struct RigidBody;
 struct IRigidBody;
 struct WCollider;
 struct FEObject;
+struct FECarRecord;
+struct IconOption;
+struct IconScroller;
+struct FrontendScreen;
+struct TextureInfo;
+struct IRigidVehicle;
+struct ISpikeable;
+struct VehicleNavigation;
+struct RoadNavigation;
 struct GRaceParameters;
 } // namespace NFSPluginSDK::MW05
 

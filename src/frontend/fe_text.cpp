@@ -104,4 +104,13 @@ bool bVisible) const
     return true;
 }
 
+bool CFEText::SetNamedText(
+const char* package, std::uint32_t hash, const char* text)
+{
+    using Set = int(CPA_CDECL*)(const char*, std::uint32_t, const char*, ...);
+    const auto call = GameMemory::RebasedFunction<Set>(game::address::function::FEngSetNamedFormattedText);
+    if (!package || !text || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)))
+        return false;
+    return call(package, hash, "%s", text) == 0;
+}
 } // namespace cpa::nfs

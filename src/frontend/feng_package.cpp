@@ -1,3 +1,4 @@
+#include "frontend/feng_manager.hpp"
 #include "frontend/feng_package.hpp"
 #include "frontend/fe_object.hpp"
 
@@ -182,22 +183,7 @@ const char* CFEngPackage::GetName() const
 
 void* CFEngPackage::GetManager() const
 {
-    auto** ppManager = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::FEngManager));
-    if (!GameMemory::IsReadable(ppManager, sizeof(*ppManager)))
-    {
-        return nullptr;
-    }
-
-    void* pManager = *ppManager;
-    // The public package wrappers immediately dereference the manager's
-    // internal UI-root pointer. Validate both levels before entering native
-    // code so transitional frontend frames fail closed.
-    if (!GameMemory::IsReadable(pManager, sizeof(void*)))
-    {
-        return nullptr;
-    }
-    void* pUiRoot = *reinterpret_cast<void**>(pManager);
-    return GameMemory::IsReadable(pUiRoot, sizeof(void*)) ? pManager : nullptr;
+    return FEngManagerView::Get().GetNativeObject();
 }
 
 void* CFEngPackage::ResolveObject(std::uint32_t hash) const

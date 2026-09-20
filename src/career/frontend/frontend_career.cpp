@@ -99,7 +99,7 @@ bool ResolveFleetModel(const char* model, FleetModelIdentity& result)
     return true;
 }
 
-bool ContainsRecord(const std::array<std::uint8_t*, kPoliceFleetVehicleCount>& records, const std::uint8_t* record)
+bool ContainsRecord(const std::array<native::FECarRecord*, kPoliceFleetVehicleCount>& records, const native::FECarRecord* record)
 {
     if (!record)
     {
@@ -178,8 +178,8 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
     }
 
     std::array<FleetCandidate, kPoliceFleetVehicleCount> candidates{};
-    std::array<std::uint8_t*, kPoliceFleetVehicleCount> existingCareerRecords{};
-    std::array<std::uint8_t*, kPoliceFleetVehicleCount> allPoliceRecords{};
+    std::array<native::FECarRecord*, kPoliceFleetVehicleCount> existingCareerRecords{};
+    std::array<native::FECarRecord*, kPoliceFleetVehicleCount> allPoliceRecords{};
     std::size_t candidateCount = 0;
     std::size_t requiredCarRecords = 0;
     std::size_t requiredCustomizationRecords = 0;
@@ -538,7 +538,7 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
         m_lastPoliceCar = nPreferredServiceCar;
         m_policeBranchActive = false;
     }
-    std::array<std::uint8_t*, kPoliceFleetVehicleCount> policeRecords{};
+    std::array<native::FECarRecord*, kPoliceFleetVehicleCount> policeRecords{};
     const auto& fleet = g_pGame->pCareer->pFleet->Vehicles();
     for (std::size_t fleetIndex = 0; fleetIndex < fleet.size(); ++fleetIndex)
     {

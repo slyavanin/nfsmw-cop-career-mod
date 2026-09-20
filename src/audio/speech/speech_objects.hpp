@@ -1,14 +1,23 @@
 #pragma once
 #include "platform/mw05/types.hpp"
+#include "audio/speech/sound_ai_enums.hpp"
 #include "core/vector3.hpp"
 #include <cstddef>
 #include <cstdint>
 namespace cpa::nfs
 {
+struct PoliceSpeechSpec;
+class EAXCopView;
 // Borrowed Speech::SoundAI primary and its secondary Sim::IActivity.
 class SoundAIView final
 {
 public:
+    struct VoiceActorPair
+    {
+        std::uint32_t unitId;
+        void* actor;
+    };
+    bool ReadVoiceActors(VoiceActorPair** begin, VoiceActorPair** end) const;
     explicit SoundAIView(
     void* object = nullptr) :
         m_object(object)
@@ -22,6 +31,11 @@ public:
         return IsValid() ? m_object : nullptr;
     }
     native::IActivity* GetActivity() const;
+    // Caller validates all entrypoints before starting a registration transaction.
+    void AddCop(native::IVehicle* vehicle) const;
+    void RemoveCop(std::uint32_t actorId) const;
+    bool MakeLeader(void* actor) const;
+    bool ExchangeFreeVoice(EAXCopView actor, int wantedId) const;
     // Field access requires IsValid() in the current native callback.
     void* GetDispatcher() const;
     void* GetLeader() const;
@@ -65,10 +79,19 @@ public:
     bool IsValid() const;
     std::uintptr_t GetMethodAddress(std::size_t slot) const;
     bool SetupBullhorn() const;
+    bool SupportsReport(const PoliceSpeechSpec& report) const;
+    bool Report(const PoliceSpeechSpec& report, std::uint32_t argument, std::uint32_t secondArgument) const;
+    bool ReportLocation() const;
+    bool ReportManeuver(EPoliceSuspectManeuver maneuver) const;
+    bool RegainVisual() const;
+    bool CanReportArrest() const;
+    void ReportArrest() const; // Requires CanReportArrest() before mutating actor state.
+    bool ExecuteStrategy() const;
+    bool AnnounceStrategy(int formation) const;
     // Requires a validated actor and AttemptVehicleStop entrypoint.
     void AttemptVehicleStop() const;
-    int GetState() const;
-    void SetState(int state) const;
+    int GetVoiceId() const;
+    void SetVoiceId(int voiceId) const;
     void SetObservation(float distance, bool hasSight) const;
     bool HasSight() const;
     void SetSight(bool visible) const;

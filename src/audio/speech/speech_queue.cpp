@@ -1,5 +1,7 @@
 #include "audio/speech/speech_queue.hpp"
 #include "platform/game_memory.hpp"
+#include "platform/calling_conventions.hpp"
+#include "platform/mw05/executable_profile.hpp"
 #include "platform/mw05/native.hpp"
 #include "platform/mw05/sound_ai.hpp"
 namespace cpa::nfs
@@ -29,5 +31,39 @@ void* actor, std::uintptr_t descriptor) const
         if (SpeechEventView(*item).Matches(actor, descriptor))
             return SpeechSearchResult::Found;
     return SpeechSearchResult::Absent;
+}
+SpeechEventView SpeechEventView::Pending()
+{
+    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(Profile::PendingEvent));
+    return SpeechEventView(GameMemory::IsReadable(slot) ? *slot : nullptr);
+}
+SpeechEventView SpeechEventView::Playing()
+{
+    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(Profile::SpeechRuntime));
+    return SpeechEventView(
+    GameMemory::IsReadable(slot) && GameMemory::IsReadable(*slot, Profile::RuntimeExtent)
+    ? game::Field<void*>(*slot, Profile::RuntimePlayingEvent)
+    : nullptr);
+}
+SpeechSearchResult SpeechQueueView::FindQueued(
+void* actor, std::uintptr_t descriptor)
+{
+    for (std::uintptr_t offset = 0; offset < Profile::SpeechQueuesExtent; offset += Profile::SpeechQueueStride)
+    {
+        const SpeechQueueView queue(reinterpret_cast<void*>(GameMemory::Rebase(Profile::SpeechQueues + offset)));
+        const auto result = queue.Find(actor, descriptor);
+        if (result != SpeechSearchResult::Absent)
+            return result;
+    }
+    return SpeechSearchResult::Absent;
+}
+bool SpeechQueueView::CanClearPoliceQueues()
+{
+    return GameMemory::MatchesCode(
+    game::address::function::ClearPoliceSpeechQueue, profile::kExpectedClearPoliceSpeechQueue);
+}
+void SpeechQueueView::ClearPoliceQueues()
+{
+    GameMemory::RebasedFunction<void(CPA_CDECL*)()>(game::address::function::ClearPoliceSpeechQueue)();
 }
 } // namespace cpa::nfs

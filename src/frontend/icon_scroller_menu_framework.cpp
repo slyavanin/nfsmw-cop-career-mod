@@ -1,3 +1,6 @@
+#include "frontend/icon_scroller.hpp"
+#include "frontend/frontend_screen.hpp"
+#include "resource/texture_info.hpp"
 #include "frontend/icon_scroller_menu_framework.hpp"
 #include "platform/x86.hpp"
 
@@ -233,7 +236,7 @@ void* CPA_CDECL CIconScrollerMenuFramework::CreateScreen(void* pConstructorData)
 }
 
 std::uint32_t CPA_FASTCALL CIconScrollerMenuFramework::ReactItem(
-    void* pOption,
+    native::IconOption* pOption,
     void*,
     const char* szPackageName,
     std::uint32_t nMessage,
@@ -246,7 +249,7 @@ std::uint32_t CPA_FASTCALL CIconScrollerMenuFramework::ReactItem(
 }
 
 void CPA_FASTCALL CIconScrollerMenuFramework::NotifyScreen(
-    void* pScreen,
+    native::IconScroller* pScreen,
     void*,
     std::uint32_t nMessage,
     void* pObject,
@@ -260,7 +263,7 @@ void CPA_FASTCALL CIconScrollerMenuFramework::NotifyScreen(
     }
 }
 
-void CPA_FASTCALL CIconScrollerMenuFramework::RefreshScreen(void* pScreen, void*)
+void CPA_FASTCALL CIconScrollerMenuFramework::RefreshScreen(native::IconScroller* pScreen, void*)
 {
     if (s_pInstance)
     {
@@ -268,7 +271,7 @@ void CPA_FASTCALL CIconScrollerMenuFramework::RefreshScreen(void* pScreen, void*
     }
 }
 
-void* CPA_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(void* pScreen, void*, void* pOption)
+void* CPA_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(native::IconScroller* pScreen, void*, native::IconOption* pOption)
 {
     return s_pInstance ? s_pInstance->OnAddCareerNewOption(pScreen, pOption) : nullptr;
 }
@@ -279,7 +282,7 @@ void* CIconScrollerMenuFramework::OnCreateScreen(void* pConstructorData)
     {
         return nullptr;
     }
-    void* const pScreen = m_pPreviousFactory(pConstructorData);
+    native::IconScroller* const pScreen = m_pPreviousFactory(pConstructorData);
     if (!GameMemory::IsReadable(pScreen, game::layout::IconScrollerDeferredParam2 + sizeof(std::uint32_t)))
     {
         return pScreen;
@@ -311,7 +314,7 @@ void* CIconScrollerMenuFramework::OnCreateScreen(void* pConstructorData)
 }
 
 std::uint32_t CIconScrollerMenuFramework::OnReactItem(
-    void* pOption,
+    native::IconOption* pOption,
     const char* szPackageName,
     std::uint32_t nMessage,
     void* pObject,
@@ -342,7 +345,7 @@ std::uint32_t CIconScrollerMenuFramework::OnReactItem(
 }
 
 void CIconScrollerMenuFramework::OnNotifyScreen(
-    void* pScreen,
+    native::IconScroller* pScreen,
     std::uint32_t nMessage,
     void* pObject,
     std::uint32_t nParam1,
@@ -357,23 +360,16 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
     // React callback can consume the press. Decide at the screen boundary.
     bool consumed = false;
     bool dispatched = false;
-    if (pScreen == m_pActiveScreen && nMessage == game::feng_message::ButtonPressed && GameMemory::IsReadable(
-            pScreen,
-            game::layout::IconScrollerAcceptEnabled + 1u
-        ) && game::Field<std::uint8_t>(pScreen, game::layout::IconScrollerAcceptEnabled))
+    if (pScreen == m_pActiveScreen && nMessage == game::feng_message::ButtonPressed && IconScrollerView(pScreen).IsAcceptEnabled())
     {
-        void* option = game::Field<void*>(pScreen, game::layout::IconScrollerCurrentOption);
+        native::IconOption* option = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
         auto* item = FindActiveItem(option);
-        if (item && item->pDescriptor->pActivate && GameMemory::IsReadable(option, game::layout::IconOptionSize) && !
-            game::Field<std::uint8_t>(option, game::layout::IconOptionInputBlocked) && !game::Field<std::uint8_t>(
-                option,
-                game::layout::IconOptionLocked
-            ) && game::Field<void*>(option, game::layout::IconOptionBoundObject) == pObject)
+        if (item && item->pDescriptor->pActivate && IconOptionView(option).CanActivate() && IconOptionView(option).GetBoundObject().GetNativeObject() == pObject)
         {
             SAction action{};
             action.nItem = FindActiveItemIndex(option);
             action.pOption = option;
-            action.szPackageName = game::Field<const char*>(pScreen, game::layout::FrontendScreenPackageName);
+            action.szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName();
             action.nMessage = nMessage;
             action.pObject = pObject;
             action.nParam1 = nParam1;
@@ -392,7 +388,7 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
     RefreshPresentation(pScreen);
 }
 
-void CIconScrollerMenuFramework::OnRefreshScreen(void* pScreen)
+void CIconScrollerMenuFramework::OnRefreshScreen(native::IconScroller* pScreen)
 {
     if (m_pPreviousRefresh)
     {
@@ -401,7 +397,7 @@ void CIconScrollerMenuFramework::OnRefreshScreen(void* pScreen)
     RefreshPresentation(pScreen);
 }
 
-void* CIconScrollerMenuFramework::OnAddCareerNewOption(void* pScreen, void* pOption)
+void* CIconScrollerMenuFramework::OnAddCareerNewOption(native::IconScroller* pScreen, native::IconOption* pOption)
 {
     if (!m_pAddOption)
     {
@@ -427,7 +423,7 @@ void* CIconScrollerMenuFramework::OnAddCareerNewOption(void* pScreen, void* pOpt
     return nullptr;
 }
 
-bool CIconScrollerMenuFramework::ShouldSuppressOption(void* pOption) const
+bool CIconScrollerMenuFramework::ShouldSuppressOption(native::IconOption* pOption) const
 {
     if (!GameMemory::IsReadable(pOption, game::layout::IconOptionSize))
     {
@@ -453,7 +449,7 @@ bool CIconScrollerMenuFramework::ShouldSuppressOption(void* pOption) const
     return false;
 }
 
-bool CIconScrollerMenuFramework::ApplyMenu(void* pScreen, SRegisteredMenu& menu)
+bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegisteredMenu& menu)
 {
     using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
     const auto pSetTexture = GameMemory::RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
@@ -473,7 +469,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(void* pScreen, SRegisteredMenu& menu)
         {
             continue;
         }
-        void* const pOption = FindOptionByIconHash(pScreen, descriptor.nStockIconHash);
+        native::IconOption* const pOption = FindOptionByIconHash(pScreen, descriptor.nStockIconHash);
         if (!GameMemory::IsReadable(pOption, game::layout::IconOptionSize))
         {
             static constexpr std::size_t kLineCapacity = 160;
@@ -506,22 +502,22 @@ bool CIconScrollerMenuFramework::ApplyMenu(void* pScreen, SRegisteredMenu& menu)
 
         if (descriptor.nIconHash != 0u)
         {
-            game::Field<std::uint32_t>(pOption, game::layout::IconOptionIconHash) = descriptor.nIconHash;
-            void* const pObject = game::Field<void*>(pOption, game::layout::IconOptionBoundObject);
+            IconOptionView(pOption).SetIconHash(descriptor.nIconHash);
+            void* const pObject = IconOptionView(pOption).GetBoundObject().GetNativeObject();
             if (GameMemory::IsReadable(pObject, game::layout::FEObjectSize) && GameMemory::IsExecutableAddress(
                     reinterpret_cast<const void*>(pSetTexture)
                 ))
             {
-                pSetTexture(pObject, descriptor.nIconHash);
+                FEObjectView(pObject).SetTexture(descriptor.nIconHash);
             }
         }
         if (descriptor.nLanguageHash != 0u)
         {
-            game::Field<std::uint32_t>(pOption, game::layout::IconOptionLabelHash) = descriptor.nLanguageHash;
+            IconOptionView(pOption).SetLabelHash(descriptor.nLanguageHash);
         }
         if (descriptor.nAuxiliaryHash != 0u)
         {
-            game::Field<std::uint32_t>(pOption, game::layout::IconOptionAuxiliaryHash) = descriptor.nAuxiliaryHash;
+            IconOptionView(pOption).SetAuxiliaryHash(descriptor.nAuxiliaryHash);
         }
     }
 
@@ -545,7 +541,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(void* pScreen, SRegisteredMenu& menu)
     return true;
 }
 
-bool CIconScrollerMenuFramework::ReplaceScreenVTable(void* pScreen)
+bool CIconScrollerMenuFramework::ReplaceScreenVTable(native::IconScroller* pScreen)
 {
     auto** const pVTable = *reinterpret_cast<void***>(pScreen);
     if (!GameMemory::IsReadable(pVTable, kScreenVirtualCount * sizeof(void*)))
@@ -568,7 +564,7 @@ bool CIconScrollerMenuFramework::ReplaceScreenVTable(void* pScreen)
     return true;
 }
 
-void CIconScrollerMenuFramework::RefreshPresentation(void* pScreen)
+void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScreen)
 {
     if (pScreen != m_pActiveScreen || !m_pActiveMenu)
     {
@@ -585,17 +581,17 @@ void CIconScrollerMenuFramework::RefreshPresentation(void* pScreen)
     const auto pSetNamedText = GameMemory::RebasedFunction<TSetNamedText>(
         game::address::function::FEngSetNamedFormattedText
     );
-    const char* const szPackageName = game::Field<const char*>(pScreen, game::layout::FrontendScreenPackageName);
-    void* const pCurrentOption = game::Field<void*>(pScreen, game::layout::IconScrollerCurrentOption);
+    const char* const szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName();
+    native::IconOption* const pCurrentOption = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
     const std::uint32_t nSelectedItem = FindActiveItemIndex(pCurrentOption);
 
     if (nSelectedItem != InvalidItem && m_activeItems[nSelectedItem].pDescriptor->szSelectedLabel &&
         GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pSetText)))
     {
-        void* const pText = game::Field<void*>(pScreen, game::layout::IconScrollerPrimaryText);
+        void* const pText = IconScrollerView(pScreen).GetPrimaryText().GetNativeObject();
         if (GameMemory::IsReadable(pText, game::layout::FEObjectRenderState + sizeof(void*)))
         {
-            pSetText(szPackageName, pText, "%s", m_activeItems[nSelectedItem].pDescriptor->szSelectedLabel);
+            CFEText(pText).SetText(m_activeItems[nSelectedItem].pDescriptor->szSelectedLabel);
         }
     }
 
@@ -604,11 +600,11 @@ void CIconScrollerMenuFramework::RefreshPresentation(void* pScreen)
     {
         if (descriptor.nTitleObjectHash1 != 0u)
         {
-            pSetNamedText(szPackageName, descriptor.nTitleObjectHash1, "%s", descriptor.szTitle);
+            CFEText::SetNamedText(szPackageName, descriptor.nTitleObjectHash1, descriptor.szTitle);
         }
         if (descriptor.nTitleObjectHash2 != 0u)
         {
-            pSetNamedText(szPackageName, descriptor.nTitleObjectHash2, "%s", descriptor.szTitle);
+            CFEText::SetNamedText(szPackageName, descriptor.nTitleObjectHash2, descriptor.szTitle);
         }
     }
     if (descriptor.pPresent)
@@ -621,51 +617,12 @@ void CIconScrollerMenuFramework::RefreshPresentation(void* pScreen)
     }
 }
 
-void* CIconScrollerMenuFramework::FindOptionByIconHash(void* pScreen, std::uint32_t nIconHash) const
+native::IconOption* CIconScrollerMenuFramework::FindOptionByIconHash(native::IconScroller* pScreen, std::uint32_t nIconHash) const
 {
-    void* const pCurrent = game::Field<void*>(pScreen, game::layout::IconScrollerCurrentOption);
-    if (!GameMemory::IsReadable(pCurrent, game::layout::IconOptionSize))
-    {
-        return nullptr;
-    }
-    if (game::Field<std::uint32_t>(pCurrent, game::layout::IconOptionIconHash) == nIconHash)
-    {
-        return pCurrent;
-    }
-
-    auto* const pCurrentLink = static_cast<std::uint8_t*>(pCurrent) + game::layout::IconOptionNextLink;
-    for (std::size_t nDirection = 0u; nDirection < game::layout::IntrusiveListDirectionCount; ++nDirection)
-    {
-        void* pLink = pCurrentLink;
-        for (std::uint32_t nProbe = 0u; nProbe < kMaximumOptionTraversal; ++nProbe)
-        {
-            if (!GameMemory::IsReadable(pLink, game::layout::IntrusiveListLinkSize))
-            {
-                break;
-            }
-            pLink = game::Field<void*>(pLink, nDirection * sizeof(void*));
-            if (pLink == pCurrentLink)
-            {
-                break;
-            }
-            if (!GameMemory::IsReadable(pLink, game::layout::IntrusiveListLinkSize))
-            {
-                break;
-            }
-            auto* const pCandidate = static_cast<std::uint8_t*>(pLink) - game::layout::IconOptionNextLink;
-            if (GameMemory::IsReadable(pCandidate, game::layout::IconOptionSize) && game::Field<std::uint32_t>(
-                    pCandidate,
-                    game::layout::IconOptionIconHash
-                ) == nIconHash)
-            {
-                return pCandidate;
-            }
-        }
-    }
-    return nullptr;
+    return IconScrollerView(pScreen).FindOptionByIconHash(nIconHash, kMaximumOptionTraversal).GetNativeObject();
 }
 
-CIconScrollerMenuFramework::SActiveItem* CIconScrollerMenuFramework::FindActiveItem(void* pOption)
+CIconScrollerMenuFramework::SActiveItem* CIconScrollerMenuFramework::FindActiveItem(native::IconOption* pOption)
 {
     for (std::uint32_t nItem = 0u; nItem < m_nActiveItemCount; ++nItem)
     {
@@ -677,7 +634,7 @@ CIconScrollerMenuFramework::SActiveItem* CIconScrollerMenuFramework::FindActiveI
     return nullptr;
 }
 
-std::uint32_t CIconScrollerMenuFramework::FindActiveItemIndex(void* pOption) const
+std::uint32_t CIconScrollerMenuFramework::FindActiveItemIndex(native::IconOption* pOption) const
 {
     for (std::uint32_t nItem = 0u; nItem < m_nActiveItemCount; ++nItem)
     {

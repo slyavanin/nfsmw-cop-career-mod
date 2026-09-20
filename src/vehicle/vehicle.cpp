@@ -1,3 +1,4 @@
+#include "platform/mw05/racer_tire_damage.hpp"
 #include "platform/mw05/vehicle.hpp"
 #include "vehicle/vehicle.hpp"
 #include "game/game.hpp"
@@ -593,4 +594,22 @@ bool IVehicleView::IsStoppedOrUnavailable() const
     return !query || query(m_pNativeVehicle) != 0;
 }
 
+bool IVehicleAIView::EnableSimplePhysics() const
+{
+    using Profile = game::mw05::RacerTireDamage;
+    if (!m_pNativeAI || !GameMemory::MatchesCode(Profile::EnableSimplePhysics, Profile::EnableSimplePhysicsSignature)) return false;
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(Profile::EnableSimplePhysics)(m_pNativeAI);
+    return true;
+}
+bool IVehicleAIView::DisableSimplePhysics() const
+{
+    using Profile = game::mw05::RacerTireDamage;
+    using Call = void(CPA_THISCALL*)(void*);
+    const auto call = GameMemory::ExecutableVirtualFunction<Call>(m_pNativeAI, Profile::DisableSimplePhysicsSlot);
+    if (reinterpret_cast<std::uintptr_t>(call) != GameMemory::Rebase(Profile::DisableSimplePhysics) ||
+        !GameMemory::MatchesCode(Profile::DisableSimplePhysics, Profile::DisableSimplePhysicsSignature)) return false;
+    // Native transition transfers velocity from the simple body to full physics.
+    call(m_pNativeAI);
+    return true;
+}
 } // namespace cpa::nfs

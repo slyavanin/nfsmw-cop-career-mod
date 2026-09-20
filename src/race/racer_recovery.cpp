@@ -1,3 +1,4 @@
+#include "physics/rigid_vehicle.hpp"
 #include "race/racer_recovery.hpp"
 #include "platform/mw05/racer_recovery.hpp"
 
@@ -30,26 +31,29 @@ constexpr float kOneSecondMultiplier = 20.0f;
 // this getter returns. Every query resets it, including ordinary player races.
 float recoveryMultiplier = kStockMultiplier;
 
-int CPA_FASTCALL RecoveryForArrest(void* rigidVehicle, void*)
+int CPA_FASTCALL RecoveryForArrest(
+native::IRigidVehicle* rigidVehicle, void*)
 {
     recoveryMultiplier = kStockMultiplier;
-    using Getter = int(CPA_THISCALL*)(void*);
-    const auto getter = GameMemory::ExecutableVirtualFunction<Getter>(rigidVehicle, Profile::GetInvulnerabilitySlot);
-    if (!getter) return 0;
-    const int state = getter(rigidVehicle);
-    if ((state != kManualReset && state != kAutomaticReset) ||
-        !g_pGame->pPursuit->PoliceRuntimeHooksActive()) return state;
+    int state = 0;
+    if (!IRigidVehicleView(rigidVehicle).ReadInvulnerability(state))
+        return 0;
+    if ((state != kManualReset && state != kAutomaticReset) || !g_pGame->pPursuit->PoliceRuntimeHooksActive())
+        return state;
 
     const auto player = g_pGame->pPlayer->GetSimable().GetNativeObject();
     auto& pursuit = g_pGame->pPursuit->Pursuit();
     for (int i = 0; i < pursuit.TargetCount(); ++i)
     {
         const auto& target = pursuit.GetTargets()[i];
-        if (!target.simable || target.simable == player || target.arrestedInFreeRoam ||
-            !g_pGame->pPursuit->pTargeting->IsCurrentWorldTarget(target)) continue;
+        if (
+        !target.simable || target.simable == player || target.arrestedInFreeRoam ||
+        !g_pGame->pPursuit->pTargeting->IsCurrentWorldTarget(target))
+            continue;
         const auto vehicle = g_pGame->pVehicles->GetVehicle(target.vehicle);
-        if (!vehicle.IsActive() || vehicle.IsDestroyed() || vehicle.IsPoliceVehicle()) continue;
-        if (vehicle.FindInterface(Profile::RigidVehicleHandle) != rigidVehicle)
+        if (!vehicle.IsActive() || vehicle.IsDestroyed() || vehicle.IsPoliceVehicle())
+            continue;
+        if (IRigidVehicleView::Find(vehicle).GetNativeObject() != rigidVehicle)
             continue;
 
         recoveryMultiplier = kOneSecondMultiplier;
@@ -59,12 +63,13 @@ int CPA_FASTCALL RecoveryForArrest(void* rigidVehicle, void*)
     }
     return state;
 }
-}
+} // namespace
 
 bool RacerRecovery::Install()
 {
     static bool installed = false;
-    if (installed) return true;
+    if (installed)
+        return true;
 
     // .25
     // 5
@@ -112,4 +117,4 @@ bool RacerRecovery::Install()
     installed = true;
     return true;
 }
-}
+} // namespace cpa::nfs

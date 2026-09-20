@@ -12,7 +12,17 @@ public:
         m_object(static_cast<native::FEObject*>(object))
     {
     }
+    bool IsValid() const;
+    void* GetNativeObject() const
+    {
+        return m_object;
+    }
+    // Allocation uses the native clone method; caller must publish into a package.
+    FEObjectView Clone(bool copyChildren) const;
+    void SetNameHash(std::uint32_t hash) const;
+    void ClearCachedObject() const;
     bool SetVisible(bool visible) const;
+    bool SetTexture(std::uint32_t hash) const;
     bool SetColor(std::uint32_t color) const;
     bool GetTransform(float& x, float& y, float& scaleX, float& scaleY) const;
     bool SetTransform(float x, float y, float scaleX, float scaleY) const;

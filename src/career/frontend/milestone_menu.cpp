@@ -1,3 +1,4 @@
+#include "frontend/frontend_screen.hpp"
 #include "career/frontend/milestone_menu.hpp"
 #include "career/frontend/ui_milestones.hpp"
 #include "career/frontend/career_screens.hpp"
@@ -60,7 +61,7 @@ void* screen)
 {
     if (!installed || !callbacks.active() || !GameMemory::IsReadable(screen, Profile::ScreenExtent))
         return false;
-    const auto name = game::Field<const char*>(screen, Profile::Package);
+    const auto name = FrontendScreenView(static_cast<native::FrontendScreen*>(screen)).GetPackageName();
     return (GameMemory::IsReadable(name, sizeof("InGameMilestones.fng")) && !lstrcmpiA(name, "InGameMilestones.fng")) ||
            (GameMemory::IsReadable(name, sizeof("SafehouseMilestones.fng")) && !lstrcmpiA(name, "SafehouseMilestones.fng"));
 }
@@ -70,7 +71,7 @@ void* screen, const char* inGame, const char* safehouse, std::size_t size)
 {
     if (!installed || !callbacks.active() || !GameMemory::IsReadable(screen, size))
         return false;
-    const auto name = game::Field<const char*>(screen, Profile::Package);
+    const auto name = FrontendScreenView(static_cast<native::FrontendScreen*>(screen)).GetPackageName();
     return (GameMemory::IsReadable(name, std::strlen(inGame) + 1u) && !lstrcmpiA(name, inGame)) ||
            (GameMemory::IsReadable(name, std::strlen(safehouse) + 1u) && !lstrcmpiA(name, safehouse));
 }

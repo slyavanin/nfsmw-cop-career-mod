@@ -55,6 +55,8 @@ public:
     bool IsPoliceCar() const;
     bool HasGoal(const char* name) const;
     bool StartPatrol() const;
+    bool EnableSimplePhysics() const;
+    bool DisableSimplePhysics() const;
     IPursuitAIView GetPursuitAI() const;
     IPursuitView GetPursuit() const;
     CAITarget GetTarget() const;
