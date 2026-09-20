@@ -8,7 +8,6 @@ namespace cpa::hooks
 bool GarageHooks::Install(
     void (*logger)(const char*),
     const void* listCallback,
-    const void* priceCallback,
     const void* smsCallback,
     const void* languageCallback,
     std::uint32_t mailboxLastId
@@ -18,7 +17,7 @@ bool GarageHooks::Install(
     {
         return true;
     }
-    if (!listCallback || !priceCallback || !smsCallback || !languageCallback || mailboxLastId >= 255u)
+    if (!listCallback || !smsCallback || !languageCallback || mailboxLastId >= 255u)
     {
         return false;
     }
@@ -55,11 +54,6 @@ bool GarageHooks::Install(
     listCallback,
     game::mw05::GarageHooks::BuildDealerCarListSignature,
     sizeof(game::mw05::GarageHooks::BuildDealerCarListSignature)) ||
-    !priceHook.Attach(
-    game::address::function::GetDealerCarPrice,
-    priceCallback,
-    game::mw05::GarageHooks::GetDealerCarPriceSignature,
-    sizeof(game::mw05::GarageHooks::GetDealerCarPriceSignature)) ||
     !smsHook.Attach(
     game::address::function::GetSmsMessage,
     smsCallback,
@@ -78,7 +72,6 @@ bool GarageHooks::Install(
     false))
     {
         listHook.Restore();
-        priceHook.Restore();
         smsHook.Restore();
         languageHook.Restore();
         if (logger)

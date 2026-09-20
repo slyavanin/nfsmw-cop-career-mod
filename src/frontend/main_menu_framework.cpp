@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <algorithm>
 
 #include "platform/game_memory.hpp"
 #include "platform/mw05/executable_profile.hpp"
@@ -70,27 +71,134 @@ bool PatchRelativeCall(std::uintptr_t nPreferredAddress, const void* pReplacemen
 }
 } // namespace
 
-bool CMainMenuFramework::RegisterItem(const SItemDescriptor& descriptor, TItemHandle* pHandle)
+CMainMenuFramework::SItemSnapshot::SItemSnapshot(const SItemDescriptor& descriptor) :
+    id(descriptor.szId ? descriptor.szId : ""),
+    selectedLabel(descriptor.szSelectedLabel ? descriptor.szSelectedLabel : ""),
+    hasSelectedLabel(descriptor.szSelectedLabel != nullptr),
+    nIconHash(descriptor.nIconHash), nLanguageHash(descriptor.nLanguageHash),
+    nAuxiliaryHash(descriptor.nAuxiliaryHash), nInsertAfterIconHash(descriptor.nInsertAfterIconHash),
+    pContext(descriptor.pContext), pActivate(descriptor.pActivate), pNotify(descriptor.pNotify),
+    pSelectedLabel(descriptor.pSelectedLabel)
 {
-    if (m_bInstalled || m_nItemCount >= MaximumItems || !descriptor.szId || descriptor.szId[0] == '\0' || descriptor.
-        nIconHash == 0u || !descriptor.pActivate)
+}
+
+CMainMenuFramework::SItemDescriptor CMainMenuFramework::SItemSnapshot::Descriptor() const
+{
+    SItemDescriptor descriptor{};
+    descriptor.szId = id.c_str();
+    descriptor.szSelectedLabel = hasSelectedLabel ? selectedLabel.c_str() : nullptr;
+    descriptor.nIconHash = nIconHash;
+    descriptor.nLanguageHash = nLanguageHash;
+    descriptor.nAuxiliaryHash = nAuxiliaryHash;
+    descriptor.nInsertAfterIconHash = nInsertAfterIconHash;
+    descriptor.pContext = pContext;
+    descriptor.pActivate = pActivate;
+    descriptor.pNotify = pNotify;
+    descriptor.pSelectedLabel = pSelectedLabel;
+    return descriptor;
+}
+
+bool CMainMenuFramework::IsRegisteredHandle(TItemHandle handle) const
+{
+    if (handle == InvalidItem) return false;
+    const auto& item = m_registeredItems[handle % MaximumItems];
+    return item.occupied && item.generation == handle / MaximumItems;
+}
+
+bool CMainMenuFramework::ValidateDescriptor(const SItemDescriptor& descriptor, TItemHandle except) const
+{
+    if (!descriptor.szId || !descriptor.szId[0] || !descriptor.nIconHash || !descriptor.pActivate) return false;
+    // Existing log buffers are fixed-size; keep ids bounded and reject rather
+    // than truncate identities. Label strings themselves are dynamically owned.
+    if (std::strlen(descriptor.szId) > 63u) return false;
+    for (std::uint32_t i = 0; i < MaximumItems; ++i)
     {
-        return false;
-    }
-    for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
-    {
-        if (lstrcmpiA(m_items[nItem].descriptor.szId, descriptor.szId) == 0)
-        {
-            return false;
-        }
-    }
-    const TItemHandle nHandle = m_nItemCount++;
-    m_items[nHandle].descriptor = descriptor;
-    if (pHandle)
-    {
-        *pHandle = nHandle;
+        const auto& item = m_registeredItems[i];
+        if (item.occupied && item.generation * MaximumItems + i != except &&
+            lstrcmpiA(item.snapshot.id.c_str(), descriptor.szId) == 0) return false;
     }
     return true;
+}
+
+bool CMainMenuFramework::RegisterItem(const SItemDescriptor& descriptor, TItemHandle* pHandle)
+{
+    if (pHandle) *pHandle = InvalidItem;
+    if (!ValidateDescriptor(descriptor)) return false;
+    for (std::uint32_t i = 0; i < MaximumItems; ++i)
+    {
+        auto& item = m_registeredItems[i];
+        // Retire exhausted slots instead of wrapping a generation onto an old handle.
+        if (item.occupied || item.generation >= InvalidItem / MaximumItems) continue;
+        item.snapshot = SItemSnapshot(descriptor);
+        item.occupied = true;
+        item.registrationOrder = ++m_registryRevision;
+        ++m_nRegisteredCount;
+        if (pHandle) *pHandle = item.generation * MaximumItems + i;
+        m_nPendingInitialButton = 0u;
+        m_pendingFocusItem = InvalidItem;
+        return true;
+    }
+    return false;
+}
+
+bool CMainMenuFramework::ReadItem(TItemHandle handle, SItemSnapshot& snapshot) const
+{
+    snapshot = {};
+    if (!IsRegisteredHandle(handle)) return false;
+    snapshot = m_registeredItems[handle % MaximumItems].snapshot;
+    return true;
+}
+
+bool CMainMenuFramework::UpdateItem(TItemHandle handle, const SItemDescriptor& descriptor)
+{
+    if (!IsRegisteredHandle(handle) || !ValidateDescriptor(descriptor, handle)) return false;
+    m_registeredItems[handle % MaximumItems].snapshot = SItemSnapshot(descriptor);
+    ++m_registryRevision;
+    // Changing the ordering anchor can also invalidate another item's saved index.
+    m_nPendingInitialButton = 0u;
+    m_pendingFocusItem = InvalidItem;
+    return true;
+}
+
+bool CMainMenuFramework::UnregisterItem(TItemHandle handle)
+{
+    if (!IsRegisteredHandle(handle)) return false;
+    auto& item = m_registeredItems[handle % MaximumItems];
+    item.occupied = false;
+    item.snapshot = {};
+    ++item.generation;
+    --m_nRegisteredCount;
+    ++m_registryRevision;
+    m_nPendingInitialButton = 0u;
+    m_pendingFocusItem = InvalidItem;
+    return true;
+}
+
+std::uint32_t CMainMenuFramework::FindActiveIndex(TItemHandle handle) const
+{
+    for (std::uint32_t i = 0; i < m_nItemCount; ++i)
+        if (m_items[i].handle == handle) return i;
+    return InvalidItem;
+}
+
+void CMainMenuFramework::SnapshotRegisteredItems()
+{
+    m_nItemCount = 0u;
+    for (std::uint32_t i = 0; i < MaximumItems; ++i)
+    {
+        const auto& registration = m_registeredItems[i];
+        if (!registration.occupied) continue;
+        auto& active = m_items[m_nItemCount++];
+        active = {};
+        active.snapshot = registration.snapshot;
+        active.handle = registration.generation * MaximumItems + i;
+        active.registrationOrder = registration.registrationOrder;
+        active.nTextureResolvePolls = kTextureResolvePollLimit;
+    }
+    for (std::uint32_t i = m_nItemCount; i < MaximumItems; ++i) m_items[i] = {};
+    std::sort(m_items.begin(), m_items.begin() + m_nItemCount,
+        [](const SRegisteredItem& a, const SRegisteredItem& b) { return a.registrationOrder < b.registrationOrder; });
+    m_activeRevision = m_registryRevision;
 }
 
 bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
@@ -99,7 +207,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
     {
         return s_pInstance == this;
     }
-    if (m_nItemCount == 0u)
+    if (m_nRegisteredCount == 0u)
     {
         return false;
     }
@@ -179,7 +287,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
     m_bInstalled = true;
     static constexpr std::size_t kLineCapacity = 128;
     char szLine[kLineCapacity]{};
-    wsprintfA(szLine, "MainMenu framework installed with %u registered item(s)", static_cast<unsigned>(m_nItemCount));
+    wsprintfA(szLine, "MainMenu framework installed with %u registered item(s)", static_cast<unsigned>(m_nRegisteredCount));
     Log(szLine);
     return true;
 }
@@ -190,6 +298,7 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
     {
         return false;
     }
+    if (!IsRegisteredHandle(m_pendingFocusItem)) m_nPendingInitialButton = 0u;
     if (m_nPendingInitialButton != 0u)
     {
         using TSetLastButton = void(CPA_CDECL*)(const char* szPackageName, std::uint32_t nButton);
@@ -208,10 +317,11 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
         {
             pSetLastButton(szPackageName, m_nPendingInitialButton);
             m_nPendingInitialButton = 0u;
+            m_pendingFocusItem = InvalidItem;
             Log("MainMenu framework restored custom-item focus through native last-button state");
         }
     }
-    for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
+    for (std::uint32_t nItem = 0u; nItem < m_nRegisteredCount; ++nItem)
     {
         if (!PrepareNextPackageSlot(pPackage))
         {
@@ -227,8 +337,10 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
 
 bool CMainMenuFramework::RememberItemFocusForNextStartup(TItemHandle nItem)
 {
-    if (nItem >= m_nItemCount || !GameMemory::IsReadable(m_pActiveMainMenuScreen, game::layout::UIMainSize) ||
-        IconScrollerView(m_pActiveMainMenuScreen).GetCurrentOption().GetNativeObject() != m_items[nItem].pOption)
+    const auto index = FindActiveIndex(nItem);
+    if (m_registryRevision != m_activeRevision || !IsRegisteredHandle(nItem) || index == InvalidItem ||
+        !GameMemory::IsReadable(m_pActiveMainMenuScreen, game::layout::UIMainSize) ||
+        IconScrollerView(m_pActiveMainMenuScreen).GetCurrentOption().GetNativeObject() != m_items[index].pOption)
     {
         return false;
     }
@@ -240,6 +352,7 @@ bool CMainMenuFramework::RememberItemFocusForNextStartup(TItemHandle nItem)
         return false;
     }
     m_nPendingInitialButton = nButton;
+    m_pendingFocusItem = nItem;
     return true;
 }
 
@@ -248,7 +361,7 @@ void CMainMenuFramework::OnTextureResourceReady(std::uint32_t nTextureHash)
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {
         auto& item = m_items[nItem];
-        if (item.descriptor.nIconHash == nTextureHash)
+        if (item.snapshot.nIconHash == nTextureHash)
         {
             item.bTextureResolved = false;
             item.bTextureUnavailableLogged = false;
@@ -263,12 +376,14 @@ void CMainMenuFramework::OnTextureResourceReady(std::uint32_t nTextureHash)
 
 bool CMainMenuFramework::IsItemOption(TItemHandle nItem, native::IconOption* pOption) const
 {
-    return nItem < m_nItemCount && pOption && m_items[nItem].pOption == pOption;
+    const auto index = FindActiveIndex(nItem);
+    return index != InvalidItem && pOption && m_items[index].pOption == pOption;
 }
 
 native::IconOption* CMainMenuFramework::ItemOption(TItemHandle nItem) const
 {
-    return nItem < m_nItemCount ? m_items[nItem].pOption : nullptr;
+    const auto index = FindActiveIndex(nItem);
+    return index != InvalidItem ? m_items[index].pOption : nullptr;
 }
 
 native::IconScroller* CPA_CDECL CMainMenuFramework::CreateMainMenu(
@@ -514,7 +629,7 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
     {
         return false;
     }
-    const auto& descriptor = m_items[nItem].descriptor;
+    const auto& descriptor = m_items[nItem].snapshot.Descriptor();
     native::IconOption* pOption = IconOptionView::Create(descriptor.nIconHash, descriptor.nLanguageHash, descriptor.nAuxiliaryHash).GetNativeObject();
     if (!pOption) return false;
     *reinterpret_cast<void***>(pOption) = m_optionVTable.data();
@@ -555,7 +670,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
     {
         return false;
     }
-    const std::uint32_t nAnchorHash = m_items[nItem].descriptor.nInsertAfterIconHash;
+    const std::uint32_t nAnchorHash = m_items[nItem].snapshot.nInsertAfterIconHash;
     if (nAnchorHash == 0u)
     {
         return true;
@@ -567,7 +682,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
     for (std::uint32_t nPreviousItem = 0u; nPreviousItem < nItem; ++nPreviousItem)
     {
         const auto& previous = m_items[nPreviousItem];
-        if (previous.descriptor.nInsertAfterIconHash == nAnchorHash && GameMemory::IsReadable(
+        if (previous.snapshot.nInsertAfterIconHash == nAnchorHash && GameMemory::IsReadable(
                 previous.pOption,
                 game::layout::IconOptionSize
             ))
@@ -590,7 +705,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
     wsprintfA(
         szLine,
         "MainMenu item '%s' placed after icon %08X before finalization",
-        m_items[nItem].descriptor.szId,
+        m_items[nItem].snapshot.id.c_str(),
         static_cast<unsigned>(nAnchorHash)
     );
     Log(szLine);
@@ -651,11 +766,7 @@ FEngScreenConstructorData* pConstructorData)
     }
     m_pActiveMainMenuScreen = nullptr;
     m_pBuildingMainMenuScreen = nullptr;
-    for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
-    {
-        m_items[nItem].pOption = nullptr;
-        m_items[nItem].bPresentationLogged = false;
-    }
+    SnapshotRegisteredItems();
     native::IconScroller* const pScreen = m_pPreviousFactory(pConstructorData);
     if (!GameMemory::IsReadable(pScreen, game::layout::UIMainSize))
     {
@@ -663,6 +774,7 @@ FEngScreenConstructorData* pConstructorData)
         return pScreen;
     }
     m_pActiveMainMenuScreen = pScreen;
+    if (m_nItemCount == 0u) return pScreen;
     bool bAnyItem = false;
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {
@@ -716,7 +828,7 @@ void CMainMenuFramework::OnBeforeMainMenuFinalize(native::IconScroller* pScreen,
             wsprintfA(
                 szLine,
                 "MainMenu framework skipped item '%s' at option_%u",
-                m_items[nItem].descriptor.szId,
+                m_items[nItem].snapshot.id.c_str(),
                 static_cast<unsigned>(nOptionIndex)
             );
             Log(szLine);
@@ -727,7 +839,7 @@ void CMainMenuFramework::OnBeforeMainMenuFinalize(native::IconScroller* pScreen,
         wsprintfA(
             szLine,
             "MainMenu framework inserted '%s' as option_%u before finalization",
-            m_items[nItem].descriptor.szId,
+            m_items[nItem].snapshot.id.c_str(),
             static_cast<unsigned>(nOptionIndex)
         );
         Log(szLine);
@@ -744,7 +856,7 @@ std::uint32_t CMainMenuFramework::OnReactCustomItem(
     std::uint32_t nParam2
 )
 {
-    const TItemHandle nItem = FindItem(pOption);
+    const TItemHandle nItem = FindOptionIndex(pOption);
     if (nItem != InvalidItem && nMessage == game::feng_message::ButtonPressed)
     {
         ActivateItem(nItem, pOption, szPackageName, nMessage, pObject, nParam1, nParam2);
@@ -765,7 +877,7 @@ void CMainMenuFramework::OnMainMenuNotify(
     {
         pCurrentOption = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
     }
-    const TItemHandle nSelectedItem = FindItem(pCurrentOption);
+    const TItemHandle nSelectedItem = FindOptionIndex(pCurrentOption);
     const bool bAccept = nMessage == game::feng_message::PadAccept || nMessage == game::feng_message::ButtonPressed;
     bool bConsumed = false;
     if (bAccept && nSelectedItem != InvalidItem)
@@ -853,12 +965,12 @@ void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
                 ))
             {
                 --item.nTextureResolvePolls;
-                if (TextureInfoView::FindLoaded(item.descriptor.nIconHash).Matches(item.descriptor.nIconHash))
+                if (TextureInfoView::FindLoaded(item.snapshot.nIconHash).Matches(item.snapshot.nIconHash))
                 {
                     item.bTextureResolved = true;
                     item.bTextureUnavailableLogged = false;
                     FEObjectView(static_cast<native::FEObject*>(pBoundObject)).SetTexture(0u);
-                    FEObjectView(static_cast<native::FEObject*>(pBoundObject)).SetTexture(item.descriptor.nIconHash);
+                    FEObjectView(static_cast<native::FEObject*>(pBoundObject)).SetTexture(item.snapshot.nIconHash);
                 }
                 else if (item.nTextureResolvePolls == 0u && !item.bTextureUnavailableLogged)
                 {
@@ -867,16 +979,17 @@ void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
                     wsprintfA(
                         szLine,
                         "MainMenu texture for '%s' did not reach loaded TPK registry",
-                        item.descriptor.szId
+                        item.snapshot.id.c_str()
                     );
                     Log(szLine);
                     item.bTextureUnavailableLogged = true;
                 }
             }
-            FEObjectView(static_cast<native::FEObject*>(pBoundObject)).SetTexture(item.descriptor.nIconHash);
+            FEObjectView(static_cast<native::FEObject*>(pBoundObject)).SetTexture(item.snapshot.nIconHash);
         }
 
-        if (pCurrentOption != item.pOption || !item.descriptor.szSelectedLabel || !GameMemory::IsReadable(
+        if (pCurrentOption != item.pOption ||
+            (!item.snapshot.hasSelectedLabel && !item.snapshot.pSelectedLabel) || !GameMemory::IsReadable(
                 pText,
                 game::layout::FEObjectRenderState + sizeof(void*)
             ) || !GameMemory::IsReadable(szPackageName, sizeof(kMainMenuPackage)) || !GameMemory::IsExecutableAddress(
@@ -885,12 +998,17 @@ void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
         {
             continue;
         }
-        CFEText(static_cast<native::FEText*>(pText)).SetText(item.descriptor.szSelectedLabel);
+        const char* label = item.snapshot.pSelectedLabel
+            ? item.snapshot.pSelectedLabel(item.snapshot.pContext)
+            : item.snapshot.selectedLabel.c_str();
+        if (!label) continue;
+        const std::string labelCopy(label);
+        CFEText(static_cast<native::FEText*>(pText)).SetText(labelCopy.c_str());
         if (!item.bPresentationLogged)
         {
             static constexpr std::size_t kLineCapacity = 160;
             char szLine[kLineCapacity]{};
-            wsprintfA(szLine, "MainMenu custom item '%s' selected with native presentation", item.descriptor.szId);
+            wsprintfA(szLine, "MainMenu custom item '%s' selected with native presentation", item.snapshot.id.c_str());
             Log(szLine);
             item.bPresentationLogged = true;
         }
@@ -909,13 +1027,13 @@ void CMainMenuFramework::DispatchNotifications(
 {
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {
-        const auto& descriptor = m_items[nItem].descriptor;
+        const auto& descriptor = m_items[nItem].snapshot.Descriptor();
         if (!descriptor.pNotify)
         {
             continue;
         }
         SNotification notification{};
-        notification.nItem = nItem;
+        notification.nItem = m_items[nItem].handle;
         notification.ePhase = ePhase;
         notification.pScreen = pScreen;
         notification.nMessage = nMessage;
@@ -938,23 +1056,23 @@ bool CMainMenuFramework::ActivateItem(
     std::uint32_t nParam2
 )
 {
-    if (nItem >= m_nItemCount || !m_items[nItem].descriptor.pActivate)
+    if (nItem >= m_nItemCount || !m_items[nItem].snapshot.pActivate)
     {
         return false;
     }
     SAction action{};
-    action.nItem = nItem;
+    action.nItem = m_items[nItem].handle;
     action.pOption = pOption;
     action.szPackageName = szPackageName;
     action.nMessage = nMessage;
     action.pObject = pObject;
     action.nParam1 = nParam1;
     action.nParam2 = nParam2;
-    const auto& descriptor = m_items[nItem].descriptor;
+    const auto& descriptor = m_items[nItem].snapshot.Descriptor();
     return descriptor.pActivate(descriptor.pContext, action);
 }
 
-CMainMenuFramework::TItemHandle CMainMenuFramework::FindItem(native::IconOption* pOption) const
+std::uint32_t CMainMenuFramework::FindOptionIndex(native::IconOption* pOption) const
 {
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {

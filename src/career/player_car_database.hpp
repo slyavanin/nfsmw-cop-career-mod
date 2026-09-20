@@ -3,9 +3,33 @@
 #include "platform/mw05/types.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace cpa::nfs
 {
+class RideView;
+struct CarRecordSnapshot final
+{
+    std::uint32_t key = 0xFFFFFFFFu;
+    std::uint32_t frontendKey = 0;
+    std::uint32_t vehicleKey = 0;
+    std::uint32_t filterBits = 0;
+    std::uint8_t customizationHandle = 0xFF;
+    std::uint8_t careerHandle = 0xFF;
+};
+
+enum class CarRecordFilter { All, Career, VisibleCareer };
+enum class CareerCarCreateStatus
+{
+    Created, Unavailable, Unsupported, InvalidSource,
+    NoCarSlots, NoCustomizationSlots, NoCareerSlots, NativeFailure
+};
+struct CareerCarCreateResult final
+{
+    CareerCarCreateStatus status = CareerCarCreateStatus::Unavailable;
+    CarRecordSnapshot car{};
+};
+
 // Borrowed FECarRecord. Callers obtain records from a validated database;
 // individual accessors preserve the native record's identity and category bits.
 class CarRecordView final
@@ -46,6 +70,15 @@ public:
     }
     static std::size_t Capacity();
     static bool CanCreateCareerCar();
+    bool IsValid() const;
+    bool ReadCar(std::uint32_t key, CarRecordSnapshot& car) const;
+    bool EnumerateCars(std::vector<CarRecordSnapshot>& cars, CarRecordFilter filter = CarRecordFilter::All) const;
+    // Synchronous frontend operation; does not select the car or save the profile.
+    CareerCarCreateResult TryCreateCareerCar(std::uint32_t sourceKey) const;
+    bool SetCareerVisibility(std::uint32_t key, bool visible) const;
+    bool ReadInstalledPart(std::uint32_t key, std::size_t slot, std::int16_t& partIndex) const;
+    // Prepared ride for the same model; no live render/physics rebuild or save.
+    bool ApplyRideParts(std::uint32_t key, const RideView& ride) const;
     // Initialize a stock source record off-list, then publish into a free slot.
     // Existing keys must match both identities. No career ownership is added.
     bool EnsureSourceRecord(std::uint32_t identityA, std::uint32_t identityB, std::uint32_t sourceKey) const;
@@ -66,6 +99,7 @@ public:
     std::size_t FreeCareerRecordCount() const;
 
 private:
+    native::FECustomizationRecord* FindCustomization(std::uint32_t key) const;
     native::PlayerCarDatabase* database = nullptr;
 };
 

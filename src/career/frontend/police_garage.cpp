@@ -85,17 +85,28 @@ static bool HasReplacementServiceCar(void* screen)
 }
 
 using BuildList = void(CPA_THISCALL*)(void*);
-using RecordValue = std::uint32_t(CPA_THISCALL*)(void*);
-
-std::uint32_t CPoliceGarage::Price(native::FECarRecord* record)
+bool CPoliceGarage::OverrideCarPrice(
+nfs::CarRecordView record, std::uint32_t& price)
 {
-    if (installed && Dealer() && nfs::CarRecordView(record).CanReadKey() && CFrontendCareer::PoliceVehicleIndex(
-            nfs::CarRecordView(record).GetKey()
-        ) < kPoliceFleetVehicleCount)
-    {
-        return 0u;
-    }
-    return reinterpret_cast<RecordValue>(g_pGame->pPlatform->HookInstaller().Garage().priceHook.trampoline)(record);
+    auto& garage = *g_pGame->pCareer->pGarage;
+    if (
+    !garage.installed || !garage.Dealer() || !record.CanReadKey() ||
+    CFrontendCareer::PoliceVehicleIndex(record.GetKey()) >= kPoliceFleetVehicleCount)
+        return false;
+    price = 0;
+    return true;
+}
+
+bool CPoliceGarage::OverridePartPrice(
+nfs::CarCustomizeManagerView, nfs::SelectablePartView, int& price)
+{
+    auto& garage = *g_pGame->pCareer->pGarage;
+    if (
+    !garage.installed || !garage.Active() ||
+    !nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::MainMenuSubA))
+        return false;
+    price = 0;
+    return true;
 }
 
 void CPoliceGarage::BuildDealerList(void* screen)
@@ -206,16 +217,28 @@ bool CPoliceGarage::Install(
         }
         return false;
     }
+    if (
+    !nfs::VehiclePrices::SetCarPriceOverride(&OverrideCarPrice) ||
+    !nfs::VehiclePrices::SetPartPriceOverride(&OverridePartPrice))
+    {
+        nfs::VehiclePrices::SetCarPriceOverride(nullptr);
+        nfs::VehiclePrices::SetPartPriceOverride(nullptr);
+        messages.Unbind();
+        if (logger)
+            logger("Police vehicle/part pricing unavailable: native price hook rejected");
+        return false;
+    }
     auto& hooks = g_pGame->pPlatform->HookInstaller().Garage();
     if (!hooks.Install(
         logger,
         reinterpret_cast<const void*>(&HookBuildDealerList),
-        reinterpret_cast<const void*>(&HookPrice),
         reinterpret_cast<const void*>(&Sms),
         reinterpret_cast<const void*>(&Localized),
         kPromotionMessageEnd - 1u
     ))
     {
+        nfs::VehiclePrices::SetCarPriceOverride(nullptr);
+        nfs::VehiclePrices::SetPartPriceOverride(nullptr);
         messages.Unbind();
         return false;
     }
@@ -504,11 +527,6 @@ void CPoliceGarage::OnPackageReady(const char* packageName)
     // Refresh during startup identifies the carousel selection. CurrentCar
     // identifies the driven car and can belong to a different garage entry.
     PresentVehicleArrests(displayedCarKey);
-}
-
-std::uint32_t CPA_FASTCALL CPoliceGarage::HookPrice(native::FECarRecord* record, void*)
-{
-    return g_pGame->pCareer->pGarage->Price(record);
 }
 
 void CPA_FASTCALL CPoliceGarage::HookBuildDealerList(void* screen, void*)

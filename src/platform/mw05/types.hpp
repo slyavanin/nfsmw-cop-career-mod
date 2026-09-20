@@ -44,6 +44,7 @@ struct CameraVector;
 struct FEPackage;
 struct FEngManager;
 struct FECarRecord;
+struct CarPart;
 struct IconScrollerController;
 struct SmsContext;
 struct FECareerRecord;

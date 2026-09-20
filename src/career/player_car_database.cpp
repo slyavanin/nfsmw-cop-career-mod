@@ -4,6 +4,9 @@
 #include "career/player_car_database.hpp"
 #include "frontend/frontend_database.hpp"
 #include "vehicle/customization/car_model_attributes.hpp"
+#include "vehicle/customization/vehicle_customization.hpp"
+#include "vehicle/customization/pvehicle_attributes.hpp"
+#include "vehicle/car_type_database.hpp"
 
 #include <array>
 #include <cstring>
@@ -21,7 +24,7 @@ std::size_t PlayerCarDatabaseView::Capacity()
 
 namespace
 {
-using CarRecord = game::mw05::CarRecord;
+using CarRecordLayout = game::mw05::CarRecord;
 using CreateCareerCarFn = void*(CPA_THISCALL*)(void*, std::uint32_t);
 using CaptureCarStableFn = void(CPA_THISCALL*)(void*);
 constexpr std::uint32_t kUnusedCarRecord = game::car_record::InvalidKey;
@@ -48,7 +51,7 @@ std::uint32_t ecar, std::uint32_t pvehicle) const
 
 bool CarRecordView::HasCareerVisibility() const
 {
-    return (game::Field<std::uint32_t>(m_record, game::layout::FECarRecordFilterBits) & CarRecord::CareerRecordBit) !=
+    return (game::Field<std::uint32_t>(m_record, game::layout::FECarRecordFilterBits) & CarRecordLayout::CareerRecordBit) !=
            0;
 }
 
@@ -59,8 +62,8 @@ bool CarRecordView::IsCareerVehicle() const
         return false;
     }
     const std::uint32_t filter = game::Field<const std::uint32_t>(m_record, game::layout::FECarRecordFilterBits);
-    const std::uint32_t subtype = filter & (CarRecord::RecordSubtypeMask & ~CarRecord::PrizeRecordBit);
-    return (filter & CarRecord::RecordCategoryMask) != 0 && (subtype == CarRecord::CareerRecordBit || subtype == 0u);
+    const std::uint32_t subtype = filter & (CarRecordLayout::RecordSubtypeMask & ~CarRecordLayout::PrizeRecordBit);
+    return (filter & CarRecordLayout::RecordCategoryMask) != 0 && (subtype == CarRecordLayout::CareerRecordBit || subtype == 0u);
 }
 bool CarRecordView::SetCareerVisibility(
 bool visible) const
@@ -69,9 +72,9 @@ bool visible) const
         return false;
     auto& filter = game::Field<std::uint32_t>(m_writable, game::layout::FECarRecordFilterBits);
     if (visible)
-        filter |= CarRecord::CareerRecordBit;
+        filter |= CarRecordLayout::CareerRecordBit;
     else
-        filter &= ~CarRecord::CareerRecordBit;
+        filter &= ~CarRecordLayout::CareerRecordBit;
     return true;
 }
 
@@ -83,8 +86,125 @@ native::PlayerCarDatabase* database) :
 
 bool PlayerCarDatabaseView::CanCreateCareerCar()
 {
-    const auto create = GameMemory::RebasedFunction<CreateCareerCarFn>(game::address::function::CreateNewCareerCar);
-    return GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(create));
+    return GameMemory::MatchesCode(game::address::function::CreateNewCareerCar, CarRecordLayout::CreateCareerCarSignature);
+}
+
+bool PlayerCarDatabaseView::IsValid() const
+{
+    return GameMemory::IsReadable(database, game::layout::FEPlayerCarDatabaseSize);
+}
+
+bool PlayerCarDatabaseView::ReadCar(std::uint32_t key, CarRecordSnapshot& car) const
+{
+    car = {};
+    if (!IsValid()) return false;
+    const auto* record = FindCarRecordByKey(key);
+    if (!record) return false;
+    car.key = key;
+    car.frontendKey = game::Field<std::uint32_t>(record, game::layout::FECarRecordIdentityA);
+    car.vehicleKey = game::Field<std::uint32_t>(record, game::layout::FECarRecordIdentityB);
+    car.filterBits = game::Field<std::uint32_t>(record, game::layout::FECarRecordFilterBits);
+    car.customizationHandle = game::Field<std::uint8_t>(record, CarRecordLayout::CustomizationHandle);
+    car.careerHandle = game::Field<std::uint8_t>(record, CarRecordLayout::CareerHandle);
+    return true;
+}
+
+bool PlayerCarDatabaseView::EnumerateCars(std::vector<CarRecordSnapshot>& cars, CarRecordFilter filter) const
+{
+    cars.clear();
+    if (!IsValid()) return false;
+    for (std::size_t i = 0; i < Capacity(); ++i)
+    {
+        const auto* record = CarRecord(i);
+        if (!IsCarRecordUsed(i) ||
+            (filter != CarRecordFilter::All && !IsCareerVehicleRecord(record)) ||
+            (filter == CarRecordFilter::VisibleCareer && !IsCareerVehicleVisible(record))) continue;
+        CarRecordSnapshot car;
+        if (ReadCar(CarRecordView(record).GetKey(), car)) cars.push_back(car);
+    }
+    return true;
+}
+
+CareerCarCreateResult PlayerCarDatabaseView::TryCreateCareerCar(std::uint32_t sourceKey) const
+{
+    CareerCarCreateResult result;
+    if (!IsValid()) return result;
+    if (!CanCreateCareerCar() || !CarModelAttributes::IsAvailable())
+    {
+        result.status = CareerCarCreateStatus::Unsupported;
+        return result;
+    }
+    CarRecordSnapshot source;
+    if (!ReadCar(sourceKey, source) || !source.frontendKey || !source.vehicleKey)
+    {
+        result.status = CareerCarCreateStatus::InvalidSource;
+        return result;
+    }
+    // Validate the source's loaded model and its frontend identity before the
+    // native constructor starts allocating any profile slots.
+    {
+        PVehicleAttributes attributes(source.vehicleKey);
+        const auto* reference = attributes.GetInstance().Get(game::car_model_attribute::EcarReference, 0);
+        if (!GameMemory::IsReadable(reference, 12) || reference[1] != source.frontendKey ||
+            !AttributeCollectionView::Find(reference[0], reference[1]).IsValid())
+        {
+            result.status = CareerCarCreateStatus::InvalidSource;
+            return result;
+        }
+    }
+    if (!FreeCarRecordCount()) result.status = CareerCarCreateStatus::NoCarSlots;
+    else if (!FreeCustomizationRecordCount()) result.status = CareerCarCreateStatus::NoCustomizationSlots;
+    else if (!FreeCareerRecordCount()) result.status = CareerCarCreateStatus::NoCareerSlots;
+    else
+    {
+        auto* record = CreateCareerCar(sourceKey);
+        // Resolve again by key; no borrowed native pointer escapes this operation.
+        if (GameMemory::IsReadable(record, game::layout::FEPlayerCarRecordStride) &&
+            ReadCar(CarRecordView(record).GetKey(), result.car))
+            result.status = CareerCarCreateStatus::Created;
+        else result.status = CareerCarCreateStatus::NativeFailure;
+    }
+    return result;
+}
+
+bool PlayerCarDatabaseView::SetCareerVisibility(std::uint32_t key, bool visible) const
+{
+    if (!IsValid()) return false;
+    auto* record = FindCarRecordByKey(key);
+    return record && IsCareerVehicleRecord(record) && CarRecordView(record).SetCareerVisibility(visible);
+}
+
+native::FECustomizationRecord* PlayerCarDatabaseView::FindCustomization(std::uint32_t key) const
+{
+    CarRecordSnapshot car;
+    if (!ReadCar(key, car) || car.customizationHandle >= game::layout::FECustomizationRecordCount) return nullptr;
+    auto* record = reinterpret_cast<native::FECustomizationRecord*>(
+        reinterpret_cast<std::uint8_t*>(database) + game::layout::FECustomizationRecordOffset +
+        car.customizationHandle * game::layout::FECustomizationRecordStride);
+    return game::Field<std::uint8_t>(record, game::layout::FECustomizationRecordAllocation) == car.customizationHandle
+        ? record : nullptr;
+}
+
+bool PlayerCarDatabaseView::ReadInstalledPart(std::uint32_t key, std::size_t slot, std::int16_t& partIndex) const
+{
+    return FECustomizationRecordView(FindCustomization(key)).ReadInstalledPart(slot, partIndex);
+}
+
+bool PlayerCarDatabaseView::ApplyRideParts(std::uint32_t key, const RideView& ride) const
+{
+    auto* record = FindCustomization(key);
+    CarRecordSnapshot car;
+    int rideType = 0;
+    if (!record || !VehicleCustomization::IsAvailable() || !ReadCar(key, car) || !ride.ReadCarType(rideType))
+        return false;
+    {
+        PVehicleAttributes attributes(car.vehicleKey);
+        std::uint32_t modelHash = 0;
+        int carType = 0;
+        if (!attributes.ReadModelNameHash(modelHash) || !CarTypeDatabaseView::Find(modelHash, carType) ||
+            carType != rideType) return false;
+    }
+    return FECustomizationRecordView(record).TryWriteInstalledParts(ride);
 }
 
 bool PlayerCarDatabaseView::EnsureSourceRecord(
@@ -134,6 +254,7 @@ std::uint32_t sourceKey) const
 native::FECarRecord* PlayerCarDatabaseView::CarRecord(
 std::size_t index) const
 {
+    if (!database || index >= Capacity()) return nullptr;
     return reinterpret_cast<native::FECarRecord*>(
     reinterpret_cast<std::uint8_t*>(database) + game::layout::FEPlayerCarRecordOffset + index * game::layout::FEPlayerCarRecordStride);
 }
@@ -141,7 +262,8 @@ std::size_t index) const
 bool PlayerCarDatabaseView::IsCarRecordUsed(
 std::size_t index) const
 {
-    return CarRecordView(CarRecord(index)).GetKey() != kUnusedCarRecord;
+    const CarRecordView record(CarRecord(index));
+    return record.CanReadKey() && record.GetKey() != kUnusedCarRecord;
 }
 
 bool PlayerCarDatabaseView::IsCareerVehicleRecord(
@@ -322,6 +444,8 @@ void CareerCarContext::CaptureCarStable() const
 bool CareerCarContext::SelectCurrentCar(
 std::uint32_t carKey) const
 {
+    CarRecordSnapshot car;
+    if (!UserProfileView(userProfile).GetCars().ReadCar(carKey, car)) return false;
     return FrontendDatabaseView::FromNative(frontendDatabase).SelectCurrentCar(UserProfileView(userProfile), carKey);
 }
 } // namespace cpa::nfs

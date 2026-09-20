@@ -82,6 +82,10 @@ bool CPoliceCareerMenu::Register(
     descriptor.nLanguageHash = CareerMenu::CareerLanguageHash;
     descriptor.nInsertAfterIconHash = CareerMenu::StockCareerIconHash;
     descriptor.szSelectedLabel = m_szEntryLabel;
+    descriptor.pSelectedLabel = [](void* context) -> const char*
+    {
+        return static_cast<CPoliceCareerMenu*>(context)->m_szEntryLabel;
+    };
     descriptor.pContext = this;
     descriptor.pActivate = &Activate;
     descriptor.pNotify = &Notify;
@@ -752,8 +756,8 @@ void CPoliceCareerMenu::SwitchToRacerBranch()
 
 void CPoliceCareerMenu::RefreshLocalizedText()
 {
-    // Descriptors retain pointers to these member buffers. Refresh their
-    // contents using the active language, never fixed Russian.bin bytes.
+    // Submenu descriptors borrow these buffers; the main-menu label provider
+    // returns the current text for an immediate copy by the framework.
     struct SText
     {
         char* buffer;

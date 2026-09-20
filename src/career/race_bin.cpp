@@ -36,14 +36,52 @@ int GRaceBinView::GetNumber() const
 
 bool GRaceBinView::RaceWinsComplete() const
 {
-    if (
-    !IsValid() || !GameMemory::MatchesCode(Menu::RaceWins, Menu::RaceWinsSignature) ||
-    !GameMemory::MatchesCode(Menu::RequiredRaceWins, Menu::RequiredRaceWinsSignature))
-        return false;
+    int current = 0;
+    int required = 0;
+    return ReadRaceWins(current) && ReadRequiredRaceWins(required) && current >= required;
+}
+
+bool GRaceBinView::ReadRaceWins(int& wins) const
+{
+    wins = 0;
+    if (!IsValid() || !GameMemory::MatchesCode(Menu::RaceWins, Menu::RaceWinsSignature)) return false;
     using Get = int(CPA_THISCALL*)(native::GRaceBin*);
-    const int current = GameMemory::RebasedFunction<Get>(Menu::RaceWins)(m_object);
-    const int required = GameMemory::RebasedFunction<Get>(Menu::RequiredRaceWins)(m_object);
-    return required >= 0 && current >= required;
+    const int value = GameMemory::RebasedFunction<Get>(Menu::RaceWins)(m_object);
+    if (value < 0) return false;
+    wins = value;
+    return true;
+}
+
+bool GRaceBinView::ReadRequiredRaceWins(int& wins) const
+{
+    wins = 0;
+    if (!IsValid() || !GameMemory::MatchesCode(Menu::RequiredRaceWins, Menu::RequiredRaceWinsSignature)) return false;
+    using Get = int(CPA_THISCALL*)(native::GRaceBin*);
+    const int value = GameMemory::RebasedFunction<Get>(Menu::RequiredRaceWins)(m_object);
+    if (value < 0) return false;
+    wins = value;
+    return true;
+}
+
+bool GRaceBinView::ReadRivalRaceKeys(std::vector<std::uint32_t>& keys) const
+{
+    keys.clear();
+    if (!IsValid() || !GameMemory::MatchesCode(Profile::RivalRaceCount, Profile::RivalRaceCountSignature) ||
+        !GameMemory::MatchesCode(Profile::RivalRaceKey, Profile::RivalRaceKeySignature)) return false;
+    using Count = unsigned(CPA_THISCALL*)(native::GRaceBin*);
+    const auto count = GameMemory::RebasedFunction<Count>(Profile::RivalRaceCount)(m_object);
+    if (count > Profile::MaximumRivalRaces) return false;
+    for (unsigned i = 0; i < count; ++i)
+    {
+        const auto key = GetRivalRaceKey(i);
+        if (!key)
+        {
+            keys.clear();
+            return false;
+        }
+        keys.push_back(key);
+    }
+    return true;
 }
 
 unsigned GRaceBinView::GetRivalRaceCount() const

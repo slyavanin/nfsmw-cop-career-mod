@@ -80,12 +80,21 @@ std::uint32_t eventKey) const
 bool CareerRaceDatabaseView::HasWonRace(
 std::uint32_t eventKey) const
 {
+    RaceResultSnapshot result;
+    return ReadRaceResult(eventKey, result) == RaceResultReadStatus::Found && result.won;
+}
+
+RaceResultReadStatus CareerRaceDatabaseView::ReadRaceResult(
+std::uint32_t eventKey, RaceResultSnapshot& result) const
+{
+    result = {};
     const native::CareerRaceRecord* records = nullptr;
     std::uint32_t count = 0;
-    if (!eventKey || !ReadRecords(records, count))
+    if (!ReadRecords(records, count))
     {
-        return false;
+        return RaceResultReadStatus::Unavailable;
     }
+    if (!eventKey) return RaceResultReadStatus::NotFound;
     // Native query 5DCA93 creates missing records. Inspect the table directly.
     for (std::uint32_t i = 0; i < count; ++i)
     {
@@ -93,14 +102,30 @@ std::uint32_t eventKey) const
         const auto key = record.GetEventKey();
         if (key == eventKey)
         {
-            return record.HasWon();
+            result = {key, record.HasWon()};
+            return RaceResultReadStatus::Found;
         }
         if (!key)
         {
             break;
         }
     }
-    return false;
+    return RaceResultReadStatus::NotFound;
+}
+
+bool CareerRaceDatabaseView::EnumerateRaceResults(std::vector<RaceResultSnapshot>& results) const
+{
+    results.clear();
+    const native::CareerRaceRecord* records = nullptr;
+    std::uint32_t count = 0;
+    if (!ReadRecords(records, count)) return false;
+    for (std::uint32_t i = 0; i < count; ++i)
+    {
+        const auto record = RecordAt(records, i);
+        if (record.IsEmpty()) break;
+        results.push_back({record.GetEventKey(), record.HasWon()});
+    }
+    return true;
 }
 
 bool CareerRaceDatabaseView::RecordCurrentRaceResult(
