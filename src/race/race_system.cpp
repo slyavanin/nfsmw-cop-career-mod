@@ -195,8 +195,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         if (race.GetParameters() == event && player == g_pGame->pPlayer->GetSimable().GetNativeObject() && race.
             FindRacer(player).IsValid() && g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
         {
-            const bool arrestQuota = CurrentObjective().requiredArrests > 0 &&
-                                     !race.GetBlacklistOpponentBin();
+            const bool arrestQuota = CurrentObjective().requiredArrests > 0 && !race.GetBlacklistOpponentBin();
             if ((m_raceState.m_nBossOpponentBin || arrestQuota) && !PoliceRaceResults::Publish(race, player, true))
             {
                 m_raceState.m_pPendingVictoryPlayer = player;
@@ -212,18 +211,18 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
             }
             // Native finish processing may rank escaped racers ahead of us.
             // Restore the arrest-based result before opening the results UI.
-            if (arrestQuota && race.GetParameters() == event &&
-                player == g_pGame->pPlayer->GetSimable().GetNativeObject() && !PoliceRaceResults::Publish(race, player, true))
+            if (arrestQuota && race.GetParameters() == event && player == g_pGame->pPlayer->GetSimable().
+                GetNativeObject() && !PoliceRaceResults::Publish(race, player, true))
             {
                 m_raceState.m_pPendingVictoryPlayer = player;
                 m_raceState.m_pPendingVictoryEvent = event;
                 m_raceState.m_bPostRaceResultsPending = true;
                 return;
             }
-            const bool needsCareerWin = m_raceState.m_nBossOpponentBin ||
-                                        (arrestQuota && race.GetContext() == nfs::RaceContext::Career);
-            if (needsCareerWin && race.GetParameters() == event &&
-                player == g_pGame->pPlayer->GetSimable().GetNativeObject())
+            const bool needsCareerWin = m_raceState.m_nBossOpponentBin || (
+                                            arrestQuota && race.GetContext() == nfs::RaceContext::Career);
+            if (needsCareerWin && race.GetParameters() == event && player == g_pGame->pPlayer->GetSimable().
+                GetNativeObject())
             {
                 // PhotoFinish and published rankings do not themselves record
                 // completion in the native career event database.
@@ -378,8 +377,201 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
     );
 }
 
+void CRaceSystem::OnKnockoutRacer(native::ISimable* racerSimable)
+{
+    native::ISimable* player = nullptr;
+    if (!m_race.GetRuntime().m_bResolutionInProgress && PoliceArrestRaceActive() && g_pGame->pPursuit->PolicePlayerMode(
+            nullptr,
+            &player
+        ) && (!racerSimable || racerSimable == player))
+    {
+        // This script function also stops the vehicle and sends event 3.
+        // Clearing GRacerInfo::mKnockedOut afterwards is too late.
+        return;
+    }
+    g_pGame->pPlatform->Hooks().m_pKnockoutRacer(racerSimable);
+}
+
+int CRaceSystem::OnNotifyRaceFinished(native::ISimable* racerSimable)
+{
+    if (!g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
+    {
+        return 0;
+    }
+    if (UsesStandardRacerRules())
+    {
+        return g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished(racerSimable);
+    }
+    // SetActivelyRacing(false) disables PoliceArrestRaceActive before the
+    // car necessarily leaves the finish trigger. Keep the published result
+    // authoritative even after the objective/controller has been reset.
+    // Approved victory uses the original trampoline directly at HUD handoff.
+    if (m_raceState.m_pCompletedPoliceRaceEvent && m_raceState.m_pCompletedPoliceRaceEvent == RaceParameters())
+    {
+        g_pGame->pPlatform->LogMessage("ignored late finish notification for completed police race");
+        return 0;
+    }
+    native::ISimable* playerSimable = nullptr;
+    if (m_race.GetRuntime().m_bResolutionInProgress || !PoliceArrestRaceActive() || !g_pGame->pPursuit->
+        PolicePlayerMode(nullptr, &playerSimable))
+    {
+        return g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished(racerSimable);
+    }
+    // Native null means PlayerCar, not an unrelated participant.
+    if (!racerSimable || racerSimable == playerSimable)
+    {
+        if (!m_race.GetRuntime().m_bFinishSuppressionLogged)
+        {
+            g_pGame->pPlatform->LogMessage("ignored PlayerCar finish in police race; arrest objective remains active");
+            m_race.GetRuntime().m_bFinishSuppressionLogged = true;
+        }
+        return 0;
+    }
+    const auto race = GetStatus();
+    const auto racer = race.FindRacer(racerSimable);
+    if (!racer.IsValid())
+    {
+        return g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished(racerSimable);
+    }
+    if (racer.IsBusted() || m_race.IsArrestedOpponent(race.GetParameters(), racerSimable))
+    {
+        return 0;
+    }
+    if (m_race.AddFinishedOpponent(race.GetParameters(), racerSimable))
+    {
+        racer.PublishFinished();
+        StopFinishedVehicle(racerSimable);
+        g_pGame->pPlatform->LogMessage("racer finished; removed from police targets; objective continues");
+    }
+    // The original sends event 4 to the racing script, which can eliminate
+    // the last PlayerCar or end the event before the arrest controller runs.
+    return 0;
+}
+
+void CRaceSystem::ClearFinishedVehicles()
+{
+    m_finishedVehicles = {};
+}
+
+void CRaceSystem::OnWorldUnloading()
+{
+    ClearFinishedVehicles();
+    m_race.Reset();
+    m_raceState = {};
+    m_observedRaceEvent = nullptr;
+    m_observedRacing = false;
+}
+
+void CRaceSystem::SynchronizeRaceLifecycle()
+{
+    const auto race = GetStatus();
+    if (!race.IsValid() || race.IsLoading())
+    {
+        OnWorldUnloading();
+        return;
+    }
+    const bool racing = race.IsRacing();
+    const bool starting = racing && (!m_observedRacing || m_observedRaceEvent != race.GetParameters());
+    m_observedRacing = racing;
+    m_observedRaceEvent = race.GetParameters();
+    if (!starting)
+    {
+        return;
+    }
+
+    // Restart can reuse both GRaceParameters and world vehicles. A new racing
+    // interval, not pointer identity alone, owns the resolved-opponent records.
+    // Release only our retained stops on vehicles in the new native roster.
+    const auto releaseStop = g_pGame->pPlatform->Hooks().m_pVehicleForceStopOff;
+    for (auto& entry : m_finishedVehicles)
+    {
+        const auto vehicle = g_pGame->pWorld->ResolveVehicle(entry.reference);
+        if (vehicle.IsValid() && race.ContainsRacer(vehicle.GetSimable().GetNativeObject()))
+        {
+            entry = {};
+            if (releaseStop)
+            {
+                releaseStop(vehicle.GetNativeObject(), game::vehicle_stop::ForceStop);
+            }
+        }
+    }
+    auto& pursuit = g_pGame->pPursuit->Pursuit();
+    for (int i = 0; i < pursuit.TargetCount(); ++i)
+    {
+        auto& target = pursuit.GetTargets()[i];
+        const auto vehicle = g_pGame->pWorld->ResolveVehicle(target.worldVehicle);
+        if (!vehicle.IsValid() || !race.ContainsRacer(vehicle.GetSimable().GetNativeObject()))
+        {
+            continue;
+        }
+        const bool arrested = target.arrestedInFreeRoam;
+        target.arrestedInFreeRoam = false;
+        target.arrestStopApplied = false;
+        target.arrestPhysicsApplied = false;
+        target.arrestedAt = 0;
+        target.nextArrestStopEnforcement = 0;
+        target.despawnRequested = false;
+        if (arrested && releaseStop)
+        {
+            releaseStop(vehicle.GetNativeObject(), game::vehicle_stop::ArrestedFreeRoam);
+        }
+    }
+    m_race.Reset();
+    m_raceState = {};
+    g_pGame->pPlatform->LogMessage("new race interval: cleared previous police results and retained racer stops");
+    m_listeners.NotifyListeners(
+        [](IRaceListener& listener)
+        {
+            listener.OnRaceIntervalStarted();
+        }
+    );
+}
+
+void CRaceSystem::UpdateFinishedVehicles(DWORD now)
+{
+    for (auto& entry : m_finishedVehicles)
+    {
+        const auto vehicle = g_pGame->pWorld->ResolveVehicle(entry.reference);
+        if (!vehicle.IsValid())
+        {
+            entry = {};
+            continue;
+        }
+        if (entry.despawnRequested)
+        {
+            continue;
+        }
+        if (now - entry.finishedAt >= kFinishedVehicleDespawnDelayMs && vehicle.GetSimable().RequestDespawn())
+        {
+            entry.despawnRequested = true;
+            g_pGame->pPlatform->LogMessage("finished racer queued for native despawn after 30 seconds");
+            continue;
+        }
+        vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
+    }
+}
+
+bool CRaceSystem::IsStoppedFinishedVehicle(native::IVehicle* vehicle) const
+{
+    if (!vehicle)
+    {
+        return false;
+    }
+    for (const auto& entry : m_finishedVehicles)
+    {
+        if (g_pGame->pWorld->ResolveVehicle(entry.reference).GetNativeObject() == vehicle)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool CRaceSystem::UpdateRaceArrestObjective(
-    native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
+    DWORD now,
+    int raceMode
 )
 {
     // Observe the edge even while joining/active or paused: holding H
@@ -564,188 +756,6 @@ bool CRaceSystem::UpdateRaceArrestObjective(
     return false;
 }
 
-void CRaceSystem::OnKnockoutRacer(native::ISimable* racerSimable)
-{
-    native::ISimable* player = nullptr;
-    if (!m_race.GetRuntime().m_bResolutionInProgress && PoliceArrestRaceActive() && g_pGame->pPursuit->PolicePlayerMode(
-            nullptr,
-            &player
-        ) && (!racerSimable || racerSimable == player))
-    {
-        // This script function also stops the vehicle and sends event 3.
-        // Clearing GRacerInfo::mKnockedOut afterwards is too late.
-        return;
-    }
-    g_pGame->pPlatform->Hooks().m_pKnockoutRacer(racerSimable);
-}
-
-int CRaceSystem::OnNotifyRaceFinished(native::ISimable* racerSimable)
-{
-    if (!g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished)
-    {
-        return 0;
-    }
-    if (UsesStandardRacerRules())
-    {
-        return g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished(racerSimable);
-    }
-    // SetActivelyRacing(false) disables PoliceArrestRaceActive before the
-    // car necessarily leaves the finish trigger. Keep the published result
-    // authoritative even after the objective/controller has been reset.
-    // Approved victory uses the original trampoline directly at HUD handoff.
-    if (m_raceState.m_pCompletedPoliceRaceEvent && m_raceState.m_pCompletedPoliceRaceEvent == RaceParameters())
-    {
-        g_pGame->pPlatform->LogMessage("ignored late finish notification for completed police race");
-        return 0;
-    }
-    native::ISimable* playerSimable = nullptr;
-    if (m_race.GetRuntime().m_bResolutionInProgress || !PoliceArrestRaceActive() || !g_pGame->pPursuit->
-        PolicePlayerMode(nullptr, &playerSimable))
-    {
-        return g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished(racerSimable);
-    }
-    // Native null means PlayerCar, not an unrelated participant.
-    if (!racerSimable || racerSimable == playerSimable)
-    {
-        if (!m_race.GetRuntime().m_bFinishSuppressionLogged)
-        {
-            g_pGame->pPlatform->LogMessage("ignored PlayerCar finish in police race; arrest objective remains active");
-            m_race.GetRuntime().m_bFinishSuppressionLogged = true;
-        }
-        return 0;
-    }
-    const auto race = GetStatus();
-    const auto racer = race.FindRacer(racerSimable);
-    if (!racer.IsValid())
-    {
-        return g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished(racerSimable);
-    }
-    if (racer.IsBusted() || m_race.IsArrestedOpponent(race.GetParameters(), racerSimable))
-    {
-        return 0;
-    }
-    if (m_race.AddFinishedOpponent(race.GetParameters(), racerSimable))
-    {
-        racer.PublishFinished();
-        StopFinishedVehicle(racerSimable);
-        g_pGame->pPlatform->LogMessage("racer finished; removed from police targets; objective continues");
-    }
-    // The original sends event 4 to the racing script, which can eliminate
-    // the last PlayerCar or end the event before the arrest controller runs.
-    return 0;
-}
-
-void CRaceSystem::ClearFinishedVehicles()
-{
-    m_finishedVehicles = {};
-}
-
-void CRaceSystem::OnWorldUnloading()
-{
-    ClearFinishedVehicles();
-    m_race.Reset();
-    m_raceState = {};
-    m_observedRaceEvent = nullptr;
-    m_observedRacing = false;
-}
-
-void CRaceSystem::SynchronizeRaceLifecycle()
-{
-    const auto race = GetStatus();
-    if (!race.IsValid() || race.IsLoading())
-    {
-        OnWorldUnloading();
-        return;
-    }
-    const bool racing = race.IsRacing();
-    const bool starting = racing && (!m_observedRacing || m_observedRaceEvent != race.GetParameters());
-    m_observedRacing = racing;
-    m_observedRaceEvent = race.GetParameters();
-    if (!starting)
-    {
-        return;
-    }
-
-    // Restart can reuse both GRaceParameters and world vehicles. A new racing
-    // interval, not pointer identity alone, owns the resolved-opponent records.
-    // Release only our retained stops on vehicles in the new native roster.
-    const auto releaseStop = g_pGame->pPlatform->Hooks().m_pVehicleForceStopOff;
-    for (auto& entry : m_finishedVehicles)
-    {
-        const auto vehicle = g_pGame->pWorld->ResolveVehicle(entry.reference);
-        if (vehicle.IsValid() && race.ContainsRacer(vehicle.GetSimable().GetNativeObject()))
-        {
-            entry = {};
-            if (releaseStop) releaseStop(vehicle.GetNativeObject(), game::vehicle_stop::ForceStop);
-        }
-    }
-    auto& pursuit = g_pGame->pPursuit->Pursuit();
-    for (int i = 0; i < pursuit.TargetCount(); ++i)
-    {
-        auto& target = pursuit.GetTargets()[i];
-        const auto vehicle = g_pGame->pWorld->ResolveVehicle(target.worldVehicle);
-        if (!vehicle.IsValid() || !race.ContainsRacer(vehicle.GetSimable().GetNativeObject()))
-        {
-            continue;
-        }
-        const bool arrested = target.arrestedInFreeRoam;
-        target.arrestedInFreeRoam = false;
-        target.arrestStopApplied = false;
-        target.arrestPhysicsApplied = false;
-        target.arrestedAt = 0;
-        target.nextArrestStopEnforcement = 0;
-        target.despawnRequested = false;
-        if (arrested && releaseStop)
-        {
-            releaseStop(vehicle.GetNativeObject(), game::vehicle_stop::ArrestedFreeRoam);
-        }
-    }
-    m_race.Reset();
-    m_raceState = {};
-    g_pGame->pPlatform->LogMessage("new race interval: cleared previous police results and retained racer stops");
-    m_listeners.NotifyListeners([](IRaceListener& listener) { listener.OnRaceIntervalStarted(); });
-}
-
-void CRaceSystem::UpdateFinishedVehicles(DWORD now)
-{
-    for (auto& entry : m_finishedVehicles)
-    {
-        const auto vehicle = g_pGame->pWorld->ResolveVehicle(entry.reference);
-        if (!vehicle.IsValid())
-        {
-            entry = {};
-            continue;
-        }
-        if (entry.despawnRequested)
-        {
-            continue;
-        }
-        if (now - entry.finishedAt >= kFinishedVehicleDespawnDelayMs && vehicle.GetSimable().RequestDespawn())
-        {
-            entry.despawnRequested = true;
-            g_pGame->pPlatform->LogMessage("finished racer queued for native despawn after 30 seconds");
-            continue;
-        }
-        vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
-    }
-}
-
-bool CRaceSystem::IsStoppedFinishedVehicle(native::IVehicle* vehicle) const
-{
-    if (!vehicle)
-    {
-        return false;
-    }
-    for (const auto& entry : m_finishedVehicles)
-    {
-        if (g_pGame->pWorld->ResolveVehicle(entry.reference).GetNativeObject() == vehicle)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
 int CRaceSystem::CurrentRaceType()
 {
     return GetStatus().GetRaceType();
@@ -915,8 +925,11 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     const bool directResult = bossOperation || !victory;
     // Keep PlayerCar unfinished in a boss operation. Publishing Finished
     // would let AllRacersDone enter the stock standings during our notice.
-    const bool playerPublished = bossOperation ||
-                                 (directResult && PoliceRaceResults::Publish(raceStatus, playerSimable, victory));
+    const bool playerPublished = bossOperation || (directResult && PoliceRaceResults::Publish(
+                                                       raceStatus,
+                                                       playerSimable,
+                                                       victory
+                                                   ));
     const bool raceClosed = directResult && playerPublished && raceStatus.SetActivelyRacing(false);
     if (directResult && !raceClosed)
     {
@@ -934,8 +947,8 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     }
     m_raceState.m_bBossBriefingPending = false;
     PoliceCampaignResult campaignResult{};
-    if (raceStatus.GetContext() == nfs::RaceContext::Career &&
-        g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
+    if (raceStatus.GetContext() == nfs::RaceContext::Career && g_pGame->pFrontend->PoliceCareerMenu().
+                                                                        HasActivePoliceCareer())
     {
         const int arrestedCount = m_race.GetRules().ArrestedCount();
         const int escapedCount = m_race.GetFinishedOpponentCount();
@@ -975,9 +988,18 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     m_race.GetRuntime().m_bResolutionInProgress = false;
     m_race.GetRules().MarkFinalized();
     const PoliceRaceResultEvent result{
-        victory, m_race.GetRules().ArrestedCount(), m_race.GetFinishedOpponentCount(),
-        m_race.GetRules().OpponentCount(), g_pGame->pCareer->PoliceCareerProfile().State().nExperience};
-    m_listeners.NotifyListeners([&result](IRaceListener& listener) { listener.OnPoliceRaceResult(result); });
+        victory,
+        m_race.GetRules().ArrestedCount(),
+        m_race.GetFinishedOpponentCount(),
+        m_race.GetRules().OpponentCount(),
+        g_pGame->pCareer->PoliceCareerProfile().State().nExperience
+    };
+    m_listeners.NotifyListeners(
+        [&result](IRaceListener& listener)
+        {
+            listener.OnPoliceRaceResult(result);
+        }
+    );
 
     // The frontend consumes the summary asynchronously. Preserve the
     // event-scoped finish roster until GRaceStatus leaves this world;

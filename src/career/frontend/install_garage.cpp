@@ -48,28 +48,30 @@ bool GarageHooks::Install(
 
     std::uint8_t extendedMailbox[] = {0xBF, 0, 0, 0, 0};
     std::memcpy(extendedMailbox + 1, &mailboxLastId, sizeof(mailboxLastId));
-    if (
-    !listHook.Attach(
-    game::address::function::BuildDealerCarList,
-    listCallback,
-    game::mw05::GarageHooks::BuildDealerCarListSignature,
-    sizeof(game::mw05::GarageHooks::BuildDealerCarListSignature)) ||
-    !smsHook.Attach(
-    game::address::function::GetSmsMessage,
-    smsCallback,
-    game::mw05::GarageHooks::GetSmsMessageSignature,
-    sizeof(game::mw05::GarageHooks::GetSmsMessageSignature)) ||
-    !languageHook.Attach(
-    game::address::function::GetLocalizedString,
-    languageCallback,
-    game::mw05::GarageHooks::GetLocalizedStringSignature,
-    sizeof(game::mw05::GarageHooks::GetLocalizedStringSignature)) ||
-    !CodePatcher::Patch(
-    game::address::function::MailboxMessageLimitPatch,
-    game::mw05::GarageHooks::MailboxMessageLimitSignature,
-    extendedMailbox,
-    sizeof(game::mw05::GarageHooks::MailboxMessageLimitSignature),
-    false))
+    if (!listHook.
+        Attach(
+            game::address::function::BuildDealerCarList,
+            listCallback,
+            game::mw05::GarageHooks::BuildDealerCarListSignature,
+            sizeof(game::mw05::GarageHooks::BuildDealerCarListSignature)
+        ) || !smsHook.
+        Attach(
+            game::address::function::GetSmsMessage,
+            smsCallback,
+            game::mw05::GarageHooks::GetSmsMessageSignature,
+            sizeof(game::mw05::GarageHooks::GetSmsMessageSignature)
+        ) || !languageHook.Attach(
+            game::address::function::GetLocalizedString,
+            languageCallback,
+            game::mw05::GarageHooks::GetLocalizedStringSignature,
+            sizeof(game::mw05::GarageHooks::GetLocalizedStringSignature)
+        ) || !CodePatcher::Patch(
+            game::address::function::MailboxMessageLimitPatch,
+            game::mw05::GarageHooks::MailboxMessageLimitSignature,
+            extendedMailbox,
+            sizeof(game::mw05::GarageHooks::MailboxMessageLimitSignature),
+            false
+        ))
     {
         listHook.Restore();
         smsHook.Restore();

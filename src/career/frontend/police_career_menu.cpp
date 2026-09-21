@@ -101,37 +101,37 @@ bool CPoliceCareerMenu::Register(
     }
 
     const nfs::CIconScrollerMenuFramework::SItemDescriptor subItems[] = {
-    {
-    "continue_police_career",
-    CareerMenu::ContinueCareerIconHash,
-    0u,
-    CareerMenu::ContinueLanguageHash,
-    0u,
-    m_szContinueLabel,
-    this,
-    &ActivateSubMenuItem,
-    },
-    {
-    "police_career_summary",
-    CareerMenu::NewCareerIconHash,
-    0u,
-    0u,
-    0u,
-    m_szSummaryLabel,
-    this,
-    &ActivateSubMenuItem,
-    },
-    {
-    "load_police_career",
-    CareerMenu::LoadCareerIconHash,
-    0u,
-    0u,
-    0u,
-    m_szMotorPoolLabel,
-    this,
-    &ActivateSubMenuItem,
-    },
-    {"police_career_hide_rap_sheet", CareerMenu::RapSheetIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
+        {
+            "continue_police_career",
+            CareerMenu::ContinueCareerIconHash,
+            0u,
+            CareerMenu::ContinueLanguageHash,
+            0u,
+            m_szContinueLabel,
+            this,
+            &ActivateSubMenuItem,
+        },
+        {
+            "police_career_summary",
+            CareerMenu::NewCareerIconHash,
+            0u,
+            0u,
+            0u,
+            m_szSummaryLabel,
+            this,
+            &ActivateSubMenuItem,
+        },
+        {
+            "load_police_career",
+            CareerMenu::LoadCareerIconHash,
+            0u,
+            0u,
+            0u,
+            m_szMotorPoolLabel,
+            this,
+            &ActivateSubMenuItem,
+        },
+        {"police_career_hide_rap_sheet", CareerMenu::RapSheetIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
     };
     nfs::CIconScrollerMenuFramework::SMenuDescriptor subMenu{};
     subMenu.szId = "police_career_submenu";
@@ -477,6 +477,35 @@ void CPoliceCareerMenu::OnNotifySubMenu(std::uint32_t nMessage)
     }
 }
 
+bool CPoliceCareerMenu::OpenPoliceMotorPool()
+{
+    if (!EnterNativeCareerFrontendMode())
+    {
+        Log("Police Motor Pool blocked: native Career frontend mode unavailable");
+        return true;
+    }
+    auto** const pManager = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
+        game::address::global::FEngManager
+    ));
+    using TSwitchScreen = void(CPA_THISCALL*)(
+        void* pManager,
+        const char* szPackageName,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2,
+        std::uint32_t nParam3
+    );
+    const auto pSwitchScreen = RebasedFunction<TSwitchScreen>(game::address::function::FEngSwitchScreen);
+    if (!g_pGame->pPlatform->pMemory->IsReadable(pManager) || !*pManager || !g_pGame->pPlatform->pMemory->
+        IsExecutableAddress(reinterpret_cast<const void*>(pSwitchScreen)))
+    {
+        Log("Police Motor Pool blocked: native screen switch unavailable");
+        return true;
+    }
+    pSwitchScreen(*pManager, kCareerCarSelectPackage, 0u, 0u, 0u);
+    Log("Police vehicle selection switched to stock Car_Select.fng");
+    return true;
+}
+
 bool CPoliceCareerMenu::OpenSummary()
 {
     if (!m_pProfile || !m_pProfile->EnsureActivePoliceProfile())
@@ -494,8 +523,8 @@ bool CPoliceCareerMenu::OpenSummary()
 bool CPoliceCareerMenu::ShowSummaryPage()
 {
     const auto& ranks = g_pGame->pCareer->pProgression->Ranks();
-    const std::size_t nPageCount = kSummaryOverviewPages +
-                                   (ranks.size() + kSummaryRanksPerPage - 1u) / kSummaryRanksPerPage;
+    const std::size_t nPageCount = kSummaryOverviewPages + (ranks.size() + kSummaryRanksPerPage - 1u) /
+                                   kSummaryRanksPerPage;
     if (m_nSummaryPage >= nPageCount)
     {
         return false;
@@ -624,11 +653,19 @@ void CPoliceCareerMenu::BuildSummaryPage()
 
     const std::size_t first = (m_nSummaryPage - kSummaryOverviewPages) * kSummaryRanksPerPage;
     const std::size_t last = (first + kSummaryRanksPerPage < ranks.size())
-                                 ? first + kSummaryRanksPerPage : ranks.size();
+                                 ? first + kSummaryRanksPerPage
+                                 : ranks.size();
     if (russian)
     {
         wchar_t text[kSummaryTextCapacity]{};
-        _snwprintf(text, kSummaryTextCapacity - 1u, L"ЗВАНИЯ %u-%u ИЗ %u", static_cast<unsigned>(first + 1u), static_cast<unsigned>(last), static_cast<unsigned>(ranks.size()));
+        _snwprintf(
+            text,
+            kSummaryTextCapacity - 1u,
+            L"ЗВАНИЯ %u-%u ИЗ %u",
+            static_cast<unsigned>(first + 1u),
+            static_cast<unsigned>(last),
+            static_cast<unsigned>(ranks.size())
+        );
         for (std::size_t index = first; index < last; ++index)
         {
             wchar_t line[192]{};
@@ -647,7 +684,14 @@ void CPoliceCareerMenu::BuildSummaryPage()
     }
     else
     {
-        std::snprintf(m_szSummaryText, sizeof(m_szSummaryText), "RANKS %u-%u OF %u", static_cast<unsigned>(first + 1u), static_cast<unsigned>(last), static_cast<unsigned>(ranks.size()));
+        std::snprintf(
+            m_szSummaryText,
+            sizeof(m_szSummaryText),
+            "RANKS %u-%u OF %u",
+            static_cast<unsigned>(first + 1u),
+            static_cast<unsigned>(last),
+            static_cast<unsigned>(ranks.size())
+        );
         for (std::size_t index = first; index < last; ++index)
         {
             char line[192]{};
@@ -665,44 +709,21 @@ void CPoliceCareerMenu::BuildSummaryPage()
     }
 }
 
-bool CPoliceCareerMenu::OpenPoliceMotorPool()
-{
-    if (!EnterNativeCareerFrontendMode())
-    {
-        Log("Police Motor Pool blocked: native Career frontend mode unavailable");
-        return true;
-    }
-    auto** const pManager = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::global::FEngManager
-    ));
-    using TSwitchScreen = void(CPA_THISCALL*)(
-        void* pManager,
-        const char* szPackageName,
-        std::uint32_t nParam1,
-        std::uint32_t nParam2,
-        std::uint32_t nParam3
-    );
-    const auto pSwitchScreen = RebasedFunction<TSwitchScreen>(game::address::function::FEngSwitchScreen);
-    if (!g_pGame->pPlatform->pMemory->IsReadable(pManager) || !*pManager || !g_pGame->pPlatform->pMemory->
-        IsExecutableAddress(reinterpret_cast<const void*>(pSwitchScreen)))
-    {
-        Log("Police Motor Pool blocked: native screen switch unavailable");
-        return true;
-    }
-    pSwitchScreen(*pManager, kCareerCarSelectPackage, 0u, 0u, 0u);
-    Log("Police vehicle selection switched to stock Car_Select.fng");
-    return true;
-}
-
 bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
 {
     const auto database = nfs::FrontendDatabaseView::Get();
     std::uint32_t nPreviousMode = 0;
-    if (!database.ReadMenuMode(nPreviousMode)) return false;
+    if (!database.ReadMenuMode(nPreviousMode))
+    {
+        return false;
+    }
     // Police branch policy chooses the stock Career list, clearing dealer mode.
     const auto nMode = (nPreviousMode & ~(game::frontend_mode::StockMask | game::frontend_mode::CarDealer)) |
                        game::frontend_mode::MainMenuSubA;
-    if (!database.SetMenuMode(nMode)) return false;
+    if (!database.SetMenuMode(nMode))
+    {
+        return false;
+    }
 
     static constexpr std::size_t kLineCapacity = 128;
     char szLine[kLineCapacity]{};
@@ -807,13 +828,14 @@ void CPoliceCareerMenu::RefreshLocalizedText()
     // it delegates to the character-map thiscall method at 0x0056BE80.
     const auto code = reinterpret_cast<const std::uint8_t*>(g_pGame->pPlatform->pMemory->Rebase(kEncodeFrontendText));
 
-    if (
-    !g_pGame->pPlatform->pMemory->IsExecutableAddress(code) ||
-    !g_pGame->pPlatform->pMemory->IsReadable(code, sizeof(game::mw05::Language::EncodeFrontendTextSignature)) ||
-    std::memcmp(
-    code,
-    game::mw05::Language::EncodeFrontendTextSignature,
-    sizeof(game::mw05::Language::EncodeFrontendTextSignature)) != 0)
+    if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(code) || !g_pGame->pPlatform->pMemory->IsReadable(
+            code,
+            sizeof(game::mw05::Language::EncodeFrontendTextSignature)
+        ) || std::memcmp(
+            code,
+            game::mw05::Language::EncodeFrontendTextSignature,
+            sizeof(game::mw05::Language::EncodeFrontendTextSignature)
+        ) != 0)
     {
         return;
     }

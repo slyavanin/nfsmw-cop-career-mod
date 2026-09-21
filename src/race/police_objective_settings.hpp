@@ -33,7 +33,10 @@ struct PoliceObjectivesSettings
 
     const PoliceObjectiveSettings& ForRace(int mode, bool blacklistOpponent) const
     {
-        if (blacklistOpponent) return boss;
+        if (blacklistOpponent)
+        {
+            return boss;
+        }
         return mode >= 0 && static_cast<std::size_t>(mode) < modes.size() ? modes[mode] : other;
     }
 };

@@ -46,31 +46,32 @@ PursuitFormation IPursuitView::GetFormationType() const
     // directly to EAXCop +A0h (RollingStrategy_InitStrategy) at 71A5FE.
 
     const auto method = GetMethodAddress(mw05::IPursuitSlot::GetFormationType);
-    if (
-    !IsValid() ||
-    reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(game::address::function::PursuitFormationType) ||
-    !GameMemory::MatchesCode(
-    game::address::function::PursuitFormationType, game::mw05::Pursuit::FormationTypeSignature))
+    if (!IsValid() || reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(
+            game::address::function::PursuitFormationType
+        ) || !GameMemory::MatchesCode(
+            game::address::function::PursuitFormationType,
+            game::mw05::Pursuit::FormationTypeSignature
+        ))
     {
         return PursuitFormation::None;
     }
     using Function = int(CPA_THISCALL*)(native::IPursuit*);
     const int value = reinterpret_cast<Function>(method)(m_pNativePursuit);
-    return value >= static_cast<int>(PursuitFormation::None) &&
-           value <= static_cast<int>(PursuitFormation::StaggerFollow)
-           ? static_cast<PursuitFormation>(value)
-           : PursuitFormation::None;
+    return value >= static_cast<int>(PursuitFormation::None) && value <= static_cast<int>(
+               PursuitFormation::StaggerFollow)
+               ? static_cast<PursuitFormation>(value)
+               : PursuitFormation::None;
 }
 
 bool IPursuitView::IsCollapseActive() const
 {
-
     const auto method = GetMethodAddress(mw05::IPursuitSlot::IsCollapseActive);
-    if (
-    !IsValid() ||
-    reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(game::address::function::PursuitCollapseActive) ||
-    !GameMemory::MatchesCode(
-    game::address::function::PursuitCollapseActive, game::mw05::Pursuit::CollapseActiveSignature))
+    if (!IsValid() || reinterpret_cast<std::uintptr_t>(method) != GameMemory::Rebase(
+            game::address::function::PursuitCollapseActive
+        ) || !GameMemory::MatchesCode(
+            game::address::function::PursuitCollapseActive,
+            game::mw05::Pursuit::CollapseActiveSignature
+        ))
     {
         return false;
     }
@@ -122,20 +123,6 @@ int IPursuitView::GetNumCopsRemainingInWave() const
     return function ? function(m_pNativePursuit) : 0;
 }
 
-bool IPursuitView::ReadOutcomeStatistics(float& duration, int& destroyedCops) const
-{
-    duration = -1.0f;
-    destroyedCops = -1;
-    using Duration = float(CPA_THISCALL*)(native::IPursuit*);
-    using Losses = int(CPA_THISCALL*)(native::IPursuit*);
-    const auto time = GameMemory::ExecutableVirtualFunction<Duration>(m_pNativePursuit, game::slot::PursuitElapsedSeconds);
-    const auto losses = GameMemory::ExecutableVirtualFunction<Losses>(m_pNativePursuit, game::slot::PursuitDestroyedCopCount);
-    if (!IsValid() || !time || !losses) return false;
-    duration = time(m_pNativePursuit);
-    destroyedCops = losses(m_pNativePursuit);
-    return true;
-}
-
 float IPursuitView::GetPursuitDuration() const
 {
     using Function = float(CPA_THISCALL*)(native::IPursuit*);
@@ -144,6 +131,29 @@ float IPursuitView::GetPursuitDuration() const
         game::slot::PursuitElapsedSeconds
     );
     return function ? function(m_pNativePursuit) : 0.0f;
+}
+
+bool IPursuitView::ReadOutcomeStatistics(float& duration, int& destroyedCops) const
+{
+    duration = -1.0f;
+    destroyedCops = -1;
+    using Duration = float(CPA_THISCALL*)(native::IPursuit*);
+    using Losses = int(CPA_THISCALL*)(native::IPursuit*);
+    const auto time = GameMemory::ExecutableVirtualFunction<Duration>(
+        m_pNativePursuit,
+        game::slot::PursuitElapsedSeconds
+    );
+    const auto losses = GameMemory::ExecutableVirtualFunction<Losses>(
+        m_pNativePursuit,
+        game::slot::PursuitDestroyedCopCount
+    );
+    if (!IsValid() || !time || !losses)
+    {
+        return false;
+    }
+    duration = time(m_pNativePursuit);
+    destroyedCops = losses(m_pNativePursuit);
+    return true;
 }
 
 float IPursuitView::GetEvadeLevel() const

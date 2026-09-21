@@ -99,7 +99,10 @@ bool ResolveFleetModel(const char* model, FleetModelIdentity& result)
     return true;
 }
 
-bool ContainsRecord(const std::array<native::FECarRecord*, kPoliceFleetVehicleCount>& records, const native::FECarRecord* record)
+bool ContainsRecord(
+    const std::array<native::FECarRecord*, kPoliceFleetVehicleCount>& records,
+    const native::FECarRecord* record
+)
 {
     if (!record)
     {
@@ -253,8 +256,10 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
     // Selection belongs to the branch, not the model. An owned civilian car
     // can be the service selection without replacing the racer's selection.
     auto* const currentRecord = records.FindCarRecordByKey(currentCar);
-    const bool currentCarIsCivilian = records.IsCareerVehicleRecord(currentRecord) &&
-        !ContainsRecord(allPoliceRecords, currentRecord);
+    const bool currentCarIsCivilian = records.IsCareerVehicleRecord(currentRecord) && !ContainsRecord(
+                                          allPoliceRecords,
+                                          currentRecord
+                                      );
     const bool currentCarAllowed = currentCarIsCivilian || currentCarIsUnlockedPolice;
     if (!m_policeBranchActive && currentCarIsCivilian)
     {
@@ -279,8 +284,10 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         }
     }
     auto* rememberedService = records.FindCarRecordByKey(m_lastPoliceCar);
-    const bool rememberedUndercover = records.IsCareerVehicleRecord(rememberedService) &&
-        !ContainsRecord(allPoliceRecords, rememberedService);
+    const bool rememberedUndercover = records.IsCareerVehicleRecord(rememberedService) && !ContainsRecord(
+                                          allPoliceRecords,
+                                          rememberedService
+                                      );
     auto* const rememberedCivilian = records.FindCarRecordByKey(m_lastCivilianCar);
     if (!records.IsCareerVehicleRecord(rememberedCivilian) || ContainsRecord(allPoliceRecords, rememberedCivilian))
     {
@@ -312,19 +319,17 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
     for (std::size_t index = 0; index < PlayerCarDatabaseView::Capacity(); ++index)
     {
         auto* record = records.CarRecord(index);
-        if (records.IsCarRecordUsed(index) && records.IsCareerVehicleRecord(record) &&
-            !records.IsCareerVehicleVisible(record) && !ContainsRecord(
-                allPoliceRecords,
+        if (records.IsCarRecordUsed(index) && records.IsCareerVehicleRecord(record) && !records.IsCareerVehicleVisible(
                 record
-            ))
+            ) && !ContainsRecord(allPoliceRecords, record))
         {
             needsCivilianRestore = true;
             break;
         }
     }
     const bool keepCurrentService = m_policeBranchActive && currentCarAllowed;
-    const bool needsPoliceSelection = !keepCurrentService &&
-        (rememberedUndercover || hasPreferredPoliceCar || candidateCount > 0);
+    const bool needsPoliceSelection = !keepCurrentService && (
+                                          rememberedUndercover || hasPreferredPoliceCar || candidateCount > 0);
     if (candidateCount == 0 && !needsVisibilityRestore && !needsCivilianRestore && !needsPoliceSelection)
     {
         context.SelectCurrentCar(result.selectedCar);
@@ -617,8 +622,9 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
     {
         m_lastCivilianCar = kUnusedCarRecord;
     }
-    const bool needsCivilianSelection = leavingPoliceBranch || currentCarIsPolice ||
-        !records.IsCareerVehicleRecord(currentRecord) || !records.IsCareerVehicleVisible(currentRecord);
+    const bool needsCivilianSelection = leavingPoliceBranch || currentCarIsPolice || !records.IsCareerVehicleRecord(
+                                            currentRecord
+                                        ) || !records.IsCareerVehicleVisible(currentRecord);
     requiresMutation = requiresMutation || needsCivilianSelection;
     if (!requiresMutation)
     {

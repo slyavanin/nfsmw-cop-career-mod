@@ -15,7 +15,11 @@ public:
     using NativeType = native::IPursuitAI;
     using StartPursuitFunction = void(CPA_THISCALL*)(NativeType*, native::AITarget*, native::ISimable*);
 
-    explicit IPursuitAIView(NativeType* object = nullptr) : m_object(object) {}
+    explicit IPursuitAIView(NativeType* object = nullptr) :
+        m_object(object)
+    {
+    }
+
     NativeType* GetNativeObject() const;
     IVehicleAIView GetVehicleAI() const;
     void StartPursuit(StartPursuitFunction original, native::AITarget* target, native::ISimable* simable) const;
@@ -23,5 +27,4 @@ public:
 private:
     NativeType* m_object = nullptr;
 };
-
 } // namespace cpa::nfs

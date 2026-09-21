@@ -26,18 +26,51 @@ public:
         return Serializer(nullptr, static_cast<std::uint8_t*>(data), size, false);
     }
 
-    bool IsReading() const { return m_reading; }
-    bool IsWriting() const { return !m_reading; }
-    bool Ok() const { return m_ok; }
-    bool Complete() const { return m_ok && m_position == m_size && m_depth == 0; }
-    std::size_t Position() const { return m_position; }
-    const char* FailedField() const { return m_failedField; }
+    bool IsReading() const
+    {
+        return m_reading;
+    }
 
-    void BeginGroup(const char*) { ++m_depth; }
+    bool IsWriting() const
+    {
+        return !m_reading;
+    }
+
+    bool Ok() const
+    {
+        return m_ok;
+    }
+
+    bool Complete() const
+    {
+        return m_ok && m_position == m_size && m_depth == 0;
+    }
+
+    std::size_t Position() const
+    {
+        return m_position;
+    }
+
+    const char* FailedField() const
+    {
+        return m_failedField;
+    }
+
+    void BeginGroup(const char*)
+    {
+        ++m_depth;
+    }
+
     void EndGroup()
     {
-        if (!m_depth) { Fail("EndGroup"); }
-        else { --m_depth; }
+        if (!m_depth)
+        {
+            Fail("EndGroup");
+        }
+        else
+        {
+            --m_depth;
+        }
     }
 
     // Presence is explicit in binary optional groups; ordinary groups have no
@@ -45,7 +78,10 @@ public:
     bool BeginOptionalGroup(const char* name, bool present)
     {
         Value(name, present);
-        if (!Ok() || !present) { return false; }
+        if (!Ok() || !present)
+        {
+            return false;
+        }
         BeginGroup(name);
         return true;
     }
@@ -53,13 +89,27 @@ public:
     // Strings carry a uint32 byte length; reads are bounded before allocation.
     void Value(const char* name, std::string& value)
     {
-        if (!m_ok) { return; }
+        if (!m_ok)
+        {
+            return;
+        }
         constexpr std::size_t maximumStringBytes = 1024u * 1024u;
-        if (IsWriting() && value.size() > maximumStringBytes) { Fail(name); return; }
+        if (IsWriting() && value.size() > maximumStringBytes)
+        {
+            Fail(name);
+            return;
+        }
         std::uint32_t length = IsWriting() ? static_cast<std::uint32_t>(value.size()) : 0u;
         Value(name, length);
-        if (!Ok()) { return; }
-        if (length > maximumStringBytes || length > m_size - m_position) { Fail(name); return; }
+        if (!Ok())
+        {
+            return;
+        }
+        if (length > maximumStringBytes || length > m_size - m_position)
+        {
+            Fail(name);
+            return;
+        }
         if (length)
         {
             if (IsReading())
@@ -83,12 +133,18 @@ public:
     void Value(const char* name, T& value)
     {
         static_assert(!std::is_pointer_v<T>, "Serialize identities, never native pointers");
-        if (!m_ok) { return; }
+        if (!m_ok)
+        {
+            return;
+        }
         if constexpr (std::is_enum_v<T>)
         {
             auto raw = static_cast<std::underlying_type_t<T>>(value);
             Value(name, raw);
-            if (IsReading() && Ok()) { value = static_cast<T>(raw); }
+            if (IsReading() && Ok())
+            {
+                value = static_cast<T>(raw);
+            }
         }
         else if constexpr (std::is_same_v<T, bool>)
         {
@@ -96,14 +152,24 @@ public:
             Value(name, raw);
             if (IsReading() && Ok())
             {
-                if (raw > 1u) { Fail(name); }
-                else { value = raw != 0u; }
+                if (raw > 1u)
+                {
+                    Fail(name);
+                }
+                else
+                {
+                    value = raw != 0u;
+                }
             }
         }
         else if constexpr (std::is_integral_v<T> || std::is_floating_point_v<T>)
         {
             static_assert(sizeof(T) <= sizeof(std::uint64_t));
-            if (sizeof(T) > m_size - m_position) { Fail(name); return; }
+            if (sizeof(T) > m_size - m_position)
+            {
+                Fail(name);
+                return;
+            }
             std::uint64_t bits = 0;
             if (IsWriting())
             {
@@ -156,7 +222,10 @@ public:
     void Value(const char* name, T (&values)[N])
     {
         BeginGroup(name);
-        for (auto& value : values) { Value(name, value); }
+        for (auto& value : values)
+        {
+            Value(name, value);
+        }
         EndGroup();
     }
 
@@ -164,20 +233,32 @@ public:
     void Value(const char* name, std::array<T, N>& values)
     {
         BeginGroup(name);
-        for (auto& value : values) { Value(name, value); }
+        for (auto& value : values)
+        {
+            Value(name, value);
+        }
         EndGroup();
     }
 
 private:
     Serializer(const std::uint8_t* input, std::uint8_t* output, std::size_t size, bool reading) :
-        m_input(input), m_output(output), m_size(size), m_reading(reading)
+        m_input(input),
+        m_output(output),
+        m_size(size),
+        m_reading(reading)
     {
-        if (size && !(reading ? input : output)) { Fail("buffer"); }
+        if (size && !(reading ? input : output))
+        {
+            Fail("buffer");
+        }
     }
 
     void Fail(const char* field)
     {
-        if (m_ok) { m_failedField = field; }
+        if (m_ok)
+        {
+            m_failedField = field;
+        }
         m_ok = false;
     }
 

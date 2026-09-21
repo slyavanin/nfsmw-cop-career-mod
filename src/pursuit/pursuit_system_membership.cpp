@@ -341,7 +341,9 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
     if (firstActivation)
     {
         if (!targetSwitchCompleted)
+        {
             PolicePursuitIntro::Start(currentTarget->vehicle);
+        }
         g_pGame->pPlatform->LogMessage("PlayerCar joined native AI-racer pursuit as police");
     }
     if (targetSwitchCompleted)

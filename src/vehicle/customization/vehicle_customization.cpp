@@ -22,15 +22,15 @@ bool Supported()
         const std::uint8_t (&bytes)[16];
     };
     static constexpr Signature signatures[] = {
-    {Profile::ConstructPvehicle, Profile::ConstructPvehicleSignature},
-    {Profile::DestroyAttribute, Profile::DestroyAttributeSignature},
-    {Profile::ModelNameHash, Profile::ModelNameHashSignature},
-    {Profile::FindCarType, Profile::FindCarTypeSignature},
-    {Profile::InitRide, Profile::InitRideSignature},
-    {Profile::RandomParts, Profile::RandomPartsSignature},
-    {Profile::RandomPaint, Profile::RandomPaintSignature},
-    {Profile::ConstructCustomization, Profile::ConstructCustomizationSignature},
-    {Profile::WriteRide, Profile::WriteRideSignature},
+        {Profile::ConstructPvehicle, Profile::ConstructPvehicleSignature},
+        {Profile::DestroyAttribute, Profile::DestroyAttributeSignature},
+        {Profile::ModelNameHash, Profile::ModelNameHashSignature},
+        {Profile::FindCarType, Profile::FindCarTypeSignature},
+        {Profile::InitRide, Profile::InitRideSignature},
+        {Profile::RandomParts, Profile::RandomPartsSignature},
+        {Profile::RandomPaint, Profile::RandomPaintSignature},
+        {Profile::ConstructCustomization, Profile::ConstructCustomizationSignature},
+        {Profile::WriteRide, Profile::WriteRideSignature},
     };
     for (const auto& signature : signatures)
     {
@@ -50,8 +50,7 @@ bool VehicleCustomization::IsAvailable()
 }
 
 // Same customization pipeline as the race participant factory at 5E8F5E.
-VehicleCustomizationStatus VehicleCustomization::GenerateRandom(
-std::uint32_t key)
+VehicleCustomizationStatus VehicleCustomization::GenerateRandom(std::uint32_t key)
 {
     Reset();
     if (!IsAvailable())
@@ -67,7 +66,9 @@ std::uint32_t key)
         PVehicleAttributes attributes(key);
         std::uint32_t modelHash = 0;
         if (!attributes.ReadModelNameHash(modelHash) || !CarTypeDatabaseView::Find(modelHash, type))
+        {
             return VehicleCustomizationStatus::InvalidModel;
+        }
     } // Release native attribute references before constructing the ride.
     alignas(4) std::uint8_t storage[Profile::RideSize]{};
     const RideView ride(reinterpret_cast<native::Ride*>(storage));

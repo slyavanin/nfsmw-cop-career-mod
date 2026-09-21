@@ -7,7 +7,13 @@ namespace cpa
 struct IPolicePlayerListener
 {
     virtual ~IPolicePlayerListener() = default;
-    virtual void OnPolicePlayerBindingStarted() {}
-    virtual void OnPolicePlayerDetached() {}
+
+    virtual void OnPolicePlayerBindingStarted()
+    {
+    }
+
+    virtual void OnPolicePlayerDetached()
+    {
+    }
 };
 } // namespace cpa

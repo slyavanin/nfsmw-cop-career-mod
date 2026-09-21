@@ -70,13 +70,21 @@ DWORD CGame::Initialize()
     }
     pPlatform->HookInstaller().InstallFEPackageStartupHook();
     if (!PolicePursuitIntro::Install())
+    {
         pPlatform->LogMessage("Police pursuit intro unavailable: native camera signature mismatch");
+    }
     if (!career::InstallPoliceMilestones())
+    {
         pPlatform->LogMessage("Police milestones unavailable: native menu signature mismatch");
+    }
     if (!nfs::InstallPolicePauseMenu())
+    {
         pPlatform->LogMessage("Police pause menu unavailable: native menu signature mismatch");
+    }
     if (!nfs::RaceResultsScreen::InstallObserver())
+    {
         pPlatform->LogMessage("Police race results unavailable: native refresh signature mismatch");
+    }
     if (!pPlatform->Hooks().m_bFEPackageStartupInstalled || !pFrontend->InstallQuickRaceRoleOption())
     {
         pPlatform->LogMessage("Quick Race role option unavailable: native frontend signature or startup hook mismatch");

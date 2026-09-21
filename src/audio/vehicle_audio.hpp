@@ -10,7 +10,10 @@ class ActiveVehicleAudioList final
 public:
     static ActiveVehicleAudioList Get();
 
-    int GetCount() const { return m_count; }
+    int GetCount() const
+    {
+        return m_count;
+    }
 
     game::ActiveVehicleAudioComponent* GetComponent(int index) const;
 

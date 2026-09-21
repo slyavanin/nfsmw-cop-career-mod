@@ -21,11 +21,11 @@ IRigidBodyView RacerDriveTaskView::GetRigidBody() const
 {
     // 0x42EEAC stores the result of Simable::GetRigidBody at task +0x48.
     return IRigidBodyView(
-    IsValid() ? game::Field<native::IRigidBody*>(m_task, game::layout::RacerDriveTaskRigidBody) : nullptr);
+        IsValid() ? game::Field<native::IRigidBody*>(m_task, game::layout::RacerDriveTaskRigidBody) : nullptr
+    );
 }
 
-void RacerDriveTaskView::Update(
-float dt) const
+void RacerDriveTaskView::Update(float dt) const
 {
     using UpdateFn = void(CPA_THISCALL*)(void*, float);
     GameMemory::RebasedFunction<UpdateFn>(game::address::function::RacerDriveTaskUpdate)(m_task, dt);

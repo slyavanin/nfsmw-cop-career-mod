@@ -30,7 +30,10 @@ using namespace cpa::hooks;
 
 void CCareerSystem::OnPoliceCareerProgressChanged(const career::PoliceCareerProgressEvent& event)
 {
-    if (!event.completedMilestones || event.identity != m_policeCareerProfile.ActiveIdentity()) return;
+    if (!event.completedMilestones || event.identity != m_policeCareerProfile.ActiveIdentity())
+    {
+        return;
+    }
     career::NotifyMilestonesCompleted(event.completedMilestones);
     g_pGame->pPlatform->LogMessage("Police service milestones completed by confirmed player arrest");
 }

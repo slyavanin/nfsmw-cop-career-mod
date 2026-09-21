@@ -38,8 +38,7 @@ public:
 
     enum class EFormat : std::uint8_t
     {
-        Jdlz,
-        TexturePack,
+        Jdlz, TexturePack,
     };
 
     struct SDescriptor final
@@ -71,8 +70,7 @@ private:
         Queueing = 1,
         Queued = 2,
         Ready = 3,
-        Failed = 4,
-    };
+        Failed = 4, };
 
     struct SRuntime final
     {
@@ -84,25 +82,31 @@ private:
     };
 
     static void* CPA_CDECL HookCreateResourceFile(
-    const char* path,
-    std::uint32_t phase,
-    std::uint32_t memoryClass,
-    std::uint32_t fileOffset,
-    std::uint32_t sizeOverride);
+        const char* path,
+        std::uint32_t phase,
+        std::uint32_t memoryClass,
+        std::uint32_t fileOffset,
+        std::uint32_t sizeOverride
+    );
     static void CPA_CDECL OnResourceReady(void* context);
 
     void QueueFollowers(const char* nativePath, std::uint32_t phase, std::uint32_t memoryClass);
     bool QueueResource(
-    std::size_t index, std::uint32_t inheritedPhase, std::uint32_t inheritedMemoryClass, bool explicitRequest);
+        std::size_t index,
+        std::uint32_t inheritedPhase,
+        std::uint32_t inheritedMemoryClass,
+        bool explicitRequest
+    );
     bool ValidateResource(const SDescriptor& descriptor) const;
     bool ValidateArchive(const char* path) const;
     bool ValidateTexturePack(const char* path) const;
     native::ResourceFile* CreateOriginal(
-    const char* path,
-    std::uint32_t phase,
-    std::uint32_t memoryClass,
-    std::uint32_t fileOffset,
-    std::uint32_t sizeOverride) const;
+        const char* path,
+        std::uint32_t phase,
+        std::uint32_t memoryClass,
+        std::uint32_t fileOffset,
+        std::uint32_t sizeOverride
+    ) const;
     void Log(const char* message) const;
 
     static CLzcResourceLoader* s_instance;

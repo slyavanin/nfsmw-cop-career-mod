@@ -21,7 +21,14 @@ inline constexpr std::size_t PoliceMilestoneCount = 5u;
 inline constexpr std::uint8_t PoliceRequiredMilestones = 3u;
 inline constexpr std::uint16_t PoliceQuickArrestsRequired = 3u;
 
-enum class PoliceMilestone : std::uint8_t { Arrest, QuickArrest, Heat, RepeatArrests, CleanArrest };
+enum class PoliceMilestone : std::uint8_t
+{
+    Arrest,
+    QuickArrest,
+    Heat,
+    RepeatArrests,
+    CleanArrest
+};
 
 struct PoliceMilestoneRequirements final
 {

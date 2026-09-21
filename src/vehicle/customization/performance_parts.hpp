@@ -19,8 +19,7 @@ enum class PerformancePartType : int
     Nitrous
 };
 
-inline int PerformancePackageCount(
-PerformancePartType type)
+inline int PerformancePackageCount(PerformancePartType type)
 {
     switch (type)
     {
@@ -33,18 +32,18 @@ PerformancePartType type)
     }
 }
 
-inline bool PerformanceMenuType(
-int menu, PerformancePartType& type)
+inline bool PerformanceMenuType(int menu, PerformancePartType& type)
 {
     // CustomizePerformance::Setup, 0x7B91E6 / jump table 0x7B9700.
     constexpr PerformancePartType types[] = {
-    PerformancePartType::Engine,
-    PerformancePartType::Transmission,
-    PerformancePartType::Suspension,
-    PerformancePartType::Nitrous,
-    PerformancePartType::Tires,
-    PerformancePartType::Brakes,
-    PerformancePartType::Induction};
+        PerformancePartType::Engine,
+        PerformancePartType::Transmission,
+        PerformancePartType::Suspension,
+        PerformancePartType::Nitrous,
+        PerformancePartType::Tires,
+        PerformancePartType::Brakes,
+        PerformancePartType::Induction
+    };
     if (menu < 0x201 || menu > 0x207)
     {
         return false;
@@ -56,17 +55,17 @@ int menu, PerformancePartType& type)
 class SelectablePartView final
 {
 public:
-    explicit SelectablePartView(
-    const native::SelectablePart* part) :
+    explicit SelectablePartView(const native::SelectablePart* part) :
         m_part(part)
     {
     }
-    explicit SelectablePartView(
-    native::SelectablePart* part) :
+
+    explicit SelectablePartView(native::SelectablePart* part) :
         m_part(part),
         m_writable(part)
     {
     }
+
     bool ReadPrice(int& price) const;
     // Changes this live selection/cart record; a later native recalculation uses VehiclePrices.
     bool SetPrice(int price) const;
@@ -76,14 +75,15 @@ private:
     const native::SelectablePart* m_part;
     native::SelectablePart* m_writable = nullptr;
 };
+
 class CarCustomizeManagerView final
 {
 public:
-    explicit CarCustomizeManagerView(
-    native::CarCustomizeManager* manager) :
+    explicit CarCustomizeManagerView(native::CarCustomizeManager* manager) :
         m_manager(manager)
     {
     }
+
     bool ReadPerformancePackage(SelectablePartView part, PerformancePartType& type, int& level) const;
 
 private:

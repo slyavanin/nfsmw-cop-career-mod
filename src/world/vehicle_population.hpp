@@ -16,17 +16,27 @@ class VehiclePopulation final
 public:
     static constexpr std::size_t MaximumRacers = 3;
     void Reset();
+
     void RequestMilestoneRacer()
     {
         if (!m_spawnRequested)
         {
             m_nextSpawn = 0u;
             m_nextUpdate = 0u;
-            for (auto& racer : m_racers) racer.nextPlacement = 0u;
+            for (auto& racer : m_racers)
+            {
+                racer.nextPlacement = 0u;
+            }
         }
         m_spawnRequested = true;
     }
-    void ReleaseMilestoneRacer() { m_spawnRequested = false; m_milestoneRacer = {}; }
+
+    void ReleaseMilestoneRacer()
+    {
+        m_spawnRequested = false;
+        m_milestoneRacer = {};
+    }
+
     WorldVehicleRef MilestoneRacer() const;
     void Update(const nfs::IVehicleView& player, bool enabled, bool paused, std::uint32_t now);
     bool KeepsVehicle(const nfs::IVehicleView& vehicle) const;

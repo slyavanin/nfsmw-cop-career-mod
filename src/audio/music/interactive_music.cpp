@@ -30,22 +30,19 @@ constexpr std::size_t kMusicFlowDiscoveryBudget = 1024u * 1024u;
 constexpr DWORD kMusicFlowDiscoverySweepIntervalMs = 1000u;
 
 // Discovery reads pointer-sized vtable addresses, so scan only aligned slots.
-constexpr std::uintptr_t AlignUpToPointer(
-std::uintptr_t address)
+constexpr std::uintptr_t AlignUpToPointer(std::uintptr_t address)
 {
     constexpr std::uintptr_t mask = alignof(void*) - 1;
     return (address + mask) & ~mask;
 }
 
-constexpr std::uintptr_t AlignDownToPointer(
-std::uintptr_t address)
+constexpr std::uintptr_t AlignDownToPointer(std::uintptr_t address)
 {
     constexpr std::uintptr_t mask = alignof(void*) - 1;
     return address & ~mask;
 }
 
-bool IsReadableRegion(
-const MEMORY_BASIC_INFORMATION& region)
+bool IsReadableRegion(const MEMORY_BASIC_INFORMATION& region)
 {
     if (region.State != MEM_COMMIT || (region.Protect & PAGE_GUARD) != 0 || (region.Protect & PAGE_NOACCESS) != 0)
     {
@@ -53,14 +50,12 @@ const MEMORY_BASIC_INFORMATION& region)
     }
 
     const DWORD protection = region.Protect & platform::PageProtectionMask;
-    return protection == PAGE_READONLY || protection == PAGE_READWRITE || protection == PAGE_WRITECOPY ||
-           protection == PAGE_EXECUTE_READ || protection == PAGE_EXECUTE_READWRITE ||
-           protection == PAGE_EXECUTE_WRITECOPY;
+    return protection == PAGE_READONLY || protection == PAGE_READWRITE || protection == PAGE_WRITECOPY || protection ==
+           PAGE_EXECUTE_READ || protection == PAGE_EXECUTE_READWRITE || protection == PAGE_EXECUTE_WRITECOPY;
 }
 
 template <std::size_t Size>
-bool MatchesNativeCode(
-std::uintptr_t preferredAddress, const std::uint8_t (&expected)[Size])
+bool MatchesNativeCode(std::uintptr_t preferredAddress, const std::uint8_t (&expected)[Size])
 {
     const auto address = reinterpret_cast<const void*>(GameMemory::Rebase(preferredAddress));
     return GameMemory::IsReadable(address, Size) && std::memcmp(address, expected, Size) == 0;
@@ -68,14 +63,14 @@ std::uintptr_t preferredAddress, const std::uint8_t (&expected)[Size])
 
 bool IsAudioPaused()
 {
-    const auto* flags =
-    reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(game::address::global::SoundControlFlags));
+    const auto* flags = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(
+        game::address::global::SoundControlFlags
+    ));
     return GameMemory::IsReadable(flags, sizeof(*flags)) && (*flags & game::sound_control_flag::PauseMenu) != 0;
 }
 } // namespace
 
-void CInteractiveMusicFlow::SetStopInteractiveOriginal(
-StopInteractiveMusicFn original)
+void CInteractiveMusicFlow::SetStopInteractiveOriginal(StopInteractiveMusicFn original)
 {
     // Supplied only after the hook installer validates the native prologue
     // and installs its trampoline. Keep it across pursuit/session resets.
@@ -83,7 +78,9 @@ StopInteractiveMusicFn original)
 }
 
 SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
-native::IActivity* pSoundAiActivity, const contracts::PursuitMusicRequest& update)
+    native::IActivity* pSoundAiActivity,
+    const contracts::PursuitMusicRequest& update
+)
 {
     if (update.m_bRelease)
     {
@@ -140,9 +137,8 @@ native::IActivity* pSoundAiActivity, const contracts::PursuitMusicRequest& updat
         {
             SoundAIView(pSoundAi).SetFocus(game::layout::SoundAiFocusPursuit);
         }
-        if (
-        !update.m_bPursuitInCooldown &&
-        SoundAIView(pSoundAi).GetPursuitState() == game::layout::SoundAiPursuitStateInactive)
+        if (!update.m_bPursuitInCooldown && SoundAIView(pSoundAi).GetPursuitState() ==
+            game::layout::SoundAiPursuitStateInactive)
         {
             SoundAIView(pSoundAi).SetPursuitState(game::layout::SoundAiPursuitStateActive);
         }
@@ -160,9 +156,8 @@ native::IActivity* pSoundAiActivity, const contracts::PursuitMusicRequest& updat
             SoundAIView(pSoundAi).SetFocus(game::layout::SoundAiFocusPursuit);
             result.m_bPursuitContextRestored = true;
         }
-        if (
-        bActiveChase && SoundAIView(pSoundAi).GetFocus() != game::layout::SoundAiFocusTerminal &&
-        SoundAIView(pSoundAi).GetPursuitState() == game::layout::SoundAiPursuitStateInactive)
+        if (bActiveChase && SoundAIView(pSoundAi).GetFocus() != game::layout::SoundAiFocusTerminal &&
+            SoundAIView(pSoundAi).GetPursuitState() == game::layout::SoundAiPursuitStateInactive)
         {
             SoundAIView(pSoundAi).SetPursuitState(game::layout::SoundAiPursuitStateActive);
             result.m_bPursuitContextRestored = true;
@@ -180,8 +175,7 @@ native::IActivity* pSoundAiActivity, const contracts::PursuitMusicRequest& updat
     return result;
 }
 
-SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(
-native::IActivity* pSoundAiActivity)
+SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(native::IActivity* pSoundAiActivity)
 {
     SInteractiveMusicFlowUpdate result{};
     native::SoundAI* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
@@ -202,9 +196,8 @@ native::IActivity* pSoundAiActivity)
 
     const auto nFlags = SoundAIView(pSoundAi).GetFlags();
     const auto nFocus = SoundAIView(pSoundAi).GetFocus();
-    if (
-    SoundAIView(pSoundAi).GetPursuit() == m_pPublishedPursuit && (nFlags & game::layout::SoundAiFlagBusted) == 0 &&
-    nFocus != game::layout::SoundAiFocusTerminal)
+    if (SoundAIView(pSoundAi).GetPursuit() == m_pPublishedPursuit && (nFlags & game::layout::SoundAiFlagBusted) == 0 &&
+        nFocus != game::layout::SoundAiFocusTerminal)
     {
         SoundAIView(pSoundAi).SetPursuitState(game::layout::SoundAiPursuitStateInactive);
         result.m_bReleased = true;
@@ -221,7 +214,11 @@ native::IActivity* pSoundAiActivity)
 }
 
 bool CInteractiveMusicFlow::OverridePursuitControl(
-native::MusicFlow* pMusicFlow, const void* pMessage, void* pOutputMessage, std::size_t nOutputSize) const
+    native::MusicFlow* pMusicFlow,
+    const void* pMessage,
+    void* pOutputMessage,
+    std::size_t nOutputSize
+) const
 {
     (void)pMusicFlow;
     (void)pMessage;
@@ -230,8 +227,7 @@ native::MusicFlow* pMusicFlow, const void* pMessage, void* pOutputMessage, std::
     return false;
 }
 
-bool CInteractiveMusicFlow::ShouldHoldInteractiveScore(
-native::MusicFlow* pMusicFlow) const
+bool CInteractiveMusicFlow::ShouldHoldInteractiveScore(native::MusicFlow* pMusicFlow) const
 {
     // The closed-race music controller does not know that PlayerCar is the
     // pursuing police unit.  It may consequently stop the pursuit bank or
@@ -239,8 +235,8 @@ native::MusicFlow* pMusicFlow) const
     // exact MusicFlow instance that this active pursuit already owns; Release
     // clears ownership before making its intentional native stop call.
     return m_bPursuitScoreOwned && m_pPublishedSoundAi && m_pPublishedPursuit && pMusicFlow == m_pMusicFlow &&
-           IsSupportedMusicFlow(pMusicFlow) &&
-           MusicFlowView(pMusicFlow).GetMode() == game::layout::MusicFlowModeInteractive;
+           IsSupportedMusicFlow(pMusicFlow) && MusicFlowView(pMusicFlow).GetMode() ==
+           game::layout::MusicFlowModeInteractive;
 }
 
 void CInteractiveMusicFlow::Reset()
@@ -272,8 +268,8 @@ native::MusicFlow* CInteractiveMusicFlow::ResolveMusicFlow()
     const auto expectedVtable = GameMemory::Rebase(game::address::vtable::MusicFlow);
     std::uintptr_t cursor = m_nMusicFlowDiscoveryCursor >= MusicFlow::MusicFlowHeapScanBegin &&
                             m_nMusicFlowDiscoveryCursor < MusicFlow::MusicFlowHeapScanEnd
-                            ? m_nMusicFlowDiscoveryCursor
-                            : MusicFlow::MusicFlowHeapScanBegin;
+                                ? m_nMusicFlowDiscoveryCursor
+                                : MusicFlow::MusicFlowHeapScanBegin;
     std::size_t bytesScanned = 0;
     while (cursor < MusicFlow::MusicFlowHeapScanEnd && bytesScanned < kMusicFlowDiscoveryBudget)
     {
@@ -331,14 +327,12 @@ native::MusicFlow* CInteractiveMusicFlow::ResolveMusicFlow()
     return nullptr;
 }
 
-bool CInteractiveMusicFlow::IsSupportedMusicFlow(
-native::MusicFlow* object) const
+bool CInteractiveMusicFlow::IsSupportedMusicFlow(native::MusicFlow* object) const
 {
     return MusicFlowView(object).IsValid();
 }
 
-void CInteractiveMusicFlow::StartInteractiveScore(
-SInteractiveMusicFlowUpdate& update)
+void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& update)
 {
     if (IsAudioPaused())
     {
@@ -354,7 +348,9 @@ SInteractiveMusicFlowUpdate& update)
     if (m_bScoreRestartPending)
     {
         if (!MatchesNativeCode(
-            game::address::function::MusicFlowTryStartPursuitMusic, profile::kExpectedMusicFlowTryStartPursuitPrologue))
+            game::address::function::MusicFlowTryStartPursuitMusic,
+            profile::kExpectedMusicFlowTryStartPursuitPrologue
+        ))
         {
             return;
         }
@@ -427,7 +423,9 @@ SInteractiveMusicFlowUpdate& update)
     }
 
     if (!MatchesNativeCode(
-        game::address::function::MusicFlowTryStartPursuitMusic, profile::kExpectedMusicFlowTryStartPursuitPrologue))
+        game::address::function::MusicFlowTryStartPursuitMusic,
+        profile::kExpectedMusicFlowTryStartPursuitPrologue
+    ))
     {
         return;
     }
@@ -438,8 +436,9 @@ SInteractiveMusicFlowUpdate& update)
         m_pRaceFallbackPursuit = update.m_pPursuit;
         const auto currentEvent = MusicFlowView(musicFlow).GetCurrentEvent();
         const auto previousEvent = MusicFlowView(musicFlow).GetPreviousEvent();
-        m_nRaceMusicEvent =
-        currentEvent != 0 && currentEvent != static_cast<std::uint32_t>(-1) ? currentEvent : previousEvent;
+        m_nRaceMusicEvent = currentEvent != 0 && currentEvent != static_cast<std::uint32_t>(-1)
+                                ? currentEvent
+                                : previousEvent;
     }
 
     update.m_bMusicStartAttempted = true;
@@ -450,10 +449,10 @@ SInteractiveMusicFlowUpdate& update)
     // clear the old race event exactly as the helper does, then enter the same
     // MusicFlow virtual used by free-roam pursuits. This preserves the stock
     // interactive stems instead of layering another audio channel.
-    if (
-    !accepted && update.m_bRaceOperation &&
-    MatchesNativeCode(
-    game::address::function::MusicFlowStartInteractive, profile::kExpectedMusicFlowStartInteractivePrologue))
+    if (!accepted && update.m_bRaceOperation && MatchesNativeCode(
+            game::address::function::MusicFlowStartInteractive,
+            profile::kExpectedMusicFlowStartInteractivePrologue
+        ))
     {
         update.m_bRaceMusicFallback = true;
         MusicFlowView(musicFlow).ClearCurrentEvent();
@@ -461,9 +460,8 @@ SInteractiveMusicFlowUpdate& update)
         m_dwRaceFallbackStartedAt = GetTickCount();
         accepted = flow.GetMode() == game::layout::MusicFlowModeInteractive;
     }
-    if (
-    accepted && update.m_bRaceOperation && flow.GetMode() == game::layout::MusicFlowModeInteractive &&
-    m_dwRaceFallbackStartedAt == 0)
+    if (accepted && update.m_bRaceOperation && flow.GetMode() == game::layout::MusicFlowModeInteractive &&
+        m_dwRaceFallbackStartedAt == 0)
     {
         m_dwRaceFallbackStartedAt = GetTickCount();
     }
@@ -479,8 +477,7 @@ SInteractiveMusicFlowUpdate& update)
     update.m_bMusicStarted = accepted && flow.GetMode() == game::layout::MusicFlowModeInteractive;
 }
 
-void CInteractiveMusicFlow::StopInteractiveScore(
-SInteractiveMusicFlowUpdate& update)
+void CInteractiveMusicFlow::StopInteractiveScore(SInteractiveMusicFlowUpdate& update)
 {
     native::MusicFlow* musicFlow = ResolveMusicFlow();
     update.m_pMusicFlow = musicFlow;
@@ -492,13 +489,14 @@ SInteractiveMusicFlowUpdate& update)
     const MusicFlowView flow(musicFlow);
     update.m_nPreviousMusicMode = flow.GetMode();
     auto stopInteractive = m_pStopInteractiveOriginal;
-    if (
-    !stopInteractive &&
-    MatchesNativeCode(
-    game::address::function::MusicFlowStopInteractive, profile::kExpectedMusicFlowStopInteractivePrologue))
+    if (!stopInteractive && MatchesNativeCode(
+            game::address::function::MusicFlowStopInteractive,
+            profile::kExpectedMusicFlowStopInteractivePrologue
+        ))
     {
-        stopInteractive =
-        reinterpret_cast<StopInteractiveMusicFn>(GameMemory::Rebase(game::address::function::MusicFlowStopInteractive));
+        stopInteractive = reinterpret_cast<StopInteractiveMusicFn>(GameMemory::Rebase(
+            game::address::function::MusicFlowStopInteractive
+        ));
     }
     if (flow.GetMode() != game::layout::MusicFlowModeInteractive || !stopInteractive)
     {
@@ -514,7 +512,9 @@ SInteractiveMusicFlowUpdate& update)
 }
 
 void CInteractiveMusicFlow::PublishPursuitControl(
-const contracts::PursuitMusicRequest& source, SInteractiveMusicFlowUpdate& update)
+    const contracts::PursuitMusicRequest& source,
+    SInteractiveMusicFlowUpdate& update
+)
 {
     (void)source;
     if (!update.m_pMusicFlow || update.m_nMusicMode != game::layout::MusicFlowModeInteractive || IsAudioPaused())
@@ -537,21 +537,18 @@ const contracts::PursuitMusicRequest& source, SInteractiveMusicFlowUpdate& updat
     m_nLastRequestedControl = -1;
 }
 
-int CInteractiveMusicFlow::GetCurrentSlotState(
-native::MusicFlow* object) const
+int CInteractiveMusicFlow::GetCurrentSlotState(native::MusicFlow* object) const
 {
     return MusicFlowView(object).GetCurrentSlotState();
 }
 
-bool CInteractiveMusicFlow::IsAudibleSlotState(
-int nState) const
+bool CInteractiveMusicFlow::IsAudibleSlotState(int nState) const
 {
-    return nState == game::layout::MusicFlowSlotPlaying || nState == game::layout::MusicFlowSlotFading ||
-           nState == game::layout::MusicFlowSlotCrossfading;
+    return nState == game::layout::MusicFlowSlotPlaying || nState == game::layout::MusicFlowSlotFading || nState ==
+           game::layout::MusicFlowSlotCrossfading;
 }
 
-void CInteractiveMusicFlow::RestoreRaceScore(
-SInteractiveMusicFlowUpdate& update)
+void CInteractiveMusicFlow::RestoreRaceScore(SInteractiveMusicFlowUpdate& update)
 {
     native::MusicFlow* musicFlow = update.m_pMusicFlow;
     if (!musicFlow)
@@ -559,19 +556,22 @@ SInteractiveMusicFlowUpdate& update)
         return;
     }
 
-    if (
-    MatchesNativeCode(
-    game::address::function::MusicFlowStopInteractive, profile::kExpectedMusicFlowStopInteractivePrologue))
+    if (MatchesNativeCode(
+        game::address::function::MusicFlowStopInteractive,
+        profile::kExpectedMusicFlowStopInteractivePrologue
+    ))
     {
-        const auto stopInteractive =
-        reinterpret_cast<StopInteractiveMusicFn>(GameMemory::Rebase(game::address::function::MusicFlowStopInteractive));
+        const auto stopInteractive = reinterpret_cast<StopInteractiveMusicFn>(GameMemory::Rebase(
+            game::address::function::MusicFlowStopInteractive
+        ));
         MusicFlowView(musicFlow).StopInteractive(stopInteractive);
     }
 
     const bool hasRaceEvent = m_nRaceMusicEvent != 0 && m_nRaceMusicEvent != static_cast<std::uint32_t>(-1);
-    if (
-    hasRaceEvent && MatchesNativeCode(
-                    game::address::function::MusicFlowStartLicensed, profile::kExpectedMusicFlowStartLicensedPrologue))
+    if (hasRaceEvent && MatchesNativeCode(
+            game::address::function::MusicFlowStartLicensed,
+            profile::kExpectedMusicFlowStartLicensedPrologue
+        ))
     {
         update.m_bRaceMusicRestored = MusicFlowView(musicFlow).StartLicensed(m_nRaceMusicEvent);
         if (update.m_bRaceMusicRestored)
@@ -597,8 +597,7 @@ void CInteractiveMusicFlow::ResetRaceFallback()
     m_bRaceInteractiveConfirmed = false;
 }
 
-bool CInteractiveMusicFlow::AcquirePursuitAudioGate(
-SInteractiveMusicFlowUpdate& update)
+bool CInteractiveMusicFlow::AcquirePursuitAudioGate(SInteractiveMusicFlowUpdate& update)
 {
     auto* manager = game::AudioManager::Get();
     const auto context = manager ? manager->GetMusicContext() : MusicContextView{};
@@ -620,7 +619,9 @@ SInteractiveMusicFlowUpdate& update)
         if (references == 0)
         {
             if (!context.SetPursuitReferences(1))
+            {
                 return false;
+            }
             references = 1;
         }
         update.m_bAudioGateHeld = references > 0;
@@ -632,7 +633,9 @@ SInteractiveMusicFlowUpdate& update)
         return true;
     }
     if (references != 0 || !context.SetPursuitReferences(1))
+    {
         return false;
+    }
     m_pPursuitAudioContext = context.GetIdentity();
     m_nPursuitAudioGatePrevious = references;
     update.m_bAudioGateAcquired = true;
@@ -640,20 +643,22 @@ SInteractiveMusicFlowUpdate& update)
     return true;
 }
 
-void CInteractiveMusicFlow::ReleasePursuitAudioGate(
-SInteractiveMusicFlowUpdate* update)
+void CInteractiveMusicFlow::ReleasePursuitAudioGate(SInteractiveMusicFlowUpdate* update)
 {
     if (!m_pPursuitAudioContext)
+    {
         return;
+    }
     auto* manager = game::AudioManager::Get();
     const auto context = manager ? manager->GetMusicContext() : MusicContextView{};
     int references = 0;
-    if (
-    context.GetIdentity() == m_pPursuitAudioContext && context.ReadPursuitReferences(references) && references == 1 &&
-    context.SetPursuitReferences(m_nPursuitAudioGatePrevious))
+    if (context.GetIdentity() == m_pPursuitAudioContext && context.ReadPursuitReferences(references) && references == 1
+        && context.SetPursuitReferences(m_nPursuitAudioGatePrevious))
     {
         if (update)
+        {
             update->m_bAudioGateReleased = true;
+        }
     }
     m_pPursuitAudioContext = nullptr;
     m_nPursuitAudioGatePrevious = 0;

@@ -44,8 +44,10 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
         if (ownsActivityAttachment_ && m_speech.IsSupportedActivity(activity_) && GameMemory::IsReadable(vehicle_))
         {
             update.detachAttempted = true;
-            update.detachSucceeded =
-            m_speech.DetachObject(activity_, reinterpret_cast<native::SimInterface*>(vehicle_));
+            update.detachSucceeded = m_speech.DetachObject(
+                activity_,
+                reinterpret_cast<native::SimInterface*>(vehicle_)
+            );
         }
         else
         {
@@ -72,11 +74,14 @@ SoundAiRegistrationUpdate PoliceUnitSoundRegistration::Synchronize(
     update.attachAttempted = true;
     update.activity = desiredActivity;
     update.vehicle = playerVehicle;
-    update.activityAlreadyAttached =
-    m_speech.IsObjectAttached(desiredActivity, reinterpret_cast<native::SimInterface*>(playerVehicle));
-    update.activityAttachSucceeded =
-    update.activityAlreadyAttached ||
-    m_speech.AttachObject(desiredActivity, reinterpret_cast<native::SimInterface*>(playerVehicle));
+    update.activityAlreadyAttached = m_speech.IsObjectAttached(
+        desiredActivity,
+        reinterpret_cast<native::SimInterface*>(playerVehicle)
+    );
+    update.activityAttachSucceeded = update.activityAlreadyAttached || m_speech.AttachObject(
+                                         desiredActivity,
+                                         reinterpret_cast<native::SimInterface*>(playerVehicle)
+                                     );
     const bool ownsActivityAttachment = update.activityAttachSucceeded && !update.activityAlreadyAttached;
     if (update.activityAttachSucceeded)
     {

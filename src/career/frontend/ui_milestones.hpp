@@ -2,22 +2,25 @@
 #include "platform/mw05/types.hpp"
 #include "frontend/grid_menu.hpp"
 #include "frontend/map/frontend_map.hpp"
+
 namespace cpa::nfs
 {
 // Borrowed screen; only use during a validated live menu callback.
 class UIMilestonesView final
 {
 public:
-    explicit UIMilestonesView(
-    native::UIMilestones* object) :
+    explicit UIMilestonesView(native::UIMilestones* object) :
         m_object(object)
     {
     }
+
     static UIMilestonesView FromGrid(native::GridMenu* grid);
+
     native::UIMilestones* GetNativeObject() const
     {
         return m_object;
     }
+
     const char* GetPackageName() const;
     GridMenuView GetGrid() const;
     FrontendMapView GetMap() const;

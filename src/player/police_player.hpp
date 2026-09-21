@@ -19,8 +19,11 @@ class CPolicePlayer final
 public:
     explicit CPolicePlayer(PlayerPursuitAiAdapter::LogSink pLogSink);
 
-    void
-    Bind(NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle, native::SimObject* pAIObject);
+    void Bind(
+        NFSPluginSDK::MW05::ISimable* pSimable,
+        NFSPluginSDK::MW05::IVehicle* pVehicle,
+        native::SimObject* pAIObject
+    );
     void UnbindWorldObjects();
     void Clear();
     bool IsBound() const;

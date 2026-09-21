@@ -8,7 +8,8 @@ PoliceObjectiveSettings CRaceSystem::CurrentObjective() const
 {
     const auto race = GetStatus();
     return g_pGame->pPlatform->Configuration().m_objectives.ForRace(
-        race.GetRaceType(), race.GetBlacklistOpponentBin() != 0
+        race.GetRaceType(),
+        race.GetBlacklistOpponentBin() != 0
     );
 }
 
@@ -17,9 +18,7 @@ bool CRaceSystem::UsesStandardRacerRules() const
     return !GetStatus().IsFreeroam() && CurrentObjective().nativeRules;
 }
 
-bool CRaceSystem::UpdatePoliceRaceObjective(
-    native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now
-)
+bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now)
 {
     if (UsesStandardRacerRules())
     {

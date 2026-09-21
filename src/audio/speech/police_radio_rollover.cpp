@@ -32,8 +32,10 @@ native::ISimable* CPA_FASTCALL RolloverSimable(void* player, void*)
         return observedSimable;
     }
     // Original IPlayer::GetSimable, slot 1. Racer mode keeps its native source.
-    return GameMemory::VirtualFunction<native::ISimable*(CPA_THISCALL*)(void*)>(player, RadioObserverProfile::PlayerSimableSlot)(
-    player);
+    return GameMemory::VirtualFunction<native::ISimable*(CPA_THISCALL*)(void*)>(
+        player,
+        RadioObserverProfile::PlayerSimableSlot
+    )(player);
 }
 
 void CPA_FASTCALL UpdateRollover(void* flow, void*)
@@ -60,8 +62,8 @@ void CPA_FASTCALL UpdateRollover(void* flow, void*)
     {
         // 70A7C0/70A7CF: native flip duration uses the game's tick counter,
         // not GetTickCount. A new target must not inherit the old car's timer.
-        game::Field<std::uint32_t>(flow, RadioObserverProfile::RolloverStartTick) =
-        *reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(RadioObserverProfile::SimulationTick));
+        game::Field<std::uint32_t>(flow, RadioObserverProfile::RolloverStartTick) = *reinterpret_cast<const
+            std::uint32_t*>(GameMemory::Rebase(RadioObserverProfile::SimulationTick));
         lastFlow = flow;
         lastTarget = reference;
     }
@@ -91,24 +93,37 @@ void PoliceRadioController::InstallRolloverObservationHook()
     // 70A797: mov edx,[ecx]; call [edx+4], IPlayer::GetSimable.
 
     auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(RadioObserverProfile::RolloverObserver));
-    if (
-    !GameMemory::MatchesBytes(
-    entry, RadioObserverProfile::RolloverObserverSignature, sizeof(RadioObserverProfile::RolloverObserverSignature)) ||
-    !GameMemory::MatchesCode(RadioObserverProfile::RolloverPlayerQuery, RadioObserverProfile::RolloverPlayerQuerySignature))
+    if (!GameMemory::MatchesBytes(
+            entry,
+            RadioObserverProfile::RolloverObserverSignature,
+            sizeof(RadioObserverProfile::RolloverObserverSignature)
+        ) || !GameMemory::MatchesCode(
+            RadioObserverProfile::RolloverPlayerQuery,
+            RadioObserverProfile::RolloverPlayerQuerySignature
+        ))
     {
         Logger::Write("police radio rollover observer: unsupported native code", true);
         return;
     }
     std::array<std::uint8_t, 5> call{0xE8};
     const auto displacement = static_cast<std::int32_t>(
-    reinterpret_cast<std::uintptr_t>(&RolloverSimable) - GameMemory::Rebase(RadioObserverProfile::RolloverPlayerQuery) -
-    call.size());
+        reinterpret_cast<std::uintptr_t>(&RolloverSimable) - GameMemory::Rebase(
+            RadioObserverProfile::RolloverPlayerQuery
+        ) - call.size());
     std::memcpy(call.data() + 1, &displacement, sizeof(displacement));
-    if (
-    !CodePatcher::Patch(
-    RadioObserverProfile::RolloverPlayerQuery, RadioObserverProfile::RolloverPlayerQuerySignature, call.data(), call.size(), false) ||
-    !CodePatcher::InstallDetour(
-    entry, sizeof(RadioObserverProfile::RolloverObserverSignature), &UpdateRollover, updateRollover, rolloverTrampoline))
+    if (!CodePatcher::Patch(
+            RadioObserverProfile::RolloverPlayerQuery,
+            RadioObserverProfile::RolloverPlayerQuerySignature,
+            call.data(),
+            call.size(),
+            false
+        ) || !CodePatcher::InstallDetour(
+            entry,
+            sizeof(RadioObserverProfile::RolloverObserverSignature),
+            &UpdateRollover,
+            updateRollover,
+            rolloverTrampoline
+        ))
     {
         Logger::Write("police radio rollover observer: hook installation failed", true);
         return;

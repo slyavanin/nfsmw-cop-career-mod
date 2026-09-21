@@ -8,6 +8,7 @@
 namespace cpa::nfs
 {
 class RideView;
+
 struct CarRecordSnapshot final
 {
     std::uint32_t key = 0xFFFFFFFFu;
@@ -18,12 +19,23 @@ struct CarRecordSnapshot final
     std::uint8_t careerHandle = 0xFF;
 };
 
-enum class CarRecordFilter { All, Career, VisibleCareer };
+enum class CarRecordFilter
+{
+    All, Career, VisibleCareer
+};
+
 enum class CareerCarCreateStatus
 {
-    Created, Unavailable, Unsupported, InvalidSource,
-    NoCarSlots, NoCustomizationSlots, NoCareerSlots, NativeFailure
+    Created,
+    Unavailable,
+    Unsupported,
+    InvalidSource,
+    NoCarSlots,
+    NoCustomizationSlots,
+    NoCareerSlots,
+    NativeFailure
 };
+
 struct CareerCarCreateResult final
 {
     CareerCarCreateStatus status = CareerCarCreateStatus::Unavailable;
@@ -35,17 +47,17 @@ struct CareerCarCreateResult final
 class CarRecordView final
 {
 public:
-    explicit CarRecordView(
-    const native::FECarRecord* record) :
+    explicit CarRecordView(const native::FECarRecord* record) :
         m_record(record)
     {
     }
-    explicit CarRecordView(
-    native::FECarRecord* record) :
+
+    explicit CarRecordView(native::FECarRecord* record) :
         m_record(record),
         m_writable(record)
     {
     }
+
     std::uint32_t GetKey() const;
     bool CanReadKey() const;
     bool MatchesModel(std::uint32_t ecar, std::uint32_t pvehicle) const;
@@ -64,10 +76,12 @@ class PlayerCarDatabaseView final
 {
 public:
     explicit PlayerCarDatabaseView(native::PlayerCarDatabase* database);
+
     native::PlayerCarDatabase* GetNativeObject() const
     {
         return database;
     }
+
     static std::size_t Capacity();
     static bool CanCreateCareerCar();
     bool IsValid() const;
@@ -90,8 +104,11 @@ public:
     bool IsCareerVehicleVisible(const native::FECarRecord* record) const;
     native::FECarRecord* FindCarRecordByKey(std::uint32_t key) const;
     bool HasSource(std::uint32_t sourceKey) const;
-    native::FECarRecord*
-    FindCareerVehicle(std::uint32_t identityA, std::uint32_t identityB, std::uint32_t sourceKey) const;
+    native::FECarRecord* FindCareerVehicle(
+        std::uint32_t identityA,
+        std::uint32_t identityB,
+        std::uint32_t sourceKey
+    ) const;
     void SetCareerVehicleVisible(native::FECarRecord* record, bool visible) const;
     std::uint32_t FirstVisibleCareerVehicleKey(native::FECarRecord* const* excluded, std::size_t excludedCount) const;
     std::size_t FreeCarRecordCount() const;

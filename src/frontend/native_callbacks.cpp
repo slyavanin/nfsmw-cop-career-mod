@@ -14,8 +14,7 @@ void CPlatformSystem::OnPoliceCareerIconResourceReady()
     g_pGame->pFrontend->PoliceCareerMenu().OnIconResourceReady();
 }
 
-bool CPA_FASTCALL CPlatformSystem::HookFEPackageStartup(
-void* package, void*, void* gameInterface)
+bool CPA_FASTCALL CPlatformSystem::HookFEPackageStartup(void* package, void*, void* gameInterface)
 {
     return g_pGame->pFrontend->OnPackageStartup(package, gameInterface);
 }

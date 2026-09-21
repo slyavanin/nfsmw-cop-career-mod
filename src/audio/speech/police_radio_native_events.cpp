@@ -48,8 +48,7 @@ void* tireEventTrampoline = nullptr;
 void* tireReportTrampoline = nullptr;
 bool tireSourceInstalled = false;
 
-void CPA_FASTCALL ReportTireDamage(
-native::SoundAI* sound, void*, const native::TireBlowoutMessage* event)
+void CPA_FASTCALL ReportTireDamage(native::SoundAI* sound, void*, const native::TireBlowoutMessage* event)
 {
     // TireBlo has no offender check in SoundAI. In police mode the source
     // observer below supplies the report; keep the native message for racers.
@@ -59,31 +58,32 @@ native::SoundAI* sound, void*, const native::TireBlowoutMessage* event)
     }
 }
 
-void CPA_FASTCALL ProcessTireEvent(
-native::TireDamageEvent* event, void*)
+void CPA_FASTCALL ProcessTireEvent(native::TireDamageEvent* event, void*)
 {
     // ETirePunctured's native destructor resolves the damaged Simable from
     // +8, but emits TireBlo only when ISimable::IsPlayer returns true.
     std::uint32_t handle = 0;
     const bool valid = nfs::TireDamageEventView(event).ReadSimableHandle(handle);
     processTireEvent(event);
-    if (
-    !valid || !tireSourceInstalled || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || !g_pGame->pWorld->IsAvailable())
+    if (!valid || !tireSourceInstalled || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || !g_pGame->pWorld->
+        IsAvailable())
     {
         return;
     }
     auto& sound = *g_pGame->pSound;
     const nfs::IPursuitView pursuit(sound.Radio().Pursuit());
-    if (!sound.Radio().IsActive() || !pursuit.IsValid() || pursuit.IsInCooldown() ||
-        nfs::IsCompletedPursuit(pursuit.GetPursuitStatus(), pursuit.IsPerpBusted()))
+    if (!sound.Radio().IsActive() || !pursuit.IsValid() || pursuit.IsInCooldown() || nfs::IsCompletedPursuit(
+            pursuit.GetPursuitStatus(),
+            pursuit.IsPerpBusted()
+        ))
     {
         return;
     }
     const nfs::ISimableView target(pursuit.GetTargetSimable());
     const auto vehicle = target.GetVehicle();
     const auto context = sound.pSpeech->ReadRuntimeState(sound.PlayerVoice().Activity());
-    if (!handle || target.GetHandle() != handle || !vehicle.IsValid() || !vehicle.IsActive() ||
-        !context.readable || context.pursuit != pursuit.GetNativeObject() || context.aiPursuit != pursuit.GetNativeObject())
+    if (!handle || target.GetHandle() != handle || !vehicle.IsValid() || !vehicle.IsActive() || !context.readable ||
+        context.pursuit != pursuit.GetNativeObject() || context.aiPursuit != pursuit.GetNativeObject())
     {
         return;
     }
@@ -97,17 +97,29 @@ native::TireDamageEvent* event, void*)
 
 void InstallTireObservationHooks()
 {
-
     auto* source = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(RadioObserverProfile::TireEventSource));
     auto* report = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(RadioObserverProfile::ReportTireDamage));
-    if (
-    !GameMemory::MatchesBytes(source, RadioObserverProfile::TireEventSourceSignature, sizeof(RadioObserverProfile::TireEventSourceSignature)) ||
-    !GameMemory::MatchesBytes(
-    report, RadioObserverProfile::ReportTireDamageSignature, sizeof(RadioObserverProfile::ReportTireDamageSignature)) ||
-    !CodePatcher::InstallDetour(
-    report, sizeof(RadioObserverProfile::ReportTireDamageSignature), &ReportTireDamage, reportTireDamage, tireReportTrampoline) ||
-    !CodePatcher::InstallDetour(
-    source, sizeof(RadioObserverProfile::TireEventSourceSignature), &ProcessTireEvent, processTireEvent, tireEventTrampoline))
+    if (!GameMemory::MatchesBytes(
+            source,
+            RadioObserverProfile::TireEventSourceSignature,
+            sizeof(RadioObserverProfile::TireEventSourceSignature)
+        ) || !GameMemory::MatchesBytes(
+            report,
+            RadioObserverProfile::ReportTireDamageSignature,
+            sizeof(RadioObserverProfile::ReportTireDamageSignature)
+        ) || !CodePatcher::InstallDetour(
+            report,
+            sizeof(RadioObserverProfile::ReportTireDamageSignature),
+            &ReportTireDamage,
+            reportTireDamage,
+            tireReportTrampoline
+        ) || !CodePatcher::InstallDetour(
+            source,
+            sizeof(RadioObserverProfile::TireEventSourceSignature),
+            &ProcessTireEvent,
+            processTireEvent,
+            tireEventTrampoline
+        ))
     {
         // A report-only installation remains a transparent pass-through.
         Logger::Write("police radio tire observer unavailable; native tire reports retained", true);
@@ -117,8 +129,7 @@ void InstallTireObservationHooks()
     Logger::Write("police radio tire observer: reports follow selected offender punctures", true);
 }
 
-bool CPA_CDECL CollisionInvolvesOffender(
-native::ISimable* player, native::ISimable* participant)
+bool CPA_CDECL CollisionInvolvesOffender(native::ISimable* player, native::ISimable* participant)
 {
     using Equal = bool(CPA_CDECL*)(native::ISimable*, native::ISimable*);
     const auto equal = GameMemory::RebasedFunction<Equal>(RadioObserverProfile::SimableEquals);
@@ -139,16 +150,15 @@ int CPA_FASTCALL CollisionDriverClass(native::IVehicle* vehicle, void*)
     }
     // Only within SoundAI's scenery-collision branch, class 0 selects the
     // suspect report. Do not change the actual vehicle or its driver class.
-    if (collisionParticipants.offender &&
-        nfs::IVehicleView(vehicle).GetSimable().GetNativeObject() == collisionParticipants.offender)
+    if (collisionParticipants.offender && nfs::IVehicleView(vehicle).GetSimable().GetNativeObject() ==
+        collisionParticipants.offender)
     {
         return 0;
     }
     return driver == 0 ? 1 : driver;
 }
 
-void CPA_FASTCALL ProcessCollision(
-native::SoundAI* sound, void*, const native::CollisionEvent* event)
+void CPA_FASTCALL ProcessCollision(native::SoundAI* sound, void*, const native::CollisionEvent* event)
 {
     const auto previous = collisionParticipants;
     collisionParticipants = {};
@@ -174,8 +184,7 @@ native::SoundAI* sound, void*, const native::CollisionEvent* event)
     collisionParticipants = previous;
 }
 
-bool AllowImpactReport(
-native::EAXCop* actor)
+bool AllowImpactReport(native::EAXCop* actor)
 {
     if (!g_pGame || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || actor != g_pGame->pSound->PlayerVoice().
         VoiceActor())
@@ -210,8 +219,7 @@ bool IsSelectedOffender(native::ISimable* simable)
     return pursuit.IsValid() && pursuit.GetTargetSimable() == simable;
 }
 
-bool AllowAirborneReport(
-native::EAXCop* actor)
+bool AllowAirborneReport(native::EAXCop* actor)
 {
     if (!g_pGame || !g_pGame->pPursuit->PoliceRuntimeHooksActive() || actor != g_pGame->pSound->PlayerVoice().
         VoiceActor())
@@ -236,9 +244,17 @@ void InstallAirborneObservationHook()
     // escapes this stack frame.
 
     auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(RadioObserverProfile::AirborneSource));
-    if (
-    !GameMemory::MatchesBytes(entry, RadioObserverProfile::AirborneSourceSignature, sizeof(RadioObserverProfile::AirborneSourceSignature)) ||
-    !CodePatcher::InstallDetour(entry, 6, &ProcessAirborneSource, processAirborneSource, airborneSourceTrampoline))
+    if (!GameMemory::MatchesBytes(
+            entry,
+            RadioObserverProfile::AirborneSourceSignature,
+            sizeof(RadioObserverProfile::AirborneSourceSignature)
+        ) || !CodePatcher::InstallDetour(
+            entry,
+            6,
+            &ProcessAirborneSource,
+            processAirborneSource,
+            airborneSourceTrampoline
+        ))
     {
         Logger::Write("police radio airborne observer unavailable; player airborne reports suppressed", true);
         return;
@@ -261,30 +277,57 @@ void InstallCollisionObservationHook()
         std::size_t callOffset;
         const void* callback;
     } patches[] = {
-    {RadioObserverProfile::CollisionDriverQuery, RadioObserverProfile::CollisionDriverQuerySignature, {0x8B, 0xC8, 0xE8}, 7, 2, reinterpret_cast<const void*>(&CollisionDriverClass)},
-    {RadioObserverProfile::CollisionFirstParticipant, RadioObserverProfile::CollisionFirstParticipantSignature, {0xE8}, 5, 0, reinterpret_cast<const void*>(&CollisionInvolvesOffender)},
-    {RadioObserverProfile::CollisionSecondParticipant, RadioObserverProfile::CollisionSecondParticipantSignature, {0xE8}, 5, 0, reinterpret_cast<const void*>(&CollisionInvolvesOffender)},
+        {
+            RadioObserverProfile::CollisionDriverQuery,
+            RadioObserverProfile::CollisionDriverQuerySignature,
+            {0x8B, 0xC8, 0xE8},
+            7,
+            2,
+            reinterpret_cast<const void*>(&CollisionDriverClass)
+        },
+        {
+            RadioObserverProfile::CollisionFirstParticipant,
+            RadioObserverProfile::CollisionFirstParticipantSignature,
+            {0xE8},
+            5,
+            0,
+            reinterpret_cast<const void*>(&CollisionInvolvesOffender)
+        },
+        {
+            RadioObserverProfile::CollisionSecondParticipant,
+            RadioObserverProfile::CollisionSecondParticipantSignature,
+            {0xE8},
+            5,
+            0,
+            reinterpret_cast<const void*>(&CollisionInvolvesOffender)
+        },
     };
     // One complete instruction, no relative operands: mov eax,fs:[0].
 
     auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(RadioObserverProfile::CollisionObserver));
     if (!GameMemory::MatchesBytes(
-        entry, RadioObserverProfile::CollisionObserverSignature, sizeof(RadioObserverProfile::CollisionObserverSignature)))
+        entry,
+        RadioObserverProfile::CollisionObserverSignature,
+        sizeof(RadioObserverProfile::CollisionObserverSignature)
+    ))
     {
         Logger::Write("police radio collision observer: unsupported native entry", true);
         return;
     }
     for (auto& patch : patches)
     {
-        if (!GameMemory::MatchesBytes(reinterpret_cast<const void*>(GameMemory::Rebase(patch.address)),
-                                      patch.expected, patch.size))
+        if (!GameMemory::MatchesBytes(
+            reinterpret_cast<const void*>(GameMemory::Rebase(patch.address)),
+            patch.expected,
+            patch.size
+        ))
         {
             Logger::Write("police radio collision observer: unsupported source selection", true);
             return;
         }
         const auto displacement = static_cast<std::int32_t>(
-            reinterpret_cast<std::uintptr_t>(patch.callback) - GameMemory::Rebase(patch.address) -
-            patch.callOffset - 5u);
+            reinterpret_cast<std::uintptr_t>(patch.callback) - GameMemory::Rebase(patch.address) - patch.callOffset -
+            5u);
         std::memcpy(patch.replacement + patch.callOffset + 1, &displacement, sizeof(displacement));
     }
     std::size_t applied = 0;
@@ -312,17 +355,13 @@ void InstallCollisionObservationHook()
         Logger::Write("police radio collision observer unavailable; unverified player impact reports suppressed", true);
         return;
     }
-    Logger::Write(
-        "police radio collision observer: selected offender drives vehicle and scenery impact reports",
-        true
-    );
+    Logger::Write("police radio collision observer: selected offender drives vehicle and scenery impact reports", true);
 }
 
 // Observe after the unmodified native call. Other actors retain their voice
 // and every native condition/argument; only failed PlayerCar reports are retried.
 template <PoliceSpeechEvent Event>
-void CPA_FASTCALL Report0(
-native::EAXCop* actor, void*)
+void CPA_FASTCALL Report0(native::EAXCop* actor, void*)
 {
     const auto& spec = nfs::GetPoliceSpeechSpec(Event);
     GameMemory::RebasedFunction<void(CPA_THISCALL*)(native::EAXCop*)>(spec.method)(actor);
@@ -333,16 +372,14 @@ native::EAXCop* actor, void*)
 }
 
 template <PoliceSpeechEvent Event>
-void CPA_FASTCALL Report1(
-native::EAXCop* actor, void*, std::uint32_t argument)
+void CPA_FASTCALL Report1(native::EAXCop* actor, void*, std::uint32_t argument)
 {
     // CollisionCivilian is delivered asynchronously by the native collision
     // flow (70050C), after ProcessCollision has restored its scoped handles.
     // Its offender is already selected at the source; a stack-local impact
     // check here would reject every delayed traffic-collision report.
-    if constexpr (Event == PoliceSpeechEvent::ImpactHeadOn || Event ==
-                  PoliceSpeechEvent::ImpactRear || Event == PoliceSpeechEvent::ImpactSide || Event ==
-                  PoliceSpeechEvent::ImpactTbone)
+    if constexpr (Event == PoliceSpeechEvent::ImpactHeadOn || Event == PoliceSpeechEvent::ImpactRear || Event ==
+                  PoliceSpeechEvent::ImpactSide || Event == PoliceSpeechEvent::ImpactTbone)
     {
         // Filter before the original can enqueue speech, and before retry capture.
         if (!AllowImpactReport(actor))
@@ -366,12 +403,14 @@ native::EAXCop* actor, void*, std::uint32_t argument)
 }
 
 template <PoliceSpeechEvent Event>
-void CPA_FASTCALL Report2(
-native::EAXCop* actor, void*, std::uint32_t argument, std::uint32_t second)
+void CPA_FASTCALL Report2(native::EAXCop* actor, void*, std::uint32_t argument, std::uint32_t second)
 {
     const auto& spec = nfs::GetPoliceSpeechSpec(Event);
     GameMemory::RebasedFunction<void(CPA_THISCALL*)(native::EAXCop*, std::uint32_t, std::uint32_t)>(spec.method)(
-    actor, argument, second);
+        actor,
+        argument,
+        second
+    );
     if (g_pGame && g_pGame->pSound)
     {
         g_pGame->pSound->Radio().ObserveNativeReport(Event, actor, argument, second);

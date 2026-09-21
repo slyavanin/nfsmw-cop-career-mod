@@ -713,18 +713,21 @@ void TargetingComponent::RefreshNativePursuitState()
         const auto nativePursuit = g_pGame->pAI->GetPursuit(target.pursuit);
         float observedSeconds = -1.0f;
         int observedLosses = -1;
-        const bool statistics = nativePursuit.ReadOutcomeStatistics(observedSeconds, observedLosses) &&
-            std::isfinite(observedSeconds) && observedSeconds >= 0.0f;
+        const bool statistics = nativePursuit.ReadOutcomeStatistics(observedSeconds, observedLosses) && std::isfinite(
+                                    observedSeconds
+                                ) && observedSeconds >= 0.0f;
         const bool live = nativePursuit.IsValid() && !nfs::IsCompletedPursuit(
-            nativePursuit.GetPursuitStatus(), nativePursuit.IsPerpBusted());
-        const bool playerParticipating = g_pGame->pPlayer->Session().IsActive() &&
-            g_pGame->pPlayer->Session().activeTarget == target.simable &&
-            g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() &&
-            g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile() &&
-            // Free-roam pursuit starts do not establish a GRaceStatus career
-            // context. Restrict that context check to actual races.
-            (!g_pGame->pRace->GetStatus().IsRacing() ||
-             g_pGame->pRace->GetStatus().GetContext() == nfs::RaceContext::Career);
+                              nativePursuit.GetPursuitStatus(),
+                              nativePursuit.IsPerpBusted()
+                          );
+        const bool playerParticipating = g_pGame->pPlayer->Session().IsActive() && g_pGame->pPlayer->Session().
+                                         activeTarget == target.simable && g_pGame->pFrontend->PoliceCareerMenu().
+                                         HasActivePoliceCareer() && g_pGame->pCareer->PoliceCareerProfile().
+                                                                             HasActivePoliceProfile() &&
+                                         // Free-roam pursuit starts do not establish a GRaceStatus career
+                                         // context. Restrict that context check to actual races.
+                                         (!g_pGame->pRace->GetStatus().IsRacing() || g_pGame->pRace->GetStatus().
+                                          GetContext() == nfs::RaceContext::Career);
         if (live && playerParticipating && target.milestoneJoinedAt == -1.0f && statistics)
         {
             auto& profile = g_pGame->pCareer->PoliceCareerProfile();
@@ -743,13 +746,20 @@ void TargetingComponent::RefreshNativePursuitState()
         }
         if (target.milestoneJoinedAt >= 0.0f && statistics)
         {
-            target.milestoneArrest.seconds = std::max(target.milestoneArrest.seconds,
-                observedSeconds - target.milestoneJoinedAt);
+            target.milestoneArrest.seconds = std::max(
+                target.milestoneArrest.seconds,
+                observedSeconds - target.milestoneJoinedAt
+            );
             if (live)
             {
                 target.milestoneArrest.heat = target.lastPursuitHeat;
-                if (observedLosses >= 0) target.milestoneArrest.copsDestroyed =
-                    std::max(target.milestoneArrest.copsDestroyed, observedLosses);
+                if (observedLosses >= 0)
+                {
+                    target.milestoneArrest.copsDestroyed = std::max(
+                        target.milestoneArrest.copsDestroyed,
+                        observedLosses
+                    );
+                }
             }
         }
         target.pursuitElapsedSeconds = std::isfinite(elapsedSeconds) && elapsedSeconds >= 0.0f ? elapsedSeconds : 0.0f;
@@ -1144,8 +1154,10 @@ void TargetingComponent::RepairCopTargets(native::ISimable* playerSimable)
         }
 
         const auto currentPursuit = copAi.GetPursuit();
-        if (!g_pGame->pRace->GetStatus().IsActivelyRacing() && currentPursuit.IsValid() &&
-            cpa::nfs::IsCompletedPursuit(currentPursuit.GetPursuitStatus(), currentPursuit.IsPerpBusted()))
+        if (!g_pGame->pRace->GetStatus().IsActivelyRacing() && currentPursuit.IsValid() && cpa::nfs::IsCompletedPursuit(
+                currentPursuit.GetPursuitStatus(),
+                currentPursuit.IsPerpBusted()
+            ))
         {
             // A completed free-roam pursuit must release its AI units back to
             // traffic. Do not immediately transfer them to another registered

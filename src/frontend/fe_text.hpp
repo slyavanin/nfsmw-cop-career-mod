@@ -1,6 +1,7 @@
 #pragma once
 #include "platform/mw05/types.hpp"
 #include <cstdint>
+
 namespace cpa::nfs
 {
 // Non-owning wrapper over a type-2 FEng text object. The node remains owned by
@@ -23,5 +24,4 @@ public:
 private:
     native::FEText* m_pNativeText = nullptr;
 };
-
 } // namespace cpa::nfs

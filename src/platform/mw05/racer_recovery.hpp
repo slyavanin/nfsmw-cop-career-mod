@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+
 namespace game::mw05
 {
 struct RacerRecovery final

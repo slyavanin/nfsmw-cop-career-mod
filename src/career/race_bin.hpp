@@ -2,16 +2,17 @@
 #include "platform/mw05/types.hpp"
 #include <cstdint>
 #include <vector>
+
 namespace cpa::nfs
 {
 class GRaceBinView final
 {
 public:
-    explicit GRaceBinView(
-    native::GRaceBin* object = nullptr) :
+    explicit GRaceBinView(native::GRaceBin* object = nullptr) :
         m_object(object)
     {
     }
+
     static GRaceBinView Find(unsigned number);
     static GRaceBinView FindForEvent(native::GRaceParameters* parameters);
     bool IsValid() const;

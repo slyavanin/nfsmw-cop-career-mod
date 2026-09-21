@@ -25,8 +25,11 @@ CAICopManager::PoliceVehicleRoster::PoliceVehicleRoster(native::IVehicle** pVehi
     m_nCapacity(nCapacity),
     m_nCount(nCount)
 {
-    m_bValid = nCapacity >= 0 && nCapacity <= MAX_POLICE_ROSTER_CAPACITY && nCount >= 0 && nCount <= nCapacity && (
-                   nCount == 0 || GameMemory::IsReadable(pVehicles, static_cast<std::size_t>(nCount) * sizeof(void*)));
+    m_bValid = nCapacity >= 0 
+    && nCapacity <= MAX_POLICE_ROSTER_CAPACITY 
+    && nCount >= 0 
+    && nCount <= nCapacity 
+    && (nCount == 0 || GameMemory::IsReadable(pVehicles, static_cast<std::size_t>(nCount) * sizeof(void*)));
 }
 
 bool CAICopManager::PoliceVehicleRoster::IsValid() const
@@ -112,8 +115,10 @@ bool CAICopManager::VehicleSpawningEnabled() const
     // creation rather than despawning; the native method is read-only.
     auto* service = reinterpret_cast<std::uint8_t*>(m_pNativeManager) + game::layout::CopManagerCopInterface;
     using Function = bool(CPA_THISCALL*)(void*, bool);
-    const auto function =
-    GameMemory::ExecutableVirtualFunction<Function>(service, game::slot::CopManagerVehicleSpawningEnabled);
+    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
+        service,
+        game::slot::CopManagerVehicleSpawningEnabled
+    );
     return function && function(service, false);
 }
 

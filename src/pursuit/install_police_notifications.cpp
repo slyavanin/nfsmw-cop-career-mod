@@ -47,17 +47,17 @@ bool GameHookInstaller::InstallPoliceTakedownNotificationHook()
     auto* entry = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
         game::address::function::SetPursuitBoardTakedownCount
     ));
-    if (
-    !GameMemory::MatchesBytes(
-    entry,
-    game::mw05::PoliceNotifications::SetPursuitBoardTakedownCountSignature,
-    sizeof(game::mw05::PoliceNotifications::SetPursuitBoardTakedownCountSignature)) ||
-    !CodePatcher::InstallDetour(
-    entry,
-    sizeof(game::mw05::PoliceNotifications::SetPursuitBoardTakedownCountSignature),
-    &SetPoliceTakedownCount,
-    setTakedownCount,
-    takedownTrampoline))
+    if (!GameMemory::MatchesBytes(
+            entry,
+            game::mw05::PoliceNotifications::SetPursuitBoardTakedownCountSignature,
+            sizeof(game::mw05::PoliceNotifications::SetPursuitBoardTakedownCountSignature)
+        ) || !CodePatcher::InstallDetour(
+            entry,
+            sizeof(game::mw05::PoliceNotifications::SetPursuitBoardTakedownCountSignature),
+            &SetPoliceTakedownCount,
+            setTakedownCount,
+            takedownTrampoline
+        ))
     {
         DebugWrite("police takedown notification hook unavailable");
         return false;

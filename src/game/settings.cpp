@@ -144,7 +144,11 @@ Settings SettingsLoader::Load()
     Settings settings{};
     char casesFile[MAX_PATH]{};
     const auto casesLength = GetFullPathNameA(
-        "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Cases.ini", MAX_PATH, casesFile, nullptr);
+        "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Cases.ini",
+        MAX_PATH,
+        casesFile,
+        nullptr
+    );
     if (casesLength && casesLength < MAX_PATH)
     {
         for (const auto& definition : PoliceCampaignDirector::Cases())
@@ -152,23 +156,48 @@ Settings SettingsLoader::Load()
             auto value = PoliceCampaignDirector::MilestoneRequirements(definition.nActiveBin);
             const auto read = [&](const char* key, unsigned fallback, unsigned low, unsigned high)
             {
-                return std::clamp(static_cast<unsigned>(GetPrivateProfileIntA(
-                    definition.szSuspectId, key, fallback, casesFile)), low, high);
+                return std::clamp(
+                    static_cast<unsigned>(GetPrivateProfileIntA(definition.szSuspectId, key, fallback, casesFile)),
+                    low,
+                    high
+                );
             };
             value.caseExperience = read("CaseXP", value.caseExperience, 0u, 100000000u);
-            value.requiredMilestones = static_cast<std::uint8_t>(read("RequiredMilestones", value.requiredMilestones, 1u, 5u));
+            value.requiredMilestones = static_cast<std::uint8_t>(read(
+                "RequiredMilestones",
+                value.requiredMilestones,
+                1u,
+                5u
+            ));
             value.quickArrests = static_cast<std::uint16_t>(read("QuickArrests", value.quickArrests, 1u, 65535u));
-            value.maximumSeconds = static_cast<float>(read("QuickArrestSeconds", static_cast<unsigned>(value.maximumSeconds), 1u, 3600u));
+            value.maximumSeconds = static_cast<float>(read(
+                "QuickArrestSeconds",
+                static_cast<unsigned>(value.maximumSeconds),
+                1u,
+                3600u
+            ));
             value.arrests = static_cast<std::uint16_t>(read("PatrolArrests", value.arrests, 1u, 65535u));
-            value.minimumHeat = static_cast<float>(read("MinimumHeat", static_cast<unsigned>(value.minimumHeat), 1u, 10u));
-            value.cleanSeconds = static_cast<float>(read("CleanArrestSeconds", static_cast<unsigned>(value.cleanSeconds), 0u, 3600u));
+            value.minimumHeat = static_cast<float>(read(
+                "MinimumHeat",
+                static_cast<unsigned>(value.minimumHeat),
+                1u,
+                10u
+            ));
+            value.cleanSeconds = static_cast<float>(read(
+                "CleanArrestSeconds",
+                static_cast<unsigned>(value.cleanSeconds),
+                0u,
+                3600u
+            ));
             PoliceCampaignDirector::ConfigureCase(definition.nActiveBin, value);
         }
     }
     char objectivesFile[MAX_PATH]{};
     const DWORD objectivesPathLength = GetFullPathNameA(
         "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Objectives.ini",
-        MAX_PATH, objectivesFile, nullptr
+        MAX_PATH,
+        objectivesFile,
+        nullptr
     );
     if (objectivesPathLength && objectivesPathLength < MAX_PATH)
     {
@@ -176,28 +205,54 @@ Settings SettingsLoader::Load()
         {
             char value[64]{};
             GetPrivateProfileStringA(section, "Rules", "", value, sizeof(value), objectivesFile);
-            if (lstrcmpiA(value, "Native") == 0) objective.nativeRules = true;
-            else if (lstrcmpiA(value, "Arrests") == 0) objective.nativeRules = false;
+            if (lstrcmpiA(value, "Native") == 0)
+            {
+                objective.nativeRules = true;
+            }
+            else if (lstrcmpiA(value, "Arrests") == 0)
+            {
+                objective.nativeRules = false;
+            }
 
             const DWORD length = GetPrivateProfileStringA(
-                section, "RequiredArrests", "", value, sizeof(value), objectivesFile
+                section,
+                "RequiredArrests",
+                "",
+                value,
+                sizeof(value),
+                objectivesFile
             );
-            if (!length || length >= sizeof(value) - 1) return;
+            if (!length || length >= sizeof(value) - 1)
+            {
+                return;
+            }
             int count = 0;
             for (const char* digit = value; *digit; ++digit)
             {
-                if (*digit < '0' || *digit > '9' ||
-                    count > (std::numeric_limits<int>::max() - (*digit - '0')) / 10) return;
+                if (*digit < '0' || *digit > '9' || count > (std::numeric_limits<int>::max() - (*digit - '0')) / 10)
+                {
+                    return;
+                }
                 count = count * 10 + (*digit - '0');
             }
             objective.requiredArrests = count;
         };
         constexpr const char* sections[] = {
-            "Sprint", "Circuit", "Drag", "Knockout", "Tollbooth", "Speedtrap",
-            "Checkpoint", "CashGrab", "Challenge", "JumpToSpeedtrap", "JumpToMilestone"
+            "Sprint",
+            "Circuit",
+            "Drag",
+            "Knockout",
+            "Tollbooth",
+            "Speedtrap",
+            "Checkpoint",
+            "CashGrab",
+            "Challenge",
+            "JumpToSpeedtrap",
+            "JumpToMilestone"
         };
-        static_assert(sizeof(sections) / sizeof(sections[0]) ==
-                      std::tuple_size<decltype(settings.objectives.modes)>::value);
+        static_assert(
+            sizeof(sections) / sizeof(sections[0]) == std::tuple_size<decltype(settings.objectives.modes)>::value
+        );
         for (std::size_t i = 0; i < settings.objectives.modes.size(); ++i)
         {
             readObjective(sections[i], settings.objectives.modes[i]);
@@ -573,7 +628,13 @@ void SettingsLoader::LoadPoliceCareerBalance()
         constexpr const char* performanceFile = "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Performance.ini";
         // Same RankN references as Fleet.ini, resolved after Ranks.ini.
         constexpr const char* performanceSections[] = {
-            "Tires", "Brakes", "Suspension", "Transmission", "Engine", "Induction", "Nitrous"
+            "Tires",
+            "Brakes",
+            "Suspension",
+            "Transmission",
+            "Engine",
+            "Induction",
+            "Nitrous"
         };
         const auto performanceDefaults = career::CPolicePerformance::DefaultConfiguration();
         auto performance = performanceDefaults;
@@ -588,7 +649,10 @@ void SettingsLoader::LoadPoliceCareerBalance()
                 char rank[32]{};
                 validPerformance = readText(performanceFile, performanceSections[type], key, rank, sizeof(rank)) &&
                                    validPerformance;
-                if (!rank[0]) { continue; }
+                if (!rank[0])
+                {
+                    continue;
+                }
                 bool found = false;
                 for (std::size_t j = 0; j < PoliceCareerProgression::Ranks().size(); ++j)
                 {

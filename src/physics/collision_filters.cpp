@@ -31,8 +31,7 @@ namespace
 // instances have C0h; traffic uses 40h, while PlayerCar and racers use zero.
 constexpr std::uint32_t kBarrierExclusion = 0x40;
 
-bool PlayerCollisionObjects(
-native::ISimable* player, native::RigidBody*& body, native::WCollider*& collider)
+bool PlayerCollisionObjects(native::ISimable* player, native::RigidBody*& body, native::WCollider*& collider)
 {
     const auto rigid = RigidBodyView::Find(static_cast<native::ISimable*>(player));
     body = rigid.GetNativeObject();
@@ -41,8 +40,7 @@ native::ISimable* player, native::RigidBody*& body, native::WCollider*& collider
     return body && world.IsWritable();
 }
 
-void ClearCollisionCache(
-native::WCollider* collider)
+void ClearCollisionCache(native::WCollider* collider)
 {
     WColliderView(collider).ClearCache();
 }
@@ -50,7 +48,11 @@ native::WCollider* collider)
 bool (*CameraBarrierEnabled)() = nullptr;
 
 bool CPA_FASTCALL CorrectCamera(
-native::CameraCollision* camera, void*, native::CameraVector* position, native::CameraVector* target)
+    native::CameraCollision* camera,
+    void*,
+    native::CameraVector* position,
+    native::CameraVector* target
+)
 {
     const CameraCollisionView view(camera);
     native::WCollider* collider = nullptr;
@@ -58,7 +60,9 @@ native::CameraCollision* camera, void*, native::CameraVector* position, native::
     {
         const auto world = view.GetWorldCollider();
         if (world.IsWritable())
+        {
             collider = world.GetNativeObject();
+        }
     }
     if (!collider)
     {
@@ -85,11 +89,18 @@ native::CameraCollision* camera, void*, native::CameraVector* position, native::
 }
 
 int CPA_FASTCALL CameraWorldQuery(
-WorldCollisionQuery* query, void*, CollisionSegment* segment, WorldCollisionResult* result, int flags)
+    WorldCollisionQuery* query,
+    void*,
+    CollisionSegment* segment,
+    WorldCollisionResult* result,
+    int flags
+)
 {
     const WorldCollisionQueryView view(query);
     if (!CameraBarrierEnabled || !CameraBarrierEnabled())
+    {
         return view.Execute(segment, result, flags);
+    }
     const auto mask = view.GetExclusionMask();
     const auto savedBit = mask & kBarrierExclusion;
     view.SetExclusionMask(mask | kBarrierExclusion);
@@ -100,17 +111,20 @@ WorldCollisionQuery* query, void*, CollisionSegment* segment, WorldCollisionResu
 }
 } // namespace
 
-bool CPhysicsSystem::HasDirectViewBetween(
-const Vector3& origin, const Vector3& destination) const
+bool CPhysicsSystem::HasDirectViewBetween(const Vector3& origin, const Vector3& destination) const
 {
     const Vector3 from{origin.x, origin.y + game::world_collision::DriverHeightMeters, origin.z};
     const Vector3 to{destination.x, destination.y + game::world_collision::DriverHeightMeters, destination.z};
     return WorldCollisionQueryView::Trace(
-           from, to, 0, game::world_collision::VisibilityMask, game::world_collision::VisibilityQueryMode) == 0;
+               from,
+               to,
+               0,
+               game::world_collision::VisibilityMask,
+               game::world_collision::VisibilityQueryMode
+           ) == 0;
 }
 
-bool CPhysicsSystem::HasDirectViewOf(
-const IVehicleView& observer, const IVehicleView& target) const
+bool CPhysicsSystem::HasDirectViewOf(const IVehicleView& observer, const IVehicleView& target) const
 {
     const auto* from = observer.GetPosition();
     const auto* to = target.GetPosition();
@@ -122,16 +136,15 @@ bool CPlayerBarrierFilter::IsSupported()
     using namespace game::address::function;
     return GameMemory::MatchesCode(SimableGetRigidBody, profile::kExpectedSimableGetRigidBody) &&
            GameMemory::MatchesCode(RigidBodyGetSimable, profile::kExpectedRigidBodyGetSimable) &&
-           GameMemory::MatchesCode(
-           InitializeRigidBodyExclusionMask, profile::kExpectedInitializeRigidBodyExclusionMask) &&
-           GameMemory::MatchesCode(
-           InitializeWorldColliderExclusionMask, profile::kExpectedInitializeWorldColliderExclusionMask) &&
-           GameMemory::MatchesCode(FilterWorldCollisionInstance, profile::kExpectedFilterWorldCollisionInstance) &&
+           GameMemory::MatchesCode(InitializeRigidBodyExclusionMask, profile::kExpectedInitializeRigidBodyExclusionMask)
+           && GameMemory::MatchesCode(
+               InitializeWorldColliderExclusionMask,
+               profile::kExpectedInitializeWorldColliderExclusionMask
+           ) && GameMemory::MatchesCode(FilterWorldCollisionInstance, profile::kExpectedFilterWorldCollisionInstance) &&
            GameMemory::MatchesCode(ClearWorldColliderCache, profile::kExpectedClearWorldColliderCache);
 }
 
-bool CPlayerBarrierFilter::Apply(
-const ISimableView& currentPlayer)
+bool CPlayerBarrierFilter::Apply(const ISimableView& currentPlayer)
 {
     if (!IsSupported())
     {
@@ -166,15 +179,14 @@ const ISimableView& currentPlayer)
     return true;
 }
 
-void CPlayerBarrierFilter::Restore(
-const ISimableView& currentPlayer)
+void CPlayerBarrierFilter::Restore(const ISimableView& currentPlayer)
 {
     auto* player = currentPlayer.GetNativeObject();
     native::RigidBody* body = nullptr;
     native::WCollider* collider = nullptr;
     // Reacquire through the live player: the old world may already be destroyed.
-    if (
-    m_player && m_player == player && IsSupported() && PlayerCollisionObjects(player, body, collider) && m_body == body)
+    if (m_player && m_player == player && IsSupported() && PlayerCollisionObjects(player, body, collider) && m_body ==
+        body)
     {
         auto mask = RigidBodyView(body).GetExclusionMask();
         mask = (mask & ~kBarrierExclusion) | m_bodyBit;
@@ -193,31 +205,33 @@ const ISimableView& currentPlayer)
     m_bodyBit = m_colliderBit = 0;
 }
 
-bool CPlayerBarrierFilter::IsAppliedTo(
-const ISimableView& currentPlayer) const
+bool CPlayerBarrierFilter::IsAppliedTo(const ISimableView& currentPlayer) const
 {
     auto* player = currentPlayer.GetNativeObject();
     native::RigidBody* body = nullptr;
     native::WCollider* collider = nullptr;
     return m_player && m_player == player && PlayerCollisionObjects(player, body, collider) && m_body == body &&
-           m_collider == collider && (RigidBodyView(body).GetExclusionMask() & kBarrierExclusion) &&
-           (WColliderView(collider).GetExclusionMask() & kBarrierExclusion);
+           m_collider == collider && (RigidBodyView(body).GetExclusionMask() & kBarrierExclusion) && (
+               WColliderView(collider).GetExclusionMask() & kBarrierExclusion);
 }
 
-bool CCameraBarrierFilter::Install(
-bool (*enabled)())
+bool CCameraBarrierFilter::Install(bool (*enabled)())
 {
     static bool installed = false;
     if (installed)
     {
         return true;
     }
-    if (
-    !enabled || !CPlayerBarrierFilter::IsSupported() ||
-    !GameMemory::MatchesCode(
-    game::address::function::CorrectCameraCollision, profile::kExpectedCorrectCameraCollision) ||
-    !GameMemory::MatchesCode(game::address::function::QueryWorldCollision, profile::kExpectedQueryWorldCollision) ||
-    !GameMemory::MatchesCode(game::address::function::CameraColliderAccess, profile::kExpectedCameraColliderAccess))
+    if (!enabled || !CPlayerBarrierFilter::IsSupported() || !GameMemory::MatchesCode(
+            game::address::function::CorrectCameraCollision,
+            profile::kExpectedCorrectCameraCollision
+        ) || !GameMemory::MatchesCode(
+            game::address::function::QueryWorldCollision,
+            profile::kExpectedQueryWorldCollision
+        ) || !GameMemory::MatchesCode(
+            game::address::function::CameraColliderAccess,
+            profile::kExpectedCameraColliderAccess
+        ))
     {
         return false;
     }
@@ -236,8 +250,8 @@ bool (*enabled)())
         auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(address));
         patch.expected[0] = patch.replacement[0] = x86::CallRelative;
         const auto oldOffset = static_cast<std::int32_t>(original - (address + x86::RelativeBranchSize));
-        const auto newOffset =
-        reinterpret_cast<std::intptr_t>(hook) - reinterpret_cast<std::intptr_t>(call + x86::RelativeBranchSize);
+        const auto newOffset = reinterpret_cast<std::intptr_t>(hook) - reinterpret_cast<std::intptr_t>(
+                                   call + x86::RelativeBranchSize);
         std::memcpy(patch.expected + 1, &oldOffset, sizeof(oldOffset));
         std::memcpy(patch.replacement + 1, &newOffset, sizeof(newOffset));
         return GameMemory::IsExecutableAddress(call) && GameMemory::IsReadable(call, x86::RelativeBranchSize) &&
@@ -246,7 +260,10 @@ bool (*enabled)())
     for (auto address : game::address::callsite::CorrectCameraCollision)
     {
         if (!prepare(
-            address, game::address::function::CorrectCameraCollision, reinterpret_cast<const void*>(&CorrectCamera)))
+            address,
+            game::address::function::CorrectCameraCollision,
+            reinterpret_cast<const void*>(&CorrectCamera)
+        ))
         {
             return false;
         }
@@ -254,7 +271,10 @@ bool (*enabled)())
     for (auto address : game::address::callsite::CameraWorldCollision)
     {
         if (!prepare(
-            address, game::address::function::QueryWorldCollision, reinterpret_cast<const void*>(&CameraWorldQuery)))
+            address,
+            game::address::function::QueryWorldCollision,
+            reinterpret_cast<const void*>(&CameraWorldQuery)
+        ))
         {
             return false;
         }
@@ -269,7 +289,12 @@ bool (*enabled)())
             {
                 const auto& previous = patches[--i];
                 CodePatcher::Patch(
-                previous.address, previous.expected, previous.replacement, x86::RelativeBranchSize, true);
+                    previous.address,
+                    previous.expected,
+                    previous.replacement,
+                    x86::RelativeBranchSize,
+                    true
+                );
             }
             // Any adapter left after a failed rollback remains a native passthrough.
             return false;

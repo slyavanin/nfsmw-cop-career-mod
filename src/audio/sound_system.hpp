@@ -2,6 +2,7 @@
 #include "frontend/frontend_listener.hpp"
 #include "player/player_listener.hpp"
 #include "platform/mw05/types.hpp"
+
 namespace game
 {
 class CARSFX_Container;
@@ -35,7 +36,8 @@ struct SoundAiRegistrationUpdate;
 namespace cpa::runtime
 {
 // Coordinates police siren, lights, radio and music through native audio adapters.
-class CSoundSystem final : public IFrontendListener, public IPolicePlayerListener
+class CSoundSystem final : public IFrontendListener,
+public IPolicePlayerListener
 {
     nfs::SoundAiFacade m_soundAI;
     nfs::CInteractiveMusicFlow m_interactiveMusic;
@@ -94,7 +96,10 @@ public:
     }
 
     void SynchronizePlayerSoundAiRegistration(
-    native::IVehicle* playerVehicle, native::ISimable* playerSimable, bool registrationAllowed);
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        bool registrationAllowed
+    );
     void SynchronizePoliceRadioContext();
     void StopPolicePursuitMusic(bool preserveContinuation = false);
     void SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle, bool policeArrestRace);
@@ -112,18 +117,28 @@ public:
     bool IsGameAudioPaused();
     void UpdatePlayerSirenMixer();
     void OnServiceFrontendOpening() override;
-    void OnPolicePlayerDetached() override { m_siren.GetDiagnostics().m_bControllerDumped = false; }
+
+    void OnPolicePlayerDetached() override
+    {
+        m_siren.GetDiagnostics().m_bControllerDumped = false;
+    }
+
     void OnSetSoundControlFlag(int enabled, int flagIndex, int source);
     void UpdatePoliceSirenBackingState();
-    bool
-    OnBuildVehicleAudioSnapshot(game::ActiveVehicleAudioComponent* component, game::VehicleAudioSnapshot* snapshot);
+    bool OnBuildVehicleAudioSnapshot(
+        game::ActiveVehicleAudioComponent* component,
+        game::VehicleAudioSnapshot* snapshot
+    );
     void OnInitializeCarSfxContainer(game::CARSFX_Container* self, std::uint32_t componentMask);
     void OnCarSfxSirenBind(game::CARSFX_Siren* self, game::CARSFX_Container* owner);
 
 private:
     void DebugAudioState(const char* owner, const game::VehicleAudioState* state);
-    void
-    DebugSirenController(const char* label, const game::CARSFX_Siren* controller, const game::CARSFX_Container* owner);
+    void DebugSirenController(
+        const char* label,
+        const game::CARSFX_Siren* controller,
+        const game::CARSFX_Container* owner
+    );
     void DebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice);
     void LogPlayerSoundAiRegistration(const SoundAiRegistrationUpdate& update, int rosterBefore, int rosterAfter);
     bool PlayerHasPursuitSight(native::IPursuit* pursuit);

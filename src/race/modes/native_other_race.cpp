@@ -4,7 +4,10 @@ namespace cpa::runtime
 {
 // Custom events retain the flag-based knockout fallback.
 bool CRaceSystem::UpdateNativeOtherRace(
-    native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
+    DWORD now,
+    int raceMode
 )
 {
     if (PoliceArrestRaceActive() && !GetStatus().GetBlacklistOpponentBin())

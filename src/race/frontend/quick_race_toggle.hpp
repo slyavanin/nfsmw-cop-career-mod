@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+
 namespace cpa::nfs
 {
 // Native screen owns a toggle after AddToScreen. The supplied vtable must
@@ -8,11 +9,11 @@ namespace cpa::nfs
 class QuickRaceToggleView final
 {
 public:
-    explicit QuickRaceToggleView(
-    void* object) :
+    explicit QuickRaceToggleView(void* object) :
         m_object(object)
     {
     }
+
     static QuickRaceToggleView Create(std::uintptr_t* table);
     bool IsValid() const;
     void AddToScreen(void* screen) const;

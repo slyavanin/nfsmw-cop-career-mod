@@ -25,6 +25,7 @@ struct PhoneMessage final
         ser.Value("order", order);
     }
 };
+
 static_assert(sizeof(PhoneMessage) == 4);
 
 // Process-lifetime interface to the native phone. No career rules, message
@@ -41,11 +42,22 @@ public:
     // Applications provide content/storage; Phone owns delivery and native UI state.
     using SessionSource = bool (*)(void* owner, std::uint32_t& identity);
     using SaveMessages = bool (*)(void* owner);
-    bool AddApplication(unsigned firstId, unsigned count, MessageSource records,
-                        SessionSource session, SaveMessages save, void* owner);
+    bool AddApplication(
+        unsigned firstId,
+        unsigned count,
+        MessageSource records,
+        SessionSource session,
+        SaveMessages save,
+        void* owner
+    );
     void RemoveMessageSource(void* owner);
     void Update();
-    void OnFrontendStartupCompleted() override { Update(); }
+
+    void OnFrontendStartupCompleted() override
+    {
+        Update();
+    }
+
     void SetOriginalMessageLookup(const void* lookup);
     PhoneMessage* FindMessage(void* nativeCareer, unsigned id) const;
     bool CanQueueMessage() const;
@@ -65,6 +77,7 @@ private:
         bool bound = false, dirty = false;
         std::array<PhoneMessage, 256> native{}, snapshot{};
     };
+
     static bool ResolveApplication(void* owner, unsigned id, PhoneMessage*& message);
     bool Synchronize(Application& application);
     std::array<Application, 16> m_applications{};

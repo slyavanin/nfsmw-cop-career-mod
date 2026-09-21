@@ -9,7 +9,12 @@ namespace cpa::nfs
 class VehiclePerception final
 {
 public:
-    static bool CanObserve(const IVehicleView& observer, const IVehicleView& target,
-                           float range, float closeRange, float fieldOfViewCosine);
+    static bool CanObserve(
+        const IVehicleView& observer,
+        const IVehicleView& target,
+        float range,
+        float closeRange,
+        float fieldOfViewCosine
+    );
 };
 }

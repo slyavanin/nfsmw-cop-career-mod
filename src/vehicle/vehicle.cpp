@@ -93,12 +93,12 @@ bool ISimableView::RequestDespawn() const
     const auto address = GameMemory::Rebase(game::address::function::SimableKill);
 
     const auto* code = reinterpret_cast<const void*>(address);
-    if (
-    reinterpret_cast<std::uintptr_t>(kill) != address || !GameMemory::IsExecutableAddress(code) ||
-    !GameMemory::IsReadable(code, sizeof(game::mw05::Vehicle::SimableKillSignature)) ||
-    std::memcmp(code, game::mw05::Vehicle::SimableKillSignature, sizeof(game::mw05::Vehicle::SimableKillSignature)) !=
-    0 ||
-    !GameMemory::IsReadable(m_pNativeSimable, game::layout::SimableKilledExtent))
+    if (reinterpret_cast<std::uintptr_t>(kill) != address || !GameMemory::IsExecutableAddress(code) || !
+        GameMemory::IsReadable(code, sizeof(game::mw05::Vehicle::SimableKillSignature)) || std::memcmp(
+            code,
+            game::mw05::Vehicle::SimableKillSignature,
+            sizeof(game::mw05::Vehicle::SimableKillSignature)
+        ) != 0 || !GameMemory::IsReadable(m_pNativeSimable, game::layout::SimableKilledExtent))
     {
         return false;
     }
@@ -152,14 +152,15 @@ bool IVehicleAIView::HasGoal(const char* name) const
     // StartRoadBlock (4234A9) and StartPatrol (423341) use BuildStringHash.
     const auto address = GameMemory::Rebase(game::address::function::BuildStringHash);
 
-    if (
-    !IsPoliceCar() || !GameMemory::IsReadable(m_pNativeAI, 0x7C) ||
-    !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) ||
-    !GameMemory::IsReadable(reinterpret_cast<void*>(address), sizeof(game::mw05::Vehicle::GoalHashSignature)) ||
-    std::memcmp(
-    reinterpret_cast<void*>(address),
-    game::mw05::Vehicle::GoalHashSignature,
-    sizeof(game::mw05::Vehicle::GoalHashSignature)) != 0)
+    if (!IsPoliceCar() || !GameMemory::IsReadable(m_pNativeAI, 0x7C) || !
+        GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !GameMemory::IsReadable(
+            reinterpret_cast<void*>(address),
+            sizeof(game::mw05::Vehicle::GoalHashSignature)
+        ) || std::memcmp(
+            reinterpret_cast<void*>(address),
+            game::mw05::Vehicle::GoalHashSignature,
+            sizeof(game::mw05::Vehicle::GoalHashSignature)
+        ) != 0)
     {
         return false;
     }
@@ -169,15 +170,15 @@ bool IVehicleAIView::HasGoal(const char* name) const
 
 bool IVehicleAIView::StartPatrol() const
 {
-
     const auto address = GameMemory::Rebase(game::address::function::StartPolicePatrol);
-    if (
-    !IsPoliceCar() || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) ||
-    !GameMemory::IsReadable(reinterpret_cast<void*>(address), sizeof(game::mw05::Vehicle::StartPatrolSignature)) ||
-    std::memcmp(
-    reinterpret_cast<void*>(address),
-    game::mw05::Vehicle::StartPatrolSignature,
-    sizeof(game::mw05::Vehicle::StartPatrolSignature)) != 0)
+    if (!IsPoliceCar() || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !GameMemory::IsReadable(
+            reinterpret_cast<void*>(address),
+            sizeof(game::mw05::Vehicle::StartPatrolSignature)
+        ) || std::memcmp(
+            reinterpret_cast<void*>(address),
+            game::mw05::Vehicle::StartPatrolSignature,
+            sizeof(game::mw05::Vehicle::StartPatrolSignature)
+        ) != 0)
     {
         return false;
     }
@@ -189,6 +190,32 @@ bool IVehicleAIView::StartPatrol() const
         return false;
     }
     reinterpret_cast<void(CPA_THISCALL*)(native::IPursuitAI*)>(address)(pursuitAi);
+    return true;
+}
+
+bool IVehicleAIView::EnableSimplePhysics() const
+{
+    using Profile = game::mw05::RacerTireDamage;
+    if (!m_pNativeAI || !GameMemory::MatchesCode(Profile::EnableSimplePhysics, Profile::EnableSimplePhysicsSignature))
+    {
+        return false;
+    }
+    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(Profile::EnableSimplePhysics)(m_pNativeAI);
+    return true;
+}
+
+bool IVehicleAIView::DisableSimplePhysics() const
+{
+    using Profile = game::mw05::RacerTireDamage;
+    using Call = void(CPA_THISCALL*)(void*);
+    const auto call = GameMemory::ExecutableVirtualFunction<Call>(m_pNativeAI, Profile::DisableSimplePhysicsSlot);
+    if (reinterpret_cast<std::uintptr_t>(call) != GameMemory::Rebase(Profile::DisableSimplePhysics) || !
+        GameMemory::MatchesCode(Profile::DisableSimplePhysics, Profile::DisableSimplePhysicsSignature))
+    {
+        return false;
+    }
+    // Native transition transfers velocity from the simple body to full physics.
+    call(m_pNativeAI);
     return true;
 }
 
@@ -465,6 +492,24 @@ bool IVehicleView::IsActive() const
     return function && function(vehicle);
 }
 
+bool IVehicleView::IsRacer() const
+{
+    const auto query = GameMemory::VirtualFunction<int(CPA_THISCALL*)(void*)>(
+        m_pNativeVehicle,
+        game::slot::VehicleDriverClass
+    );
+    return query && query(m_pNativeVehicle) == game::vehicle_parameter::RacerDriverClass;
+}
+
+bool IVehicleView::IsStoppedOrUnavailable() const
+{
+    const auto query = GameMemory::VirtualFunction<std::uint8_t(CPA_THISCALL*)(void*)>(
+        m_pNativeVehicle,
+        game::slot::VehicleVisible
+    );
+    return !query || query(m_pNativeVehicle) != 0;
+}
+
 IVehicleAIView IVehicleView::GetAIVehiclePtr() const
 {
     auto* vehicle = GetNativeObject();
@@ -577,39 +622,6 @@ bool IVehicleView::ForceStopOn(std::uint32_t stopType) const
     // The caller chooses native ForceStopType flags. InputPlayer consumes
     // InstantStop; these flags alone do not immobilize an AI driving task.
     function(vehicle, stopType);
-    return true;
-}
-
-bool IVehicleView::IsRacer() const
-{
-    const auto query =
-    GameMemory::VirtualFunction<int(CPA_THISCALL*)(void*)>(m_pNativeVehicle, game::slot::VehicleDriverClass);
-    return query && query(m_pNativeVehicle) == game::vehicle_parameter::RacerDriverClass;
-}
-
-bool IVehicleView::IsStoppedOrUnavailable() const
-{
-    const auto query =
-    GameMemory::VirtualFunction<std::uint8_t(CPA_THISCALL*)(void*)>(m_pNativeVehicle, game::slot::VehicleVisible);
-    return !query || query(m_pNativeVehicle) != 0;
-}
-
-bool IVehicleAIView::EnableSimplePhysics() const
-{
-    using Profile = game::mw05::RacerTireDamage;
-    if (!m_pNativeAI || !GameMemory::MatchesCode(Profile::EnableSimplePhysics, Profile::EnableSimplePhysicsSignature)) return false;
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(Profile::EnableSimplePhysics)(m_pNativeAI);
-    return true;
-}
-bool IVehicleAIView::DisableSimplePhysics() const
-{
-    using Profile = game::mw05::RacerTireDamage;
-    using Call = void(CPA_THISCALL*)(void*);
-    const auto call = GameMemory::ExecutableVirtualFunction<Call>(m_pNativeAI, Profile::DisableSimplePhysicsSlot);
-    if (reinterpret_cast<std::uintptr_t>(call) != GameMemory::Rebase(Profile::DisableSimplePhysics) ||
-        !GameMemory::MatchesCode(Profile::DisableSimplePhysics, Profile::DisableSimplePhysicsSignature)) return false;
-    // Native transition transfers velocity from the simple body to full physics.
-    call(m_pNativeAI);
     return true;
 }
 } // namespace cpa::nfs

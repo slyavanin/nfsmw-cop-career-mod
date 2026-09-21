@@ -2,6 +2,7 @@
 namespace cpa::nfs
 {
 class IVehicleView;
+
 // Secondary native interface. Never overlay a C++ vtable or own its lifetime.
 class IRacerBustStateView final
 {

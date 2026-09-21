@@ -1,19 +1,21 @@
 #pragma once
 #include "frontend/fe_object.hpp"
+
 namespace cpa::nfs
 {
 class IconOptionView final
 {
 public:
-    explicit IconOptionView(
-    native::IconOption* object = nullptr) :
+    explicit IconOptionView(native::IconOption* object = nullptr) :
         m_object(object)
     {
     }
+
     native::IconOption* GetNativeObject() const
     {
         return m_object;
     }
+
     // Native allocation is transferred to the menu by AddOption.
     static IconOptionView Create(std::uint32_t icon, std::uint32_t label, std::uint32_t auxiliary);
     bool IsValid() const;

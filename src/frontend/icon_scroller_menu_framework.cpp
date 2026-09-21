@@ -230,8 +230,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     return true;
 }
 
-native::IconScroller* CPA_CDECL CIconScrollerMenuFramework::CreateScreen(
-FEngScreenConstructorData* pConstructorData)
+native::IconScroller* CPA_CDECL CIconScrollerMenuFramework::CreateScreen(FEngScreenConstructorData* pConstructorData)
 {
     return s_pInstance ? s_pInstance->OnCreateScreen(pConstructorData) : nullptr;
 }
@@ -272,13 +271,16 @@ void CPA_FASTCALL CIconScrollerMenuFramework::RefreshScreen(native::IconScroller
     }
 }
 
-void* CPA_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(native::IconScroller* pScreen, void*, native::IconOption* pOption)
+void* CPA_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(
+    native::IconScroller* pScreen,
+    void*,
+    native::IconOption* pOption
+)
 {
     return s_pInstance ? s_pInstance->OnAddCareerNewOption(pScreen, pOption) : nullptr;
 }
 
-native::IconScroller* CIconScrollerMenuFramework::OnCreateScreen(
-FEngScreenConstructorData* pConstructorData)
+native::IconScroller* CIconScrollerMenuFramework::OnCreateScreen(FEngScreenConstructorData* pConstructorData)
 {
     if (!m_pPreviousFactory)
     {
@@ -362,16 +364,19 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
     // React callback can consume the press. Decide at the screen boundary.
     bool consumed = false;
     bool dispatched = false;
-    if (pScreen == m_pActiveScreen && nMessage == game::feng_message::ButtonPressed && IconScrollerView(pScreen).IsAcceptEnabled())
+    if (pScreen == m_pActiveScreen && nMessage == game::feng_message::ButtonPressed && IconScrollerView(pScreen).
+        IsAcceptEnabled())
     {
         native::IconOption* option = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
         auto* item = FindActiveItem(option);
-        if (item && item->pDescriptor->pActivate && IconOptionView(option).CanActivate() && IconOptionView(option).GetBoundObject().GetNativeObject() == pObject)
+        if (item && item->pDescriptor->pActivate && IconOptionView(option).CanActivate() && IconOptionView(option).
+            GetBoundObject().GetNativeObject() == pObject)
         {
             SAction action{};
             action.nItem = FindActiveItemIndex(option);
             action.pOption = option;
-            action.szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName();
+            action.szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).
+            GetPackageName();
             action.nMessage = nMessage;
             action.pObject = pObject;
             action.nParam1 = nParam1;
@@ -583,7 +588,8 @@ void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScre
     const auto pSetNamedText = GameMemory::RebasedFunction<TSetNamedText>(
         game::address::function::FEngSetNamedFormattedText
     );
-    const char* const szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName();
+    const char* const szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).
+    GetPackageName();
     native::IconOption* const pCurrentOption = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
     const std::uint32_t nSelectedItem = FindActiveItemIndex(pCurrentOption);
 
@@ -593,7 +599,9 @@ void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScre
         void* const pText = IconScrollerView(pScreen).GetPrimaryText().GetNativeObject();
         if (GameMemory::IsReadable(pText, game::layout::FEObjectRenderState + sizeof(void*)))
         {
-            CFEText(static_cast<native::FEText*>(pText)).SetText(m_activeItems[nSelectedItem].pDescriptor->szSelectedLabel);
+            CFEText(static_cast<native::FEText*>(pText)).SetText(
+                m_activeItems[nSelectedItem].pDescriptor->szSelectedLabel
+            );
         }
     }
 
@@ -619,7 +627,10 @@ void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScre
     }
 }
 
-native::IconOption* CIconScrollerMenuFramework::FindOptionByIconHash(native::IconScroller* pScreen, std::uint32_t nIconHash) const
+native::IconOption* CIconScrollerMenuFramework::FindOptionByIconHash(
+    native::IconScroller* pScreen,
+    std::uint32_t nIconHash
+) const
 {
     return IconScrollerView(pScreen).FindOptionByIconHash(nIconHash, kMaximumOptionTraversal).GetNativeObject();
 }

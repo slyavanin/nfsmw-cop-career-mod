@@ -389,7 +389,14 @@ native::ResourceFile* CLzcResourceLoader::CreateOriginal(
     std::uint32_t sizeOverride
 ) const
 {
-    return nfs::ResourceFileView::Create(m_createOriginal, path, phase, memoryClass, fileOffset, sizeOverride).GetNativeObject();
+    return nfs::ResourceFileView::Create(
+        m_createOriginal,
+        path,
+        phase,
+        memoryClass,
+        fileOffset,
+        sizeOverride
+    ).GetNativeObject();
 }
 
 void CLzcResourceLoader::Log(const char* message) const

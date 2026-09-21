@@ -9,15 +9,16 @@ namespace cpa::nfs
 class UserProfileView final
 {
 public:
-    explicit UserProfileView(
-    native::UserProfile* profile) :
+    explicit UserProfileView(native::UserProfile* profile) :
         m_profile(profile)
     {
     }
+
     native::UserProfile* GetNativeObject() const
     {
         return m_profile;
     }
+
     bool ReadCurrentCar(std::uint32_t& key) const;
     bool SetCurrentCar(std::uint32_t key) const;
     bool ReadCurrentBin(unsigned& bin) const;

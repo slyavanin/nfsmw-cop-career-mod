@@ -102,11 +102,11 @@ private:
 class CHudHeatMeter final
 {
 public:
-    explicit CHudHeatMeter(
-    native::HudHeatMeter* object) :
+    explicit CHudHeatMeter(native::HudHeatMeter* object) :
         m_object(object)
     {
     }
+
     bool SetPursuitHeat(float heat) const;
 
 private:

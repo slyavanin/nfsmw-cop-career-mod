@@ -1,6 +1,7 @@
 #pragma once
 #include "platform/mw05/types.hpp"
 #include <cstdint>
+
 namespace cpa::nfs
 {
 // Borrowed native objects. Accessors require IsValid(), calls require native
@@ -8,11 +9,11 @@ namespace cpa::nfs
 class SetupFlowView final
 {
 public:
-    explicit SetupFlowView(
-    native::SetupFlow* object) :
+    explicit SetupFlowView(native::SetupFlow* object) :
         m_object(object)
     {
     }
+
     bool IsValid() const;
     // Validate reset and state transition together before any transaction writes.
     bool CanReset() const;
@@ -28,14 +29,15 @@ public:
 private:
     native::SetupFlow* m_object;
 };
+
 class EAXDispatchView final
 {
 public:
-    explicit EAXDispatchView(
-    native::SpeechDispatcher* object) :
+    explicit EAXDispatchView(native::SpeechDispatcher* object) :
         m_object(object)
     {
     }
+
     bool IsValid() const;
     void AcknowledgePursuit() const;
 

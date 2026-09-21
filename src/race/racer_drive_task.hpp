@@ -10,7 +10,11 @@ namespace cpa::nfs
 class RacerDriveTaskView final
 {
 public:
-    explicit RacerDriveTaskView(void* task) : m_task(task) {}
+    explicit RacerDriveTaskView(void* task) :
+        m_task(task)
+    {
+    }
+
     bool IsValid() const;
     native::IVehicle* GetVehicle() const;
     IRigidBodyView GetRigidBody() const;

@@ -29,8 +29,16 @@ public:
     std::uint32_t RecordCurrentVehicleArrest(float heat);
     void OnPackageStarting(const char* packageName);
     void OnPackageReady(const char* packageName);
-    void OnFrontendPackageStarting(const char* name) override { OnPackageStarting(name); }
-    void OnFrontendPackageReady(const char* name) override { OnPackageReady(name); }
+
+    void OnFrontendPackageStarting(const char* name) override
+    {
+        OnPackageStarting(name);
+    }
+
+    void OnFrontendPackageReady(const char* name) override
+    {
+        OnPackageReady(name);
+    }
 
 private:
     static bool OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price);

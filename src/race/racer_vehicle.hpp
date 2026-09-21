@@ -1,16 +1,17 @@
 #pragma once
 #include "vehicle/vehicle.hpp"
+
 namespace cpa::nfs
 {
 // Borrowed vehicle; streaming and world teardown retain ownership.
 class RacerVehicle final
 {
 public:
-    explicit RacerVehicle(
-    IVehicleView vehicle) :
+    explicit RacerVehicle(IVehicleView vehicle) :
         m_vehicle(vehicle)
     {
     }
+
     static bool IsAvailable();
     bool CanQueryLoading() const;
     bool IsLoading() const;

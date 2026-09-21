@@ -16,6 +16,7 @@
 namespace cpa::nfs
 {
 using CareerRace = game::mw05::CareerRace;
+
 namespace
 {
 constexpr int MAX_RACERS = GRaceStatusView::MaximumRacers;
@@ -58,31 +59,11 @@ GRacerInfoView::NativeType* GRacerInfoView::GetNativeObject() const
     {
         return nullptr;
     }
-    auto* record = reinterpret_cast<std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo +
-                   m_nIndex * game::layout::RaceInfoStride;
+    auto* record = reinterpret_cast<std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
+                   game::layout::RaceInfoStride;
     return GameMemory::IsReadable(record, game::layout::RaceInfoStride)
                ? reinterpret_cast<NativeType*>(record)
                : nullptr;
-}
-
-int GRacerInfoView::GetRanking() const
-{
-    const auto* record = GetNativeObject();
-    return record ? game::Field<int>(record, game::layout::RacerRanking) : 0;
-}
-
-bool GRacerInfoView::SetRanking(int ranking) const
-{
-    auto* record = GetNativeObject();
-    if (!record || ranking < 1 || ranking > MAX_RACERS)
-    {
-        return false;
-    }
-    game::Field<int>(record, game::layout::RacerRanking) = ranking;
-    // UpdateRanks writes +0x14 only for a ranked participant (+0x04).
-    game::Field<int>(record, game::layout::RacerPublishedRanking) =
-        game::Field<int>(record, game::layout::RacerRankParticipant) ? ranking : 0;
-    return true;
 }
 
 int GRacerInfoView::GetIndex() const
@@ -165,11 +146,34 @@ bool GRacerInfoView::PublishDidNotFinish() const
     return WriteFlag(game::layout::RacerFinished, false) && WriteFlag(game::layout::RacerDidNotFinish, true);
 }
 
+int GRacerInfoView::GetRanking() const
+{
+    const auto* record = GetNativeObject();
+    return record ? game::Field<int>(record, game::layout::RacerRanking) : 0;
+}
+
+bool GRacerInfoView::SetRanking(int ranking) const
+{
+    auto* record = GetNativeObject();
+    if (!record || ranking < 1 || ranking > MAX_RACERS)
+    {
+        return false;
+    }
+    game::Field<int>(record, game::layout::RacerRanking) = ranking;
+    // UpdateRanks writes +0x14 only for a ranked participant (+0x04).
+    game::Field<int>(record, game::layout::RacerPublishedRanking) = game::Field<int>(
+                                                                        record,
+                                                                        game::layout::RacerRankParticipant
+                                                                    )
+                                                                        ? ranking
+                                                                        : 0;
+    return true;
+}
+
 bool GRacerInfoView::ReadFlag(std::size_t nOffset) const
 {
     const auto* record = GetNativeObject();
-    return record && nOffset < game::layout::RaceInfoStride &&
-           game::Field<std::uint8_t>(record, nOffset) != 0;
+    return record && nOffset < game::layout::RaceInfoStride && game::Field<std::uint8_t>(record, nOffset) != 0;
 }
 
 bool GRacerInfoView::WriteFlag(std::size_t nOffset, bool bValue) const
@@ -328,12 +332,20 @@ int GRaceStatusView::GetBlacklistOpponentBin() const
 
     const auto* rivalCode = reinterpret_cast<const void*>(GameMemory::Rebase(CareerRace::IsRivalRace));
     void* index = game::Field<void*>(parameters, CareerRace::ParametersIndex);
-    if (
-    (index && !GameMemory::IsReadable(index, CareerRace::IndexExtent)) ||
-    (!index && !GameMemory::IsReadable(game::Field<void*>(parameters, CareerRace::ParametersAttributes), CareerRace::AttributesExtent)) ||
-    !GameMemory::IsExecutableAddress(rivalCode) ||
-    !GameMemory::IsReadable(rivalCode, sizeof(CareerRace::IsRivalRaceSignature)) ||
-    std::memcmp(rivalCode, CareerRace::IsRivalRaceSignature, sizeof(CareerRace::IsRivalRaceSignature)))
+    if ((index && !GameMemory::IsReadable(index, CareerRace::IndexExtent)) || (!index && !GameMemory::IsReadable(
+                                                                                   game::Field<void
+                                                                                       *>(
+                                                                                       parameters,
+                                                                                       CareerRace::ParametersAttributes
+                                                                                   ),
+                                                                                   CareerRace::AttributesExtent
+                                                                               )) || !GameMemory::IsExecutableAddress(
+            rivalCode
+        ) || !GameMemory::IsReadable(rivalCode, sizeof(CareerRace::IsRivalRaceSignature)) || std::memcmp(
+            rivalCode,
+            CareerRace::IsRivalRaceSignature,
+            sizeof(CareerRace::IsRivalRaceSignature)
+        ))
     {
         return 0;
     }
@@ -347,22 +359,30 @@ int GRaceStatusView::GetBlacklistOpponentBin() const
 
 bool GRaceStatusView::IsFinalBossRace() const
 {
-    if (!GetBlacklistOpponentBin()) return false;
+    if (!GetBlacklistOpponentBin())
+    {
+        return false;
+    }
     auto* parameters = GetParameters();
     // Frontend clones can have no compact index. Resolve their event through
     // the native attribute fallback, as career result recording already does.
     const auto eventKey = GRaceParametersView(parameters).GetEventKey();
-    if (!eventKey) return false;
+    if (!eventKey)
+    {
+        return false;
+    }
     const auto bin = GRaceBinView::FindForEvent(parameters);
     const auto count = bin.GetRivalRaceCount();
-    if (!count) return false;
+    if (!count)
+    {
+        return false;
+    }
     const auto lastKey = bin.GetRivalRaceKey(count - 1u);
     return lastKey && lastKey == eventKey;
 }
 
 bool GRaceStatusView::CanNotifyRaceAbandoned() const
 {
-
     const auto matches = [](std::uintptr_t address, const std::uint8_t* bytes, std::size_t size)
     {
         const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
@@ -372,21 +392,23 @@ bool GRaceStatusView::CanNotifyRaceAbandoned() const
                    size
                ) == 0;
     };
-    return IsValid() && !IsLoading() && GetPlayMode() == eRPM_Racing &&
-           matches(
-           CareerRace::ConstructAbandonedMessage,
-           CareerRace::ConstructAbandonedMessageSignature,
-           sizeof(CareerRace::ConstructAbandonedMessageSignature)) &&
-           matches(
-           CareerRace::SendRaceFlowMessage, CareerRace::SendRaceFlowMessageSignature, sizeof(CareerRace::SendRaceFlowMessageSignature)) &&
-           matches(
-           CareerRace::ConstructUnpauseEvent,
-           CareerRace::ConstructUnpauseEventSignature,
-           sizeof(CareerRace::ConstructUnpauseEventSignature)) &&
-           matches(
-           game::address::function::AllocateEvent,
-           profile::kExpectedAllocateEventPrologue,
-           sizeof(profile::kExpectedAllocateEventPrologue));
+    return IsValid() && !IsLoading() && GetPlayMode() == eRPM_Racing && matches(
+               CareerRace::ConstructAbandonedMessage,
+               CareerRace::ConstructAbandonedMessageSignature,
+               sizeof(CareerRace::ConstructAbandonedMessageSignature)
+           ) && matches(
+               CareerRace::SendRaceFlowMessage,
+               CareerRace::SendRaceFlowMessageSignature,
+               sizeof(CareerRace::SendRaceFlowMessageSignature)
+           ) && matches(
+               CareerRace::ConstructUnpauseEvent,
+               CareerRace::ConstructUnpauseEventSignature,
+               sizeof(CareerRace::ConstructUnpauseEventSignature)
+           ) && matches(
+               game::address::function::AllocateEvent,
+               profile::kExpectedAllocateEventPrologue,
+               sizeof(profile::kExpectedAllocateEventPrologue)
+           );
 }
 
 bool GRaceStatusView::NotifyRaceAbandoned() const
@@ -400,7 +422,8 @@ bool GRaceStatusView::NotifyRaceAbandoned() const
     // teardown. Deliberately omit 603220: it erases the RACER's rival-series
     // records. This sends abandonment, not race completion or victory.
     void* event = reinterpret_cast<TAllocateEvent>(GameMemory::Rebase(game::address::function::AllocateEvent))(
-    CareerRace::UnpauseEventSize);
+        CareerRace::UnpauseEventSize
+    );
     if (!GameMemory::IsReadable(event, CareerRace::UnpauseEventSize))
     {
         return false;
@@ -409,7 +432,9 @@ bool GRaceStatusView::NotifyRaceAbandoned() const
     alignas(CareerRace::MessageAlignment) std::uint32_t message[CareerRace::AbandonedMessageWords]{};
     reinterpret_cast<void*(CPA_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructAbandonedMessage))(message);
     reinterpret_cast<void(CPA_THISCALL*)(void*, std::uint32_t)>(GameMemory::Rebase(CareerRace::SendRaceFlowMessage))(
-    message, CareerRace::RaceFlowRecipient);
+        message,
+        CareerRace::RaceFlowRecipient
+    );
     return true;
 }
 

@@ -9,11 +9,11 @@ namespace cpa::nfs
 class IRigidBodyView final
 {
 public:
-    explicit IRigidBodyView(
-    native::IRigidBody* body) :
+    explicit IRigidBodyView(native::IRigidBody* body) :
         m_body(body)
     {
     }
+
     native::IRigidBody* GetNativeObject() const
     {
         return m_body;
@@ -26,21 +26,24 @@ public:
 private:
     native::IRigidBody* m_body = nullptr;
 };
+
 // Mask access requires IsWritable(); ClearCache also requires the validated
 // collision-filter entrypoints. Resolve again after a world transition.
 class WColliderView final
 {
 public:
-    explicit WColliderView(
-    native::WCollider* object = nullptr) :
+    explicit WColliderView(native::WCollider* object = nullptr) :
         m_object(object)
     {
     }
+
     bool IsWritable() const;
+
     native::WCollider* GetNativeObject() const
     {
         return m_object;
     }
+
     std::uint32_t GetExclusionMask() const;
     void SetExclusionMask(std::uint32_t mask) const;
     void ClearCache() const;
@@ -54,16 +57,18 @@ private:
 class RigidBodyView final
 {
 public:
-    explicit RigidBodyView(
-    native::RigidBody* object = nullptr) :
+    explicit RigidBodyView(native::RigidBody* object = nullptr) :
         m_object(object)
     {
     }
+
     static RigidBodyView Find(native::ISimable* simable);
+
     native::RigidBody* GetNativeObject() const
     {
         return m_object;
     }
+
     WColliderView GetWorldCollider() const;
     std::uint32_t GetExclusionMask() const;
     void SetExclusionMask(std::uint32_t mask) const;

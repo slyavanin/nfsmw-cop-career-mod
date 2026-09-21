@@ -9,6 +9,7 @@ struct IRaceResultsListener
     virtual ~IRaceResultsListener() = default;
     virtual void OnRaceResultsRefreshed() = 0;
 };
+
 class RaceResultsScreen final
 {
 public:
@@ -23,5 +24,4 @@ public:
     bool SetMetricHeading(const char* title, const char* count) const;
     bool SetMetricRow(unsigned index, const char* label, const char* value, bool visible) const;
 };
-
 }

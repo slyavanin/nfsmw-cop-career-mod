@@ -85,26 +85,29 @@ static bool HasReplacementServiceCar(void* screen)
 }
 
 using BuildList = void(CPA_THISCALL*)(void*);
-bool CPoliceGarage::OverrideCarPrice(
-nfs::CarRecordView record, std::uint32_t& price)
+
+bool CPoliceGarage::OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price)
 {
     auto& garage = *g_pGame->pCareer->pGarage;
-    if (
-    !garage.installed || !garage.Dealer() || !record.CanReadKey() ||
-    CFrontendCareer::PoliceVehicleIndex(record.GetKey()) >= kPoliceFleetVehicleCount)
+    if (!garage.installed || !garage.Dealer() || !record.CanReadKey() || CFrontendCareer::PoliceVehicleIndex(
+            record.GetKey()
+        ) >= kPoliceFleetVehicleCount)
+    {
         return false;
+    }
     price = 0;
     return true;
 }
 
-bool CPoliceGarage::OverridePartPrice(
-nfs::CarCustomizeManagerView, nfs::SelectablePartView, int& price)
+bool CPoliceGarage::OverridePartPrice(nfs::CarCustomizeManagerView, nfs::SelectablePartView, int& price)
 {
     auto& garage = *g_pGame->pCareer->pGarage;
-    if (
-    !garage.installed || !garage.Active() ||
-    !nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::MainMenuSubA))
+    if (!garage.installed || !garage.Active() || !nfs::FrontendDatabaseView::Get().HasMenuMode(
+            game::frontend_mode::MainMenuSubA
+        ))
+    {
         return false;
+    }
     price = 0;
     return true;
 }
@@ -217,15 +220,17 @@ bool CPoliceGarage::Install(
         }
         return false;
     }
-    if (
-    !nfs::VehiclePrices::SetCarPriceOverride(&OverrideCarPrice) ||
-    !nfs::VehiclePrices::SetPartPriceOverride(&OverridePartPrice))
+    if (!nfs::VehiclePrices::SetCarPriceOverride(&OverrideCarPrice) || !nfs::VehiclePrices::SetPartPriceOverride(
+            &OverridePartPrice
+        ))
     {
         nfs::VehiclePrices::SetCarPriceOverride(nullptr);
         nfs::VehiclePrices::SetPartPriceOverride(nullptr);
         messages.Unbind();
         if (logger)
+        {
             logger("Police vehicle/part pricing unavailable: native price hook rejected");
+        }
         return false;
     }
     auto& hooks = g_pGame->pPlatform->HookInstaller().Garage();

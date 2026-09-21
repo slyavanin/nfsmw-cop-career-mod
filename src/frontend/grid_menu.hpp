@@ -2,6 +2,7 @@
 #include "platform/mw05/types.hpp"
 #include "platform/calling_conventions.hpp"
 #include <cstdint>
+
 namespace cpa::nfs
 {
 // Requires a live screen callback and validated menu entrypoints.
@@ -10,12 +11,13 @@ namespace cpa::nfs
 class GridMenuOptionView final
 {
 public:
-    explicit GridMenuOptionView(
-    native::GridMenuOption* object = nullptr) :
+    explicit GridMenuOptionView(native::GridMenuOption* object = nullptr) :
         m_object(object)
     {
     }
+
     static GridMenuOptionView Create(std::uint32_t icon, std::uint32_t language);
+
     native::GridMenuOption* GetNativeObject() const
     {
         return m_object;
@@ -24,14 +26,15 @@ public:
 private:
     native::GridMenuOption* m_object;
 };
+
 class GridMenuView final
 {
 public:
-    explicit GridMenuView(
-    native::GridMenu* object) :
+    explicit GridMenuView(native::GridMenu* object) :
         m_object(object)
     {
     }
+
     GridMenuOptionView GetOption(unsigned index) const;
     void Clear() const;
     void Refresh() const;

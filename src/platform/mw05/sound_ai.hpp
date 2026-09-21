@@ -2,12 +2,24 @@
 #include "platform/mw05/layouts.hpp"
 #include <cstdint>
 #include <cstddef>
+
 namespace game::mw05
 {
 struct SoundAI final
 {
     static constexpr std::uint8_t DescribeVehiclePaintSignature[] = {
-    0x83, 0xEC, 0x08, 0x53, 0x56, 0x8B, 0x74, 0x24, 0x14, 0x8B, 0x06};
+        0x83,
+        0xEC,
+        0x08,
+        0x53,
+        0x56,
+        0x8B,
+        0x74,
+        0x24,
+        0x14,
+        0x8B,
+        0x06
+    };
     static constexpr std::uint8_t AllocateSignature[] = {0xE9, 0xFB, 0x3B, 0x17, 0x00};
     static constexpr std::uint8_t StreetSpeechIdSignature[] = {0x66, 0x8B, 0x89, 0x8E, 0, 0, 0};
     static constexpr std::uint8_t RegisterVoiceSignature[] = {0x53, 0x8B, 0x59, 0x04, 0x85, 0xDB};
@@ -19,7 +31,14 @@ struct SoundAI final
     static constexpr std::uint8_t CanDescribeModelEligibilitySignature[] = {0x64, 0xA1, 0, 0, 0, 0, 0x6A, 0xFF};
     static constexpr std::uint8_t SetupFlowResetSignature[] = {0x56, 0x8B, 0xF1, 0x8B, 0x06};
     static constexpr std::uint8_t FlowSetStateSignature[] = {
-    0x8B, 0x41, 0x04, 0x8B, 0x54, game::layout::AttributeCollectionSize, 0x04};
+        0x8B,
+        0x41,
+        0x04,
+        0x8B,
+        0x54,
+        game::layout::AttributeCollectionSize,
+        0x04
+    };
 
     static constexpr std::size_t ExecuteStrategySlot = 43;
     static constexpr std::size_t AnnounceStrategySlot = 40;

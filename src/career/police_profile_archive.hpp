@@ -192,6 +192,7 @@ struct SModelFleetSidecarFile final
         ser.Value("nChecksum", nChecksum);
     }
 };
+
 struct SMilestoneSidecarFile final
 {
     SModelFleetSidecarFile previous{};
@@ -209,11 +210,13 @@ struct SMilestoneSidecarFile final
         ser.Value("nChecksum", nChecksum);
     }
 };
+
 struct SCaseExperienceSidecarFile final
 {
     SMilestoneSidecarFile previous{};
     std::uint32_t experience[PoliceCampaignCaseCount]{};
     std::uint32_t nChecksum = 0u;
+
     void Serialize(Serializer& ser)
     {
         ser.Value("previous", previous);
@@ -221,11 +224,13 @@ struct SCaseExperienceSidecarFile final
         ser.Value("nChecksum", nChecksum);
     }
 };
+
 struct SQuickArrestsSidecarFile final
 {
     SCaseExperienceSidecarFile previous{};
     std::uint16_t arrests[PoliceCampaignCaseCount]{};
     std::uint32_t nChecksum = 0u;
+
     void Serialize(Serializer& ser)
     {
         ser.Value("previous", previous);
@@ -242,5 +247,4 @@ static_assert(
     sizeof(SModelFleetSidecarFile) == 1832u && sizeof(SMilestoneSidecarFile) == 1882u,
     "Police sidecar ABI changed without matching migration logic"
 );
-
 } // namespace cpa::career::archive

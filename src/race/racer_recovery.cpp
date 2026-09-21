@@ -31,30 +31,38 @@ constexpr float kOneSecondMultiplier = 20.0f;
 // this getter returns. Every query resets it, including ordinary player races.
 float recoveryMultiplier = kStockMultiplier;
 
-int CPA_FASTCALL RecoveryForArrest(
-native::IRigidVehicle* rigidVehicle, void*)
+int CPA_FASTCALL RecoveryForArrest(native::IRigidVehicle* rigidVehicle, void*)
 {
     recoveryMultiplier = kStockMultiplier;
     int state = 0;
     if (!IRigidVehicleView(rigidVehicle).ReadInvulnerability(state))
+    {
         return 0;
+    }
     if ((state != kManualReset && state != kAutomaticReset) || !g_pGame->pPursuit->PoliceRuntimeHooksActive())
+    {
         return state;
+    }
 
     const auto player = g_pGame->pPlayer->GetSimable().GetNativeObject();
     auto& pursuit = g_pGame->pPursuit->Pursuit();
     for (int i = 0; i < pursuit.TargetCount(); ++i)
     {
         const auto& target = pursuit.GetTargets()[i];
-        if (
-        !target.simable || target.simable == player || target.arrestedInFreeRoam ||
-        !g_pGame->pPursuit->pTargeting->IsCurrentWorldTarget(target))
+        if (!target.simable || target.simable == player || target.arrestedInFreeRoam || !g_pGame->pPursuit->pTargeting->
+            IsCurrentWorldTarget(target))
+        {
             continue;
+        }
         const auto vehicle = g_pGame->pVehicles->GetVehicle(target.vehicle);
         if (!vehicle.IsActive() || vehicle.IsDestroyed() || vehicle.IsPoliceVehicle())
+        {
             continue;
+        }
         if (IRigidVehicleView::Find(vehicle).GetNativeObject() != rigidVehicle)
+        {
             continue;
+        }
 
         recoveryMultiplier = kOneSecondMultiplier;
         // Change only this pursuit calculation's return value. The physical
@@ -69,7 +77,9 @@ bool RacerRecovery::Install()
 {
     static bool installed = false;
     if (installed)
+    {
         return true;
+    }
 
     // .25
     // 5
@@ -78,14 +88,18 @@ bool RacerRecovery::Install()
         const auto* data = reinterpret_cast<const void*>(GameMemory::Rebase(address));
         return GameMemory::IsReadable(data, size) && std::memcmp(data, bytes, size) == 0;
     };
-    if (
-    !GameMemory::MatchesCode(Profile::RecoveryQuery, Profile::RecoveryQuerySignature) ||
-    !GameMemory::MatchesCode(
-    Profile::RecoveryQuery + sizeof(Profile::RecoveryQuerySignature), Profile::RecoveryBranchSignature) ||
-    !GameMemory::MatchesCode(Profile::RecoveryMultiplier, Profile::RecoveryMultiplierSignature) ||
-    !matchesData(Profile::BaseRate, Profile::BaseRateBytes, sizeof(Profile::BaseRateBytes)) ||
-    !matchesData(Profile::Threshold, Profile::ThresholdBytes, sizeof(Profile::ThresholdBytes)))
+    if (!GameMemory::MatchesCode(Profile::RecoveryQuery, Profile::RecoveryQuerySignature) || !GameMemory::MatchesCode(
+            Profile::RecoveryQuery + sizeof(Profile::RecoveryQuerySignature),
+            Profile::RecoveryBranchSignature
+        ) || !GameMemory::MatchesCode(Profile::RecoveryMultiplier, Profile::RecoveryMultiplierSignature) || !
+        matchesData(Profile::BaseRate, Profile::BaseRateBytes, sizeof(Profile::BaseRateBytes)) || !matchesData(
+            Profile::Threshold,
+            Profile::ThresholdBytes,
+            sizeof(Profile::ThresholdBytes)
+        ))
+    {
         return false;
+    }
 
     std::array<std::uint8_t, sizeof(Profile::RecoveryMultiplierSignature)> replacement{0xD8, 0x0D};
     const auto coefficient = reinterpret_cast<std::uintptr_t>(&recoveryMultiplier);
@@ -96,22 +110,27 @@ bool RacerRecovery::Install()
         Profile::RecoveryMultiplierSignature,
         replacement.data(),
         replacement.size(),
-        false))
+        false
+    ))
+    {
         return false;
+    }
 
     std::array<std::uint8_t, sizeof(Profile::RecoveryQuerySignature)> call{0xE8};
     const auto displacement = static_cast<std::int32_t>(
-    reinterpret_cast<std::uintptr_t>(&RecoveryForArrest) - GameMemory::Rebase(Profile::RecoveryQuery) - call.size());
+        reinterpret_cast<std::uintptr_t>(&RecoveryForArrest) - GameMemory::Rebase(Profile::RecoveryQuery) - call.
+        size());
     std::memcpy(call.data() + 1, &displacement, sizeof(displacement));
     if (!CodePatcher::Patch(Profile::RecoveryQuery, Profile::RecoveryQuerySignature, call.data(), call.size(), false))
     {
         // No callback became reachable; the coefficient is still the stock 4.
         CodePatcher::Patch(
-        Profile::RecoveryMultiplier,
-        Profile::RecoveryMultiplierSignature,
-        replacement.data(),
-        sizeof(Profile::RecoveryMultiplierSignature),
-        true);
+            Profile::RecoveryMultiplier,
+            Profile::RecoveryMultiplierSignature,
+            replacement.data(),
+            sizeof(Profile::RecoveryMultiplierSignature),
+            true
+        );
         return false;
     }
     installed = true;

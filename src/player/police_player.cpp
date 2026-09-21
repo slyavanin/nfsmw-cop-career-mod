@@ -3,14 +3,16 @@
 
 namespace cpa
 {
-CPolicePlayer::CPolicePlayer(
-PlayerPursuitAiAdapter::LogSink pLogSink) :
+CPolicePlayer::CPolicePlayer(PlayerPursuitAiAdapter::LogSink pLogSink) :
     m_pursuitAI(pLogSink)
 {
 }
 
 void CPolicePlayer::Bind(
-NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle, native::SimObject* pAIObject)
+    NFSPluginSDK::MW05::ISimable* pSimable,
+    NFSPluginSDK::MW05::IVehicle* pVehicle,
+    native::SimObject* pAIObject
+)
 {
     m_pSimable = pSimable;
     m_pVehicle = pVehicle;
@@ -45,8 +47,7 @@ bool CPolicePlayer::IsBound() const
     return m_pSimable != nullptr && m_pVehicle != nullptr;
 }
 
-bool CPolicePlayer::IsBoundTo(
-NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle) const
+bool CPolicePlayer::IsBoundTo(NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle) const
 {
     return m_pSimable == pSimable && m_pVehicle == pVehicle;
 }
@@ -81,8 +82,7 @@ nfs::IVehicleAIView CPolicePlayer::GetVehicleAI() const
     return GetVehicleObject().GetAIVehiclePtr();
 }
 
-void CPolicePlayer::SetAIObject(
-native::SimObject* pAIObject)
+void CPolicePlayer::SetAIObject(native::SimObject* pAIObject)
 {
     m_pAIObject = pAIObject;
     m_pursuitAI.comObject = pAIObject;

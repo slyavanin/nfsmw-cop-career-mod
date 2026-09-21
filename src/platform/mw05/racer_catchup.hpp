@@ -1,16 +1,56 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+
 namespace game::mw05
 {
 struct RacerCatchup final
 {
     static constexpr std::uint8_t GetSkillSignature[13] = {
-    0x51, 0xD9, 0x81, 0x60, 0x07, 0, 0, 0xD8, 0x81, 0x5C, 0x07, 0, 0};
+        0x51,
+        0xD9,
+        0x81,
+        0x60,
+        0x07,
+        0,
+        0,
+        0xD8,
+        0x81,
+        0x5C,
+        0x07,
+        0,
+        0
+    };
     static constexpr std::uint8_t GetShortcutSkillSignature[13] = {
-    0x51, 0xD9, 0x81, 0x6C, 0x07, 0, 0, 0xD8, 0x81, 0x5C, 0x07, 0, 0};
+        0x51,
+        0xD9,
+        0x81,
+        0x6C,
+        0x07,
+        0,
+        0,
+        0xD8,
+        0x81,
+        0x5C,
+        0x07,
+        0,
+        0
+    };
     static constexpr std::uint8_t GetCatchupCheatSignature[13] = {
-    0x51, 0xD9, 0x41, 0x40, 0xD8, 0x41, 0x3C, 0xD8, 0x25, 0x6C, 0x09, 0x89, 0};
+        0x51,
+        0xD9,
+        0x41,
+        0x40,
+        0xD8,
+        0x41,
+        0x3C,
+        0xD8,
+        0x25,
+        0x6C,
+        0x09,
+        0x89,
+        0
+    };
 
     static constexpr std::uintptr_t GetSkill = 0x00409340u;
     static constexpr std::uintptr_t GetShortcutSkill = 0x004333F0u;

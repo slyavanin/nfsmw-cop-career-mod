@@ -73,8 +73,16 @@ public:
     };
 
     bool Install(TLog pLog);
-    void AddListener(IPoliceCareerListener* listener) { m_listeners.AddListener(listener); }
-    void RemoveListener(IPoliceCareerListener* listener) { m_listeners.RemoveListener(listener); }
+
+    void AddListener(IPoliceCareerListener* listener)
+    {
+        m_listeners.AddListener(listener);
+    }
+
+    void RemoveListener(IPoliceCareerListener* listener)
+    {
+        m_listeners.RemoveListener(listener);
+    }
 
     bool IsInstalled() const
     {
@@ -110,8 +118,7 @@ public:
     SPhoneMessage* PromotionMessage(std::size_t index);
     std::uint32_t ActiveIdentity() const;
     bool TrackMilestone(std::uint8_t index);
-    std::uint8_t RecordMilestoneArrest(std::uint32_t identity, std::uint8_t bin,
-                                     const PoliceMilestoneArrest& arrest);
+    std::uint8_t RecordMilestoneArrest(std::uint32_t identity, std::uint8_t bin, const PoliceMilestoneArrest& arrest);
 
     // Public for deterministic core tests and executable-profile validation.
     static bool IsNativeProfilePath(const char* szPath);

@@ -1,5 +1,6 @@
 #pragma once
 #include "platform/mw05/types.hpp"
+
 namespace cpa::nfs
 {
 // Borrowed cursor owned by a vehicle. Unlike RoadNavigation, never constructs
@@ -7,11 +8,11 @@ namespace cpa::nfs
 class RoadNavigationView final
 {
 public:
-    explicit RoadNavigationView(
-    native::RoadNavigation* object = nullptr) :
+    explicit RoadNavigationView(native::RoadNavigation* object = nullptr) :
         m_object(object)
     {
     }
+
     bool ReadStreetSpeechId(int& street) const;
 
 private:

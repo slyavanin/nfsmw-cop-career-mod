@@ -189,9 +189,8 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         State().m_dwNextLostVisualAttempt = 0;
         State().m_bLostVisualQueued = false;
     }
-    if (contextReady && active && cooldown && !offenderBusted && !State().m_bLostVisualQueued &&
-        static_cast<LONG>(reportNow - State().m_dwNextLostVisualAttempt) >= 0 &&
-        pSpeech->IsSupportedVoiceActor(voiceActor))
+    if (contextReady && active && cooldown && !offenderBusted && !State().m_bLostVisualQueued && static_cast<LONG>(
+            reportNow - State().m_dwNextLostVisualAttempt) >= 0 && pSpeech->IsSupportedVoiceActor(voiceActor))
     {
         // Request the native line on entering search, without waiting for
         // the next native actor observation. Retry a rejected queue request.
@@ -731,8 +730,7 @@ void CSoundSystem::SynchronizeSuspectObservations(DWORD now)
     g_pGame->pPlatform->LogMessage(line);
 }
 
-void CSoundSystem::OnSoundAiSyncPursuit(
-native::SoundAI* soundAi)
+void CSoundSystem::OnSoundAiSyncPursuit(native::SoundAI* soundAi)
 {
     if (!g_pGame->pPlatform->Hooks().m_pSoundAiSyncPursuit)
     {
@@ -803,8 +801,7 @@ native::SoundAI* soundAi)
     }
 }
 
-void CSoundSystem::OnSoundAiUpdateVoiceActors(
-native::SoundAI* soundAi)
+void CSoundSystem::OnSoundAiUpdateVoiceActors(native::SoundAI* soundAi)
 {
     if (!g_pGame->pPlatform->Hooks().m_pSoundAiUpdateVoiceActors)
     {
@@ -848,8 +845,7 @@ native::SoundAI* soundAi)
     }
 }
 
-void CSoundSystem::OnSoundAiUpdatePoliceVehicles(
-native::SoundAI* soundAi)
+void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
 {
     if (!g_pGame->pPlatform->Hooks().m_pSoundAiUpdatePoliceVehicles)
     {
@@ -963,8 +959,7 @@ void CSoundSystem::OnMusicFlowStartLicensed(native::MusicFlow* musicFlow, std::u
     g_pGame->pPlatform->Hooks().m_pMusicFlowStartLicensed(musicFlow, eventId);
 }
 
-void CSoundSystem::OnEaxCopLostVisual(
-native::EAXCop* eaxCop)
+void CSoundSystem::OnEaxCopLostVisual(native::EAXCop* eaxCop)
 {
     if (!g_pGame->pPlatform->Hooks().m_pEaxCopLostVisual)
     {
@@ -992,9 +987,10 @@ native::EAXCop* eaxCop)
         );
         return;
     }
-    const bool playerSearchReport = g_pGame->pPursuit->PoliceRuntimeHooksActive() &&
-        eaxCop == PlayerVoice().VoiceActor() && State().m_pLostVisualPursuit == pursuit &&
-        g_pGame->pAI->GetPursuit(pursuit).IsValid() && g_pGame->pAI->GetPursuit(pursuit).IsInCooldown();
+    const bool playerSearchReport = g_pGame->pPursuit->PoliceRuntimeHooksActive() && eaxCop == PlayerVoice().
+                                    VoiceActor() && State().m_pLostVisualPursuit == pursuit && g_pGame->pAI->GetPursuit(
+                                        pursuit
+                                    ).IsValid() && g_pGame->pAI->GetPursuit(pursuit).IsInCooldown();
     if (playerSearchReport && State().m_bLostVisualQueued)
     {
         return;
@@ -1100,8 +1096,7 @@ bool CSoundSystem::PlayerHasPursuitSight(native::IPursuit* pursuit)
                                              nativePursuit.IsPerpInSight());
 }
 
-bool CSoundSystem::SynchronizePlayerSpeechContext(
-native::SoundAI* soundAi)
+bool CSoundSystem::SynchronizePlayerSpeechContext(native::SoundAI* soundAi)
 {
     if (!g_pGame->pPursuit->PoliceRuntimeHooksActive() || !Radio().IsActive() || !soundAi || pSpeech->ResolvePrimary(
             PlayerVoice().Activity()

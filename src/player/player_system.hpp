@@ -15,16 +15,37 @@ class CPlayerSystem final
 {
 public:
     CPlayerSystem();
-    void AddListener(IPolicePlayerListener* listener) { m_listeners.AddListener(listener); }
-    void RemoveListener(IPolicePlayerListener* listener) { m_listeners.RemoveListener(listener); }
+
+    void AddListener(IPolicePlayerListener* listener)
+    {
+        m_listeners.AddListener(listener);
+    }
+
+    void RemoveListener(IPolicePlayerListener* listener)
+    {
+        m_listeners.RemoveListener(listener);
+    }
+
     void NotifyPolicePlayerBindingStarted()
     {
-        m_listeners.NotifyListeners([](IPolicePlayerListener& listener) { listener.OnPolicePlayerBindingStarted(); });
+        m_listeners.NotifyListeners(
+            [](IPolicePlayerListener& listener)
+            {
+                listener.OnPolicePlayerBindingStarted();
+            }
+        );
     }
+
     void NotifyPolicePlayerDetached()
     {
-        m_listeners.NotifyListeners([](IPolicePlayerListener& listener) { listener.OnPolicePlayerDetached(); });
+        m_listeners.NotifyListeners(
+            [](IPolicePlayerListener& listener)
+            {
+                listener.OnPolicePlayerDetached();
+            }
+        );
     }
+
     CPlayerSystem(const CPlayerSystem&) = delete;
     CPlayerSystem& operator=(const CPlayerSystem&) = delete;
 

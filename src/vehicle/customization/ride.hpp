@@ -2,6 +2,7 @@
 #include "platform/mw05/types.hpp"
 #include <cstdint>
 #include <cstddef>
+
 namespace cpa::nfs
 {
 // Borrowed buffers, sized and owned by the customization transaction.
@@ -10,17 +11,18 @@ namespace cpa::nfs
 class RideView final
 {
 public:
-    explicit RideView(
-    native::Ride* object) :
+    explicit RideView(native::Ride* object) :
         m_object(object)
     {
     }
+
     void Initialize(int carType) const;
     void RandomizeParts() const;
     void RandomizePaint() const;
     bool ReadCarType(int& type) const;
     // The part is borrowed from the loaded catalog; nullptr means an empty slot.
     bool ReadPart(std::size_t slot, const native::CarPart*& part) const;
+
     const native::Ride* GetNativeObject() const
     {
         return m_object;
@@ -29,14 +31,15 @@ public:
 private:
     native::Ride* m_object;
 };
+
 class FECustomizationRecordView final
 {
 public:
-    explicit FECustomizationRecordView(
-    native::FECustomizationRecord* object) :
+    explicit FECustomizationRecordView(native::FECustomizationRecord* object) :
         m_object(object)
     {
     }
+
     void Initialize() const;
     bool IsFree() const;
     void WriteRide(RideView ride) const;

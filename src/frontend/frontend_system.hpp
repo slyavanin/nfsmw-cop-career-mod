@@ -28,8 +28,17 @@ class CFrontendSystem final
 
 public:
     CFrontendSystem() = default;
-    void AddListener(IFrontendListener* listener) { m_listeners.AddListener(listener); }
-    void RemoveListener(IFrontendListener* listener) { m_listeners.RemoveListener(listener); }
+
+    void AddListener(IFrontendListener* listener)
+    {
+        m_listeners.AddListener(listener);
+    }
+
+    void RemoveListener(IFrontendListener* listener)
+    {
+        m_listeners.RemoveListener(listener);
+    }
+
     CFrontendSystem(const CFrontendSystem&) = delete;
     CFrontendSystem& operator=(const CFrontendSystem&) = delete;
 

@@ -150,8 +150,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
     const auto race = g_pGame->pRace->GetStatus();
     // Restart recreates targets before the countdown ends. Consume the key
     // edge above, but discard candidates and accepted requests until GO.
-    const bool raceWaitingForStart = race.GetPlayMode() == nfs::eRPM_Racing &&
-                                     !race.IsRaceTimerRunning();
+    const bool raceWaitingForStart = race.GetPlayMode() == nfs::eRPM_Racing && !race.IsRaceTimerRunning();
     if (g_pGame->pSound->IsGameAudioPaused() || raceWaitingForStart)
     {
         g_pGame->pPursuit->Pursuit().GetDetection().m_pSpeedingCandidate = nullptr;
@@ -163,7 +162,10 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
         return;
     }
 
-    if (career::UpdateMilestonePursuit(playerVehicle, playerSimable, now)) return;
+    if (career::UpdateMilestonePursuit(playerVehicle, playerSimable, now))
+    {
+        return;
+    }
 
     if (g_pGame->pPlayer->Session().HasJoinFailed())
     {

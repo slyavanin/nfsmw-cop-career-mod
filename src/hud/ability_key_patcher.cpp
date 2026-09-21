@@ -21,7 +21,6 @@ std::uint8_t* FindAbilityKeyInstruction(
     std::uint8_t configuredKey
 )
 {
-
     std::uint8_t* found = nullptr;
     auto* cursor = imageBase;
     auto* imageEnd = imageBase + imageSize;
@@ -47,17 +46,14 @@ std::uint8_t* FindAbilityKeyInstruction(
         if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
             GameMemory::IsExecutableProtection(mbi.Protect))
         {
-            for (auto* p = regionBegin;
-                 p + x86::PushImmediateByteSize + sizeof(game::mw05::AbilityKey::KeyStateInstructionSuffix) <=
-                 regionEnd;
-                 ++p)
+            for (auto* p = regionBegin; p + x86::PushImmediateByteSize + sizeof(
+                                            game::mw05::AbilityKey::KeyStateInstructionSuffix) <= regionEnd; ++p)
             {
-                if (
-                p[0] != x86::PushImmediateByte || (p[1] != originalKey && p[1] != configuredKey) ||
-                std::memcmp(
-                p + x86::PushImmediateByteSize,
-                game::mw05::AbilityKey::KeyStateInstructionSuffix,
-                sizeof(game::mw05::AbilityKey::KeyStateInstructionSuffix)) != 0)
+                if (p[0] != x86::PushImmediateByte || (p[1] != originalKey && p[1] != configuredKey) || std::memcmp(
+                        p + x86::PushImmediateByteSize,
+                        game::mw05::AbilityKey::KeyStateInstructionSuffix,
+                        sizeof(game::mw05::AbilityKey::KeyStateInstructionSuffix)
+                    ) != 0)
                 {
                     continue;
                 }

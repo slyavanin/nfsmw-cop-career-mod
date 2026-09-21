@@ -30,16 +30,25 @@ using FEPackageStartupFn = bool(CPA_THISCALL*)(void*, void*);
 using CarSelectRefreshFn = void(CPA_THISCALL*)(void*);
 using CarSelectNotifyFn = void(CPA_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
 using MinimapTickFn = void(CPA_THISCALL*)(native::HudMinimap*, void*);
-using BuildVehicleAudioSnapshotFn =
-bool(CPA_THISCALL*)(game::ActiveVehicleAudioComponent*, game::VehicleAudioSnapshot*);
+using BuildVehicleAudioSnapshotFn = bool(CPA_THISCALL*)(
+    game::ActiveVehicleAudioComponent*,
+    game::VehicleAudioSnapshot*
+);
 using CarSfxBindFn = void(CPA_THISCALL*)(void*, void*);
 using CreateCarSfxSirenFn = void*(CPA_CDECL*)(int);
 using InitializeCarSfxContainerFn = void(CPA_THISCALL*)(void*, std::uint32_t);
 using AssignDefaultCarSfxMixersFn = void(CPA_THISCALL*)(void*);
 using SetSoundControlFlagFn = void(CPA_CDECL*)(int, int, int);
 using SetUiObjectColorFn = void(CPA_CDECL*)(void*, std::uint32_t);
-using GenericMessageFn =
-void(CPA_THISCALL*)(void*, const char*, bool, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
+using GenericMessageFn = void(CPA_THISCALL*)(
+    void*,
+    const char*,
+    bool,
+    std::uint32_t,
+    std::uint32_t,
+    std::uint32_t,
+    std::uint32_t
+);
 using ScriptSpawnCopFn = void(CPA_CDECL*)(void*, const char*, bool, bool);
 using CopManagerUpdateFn = void(CPA_THISCALL*)(native::AICopManager*);
 using PursuitCopRequestFn = const char*(CPA_THISCALL*)(native::IPursuit*);

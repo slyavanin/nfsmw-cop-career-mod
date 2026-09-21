@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+
 namespace game::mw05
 {
 struct RaceHud final
@@ -13,6 +14,7 @@ struct RaceHud final
     static constexpr std::uint32_t PursuitRoot = 0xAB9C1D4Du;
     static constexpr std::uint32_t Milestones = 0x2269D232u;
 };
+
 struct RaceResults final
 {
     static constexpr std::uint8_t RefreshSignature[] = {0x56, 0x8B, 0xF1, 0x8B, 0x86, 0xCC, 0x01, 0x00, 0x00};
@@ -43,6 +45,7 @@ struct RaceResults final
     static constexpr float ValueWidth = 135.0f;
     static constexpr float TextScale = 0.8f;
 };
+
 struct MilestoneHud final
 {
     static constexpr std::uint32_t Root = RaceHud::Milestones;
@@ -59,5 +62,4 @@ struct MilestoneHud final
     static constexpr std::uint32_t CompletedColor = 0x3FFFFFFFu;
     static constexpr std::uint32_t ActiveColor = 0xFFFFFFFFu;
 };
-
 } // namespace game::mw05

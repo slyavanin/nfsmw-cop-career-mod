@@ -8,8 +8,7 @@ namespace cpa::nfs
 {
 namespace
 {
-native::InterfaceHandle* ResolveHandle(
-std::uintptr_t address)
+native::InterfaceHandle* ResolveHandle(std::uintptr_t address)
 {
     using GetHandle = native::InterfaceHandle*(CPA_CDECL*)();
     const auto get = GameMemory::RebasedFunction<GetHandle>(address);

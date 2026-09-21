@@ -16,7 +16,12 @@ public:
     static constexpr std::uint32_t DismissedMessage = 0x5295F506u;
     bool IsSupported();
     void OnPackageReady(const char* packageName);
-    void OnFrontendPackageReady(const char* name) override { OnPackageReady(name); }
+
+    void OnFrontendPackageReady(const char* name) override
+    {
+        OnPackageReady(name);
+    }
+
     bool ShowOk(const char* szOwnerPackage, const char* szText);
     bool ShowYesNo(const char* ownerPackage, const char* text, std::uint32_t yesResponse, std::uint32_t noResponse);
 

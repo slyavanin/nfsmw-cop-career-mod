@@ -9,8 +9,7 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-void CPlatformSystem::LogMessage(
-const char* message)
+void CPlatformSystem::LogMessage(const char* message)
 {
     g_pGame->pPlatform->DebugWrite(message);
 }
@@ -56,5 +55,4 @@ GameHookCallbacks CPlatformSystem::CreateHookCallbacks()
     callbacks.OnMusicStopOriginalReady = &OnMusicStopOriginalReady;
     return callbacks;
 }
-
 } // namespace cpa::runtime

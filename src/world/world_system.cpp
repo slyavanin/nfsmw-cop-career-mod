@@ -18,10 +18,12 @@ void CWorldSystem::Update(bool statusValid, bool loading, bool driving)
     {
         m_population.Reset();
         const auto generation = GetGeneration();
-        m_listeners.NotifyListeners([&](IWorldListener& listener)
-        {
-            listener.OnWorldGenerationChanged(previousGeneration, generation);
-        });
+        m_listeners.NotifyListeners(
+            [&](IWorldListener& listener)
+            {
+                listener.OnWorldGenerationChanged(previousGeneration, generation);
+            }
+        );
     }
 }
 

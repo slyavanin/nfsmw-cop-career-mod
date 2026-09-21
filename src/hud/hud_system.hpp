@@ -26,8 +26,11 @@ using nfs::CHudMinimap;
 using nfs::CHudWidgetArray;
 
 // Owns police HUD presentation, pending package activation and ability key patches.
-class CHudSystem final : public nfs::IRaceResultsListener, public IFrontendListener,
-                         public IPoliceArrestListener, public IPolicePlayerListener, public IRaceListener
+class CHudSystem final : public nfs::IRaceResultsListener,
+public IFrontendListener,
+public IPoliceArrestListener,
+public IPolicePlayerListener,
+public IRaceListener
 {
 public:
     CHudSystem() = default;
@@ -56,22 +59,29 @@ public:
         return m_hudState;
     }
 
-    CHudWidgetArray GetWidgets(
-    native::HudWidgetArray* object) const
+    CHudWidgetArray GetWidgets(native::HudWidgetArray* object) const
     {
         return CHudWidgetArray(object);
     }
 
-    CHudMinimap GetMinimap(
-    native::HudMinimap* object) const
+    CHudMinimap GetMinimap(native::HudMinimap* object) const
     {
         return CHudMinimap(object);
     }
 
-    void ResetRacePanelClock() { m_racePanelTick = 0; }
+    void ResetRacePanelClock()
+    {
+        m_racePanelTick = 0;
+    }
+
     void OnRaceResultsRefreshed() override;
     void OnFrontendPackageReady(const char* name) override;
-    void OnServiceFrontendOpening() override { m_hud.HideCustomTargetPanel(); }
+
+    void OnServiceFrontendOpening() override
+    {
+        m_hud.HideCustomTargetPanel();
+    }
+
     void OnPoliceArrestRecorded(const PoliceArrestEvent& event) override;
     void OnPolicePlayerBindingStarted() override;
     void OnPolicePlayerDetached() override;

@@ -268,18 +268,6 @@ void CPoliceCareerProfile::SynchronizeSelectedCars(std::uint32_t nSelectedRacerC
     }
 }
 
-PoliceCareerProgressEvent CPoliceCareerProfile::CaptureProgressLocked(std::uint8_t completedMilestones) const
-{
-    return {StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath)),
-            m_state.nProgressGeneration, m_state.nExperience, m_state.ServiceBin(), completedMilestones, false};
-}
-
-void CPoliceCareerProfile::NotifyProgress(const PoliceCareerProgressEvent& event)
-{
-    m_listeners.NotifyListeners([&event](IPoliceCareerListener& listener)
-    { listener.OnPoliceCareerProgressChanged(event); });
-}
-
 PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
     bool bVictory,
     std::uint8_t nArrests,
@@ -317,12 +305,18 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
             ++m_state.nProgressGeneration;
         }
     }
-    if (result.bChanged) progress = CaptureProgressLocked();
+    if (result.bChanged)
+    {
+        progress = CaptureProgressLocked();
+    }
     LeaveCriticalSection(&m_lock);
     if (result.bChanged)
     {
         progress.persisted = FlushActive();
-        if (!progress.persisted) Log("Police Career result is live but its sidecar flush failed");
+        if (!progress.persisted)
+        {
+            Log("Police Career result is live but its sidecar flush failed");
+        }
         NotifyProgress(progress);
     }
     return result;
@@ -426,37 +420,6 @@ std::uint32_t CPoliceCareerProfile::VehicleArrests(std::uint32_t key) const
     return count;
 }
 
-bool CPoliceCareerProfile::TrackMilestone(std::uint8_t index)
-{
-    if (!m_bInstalled || (index >= PoliceMilestoneCount && index != 0xFFu)) return false;
-    EnterCriticalSection(&m_lock);
-    const bool active = m_bActivePoliceProfile && !m_state.nCampaignCompleted;
-    if (active) m_state.nTrackedMilestone = index;
-    LeaveCriticalSection(&m_lock);
-    if (active) FlushActive();
-    return active;
-}
-
-std::uint8_t CPoliceCareerProfile::RecordMilestoneArrest(
-    std::uint32_t identity, std::uint8_t bin, const PoliceMilestoneArrest& arrest)
-{
-    if (!m_bInstalled || !identity) return 0u;
-    EnterCriticalSection(&m_lock);
-    const bool active = m_bActivePoliceProfile && m_state.nCurrentBin == bin && !m_state.nCampaignCompleted &&
-        identity == StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath));
-    const auto previousGeneration = m_state.nProgressGeneration;
-    const auto completed = active ? PoliceCampaignDirector::RecordMilestoneArrest(m_state, arrest) : 0u;
-    PoliceCareerProgressEvent progress{};
-    if (active) progress = CaptureProgressLocked(static_cast<std::uint8_t>(completed));
-    LeaveCriticalSection(&m_lock);
-    if (active)
-    {
-        progress.persisted = FlushActive();
-        if (progress.generation != previousGeneration) NotifyProgress(progress);
-    }
-    return static_cast<std::uint8_t>(completed);
-}
-
 std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float heat)
 {
     if (!m_bInstalled)
@@ -506,12 +469,18 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
             changed = true;
         }
     }
-    if (changed) progress = CaptureProgressLocked();
+    if (changed)
+    {
+        progress = CaptureProgressLocked();
+    }
     LeaveCriticalSection(&m_lock);
     if (changed)
     {
         progress.persisted = FlushActive();
-        if (!progress.persisted) Log("Police arrest XP is live but its sidecar flush failed");
+        if (!progress.persisted)
+        {
+            Log("Police arrest XP is live but its sidecar flush failed");
+        }
         NotifyProgress(progress);
     }
     return awarded;
@@ -569,6 +538,58 @@ std::uint32_t CPoliceCareerProfile::ActiveIdentity() const
     return identity;
 }
 
+bool CPoliceCareerProfile::TrackMilestone(std::uint8_t index)
+{
+    if (!m_bInstalled || (index >= PoliceMilestoneCount && index != 0xFFu))
+    {
+        return false;
+    }
+    EnterCriticalSection(&m_lock);
+    const bool active = m_bActivePoliceProfile && !m_state.nCampaignCompleted;
+    if (active)
+    {
+        m_state.nTrackedMilestone = index;
+    }
+    LeaveCriticalSection(&m_lock);
+    if (active)
+    {
+        FlushActive();
+    }
+    return active;
+}
+
+std::uint8_t CPoliceCareerProfile::RecordMilestoneArrest(
+    std::uint32_t identity,
+    std::uint8_t bin,
+    const PoliceMilestoneArrest& arrest
+)
+{
+    if (!m_bInstalled || !identity)
+    {
+        return 0u;
+    }
+    EnterCriticalSection(&m_lock);
+    const bool active = m_bActivePoliceProfile && m_state.nCurrentBin == bin && !m_state.nCampaignCompleted && identity
+                        == StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath));
+    const auto previousGeneration = m_state.nProgressGeneration;
+    const auto completed = active ? PoliceCampaignDirector::RecordMilestoneArrest(m_state, arrest) : 0u;
+    PoliceCareerProgressEvent progress{};
+    if (active)
+    {
+        progress = CaptureProgressLocked(static_cast<std::uint8_t>(completed));
+    }
+    LeaveCriticalSection(&m_lock);
+    if (active)
+    {
+        progress.persisted = FlushActive();
+        if (progress.generation != previousGeneration)
+        {
+            NotifyProgress(progress);
+        }
+    }
+    return static_cast<std::uint8_t>(completed);
+}
+
 bool CPoliceCareerProfile::IsNativeProfilePath(const char* szPath)
 {
     if (!szPath || szPath[0] == '\0')
@@ -614,6 +635,28 @@ bool CPoliceCareerProfile::BuildSidecarPath(const char* szNativePath, char* szSi
     std::memcpy(szSidecarPath, szNativePath, nNativeLength);
     std::memcpy(szSidecarPath + nNativeLength, kSidecarSuffix, nSuffixLength + 1u);
     return true;
+}
+
+PoliceCareerProgressEvent CPoliceCareerProfile::CaptureProgressLocked(std::uint8_t completedMilestones) const
+{
+    return {
+        StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath)),
+        m_state.nProgressGeneration,
+        m_state.nExperience,
+        m_state.ServiceBin(),
+        completedMilestones,
+        false
+    };
+}
+
+void CPoliceCareerProfile::NotifyProgress(const PoliceCareerProgressEvent& event)
+{
+    m_listeners.NotifyListeners(
+        [&event](IPoliceCareerListener& listener)
+        {
+            listener.OnPoliceCareerProgressChanged(event);
+        }
+    );
 }
 
 HANDLE WINAPI CPoliceCareerProfile::HookCreateFileA(
@@ -1029,8 +1072,12 @@ void CPoliceCareerProfile::AwardExperienceLocked(std::uint32_t reward, std::uint
     const auto previousBin = m_state.ServiceBin();
     m_state.nExperience = g_pGame->pCareer->pProgression->AddExperience(m_state.nExperience, reward);
     if (caseIndex < PoliceCampaignCaseCount)
+    {
         m_state.nCaseExperience[caseIndex] = g_pGame->pCareer->pProgression->AddExperience(
-            m_state.nCaseExperience[caseIndex], m_state.nExperience - oldExperience);
+            m_state.nCaseExperience[caseIndex],
+            m_state.nExperience - oldExperience
+        );
+    }
     const auto currentBin = m_state.ServiceBin();
     for (const auto& rank : g_pGame->pCareer->pProgression->Ranks())
     {

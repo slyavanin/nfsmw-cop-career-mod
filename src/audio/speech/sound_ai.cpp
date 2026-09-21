@@ -29,50 +29,49 @@ namespace cpa::nfs
 using SoundAI = game::mw05::SoundAI;
 
 
-native::IActivity* SoundAiFacade::ResolveActivity(
-native::AICopManager* copManager) const
+native::IActivity* SoundAiFacade::ResolveActivity(native::AICopManager* copManager) const
 {
     native::IActivity* activity = CAICopManager(copManager).GetSpeechActivity();
     return IsSupportedActivity(activity) ? activity : nullptr;
 }
 
-native::IActivity* SoundAiFacade::ResolveActivityFromPrimary(
-native::SoundAI* soundAi) const
+native::IActivity* SoundAiFacade::ResolveActivityFromPrimary(native::SoundAI* soundAi) const
 {
     return SoundAIView(soundAi).GetActivity();
 }
-native::SoundAI* SoundAiFacade::ResolvePrimary(
-native::IActivity* activity) const
+
+native::SoundAI* SoundAiFacade::ResolvePrimary(native::IActivity* activity) const
 {
     return SoundAIView::FromActivity(activity).GetNativeObject();
 }
-bool SoundAiFacade::IsSupportedActivity(
-native::IActivity* activity) const
+
+bool SoundAiFacade::IsSupportedActivity(native::IActivity* activity) const
 {
     return SoundAIView::IsSupportedActivity(activity);
 }
-bool SoundAiFacade::IsSupportedPrimary(
-native::SoundAI* soundAi) const
+
+bool SoundAiFacade::IsSupportedPrimary(native::SoundAI* soundAi) const
 {
     return SoundAIView(soundAi).IsValid();
 }
-bool SoundAiFacade::IsSupportedVoiceActor(
-native::EAXCop* actor) const
+
+bool SoundAiFacade::IsSupportedVoiceActor(native::EAXCop* actor) const
 {
     return EAXCopView(actor).IsValid();
 }
 
 bool SoundAiFacade::SynchronizePlayerContext(
-native::IActivity* activity,
-native::EAXCop* actor,
-native::IPursuit* pursuit,
-native::IVehicle* playerVehicle,
-bool hasSight) const
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    native::IPursuit* pursuit,
+    native::IVehicle* playerVehicle,
+    bool hasSight
+) const
 {
     native::SoundAI* soundAi = ResolvePrimary(activity);
     const IPursuitView selected(pursuit);
-    if (
-    !soundAi || !selected.IsValid() || !IsSupportedVoiceActor(actor) || SoundAIView(soundAi).GetPursuit() != pursuit)
+    if (!soundAi || !selected.IsValid() || !IsSupportedVoiceActor(actor) || SoundAIView(soundAi).GetPursuit() !=
+        pursuit)
     {
         return false;
     }
@@ -106,9 +105,8 @@ bool hasSight) const
     const float speed = target.GetAbsoluteSpeed();
     const Vector3* targetPosition = target.GetPosition();
     const Vector3* playerPosition = player.GetPosition();
-    if (
-    !std::isfinite(heat) || heat < 1.0f || heat > game::sound_ai::MaximumHeat || !std::isfinite(speed) ||
-    !targetPosition || !playerPosition)
+    if (!std::isfinite(heat) || heat < 1.0f || heat > game::sound_ai::MaximumHeat || !std::isfinite(speed) || !
+        targetPosition || !playerPosition)
     {
         return false;
     }
@@ -121,26 +119,36 @@ bool hasSight) const
     using GetAttributesFn = void*(CPA_THISCALL*)(void*);
     native::ISimable* simable = target.GetSimable().GetNativeObject();
     auto getAttributes = GameMemory::VirtualFunction<GetAttributesFn>(simable, game::slot::SimableGetAttributes);
-    if (
-    !getAttributes || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getAttributes)) ||
-    !GameMemory::MatchesCode(game::address::function::AttribFindCollection, profile::kExpectedAttribFindCollection) ||
-    !GameMemory::MatchesCode(game::address::function::AttribAssignCollection, profile::kExpectedAttribAssignCollection))
+    if (!getAttributes || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getAttributes)) || !
+        GameMemory::MatchesCode(game::address::function::AttribFindCollection, profile::kExpectedAttribFindCollection)
+        || !GameMemory::MatchesCode(
+            game::address::function::AttribAssignCollection,
+            profile::kExpectedAttribAssignCollection
+        ))
     {
         return false;
     }
-    const auto collection = AttributeInstanceView(reinterpret_cast<native::AttributeInstance*>(getAttributes(simable))).GetCollection();
+    const auto collection = AttributeInstanceView(
+        reinterpret_cast<native::AttributeInstance*>(getAttributes(simable))
+    ).GetCollection();
     if (!collection.IsValid())
+    {
         return false;
+    }
     const auto key = collection.GetKey();
     const AttributeInstanceView soundAttributes(
-    reinterpret_cast<native::AttributeInstance*>(
-    reinterpret_cast<std::uint8_t*>(soundAi) + game::layout::SoundAiPerpAttributes));
+        reinterpret_cast<native::AttributeInstance*>(
+            reinterpret_cast<std::uint8_t*>(soundAi) + game::layout::SoundAiPerpAttributes)
+    );
     const auto current = soundAttributes.GetCollection();
     if (!current.IsValid() || current.GetKey() != key)
     {
         if (!soundAttributes.AssignCollection(
-            AttributeCollectionView::Find(game::sound_ai::PerpetratorAttributeClass, key)))
+            AttributeCollectionView::Find(game::sound_ai::PerpetratorAttributeClass, key)
+        ))
+        {
             return false;
+        }
     }
     // Native UpdatePerpVehicle caches LocalPlayer's paint at +230h. Refresh
     // that native-owned 8-byte record from the selected IVehicle instead.
@@ -148,7 +156,9 @@ bool hasSight) const
     // actual FE paint part to the game's speech colour and appearance flags.
 
     if (!SoundAIView(soundAi).DescribeVehiclePaint(target.GetNativeObject()))
+    {
         return false;
+    }
 
     SoundAIView(soundAi).SetHeat(static_cast<int>(heat));
     SoundAIView(soundAi).SetSpeedMph(speed * game::sound_ai::MilesPerHourPerMeterPerSecond);
@@ -164,12 +174,15 @@ bool hasSight) const
         SoundAIView(soundAi).SetHeading(heading);
         // Native direction encoding from 7011FF..70126F.
         SoundAIView(soundAi).SetDirection(
-        std::fabs(heading.x) > std::fabs(heading.z) ? (heading.x > 0.0f ? 4 : 8) : (heading.z > 0.0f ? 1 : 2));
+            std::fabs(heading.x) > std::fabs(heading.z) ? (heading.x > 0.0f ? 4 : 8) : (heading.z > 0.0f ? 1 : 2)
+        );
     }
     SoundAIView(soundAi).SetStreet(0);
     int street = 0;
     if (VehicleNavigationView::Find(target).GetRoadNavigation().ReadStreetSpeechId(street))
+    {
         SoundAIView(soundAi).SetStreet(street);
+    }
 
 
     const float distance = std::sqrt(DistanceSquared(*targetPosition, *playerPosition));
@@ -183,14 +196,12 @@ bool hasSight) const
     return true;
 }
 
-std::uintptr_t SoundAiFacade::GetVoiceMethodAddress(
-native::EAXCop* actor, std::size_t slot) const
+std::uintptr_t SoundAiFacade::GetVoiceMethodAddress(native::EAXCop* actor, std::size_t slot) const
 {
     return EAXCopView(actor).GetMethodAddress(slot);
 }
 
-SoundAiRuntimeState SoundAiFacade::ReadRuntimeState(
-native::IActivity* activity) const
+SoundAiRuntimeState SoundAiFacade::ReadRuntimeState(native::IActivity* activity) const
 {
     SoundAiRuntimeState state{};
     native::SoundAI* soundAi = ResolvePrimary(activity);
@@ -216,29 +227,29 @@ native::IActivity* activity) const
     StrategyFlowView(state.strategyFlow).ReadStage(state.strategyStage);
     const RoadblockFlowView roadblock(state.roadblockFlow);
     if (roadblock.IsReadable())
+    {
         state.roadblockFlags = roadblock.GetFlags();
+    }
     state.readable = true;
     return state;
 }
 
-bool SoundAiFacade::IsObjectAttached(
-native::IActivity* activity, native::SimInterface* object) const
+bool SoundAiFacade::IsObjectAttached(native::IActivity* activity, native::SimInterface* object) const
 {
     return IsSupportedActivity(activity) && SimActivityView(activity).Contains(AttachableView::Resolve(object));
 }
-bool SoundAiFacade::AttachObject(
-native::IActivity* activity, native::SimInterface* object) const
+
+bool SoundAiFacade::AttachObject(native::IActivity* activity, native::SimInterface* object) const
 {
     return IsSupportedActivity(activity) && SimActivityView(activity).Attach(object);
 }
-bool SoundAiFacade::DetachObject(
-native::IActivity* activity, native::SimInterface* object) const
+
+bool SoundAiFacade::DetachObject(native::IActivity* activity, native::SimInterface* object) const
 {
     return IsSupportedActivity(activity) && SimActivityView(activity).Detach(object);
 }
 
-int SoundAiFacade::VoiceActorCount(
-native::IActivity* activity) const
+int SoundAiFacade::VoiceActorCount(native::IActivity* activity) const
 {
     VoiceActorPair* begin = nullptr;
     VoiceActorPair* end = nullptr;
@@ -250,7 +261,10 @@ native::IActivity* activity) const
 }
 
 bool SoundAiFacade::HasVoiceActor(
-native::IActivity* activity, std::uint32_t actorId, native::EAXCop* expectedActor) const
+    native::IActivity* activity,
+    std::uint32_t actorId,
+    native::EAXCop* expectedActor
+) const
 {
     VoiceActorPair* begin = nullptr;
     VoiceActorPair* end = nullptr;
@@ -260,9 +274,9 @@ native::IActivity* activity, std::uint32_t actorId, native::EAXCop* expectedActo
     }
     for (auto* pair = begin; pair && pair != end; ++pair)
     {
-        if (
-        pair->unitId == actorId && (!expectedActor || pair->actor == expectedActor) &&
-        GameMemory::IsReadable(pair->actor))
+        if (pair->unitId == actorId && (!expectedActor || pair->actor == expectedActor) && GameMemory::IsReadable(
+                pair->actor
+            ))
         {
             return true;
         }
@@ -270,8 +284,7 @@ native::IActivity* activity, std::uint32_t actorId, native::EAXCop* expectedActo
     return false;
 }
 
-SoundAiVoiceActorUpdate SoundAiFacade::AddPoliceVoiceActor(
-native::IActivity* activity, native::IVehicle* vehicle) const
+SoundAiVoiceActorUpdate SoundAiFacade::AddPoliceVoiceActor(native::IActivity* activity, native::IVehicle* vehicle) const
 {
     SoundAiVoiceActorUpdate update{};
     native::SoundAI* soundAi = ResolvePrimary(activity);
@@ -333,7 +346,10 @@ native::IActivity* activity, native::IVehicle* vehicle) const
 }
 
 bool SoundAiFacade::SynchronizeVehicleVoice(
-native::IActivity* activity, native::EAXCop* actor, native::IVehicle* vehicle) const
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    native::IVehicle* vehicle
+) const
 {
     const char* name = IVehicleView(vehicle).GetVehicleName();
     native::SoundAI* soundAi = ResolvePrimary(activity);
@@ -355,8 +371,12 @@ native::IActivity* activity, native::EAXCop* actor, native::IVehicle* vehicle) c
     return SoundAIView(soundAi).ExchangeFreeVoice(EAXCopView(actor), 9);
 }
 
-bool SoundAiFacade::HasPendingSpeech(
-native::EAXCop* actor, std::uintptr_t eventDescriptor) const
+bool SoundAiFacade::HasLostVisualReport(native::EAXCop* actor) const
+{
+    return HasPendingSpeech(actor, SoundAI::LostVisualEvent);
+}
+
+bool SoundAiFacade::HasPendingSpeech(native::EAXCop* actor, std::uintptr_t eventDescriptor) const
 {
     if (!actor)
     {
@@ -364,15 +384,20 @@ native::EAXCop* actor, std::uintptr_t eventDescriptor) const
     }
     const auto queued = SpeechQueueView::FindQueued(actor, eventDescriptor);
     if (queued == SpeechSearchResult::Found)
+    {
         return true;
+    }
     if (queued == SpeechSearchResult::Unreadable)
+    {
         return eventDescriptor == 0;
-    return SpeechEventView::Pending().Matches(actor, eventDescriptor) ||
-           SpeechEventView::Playing().Matches(actor, eventDescriptor);
+    }
+    return SpeechEventView::Pending().Matches(actor, eventDescriptor) || SpeechEventView::Playing().Matches(
+               actor,
+               eventDescriptor
+           );
 }
 
-bool SoundAiFacade::RemovePoliceVoiceActor(
-native::IActivity* activity, std::uint32_t actorId) const
+bool SoundAiFacade::RemovePoliceVoiceActor(native::IActivity* activity, std::uint32_t actorId) const
 {
     native::SoundAI* soundAi = ResolvePrimary(activity);
     if (!soundAi)
@@ -392,7 +417,10 @@ native::IActivity* activity, std::uint32_t actorId) const
 }
 
 SoundAiPursuitStartReportUpdate SoundAiFacade::DispatchPursuitStartReport(
-native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) const
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    native::IPursuit* pursuit
+) const
 {
     SoundAiPursuitStartReportUpdate update{};
     update.actor = actor;
@@ -405,9 +433,8 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) c
     update.pursuitState = SoundAIView(soundAi).GetPursuitState();
     update.focus = SoundAIView(soundAi).GetFocus();
     update.voiceActorCount = VoiceActorCount(activity);
-    if (
-    update.voiceActorCount <= 0 || !IsSupportedVoiceActor(actor) || !pursuit ||
-    SoundAIView(soundAi).GetPursuit() != pursuit)
+    if (update.voiceActorCount <= 0 || !IsSupportedVoiceActor(actor) || !pursuit || SoundAIView(soundAi).GetPursuit() !=
+        pursuit)
     {
         return update;
     }
@@ -448,9 +475,8 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) c
     }
     update.setupStageBefore = setup.GetStage();
     const int setupState = setup.GetState();
-    if (
-    (setupState == game::sound_ai::SetupExchangeState && update.setupStageBefore != 0) ||
-    setupState == game::sound_ai::SetupTerminalState || setupState == -1)
+    if ((setupState == game::sound_ai::SetupExchangeState && update.setupStageBefore != 0) || setupState ==
+        game::sound_ai::SetupTerminalState || setupState == -1)
     {
         // Native SetupFlow already completed or started the exchange.
         // Treat it as handled so the police-player bridge never replays it.
@@ -459,19 +485,22 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) c
         update.dispatched = true;
         return update;
     }
-    if (
-    setupState != game::sound_ai::SetupExchangeState || update.focus != game::layout::SoundAiFocusPursuit ||
-    (update.pursuitState != 0 && update.pursuitState != 1))
+    if (setupState != game::sound_ai::SetupExchangeState || update.focus != game::layout::SoundAiFocusPursuit || (
+            update.pursuitState != 0 && update.pursuitState != 1))
     {
         return update;
     }
 
-    if (
-    !GameMemory::MatchesCode(game::address::function::SoundAiMakeLeader, profile::kExpectedSoundAiMakeLeaderPrologue) ||
-    !GameMemory::MatchesCode(
-    game::address::function::EaxCopAttemptVehicleStop, profile::kExpectedEaxCopAttemptVehicleStopPrologue) ||
-    !GameMemory::MatchesCode(
-    game::address::function::EaxDispatchAcknowledgePursuit, profile::kExpectedEaxDispatchAcknowledgePursuit))
+    if (!GameMemory::MatchesCode(
+            game::address::function::SoundAiMakeLeader,
+            profile::kExpectedSoundAiMakeLeaderPrologue
+        ) || !GameMemory::MatchesCode(
+            game::address::function::EaxCopAttemptVehicleStop,
+            profile::kExpectedEaxCopAttemptVehicleStopPrologue
+        ) || !GameMemory::MatchesCode(
+            game::address::function::EaxDispatchAcknowledgePursuit,
+            profile::kExpectedEaxDispatchAcknowledgePursuit
+        ))
     {
         return update;
     }
@@ -500,43 +529,50 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) c
 }
 
 bool SoundAiFacade::DispatchPoliceTactic(
-native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit, bool executing) const
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    native::IPursuit* pursuit,
+    bool executing
+) const
 {
     native::SoundAI* soundAi = ResolvePrimary(activity);
     const IPursuitView selected(pursuit);
-    if (
-    !soundAi || !IsCurrentPrimary(soundAi) || !IsSupportedVoiceActor(actor) || !ContainsVoiceActor(activity, actor) ||
-    !selected.IsValid() || selected.IsPerpBusted() || selected.IsInCooldown() || selected.GetNumCops() <= 0 ||
-    SoundAIView(soundAi).GetPursuit() != pursuit || SoundAIView(soundAi).GetAiPursuit() != pursuit ||
-    !EAXCopView(actor).HasSight() || SoundAIView(soundAi).GetFocus() != game::layout::SoundAiFocusStrategy ||
-    HasPendingSpeech(actor))
+    if (!soundAi || !IsCurrentPrimary(soundAi) || !IsSupportedVoiceActor(actor) || !ContainsVoiceActor(activity, actor)
+        || !selected.IsValid() || selected.IsPerpBusted() || selected.IsInCooldown() || selected.GetNumCops() <= 0 ||
+        SoundAIView(soundAi).GetPursuit() != pursuit || SoundAIView(soundAi).GetAiPursuit() != pursuit || !
+        EAXCopView(actor).HasSight() || SoundAIView(soundAi).GetFocus() != game::layout::SoundAiFocusStrategy ||
+        HasPendingSpeech(actor))
     {
         return false;
     }
     const auto formation = selected.GetFormationType();
-    if (
-    formation != PursuitFormation::Pit && formation != PursuitFormation::Box &&
-    formation != PursuitFormation::RollingBlock && formation != PursuitFormation::Herd)
+    if (formation != PursuitFormation::Pit && formation != PursuitFormation::Box && formation !=
+        PursuitFormation::RollingBlock && formation != PursuitFormation::Herd)
     {
         return false;
     }
     if (executing)
     {
         if (!selected.IsCollapseActive() || !EAXCopView(actor).ExecuteStrategy())
+        {
             return false;
+        }
     }
     else if (!EAXCopView(actor).AnnounceStrategy(static_cast<int>(formation)))
+    {
         return false;
+    }
     return HasPendingSpeech(actor);
 }
 
 SpeechDelivery SoundAiFacade::DispatchPoliceReport(
-native::IActivity* activity,
-native::EAXCop* actor,
-native::IPursuit* pursuit,
-PoliceSpeechEvent event,
-std::uint32_t argument,
-std::uint32_t secondArgument) const
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    native::IPursuit* pursuit,
+    PoliceSpeechEvent event,
+    std::uint32_t argument,
+    std::uint32_t secondArgument
+) const
 {
     if (event >= PoliceSpeechEvent::Count)
     {
@@ -545,10 +581,9 @@ std::uint32_t secondArgument) const
     const auto& report = GetPoliceSpeechSpec(event);
     native::SoundAI* soundAi = ResolvePrimary(activity);
     const IPursuitView selected(pursuit);
-    if (
-    !soundAi || !IsCurrentPrimary(soundAi) || !IsSupportedVoiceActor(actor) || !ContainsVoiceActor(activity, actor) ||
-    !selected.IsValid() || selected.IsPerpBusted() || SoundAIView(soundAi).GetPursuit() != pursuit ||
-    SoundAIView(soundAi).GetAiPursuit() != pursuit)
+    if (!soundAi || !IsCurrentPrimary(soundAi) || !IsSupportedVoiceActor(actor) || !ContainsVoiceActor(activity, actor)
+        || !selected.IsValid() || selected.IsPerpBusted() || SoundAIView(soundAi).GetPursuit() != pursuit ||
+        SoundAIView(soundAi).GetAiPursuit() != pursuit)
     {
         return SpeechDelivery::ContextNotReady;
     }
@@ -590,9 +625,8 @@ std::uint32_t secondArgument) const
         }
         // The same native model predicate used at 71818E. Do not substitute
         // an unrelated car name when this vehicle has no speech attributes.
-        if (
-        !game::Field<std::uint32_t>(description, SoundAI::DescriptionColor) ||
-        !GameMemory::RebasedFunction<bool(CPA_CDECL*)()>(SoundAI::CanDescribeModel)())
+        if (!game::Field<std::uint32_t>(description, SoundAI::DescriptionColor) || !GameMemory::RebasedFunction<bool(
+                CPA_CDECL*)()>(SoundAI::CanDescribeModel)())
         {
             return SpeechDelivery::MissingSpeechData;
         }
@@ -602,38 +636,33 @@ std::uint32_t secondArgument) const
         return SpeechDelivery::QueueBusy;
     }
     if (!EAXCopView(actor).Report(report, argument, secondArgument))
+    {
         return SpeechDelivery::Unsupported;
+    }
     return HasPoliceReport(actor, event) ? SpeechDelivery::Accepted : SpeechDelivery::NativeRejected;
 }
 
-bool SoundAiFacade::HasLostVisualReport(
-native::EAXCop* actor) const
+bool SoundAiFacade::HasPoliceReport(native::EAXCop* actor, PoliceSpeechEvent event) const
 {
-    return HasPendingSpeech(actor, SoundAI::LostVisualEvent);
-}
-
-bool SoundAiFacade::HasPoliceReport(
-native::EAXCop* actor, PoliceSpeechEvent event) const
-{
-    return HasPendingSpeech(actor, GetPoliceSpeechSpec(event).descriptor) ||
-           (event == PoliceSpeechEvent::InitialBackup && HasPendingSpeech(actor, SoundAI::InitialBackupAlternate));
+    return HasPendingSpeech(actor, GetPoliceSpeechSpec(event).descriptor) || (
+               event == PoliceSpeechEvent::InitialBackup && HasPendingSpeech(actor, SoundAI::InitialBackupAlternate));
 }
 
 bool SoundAiFacade::DispatchLocationReport(
-native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) const
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    native::IPursuit* pursuit
+) const
 {
     native::SoundAI* soundAi = ResolvePrimary(activity);
 
     constexpr std::uintptr_t address = SoundAI::ReportLocation;
-    if (
-    !soundAi || !IsSupportedVoiceActor(actor) || !IPursuitView(pursuit).IsValid() ||
-    SoundAIView(soundAi).GetPursuit() != pursuit || SoundAIView(soundAi).GetAiPursuit() != pursuit ||
-    !EAXCopView(actor).HasSight() || SoundAIView(soundAi).GetFocus() != game::layout::SoundAiFocusStrategy ||
-    SoundAIView(soundAi).GetStreet() <= 0 ||
-    SoundAIView(soundAi).GetStreet() >= static_cast<int>(SoundAI::FirstInvalidStreet) ||
-    SoundAIView(soundAi).GetDirection() <= 0 ||
-    GetVoiceMethodAddress(actor, SoundAI::ReportLocationSlot) != GameMemory::Rebase(address) ||
-    !GameMemory::MatchesCode(address, SoundAI::ReportLocationSignature))
+    if (!soundAi || !IsSupportedVoiceActor(actor) || !IPursuitView(pursuit).IsValid() || SoundAIView(soundAi).
+        GetPursuit() != pursuit || SoundAIView(soundAi).GetAiPursuit() != pursuit || !EAXCopView(actor).HasSight() ||
+        SoundAIView(soundAi).GetFocus() != game::layout::SoundAiFocusStrategy || SoundAIView(soundAi).GetStreet() <= 0
+        || SoundAIView(soundAi).GetStreet() >= static_cast<int>(SoundAI::FirstInvalidStreet) || SoundAIView(soundAi).
+        GetDirection() <= 0 || GetVoiceMethodAddress(actor, SoundAI::ReportLocationSlot) != GameMemory::Rebase(address)
+        || !GameMemory::MatchesCode(address, SoundAI::ReportLocationSignature))
     {
         return false;
     }
@@ -643,7 +672,10 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) c
 }
 
 SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
-native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) const
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    native::IPursuit* pursuit
+) const
 {
     SoundAiBullhornUpdate update{};
     update.actor = actor;
@@ -678,7 +710,9 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) c
     if (SoundAIView(soundAi).GetLeader() != actor)
     {
         if (!GameMemory::MatchesCode(
-            game::address::function::SoundAiMakeLeader, profile::kExpectedSoundAiMakeLeaderPrologue))
+            game::address::function::SoundAiMakeLeader,
+            profile::kExpectedSoundAiMakeLeaderPrologue
+        ))
         {
             return update;
         }
@@ -696,10 +730,10 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) c
     }
 
     const auto setupFunction = GetVoiceMethodAddress(actor, game::slot::EaxCopSetupBullhorn);
-    if (
-    setupFunction != GameMemory::Rebase(game::address::function::EaxCopSetupBullhorn) ||
-    !GameMemory::MatchesCode(
-    game::address::function::EaxCopSetupBullhorn, profile::kExpectedEaxCopSetupBullhornPrologue))
+    if (setupFunction != GameMemory::Rebase(game::address::function::EaxCopSetupBullhorn) || !GameMemory::MatchesCode(
+            game::address::function::EaxCopSetupBullhorn,
+            profile::kExpectedEaxCopSetupBullhornPrologue
+        ))
     {
         return update;
     }
@@ -707,9 +741,8 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) c
     // current vehicle context. Do not count that no-op as a spoken request.
 
     constexpr std::uintptr_t eligibleAddress = SoundAI::CanDescribeModel;
-    if (
-    !GameMemory::MatchesCode(eligibleAddress, SoundAI::CanDescribeModelEligibilitySignature) ||
-    !reinterpret_cast<bool(CPA_CDECL*)()>(GameMemory::Rebase(eligibleAddress))())
+    if (!GameMemory::MatchesCode(eligibleAddress, SoundAI::CanDescribeModelEligibilitySignature) || !reinterpret_cast<
+            bool(CPA_CDECL*)()>(GameMemory::Rebase(eligibleAddress))())
     {
         return update;
     }
@@ -727,7 +760,11 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) c
 }
 
 SoundAiSuspectManeuverUpdate SoundAiFacade::DispatchSuspectManeuver(
-native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit, EPoliceSuspectManeuver maneuver) const
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    native::IPursuit* pursuit,
+    EPoliceSuspectManeuver maneuver
+) const
 {
     SoundAiSuspectManeuverUpdate update{};
     update.actor = actor;
@@ -763,13 +800,15 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit, E
 }
 
 SoundAiPursuitContextUpdate SoundAiFacade::PreparePursuitStartContext(
-native::IActivity* activity, native::IPursuit* pursuit) const
+    native::IActivity* activity,
+    native::IPursuit* pursuit
+) const
 {
     SoundAiPursuitContextUpdate update{};
     native::SoundAI* soundAi = ResolvePrimary(activity);
-    if (
-    !soundAi || !IPursuitView(pursuit).IsValid() || SoundAIView(soundAi).GetPursuit() != pursuit ||
-    SoundAIView(soundAi).GetAiPursuit() != pursuit)
+    if (!soundAi || !IPursuitView(pursuit).IsValid() || SoundAIView(soundAi).GetPursuit() != pursuit || SoundAIView(
+            soundAi
+        ).GetAiPursuit() != pursuit)
     {
         return update;
     }
@@ -780,7 +819,9 @@ native::IActivity* activity, native::IPursuit* pursuit) const
 
     const SetupFlowView setup(SoundAIView(soundAi).GetSetupFlow());
     if (!setup.CanReset() || !SpeechQueueView::CanClearPoliceQueues())
+    {
         return update;
+    }
     // Clear old events before resetting the native flow, once per new pursuit.
     SpeechQueueView::ClearPoliceQueues();
     setup.Reset();
@@ -805,7 +846,8 @@ native::IActivity* activity, native::IPursuit* pursuit) const
     // Native recovery clears 0x1200 at 0x720A83 in addition to the busted
     // marker retained by the police-player outcome bridge.
     SoundAIView(soundAi).SetFlags(
-    SoundAIView(soundAi).GetFlags() & (~(game::layout::SoundAiFlagBusted | game::sound_ai::RecoveryFlags)));
+        SoundAIView(soundAi).GetFlags() & (~(game::layout::SoundAiFlagBusted | game::sound_ai::RecoveryFlags))
+    );
 
     update.focus = SoundAIView(soundAi).GetFocus();
     update.flags = SoundAIView(soundAi).GetFlags();
@@ -814,7 +856,9 @@ native::IActivity* activity, native::IPursuit* pursuit) const
 }
 
 SoundAiCooldownRecoveryUpdate SoundAiFacade::RestorePursuitAfterCooldown(
-native::IActivity* activity, native::IPursuit* pursuit) const
+    native::IActivity* activity,
+    native::IPursuit* pursuit
+) const
 {
     SoundAiCooldownRecoveryUpdate update{};
     native::SoundAI* soundAi = ResolvePrimary(activity);
@@ -823,8 +867,8 @@ native::IActivity* activity, native::IPursuit* pursuit) const
         return update;
     }
 
-    update.pursuitReferenced =
-    SoundAIView(soundAi).GetPursuit() == pursuit || SoundAIView(soundAi).GetAiPursuit() == pursuit;
+    update.pursuitReferenced = SoundAIView(soundAi).GetPursuit() == pursuit || SoundAIView(soundAi).GetAiPursuit() ==
+                               pursuit;
     if (!update.pursuitReferenced)
     {
         return update;
@@ -841,7 +885,10 @@ native::IActivity* activity, native::IPursuit* pursuit) const
 }
 
 SoundAiVisualContactUpdate SoundAiFacade::DispatchRegainVisual(
-native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) const
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    native::IPursuit* pursuit
+) const
 {
     SoundAiVisualContactUpdate update{};
     update.actor = actor;
@@ -878,7 +925,9 @@ native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) c
 }
 
 SoundAiBustedOutcomeUpdate SoundAiFacade::DispatchAiPerpBustedOutcome(
-native::IActivity* activity, native::EAXCop* actor) const
+    native::IActivity* activity,
+    native::EAXCop* actor
+) const
 {
     SoundAiBustedOutcomeUpdate update{};
     update.inspected = true;
@@ -941,13 +990,17 @@ native::IActivity* activity, native::EAXCop* actor) const
 }
 
 SoundAiRoadblockUpdate SoundAiFacade::DispatchRoadblockReport(
-native::IActivity* activity, native::IPursuit* pursuit) const
+    native::IActivity* activity,
+    native::IPursuit* pursuit
+) const
 {
     SoundAiRoadblockUpdate update{};
     native::SoundAI* soundAi = ResolvePrimary(activity);
-    if (
-    !soundAi || !IPursuitView(pursuit).IsValid() ||
-    !HasActivePursuitContext(soundAi, pursuit, SoundAIView(soundAi).GetFocus()))
+    if (!soundAi || !IPursuitView(pursuit).IsValid() || !HasActivePursuitContext(
+            soundAi,
+            pursuit,
+            SoundAIView(soundAi).GetFocus()
+        ))
     {
         return update;
     }
@@ -956,7 +1009,9 @@ native::IActivity* activity, native::IPursuit* pursuit) const
     update.flow = SoundAIView(soundAi).GetRoadblockFlow();
     const RoadblockFlowView flow(update.flow);
     if (!flow.CanUpdate())
+    {
         return update;
+    }
     update.flagsBefore = flow.GetFlags();
     update.attempted = true;
     flow.Update();
@@ -965,8 +1020,7 @@ native::IActivity* activity, native::IPursuit* pursuit) const
     return update;
 }
 
-bool SoundAiFacade::ReferencesPursuit(
-native::IActivity* activity, native::IPursuit* pursuit) const
+bool SoundAiFacade::ReferencesPursuit(native::IActivity* activity, native::IPursuit* pursuit) const
 {
     if (!pursuit)
     {
@@ -981,27 +1035,23 @@ native::IActivity* activity, native::IPursuit* pursuit) const
     return SoundAIView(soundAi).GetPursuit() == pursuit || SoundAIView(soundAi).GetAiPursuit() == pursuit;
 }
 
-bool SoundAiFacade::IsUsableInterface(
-native::IVehicle* object)
+bool SoundAiFacade::IsUsableInterface(native::IVehicle* object)
 {
     return AttachableView::IsUsableObject(reinterpret_cast<native::SimInterface*>(object));
 }
 
-bool SoundAiFacade::ReadVoiceActors(
-native::IActivity* activity, VoiceActorPair** begin, VoiceActorPair** end) const
+bool SoundAiFacade::ReadVoiceActors(native::IActivity* activity, VoiceActorPair** begin, VoiceActorPair** end) const
 {
     return SoundAIView::FromActivity(activity).ReadVoiceActors(begin, end);
 }
 
-bool SoundAiFacade::IsCurrentPrimary(
-const native::SoundAI* soundAi)
+bool SoundAiFacade::IsCurrentPrimary(const native::SoundAI* soundAi)
 {
     auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::SoundAi));
     return GameMemory::IsReadable(slot) && *slot == soundAi;
 }
 
-bool SoundAiFacade::ContainsVoiceActor(
-native::IActivity* activity, const native::EAXCop* actor) const
+bool SoundAiFacade::ContainsVoiceActor(native::IActivity* activity, const native::EAXCop* actor) const
 {
     VoiceActorPair* begin = nullptr;
     VoiceActorPair* end = nullptr;
@@ -1019,21 +1069,18 @@ native::IActivity* activity, const native::EAXCop* actor) const
     return false;
 }
 
-bool SoundAiFacade::HasActivePursuitContext(
-native::SoundAI* soundAi, native::IPursuit* pursuit, int focus)
+bool SoundAiFacade::HasActivePursuitContext(native::SoundAI* soundAi, native::IPursuit* pursuit, int focus)
 {
     // Callers have validated the primary object and the requested pursuit.
     // Both native references must agree before speech can address the offender.
-    return SoundAIView(soundAi).GetPursuit() == pursuit &&
-           game::Field<native::IPursuit*>(soundAi, game::layout::SoundAiAiPursuit) == pursuit &&
-           SoundAIView(soundAi).GetPursuitState() != game::layout::SoundAiPursuitStateInactive &&
-           IsActivePursuitFocus(focus);
+    return SoundAIView(soundAi).GetPursuit() == pursuit && game::Field<native::IPursuit
+               *>(soundAi, game::layout::SoundAiAiPursuit) == pursuit && SoundAIView(soundAi).GetPursuitState() !=
+           game::layout::SoundAiPursuitStateInactive && IsActivePursuitFocus(focus);
 }
 
-bool SoundAiFacade::IsActivePursuitFocus(
-int focus)
+bool SoundAiFacade::IsActivePursuitFocus(int focus)
 {
-    return focus == game::layout::SoundAiFocusPursuit || focus == game::layout::SoundAiFocusStrategy ||
-           focus == game::layout::SoundAiFocusAnytime;
+    return focus == game::layout::SoundAiFocusPursuit || focus == game::layout::SoundAiFocusStrategy || focus ==
+           game::layout::SoundAiFocusAnytime;
 }
 } // namespace cpa::nfs

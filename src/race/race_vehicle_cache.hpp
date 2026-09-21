@@ -1,5 +1,6 @@
 #pragma once
 #include "vehicle/vehicle.hpp"
+
 namespace cpa::nfs
 {
 class RaceVehicleCache final

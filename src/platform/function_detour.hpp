@@ -22,14 +22,13 @@ struct FunctionDetour final
 
     bool Attach(std::uintptr_t target, const void* hook, const std::uint8_t* signature, std::size_t length)
     {
-        if (!hook || !signature || address) { return false; }
+        if (!hook || !signature || address)
+        {
+            return false;
+        }
         auto* code = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(target));
-        if (length < x86::RelativeBranchSize || length > original.size() || !GameMemory::
-            IsExecutableAddress(code) || !GameMemory::IsReadable(code, length) || std::memcmp(
-                code,
-                signature,
-                length
-            ))
+        if (length < x86::RelativeBranchSize || length > original.size() || !GameMemory::IsExecutableAddress(code) || !
+            GameMemory::IsReadable(code, length) || std::memcmp(code, signature, length))
         {
             return false;
         }
@@ -79,5 +78,4 @@ struct FunctionDetour final
         // Keep its allocation alive until the process exits.
     }
 };
-
 }

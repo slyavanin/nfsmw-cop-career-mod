@@ -17,6 +17,7 @@
 namespace cpa::nfs
 {
 using FrontendDialog = game::mw05::FrontendDialog;
+
 namespace
 {
 // 0x00598970 is the direct-text ONE-button wrapper (seven fixed args).
@@ -128,10 +129,14 @@ bool CFrontendDialog::ShowYesNo(
         game::address::function::CreateYesNoDialog
     ));
 
-    if (
-    !GameMemory::IsExecutableAddress(code) ||
-    !GameMemory::IsReadable(code, sizeof(FrontendDialog::CreateYesNoDialogSignature)) ||
-    std::memcmp(code, FrontendDialog::CreateYesNoDialogSignature, sizeof(FrontendDialog::CreateYesNoDialogSignature)))
+    if (!GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(
+            code,
+            sizeof(FrontendDialog::CreateYesNoDialogSignature)
+        ) || std::memcmp(
+            code,
+            FrontendDialog::CreateYesNoDialogSignature,
+            sizeof(FrontendDialog::CreateYesNoDialogSignature)
+        ))
     {
         return false;
     }

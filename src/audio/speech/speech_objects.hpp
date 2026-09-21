@@ -4,16 +4,19 @@
 #include "core/vector3.hpp"
 #include <cstddef>
 #include <cstdint>
+
 namespace cpa::nfs
 {
 struct PoliceSpeechSpec;
 class EAXCopView;
+
 // Native SoundAI-owned record, released by its existing cleanup path.
 struct VehiclePaintDescription final
 {
     std::uint32_t color;
     std::uint32_t flags;
 };
+
 static_assert(sizeof(VehiclePaintDescription) == 8);
 
 // Borrowed Speech::SoundAI primary and its secondary Sim::IActivity.
@@ -25,19 +28,23 @@ public:
         std::uint32_t unitId;
         native::EAXCop* actor;
     };
+
     bool ReadVoiceActors(VoiceActorPair** begin, VoiceActorPair** end) const;
-    explicit SoundAIView(
-    native::SoundAI* object = nullptr) :
+
+    explicit SoundAIView(native::SoundAI* object = nullptr) :
         m_object(object)
     {
     }
+
     static SoundAIView FromActivity(native::IActivity* activity);
     static bool IsSupportedActivity(native::IActivity* activity);
     bool IsValid() const;
+
     native::SoundAI* GetNativeObject() const
     {
         return IsValid() ? m_object : nullptr;
     }
+
     native::IActivity* GetActivity() const;
     // Caller validates all entrypoints before starting a registration transaction.
     void AddCop(native::IVehicle* vehicle) const;
@@ -72,18 +79,18 @@ public:
     VehiclePaintDescription* GetPaintDescription() const;
     void* GetModelAttributes() const;
 
-
 private:
     native::SoundAI* m_object;
 };
+
 class EAXCopView final
 {
 public:
-    explicit EAXCopView(
-    native::EAXCop* object) :
+    explicit EAXCopView(native::EAXCop* object) :
         m_object(object)
     {
     }
+
     bool IsValid() const;
     std::uintptr_t GetMethodAddress(std::size_t slot) const;
     bool SetupBullhorn() const;

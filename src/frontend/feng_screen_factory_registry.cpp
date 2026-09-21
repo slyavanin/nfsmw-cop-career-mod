@@ -152,7 +152,11 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     return true;
 }
 
-native::FEngScreenMetadata* CPA_FASTCALL CFEngScreenFactoryRegistry::AssociateFactory(native::FEngScreenMetadata* pMetadata, void*, native::FEngResourceChunk* pResourceChunk)
+native::FEngScreenMetadata* CPA_FASTCALL CFEngScreenFactoryRegistry::AssociateFactory(
+    native::FEngScreenMetadata* pMetadata,
+    void*,
+    native::FEngResourceChunk* pResourceChunk
+)
 {
     return s_pInstance ? s_pInstance->OnAssociateFactory(pMetadata, pResourceChunk) : pMetadata;
 }
@@ -170,9 +174,14 @@ void CPA_FASTCALL CFEngScreenFactoryRegistry::InstantiateScreen(
     }
 }
 
-native::FEngScreenMetadata* CFEngScreenFactoryRegistry::OnAssociateFactory(native::FEngScreenMetadata* pMetadata, native::FEngResourceChunk* pResourceChunk)
+native::FEngScreenMetadata* CFEngScreenFactoryRegistry::OnAssociateFactory(
+    native::FEngScreenMetadata* pMetadata,
+    native::FEngResourceChunk* pResourceChunk
+)
 {
-    native::FEngScreenMetadata* const pResult = m_pAssociateFactory ? m_pAssociateFactory(pMetadata, pResourceChunk) : pMetadata;
+    native::FEngScreenMetadata* const pResult = m_pAssociateFactory
+                                                    ? m_pAssociateFactory(pMetadata, pResourceChunk)
+                                                    : pMetadata;
     if (!pResult || !FEngScreenMetadataView(pMetadata).IsValid())
     {
         return pResult;
@@ -209,7 +218,11 @@ native::FEngScreenMetadata* CFEngScreenFactoryRegistry::OnAssociateFactory(nativ
     return pResult;
 }
 
-void CFEngScreenFactoryRegistry::OnInstantiateScreen(native::FEngScreenMetadata* pMetadata, native::FrontendOwner* pFrontendOwner, native::FrontendScreenContext* pContext)
+void CFEngScreenFactoryRegistry::OnInstantiateScreen(
+    native::FEngScreenMetadata* pMetadata,
+    native::FrontendOwner* pFrontendOwner,
+    native::FrontendScreenContext* pContext
+)
 {
     if (m_pInstantiateScreen)
     {

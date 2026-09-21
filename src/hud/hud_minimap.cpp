@@ -20,8 +20,7 @@ constexpr std::uint32_t kPursuitBlue = 0xFF0000FFu;
 constexpr std::uint32_t kPursuitRed = 0xFFA00000u;
 } // namespace
 
-CHudMinimap::CHudMinimap(
-native::HudMinimap* pNativeMinimap) :
+CHudMinimap::CHudMinimap(native::HudMinimap* pNativeMinimap) :
     m_pNativeMinimap(pNativeMinimap)
 {
 }
@@ -42,8 +41,7 @@ native::HudMinimap* CHudMinimap::GetNativeObject() const
     return IsValid() ? m_pNativeMinimap : nullptr;
 }
 
-native::FEObject* CHudMinimap::GetPlayerMarker(
-EPlayerMinimapMarker marker) const
+native::FEObject* CHudMinimap::GetPlayerMarker(EPlayerMinimapMarker marker) const
 {
     if (!IsValid())
     {
@@ -111,8 +109,7 @@ std::uint32_t CHudMinimap::ResolvePolicePlayerColor(EPolicePlayerMinimapState st
     return kPatrolColor;
 }
 
-bool CHudMinimap::SetMarkerColor(
-native::FEObject* pMarker, std::uint32_t color) const
+bool CHudMinimap::SetMarkerColor(native::FEObject* pMarker, std::uint32_t color) const
 {
     if (!GameMemory::IsReadable(pMarker))
     {

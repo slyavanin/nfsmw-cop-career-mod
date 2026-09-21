@@ -35,12 +35,21 @@ bool Selected(Screen* screen)
 
 void Present(Screen* screen)
 {
-    if (!Selected(screen)) return;
+    if (!Selected(screen))
+    {
+        return;
+    }
     char text[128]{};
     const auto& language = *g_pGame->pFrontend->pLanguage;
     const char* label = "Leave pursuit";
-    if (language.IsLanguage(game::frontend_language::Russian) &&
-        language.EncodeText(L"Выйти из погони", text, sizeof(text))) label = text;
+    if (language.IsLanguage(game::frontend_language::Russian) && language.EncodeText(
+            L"Выйти из погони",
+            text,
+            sizeof(text)
+        ))
+    {
+        label = text;
+    }
     IconScrollerView(screen).GetPrimaryText().SetText(label);
 }
 
@@ -50,15 +59,19 @@ void CPA_FASTCALL RefreshPause(Screen* screen, void*)
     Present(screen);
 }
 
-void CPA_FASTCALL NotifyPause(Screen* screen, void*, std::uint32_t message, void* object,
-                             std::uint32_t param1, std::uint32_t param2)
+void CPA_FASTCALL NotifyPause(
+    Screen* screen,
+    void*,
+    std::uint32_t message,
+    void* object,
+    std::uint32_t param1,
+    std::uint32_t param2
+)
 {
-    if (Selected(screen) && (message == game::feng_message::PadAccept ||
-                             message == game::feng_message::ButtonPressed))
+    if (Selected(screen) && (message == game::feng_message::PadAccept || message == game::feng_message::ButtonPressed))
     {
         const IconScrollerView view(screen);
-        if (view.IsAcceptEnabled() && view.GetCurrentOption().CanActivate() &&
-            g_pGame->pPursuit->RequestLeavePursuit())
+        if (view.IsAcceptEnabled() && view.GetCurrentOption().CanActivate() && g_pGame->pPursuit->RequestLeavePursuit())
         {
             // Use the native Back/resume animation and unpause message. Never
             // forward this option's Accept to the stock quit-game action.
@@ -70,25 +83,50 @@ void CPA_FASTCALL NotifyPause(Screen* screen, void*, std::uint32_t message, void
     // ExitComplete can destroy the screen. RefreshPause owns label updates.
 }
 
-std::uint32_t CPA_FASTCALL ReactLeave(native::IconOption*, void*, const char*, std::uint32_t,
-                                    void*, std::uint32_t, std::uint32_t)
+std::uint32_t CPA_FASTCALL ReactLeave(
+    native::IconOption*,
+    void*,
+    const char*,
+    std::uint32_t,
+    void*,
+    std::uint32_t,
+    std::uint32_t
+)
 {
     return 0u; // Activation is consumed by the screen, including mouse input.
 }
 
 void AddLeaveOption(Screen* screen)
 {
-    if (!g_pGame->pPursuit->CanLeavePursuit()) return;
-    if (!GameMemory::IsReadable(screen, game::layout::IconScrollerNextOptionIndex + sizeof(unsigned))) return;
+    if (!g_pGame->pPursuit->CanLeavePursuit())
+    {
+        return;
+    }
+    if (!GameMemory::IsReadable(screen, game::layout::IconScrollerNextOptionIndex + sizeof(unsigned)))
+    {
+        return;
+    }
     const auto name = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName();
-    if (!GameMemory::IsReadable(name, sizeof(Package)) || std::strcmp(name, Package)) return;
+    if (!GameMemory::IsReadable(name, sizeof(Package)) || std::strcmp(name, Package))
+    {
+        return;
+    }
     auto** nativeTable = reinterpret_cast<void**>(GameMemory::Rebase(Profile::ScreenVTable));
-    if (*reinterpret_cast<void***>(screen) != nativeTable) return;
+    if (*reinterpret_cast<void***>(screen) != nativeTable)
+    {
+        return;
+    }
 
     const auto package = FEngManagerView::Get().FindPackage(Package);
-    if (!package.IsValid()) return;
+    if (!package.IsValid())
+    {
+        return;
+    }
     const auto index = game::Field<unsigned>(screen, game::layout::IconScrollerNextOptionIndex);
-    if (index < 1u || index > 32u) return;
+    if (index < 1u || index > 32u)
+    {
+        return;
+    }
     using Hash = std::uint32_t(CPA_CDECL*)(const char*);
     const auto hash = GameMemory::RebasedFunction<Hash>(game::address::function::FEHashUpper);
     char nameBuffer[32]{};
@@ -102,13 +140,22 @@ void AddLeaveOption(Screen* screen)
             std::snprintf(nameBuffer, sizeof(nameBuffer), "option_%u", --previous);
             source = package.FindObject(hash(nameBuffer));
         }
-        if (!source.IsValid() || !package.CloneAfter(source, targetHash)) return;
+        if (!source.IsValid() || !package.CloneAfter(source, targetHash))
+        {
+            return;
+        }
     }
     const auto option = IconOptionView::Create(Profile::ExitIcon, Profile::ExitLabel, 0u);
-    if (!option.IsValid()) return;
+    if (!option.IsValid())
+    {
+        return;
+    }
     *reinterpret_cast<void***>(option.GetNativeObject()) = optionTable.data();
     const auto bound = IconScrollerView(screen).AddOption(option);
-    if (!bound.IsValid()) return; // AddOption already owns the option.
+    if (!bound.IsValid())
+    {
+        return; // AddOption already owns the option.
+    }
     bound.SetTexture(Profile::ExitIcon);
     *reinterpret_cast<void***>(screen) = screenTable.data();
     g_pGame->pPlatform->LogMessage("police pause menu: leave-pursuit option inserted first");
@@ -125,27 +172,42 @@ void CPA_FASTCALL BuildPause(Screen* screen, void*)
 
 bool InstallPolicePauseMenu()
 {
-    if (buildHook.address) return true;
+    if (buildHook.address)
+    {
+        return true;
+    }
     // The base IconOption destructor does not free storage. Use the same
     // deleting destructor as the existing custom MainMenu options.
     const auto destructor = GameMemory::Rebase(game::address::function::DestroyMainMenuIconOption);
     static constexpr std::uint8_t destructorSignature[] = {0x56, 0x8B, 0xF1, 0xE8, 0x18, 0, 0, 0};
     if (!GameMemory::MatchesCode(game::address::function::DestroyMainMenuIconOption, destructorSignature))
+    {
         return false;
+    }
     optionTable[0] = reinterpret_cast<void*>(destructor);
     optionTable[1] = reinterpret_cast<void*>(&ReactLeave);
     auto** table = reinterpret_cast<void**>(GameMemory::Rebase(Profile::ScreenVTable));
-    if (!GameMemory::IsReadable(table, sizeof(screenTable))) return false;
+    if (!GameMemory::IsReadable(table, sizeof(screenTable)))
+    {
+        return false;
+    }
     for (unsigned i = 0; i < screenTable.size(); ++i)
     {
-        if (!GameMemory::IsExecutableAddress(table[i])) return false;
+        if (!GameMemory::IsExecutableAddress(table[i]))
+        {
+            return false;
+        }
         screenTable[i] = table[i];
     }
     originalNotify = reinterpret_cast<Notify>(screenTable[1]);
     originalRefresh = reinterpret_cast<Refresh>(screenTable[3]);
     screenTable[1] = reinterpret_cast<void*>(&NotifyPause);
     screenTable[3] = reinterpret_cast<void*>(&RefreshPause);
-    return buildHook.Attach(Profile::BuildOptions, reinterpret_cast<void*>(&BuildPause),
-                            Profile::BuildSignature, sizeof(Profile::BuildSignature));
+    return buildHook.Attach(
+        Profile::BuildOptions,
+        reinterpret_cast<void*>(&BuildPause),
+        Profile::BuildSignature,
+        sizeof(Profile::BuildSignature)
+    );
 }
 }

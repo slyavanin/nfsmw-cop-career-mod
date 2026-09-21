@@ -55,13 +55,14 @@ const char* CGameLanguage::FindNativeText(std::uint32_t hash)
                                   game::address::function::GetLocalizedString
                               ));
 
-    if (
-    !GameMemory::IsExecutableAddress(address) ||
-    !GameMemory::IsReadable(address, sizeof(game::mw05::Language::GetLocalizedStringSignature)) ||
-    std::memcmp(
-    address,
-    game::mw05::Language::GetLocalizedStringSignature,
-    sizeof(game::mw05::Language::GetLocalizedStringSignature)) != 0)
+    if (!GameMemory::IsExecutableAddress(address) || !GameMemory::IsReadable(
+            address,
+            sizeof(game::mw05::Language::GetLocalizedStringSignature)
+        ) || std::memcmp(
+            address,
+            game::mw05::Language::GetLocalizedStringSignature,
+            sizeof(game::mw05::Language::GetLocalizedStringSignature)
+        ) != 0)
     {
         return nullptr;
     }
