@@ -59,6 +59,11 @@ public:
 
     DWORD Initialize();
     void RefreshWorld();
+    void OnHudTick(native::HudWidgetArray* hud, std::uint32_t argument1, std::uint32_t argument2);
+
+private:
+    void BeforeNativeHudTick(nfs::CHudWidgetArray& hud);
+    void AfterNativeHudTick(nfs::CHudWidgetArray& hud);
 };
 
 extern CGame* const g_pGame;

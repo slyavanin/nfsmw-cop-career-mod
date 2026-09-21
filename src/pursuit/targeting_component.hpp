@@ -7,10 +7,10 @@
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/racer_heat_controller.hpp"
 #include "pursuit/pursuit_target.hpp"
+#include "pursuit/police_assignment_controller.hpp"
 
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 #include <windows.h>
 
 namespace cpa::runtime
@@ -80,17 +80,9 @@ public:
     void ResetRaceCopAssignments();
 
 private:
-    struct RaceCopAssignment
-    {
-        WorldVehicleRef cop;
-        WorldVehicleRef target;
-        bool awaitingReplacement = false;
-    };
-
-    bool DispatchCopToTarget(native::IVehicle* vehicle, PursuitTargetContext& target);
-    std::vector<RaceCopAssignment> m_raceCopAssignments;
-    native::GRaceParameters* m_copAssignmentRace = nullptr;
-    std::uint32_t m_copAssignmentGeneration = 0;
+    friend class PoliceAssignmentController;
+    PoliceAssignmentContext AssignmentContext();
+    PoliceAssignmentController m_assignments;
     native::IPursuit* ResolveExistingPursuitForTarget(PursuitTargetContext& offender);
     bool JoinExistingPursuitTarget(
         native::IVehicle* playerVehicle,
@@ -107,7 +99,6 @@ private:
     );
     bool VehicleCanBePursued(native::IVehicle* vehicle);
     bool IsPoliceVehicle(native::IVehicle* vehicle, native::IVehicleAI* ai);
-    void RepairCopTargets(native::ISimable* playerSimable);
 
     CRacerHeatController m_racerHeat;
 };

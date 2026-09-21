@@ -69,6 +69,11 @@ public:
         return CHudMinimap(object);
     }
 
+    void ClearTargetStatus()
+    {
+        m_hud.GetState().m_szStatusText[0] = '\0';
+    }
+
     void ResetRacePanelClock()
     {
         m_racePanelTick = 0;
@@ -88,7 +93,10 @@ public:
     void OnRaceIntervalStarted() override;
     void OnPoliceRaceResult(const PoliceRaceResultEvent& event) override;
     void SetPolicePlayerMinimapClassification(bool enabled);
-    void OnHudTick(native::HudWidgetArray* self, std::uint32_t argument1, std::uint32_t argument2);
+    void PrepareNativeTick();
+    void SynchronizePursuitBoard(CHudWidgetArray& hud);
+    // False while arrest feedback is using the HUD; defer the results handoff.
+    bool UpdatePresentation(CHudWidgetArray& hud);
     void* OnHudPackageLoad(void* manager, const char* packageName, std::uint32_t category);
     void OnMinimapTick(native::HudMinimap* self, void* player);
 

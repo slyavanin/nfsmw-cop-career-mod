@@ -39,13 +39,13 @@ public:
     int RequiredArrestCount() const;
 
 private:
-    native::GRaceParameters* eventIdentity_ = nullptr;
-    int mode_ = static_cast<int>(PoliceRaceMode::None);
-    PoliceRaceOutcome outcome_ = PoliceRaceOutcome::Inactive;
-    int opponentCount_ = 0;
-    int arrestedCount_ = 0;
-    int escapedCount_ = 0;
-    int disabledCount_ = 0;
-    int requiredArrests_ = 0;
+    native::GRaceParameters* m_eventIdentity = nullptr;
+    int m_mode = static_cast<int>(PoliceRaceMode::None);
+    PoliceRaceOutcome m_outcome = PoliceRaceOutcome::Inactive;
+    int m_opponentCount = 0;
+    int m_arrestedCount = 0;
+    int m_escapedCount = 0;
+    int m_disabledCount = 0;
+    int m_requiredArrests = 0;
 };
 } // namespace cpa

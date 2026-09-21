@@ -15,7 +15,7 @@ void CPA_THISCALL CPlatformSystem::HookHudTick(
     std::uint32_t argument2
 )
 {
-    g_pGame->pHUD->OnHudTick(self, argument1, argument2);
+    g_pGame->OnHudTick(self, argument1, argument2);
 }
 
 void* CPA_FASTCALL CPlatformSystem::HookHudPackageLoad(

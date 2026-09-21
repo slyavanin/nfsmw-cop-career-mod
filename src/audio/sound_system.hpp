@@ -72,6 +72,12 @@ public:
 
     nfs::ActiveVehicleAudioList GetVehicleAudio() const;
     CSoundSystem() = default;
+    void SuppressLostVisualUntil(
+        DWORD until)
+    {
+        State().m_dwSuppressLostVisualUntil = until;
+    }
+
     CSoundSystem(const CSoundSystem&) = delete;
     CSoundSystem& operator=(const CSoundSystem&) = delete;
 

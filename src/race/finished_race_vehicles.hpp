@@ -1,0 +1,38 @@
+#pragma once
+
+#include "world/world_vehicle_ref.hpp"
+#include "race/race_constants.hpp"
+#include "race/race_status.hpp"
+#include "vehicle/vehicle.hpp"
+#include "game/game_hooks.hpp"
+
+#include <array>
+
+namespace cpa
+{
+class CWorldSystem;
+}
+
+namespace cpa::runtime
+{
+// Owns retained stops and despawn requests, identified by world generation/handle.
+class FinishedRaceVehicles final
+{
+public:
+    void Reset();
+    void ReleaseForRace(
+        const nfs::GRaceStatusView& race, CWorldSystem& world, hooks::VehicleForceStopOffFn releaseStop);
+    void Stop(const nfs::ISimableView& simable, CWorldSystem& world, DWORD now);
+    void Update(CWorldSystem& world, DWORD now, void (*log)(const char*));
+    bool Contains(native::IVehicle* vehicle, const CWorldSystem& world) const;
+
+private:
+    struct Entry
+    {
+        WorldVehicleRef reference;
+        DWORD finishedAt = 0;
+        bool despawnRequested = false;
+    };
+    std::array<Entry, kMaxRaceEntries> m_entries{};
+};
+} // namespace cpa::runtime

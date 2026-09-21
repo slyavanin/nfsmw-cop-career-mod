@@ -97,35 +97,21 @@ void CHudSystem::SetPolicePlayerMinimapClassification(bool enabled)
     );
 }
 
-void CHudSystem::OnHudTick(native::HudWidgetArray* self, std::uint32_t argument1, std::uint32_t argument2)
+void CHudSystem::PrepareNativeTick()
 {
-    g_pGame->RefreshWorld();
-    auto hud = GetWidgets(self);
     TryActivatePendingPoliceHud();
     InstallAbilityKeyPatches();
-    g_pGame->pPursuit->UpdateController();
-    g_pGame->pSound->UpdatePoliceSirenBackingState();
-    g_pGame->pSound->UpdatePlayerSirenMixer();
+}
+
+void CHudSystem::SynchronizePursuitBoard(
+    CHudWidgetArray& hud)
+{
     UpdateNativePolicePursuitBoardModel(hud);
-    g_pGame->pPlatform->Hooks().m_pHudTick(self, argument1, argument2);
-    g_pGame->RefreshWorld();
-    g_pGame->pPhone->Update();
-    // The stock HUD dispatcher looks up the local player's pursuit. Bind
-    // the board back to the focused AI racer's pursuit after that pass too;
-    // the corrected model is then consumed at the start of the next frame.
-    UpdateNativePolicePursuitBoardModel(hud);
-    // The stock tick may begin a world transition (or switch an active race
-    // to STANDINGS) and then stop ticking this widget. Perform the complete
-    // inactive transition now; waiting for a next frame can leave the old
-    // AIPursuit referenced by PlayerCar and SoundAI indefinitely.
-    if (!g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) || !g_pGame->pWorld->IsAvailable())
-    {
-        InterlockedExchange(&g_pGame->pPursuit->State().m_bPoliceRuntimeActive, 0L);
-        g_pGame->pPursuit->UpdateController();
-    }
-    // A completed race can switch to STANDINGS inside the stock tick. There
-    // may be no next HUD tick, so apply the new inactive state immediately.
-    g_pGame->pSound->UpdatePlayerSirenMixer();
+}
+
+bool CHudSystem::UpdatePresentation(
+    CHudWidgetArray& hud)
+{
     const DWORD panelNow = GetTickCount();
     if (m_racePanelTick && g_pGame->pRace->PoliceArrestRaceActive() && !g_pGame->pSound->IsGameAudioPaused())
     {
@@ -142,24 +128,21 @@ void CHudSystem::OnHudTick(native::HudWidgetArray* self, std::uint32_t argument1
         m_hud.HideCustomTargetPanel();
         hud.GetPursuitBoard().SetMilestones({});
         hud.GetGenericMessage().HideText();
-        g_pGame->pRace->ShowPendingPostRaceResults(hud);
-        return;
+        return true;
     }
-    if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() && (
-            g_pGame->pWorld->IsAvailable() || g_pGame->pRace->State().m_bPostRaceResultsPending))
+    if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer()
+        && (g_pGame->pWorld->IsAvailable() || g_pGame->pRace->HasPendingResults()))
     {
         if (m_hud.ShowArrestExperience(hud))
         {
-            return;
+            return false;
         }
     }
     else
     {
         m_hud.ClearArrestExperience();
     }
-    // This must remain the final operation. EShowResults synchronously
-    // replaces the frontend package, invalidating the current HUD object.
-    g_pGame->pRace->ShowPendingPostRaceResults(hud);
+    return true;
 }
 
 void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::uint32_t category)
@@ -565,7 +548,6 @@ void CHudSystem::OnPoliceArrestRecorded(const PoliceArrestEvent& event)
 void CHudSystem::OnPolicePlayerBindingStarted()
 {
     m_hud.GetState().m_szStatusText[0] = '\0';
-    m_hud.GetState().m_dwNextTelemetry = 0;
     m_hud.GetState().m_pLastDebugTarget = nullptr;
     SetPolicePlayerMinimapClassification(true);
 }
@@ -1074,8 +1056,9 @@ void CHudSystem::ApplyPursuitHud(CHudWidgetArray& hud)
     }
     // Leaving Racing is not permission to show its widgets: PhotoFinish and
     // free roam still retain the package. Restore only for a playable racer race.
-    else if (raceStatus.GetPlayMode() == nfs::eRPM_Racing && !resultsOpen && !g_pGame->pRace->State().
-             m_bPostRaceResultsPending && !g_pGame->pSound->IsGameAudioPaused() && !Hud().IsServiceScreenActive())
+    else if (
+        raceStatus.GetPlayMode() == nfs::eRPM_Racing && !resultsOpen && !g_pGame->pRace->HasPendingResults()
+        && !g_pGame->pSound->IsGameAudioPaused() && !Hud().IsServiceScreenActive())
     {
         m_hud.RestoreStockRaceBoard();
     }

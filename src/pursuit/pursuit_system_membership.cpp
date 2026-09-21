@@ -348,7 +348,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
     }
     if (targetSwitchCompleted)
     {
-        g_pGame->pHUD->Hud().GetState().m_szStatusText[0] = '\0';
+        g_pGame->pHUD->ClearTargetStatus();
         g_pGame->pPlatform->LogMessage("police-player pursuit target switch completed");
     }
 }

@@ -2,6 +2,7 @@
 #include "core/listeners.hpp"
 #include "pursuit/arrest_listener.hpp"
 #include "world/world_listener.hpp"
+#include "race/race_status.hpp"
 
 #include "pursuit/backup/backup_component.hpp"
 #include "pursuit/targeting_component.hpp"
@@ -21,6 +22,13 @@
 namespace cpa::runtime
 {
 using PursuitTargetContext = PursuitTarget;
+
+enum class RacePursuitRequestResult
+{
+    NoRequest,
+    Deferred,
+    Started
+};
 
 // Owns pursuit rules, target selection, backup and world-transition cleanup.
 // Coordinates the gameplay update in the native callback order.
@@ -81,14 +89,22 @@ public:
         return m_pursuitContinuation;
     }
 
-    PursuitState& State()
+    void ReleaseRaceArrests(const nfs::GRaceStatusView& race);
+    bool ObservePursuitKey(bool down);
+    bool RefreshJoinRetry(DWORD now);
+    void ReleaseResolvedRaceTarget();
+    RacePursuitRequestResult TryStartRacePursuit(
+        native::IVehicle* playerVehicle, native::ISimable* playerSimable, bool keyPressed, bool automatic);
+    void CompleteRacePursuit(bool victory);
+    void ReconcileWorldAvailability();
+    void SetBarrierFilterSupported(
+        bool supported)
     {
-        return m_pursuitState;
+        m_pursuitState.m_bBarrierFilterSupported = supported;
     }
-
-    const PursuitState& State() const
+    bool IsBarrierFilterSupported() const
     {
-        return m_pursuitState;
+        return m_pursuitState.m_bBarrierFilterSupported;
     }
 
     void SynchronizePlayerPursuitSight();
@@ -140,6 +156,7 @@ private:
     CPolicePursuit m_pursuit;
     CPolicePursuitContinuation m_pursuitContinuation;
     PursuitState m_pursuitState;
+    DWORD m_nextTelemetryAt = 0;
     bool m_leaveRequested = false;
     std::uint32_t m_leaveWorldGeneration = 0;
 };

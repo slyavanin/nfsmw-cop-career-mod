@@ -171,8 +171,8 @@ DWORD CGame::Initialize()
     pPlatform->HookInstaller().InstallSoundControlFlagHook();
     pPlatform->HookInstaller().InstallNotifyRaceFinishedDetour();
     pPlatform->HookInstaller().InstallKnockoutRacerDetour();
-    pPursuit->State().m_bBarrierFilterSupported = pPhysics->pPlayerBarriers->IsSupported();
-    if (pPlatform->Configuration().m_bIgnoreTrackBarriers && !pPursuit->State().m_bBarrierFilterSupported)
+    pPursuit->SetBarrierFilterSupported(pPhysics->pPlayerBarriers->IsSupported());
+    if (pPlatform->Configuration().m_bIgnoreTrackBarriers && !pPursuit->IsBarrierFilterSupported())
     {
         pPlatform->DebugWrite("player collision layout unavailable; track-barrier bypass disabled");
     }

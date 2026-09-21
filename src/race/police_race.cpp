@@ -95,6 +95,11 @@ PoliceRaceController& CPoliceRace::GetRules()
     return m_rules;
 }
 
+const PoliceRaceController& CPoliceRace::GetRules() const
+{
+    return m_rules;
+}
+
 SPoliceRaceRuntime& CPoliceRace::GetRuntime()
 {
     return m_runtime;

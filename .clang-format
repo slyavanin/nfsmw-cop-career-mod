@@ -5,7 +5,7 @@ AccessModifierOffset: -4
 AlignAfterOpenBracket: AlwaysBreak
 AlignConsecutiveAssignments: false
 AlignConsecutiveDeclarations: false
-AlignOperands: true
+AlignOperands: DontAlign
 AlignTrailingComments: true
 AllowShortBlocksOnASingleLine: false
 AllowShortFunctionsOnASingleLine: None
@@ -32,12 +32,13 @@ BraceWrapping:
   SplitEmptyRecord: true
   SplitEmptyNamespace: true
 BreakBeforeBraces: Custom
+BreakBeforeBinaryOperators: NonAssignment
 BreakConstructorInitializers: AfterColon
 BreakConstructorInitializersBeforeComma: false
 BreakFunctionDefinitionParameters: true
 ColumnLimit: 120
 ConstructorInitializerAllOnOneLineOrOnePerLine: false
-ContinuationIndentWidth: 0
+ContinuationIndentWidth: 4
 IncludeCategories: 
   - Regex: '^<.*'
     Priority: 1
@@ -53,6 +54,8 @@ MacroBlockBegin: ''
 MacroBlockEnd: ''
 MaxEmptyLinesToKeep: 2
 PackConstructorInitializers: Never
+PenaltyBreakBeforeMemberAccess: 1000
+PenaltyReturnTypeOnItsOwnLine: 1000
 PointerAlignment: Left
 ReferenceAlignment: Left
 SortIncludes: false

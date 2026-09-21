@@ -13,11 +13,11 @@
 #include "race/police_objective_settings.hpp"
 #include "race/police_race_controller.hpp"
 #include "race/race_state.hpp"
-#include "world/world_vehicle_ref.hpp"
+#include "race/race_results_presentation.hpp"
+#include "race/finished_race_vehicles.hpp"
 
 #include "race/race_constants.hpp"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
@@ -56,25 +56,25 @@ public:
     CRaceSystem(const CRaceSystem&) = delete;
     CRaceSystem& operator=(const CRaceSystem&) = delete;
 
-    CPoliceRace& Race()
-    {
-        return m_race;
-    }
-
     const CPoliceRace& Race() const
     {
         return m_race;
     }
 
-    RaceState& State()
+    bool RecordArrestedOpponent(
+        native::GRaceParameters* event, native::ISimable* racer)
     {
-        return m_raceState;
+        return m_race.AddArrestedOpponent(event, racer);
     }
 
-    const RaceState& State() const
+    void ResetObjective()
     {
-        return m_raceState;
+        m_race.Reset();
     }
+
+    bool IsGameplayReady() const;
+    void SynchronizeGameplayReadiness();
+    bool HasPendingResults() const;
 
     nfs::GRaceStatusView GetStatus() const;
 
@@ -153,24 +153,25 @@ private:
     int CurrentRaceType();
     bool IsRaceOpponent(native::ISimable* racerSimable, native::ISimable* playerSimable);
     PoliceRaceRoster ReadPoliceRaceRoster(native::ISimable* playerSimable);
+    struct RaceResultPublication
+    {
+        int arrested = 0;
+        int finished = 0;
+    };
+    RaceResultPublication PublishResolvedOpponents(const nfs::GRaceStatusView& race, native::ISimable* playerSimable);
+    void CommitCareerResult(const nfs::GRaceStatusView& race, bool victory);
     void FinalizePoliceRace(native::ISimable* playerSimable, bool victory);
     void ResolveLastKnockoutRacer(native::ISimable* playerSimable);
 
-    struct FinishedVehicle
-    {
-        WorldVehicleRef reference;
-        DWORD finishedAt = 0;
-        bool despawnRequested = false;
-    };
-
-    bool IsCurrentFinishedVehicle(const FinishedVehicle& entry) const;
     void StopFinishedVehicle(native::ISimable* simable);
-    std::array<FinishedVehicle, kMaxRaceEntries> m_finishedVehicles{};
+    FinishedRaceVehicles m_finishedVehicles;
 
     native::GRaceParameters* m_observedRaceEvent = nullptr;
     bool m_observedRacing = false;
 
     CPoliceRace m_race;
-    RaceState m_raceState;
+    RaceStartState m_start;
+    BossOperationState m_boss;
+    RaceResultsPresentation m_results;
 };
 } // namespace cpa::runtime

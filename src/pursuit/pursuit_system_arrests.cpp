@@ -305,7 +305,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         return;
     }
 
-    g_pGame->pSound->State().m_dwSuppressLostVisualUntil = now + kLostVisualHandoffSuppressionMs;
+    g_pGame->pSound->SuppressLostVisualUntil(now + kLostVisualHandoffSuppressionMs);
 
     auto* target = m_targeting.FindPursuitTarget(g_pGame->pPlayer->Session().activeTarget);
     if (!target || target->worldGeneration != g_pGame->pPlayer->Session().activeWorldGeneration || !m_targeting.
@@ -424,10 +424,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     g_pGame->pSound->SynchronizePoliceRadioContext();
     if (CommitRacerBust(racerVehicle))
     {
-        const bool recorded = g_pGame->pRace->Race().AddArrestedOpponent(
-            g_pGame->pRace->RaceParameters(),
-            target->simable
-        );
+        const bool recorded = g_pGame->pRace->RecordArrestedOpponent(g_pGame->pRace->RaceParameters(), target->simable);
         if (recorded)
         {
             RecordPlayerArrest(*target, arrestHeat);
@@ -457,10 +454,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     }
     if (!m_pursuit.GetArrest().m_bStopGoalAssigned)
     {
-        const bool recorded = g_pGame->pRace->Race().AddArrestedOpponent(
-            g_pGame->pRace->RaceParameters(),
-            target->simable
-        );
+        const bool recorded = g_pGame->pRace->RecordArrestedOpponent(g_pGame->pRace->RaceParameters(), target->simable);
         if (recorded)
         {
             RecordPlayerArrest(*target, arrestHeat);
