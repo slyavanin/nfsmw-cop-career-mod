@@ -53,8 +53,10 @@ VehiclePopulation* Population = nullptr;
 
 bool RetainPopulationVehicle(const IVehicleView& vehicle)
 {
-    return Population && g_pGame->pRace->GetStatus().IsFreeroam() && g_pGame->pWorld->IsAvailable() && Population->
-           KeepsVehicle(vehicle);
+    return Population 
+    && g_pGame->pRace->GetStatus().IsFreeroam() 
+    && g_pGame->pWorld->IsAvailable() 
+    && Population->KeepsVehicle(vehicle);
 }
 
 bool Supported()
@@ -80,8 +82,11 @@ bool NoticeablePosition(const IVehicleView& player, const Vector3& position, flo
     const float dx = position.x - origin->x, dz = position.z - origin->z;
     const float distance = std::sqrt(dx * dx + dz * dz);
     const float length = std::sqrt(forward.x * forward.x + forward.z * forward.z);
-    return std::isfinite(distance) && distance >= kMinimumSpawnDistanceMeters && distance <= maximumDistance && length >
-           kHeadingLengthEpsilon && (dx * forward.x + dz * forward.z) >= kMinimumForwardProjection * distance * length;
+    return std::isfinite(distance) 
+    && distance >= kMinimumSpawnDistanceMeters 
+    && distance <= maximumDistance 
+    && length > kHeadingLengthEpsilon 
+    && (dx * forward.x + dz * forward.z) >= kMinimumForwardProjection * distance * length;
 }
 
 bool SpawnPosition(

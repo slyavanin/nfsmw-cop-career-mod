@@ -295,10 +295,9 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     }
     EnforceFreeRoamArrests(now);
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
-    const bool busted = g_pGame->pPlayer->Session().IsActive() && g_pGame->pAI->GetPursuit(pursuit).IsValid() && (
-                            debugArrest || g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->GetPursuit(
-                                pursuit
-                            ).GetPursuitStatus() == PursuitStatus::Busted);
+    const bool busted = g_pGame->pPlayer->Session().IsActive()
+    && g_pGame->pAI->GetPursuit(pursuit).IsValid()
+    && (debugArrest || g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->GetPursuit(pursuit).GetPursuitStatus() == PursuitStatus::Busted);
     if (!busted)
     {
         ResetBustedAiStopState();
@@ -358,8 +357,9 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         }
         target->milestoneArrest.heat = arrestHeat;
     }
-    const bool raceArrest = target->source == EPursuitTargetSource::Race && g_pGame->pRace->PoliceArrestRaceActive() &&
-                            g_pGame->pRace->RaceParameters() != nullptr;
+    const bool raceArrest = target->source == EPursuitTargetSource::Race
+    && g_pGame->pRace->PoliceArrestRaceActive()
+    && g_pGame->pRace->RaceParameters() != nullptr;
     if (!raceArrest)
     {
         if (target->source != EPursuitTargetSource::FreeRoam)
