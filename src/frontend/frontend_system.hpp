@@ -1,5 +1,8 @@
 #pragma once
 
+#include "core/listeners.hpp"
+#include "frontend/frontend_listener.hpp"
+
 #include "career/frontend/police_career_menu.hpp"
 #include "frontend/feng_package.hpp"
 #include "frontend/feng_screen_factory_registry.hpp"
@@ -21,9 +24,12 @@ class CFrontendSystem final
     nfs::CFrontendDialog m_dialog;
     nfs::CQuickRaceOptions m_quickRaceOptions;
     nfs::CGameLanguage m_language;
+    Listeners<IFrontendListener> m_listeners;
 
 public:
     CFrontendSystem() = default;
+    void AddListener(IFrontendListener* listener) { m_listeners.AddListener(listener); }
+    void RemoveListener(IFrontendListener* listener) { m_listeners.RemoveListener(listener); }
     CFrontendSystem(const CFrontendSystem&) = delete;
     CFrontendSystem& operator=(const CFrontendSystem&) = delete;
 

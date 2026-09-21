@@ -105,6 +105,7 @@ set(CPA_GAME_SOURCES
         src/camera/camera.hpp
 
         # career
+        src/career/career_listener.hpp
         src/career/fe_career_record.cpp
         src/career/fe_career_record.hpp
         src/career/sms_context.cpp
@@ -203,6 +204,7 @@ set(CPA_GAME_SOURCES
         src/frontend/frontend_dialog.hpp
         src/frontend/frontend_system.cpp
         src/frontend/frontend_system.hpp
+        src/frontend/frontend_listener.hpp
         src/frontend/grid_menu.cpp
         src/frontend/grid_menu.hpp
         src/frontend/icon_scroller_menu_framework.cpp
@@ -340,6 +342,7 @@ set(CPA_GAME_SOURCES
         src/player/player_role.hpp
         src/player/player_system.cpp
         src/player/player_system.hpp
+        src/player/player_listener.hpp
         src/player/police_player.cpp
         src/player/police_player.hpp
         src/player/police_player_context.hpp
@@ -385,6 +388,7 @@ set(CPA_GAME_SOURCES
         src/pursuit/pursuit_state.hpp
         src/pursuit/pursuit_system.cpp
         src/pursuit/pursuit_system.hpp
+        src/pursuit/arrest_listener.hpp
         src/pursuit/pursuit_system_arrests.cpp
         src/pursuit/pursuit_system_membership.cpp
         src/pursuit/pursuit_target.hpp
@@ -438,6 +442,7 @@ set(CPA_GAME_SOURCES
         src/race/race_status_enums.hpp
         src/race/race_system.cpp
         src/race/race_system.hpp
+        src/race/race_listener.hpp
         src/race/race_vehicle_cache.cpp
         src/race/race_vehicle_cache.hpp
         src/race/racer_catchup.cpp

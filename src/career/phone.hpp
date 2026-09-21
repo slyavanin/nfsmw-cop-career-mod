@@ -1,4 +1,5 @@
 #pragma once
+#include "frontend/frontend_listener.hpp"
 #include "platform/borrowed_sources.hpp"
 
 #include "core/serializer.hpp"
@@ -28,7 +29,7 @@ static_assert(sizeof(PhoneMessage) == 4);
 
 // Process-lifetime interface to the native phone. No career rules, message
 // ranges, text or persistence policy. Use on the frontend/gameplay thread.
-class Phone final
+class Phone final : public IFrontendListener
 {
 public:
     Phone() = default;
@@ -44,6 +45,7 @@ public:
                         SessionSource session, SaveMessages save, void* owner);
     void RemoveMessageSource(void* owner);
     void Update();
+    void OnFrontendStartupCompleted() override { Update(); }
     void SetOriginalMessageLookup(const void* lookup);
     PhoneMessage* FindMessage(void* nativeCareer, unsigned id) const;
     bool CanQueueMessage() const;

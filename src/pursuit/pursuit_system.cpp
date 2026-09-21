@@ -366,7 +366,6 @@ void CPursuitSystem::UpdateController()
         if (heldPoliceRole)
         {
             g_pGame->pSound->UpdatePlayerPoliceLights(g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle, false);
-            g_pGame->pHUD->SetPolicePlayerMinimapClassification(false);
             DetachPlayerFromPursuit();
             ReleasePolicePlayerRequestState();
             RestorePlayerBarrierFilter();
@@ -378,7 +377,6 @@ void CPursuitSystem::UpdateController()
             m_pursuit.GetDetection().m_nAcceptedWorldGeneration = 0;
             m_pursuit.GetDetection().m_bPursuitKeyWasDown = false;
             m_pursuit.GetDetection().m_dwNextRequest = 0;
-            g_pGame->pHUD->Hud().GetState().m_szStatusText[0] = '\0';
             ResetBustedAiStopState();
             m_pursuit.PendingVehicle().Exchange(nullptr);
             g_pGame->pPlayer->PolicePlayer().GetPursuitAI().StartPatrol();
@@ -389,12 +387,12 @@ void CPursuitSystem::UpdateController()
             g_pGame->pPlayer->PolicePlayer().GetPursuitAI().pursuitTarget = m_pursuit.PlayerTarget();
             g_pGame->pPlayer->PolicePlayer().SetAIObject(nullptr);
             g_pGame->pPlayer->PolicePlayer().GetAttachable().Reset();
-            g_pGame->pSound->Siren().GetDiagnostics().m_bControllerDumped = false;
             g_pGame->pPlatform->LogMessage(
                 policeMode ? "police-player runtime detached for world transition" : "police-player mode ended"
             );
         }
         g_pGame->pPlayer->Lifecycle().Detach();
+        if (heldPoliceRole) g_pGame->pPlayer->NotifyPolicePlayerDetached();
         return;
     }
     if (g_pGame->pPlayer->PolicePlayer().IsBound() && !g_pGame->pPlayer->PolicePlayer().IsBoundTo(
@@ -473,9 +471,6 @@ void CPursuitSystem::UpdateController()
         m_pursuit.TargetCount() = retainedCount;
         m_pursuit.FocusTarget() = nullptr;
         m_pursuit.NextRetargetTime() = 0;
-        g_pGame->pHUD->Hud().GetState().m_szStatusText[0] = '\0';
-        g_pGame->pHUD->Hud().GetState().m_dwNextTelemetry = 0;
-        g_pGame->pHUD->Hud().GetState().m_pLastDebugTarget = nullptr;
         m_pursuit.GetDetection().m_pSpeedingCandidate = nullptr;
         m_pursuit.GetDetection().m_nCandidateWorldGeneration = 0;
         m_pursuit.GetDetection().m_dwCandidateSince = 0;
@@ -484,7 +479,7 @@ void CPursuitSystem::UpdateController()
         m_pursuit.GetDetection().m_bPursuitKeyWasDown = false;
         m_pursuit.GetDetection().m_dwNextRequest = 0;
         m_pursuit.PendingVehicle().Exchange(nullptr);
-        g_pGame->pHUD->SetPolicePlayerMinimapClassification(true);
+        g_pGame->pPlayer->NotifyPolicePlayerBindingStarted();
         if (g_pGame->pRace->GetStatus().IsFreeroam() && m_pursuitContinuation.IsSuspended())
         {
             m_pursuitContinuation.BeginResolve(g_pGame->pWorld->GetGeneration(), GetTickCount());

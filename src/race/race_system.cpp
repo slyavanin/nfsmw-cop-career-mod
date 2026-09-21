@@ -703,6 +703,7 @@ void CRaceSystem::SynchronizeRaceLifecycle()
     m_race.Reset();
     m_raceState = {};
     g_pGame->pPlatform->LogMessage("new race interval: cleared previous police results and retained racer stops");
+    m_listeners.NotifyListeners([](IRaceListener& listener) { listener.OnRaceIntervalStarted(); });
 }
 
 void CRaceSystem::UpdateFinishedVehicles(DWORD now)
@@ -972,9 +973,11 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     m_raceState.m_dwRaceDefeatMessageAt = 0;
     m_raceState.m_bPostRaceResultsPending = true;
     m_race.GetRuntime().m_bResolutionInProgress = false;
-    g_pGame->pHUD->CaptureRaceResult(victory, m_race.GetRules().ArrestedCount(),
-                                    m_race.GetFinishedOpponentCount());
     m_race.GetRules().MarkFinalized();
+    const PoliceRaceResultEvent result{
+        victory, m_race.GetRules().ArrestedCount(), m_race.GetFinishedOpponentCount(),
+        m_race.GetRules().OpponentCount(), g_pGame->pCareer->PoliceCareerProfile().State().nExperience};
+    m_listeners.NotifyListeners([&result](IRaceListener& listener) { listener.OnPoliceRaceResult(result); });
 
     // The frontend consumes the summary asynchronously. Preserve the
     // event-scoped finish roster until GRaceStatus leaves this world;

@@ -1,5 +1,6 @@
 #include "frontend/frontend_system.hpp"
 #include "game/game.hpp"
+#include "hud/police_hud.hpp"
 #include "hud/race_hud.hpp"
 
 namespace cpa
@@ -46,11 +47,10 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
     if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
     {
         const char* name = game::Field<const char*>(package, game::layout::FEPackageName);
-        if (g_pGame->pPlatform->pMemory->IsReadable(name, 32) && g_pGame->pHUD->Hud().IsServicePackage(name))
+        if (g_pGame->pPlatform->pMemory->IsReadable(name, 32) && CPoliceHUD::IsServicePackage(name))
         {
             // The service frontend may stop HUD ticks immediately on entry.
-            g_pGame->pHUD->Hud().HideCustomTargetPanel();
-            g_pGame->pSound->OnServiceFrontendOpening();
+            m_listeners.NotifyListeners([](IFrontendListener& listener) { listener.OnServiceFrontendOpening(); });
             if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
                 nfs::RaceHud().SetMilestonesVisible(false);
         }
@@ -88,7 +88,8 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
         const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
         if (g_pGame->pPlatform->pMemory->IsReadable(name, sizeof("Car_Select.fng")))
         {
-            g_pGame->pCareer->pGarage->OnPackageStarting(name);
+            m_listeners.NotifyListeners([name](IFrontendListener& listener)
+            { listener.OnFrontendPackageStarting(name); });
         }
     }
     const bool started = g_pGame->pPlatform->Hooks().m_pFEPackageStartup
@@ -99,14 +100,13 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
         const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
         if (g_pGame->pPlatform->pMemory->IsReadable(name, sizeof("Car_Select.fng")))
         {
-            m_dialog.OnPackageReady(name);
-            g_pGame->pHUD->OnFrontendPackageReady(name);
-            g_pGame->pCareer->pGarage->OnPackageReady(name);
+            m_listeners.NotifyListeners([name](IFrontendListener& listener)
+            { listener.OnFrontendPackageReady(name); });
         }
     }
     if (started)
     {
-        g_pGame->pPhone->Update();
+        m_listeners.NotifyListeners([](IFrontendListener& listener) { listener.OnFrontendStartupCompleted(); });
     }
     return started;
 }

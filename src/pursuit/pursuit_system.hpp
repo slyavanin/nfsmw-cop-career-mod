@@ -1,4 +1,6 @@
 #pragma once
+#include "core/listeners.hpp"
+#include "pursuit/arrest_listener.hpp"
 #include "world/world_listener.hpp"
 
 #include "pursuit/backup/backup_component.hpp"
@@ -26,11 +28,14 @@ class CPursuitSystem final : public IWorldListener
 {
     TargetingComponent m_targeting;
     BackupComponent m_backup;
+    Listeners<IPoliceArrestListener> m_arrestListeners;
 
 public:
     TargetingComponent* const pTargeting = &m_targeting;
     BackupComponent* const pBackup = &m_backup;
     CPursuitSystem() = default;
+    void AddListener(IPoliceArrestListener* listener) { m_arrestListeners.AddListener(listener); }
+    void RemoveListener(IPoliceArrestListener* listener) { m_arrestListeners.RemoveListener(listener); }
     void OnWorldGenerationChanged(std::uint32_t previous, std::uint32_t) override
     {
         // Native detach must remain in its safe post-AICopManager phase.

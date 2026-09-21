@@ -1,4 +1,6 @@
 #pragma once
+#include "frontend/frontend_listener.hpp"
+#include "player/player_listener.hpp"
 #include "platform/mw05/types.hpp"
 namespace game
 {
@@ -33,7 +35,7 @@ struct SoundAiRegistrationUpdate;
 namespace cpa::runtime
 {
 // Coordinates police siren, lights, radio and music through native audio adapters.
-class CSoundSystem final
+class CSoundSystem final : public IFrontendListener, public IPolicePlayerListener
 {
     nfs::SoundAiFacade m_soundAI;
     nfs::CInteractiveMusicFlow m_interactiveMusic;
@@ -109,7 +111,8 @@ public:
     bool PolicePlayerEmergencyEquipmentActive();
     bool IsGameAudioPaused();
     void UpdatePlayerSirenMixer();
-    void OnServiceFrontendOpening();
+    void OnServiceFrontendOpening() override;
+    void OnPolicePlayerDetached() override { m_siren.GetDiagnostics().m_bControllerDumped = false; }
     void OnSetSoundControlFlag(int enabled, int flagIndex, int source);
     void UpdatePoliceSirenBackingState();
     bool

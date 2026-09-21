@@ -1,5 +1,8 @@
 #pragma once
 
+#include "core/listeners.hpp"
+#include "career/career_listener.hpp"
+
 #include "career/career_constants.hpp"
 #include "core/serializer.hpp"
 #include "platform/critical_section.hpp"
@@ -70,6 +73,8 @@ public:
     };
 
     bool Install(TLog pLog);
+    void AddListener(IPoliceCareerListener* listener) { m_listeners.AddListener(listener); }
+    void RemoveListener(IPoliceCareerListener* listener) { m_listeners.RemoveListener(listener); }
 
     bool IsInstalled() const
     {
@@ -113,6 +118,9 @@ public:
     static bool BuildSidecarPath(const char* szNativePath, char* szSidecarPath, std::size_t nSidecarPathSize);
 
 private:
+    Listeners<IPoliceCareerListener> m_listeners;
+    PoliceCareerProgressEvent CaptureProgressLocked(std::uint8_t completedMilestones = 0) const;
+    void NotifyProgress(const PoliceCareerProgressEvent& event);
     // Acquire before m_lock: serialize snapshots, file publication and activation.
     CriticalSection m_saveLock;
     using TCreateFileA = HANDLE(WINAPI*)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);

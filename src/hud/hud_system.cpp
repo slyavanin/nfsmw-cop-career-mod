@@ -681,20 +681,19 @@ bool CHudSystem::UpdateRacePanel()
     return m_hud.UpdateRacePanel(model);
 }
 
-void CHudSystem::CaptureRaceResult(bool victory, int arrested, int escaped)
+void CHudSystem::OnPoliceRaceResult(const PoliceRaceResultEvent& event)
 {
     m_raceResult = {};
     std::snprintf(m_raceResult.title, sizeof(m_raceResult.title), "%s",
                   RaceLabel("INTERCEPTION", L"ИТОГИ ПЕРЕХВАТА").c_str());
     std::snprintf(m_raceResult.count, sizeof(m_raceResult.count), "%s",
-                  victory ? RaceLabel("OPERATION SUCCESS", L"ОПЕРАЦИЯ УСПЕШНА").c_str()
-                          : RaceLabel("OPERATION FAILED", L"ОПЕРАЦИЯ ПРОВАЛЕНА").c_str());
+                  event.victory ? RaceLabel("OPERATION SUCCESS", L"ОПЕРАЦИЯ УСПЕШНА").c_str()
+                                : RaceLabel("OPERATION FAILED", L"ОПЕРАЦИЯ ПРОВАЛЕНА").c_str());
     std::snprintf(m_raceResult.rows[0], sizeof(m_raceResult.rows[0]), "%s: %d/%d",
-                  RaceLabel("ARRESTED", L"ЗАДЕРЖАНО").c_str(), arrested,
-                  g_pGame->pRace->Race().GetRules().OpponentCount());
+                  RaceLabel("ARRESTED", L"ЗАДЕРЖАНО").c_str(), event.arrested, event.opponents);
     std::snprintf(m_raceResult.rows[1], sizeof(m_raceResult.rows[1]), "%s: %d",
-                  RaceLabel("ESCAPED", L"УШЛО").c_str(), escaped);
-    const auto experience = g_pGame->pCareer->PoliceCareerProfile().State().nExperience;
+                  RaceLabel("ESCAPED", L"УШЛО").c_str(), event.escaped);
+    const auto experience = event.totalExperience;
     std::snprintf(m_raceResult.rows[2], sizeof(m_raceResult.rows[2]), "%s: %02lu:%02lu",
                   RaceLabel("TIME", L"ВРЕМЯ").c_str(), static_cast<unsigned long>(m_racePanelElapsed / 60000u),
                   static_cast<unsigned long>((m_racePanelElapsed / 1000u) % 60u));
@@ -706,6 +705,36 @@ void CHudSystem::CaptureRaceResult(bool victory, int arrested, int escaped)
     // widgets visible during the transition to the results frontend.
     m_hud.SuppressStockRaceBoard();
     m_hud.HideRacePanel();
+}
+
+void CHudSystem::OnPoliceArrestRecorded(const PoliceArrestEvent& event)
+{
+    m_hud.QueueArrestExperience(event.displayName, event.awardedExperience);
+}
+
+void CHudSystem::OnPolicePlayerBindingStarted()
+{
+    m_hud.GetState().m_szStatusText[0] = '\0';
+    m_hud.GetState().m_dwNextTelemetry = 0;
+    m_hud.GetState().m_pLastDebugTarget = nullptr;
+    SetPolicePlayerMinimapClassification(true);
+}
+
+void CHudSystem::OnRaceIntervalStarted()
+{
+    m_hasRaceResult = false;
+    m_raceResult = {};
+    m_racePanelElapsed = 0;
+    m_racePanelTick = 0;
+    m_panelEvent = g_pGame->pRace->GetStatus().GetParameters();
+    std::memset(m_raceNames, 0, sizeof(m_raceNames));
+    m_raceStartingExperience = g_pGame->pCareer->PoliceCareerProfile().State().nExperience;
+}
+
+void CHudSystem::OnPolicePlayerDetached()
+{
+    SetPolicePlayerMinimapClassification(false);
+    m_hud.GetState().m_szStatusText[0] = '\0';
 }
 
 void CHudSystem::OnRaceResultsRefreshed()

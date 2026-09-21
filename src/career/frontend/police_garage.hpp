@@ -1,4 +1,5 @@
 #pragma once
+#include "frontend/frontend_listener.hpp"
 #include "platform/mw05/types.hpp"
 #include "vehicle/vehicle_prices.hpp"
 
@@ -14,7 +15,7 @@ class CPoliceCareerProfile;
 class CFrontendCareer;
 
 // Native frontend hooks; all database/UI work happens on the frontend thread.
-class CPoliceGarage final
+class CPoliceGarage final : public IFrontendListener
 {
 public:
     CPoliceGarage() = default;
@@ -28,6 +29,8 @@ public:
     std::uint32_t RecordCurrentVehicleArrest(float heat);
     void OnPackageStarting(const char* packageName);
     void OnPackageReady(const char* packageName);
+    void OnFrontendPackageStarting(const char* name) override { OnPackageStarting(name); }
+    void OnFrontendPackageReady(const char* name) override { OnPackageReady(name); }
 
 private:
     static bool OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price);

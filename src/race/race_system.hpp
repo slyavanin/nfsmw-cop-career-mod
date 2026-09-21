@@ -1,4 +1,6 @@
 #pragma once
+#include "core/listeners.hpp"
+#include "race/race_listener.hpp"
 #include "world/world_listener.hpp"
 
 #include "race/race_status.hpp"
@@ -27,8 +29,12 @@ using nfs::CHudWidgetArray;
 // Owns police race completion and the event-scoped, deferred results state.
 class CRaceSystem final : public IWorldListener
 {
+    Listeners<IRaceListener> m_listeners;
+
 public:
     CRaceSystem() = default;
+    void AddListener(IRaceListener* listener) { m_listeners.AddListener(listener); }
+    void RemoveListener(IRaceListener* listener) { m_listeners.RemoveListener(listener); }
     void OnWorldGenerationChanged(std::uint32_t previous, std::uint32_t) override
     {
         if (previous) OnWorldUnloading();

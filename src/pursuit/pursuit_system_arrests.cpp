@@ -1,6 +1,5 @@
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
-#include "career/frontend/police_milestones.hpp"
 #include "platform/mw05/types.hpp"
 
 #include "audio/sound_system.hpp"
@@ -222,11 +221,12 @@ float CPursuitSystem::ArrestRewardHeat(const PursuitTargetContext& target)
 
 void CPursuitSystem::RecordPlayerArrest(const PursuitTargetContext& target, float heat)
 {
-    static constexpr std::size_t kNameCapacity = 192;
-    char name[kNameCapacity]{};
+    PoliceArrestEvent event{};
+    event.target = target.worldVehicle;
+    event.heat = heat;
     const char* displayName = g_pGame->pVehicles->GetVehicle(target.vehicle).GetDisplayName();
-    lstrcpynA(name, displayName && *displayName ? displayName : "RACER", sizeof(name));
-    const auto awarded = g_pGame->pCareer->pGarage->RecordCurrentVehicleArrest(heat);
+    lstrcpynA(event.displayName, displayName && *displayName ? displayName : "RACER", sizeof(event.displayName));
+    event.awardedExperience = g_pGame->pCareer->pGarage->RecordCurrentVehicleArrest(heat);
     if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() &&
         g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile() &&
         (!g_pGame->pRace->GetStatus().IsRacing() ||
@@ -236,6 +236,7 @@ void CPursuitSystem::RecordPlayerArrest(const PursuitTargetContext& target, floa
         const auto before = profile.State();
         const auto completed = profile.RecordMilestoneArrest(
             target.milestoneProfile, target.milestoneBin, target.milestoneArrest);
+        event.completedMilestones = completed;
         const auto after = profile.State();
         const auto index = PoliceCampaignDirector::CaseIndexForBin(target.milestoneBin);
         char diagnostic[320]{};
@@ -249,13 +250,9 @@ void CPursuitSystem::RecordPlayerArrest(const PursuitTargetContext& target, floa
             index < PoliceCampaignCaseCount ? static_cast<unsigned>(after.nQuickMilestoneArrests[index]) : 0u,
             static_cast<unsigned>(completed));
         g_pGame->pPlatform->LogMessage(diagnostic);
-        if (completed)
-        {
-            career::NotifyMilestonesCompleted(completed);
-            g_pGame->pPlatform->LogMessage("Police service milestones completed by confirmed player arrest");
-        }
     }
-    g_pGame->pHUD->Hud().QueueArrestExperience(name, awarded);
+    m_arrestListeners.NotifyListeners([&event](IPoliceArrestListener& listener)
+    { listener.OnPoliceArrestRecorded(event); });
 }
 
 void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)

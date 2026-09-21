@@ -268,6 +268,18 @@ void CPoliceCareerProfile::SynchronizeSelectedCars(std::uint32_t nSelectedRacerC
     }
 }
 
+PoliceCareerProgressEvent CPoliceCareerProfile::CaptureProgressLocked(std::uint8_t completedMilestones) const
+{
+    return {StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath)),
+            m_state.nProgressGeneration, m_state.nExperience, m_state.ServiceBin(), completedMilestones, false};
+}
+
+void CPoliceCareerProfile::NotifyProgress(const PoliceCareerProgressEvent& event)
+{
+    m_listeners.NotifyListeners([&event](IPoliceCareerListener& listener)
+    { listener.OnPoliceCareerProgressChanged(event); });
+}
+
 PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
     bool bVictory,
     std::uint8_t nArrests,
@@ -278,6 +290,7 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
 )
 {
     PoliceCampaignResult result{};
+    PoliceCareerProgressEvent progress{};
     if (!m_bInstalled)
     {
         return result;
@@ -304,10 +317,13 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
             ++m_state.nProgressGeneration;
         }
     }
+    if (result.bChanged) progress = CaptureProgressLocked();
     LeaveCriticalSection(&m_lock);
-    if (result.bChanged && !FlushActive())
+    if (result.bChanged)
     {
-        Log("Police Career result is live but its sidecar flush failed");
+        progress.persisted = FlushActive();
+        if (!progress.persisted) Log("Police Career result is live but its sidecar flush failed");
+        NotifyProgress(progress);
     }
     return result;
 }
@@ -428,9 +444,16 @@ std::uint8_t CPoliceCareerProfile::RecordMilestoneArrest(
     EnterCriticalSection(&m_lock);
     const bool active = m_bActivePoliceProfile && m_state.nCurrentBin == bin && !m_state.nCampaignCompleted &&
         identity == StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath));
+    const auto previousGeneration = m_state.nProgressGeneration;
     const auto completed = active ? PoliceCampaignDirector::RecordMilestoneArrest(m_state, arrest) : 0u;
+    PoliceCareerProgressEvent progress{};
+    if (active) progress = CaptureProgressLocked(static_cast<std::uint8_t>(completed));
     LeaveCriticalSection(&m_lock);
-    if (active) FlushActive();
+    if (active)
+    {
+        progress.persisted = FlushActive();
+        if (progress.generation != previousGeneration) NotifyProgress(progress);
+    }
     return static_cast<std::uint8_t>(completed);
 }
 
@@ -442,6 +465,7 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
     }
     bool changed = false;
     std::uint32_t awarded = 0u;
+    PoliceCareerProgressEvent progress{};
     EnterCriticalSection(&m_lock);
     if (m_bActivePoliceProfile)
     {
@@ -482,10 +506,13 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
             changed = true;
         }
     }
+    if (changed) progress = CaptureProgressLocked();
     LeaveCriticalSection(&m_lock);
-    if (changed && !FlushActive())
+    if (changed)
     {
-        Log("Police arrest XP is live but its sidecar flush failed");
+        progress.persisted = FlushActive();
+        if (!progress.persisted) Log("Police arrest XP is live but its sidecar flush failed");
+        NotifyProgress(progress);
     }
     return awarded;
 }
