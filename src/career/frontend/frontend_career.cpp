@@ -42,7 +42,6 @@ struct FleetCandidate final
     bool hasSourceRecord = false;
 };
 
-
 struct FleetModelIdentity
 {
     std::uint32_t identityA = 0; // ecar collection
@@ -119,6 +118,27 @@ bool ContainsRecord(
 }
 } // namespace
 
+// Valid only during IssueUnlockedPoliceFleet; no native view survives the call.
+struct CFrontendCareer::FleetUpdatePlan
+{
+    std::array<FleetCandidate, kPoliceFleetVehicleCount> candidates{};
+    std::array<native::FECarRecord*, kPoliceFleetVehicleCount> existingCareerRecords{};
+    std::array<native::FECarRecord*, kPoliceFleetVehicleCount> allPoliceRecords{};
+    std::size_t candidateCount = 0;
+    std::size_t requiredCarRecords = 0;
+    std::size_t requiredCustomizationRecords = 0;
+    std::uint32_t preferredPoliceCarKey = kUnusedCarRecord;
+    std::size_t preferredPoliceFleetIndex = 0;
+    bool hasPreferredPoliceCar = false;
+    bool currentCarIsUnlockedPolice = false;
+    bool currentCarAllowed = false;
+    bool rememberedUndercover = false;
+    bool needsVisibilityRestore = false;
+    bool needsCivilianRestore = false;
+    bool keepCurrentService = false;
+    bool needsPoliceSelection = false;
+};
+
 bool CFrontendCareer::IsCareerCarListPackage(const void* package)
 {
     return nfs::CFEngPackage(kCareerGaragePackage).MatchesNativePackage(package) || nfs::CFEngPackage(
@@ -180,16 +200,47 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         return result;
     }
 
-    std::array<FleetCandidate, kPoliceFleetVehicleCount> candidates{};
-    std::array<native::FECarRecord*, kPoliceFleetVehicleCount> existingCareerRecords{};
-    std::array<native::FECarRecord*, kPoliceFleetVehicleCount> allPoliceRecords{};
-    std::size_t candidateCount = 0;
-    std::size_t requiredCarRecords = 0;
-    std::size_t requiredCustomizationRecords = 0;
-    std::uint32_t preferredPoliceCarKey = kUnusedCarRecord;
-    std::size_t preferredPoliceFleetIndex = 0;
-    bool hasPreferredPoliceCar = false;
-    bool currentCarIsUnlockedPolice = false;
+    auto plan = BuildFleetUpdatePlan(records, currentCar, purchaseIndex, result);
+    if (plan.candidateCount == 0 && !plan.needsVisibilityRestore && !plan.needsCivilianRestore
+        && !plan.needsPoliceSelection)
+    {
+        context.SelectCurrentCar(result.selectedCar);
+        if (plan.currentCarAllowed)
+        {
+            m_lastPoliceCar = currentCar;
+        }
+        m_policeBranchActive = true;
+        result.racerCar = m_lastCivilianCar;
+        result.serviceCar = m_lastPoliceCar;
+        return result;
+    }
+
+    ApplyFleetUpdatePlan(context, records, plan, result);
+    SelectServiceVehicle(context, plan, result);
+    return result;
+}
+
+CFrontendCareer::FleetUpdatePlan CFrontendCareer::BuildFleetUpdatePlan(
+    const PlayerCarDatabaseView& records,
+    std::uint32_t currentCar,
+    std::size_t purchaseIndex,
+    PoliceFleetIssueResult& result)
+{
+    FleetUpdatePlan plan;
+    InspectFleetRecords(records, currentCar, purchaseIndex, plan, result);
+    PlanServiceVehicleSelection(records, currentCar, plan, result);
+    RestrictFleetCreationToCapacity(records, plan, result);
+    PlanFleetRestoration(records, plan);
+    return plan;
+}
+
+void CFrontendCareer::InspectFleetRecords(
+    const PlayerCarDatabaseView& records,
+    std::uint32_t currentCar,
+    std::size_t purchaseIndex,
+    FleetUpdatePlan& plan,
+    PoliceFleetIssueResult& result)
+{
     const auto& fleet = g_pGame->pCareer->pFleet->Vehicles();
     for (std::size_t fleetIndex = 0; fleetIndex < fleet.size(); ++fleetIndex)
     {
@@ -213,21 +264,21 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         const auto identityA = model.identityA;
         const auto identityB = model.identityB;
         auto* existingCareerRecord = records.FindCareerVehicle(identityA, identityB, sourceKey);
-        allPoliceRecords[fleetIndex] = existingCareerRecord;
+        plan.allPoliceRecords[fleetIndex] = existingCareerRecord;
         if (!isUnlocked)
         {
             continue;
         }
         if (existingCareerRecord)
         {
-            existingCareerRecords[fleetIndex] = existingCareerRecord;
+            plan.existingCareerRecords[fleetIndex] = existingCareerRecord;
             const std::uint32_t existingKey = CarRecordView(existingCareerRecord).GetKey();
-            preferredPoliceCarKey = existingKey;
-            preferredPoliceFleetIndex = fleetIndex;
-            hasPreferredPoliceCar = true;
+            plan.preferredPoliceCarKey = existingKey;
+            plan.preferredPoliceFleetIndex = fleetIndex;
+            plan.hasPreferredPoliceCar = true;
             if (existingKey == currentCar)
             {
-                currentCarIsUnlockedPolice = true;
+                plan.currentCarIsUnlockedPolice = true;
             }
             ++result.alreadyIssued;
             result.existingVehicleMask |= VehicleBit(fleetIndex);
@@ -239,110 +290,114 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         {
             continue;
         }
-        FleetCandidate& candidate = candidates[candidateCount++];
+        FleetCandidate& candidate = plan.candidates[plan.candidateCount++];
         candidate.fleetIndex = fleetIndex;
         candidate.sourceKey = sourceKey;
         candidate.identityA = identityA;
         candidate.identityB = identityB;
         candidate.hasSourceRecord = records.HasSource(sourceKey);
-        ++requiredCarRecords;
-        ++requiredCustomizationRecords;
+        ++plan.requiredCarRecords;
+        ++plan.requiredCustomizationRecords;
         if (!candidate.hasSourceRecord)
         {
-            ++requiredCarRecords;
+            ++plan.requiredCarRecords;
         }
     }
+}
 
+void CFrontendCareer::PlanServiceVehicleSelection(
+    const PlayerCarDatabaseView& records,
+    std::uint32_t currentCar,
+    FleetUpdatePlan& plan,
+    PoliceFleetIssueResult& result)
+{
     // Selection belongs to the branch, not the model. An owned civilian car
     // can be the service selection without replacing the racer's selection.
     auto* const currentRecord = records.FindCarRecordByKey(currentCar);
-    const bool currentCarIsCivilian = records.IsCareerVehicleRecord(currentRecord) && !ContainsRecord(
-                                          allPoliceRecords,
-                                          currentRecord
-                                      );
-    const bool currentCarAllowed = currentCarIsCivilian || currentCarIsUnlockedPolice;
+    const bool currentCarIsCivilian =
+        records.IsCareerVehicleRecord(currentRecord) && !ContainsRecord(plan.allPoliceRecords, currentRecord);
+    plan.currentCarAllowed = currentCarIsCivilian || plan.currentCarIsUnlockedPolice;
     if (!m_policeBranchActive && currentCarIsCivilian)
     {
         m_lastCivilianCar = currentCar;
     }
-    else if (m_policeBranchActive && currentCarAllowed)
+    else if (m_policeBranchActive && plan.currentCarAllowed)
     {
         m_lastPoliceCar = currentCar;
     }
     if (m_lastPoliceCar != kUnusedCarRecord)
     {
-        for (std::size_t fleetIndex = 0; fleetIndex < existingCareerRecords.size(); ++fleetIndex)
+        for (std::size_t fleetIndex = 0; fleetIndex < plan.existingCareerRecords.size(); ++fleetIndex)
         {
-            auto* record = existingCareerRecords[fleetIndex];
+            auto* record = plan.existingCareerRecords[fleetIndex];
             if (record && CarRecordView(record).GetKey() == m_lastPoliceCar)
             {
-                preferredPoliceCarKey = m_lastPoliceCar;
-                preferredPoliceFleetIndex = fleetIndex;
-                hasPreferredPoliceCar = true;
+                plan.preferredPoliceCarKey = m_lastPoliceCar;
+                plan.preferredPoliceFleetIndex = fleetIndex;
+                plan.hasPreferredPoliceCar = true;
                 break;
             }
         }
     }
     auto* rememberedService = records.FindCarRecordByKey(m_lastPoliceCar);
-    const bool rememberedUndercover = records.IsCareerVehicleRecord(rememberedService) && !ContainsRecord(
-                                          allPoliceRecords,
-                                          rememberedService
-                                      );
+    plan.rememberedUndercover =
+        records.IsCareerVehicleRecord(rememberedService) && !ContainsRecord(plan.allPoliceRecords, rememberedService);
     auto* const rememberedCivilian = records.FindCarRecordByKey(m_lastCivilianCar);
-    if (!records.IsCareerVehicleRecord(rememberedCivilian) || ContainsRecord(allPoliceRecords, rememberedCivilian))
+    if (!records.IsCareerVehicleRecord(rememberedCivilian) || ContainsRecord(plan.allPoliceRecords, rememberedCivilian))
     {
         m_lastCivilianCar = kUnusedCarRecord;
     }
     result.racerCar = m_lastCivilianCar;
     result.serviceCar = m_lastPoliceCar;
+}
 
-    if (candidateCount > 0 && (records.FreeCareerRecordCount() < candidateCount || records.FreeCarRecordCount() <
-                               requiredCarRecords || records.FreeCustomizationRecordCount() <
-                               requiredCustomizationRecords))
+void CFrontendCareer::RestrictFleetCreationToCapacity(
+    const PlayerCarDatabaseView& records, FleetUpdatePlan& plan, PoliceFleetIssueResult& result)
+{
+    if (plan.candidateCount > 0
+        && (records.FreeCareerRecordCount() < plan.candidateCount
+            || records.FreeCarRecordCount() < plan.requiredCarRecords
+            || records.FreeCustomizationRecordCount() < plan.requiredCustomizationRecords))
     {
         result.garageCapacityBlocked = true;
         // Do not issue a partial promotion fleet, but still restore and select
         // any service cars which are already present in the profile.
-        candidateCount = 0;
+        plan.candidateCount = 0;
     }
+}
 
-    bool needsVisibilityRestore = false;
-    for (auto* record : existingCareerRecords)
+void CFrontendCareer::PlanFleetRestoration(
+    const PlayerCarDatabaseView& records, FleetUpdatePlan& plan)
+{
+    for (auto* record : plan.existingCareerRecords)
     {
         if (record && !CarRecordView(record).HasCareerVisibility())
         {
-            needsVisibilityRestore = true;
+            plan.needsVisibilityRestore = true;
             break;
         }
     }
-    bool needsCivilianRestore = false;
     for (std::size_t index = 0; index < PlayerCarDatabaseView::Capacity(); ++index)
     {
         auto* record = records.CarRecord(index);
-        if (records.IsCarRecordUsed(index) && records.IsCareerVehicleRecord(record) && !records.IsCareerVehicleVisible(
-                record
-            ) && !ContainsRecord(allPoliceRecords, record))
+        if (records.IsCarRecordUsed(index) && records.IsCareerVehicleRecord(record)
+            && !records.IsCareerVehicleVisible(record) && !ContainsRecord(plan.allPoliceRecords, record))
         {
-            needsCivilianRestore = true;
+            plan.needsCivilianRestore = true;
             break;
         }
     }
-    const bool keepCurrentService = m_policeBranchActive && currentCarAllowed;
-    const bool needsPoliceSelection = !keepCurrentService && (
-                                          rememberedUndercover || hasPreferredPoliceCar || candidateCount > 0);
-    if (candidateCount == 0 && !needsVisibilityRestore && !needsCivilianRestore && !needsPoliceSelection)
-    {
-        context.SelectCurrentCar(result.selectedCar);
-        if (currentCarAllowed)
-        {
-            m_lastPoliceCar = currentCar;
-        }
-        m_policeBranchActive = true;
-        result.racerCar = m_lastCivilianCar;
-        result.serviceCar = m_lastPoliceCar;
-        return result;
-    }
+    plan.keepCurrentService = m_policeBranchActive && plan.currentCarAllowed;
+    plan.needsPoliceSelection = !plan.keepCurrentService
+        && (plan.rememberedUndercover || plan.hasPreferredPoliceCar || plan.candidateCount > 0);
+}
 
+void CFrontendCareer::ApplyFleetUpdatePlan(
+    const CareerCarContext& context,
+    const PlayerCarDatabaseView& records,
+    FleetUpdatePlan& plan,
+    PoliceFleetIssueResult& result)
+{
     // GarageMain normally captures this baseline later in its startup.  The
     // native method is idempotent while a baseline exists, so taking it now
     // makes the issued cars part of the normal dirty/save path while still
@@ -350,14 +405,14 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
     // database.
     context.CaptureCarStable();
 
-    for (auto* record : existingCareerRecords)
+    for (auto* record : plan.existingCareerRecords)
     {
         records.SetCareerVehicleVisible(record, true);
     }
 
-    for (std::size_t index = 0; index < candidateCount; ++index)
+    for (std::size_t index = 0; index < plan.candidateCount; ++index)
     {
-        const FleetCandidate& candidate = candidates[index];
+        const FleetCandidate& candidate = plan.candidates[index];
         const std::uint32_t vehicleBit = VehicleBit(candidate.fleetIndex);
         if (!records.EnsureSourceRecord(candidate.identityA, candidate.identityB, candidate.sourceKey))
         {
@@ -368,15 +423,15 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         auto* careerRecord = records.CreateCareerCar(candidate.sourceKey);
         if (careerRecord)
         {
-            allPoliceRecords[candidate.fleetIndex] = careerRecord;
+            plan.allPoliceRecords[candidate.fleetIndex] = careerRecord;
             ++result.issued;
             result.issuedVehicleMask |= vehicleBit;
-            if (CarRecordView(careerRecord).CanReadKey() && (
-                    !hasPreferredPoliceCar || candidate.fleetIndex >= preferredPoliceFleetIndex))
+            if (CarRecordView(careerRecord).CanReadKey()
+                && (!plan.hasPreferredPoliceCar || candidate.fleetIndex >= plan.preferredPoliceFleetIndex))
             {
-                preferredPoliceCarKey = CarRecordView(careerRecord).GetKey();
-                preferredPoliceFleetIndex = candidate.fleetIndex;
-                hasPreferredPoliceCar = true;
+                plan.preferredPoliceCarKey = CarRecordView(careerRecord).GetKey();
+                plan.preferredPoliceFleetIndex = candidate.fleetIndex;
+                plan.hasPreferredPoliceCar = true;
             }
         }
         else
@@ -390,10 +445,8 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
     for (std::size_t index = 0; index < PlayerCarDatabaseView::Capacity(); ++index)
     {
         auto* record = records.CarRecord(index);
-        if (!records.IsCarRecordUsed(index) || !records.IsCareerVehicleRecord(record) || ContainsRecord(
-                allPoliceRecords,
-                record
-            ))
+        if (!records.IsCarRecordUsed(index) || !records.IsCareerVehicleRecord(record)
+            || ContainsRecord(plan.allPoliceRecords, record))
         {
             continue;
         }
@@ -405,28 +458,32 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         records.SetCareerVehicleVisible(record, true);
         ++result.civilianRestored;
     }
+}
+
+void CFrontendCareer::SelectServiceVehicle(
+    const CareerCarContext& context, FleetUpdatePlan& plan, PoliceFleetIssueResult& result)
+{
     // Re-enter the remembered service car (including undercover cars). While
     // already in Police Career, never replace a valid selection on refresh.
-    if (!keepCurrentService && rememberedUndercover)
+    if (!plan.keepCurrentService && plan.rememberedUndercover)
     {
-        preferredPoliceCarKey = m_lastPoliceCar;
-        hasPreferredPoliceCar = true;
+        plan.preferredPoliceCarKey = m_lastPoliceCar;
+        plan.hasPreferredPoliceCar = true;
     }
-    if (!keepCurrentService && hasPreferredPoliceCar && preferredPoliceCarKey != kUnusedCarRecord)
+    if (!plan.keepCurrentService && plan.hasPreferredPoliceCar && plan.preferredPoliceCarKey != kUnusedCarRecord)
     {
-        context.SelectCurrentCar(preferredPoliceCarKey);
-        result.selectedCar = preferredPoliceCarKey;
+        context.SelectCurrentCar(plan.preferredPoliceCarKey);
+        result.selectedCar = plan.preferredPoliceCarKey;
         result.serviceVehicleSelected = true;
     }
     context.SelectCurrentCar(result.selectedCar);
-    if (result.selectedCar != kUnusedCarRecord && (result.serviceVehicleSelected || currentCarAllowed))
+    if (result.selectedCar != kUnusedCarRecord && (result.serviceVehicleSelected || plan.currentCarAllowed))
     {
         m_lastPoliceCar = result.selectedCar;
     }
     m_policeBranchActive = true;
     result.racerCar = m_lastCivilianCar;
     result.serviceCar = m_lastPoliceCar;
-    return result;
 }
 
 std::array<std::uint32_t, kPoliceFleetVehicleCount> CFrontendCareer::PreparePoliceDealerCatalog()

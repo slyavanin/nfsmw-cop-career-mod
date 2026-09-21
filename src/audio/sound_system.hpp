@@ -15,7 +15,6 @@ class CARSFX_Siren;
 #include "audio/speech/police_unit_sound_registration.hpp"
 #include "audio/vehicle_audio.hpp"
 
-
 #include "audio/police_siren.hpp"
 #include "audio/audio_state.hpp"
 #include "audio/music/interactive_music.hpp"
@@ -107,6 +106,10 @@ public:
         bool registrationAllowed
     );
     void SynchronizePoliceRadioContext();
+    void ResetRadioDiagnostics()
+    {
+        m_radioDiagnostics = {};
+    }
     void StopPolicePursuitMusic(bool preserveContinuation = false);
     void SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle, bool policeArrestRace);
     void SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DWORD now);
@@ -139,6 +142,25 @@ public:
     void OnCarSfxSirenBind(game::CARSFX_Siren* self, game::CARSFX_Container* owner);
 
 private:
+    struct RadioContext;
+    struct RadioDiagnostics
+    {
+        native::IPursuit* m_pRadioPromotedPursuit = nullptr;
+        void* m_pRadioPromotionFailure = nullptr;
+    } m_radioDiagnostics;
+    RadioContext CaptureRadioContext();
+    PoliceRadioStateUpdate PrepareRadioContext(const RadioContext& context);
+    PoliceRadioPromotion PromoteRadioContext(const RadioContext& context);
+    void ScheduleRadioReports(const RadioContext& context, const PoliceRadioStateUpdate& update, bool contextReady);
+    void LogRadioPromotion(const PoliceRadioPromotion& promotion);
+    void DispatchRadioRegainVisual(
+        const RadioContext& context, const PoliceRadioStateUpdate& update, const PoliceRadioPromotion& promotion);
+    void LogRadioUpdate(const RadioContext& context, const PoliceRadioStateUpdate& update);
+    void PrepareAudioPauseTransition(int enabled, int flagIndex);
+    void CompleteAudioPauseTransition(int enabled, int flagIndex);
+    int CalculateDesiredSirenMode();
+    void ApplySirenMode(int desiredMode);
+    void BindPlayerSirenAudio(native::ISimable* playerSimable);
     void DebugAudioState(const char* owner, const game::VehicleAudioState* state);
     void DebugSirenController(
         const char* label,

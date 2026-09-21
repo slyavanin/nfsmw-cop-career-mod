@@ -151,6 +151,8 @@ set(CPA_GAME_SOURCES
         src/career/police_career.hpp
         src/career/police_career_enums.hpp
         src/career/police_career_profile.cpp
+        src/career/native_profile_files.cpp
+        src/career/native_profile_files.hpp
         src/career/police_career_profile.hpp
         src/career/police_fleet.cpp
         src/career/police_fleet.hpp
@@ -158,6 +160,8 @@ set(CPA_GAME_SOURCES
         src/career/police_performance.hpp
         src/career/police_profile_archive.hpp
         src/career/police_profile_codec.cpp
+        src/career/police_profile_storage.cpp
+        src/career/police_profile_storage.hpp
         src/career/police_profile_codec.hpp
         src/career/promotion_messages.cpp
         src/career/promotion_messages.hpp

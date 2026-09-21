@@ -87,16 +87,17 @@ void CFrontendDialog::OnPackageReady(const char* packageName)
     m_pendingText.clear();
 }
 
-bool CFrontendDialog::ShowOk(const char* szOwnerPackage, const char* szText)
+CFrontendDialog::DialogRequest CFrontendDialog::RequestOkDialog(
+    const char* szOwnerPackage, const char* szText)
 {
     if (!szOwnerPackage || !*szOwnerPackage || !szText || !*szText)
     {
-        return false;
+        return {};
     }
     const auto createDialog = ResolveFactory();
     if (!createDialog)
     {
-        return false;
+        return {};
     }
 
     return RememberDialog(
@@ -114,16 +115,12 @@ bool CFrontendDialog::ShowOk(const char* szOwnerPackage, const char* szText)
     );
 }
 
-bool CFrontendDialog::ShowYesNo(
-    const char* ownerPackage,
-    const char* text,
-    std::uint32_t yesResponse,
-    std::uint32_t noResponse
-)
+CFrontendDialog::DialogRequest CFrontendDialog::RequestYesNoDialog(
+    const char* ownerPackage, const char* text, std::uint32_t yesResponse, std::uint32_t noResponse)
 {
     if (!ownerPackage || !*ownerPackage || !text || !*text)
     {
-        return false;
+        return {};
     }
     const auto* code = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
         game::address::function::CreateYesNoDialog
@@ -138,7 +135,7 @@ bool CFrontendDialog::ShowYesNo(
             sizeof(FrontendDialog::CreateYesNoDialogSignature)
         ))
     {
-        return false;
+        return {};
     }
     // Direct-text equivalent of the stock 0x007C1AE5 two-button call.
     // Last fixed integer is the initially selected button (No).
@@ -173,10 +170,11 @@ bool CFrontendDialog::ShowYesNo(
     );
 }
 
-bool CFrontendDialog::RememberDialog(std::uint32_t request, const char* text)
+CFrontendDialog::DialogRequest CFrontendDialog::RememberDialog(
+    std::uint32_t request, const char* text)
 {
     m_pendingRequest = request;
     m_pendingText = request ? text : "";
-    return request != 0u;
+    return {request};
 }
 } // namespace cpa::nfs

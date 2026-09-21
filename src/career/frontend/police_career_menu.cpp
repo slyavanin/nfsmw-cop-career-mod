@@ -23,6 +23,7 @@
 #include "platform/game_memory.hpp"
 #include "frontend/feng_package.hpp"
 #include "frontend/frontend_dialog.hpp"
+#include "resource/lzc_resource_loader.hpp"
 #include "platform/mw05/native.hpp"
 
 namespace cpa::career
@@ -158,11 +159,16 @@ bool CPoliceCareerMenu::Register(
     return true;
 }
 
-void CPoliceCareerMenu::OnIconResourceReady()
+void CPoliceCareerMenu::OnIconResourceLoadCompleted(
+    ResourceLoadResult result)
 {
+    if (result == ResourceLoadResult::AllocationFailed)
+    {
+        Log("Police Career icon allocation failed; refreshing fallback presentation");
+    }
     if (m_pFramework)
     {
-        m_pFramework->OnTextureResourceReady(CareerMenu::PoliceCareerIconHash);
+        m_pFramework->RefreshTexturePresentation(CareerMenu::PoliceCareerIconHash);
     }
 }
 
@@ -200,9 +206,10 @@ void CPoliceCareerMenu::RefreshActiveProfile()
     }
 }
 
-bool CPoliceCareerMenu::Activate(void* pContext, const nfs::CMainMenuFramework::SAction& action)
+CPoliceCareerMenu::InputDisposition CPoliceCareerMenu::Activate(
+    void* pContext, const nfs::CMainMenuFramework::SAction& action)
 {
-    return pContext ? static_cast<CPoliceCareerMenu*>(pContext)->OnActivate(action) : false;
+    return pContext ? static_cast<CPoliceCareerMenu*>(pContext)->OnActivate(action) : InputDisposition::ContinueNative;
 }
 
 void CPoliceCareerMenu::Notify(void* pContext, const nfs::CMainMenuFramework::SNotification& notification)
@@ -242,53 +249,57 @@ void CPoliceCareerMenu::NotifySubMenu(void* pContext, std::uint32_t nMessage, vo
     }
 }
 
-bool CPoliceCareerMenu::OnActivate(const nfs::CMainMenuFramework::SAction& action)
+CPoliceCareerMenu::InputDisposition CPoliceCareerMenu::OnActivate(
+    const nfs::CMainMenuFramework::SAction& action)
 {
     // PAD_ACCEPT and the resulting option BUTTON_PRESSED can both reach the
     // framework. One pending route is enough; this keeps activation idempotent.
     if (m_bPrologueWarningOpen)
     {
-        return true;
+        return InputDisposition::Consumed;
     }
     if (m_bCareerSwitchPending)
     {
         // Do not prepare the route twice, but allow native PAD_ACCEPT ->
         // BUTTON_PRESSED processing to finish the permitted transition.
-        return false;
+        return InputDisposition::ContinueNative;
     }
     if (!HasCompletedRacerPrologue())
     {
-        RefreshLocalizedText();
-        m_bPrologueWarningOpen = g_pGame->pFrontend->pDialog->ShowOk(action.szPackageName, m_szPrologueWarning);
-        Log(
-            m_bPrologueWarningOpen
-                ? "Police Career blocked: prologue warning queued (native context dialog, OK)"
-                : "Police Career blocked: prologue incomplete; warning dialog unavailable"
-        );
-        return true;
+        RequestPrologueWarning(action.szPackageName);
+        return InputDisposition::Consumed;
     }
-    using TStockCareerReact = void(CPA_THISCALL*)(
-        void* pOption,
-        const char* szPackageName,
-        std::uint32_t nMessage,
-        void* pObject,
-        std::uint32_t nParam1,
-        std::uint32_t nParam2
-    );
-    const auto pStockCareerReact = RebasedFunction<TStockCareerReact>(game::address::function::UIMainCareerOptionReact);
+    const auto pStockCareerReact =
+        RebasedFunction<StockCareerTransition>(game::address::function::UIMainCareerOptionReact);
     if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(pStockCareerReact)))
     {
         m_bPoliceCareerIntent = false;
         Log("Police Career transition failed: stock Career handler unavailable");
-        return true;
+        return InputDisposition::Consumed;
     }
     if (!SwitchToPoliceBranch())
     {
         m_bPoliceCareerIntent = false;
         m_bCareerSwitchPending = false;
         Log("Police Career transition failed: service car could not be selected");
-        return true;
+        return InputDisposition::Consumed;
     }
+    BeginCareerTransition(action, pStockCareerReact);
+    return InputDisposition::ContinueNative;
+}
+
+void CPoliceCareerMenu::RequestPrologueWarning(
+    const char* packageName)
+{
+    RefreshLocalizedText();
+    m_bPrologueWarningOpen = g_pGame->pFrontend->pDialog->RequestOkDialog(packageName, m_szPrologueWarning).Accepted();
+    Log(m_bPrologueWarningOpen ? "Police Career blocked: prologue warning queued (native context dialog, OK)"
+                               : "Police Career blocked: prologue incomplete; warning dialog unavailable");
+}
+
+void CPoliceCareerMenu::BeginCareerTransition(
+    const nfs::CMainMenuFramework::SAction& action, StockCareerTransition transition)
+{
     if (m_pFramework)
     {
         m_pFramework->RememberItemFocusForNextStartup(m_nItem);
@@ -299,16 +310,14 @@ bool CPoliceCareerMenu::OnActivate(const nfs::CMainMenuFramework::SAction& actio
     // observed Career -> Police double transition.
     m_bPoliceCareerIntent = true;
     m_bCareerSwitchPending = true;
-    pStockCareerReact(
+    transition(
         action.pOption,
         action.szPackageName,
         game::feng_message::ButtonPressed,
         action.pObject,
         action.nParam1,
-        action.nParam2
-    );
+        action.nParam2);
     Log("Police Career selected through the MainMenu framework");
-    return false;
 }
 
 void CPoliceCareerMenu::OnNotify(const nfs::CMainMenuFramework::SNotification& notification)
@@ -530,7 +539,7 @@ bool CPoliceCareerMenu::ShowSummaryPage()
         return false;
     }
     BuildSummaryPage();
-    return g_pGame->pFrontend->pDialog->ShowOk(kMainMenuSubPackage, m_szSummaryText);
+    return g_pGame->pFrontend->pDialog->RequestOkDialog(kMainMenuSubPackage, m_szSummaryText).Accepted();
 }
 
 void CPoliceCareerMenu::BuildSummaryPage()

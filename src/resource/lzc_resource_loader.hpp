@@ -9,6 +9,12 @@
 
 namespace cpa
 {
+enum class ResourceLoadResult
+{
+    Ready,
+    AllocationFailed
+};
+
 // Declarative adapter over speed.exe's ResourceFile scheduler. Phase-bound
 // archives are submitted only while their native parent archive is being
 // created, so they inherit a live scheduler phase and memory class.
@@ -17,7 +23,7 @@ class CLzcResourceLoader final
 public:
     using LogFn = void (*)(const char*);
     using ResourcePrepareFn = bool (*)();
-    using ResourceReadyFn = void (*)();
+    using ResourceCompletionFn = void (*)(ResourceLoadResult result);
 
     CLzcResourceLoader() = default;
     CLzcResourceLoader(const CLzcResourceLoader&) = delete;
@@ -52,7 +58,8 @@ public:
         std::uint32_t explicitPhase = 0;
         std::uint32_t explicitMemoryClass = 0;
         ResourcePrepareFn prepare = nullptr;
-        ResourceReadyFn ready = nullptr;
+        // Terminal native outcome only. Validation/preparation failures remain retryable.
+        ResourceCompletionFn completed = nullptr;
     };
 
     // Descriptor strings and callbacks must outlive this loader. Registration
@@ -97,6 +104,7 @@ private:
         std::uint32_t inheritedMemoryClass,
         bool explicitRequest
     );
+    bool PrepareResource(const SDescriptor& descriptor, SRuntime& runtime);
     bool ValidateResource(const SDescriptor& descriptor) const;
     bool ValidateArchive(const char* path) const;
     bool ValidateTexturePack(const char* path) const;

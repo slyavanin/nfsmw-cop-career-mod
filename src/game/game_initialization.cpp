@@ -77,7 +77,7 @@ void CGame::InitializeResources()
     // before the general gameplay-hook delay so CopPlayerFrontend.lzc can
     // join that exact native phase. Queuing a compressed frontend archive
     // after FrontB has completed leaves it pending in a retired allocator.
-    pResources->Install(&CPlatformSystem::LogMessage, &CPlatformSystem::OnPoliceCareerIconResourceReady);
+    pResources->Install(&CPlatformSystem::LogMessage, &CPlatformSystem::OnPoliceCareerIconResourceCompleted);
 }
 
 void CGame::InitializeVehicleAudio()

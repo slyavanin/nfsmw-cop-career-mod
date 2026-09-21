@@ -342,7 +342,8 @@ bool CMainMenuFramework::RememberItemFocusForNextStartup(TItemHandle nItem)
     return true;
 }
 
-void CMainMenuFramework::OnTextureResourceReady(std::uint32_t nTextureHash)
+void CMainMenuFramework::RefreshTexturePresentation(
+    std::uint32_t nTextureHash)
 {
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {
@@ -971,23 +972,22 @@ void CMainMenuFramework::OnMainMenuNotify(
     }
     const TItemHandle nSelectedItem = FindOptionIndex(pCurrentOption);
     const bool bAccept = nMessage == game::feng_message::PadAccept || nMessage == game::feng_message::ButtonPressed;
-    bool bConsumed = false;
+    auto disposition = InputDisposition::ContinueNative;
     if (bAccept && nSelectedItem != InvalidItem)
     {
-        bConsumed = ActivateItem(
+        disposition = ActivateItem(
             nSelectedItem,
             pCurrentOption,
             FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
             nMessage,
             pObject,
             nParam1,
-            nParam2
-        );
+            nParam2);
     }
     DispatchNotifications(ENotifyPhase::BeforeNative, pScreen, nMessage, pObject, nParam1, nParam2, nSelectedItem);
     // A blocked action must not reach IconScrollerMenu::Notify: its native
     // BUTTON_PRESSED path disables input and starts the menu exit animation.
-    if (!bConsumed && m_pPreviousNotify)
+    if (disposition == InputDisposition::ContinueNative && m_pPreviousNotify)
     {
         m_pPreviousNotify(pScreen, nMessage, pObject, nParam1, nParam2);
     }
@@ -1138,19 +1138,18 @@ void CMainMenuFramework::DispatchNotifications(
     }
 }
 
-bool CMainMenuFramework::ActivateItem(
+CMainMenuFramework::InputDisposition CMainMenuFramework::ActivateItem(
     TItemHandle nItem,
     native::IconOption* pOption,
     const char* szPackageName,
     std::uint32_t nMessage,
     void* pObject,
     std::uint32_t nParam1,
-    std::uint32_t nParam2
-)
+    std::uint32_t nParam2)
 {
     if (nItem >= m_nItemCount || !m_items[nItem].snapshot.pActivate)
     {
-        return false;
+        return InputDisposition::ContinueNative;
     }
     SAction action{};
     action.nItem = m_items[nItem].handle;

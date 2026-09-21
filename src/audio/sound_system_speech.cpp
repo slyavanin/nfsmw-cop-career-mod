@@ -136,7 +136,36 @@ void CSoundSystem::SynchronizePlayerSoundAiRegistration(
     }
 }
 
+// Borrowed identities captured for one synchronization pass only.
+struct CSoundSystem::RadioContext
+{
+    native::IActivity* soundActivity;
+    native::EAXCop* voiceActor;
+    native::IPursuit* pursuit;
+    bool active;
+    bool playerHasSight;
+    bool cooldown;
+    bool offenderBusted;
+};
+
 void CSoundSystem::SynchronizePoliceRadioContext()
+{
+    const auto context = CaptureRadioContext();
+    const auto update = PrepareRadioContext(context);
+    const auto promotion = PromoteRadioContext(context);
+    // Publish heat/sight only after the selected pursuit owns the native slots.
+    const bool contextReady = SynchronizePlayerSpeechContext(pSpeech->ResolvePrimary(context.soundActivity));
+    ScheduleRadioReports(context, update, contextReady);
+    LogRadioPromotion(promotion);
+    DispatchRadioRegainVisual(context, update, promotion);
+    LogRadioUpdate(context, update);
+    if (!Radio().IsActive())
+    {
+        ResetRadioDiagnostics();
+    }
+}
+
+CSoundSystem::RadioContext CSoundSystem::CaptureRadioContext()
 {
     native::IActivity* soundActivity = PlayerVoice().Activity();
     native::EAXCop* voiceActor = PlayerVoice().VoiceActor();
@@ -148,28 +177,36 @@ void CSoundSystem::SynchronizePoliceRadioContext()
     const bool cooldown = active && pursuit && g_pGame->pAI->GetPursuit(pursuit).IsInCooldown();
     const bool offenderBusted = pursuit && (g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->
                                             GetPursuit(pursuit).GetPursuitStatus() == PursuitStatus::Busted);
-    SynchronizePlayerSpeechContext(pSpeech->ResolvePrimary(soundActivity));
-    if (offenderBusted)
+    return {soundActivity, voiceActor, pursuit, active, playerHasSight, cooldown, offenderBusted};
+}
+
+PoliceRadioStateUpdate CSoundSystem::PrepareRadioContext(
+    const RadioContext& context)
+{
+    SynchronizePlayerSpeechContext(pSpeech->ResolvePrimary(context.soundActivity));
+    if (context.offenderBusted)
     {
         const auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(
-            g_pGame->pAI->GetPursuit(pursuit).GetTargetSimable()
-        );
-        native::SoundAI* soundAi = pSpeech->ResolvePrimary(soundActivity);
+            g_pGame->pAI->GetPursuit(context.pursuit).GetTargetSimable());
+        native::SoundAI* soundAi = pSpeech->ResolvePrimary(context.soundActivity);
         if (soundAi && target && target->lastPursuitHeat >= 1.0f)
         {
             game::Field<int>(soundAi, game::layout::SoundAiHeat) = static_cast<int>(target->lastPursuitHeat);
         }
     }
-    const auto update = Radio().Synchronize(
-        soundActivity,
-        voiceActor,
-        pursuit,
-        active,
-        cooldown,
-        offenderBusted,
-        GetTickCount()
-    );
+    return Radio().Synchronize(
+        context.soundActivity,
+        context.voiceActor,
+        context.pursuit,
+        context.active,
+        context.cooldown,
+        context.offenderBusted,
+        GetTickCount());
+}
 
+PoliceRadioPromotion CSoundSystem::PromoteRadioContext(
+    const RadioContext& context)
+{
     // SoundAI::UpdateStateMachines calls SyncPursuit only when one of its
     // existing pursuit pointers fails a native predicate. With multiple
     // AI racers, both pointers can remain valid while naming a different
@@ -177,55 +214,63 @@ void CSoundSystem::SynchronizePoliceRadioContext()
     // to promote PlayerCar's selected target. Maintain the two native
     // slots here every gameplay frame, immediately before MusicFlow reads
     // them below.
-    native::SoundAI* soundAi = pSpeech->ResolvePrimary(soundActivity);
-    const auto promotion = Radio().PromoteAfterNativeSync(soundAi);
-    // The new pursuit must own both native slots before publishing offender
-    // Heat/sight. The next start-report tick then sees this pursuit's data.
-    const bool contextReady = SynchronizePlayerSpeechContext(soundAi);
+    native::SoundAI* soundAi = pSpeech->ResolvePrimary(context.soundActivity);
+    return Radio().PromoteAfterNativeSync(soundAi);
+}
+
+void CSoundSystem::ScheduleRadioReports(
+    const RadioContext& context, const PoliceRadioStateUpdate& update, bool contextReady)
+{
     const DWORD reportNow = GetTickCount();
-    if (!active || !cooldown || offenderBusted || State().m_pLostVisualPursuit != pursuit)
+    if (!context.active || !context.cooldown || context.offenderBusted
+        || State().m_pLostVisualPursuit != context.pursuit)
     {
-        State().m_pLostVisualPursuit = active && cooldown && !offenderBusted ? pursuit : nullptr;
+        State().m_pLostVisualPursuit =
+            context.active && context.cooldown && !context.offenderBusted ? context.pursuit : nullptr;
         State().m_dwNextLostVisualAttempt = 0;
         State().m_bLostVisualQueued = false;
     }
-    if (contextReady && active && cooldown && !offenderBusted && !State().m_bLostVisualQueued && static_cast<LONG>(
-            reportNow - State().m_dwNextLostVisualAttempt) >= 0 && pSpeech->IsSupportedVoiceActor(voiceActor))
+    if (contextReady && context.active && context.cooldown && !context.offenderBusted && !State().m_bLostVisualQueued
+        && static_cast<LONG>(reportNow - State().m_dwNextLostVisualAttempt) >= 0
+        && pSpeech->IsSupportedVoiceActor(context.voiceActor))
     {
         // Request the native line on entering search, without waiting for
         // the next native actor observation. Retry a rejected queue request.
-        OnEaxCopLostVisual(voiceActor);
+        OnEaxCopLostVisual(context.voiceActor);
         State().m_dwNextLostVisualAttempt = reportNow + 1000u;
     }
     Radio().InstallNativeReportObservers();
-    if (contextReady && active && playerHasSight && !cooldown && !offenderBusted)
+    if (contextReady && context.active && context.playerHasSight && !context.cooldown && !context.offenderBusted)
     {
-        Radio().QueueVehicleReport(soundActivity, reportNow);
+        Radio().QueueVehicleReport(context.soundActivity, reportNow);
     }
     if (update.targetSwitchReacquired)
     {
-        Radio().QueueReport(nfs::PoliceSpeechEvent::PrimaryEngage, pursuit, reportNow);
+        Radio().QueueReport(nfs::PoliceSpeechEvent::PrimaryEngage, context.pursuit, reportNow);
     }
-    Radio().SynchronizeReports(soundActivity, voiceActor, reportNow, playerHasSight);
-    if (contextReady && active && Radio().DispatchPoliceTactic(soundActivity, voiceActor, reportNow))
+    Radio().SynchronizeReports(context.soundActivity, context.voiceActor, reportNow, context.playerHasSight);
+    if (contextReady && context.active
+        && Radio().DispatchPoliceTactic(context.soundActivity, context.voiceActor, reportNow))
     {
         State().m_dwNextLocationReport = reportNow + 10000u;
         g_pGame->pPlatform->LogMessage("PlayerCar native police tactic report accepted by speech queue");
     }
-    if (!active)
+    if (!context.active)
     {
         State().m_pLocationPursuit = nullptr;
         State().m_dwNextLocationReport = 0;
     }
-    else if (State().m_pLocationPursuit != pursuit)
+    else if (State().m_pLocationPursuit != context.pursuit)
     {
-        State().m_pLocationPursuit = pursuit;
+        State().m_pLocationPursuit = context.pursuit;
         State().m_dwNextLocationReport = reportNow + 15000u;
     }
-    else if (playerHasSight && !cooldown && !offenderBusted && static_cast<LONG>(
-                 reportNow - State().m_dwNextLocationReport) >= 0)
+    else if (
+        context.playerHasSight && !context.cooldown && !context.offenderBusted
+        && static_cast<LONG>(reportNow - State().m_dwNextLocationReport) >= 0)
     {
-        const bool invoked = pSpeech->DispatchLocationReport(soundActivity, voiceActor, pursuit);
+        const bool invoked =
+            pSpeech->DispatchLocationReport(context.soundActivity, context.voiceActor, context.pursuit);
         State().m_dwNextLocationReport = reportNow + (invoked ? 20000u : 1000u);
         if (invoked)
         {
@@ -234,10 +279,15 @@ void CSoundSystem::SynchronizePoliceRadioContext()
             );
         }
     }
+}
+
+void CSoundSystem::LogRadioPromotion(
+    const PoliceRadioPromotion& promotion)
+{
     if (promotion.promoted)
     {
-        g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotionFailure = nullptr;
-        if (g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotedPursuit != promotion.selectedPursuit)
+        m_radioDiagnostics.m_pRadioPromotionFailure = nullptr;
+        if (m_radioDiagnostics.m_pRadioPromotedPursuit != promotion.selectedPursuit)
         {
             static constexpr std::size_t kLineCapacity = 288;
             char line[kLineCapacity]{};
@@ -253,35 +303,47 @@ void CSoundSystem::SynchronizePoliceRadioContext()
                 promotion.normalizedConversationState ? 1 : 0
             );
             g_pGame->pPlatform->LogMessage(line);
-            g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotedPursuit = promotion.selectedPursuit;
+            m_radioDiagnostics.m_pRadioPromotedPursuit = promotion.selectedPursuit;
         }
     }
+}
 
+void CSoundSystem::DispatchRadioRegainVisual(
+    const RadioContext& context, const PoliceRadioStateUpdate& update, const PoliceRadioPromotion& promotion)
+{
     if ((update.targetReacquired || update.targetSwitchReacquired) && promotion.promoted)
     {
-        const auto visual = pSpeech->DispatchRegainVisual(soundActivity, voiceActor, pursuit);
+        const auto visual = pSpeech->DispatchRegainVisual(context.soundActivity, context.voiceActor, context.pursuit);
         static constexpr std::size_t kLineCapacity = 512;
         char line[kLineCapacity]{};
         wsprintfA(
             line,
-            "PlayerCar native RegainVisual: pursuit=%p actor=%p " "invoked=%ld context=%ld focus=%ld actors=%ld "
+            "PlayerCar native RegainVisual: pursuit=%p actor=%p "
+            "invoked=%ld context=%ld focus=%ld actors=%ld "
             "reason=%s",
-            pursuit,
+            context.pursuit,
             visual.actor,
             visual.invoked ? 1 : 0,
             visual.pursuitContextMatched ? 1 : 0,
             visual.focus,
             visual.voiceActorCount,
-            update.targetSwitchReacquired ? "target-switch" : "cooldown-recovery"
-        );
+            update.targetSwitchReacquired ? "target-switch" : "cooldown-recovery");
         g_pGame->pPlatform->LogMessage(line);
     }
+}
 
+void CSoundSystem::LogRadioUpdate(
+    const RadioContext& context, const PoliceRadioStateUpdate& update)
+{
     if (update.outcomeHoldStarted)
     {
         static constexpr std::size_t kLineCapacity = 176;
         char line[kLineCapacity]{};
-        wsprintfA(line, "police radio retaining busted pursuit outcome: " "pursuit=%p", pursuit);
+        wsprintfA(
+            line,
+            "police radio retaining busted pursuit outcome: "
+            "pursuit=%p",
+            context.pursuit);
         g_pGame->pPlatform->LogMessage(line);
     }
     if (update.bustedOutcome.dispatched)
@@ -291,12 +353,12 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         wsprintfA(
             line,
             "PlayerCar Arrest_Arrest accepted by native speech queue: "
-            "pursuit=%p previousState=%ld previousFocus=%ld " "actors=%ld",
-            pursuit,
+            "pursuit=%p previousState=%ld previousFocus=%ld "
+            "actors=%ld",
+            context.pursuit,
             update.bustedOutcome.previousState,
             update.bustedOutcome.previousFocus,
-            update.bustedOutcome.voiceActorCount
-        );
+            update.bustedOutcome.voiceActorCount);
         g_pGame->pPlatform->LogMessage(line);
     }
     if (update.bustedOutcome.inspected && !update.bustedOutcome.dispatched)
@@ -305,12 +367,11 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         wsprintfA(
             line,
             "PlayerCar Arrest_Arrest retry: actor=%p registered=%ld method=%ld invoked=%ld actors=%ld",
-            voiceActor,
+            context.voiceActor,
             update.bustedOutcome.actorRegistered ? 1L : 0L,
             update.bustedOutcome.methodSupported ? 1L : 0L,
             update.bustedOutcome.attempted ? 1L : 0L,
-            update.bustedOutcome.voiceActorCount
-        );
+            update.bustedOutcome.voiceActorCount);
         g_pGame->pPlatform->LogMessage(line);
     }
     if (update.roadblock.invoked)
@@ -319,12 +380,12 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         char line[kLineCapacity]{};
         wsprintfA(
             line,
-            "native RoadblockFlow radio update invoked: " "pursuit=%p flow=%p flags=%08lX->%08lX",
-            pursuit,
+            "native RoadblockFlow radio update invoked: "
+            "pursuit=%p flow=%p flags=%08lX->%08lX",
+            context.pursuit,
             update.roadblock.flow,
             update.roadblock.flagsBefore,
-            update.roadblock.flagsAfter
-        );
+            update.roadblock.flagsAfter);
         g_pGame->pPlatform->LogMessage(line);
     }
     if (update.startContext.prepared)
@@ -347,9 +408,11 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         char line[kLineCapacity]{};
         wsprintfA(
             line,
-            "native PlayerCar pursuit-start radio report " "dispatched: pursuit=%p actor=%p state=%ld->%ld "
-            "pursuitState=%ld focus=%ld actors=%ld leader=%ld " "setup=%p stage=%ld->%ld dispatch=%p",
-            pursuit,
+            "native PlayerCar pursuit-start radio report "
+            "dispatched: pursuit=%p actor=%p state=%ld->%ld "
+            "pursuitState=%ld focus=%ld actors=%ld leader=%ld "
+            "setup=%p stage=%ld->%ld dispatch=%p",
+            context.pursuit,
             update.startReport.actor,
             update.startReport.actorStateBefore,
             update.startReport.actorStateAfter,
@@ -360,8 +423,7 @@ void CSoundSystem::SynchronizePoliceRadioContext()
             update.startReport.setupFlow,
             update.startReport.setupStageBefore,
             update.startReport.setupStageAfter,
-            update.startReport.dispatcher
-        );
+            update.startReport.dispatcher);
         g_pGame->pPlatform->LogMessage(line);
     }
     else if (update.startReport.actor && update.startReport.leaderAttempted)
@@ -370,9 +432,11 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         char line[kLineCapacity]{};
         wsprintfA(
             line,
-            "native PlayerCar pursuit-start radio report " "rejected: pursuit=%p actor=%p state=%ld->%ld "
-            "pursuitState=%ld actors=%ld leader=%ld/%ld " "setup=%p stage=%ld->%ld dispatch=%p/%ld",
-            pursuit,
+            "native PlayerCar pursuit-start radio report "
+            "rejected: pursuit=%p actor=%p state=%ld->%ld "
+            "pursuitState=%ld actors=%ld leader=%ld/%ld "
+            "setup=%p stage=%ld->%ld dispatch=%p/%ld",
+            context.pursuit,
             update.startReport.actor,
             update.startReport.actorStateBefore,
             update.startReport.actorStateAfter,
@@ -384,8 +448,7 @@ void CSoundSystem::SynchronizePoliceRadioContext()
             update.startReport.setupStageBefore,
             update.startReport.setupStageAfter,
             update.startReport.dispatcher,
-            update.startReport.dispatcherAvailable ? 1 : 0
-        );
+            update.startReport.dispatcherAvailable ? 1 : 0);
         g_pGame->pPlatform->LogMessage(line);
     }
     if (update.outcomeHoldFinished)
@@ -408,29 +471,27 @@ void CSoundSystem::SynchronizePoliceRadioContext()
         char line[kLineCapacity]{};
         wsprintfA(
             line,
-            "police radio target reacquired: " "pursuit=%p focus=%ld->%ld",
-            pursuit,
+            "police radio target reacquired: "
+            "pursuit=%p focus=%ld->%ld",
+            context.pursuit,
             update.cooldownRecovery.previousFocus,
-            update.cooldownRecovery.focus
-        );
+            update.cooldownRecovery.focus);
         g_pGame->pPlatform->LogMessage(line);
     }
     if (update.targetSwitchCompleted)
     {
         static constexpr std::size_t kLineCapacity = 192;
         char line[kLineCapacity]{};
-        wsprintfA(line, "police radio context retargeted without " "ending operation: pursuit=%p", pursuit);
+        wsprintfA(
+            line,
+            "police radio context retargeted without "
+            "ending operation: pursuit=%p",
+            context.pursuit);
         g_pGame->pPlatform->LogMessage(line);
     }
     if (update.targetSwitchExpired)
     {
         g_pGame->pPlatform->LogMessage("police radio target-switch hand-off expired");
-    }
-
-    if (!Radio().IsActive())
-    {
-        g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotedPursuit = nullptr;
-        g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotionFailure = nullptr;
     }
 }
 
@@ -742,8 +803,8 @@ void CSoundSystem::OnSoundAiSyncPursuit(native::SoundAI* soundAi)
         // replaced. Do not restore the promoted pursuit after native
         // SoundAI has begun detaching the outgoing world.
         Radio().Clear();
-        g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotedPursuit = nullptr;
-        g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotionFailure = nullptr;
+        m_radioDiagnostics.m_pRadioPromotedPursuit = nullptr;
+        m_radioDiagnostics.m_pRadioPromotionFailure = nullptr;
         g_pGame->pPlatform->Hooks().m_pSoundAiSyncPursuit(soundAi);
         return;
     }
@@ -754,8 +815,8 @@ void CSoundSystem::OnSoundAiSyncPursuit(native::SoundAI* soundAi)
     const auto promotion = Radio().PromoteAfterNativeSync(soundAi);
     if (promotion.promoted)
     {
-        g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotionFailure = nullptr;
-        if (g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotedPursuit != promotion.selectedPursuit)
+        m_radioDiagnostics.m_pRadioPromotionFailure = nullptr;
+        if (m_radioDiagnostics.m_pRadioPromotedPursuit != promotion.selectedPursuit)
         {
             static constexpr std::size_t kLineCapacity = 320;
             char line[kLineCapacity]{};
@@ -776,13 +837,12 @@ void CSoundSystem::OnSoundAiSyncPursuit(native::SoundAI* soundAi)
                 promotion.normalizedConversationState ? 1 : 0
             );
             g_pGame->pPlatform->LogMessage(line);
-            g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotedPursuit = promotion.selectedPursuit;
+            m_radioDiagnostics.m_pRadioPromotedPursuit = promotion.selectedPursuit;
         }
         return;
     }
 
-    if (promotion.attempted && g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotionFailure != promotion.
-        selectedPursuit)
+    if (promotion.attempted && m_radioDiagnostics.m_pRadioPromotionFailure != promotion.selectedPursuit)
     {
         static constexpr std::size_t kLineCapacity = 256;
         char line[kLineCapacity]{};
@@ -797,7 +857,7 @@ void CSoundSystem::OnSoundAiSyncPursuit(native::SoundAI* soundAi)
             promotion.voiceActorCount
         );
         g_pGame->pPlatform->LogMessage(line);
-        g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotionFailure = promotion.selectedPursuit;
+        m_radioDiagnostics.m_pRadioPromotionFailure = promotion.selectedPursuit;
     }
 }
 

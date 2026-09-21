@@ -48,7 +48,6 @@ std::uint32_t ReadU32(const std::uint8_t* bytes)
 }
 } // namespace
 
-
 bool CLzcResourceLoader::EnsureQueued(ResourceId resource)
 {
     return resource < m_resourceCount && QueueResource(resource, 0u, 0u, true);
@@ -107,9 +106,9 @@ void CPA_CDECL CLzcResourceLoader::OnResourceReady(void* context)
     char line[kLineCapacity]{};
     wsprintfA(line, "resource '%s' completed native registration", descriptor.id);
     loader->Log(line);
-    if (descriptor.ready)
+    if (descriptor.completed)
     {
-        descriptor.ready();
+        descriptor.completed(ResourceLoadResult::Ready);
     }
 }
 
@@ -158,6 +157,51 @@ bool CLzcResourceLoader::QueueResource(
     {
         return runtime.state == static_cast<long>(EState::Queued) || runtime.state == static_cast<long>(EState::Ready);
     }
+    if (!PrepareResource(descriptor, runtime))
+    {
+        return false;
+    }
+
+    const std::uint32_t phase = descriptor.inheritParentContext && !explicitRequest
+                                    ? inheritedPhase
+                                    : descriptor.explicitPhase;
+    const std::uint32_t memoryClass = descriptor.inheritParentContext && !explicitRequest
+                                          ? inheritedMemoryClass
+                                          : descriptor.explicitMemoryClass;
+    native::ResourceFile* resource = CreateOriginal(descriptor.path, phase, memoryClass, 0u, 0u);
+    if (!resource)
+    {
+        InterlockedExchange(&runtime.state, static_cast<long>(EState::Failed));
+        if (descriptor.completed)
+        {
+            descriptor.completed(ResourceLoadResult::AllocationFailed);
+        }
+        static constexpr std::size_t kLineCapacity = 192;
+        char line[kLineCapacity]{};
+        wsprintfA(line, "resource '%s' native allocation failed", descriptor.id);
+        Log(line);
+        return false;
+    }
+    runtime.resource = resource;
+    InterlockedExchange(&runtime.state, static_cast<long>(EState::Queued));
+    nfs::ResourceFileView(resource).Start(m_startResourceFile, &OnResourceReady, &runtime);
+    static constexpr std::size_t kLineCapacity = 256;
+    char line[kLineCapacity]{};
+    wsprintfA(
+        line,
+        "resource '%s' queued after %s (phase=%lu memory=%lu)",
+        descriptor.id,
+        explicitRequest ? "explicit safe point" : descriptor.nativeParent,
+        static_cast<unsigned long>(phase),
+        static_cast<unsigned long>(memoryClass)
+    );
+    Log(line);
+    return true;
+}
+
+bool CLzcResourceLoader::PrepareResource(
+    const SDescriptor& descriptor, SRuntime& runtime)
+{
     if (!ValidateResource(descriptor))
     {
         InterlockedExchange(&runtime.state, static_cast<long>(EState::Idle));
@@ -181,40 +225,6 @@ bool CLzcResourceLoader::QueueResource(
         return false;
     }
 
-    const std::uint32_t phase = descriptor.inheritParentContext && !explicitRequest
-                                    ? inheritedPhase
-                                    : descriptor.explicitPhase;
-    const std::uint32_t memoryClass = descriptor.inheritParentContext && !explicitRequest
-                                          ? inheritedMemoryClass
-                                          : descriptor.explicitMemoryClass;
-    native::ResourceFile* resource = CreateOriginal(descriptor.path, phase, memoryClass, 0u, 0u);
-    if (!resource)
-    {
-        InterlockedExchange(&runtime.state, static_cast<long>(EState::Failed));
-        if (descriptor.ready)
-        {
-            descriptor.ready();
-        }
-        static constexpr std::size_t kLineCapacity = 192;
-        char line[kLineCapacity]{};
-        wsprintfA(line, "resource '%s' native allocation failed", descriptor.id);
-        Log(line);
-        return false;
-    }
-    runtime.resource = resource;
-    InterlockedExchange(&runtime.state, static_cast<long>(EState::Queued));
-    nfs::ResourceFileView(resource).Start(m_startResourceFile, &OnResourceReady, &runtime);
-    static constexpr std::size_t kLineCapacity = 256;
-    char line[kLineCapacity]{};
-    wsprintfA(
-        line,
-        "resource '%s' queued after %s (phase=%lu memory=%lu)",
-        descriptor.id,
-        explicitRequest ? "explicit safe point" : descriptor.nativeParent,
-        static_cast<unsigned long>(phase),
-        static_cast<unsigned long>(memoryClass)
-    );
-    Log(line);
     return true;
 }
 

@@ -53,9 +53,13 @@ public:
         bool bThisItemSelected = false;
     };
 
-    // true consumes the activation; false allows native menu processing,
-    // including the exit animation of a successfully prepared transition.
-    using TActivate = bool (*)(void* pContext, const SAction& action);
+    enum class InputDisposition
+    {
+        Consumed,
+        ContinueNative
+    };
+    // ContinueNative also completes the exit animation of a prepared transition.
+    using TActivate = InputDisposition (*)(void* pContext, const SAction& action);
     using TNotify = void (*)(void* pContext, const SNotification& notification);
     using TSelectedLabel = const char* (*)(void* pContext);
 
@@ -110,7 +114,7 @@ public:
     bool Install(TLog pLog, TEnsureResources pEnsureResources = nullptr);
     bool PreparePackageSlots(void* pPackage);
     bool RememberItemFocusForNextStartup(TItemHandle nItem);
-    void OnTextureResourceReady(std::uint32_t nTextureHash);
+    void RefreshTexturePresentation(std::uint32_t nTextureHash);
 
     bool IsInstalled() const
     {
@@ -229,15 +233,14 @@ private:
         std::uint32_t nParam2,
         TItemHandle nSelectedItem
     );
-    bool ActivateItem(
+    InputDisposition ActivateItem(
         TItemHandle nItem,
         native::IconOption* pOption,
         const char* szPackageName,
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
-        std::uint32_t nParam2
-    );
+        std::uint32_t nParam2);
     // Internal dense index, never an externally visible generation handle.
     std::uint32_t FindOptionIndex(native::IconOption* pOption) const;
     void Log(const char* szMessage) const;

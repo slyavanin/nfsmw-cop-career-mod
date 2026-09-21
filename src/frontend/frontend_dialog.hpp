@@ -22,11 +22,22 @@ public:
         OnPackageReady(name);
     }
 
-    bool ShowOk(const char* szOwnerPackage, const char* szText);
-    bool ShowYesNo(const char* ownerPackage, const char* text, std::uint32_t yesResponse, std::uint32_t noResponse);
+    // A nonzero native request ID acknowledges the request, not screen visibility.
+    struct DialogRequest
+    {
+        std::uint32_t id = 0;
+        bool Accepted() const
+        {
+            return id != 0;
+        }
+    };
+
+    DialogRequest RequestOkDialog(const char* szOwnerPackage, const char* szText);
+    DialogRequest RequestYesNoDialog(
+        const char* ownerPackage, const char* text, std::uint32_t yesResponse, std::uint32_t noResponse);
 
 private:
-    bool RememberDialog(std::uint32_t request, const char* text);
+    DialogRequest RememberDialog(std::uint32_t request, const char* text);
     // Keep literal text alive until the asynchronous FNG startup consumes it.
     std::string m_pendingText;
     std::uint32_t m_pendingRequest = 0;

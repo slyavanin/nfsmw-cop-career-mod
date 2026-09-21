@@ -12,7 +12,6 @@ class CARSFX_Siren;
 #include "platform/logger.hpp"
 #include "game/settings.hpp"
 
-
 #include "platform/calling_conventions.hpp"
 #include "game/game_hook_installer.hpp"
 #include "game/police_hook_state.hpp"
@@ -26,6 +25,7 @@ class CARSFX_Siren;
 namespace cpa
 {
 class CGame;
+enum class ResourceLoadResult;
 }
 
 namespace cpa::runtime
@@ -77,7 +77,7 @@ private:
 
     void DebugWrite(const char* message);
     static bool EnsurePoliceCareerIconResource();
-    static void OnPoliceCareerIconResourceReady();
+    static void OnPoliceCareerIconResourceCompleted(ResourceLoadResult result);
     static void CPA_CDECL HookSetSoundControlFlag(int enabled, int flagIndex, int source);
     static void CPA_THISCALL HookHudTick(
         native::HudWidgetArray* self,
@@ -147,6 +147,7 @@ private:
     bool InstallCarSfxSirenBindHook();
     bool InstallCarSfxContainerRecorderHook();
     void LoadConfiguration();
+    void ApplyConfiguration(const Settings& settings);
     bool ValidateRacerHeatCapability();
     static hooks::GameHookCallbacks CreateHookCallbacks();
     static bool PrepareInterfaces();

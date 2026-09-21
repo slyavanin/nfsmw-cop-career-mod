@@ -1,4 +1,5 @@
 #pragma once
+#include "career/native_profile_files.hpp"
 
 #include "core/listeners.hpp"
 #include "career/career_listener.hpp"
@@ -125,6 +126,14 @@ public:
     static bool BuildSidecarPath(const char* szNativePath, char* szSidecarPath, std::size_t nSidecarPathSize);
 
 private:
+    friend class PoliceProfileStorage;
+    struct SaveSnapshot
+    {
+        char nativePath[MAX_PATH]{};
+        SState state{};
+    };
+    bool CaptureSaveSnapshot(SaveSnapshot& snapshot) const;
+    void PersistAndNotifyProgress(PoliceCareerProgressEvent progress, const char* failureMessage);
     Listeners<IPoliceCareerListener> m_listeners;
     PoliceCareerProgressEvent CaptureProgressLocked(std::uint8_t completedMilestones = 0) const;
     void NotifyProgress(const PoliceCareerProgressEvent& event);
@@ -133,12 +142,7 @@ private:
     using TCreateFileA = HANDLE(WINAPI*)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
     using TCloseHandle = BOOL(WINAPI*)(HANDLE);
 
-    struct STrackedFile final
-    {
-        HANDLE hFile = INVALID_HANDLE_VALUE;
-        DWORD nDesiredAccess = 0u;
-        char szPath[MAX_PATH]{};
-    };
+    using STrackedFile = NativeProfileFiles::STrackedFile;
 
     struct SNativeFingerprint final
     {
@@ -167,17 +171,9 @@ private:
         HANDLE hTemplateFile
     );
     BOOL OnCloseHandle(HANDLE hObject);
-    void TrackFile(HANDLE hFile, const char* szPath, DWORD nDesiredAccess);
-    bool TakeTrackedFile(HANDLE hFile, STrackedFile& tracked);
     void ObserveClosedNativeFile(const STrackedFile& tracked, bool bCloseSucceeded);
-    void RememberNativeProfilePath(const char* szNativePath);
-    bool FindObservedProfilePath(const char* szProfileName, char* szNativePath, std::size_t nNativePathSize) const;
-    static bool DiscoverNativeProfilePath(const char* szProfileName, char* szNativePath, std::size_t nNativePathSize);
     bool ActivateNativeProfile(const char* szNativePath);
     bool CreatePoliceProfile(const char* szNativePath);
-    bool ReadSidecar(const char* szNativePath, const SNativeFingerprint& fingerprint, SState& state) const;
-    bool WriteSidecar(const char* szNativePath, const SNativeFingerprint& fingerprint, const SState& state) const;
-    static bool FingerprintNativeFile(const char* szNativePath, SNativeFingerprint& fingerprint);
     static std::uint32_t StateChecksum(const void* pData, std::size_t nSize);
     void Log(const char* szMessage) const;
     void AwardExperienceLocked(std::uint32_t reward, std::uint8_t caseBin = 0u);
@@ -185,8 +181,7 @@ private:
     static CPoliceCareerProfile* s_pInstance;
 
     mutable CRITICAL_SECTION m_lock{};
-    std::array<STrackedFile, kMaximumTrackedProfileFiles> m_trackedFiles{};
-    std::array<std::array<char, MAX_PATH>, kMaximumTrackedProfileFiles> m_observedProfilePaths{};
+    NativeProfileFiles m_profileFiles{m_lock};
     TCreateFileA m_pCreateFileA = nullptr;
     TCloseHandle m_pCloseHandle = nullptr;
     TLog m_pLog = nullptr;

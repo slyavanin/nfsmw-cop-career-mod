@@ -70,6 +70,14 @@ void CSoundSystem::OnServiceFrontendOpening()
 
 void CSoundSystem::OnSetSoundControlFlag(int enabled, int flagIndex, int source)
 {
+    PrepareAudioPauseTransition(enabled, flagIndex);
+    g_pGame->pPlatform->Hooks().m_pSetSoundControlFlag(enabled, flagIndex, source);
+    CompleteAudioPauseTransition(enabled, flagIndex);
+}
+
+void CSoundSystem::PrepareAudioPauseTransition(
+    int enabled, int flagIndex)
+{
     constexpr int kPauseMenuFlagIndex = 1;
     const bool pauseTransition = flagIndex == kPauseMenuFlagIndex;
 
@@ -95,8 +103,13 @@ void CSoundSystem::OnSetSoundControlFlag(int enabled, int flagIndex, int source)
             SetPlayerSirenMixerMuted(true);
         }
     }
+}
 
-    g_pGame->pPlatform->Hooks().m_pSetSoundControlFlag(enabled, flagIndex, source);
+void CSoundSystem::CompleteAudioPauseTransition(
+    int enabled, int flagIndex)
+{
+    constexpr int kPauseMenuFlagIndex = 1;
+    const bool pauseTransition = flagIndex == kPauseMenuFlagIndex;
 
     // Restore only after the game has cleared its native pause state. The
     // regular detector remains authoritative if the clear was rejected.
@@ -125,6 +138,18 @@ void CSoundSystem::UpdatePoliceSirenBackingState()
     // gameplay state latched.
     m_siren.GetState().m_pPlayerSimable = playerSimable;
 
+    ApplySirenMode(CalculateDesiredSirenMode());
+    if (!m_siren.GetDiagnostics().m_bConfiguredStateLogged)
+    {
+        g_pGame->pPlatform->LogMessage("player siren follows native IPursuitAI pursuit state");
+        m_siren.GetDiagnostics().m_bConfiguredStateLogged = true;
+    }
+
+    BindPlayerSirenAudio(playerSimable);
+}
+
+int CSoundSystem::CalculateDesiredSirenMode()
+{
     // The player's siren must follow its police role, not merely the COP*
     // vehicle name. Patrol keeps the voice stopped; native AIPursuit methods
     // switch the adapter state on when the player actually joins a chase.
@@ -159,6 +184,13 @@ void CSoundSystem::UpdatePoliceSirenBackingState()
             }
         }
     }
+    return desiredMode;
+}
+
+void CSoundSystem::ApplySirenMode(
+    int desiredMode)
+{
+    auto& sirenState = m_siren.GetState();
     const DWORD now = GetTickCount();
     if (desiredMode == kNativeSirenOff || sirenState.m_nLiveState == kNativeSirenOff || (
             !IsGameAudioPaused() && now - sirenState.m_dwModeChangedAt >= 2500u))
@@ -169,12 +201,11 @@ void CSoundSystem::UpdatePoliceSirenBackingState()
             sirenState.m_dwModeChangedAt = now;
         }
     }
-    if (!m_siren.GetDiagnostics().m_bConfiguredStateLogged)
-    {
-        g_pGame->pPlatform->LogMessage("player siren follows native IPursuitAI pursuit state");
-        m_siren.GetDiagnostics().m_bConfiguredStateLogged = true;
-    }
+}
 
+void CSoundSystem::BindPlayerSirenAudio(
+    native::ISimable* playerSimable)
+{
     const auto activeAudio = GetVehicleAudio();
     const int count = activeAudio.GetCount();
     for (int i = 0; i < count; ++i)

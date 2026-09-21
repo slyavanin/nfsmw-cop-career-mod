@@ -269,6 +269,40 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
     {
         return false;
     }
+    if (GuardServiceVehicleSale(screen, message) || HandleNotice(screen, message))
+    {
+        return true;
+    }
+    if (message == buyCancelled)
+    {
+        pendingAcquisition = {};
+        return true;
+    }
+    if (message == buyAccepted)
+    {
+        return ConfirmVehicleAcquisition(screen);
+    }
+
+    if (!Dealer() || !Package(screen))
+    {
+        return false;
+    }
+    // Never forward native purchase confirmation responses: they call
+    // CreateNewCareerCar and debit the racer's cash independently of UI locks.
+    if (message == game::feng_message::CarSelectPrevious || message == game::feng_message::CarSelectNext)
+    {
+        return true;
+    }
+    if (message != game::feng_message::PadAccept && message != game::feng_message::ButtonPressed)
+    {
+        return false;
+    }
+    return RequestVehicleAcquisition(screen);
+}
+
+bool CPoliceGarage::GuardServiceVehicleSale(
+    void* screen, std::uint32_t message)
+{
     // Only the confirmed sale is destructive. Raw PAD_BUTTON0 also reaches
     // Showcase, so neither that input nor its queued request is a sale guard.
     // Native 0x007C1F45 credits cash and deletes the record before selecting
@@ -286,18 +320,23 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
             static constexpr std::size_t kTextCapacity = 256;
             char text[kTextCapacity]{};
             noticeScreen = screen;
-            noticeOpen = g_pGame->pFrontend->pDialog->ShowOk(
+            const auto dialogRequest = g_pGame->pFrontend->pDialog->RequestOkDialog(
                 Package(screen),
                 Text(
                     "You cannot sell your last available service vehicle.",
                     L"Нельзя продать последний доступный автомобиль для службы.",
                     text,
-                    sizeof(text)
-                )
-            );
+                    sizeof(text)));
+            noticeOpen = dialogRequest.Accepted();
         }
         return true;
     }
+    return false;
+}
+
+bool CPoliceGarage::HandleNotice(
+    void* screen, std::uint32_t message)
+{
     if (noticeOpen && noticeScreen == screen && message == nfs::CFrontendDialog::DismissedMessage)
     {
         noticeOpen = false;
@@ -308,80 +347,67 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
     {
         return true;
     }
-    if (message == buyCancelled)
-    {
-        pendingKey = invalidKey;
-        return true;
-    }
-    if (message == buyAccepted)
-    {
-        const auto key = pendingKey;
-        pendingKey = invalidKey;
-        if (!Dealer() || screen != pendingScreen || NativeProfile() != pendingProfile || profile->ActiveIdentity() !=
-            pendingIdentity || SelectedKey(screen) != key)
-        {
-            return true;
-        }
-        menu->RefreshActiveProfile();
-        if (!Dealer() || profile->ActiveIdentity() != pendingIdentity)
-        {
-            return true;
-        }
-        const auto index = CFrontendCareer::PoliceVehicleIndex(key);
-        const auto state = profile->State();
-        if (index >= kPoliceFleetVehicleCount || !g_pGame->pCareer->pFleet->IsUnlocked(
-                state.ServiceBin(),
-                g_pGame->pCareer->pFleet->Vehicles()[index]
-            ))
-        {
-            return true;
-        }
-        const auto result = career->IssueUnlockedPoliceFleet(
-            state.ServiceBin(),
-            state.nSelectedServiceCar,
-            state.nSelectedRacerCar,
-            index
-        );
-        profile->SynchronizeSelectedCars(result.racerCar, result.serviceCar);
-        static constexpr std::size_t kTextCapacity = 256;
-        char text[kTextCapacity]{};
-        const bool acquired = !result.profileUnavailable && (
-                                  (result.issuedVehicleMask | result.existingVehicleMask) & (1u << index));
-        noticeScreen = screen;
-        noticeOpen = g_pGame->pFrontend->pDialog->ShowOk(
-            Package(screen),
-            acquired
-                ? Text(
-                    "Vehicle added to your garage. Price: $0.",
-                    L"Автомобиль доступен в вашем гараже. Стоимость: 0.",
-                    text,
-                    sizeof(text)
-                )
-                : Text(
-                    "The vehicle could not be acquired. Check garage capacity.",
-                    L"Не удалось получить автомобиль. Проверьте наличие места в гараже.",
-                    text,
-                    sizeof(text)
-                )
-        );
-        OnRefresh(screen);
-        return true;
-    }
-    if (!Dealer() || !Package(screen))
-    {
-        return false;
-    }
-    // Never forward native purchase confirmation responses: they call
-    // CreateNewCareerCar and debit the racer's cash independently of UI locks.
-    if (message == game::feng_message::CarSelectPrevious || message == game::feng_message::CarSelectNext)
+    return false;
+}
+
+bool CPoliceGarage::MatchesAcquisition(
+    void* screen, const PendingVehicleAcquisition& request)
+{
+    return request.key != invalidKey && Dealer() && screen == request.screen && NativeProfile() == request.nativeProfile
+        && profile->ActiveIdentity() == request.identity && SelectedKey(screen) == request.key;
+}
+
+bool CPoliceGarage::ConfirmVehicleAcquisition(
+    void* screen)
+{
+    const auto request = pendingAcquisition;
+    pendingAcquisition = {};
+    const auto key = request.key;
+    if (!MatchesAcquisition(screen, request))
     {
         return true;
     }
-    if (message != game::feng_message::PadAccept && message != game::feng_message::ButtonPressed)
+    menu->RefreshActiveProfile();
+    if (!MatchesAcquisition(screen, request))
     {
-        return false;
+        return true;
     }
-    if (pendingKey != invalidKey)
+    const auto index = CFrontendCareer::PoliceVehicleIndex(key);
+    const auto state = profile->State();
+    if (index >= kPoliceFleetVehicleCount
+        || !g_pGame->pCareer->pFleet->IsUnlocked(state.ServiceBin(), g_pGame->pCareer->pFleet->Vehicles()[index]))
+    {
+        return true;
+    }
+    const auto result =
+        career->IssueUnlockedPoliceFleet(state.ServiceBin(), state.nSelectedServiceCar, state.nSelectedRacerCar, index);
+    profile->SynchronizeSelectedCars(result.racerCar, result.serviceCar);
+    static constexpr std::size_t kTextCapacity = 256;
+    char text[kTextCapacity]{};
+    const bool acquired =
+        !result.profileUnavailable && ((result.issuedVehicleMask | result.existingVehicleMask) & (1u << index));
+    noticeScreen = screen;
+    const auto dialogRequest = g_pGame->pFrontend->pDialog->RequestOkDialog(
+        Package(screen),
+        acquired ? Text(
+                       "Vehicle added to your garage. Price: $0.",
+                       L"Автомобиль доступен в вашем гараже. Стоимость: 0.",
+                       text,
+                       sizeof(text))
+                 : Text(
+                       "The vehicle could not be acquired. Check garage capacity.",
+                       L"Не удалось получить автомобиль. Проверьте наличие места в гараже.",
+                       text,
+                       sizeof(text)));
+    noticeOpen = dialogRequest.Accepted();
+    OnRefresh(screen);
+    return true;
+}
+
+bool CPoliceGarage::RequestVehicleAcquisition(
+    void* screen)
+{
+    if (pendingAcquisition.key != invalidKey)
     {
         return true;
     }
@@ -395,29 +421,28 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
         ))
     {
         noticeScreen = screen;
-        noticeOpen = g_pGame->pFrontend->pDialog->ShowOk(
+        const auto dialogRequest = g_pGame->pFrontend->pDialog->RequestOkDialog(
             Package(screen),
             Text(
                 "This vehicle requires a service promotion.",
                 L"Для получения этого автомобиля необходимо повышение по службе.",
                 text,
-                sizeof(text)
-            )
-        );
+                sizeof(text)));
+        noticeOpen = dialogRequest.Accepted();
         return true;
     }
-    pendingScreen = screen;
-    pendingProfile = NativeProfile();
-    pendingIdentity = profile->ActiveIdentity();
-    pendingKey = key;
-    if (!g_pGame->pFrontend->pDialog->ShowYesNo(
+    pendingAcquisition.screen = screen;
+    pendingAcquisition.nativeProfile = NativeProfile();
+    pendingAcquisition.identity = profile->ActiveIdentity();
+    pendingAcquisition.key = key;
+    const auto dialogRequest = g_pGame->pFrontend->pDialog->RequestYesNoDialog(
         Package(screen),
         Text("Acquire this service vehicle for $0?", L"Получить этот служебный автомобиль за 0?", text, sizeof(text)),
         buyAccepted,
-        buyCancelled
-    ))
+        buyCancelled);
+    if (!dialogRequest.Accepted())
     {
-        pendingKey = invalidKey;
+        pendingAcquisition = {};
     }
     return true;
 }
@@ -468,9 +493,10 @@ void CPoliceGarage::OnRefresh(void* screen)
     {
         noticeOpen = false;
     }
-    if (pendingKey != invalidKey && (pendingScreen != screen || NativeProfile() != pendingProfile))
+    if (pendingAcquisition.key != invalidKey
+        && (pendingAcquisition.screen != screen || NativeProfile() != pendingAcquisition.nativeProfile))
     {
-        pendingKey = invalidKey;
+        pendingAcquisition = {};
     }
     auto package = g_pGame->pFrontend->GetPackage(packageName);
     if (Dealer())

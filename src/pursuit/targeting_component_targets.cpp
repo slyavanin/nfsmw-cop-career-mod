@@ -206,8 +206,7 @@ void TargetingComponent::UpdatePursuitTargetSelection(
     native::IPursuit* previousPursuit = g_pGame->pPursuit->Pursuit().NativePursuit();
     g_pGame->pSound->Radio().BeginTargetSwitch(previousPursuit, now);
     g_pGame->pSound->Bullhorn().Clear();
-    g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotedPursuit = nullptr;
-    g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pRadioPromotionFailure = nullptr;
+    g_pGame->pSound->ResetRadioDiagnostics();
     g_pGame->pPursuit->Pursuit().GetDiagnostics().m_pBullhornFailure = nullptr;
     g_pGame->pPursuit->ResetBustedAiStopState();
     g_pGame->pPursuit->DetachPlayerFromPursuit(true);

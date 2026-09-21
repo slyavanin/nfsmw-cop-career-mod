@@ -1,6 +1,7 @@
 #pragma once
 
 #include "race/police_objective_settings.hpp"
+#include "career/police_campaign.hpp"
 
 #include "player/ability_key_binding.hpp"
 
@@ -65,6 +66,7 @@ struct RacerHeatSettings
 
 struct Settings
 {
+    std::array<PoliceMilestoneRequirements, PoliceCampaignCaseCount> cases{};
     PoliceObjectivesSettings objectives;
     GeneralSettings general;
     SpeedDetectionSettings speedDetection;
@@ -80,8 +82,8 @@ class SettingsLoader final
 {
 public:
     static int ParseVirtualKey(const char* text, int fallback);
-    static Settings Load();
-    static void LoadPoliceCareerBalance();
+    static Settings Read();
+    static void InitializePoliceCareerBalanceOnce();
 
 private:
     static int ReadVirtualKey(const char* section, const char* name, const char* fallback);

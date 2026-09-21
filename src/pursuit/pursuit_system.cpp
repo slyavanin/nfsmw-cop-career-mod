@@ -401,8 +401,7 @@ void CPursuitSystem::UpdateController()
         RestorePlayerBarrierFilter();
         m_targeting.RacerHeat().Reset();
         m_pursuit.GetDiagnostics().m_pBullhornFailure = nullptr;
-        m_pursuit.GetDiagnostics().m_pRadioPromotedPursuit = nullptr;
-        m_pursuit.GetDiagnostics().m_pRadioPromotionFailure = nullptr;
+        g_pGame->pSound->ResetRadioDiagnostics();
         g_pGame->pSound->SynchronizePlayerSoundAiRegistration(nullptr, nullptr, false);
         if (heldPoliceRole)
         {

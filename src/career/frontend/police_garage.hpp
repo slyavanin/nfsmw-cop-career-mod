@@ -53,10 +53,19 @@ private:
     CFrontendCareer* career = nullptr;
     void (*logMessage)(const char*) = nullptr;
     std::atomic<bool> installed{false};
-    void* pendingScreen = nullptr;
-    void* pendingProfile = nullptr;
-    std::uint32_t pendingKey = game::car_record::InvalidKey;
-    std::uint32_t pendingIdentity = 0u;
+    struct PendingVehicleAcquisition
+    {
+        void* screen = nullptr;
+        void* nativeProfile = nullptr;
+        std::uint32_t key = game::car_record::InvalidKey;
+        std::uint32_t identity = 0u;
+    };
+    PendingVehicleAcquisition pendingAcquisition;
+    bool GuardServiceVehicleSale(void* screen, std::uint32_t message);
+    bool HandleNotice(void* screen, std::uint32_t message);
+    bool ConfirmVehicleAcquisition(void* screen);
+    bool RequestVehicleAcquisition(void* screen);
+    bool MatchesAcquisition(void* screen, const PendingVehicleAcquisition& request);
     bool noticeOpen = false;
     void* noticeScreen = nullptr;
     std::uint32_t displayedCarKey = game::car_record::InvalidKey;

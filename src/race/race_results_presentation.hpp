@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "race/race_state.hpp"
 #include "race/police_objective_settings.hpp"
 #include "hud/hud_widgets.hpp"
@@ -66,6 +68,6 @@ private:
     native::GRaceParameters* m_photoEvent = nullptr;
     bool m_photoSeen = false;
     bool m_finishNotified = false;
-    DWORD m_messageAt = 0;
+    std::uint32_t m_messageAt = 0;
 };
 } // namespace cpa::runtime

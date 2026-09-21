@@ -7,6 +7,11 @@
 #include "frontend/main_menu_framework.hpp"
 #include "career/police_career_profile.hpp"
 
+namespace cpa
+{
+enum class ResourceLoadResult;
+}
+
 namespace cpa::career
 {
 // Police-specific client of nfs::CMainMenuFramework. It owns only the route intent
@@ -23,7 +28,7 @@ public:
         CFrontendCareer& frontendCareer,
         TLog pLog
     );
-    void OnIconResourceReady();
+    void OnIconResourceLoadCompleted(ResourceLoadResult result);
     void OnMainMenuPackageStartup();
 
     bool IsRegistered() const
@@ -44,7 +49,8 @@ public:
     void RefreshActiveProfile();
 
 private:
-    static bool Activate(void* pContext, const nfs::CMainMenuFramework::SAction& action);
+    using InputDisposition = nfs::CMainMenuFramework::InputDisposition;
+    static InputDisposition Activate(void* pContext, const nfs::CMainMenuFramework::SAction& action);
     static void Notify(void* pContext, const nfs::CMainMenuFramework::SNotification& notification);
     static bool IsPoliceSubMenuActive(void* pContext);
     static bool ActivateSubMenuItem(void* pContext, const nfs::CIconScrollerMenuFramework::SAction& action);
@@ -56,7 +62,16 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    bool OnActivate(const nfs::CMainMenuFramework::SAction& action);
+    using StockCareerTransition = void(CPA_THISCALL*)(
+        void* pOption,
+        const char* szPackageName,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2);
+    void BeginCareerTransition(const nfs::CMainMenuFramework::SAction& action, StockCareerTransition transition);
+    void RequestPrologueWarning(const char* packageName);
+    InputDisposition OnActivate(const nfs::CMainMenuFramework::SAction& action);
     void OnNotify(const nfs::CMainMenuFramework::SNotification& notification);
     bool OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramework::SAction& action);
     void OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::SPresentation& presentation);
