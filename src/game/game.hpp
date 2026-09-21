@@ -62,6 +62,24 @@ public:
     void OnHudTick(native::HudWidgetArray* hud, std::uint32_t argument1, std::uint32_t argument2);
 
 private:
+    bool InitializePlatform();
+    void InitializeCareerProfile();
+    void InitializeResources();
+    void InitializeVehicleAudio();
+    bool ReloadConfigurationAfterStartup();
+    void InitializeFrontend();
+    bool InitializePursuit();
+    bool InitializePoliceSpeech();
+    bool InitializeHud();
+    bool InitializePlayer();
+    void InitializeMinimap();
+    void InitializeRaceVehicles();
+    void InitializeAudioUpdates();
+    void InitializeRaceCompletion();
+    void InitializePhysics();
+    void InitializePoliceAI();
+    void InitializePursuitMusic();
+
     void BeforeNativeHudTick(nfs::CHudWidgetArray& hud);
     void AfterNativeHudTick(nfs::CHudWidgetArray& hud);
 };
