@@ -523,11 +523,13 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
         // Re-presenting an outgoing PlayerCar while GRaceStatus is loading
         // keeps the old AIPursuit activity alive and blocks world teardown.
         CancelOutgoingPolicePlayerPursuitRequest(manager);
-        m_backup.SynchronizePoliceBackup(manager);
+        m_backup.BeginManagerObservation();
         g_pGame->pSound->Radio().Clear();
         g_pGame->pSound->Bullhorn().Clear();
         g_pGame->pPlatform->Hooks().m_pCopManagerUpdate(manager);
-        m_backup.SynchronizePoliceBackup(manager);
+        // This inactive update has no completion phase. Recheck the context
+        // and prime observation only, matching the transition path's policy.
+        m_backup.BeginManagerObservation();
         // HUD::Update stops before the pre-race world boundary is fully
         // observable. AICopManager still completes this update, making
         // this the last safe point at which to detach the outgoing
@@ -537,7 +539,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
         return;
     }
     InterlockedExchange(&m_pursuitState.m_bTransitionCleanupComplete, 0L);
-    m_backup.SynchronizePoliceBackup(manager);
+    m_backup.BeginManagerObservation();
     native::IVehicle* pending = m_pursuit.PendingVehicle().Load();
     const bool requestFieldReadable = copManager.IsValid();
     native::IVehicle* request = copManager.GetPursuitRequestVehicle();
@@ -583,7 +585,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
     }
     g_pGame->pPlatform->Hooks().m_pCopManagerUpdate(manager);
     m_targeting.ObserveRaceCopAssignments();
-    m_backup.SynchronizePoliceBackup(manager, true);
+    m_backup.CompleteManagerObservation(manager);
 
     if (m_pursuit.RequestInFlightVehicle())
     {

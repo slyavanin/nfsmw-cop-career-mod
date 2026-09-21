@@ -89,14 +89,47 @@ bool NoticeablePosition(const IVehicleView& player, const Vector3& position, flo
     && (dx * forward.x + dz * forward.z) >= kMinimumForwardProjection * distance * length;
 }
 
+enum class SpawnPurpose
+{
+    Ambient,
+    Assignment
+};
+
+bool AssignmentPosition(
+    const Vector3& origin, const Vector3& position, float lead)
+{
+    return std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z)
+        && DistanceSquared(origin, position) >= kSpawnClearanceMeters * kSpawnClearanceMeters
+        && DistanceSquared(origin, position) <= lead * lead * kSpawnSearchRadiusFactor * kSpawnSearchRadiusFactor;
+}
+
+bool PlacementOccupied(
+    const VehicleList& vehicles, const Vector3& position, native::IVehicle* pendingVehicle)
+{
+    for (int i = 0; i < vehicles.GetCount(); ++i)
+    {
+        const auto otherVehicle = vehicles.GetVehicle(i);
+        if (otherVehicle.GetNativeObject() == pendingVehicle || !otherVehicle.IsActive())
+        {
+            continue;
+        }
+        const auto* other = otherVehicle.GetPosition();
+        if (other && DistanceSquared(position, *other) < kSpawnClearanceMeters * kSpawnClearanceMeters)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool SpawnPosition(
     const IVehicleView& player,
     Vector3& position,
     Vector3& heading,
-    native::IVehicle* pendingVehicle = nullptr,
-    bool requested = false
-)
+    native::IVehicle* pendingVehicle,
+    SpawnPurpose purpose)
 {
+    const bool requested = purpose == SpawnPurpose::Assignment;
     const auto* origin = player.GetPosition();
     Vector3 forward{};
     if (!origin || !player.ComputeHeading(forward))
@@ -124,35 +157,15 @@ bool SpawnPosition(
         heading = nav.Heading();
         // A curved road may put every candidate outside the forward cone.
         // Foreground assignments need a safe road position, not ambient concealment.
-        const bool noticeable = requested
-                                    ? std::isfinite(position.x) && std::isfinite(position.y) &&
-                                      std::isfinite(position.z) && DistanceSquared(*origin, position) >=
-                                      kSpawnClearanceMeters * kSpawnClearanceMeters &&
-                                      DistanceSquared(*origin, position) <= lead * lead * kSpawnSearchRadiusFactor *
-                                      kSpawnSearchRadiusFactor
-                                    : NoticeablePosition(player, position, lead * kSpawnSearchRadiusFactor);
+        const bool noticeable = requested ? AssignmentPosition(*origin, position, lead)
+                                          : NoticeablePosition(player, position, lead * kSpawnSearchRadiusFactor);
         if (!nav.IsValid() || !noticeable || !std::isfinite(heading.x) || !std::isfinite(heading.y) || !std::isfinite(
                 heading.z
             ))
         {
             continue;
         }
-        bool occupied = false;
-        for (int i = 0; i < vehicles.GetCount(); ++i)
-        {
-            const auto otherVehicle = vehicles.GetVehicle(i);
-            if (otherVehicle.GetNativeObject() == pendingVehicle || !otherVehicle.IsActive())
-            {
-                continue;
-            }
-            const auto* other = otherVehicle.GetPosition();
-            if (other && DistanceSquared(position, *other) < kSpawnClearanceMeters * kSpawnClearanceMeters)
-            {
-                occupied = true;
-                break;
-            }
-        }
-        if (!occupied)
+        if (!PlacementOccupied(vehicles, position, pendingVehicle))
         {
             if (requested)
             {
@@ -215,7 +228,56 @@ WorldVehicleRef VehiclePopulation::MilestoneRacer() const
     return {};
 }
 
+// Borrowed for one Update call; neither native identities nor position escape it.
+struct VehiclePopulation::UpdateFrame
+{
+    const IVehicleView& player;
+    const VehicleList& vehicles;
+    const Vector3* origin;
+    std::uint32_t now;
+    unsigned racerCount;
+};
+
 void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool paused, std::uint32_t now)
+{
+    if (!PrepareUpdate(player, enabled, paused) || !EnsureNativeSupport() || !BeginScheduledUpdate(now))
+    {
+        return;
+    }
+    const auto vehicles = g_pGame->pWorld->GetVehicles();
+    const int count = vehicles.GetCount();
+    if (!vehicles.IsValid())
+    {
+        return;
+    }
+    const auto* origin = player.GetPosition();
+    if (!origin)
+    {
+        return;
+    }
+    unsigned racers = 0;
+    for (int i = 0; i < count; ++i)
+    {
+        if (vehicles.GetVehicle(i).IsRacer())
+        {
+            ++racers;
+        }
+    }
+    const UpdateFrame frame{player, vehicles, origin, now, racers};
+    UpdateTrackedRacers(frame);
+    ScheduleSpawn(frame);
+}
+
+void VehiclePopulation::ResetDistanceTimers()
+{
+    for (auto& entry : m_racers)
+    {
+        entry.distantSince = 0;
+    }
+}
+
+bool VehiclePopulation::PrepareUpdate(
+    const IVehicleView& player, bool enabled, bool paused)
 {
     const auto race = g_pGame->pRace->GetStatus();
     if (!race.IsValid() || g_pGame->pWorld->IsLoading())
@@ -223,33 +285,32 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
         // Native world teardown owns these cars. Handles must not cross a
         // loading boundary, where the next world may reuse their values.
         Reset();
-        return;
+        return false;
     }
     const bool ready = enabled && race.IsFreeroam() && g_pGame->pWorld->IsAvailable() && player.IsValid() && player.
                        IsActive();
     if (!ready)
     {
         m_wasReady = false;
-        for (auto& entry : m_racers)
-        {
-            entry.distantSince = 0;
-        }
-        return; // Never touch outgoing-world objects or spawn in menus/loading.
+        ResetDistanceTimers();
+        return false; // Never touch outgoing-world objects or spawn in menus/loading.
     }
     if (paused)
     {
         // Keep the spawn deadline; returning from pause must not shorten it.
-        for (auto& entry : m_racers)
-        {
-            entry.distantSince = 0;
-        }
-        return;
+        ResetDistanceTimers();
+        return false;
     }
+    return true;
+}
+
+bool VehiclePopulation::EnsureNativeSupport()
+{
     Population = this;
     static const bool supported = Supported();
     if (!supported)
     {
-        return;
+        return false;
     }
     static const bool generationAvailable = OpponentGenerator::IsAvailable();
     static const bool customizationAvailable = VehicleCustomization::IsAvailable();
@@ -271,8 +332,14 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
             Logger::Write(message, true);
             reported = true;
         }
-        return;
+        return false;
     }
+    return true;
+}
+
+bool VehiclePopulation::BeginScheduledUpdate(
+    std::uint32_t now)
+{
     if (!m_wasReady)
     {
         m_nextSpawn = m_spawnRequested ? now : now + kSpawnInterval;
@@ -282,160 +349,177 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
     }
     if (!m_spawnRequested && static_cast<std::int32_t>(now - m_nextUpdate) < 0)
     {
-        return;
+        return false;
     }
     if (now - m_nextUpdate > kUpdateDeadlineToleranceMs)
     {
         // HUD ticks may stop entirely in pause/screens; an unobserved gap
         // must not count towards continuous distance/pursuit clearance.
-        for (auto& entry : m_racers)
-        {
-            entry.distantSince = 0;
-        }
+        ResetDistanceTimers();
     }
     m_nextUpdate = now + kUpdateIntervalMs;
-    const auto vehicles = g_pGame->pWorld->GetVehicles();
-    const int count = vehicles.GetCount();
-    if (!vehicles.IsValid())
-    {
-        return;
-    }
-    const auto* origin = player.GetPosition();
-    if (!origin)
-    {
-        return;
-    }
-    unsigned racers = 0;
-    for (int i = 0; i < count; ++i)
-    {
-        if (vehicles.GetVehicle(i).IsRacer())
-        {
-            ++racers;
-        }
-    }
+    return true;
+}
+
+void VehiclePopulation::UpdateTrackedRacers(
+    const UpdateFrame& frame)
+{
     for (auto& entry : m_racers)
     {
-        if (!entry.handle)
+        UpdateTrackedRacer(entry, frame);
+    }
+}
+
+void VehiclePopulation::UpdateTrackedRacer(
+    Racer& entry, const UpdateFrame& frame)
+{
+    if (!entry.handle)
+    {
+        return;
+    }
+    IVehicleView vehicle;
+    for (int i = 0; i < frame.vehicles.GetCount(); ++i)
+    {
+        const auto candidate = frame.vehicles.GetVehicle(i);
+        if (Handle(candidate) == entry.handle)
         {
-            continue;
-        }
-        IVehicleView vehicle;
-        for (int i = 0; i < count; ++i)
-        {
-            const auto candidate = vehicles.GetVehicle(i);
-            if (Handle(candidate) == entry.handle)
-            {
-                vehicle = candidate;
-                break;
-            }
-        }
-        if (!vehicle.IsValid())
-        {
-            if (entry.handle == m_milestoneRacer.handle)
-            {
-                m_milestoneRacer = {};
-            }
-            entry.Reset();
-            continue;
-        }
-        if (entry.state == RacerState::Retiring)
-        {
-            continue;
-        }
-        const RacerVehicle racer(vehicle);
-        if (!racer.CanQueryLoading())
-        {
-            continue;
-        }
-        if (m_spawnRequested && !m_milestoneRacer.handle && entry.state == RacerState::Active && !vehicle.
-            IsStoppedOrUnavailable())
-        {
-            const auto ai = vehicle.GetAIVehiclePtr();
-            if (ai.IsValid() && !ai.GetPursuit().IsValid())
-            {
-                // Reuse a streamed, idle mod-owned racer. Never steal a pursuit
-                // participant or an arrested car, and place it on the new road.
-                m_milestoneRacer = {entry.handle, g_pGame->pWorld->GetGeneration()};
-                entry.state = RacerState::WaitingForRoad;
-                entry.nextPlacement = now;
-            }
-        }
-        if (entry.state == RacerState::Loading || entry.state == RacerState::WaitingForRoad)
-        {
-            // Promote an already queued new car to the foreground request.
-            // It must not block the milestone while remaining an ambient car.
-            if (m_spawnRequested && !m_milestoneRacer.handle)
-            {
-                m_milestoneRacer = {entry.handle, g_pGame->pWorld->GetGeneration()};
-            }
-            // Deactivate uses native PhysicsMode::None; no driving/rendering
-            // between construction and placement. Streaming remains native.
-            if (!racer.PrepareForPlacement() || racer.IsLoading())
-            {
-                continue;
-            }
-            if (entry.state == RacerState::Loading)
-            {
-                entry.state = RacerState::WaitingForRoad;
-                Logger::Write("freeroam racer prepared; waiting for road placement", true);
-            }
-            if (static_cast<std::int32_t>(now - entry.nextPlacement) < 0)
-            {
-                continue;
-            }
-            entry.nextPlacement = now + (m_spawnRequested ? kUpdateIntervalMs : kSpawnRetryMs);
-            Vector3 position{}, heading{};
-            if (!SpawnPosition(
-                player,
-                position,
-                heading,
-                vehicle.GetNativeObject(),
-                m_spawnRequested && entry.handle == m_milestoneRacer.handle
-            ))
-            {
-                continue; // Keep this prepared car; do not regenerate it.
-            }
-            if (!racer.PlaceAndStart(position, heading, kSpawnSpeedMetersPerSecond))
-            {
-                continue;
-            }
-            entry.state = RacerState::Active;
-            entry.distantSince = 0;
-            m_nextSpawn = now + kSpawnInterval;
-            Logger::Write("freeroam racer released on current road; native racer AI started", true);
-            continue;
-        }
-        // Preserve the reserved target until the launch sequence confirms its
-        // pursuit; population maintenance must not retire it during retries.
-        if (m_spawnRequested && entry.handle == m_milestoneRacer.handle)
-        {
-            continue;
-        }
-        const auto* position = vehicle.GetPosition();
-        const bool distant = position && DistanceSquared(*origin, *position) > kDespawnDistanceMeters *
-                             kDespawnDistanceMeters;
-        // Unknown stop state keeps the vehicle protected from retirement.
-        const bool stopped = vehicle.IsStoppedOrUnavailable();
-        const auto ai = vehicle.GetAIVehiclePtr();
-        // Never retire nearby cars, even if AI startup is delayed. Missing
-        // AI is not proof of no pursuit; leave that car protected as well.
-        if (!distant || stopped || !ai.IsValid() || ai.GetPursuit().IsValid())
-        {
-            entry.distantSince = 0;
-        }
-        else if (!entry.distantSince)
-        {
-            entry.distantSince = now;
-        }
-        else if (now - entry.distantSince >= kDistantDespawnDelayMs)
-        {
-            if (vehicle.GetSimable().RequestDespawn())
-            {
-                entry.state = RacerState::Retiring;
-                Logger::Write("freeroam racer retired: beyond 1 km without pursuit for 60 seconds", true);
-            }
+            vehicle = candidate;
+            break;
         }
     }
+    if (!vehicle.IsValid())
+    {
+        if (entry.handle == m_milestoneRacer.handle)
+        {
+            m_milestoneRacer = {};
+        }
+        entry.Reset();
+        return;
+    }
+    if (entry.state == RacerState::Retiring)
+    {
+        return;
+    }
+    const RacerVehicle racer(vehicle);
+    if (!racer.CanQueryLoading())
+    {
+        return;
+    }
+    if (m_spawnRequested && !m_milestoneRacer.handle && entry.state == RacerState::Active
+        && !vehicle.IsStoppedOrUnavailable())
+    {
+        const auto ai = vehicle.GetAIVehiclePtr();
+        if (ai.IsValid() && !ai.GetPursuit().IsValid())
+        {
+            // Reuse a streamed, idle mod-owned racer. Never steal a pursuit
+            // participant or an arrested car, and place it on the new road.
+            m_milestoneRacer = {entry.handle, g_pGame->pWorld->GetGeneration()};
+            entry.state = RacerState::WaitingForRoad;
+            entry.nextPlacement = frame.now;
+        }
+    }
+    switch (entry.state)
+    {
+    case RacerState::Loading:
+    case RacerState::WaitingForRoad:
+        TryPlaceRacer(entry, vehicle, frame);
+        return;
+    case RacerState::Active:
+        UpdateActiveRacer(entry, vehicle, frame);
+        return;
+    case RacerState::Empty:
+    case RacerState::Retiring:
+        return;
+    }
+}
+
+void VehiclePopulation::TryPlaceRacer(
+    Racer& entry, const IVehicleView& vehicle, const UpdateFrame& frame)
+{
+    const RacerVehicle racer(vehicle);
+
+    // Promote an already queued new car to the foreground request.
+    // It must not block the milestone while remaining an ambient car.
+    if (m_spawnRequested && !m_milestoneRacer.handle)
+    {
+        m_milestoneRacer = {entry.handle, g_pGame->pWorld->GetGeneration()};
+    }
+    // Deactivate uses native PhysicsMode::None; no driving/rendering
+    // between construction and placement. Streaming remains native.
+    if (!racer.PrepareForPlacement() || racer.IsLoading())
+    {
+        return;
+    }
+    if (entry.state == RacerState::Loading)
+    {
+        entry.state = RacerState::WaitingForRoad;
+        Logger::Write("freeroam racer prepared; waiting for road placement", true);
+    }
+    if (static_cast<std::int32_t>(frame.now - entry.nextPlacement) < 0)
+    {
+        return;
+    }
+    entry.nextPlacement = frame.now + (m_spawnRequested ? kUpdateIntervalMs : kSpawnRetryMs);
+    Vector3 position{}, heading{};
+    if (!SpawnPosition(
+            frame.player,
+            position,
+            heading,
+            vehicle.GetNativeObject(),
+            m_spawnRequested && entry.handle == m_milestoneRacer.handle ? SpawnPurpose::Assignment
+                                                                        : SpawnPurpose::Ambient))
+    {
+        return; // Keep this prepared car; do not regenerate it.
+    }
+    if (!racer.PlaceAndStart(position, heading, kSpawnSpeedMetersPerSecond))
+    {
+        return;
+    }
+    entry.state = RacerState::Active;
+    entry.distantSince = 0;
+    m_nextSpawn = frame.now + kSpawnInterval;
+    Logger::Write("freeroam racer released on current road; native racer AI started", true);
+    return;
+}
+
+void VehiclePopulation::UpdateActiveRacer(
+    Racer& entry, const IVehicleView& vehicle, const UpdateFrame& frame)
+{
+    // Preserve the reserved target until the launch sequence confirms its
+    // pursuit; population maintenance must not retire it during retries.
+    if (m_spawnRequested && entry.handle == m_milestoneRacer.handle)
+    {
+        return;
+    }
+    const auto* position = vehicle.GetPosition();
+    const bool distant =
+        position && DistanceSquared(*frame.origin, *position) > kDespawnDistanceMeters * kDespawnDistanceMeters;
+    // Unknown stop state keeps the vehicle protected from retirement.
+    const bool stopped = vehicle.IsStoppedOrUnavailable();
+    const auto ai = vehicle.GetAIVehiclePtr();
+    // Never retire nearby cars, even if AI startup is delayed. Missing
+    // AI is not proof of no pursuit; leave that car protected as well.
+    if (!distant || stopped || !ai.IsValid() || ai.GetPursuit().IsValid())
+    {
+        entry.distantSince = 0;
+    }
+    else if (!entry.distantSince)
+    {
+        entry.distantSince = frame.now;
+    }
+    else if (frame.now - entry.distantSince >= kDistantDespawnDelayMs)
+    {
+        if (vehicle.GetSimable().RequestDespawn())
+        {
+            entry.state = RacerState::Retiring;
+            Logger::Write("freeroam racer retired: beyond 1 km without pursuit for 60 seconds", true);
+        }
+    }
+}
+
+void VehiclePopulation::ScheduleSpawn(
+    const UpdateFrame& frame)
+{
     // Keep one identity from construction through confirmed pursuit join.
     if (m_spawnRequested && m_milestoneRacer.handle)
     {
@@ -454,50 +538,17 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
         return;
     }
     const bool requested = m_spawnRequested;
-    if (static_cast<std::int32_t>(now - m_nextSpawn) < 0)
+    if (static_cast<std::int32_t>(frame.now - m_nextSpawn) < 0)
     {
         return;
     }
-    m_nextSpawn = now + (requested ? kUpdateIntervalMs : kSpawnInterval);
-    if (racers >= MaximumRacers && !requested)
+    m_nextSpawn = frame.now + (requested ? kUpdateIntervalMs : kSpawnInterval);
+    if (frame.racerCount >= MaximumRacers && !requested)
     {
-        // Replace the oldest mod-owned free racer, not the first array slot.
-        // Wait for native deletion before reusing its customization/storage.
-        Racer* oldest = nullptr;
-        IVehicleView retiring;
-        for (auto& entry : m_racers)
-        {
-            if (entry.state != RacerState::Active)
-            {
-                continue;
-            }
-            for (int i = 0; i < count; ++i)
-            {
-                const auto candidate = vehicles.GetVehicle(i);
-                if (Handle(candidate) != entry.handle)
-                {
-                    continue;
-                }
-                const auto ai = candidate.GetAIVehiclePtr();
-                if (!ai.IsValid() || ai.GetPursuit().IsValid() || candidate.IsStoppedOrUnavailable())
-                {
-                    continue;
-                }
-                if (!oldest || entry.order < oldest->order)
-                {
-                    oldest = &entry;
-                    retiring = candidate;
-                }
-            }
-        }
-        if (oldest && retiring.GetSimable().RequestDespawn())
-        {
-            oldest->state = RacerState::Retiring;
-            m_nextSpawn = now;
-            Logger::Write("freeroam oldest idle racer retiring before replacement", true);
-        }
+        RetireOldestIdleRacer(frame);
         return;
     }
+
     auto free = std::find_if(
         m_racers.begin(),
         m_racers.end(),
@@ -510,20 +561,60 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
     {
         return;
     }
-    // Construction failures get a fresh attempt, not a 30-second success delay.
-    m_nextSpawn = now + (requested ? kUpdateIntervalMs : kSpawnRetryMs);
-    Vector3 position = *origin, heading{};
-    if (!player.ComputeHeading(heading))
+    CreateRacer(*free, requested, frame);
+}
+
+void VehiclePopulation::RetireOldestIdleRacer(
+    const UpdateFrame& frame)
+{
+    // Replace the oldest mod-owned free racer, not the first array slot.
+    // Wait for native deletion before reusing its customization/storage.
+    Racer* oldest = nullptr;
+    IVehicleView retiring;
+    for (auto& entry : m_racers)
     {
-        return;
+        if (entry.state != RacerState::Active)
+        {
+            continue;
+        }
+        for (int i = 0; i < frame.vehicles.GetCount(); ++i)
+        {
+            const auto candidate = frame.vehicles.GetVehicle(i);
+            if (Handle(candidate) != entry.handle)
+            {
+                continue;
+            }
+            const auto ai = candidate.GetAIVehiclePtr();
+            if (!ai.IsValid() || ai.GetPursuit().IsValid() || candidate.IsStoppedOrUnavailable())
+            {
+                continue;
+            }
+            if (!oldest || entry.order < oldest->order)
+            {
+                oldest = &entry;
+                retiring = candidate;
+            }
+        }
     }
+    if (oldest && retiring.GetSimable().RequestDespawn())
+    {
+        oldest->state = RacerState::Retiring;
+        m_nextSpawn = frame.now;
+        Logger::Write("freeroam oldest idle racer retiring before replacement", true);
+    }
+    return;
+}
+
+bool VehiclePopulation::SelectRacerModel(
+    const IVehicleView& player, std::uint32_t& key)
+{
     // Each attempt reads the current player's performance. Selection does not
     // reuse a race roster or a pointer saved from an earlier world.
     VehiclePerformance selectionPerformance{};
     if (!player.GetPerformance(selectionPerformance))
     {
         Logger::Write("freeroam model selection deferred: player performance unavailable", true);
-        return;
+        return false;
     }
     selectionPerformance.topSpeed = std::min(selectionPerformance.topSpeed, 1.0f);
     selectionPerformance.handling = std::min(selectionPerformance.handling, 1.0f);
@@ -541,10 +632,28 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
         char message[160]{};
         std::snprintf(message, sizeof(message), "freeroam model selection deferred: %s", reason);
         Logger::Write(message, true);
+        return false;
+    }
+    key = selection.modelKeys.front();
+    return true;
+}
+
+void VehiclePopulation::CreateRacer(
+    Racer& entry, bool requested, const UpdateFrame& frame)
+{
+    // Construction failures get a fresh attempt, not a 30-second success delay.
+    m_nextSpawn = frame.now + (requested ? kUpdateIntervalMs : kSpawnRetryMs);
+    Vector3 position = *frame.origin, heading{};
+    if (!frame.player.ComputeHeading(heading))
+    {
         return;
     }
-    const auto key = selection.modelKeys.front();
-    const auto customization = free->customization.GenerateRandom(key);
+    std::uint32_t key = 0;
+    if (!SelectRacerModel(frame.player, key))
+    {
+        return;
+    }
+    const auto customization = entry.customization.GenerateRandom(key);
     if (customization != VehicleCustomizationStatus::Ready && !requested)
     {
         Logger::Write(
@@ -565,15 +674,14 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
         key,
         position,
         heading,
-        free->customization,
+        entry.customization,
         desiredPerformance,
-        customization != VehicleCustomizationStatus::Ready
-    );
+        customization != VehicleCustomizationStatus::Ready);
     if (requested && creation.status == RacerCreationStatus::NativeFailure && !creation.simable.IsValid())
     {
         // Random customization/performance must not veto a requested pursuit.
         // Retry only a null construction: never duplicate a partly created car.
-        creation = RacerFactory::Create(key, position, heading, free->customization, desiredPerformance, true);
+        creation = RacerFactory::Create(key, position, heading, entry.customization, desiredPerformance, true);
         Logger::Write("milestone racer creation retried with native stock setup", true);
     }
     const auto vehicle = creation.simable.GetVehicle();
@@ -602,18 +710,18 @@ void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool pa
         Logger::Write(message, true);
         return;
     }
-    free->handle = handle;
-    free->order = ++m_creationOrder;
+    entry.handle = handle;
+    entry.order = ++m_creationOrder;
     if (requested)
     {
         m_milestoneRacer = {handle, g_pGame->pWorld->GetGeneration()};
     }
-    free->state = RacerState::Loading;
-    free->nextPlacement = now;
+    entry.state = RacerState::Loading;
+    entry.nextPlacement = frame.now;
     RacerVehicle(vehicle).Deactivate();
-    free->distantSince = 0;
+    entry.distantSince = 0;
     m_lastPerformanceBand = band;
-    m_nextSpawn = now + kSpawnInterval;
+    m_nextSpawn = frame.now + kSpawnInterval;
     static constexpr std::size_t kMessageCapacity = 128;
     char message[kMessageCapacity]{};
     std::snprintf(

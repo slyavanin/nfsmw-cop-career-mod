@@ -3,6 +3,7 @@
 #include "platform/x86.hpp"
 
 #include <cstring>
+#include <cstdio>
 #include "platform/game_memory.hpp"
 
 namespace cpa::hooks
@@ -78,22 +79,65 @@ std::uint8_t* FindAbilityKeyInstruction(
 
 void AbilityKeyPatcher::Update(AbilityKeyBinding* bindings, std::size_t count, LogSink log)
 {
-    if (m_installed || m_attempts >= kMaximumPatchAttempts)
+    if (!BeginAttempt())
     {
         return;
+    }
+    const auto image = ResolveModuleImage();
+    if (!image.base || !PrepareBindings(image, bindings, count, log))
+    {
+        return;
+    }
+    const auto result = ApplyBindings(bindings, count);
+    if (result.status != PatchStatus::Applied)
+    {
+        if (result.status == PatchStatus::PartiallyApplied && !m_partialLogged)
+        {
+            if (log)
+            {
+                char message[160]{};
+                std::snprintf(
+                    message,
+                    sizeof(message),
+                    "Rework Extras ability key patch attempt stopped after %u/%u writes; installation incomplete",
+                    static_cast<unsigned>(result.writtenCount),
+                    static_cast<unsigned>(count));
+                log(message);
+            }
+            m_partialLogged = true;
+        }
+        return;
+    }
+    m_installed = true;
+    if (log)
+    {
+        log("Rework Extras police ability keys patched from INI");
+    }
+}
+
+bool AbilityKeyPatcher::BeginAttempt()
+{
+    if (m_installed || m_attempts >= kMaximumPatchAttempts)
+    {
+        return false;
     }
     const DWORD now = GetTickCount();
     if (static_cast<LONG>(m_nextAttempt - now) > 0)
     {
-        return;
+        return false;
     }
     m_nextAttempt = now + kPatchRetryIntervalMs;
     ++m_attempts;
 
+    return true;
+}
+
+AbilityKeyPatcher::ModuleImage AbilityKeyPatcher::ResolveModuleImage()
+{
     auto* reworkBase = reinterpret_cast<std::uint8_t*>(GetModuleHandleA("ReworkExtras.asi"));
     if (!reworkBase || !GameMemory::IsReadable(reworkBase, sizeof(IMAGE_DOS_HEADER)))
     {
-        return;
+        return {};
     }
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(reworkBase);
     if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0 || !GameMemory::IsReadable(
@@ -101,24 +145,29 @@ void AbilityKeyPatcher::Update(AbilityKeyBinding* bindings, std::size_t count, L
             sizeof(IMAGE_NT_HEADERS32)
         ))
     {
-        return;
+        return {};
     }
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(reworkBase + dos->e_lfanew);
     if (nt->Signature != IMAGE_NT_SIGNATURE)
     {
-        return;
+        return {};
     }
     const std::size_t imageSize = nt->OptionalHeader.SizeOfImage;
 
+    return {reworkBase, imageSize};
+}
+
+bool AbilityKeyPatcher::PrepareBindings(
+    const ModuleImage& image, AbilityKeyBinding* bindings, std::size_t count, LogSink log)
+{
     for (std::size_t index = 0; index < count; ++index)
     {
         auto& binding = bindings[index];
         binding.instruction = FindAbilityKeyInstruction(
-            reworkBase,
-            imageSize,
+            image.base,
+            image.size,
             static_cast<std::uint8_t>(binding.originalKey),
-            static_cast<std::uint8_t>(binding.configuredKey)
-        );
+            static_cast<std::uint8_t>(binding.configuredKey));
         if (!binding.instruction)
         {
             if (!m_mismatchLogged)
@@ -129,10 +178,16 @@ void AbilityKeyPatcher::Update(AbilityKeyBinding* bindings, std::size_t count, L
                 }
                 m_mismatchLogged = true;
             }
-            return;
+            return false;
         }
     }
 
+    return true;
+}
+
+AbilityKeyPatcher::PatchResult AbilityKeyPatcher::ApplyBindings(
+    const AbilityKeyBinding* bindings, std::size_t count)
+{
     for (std::size_t index = 0; index < count; ++index)
     {
         const auto& binding = bindings[index];
@@ -140,17 +195,13 @@ void AbilityKeyPatcher::Update(AbilityKeyBinding* bindings, std::size_t count, L
         DWORD oldProtect = 0;
         if (!VirtualProtect(instruction, x86::PushImmediateByteSize, PAGE_EXECUTE_READWRITE, &oldProtect))
         {
-            return;
+            return {index == 0 ? PatchStatus::Deferred : PatchStatus::PartiallyApplied, index};
         }
         instruction[1] = static_cast<std::uint8_t>(binding.configuredKey);
         DWORD ignored = 0;
         VirtualProtect(instruction, x86::PushImmediateByteSize, oldProtect, &ignored);
         FlushInstructionCache(GetCurrentProcess(), instruction, x86::PushImmediateByteSize);
     }
-    m_installed = true;
-    if (log)
-    {
-        log("Rework Extras police ability keys patched from INI");
-    }
+    return {PatchStatus::Applied, count};
 }
 } // namespace cpa::hooks

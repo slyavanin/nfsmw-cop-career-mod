@@ -71,6 +71,20 @@ private:
         }
     };
 
+    struct UpdateFrame;
+    bool PrepareUpdate(const nfs::IVehicleView& player, bool enabled, bool paused);
+    bool EnsureNativeSupport();
+    bool BeginScheduledUpdate(std::uint32_t now);
+    void ResetDistanceTimers();
+    void UpdateTrackedRacers(const UpdateFrame& frame);
+    void UpdateTrackedRacer(Racer& entry, const UpdateFrame& frame);
+    void TryPlaceRacer(Racer& entry, const nfs::IVehicleView& vehicle, const UpdateFrame& frame);
+    void UpdateActiveRacer(Racer& entry, const nfs::IVehicleView& vehicle, const UpdateFrame& frame);
+    void ScheduleSpawn(const UpdateFrame& frame);
+    void RetireOldestIdleRacer(const UpdateFrame& frame);
+    static bool SelectRacerModel(const nfs::IVehicleView& player, std::uint32_t& key);
+    void CreateRacer(Racer& entry, bool requested, const UpdateFrame& frame);
+
     // A foreground assignment must not wait for ambient retirement.
     std::array<Racer, MaximumRacers + 1u> m_racers{};
     WorldVehicleRef m_milestoneRacer{};
