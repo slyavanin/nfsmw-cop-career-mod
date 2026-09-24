@@ -27,11 +27,10 @@ VehicleList VehicleList::Capture()
     }
     const int count = game::Field<const int>(list, game::layout::ActiveVehicleListCount);
     auto** items = game::Field<native::IVehicle** const>(list, game::layout::ActiveVehicleListData);
-    if (
-        count < 0 
-        || count > static_cast<int>(Capacity) 
-        || (count && !GameMemory::IsReadable(items,count * sizeof(*items)))
-        )
+    if (count < 0 || count > static_cast<int>(Capacity) || (count && !GameMemory::IsReadable(
+                                                                items,
+                                                                count * sizeof(*items)
+                                                            )))
     {
         return result;
     }

@@ -257,13 +257,14 @@ bool PlayerCarDatabaseView::EnsureSourceRecord(
     }
     if (auto* existing = FindCarRecordByKey(sourceKey))
     {
-        if (CarRecordView(existing).MatchesModel(identityA, identityB)) return true;
+        if (CarRecordView(existing).MatchesModel(identityA, identityB))
+            return true;
         // Only refresh an unowned synthetic catalog source. Never rewrite an
         // owned car when an asset changes its frontend reference.
         CarRecordSnapshot source;
-        if (IsCareerVehicleRecord(existing) || !ReadCar(sourceKey, source) ||
-            source.customizationHandle != 0xFF || source.careerHandle != 0xFF ||
-            source.vehicleKey != identityB) return false;
+        if (IsCareerVehicleRecord(existing) || !ReadCar(sourceKey, source) || source.customizationHandle != 0xFF ||
+            source.careerHandle != 0xFF || source.vehicleKey != identityB)
+            return false;
         game::Field<std::uint32_t>(existing, game::layout::FECarRecordIdentityA) = identityA;
         return true;
     }

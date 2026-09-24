@@ -53,6 +53,7 @@ private:
     CFrontendCareer* career = nullptr;
     void (*logMessage)(const char*) = nullptr;
     std::atomic<bool> installed{false};
+
     struct PendingVehicleAcquisition
     {
         void* screen = nullptr;
@@ -60,6 +61,7 @@ private:
         std::uint32_t key = game::car_record::InvalidKey;
         std::uint32_t identity = 0u;
     };
+
     PendingVehicleAcquisition pendingAcquisition;
     bool GuardServiceVehicleSale(void* screen, std::uint32_t message);
     bool HandleNotice(void* screen, std::uint32_t message);

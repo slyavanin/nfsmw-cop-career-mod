@@ -71,8 +71,8 @@ public:
 
     nfs::ActiveVehicleAudioList GetVehicleAudio() const;
     CSoundSystem() = default;
-    void SuppressLostVisualUntil(
-        DWORD until)
+
+    void SuppressLostVisualUntil(DWORD until)
     {
         State().m_dwSuppressLostVisualUntil = until;
     }
@@ -106,10 +106,12 @@ public:
         bool registrationAllowed
     );
     void SynchronizePoliceRadioContext();
+
     void ResetRadioDiagnostics()
     {
         m_radioDiagnostics = {};
     }
+
     void StopPolicePursuitMusic(bool preserveContinuation = false);
     void SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle, bool policeArrestRace);
     void SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DWORD now);
@@ -143,18 +145,23 @@ public:
 
 private:
     struct RadioContext;
+
     struct RadioDiagnostics
     {
         native::IPursuit* m_pRadioPromotedPursuit = nullptr;
         void* m_pRadioPromotionFailure = nullptr;
     } m_radioDiagnostics;
+
     RadioContext CaptureRadioContext();
     PoliceRadioStateUpdate PrepareRadioContext(const RadioContext& context);
     PoliceRadioPromotion PromoteRadioContext(const RadioContext& context);
     void ScheduleRadioReports(const RadioContext& context, const PoliceRadioStateUpdate& update, bool contextReady);
     void LogRadioPromotion(const PoliceRadioPromotion& promotion);
     void DispatchRadioRegainVisual(
-        const RadioContext& context, const PoliceRadioStateUpdate& update, const PoliceRadioPromotion& promotion);
+        const RadioContext& context,
+        const PoliceRadioStateUpdate& update,
+        const PoliceRadioPromotion& promotion
+    );
     void LogRadioUpdate(const RadioContext& context, const PoliceRadioStateUpdate& update);
     void PrepareAudioPauseTransition(int enabled, int flagIndex);
     void CompleteAudioPauseTransition(int enabled, int flagIndex);

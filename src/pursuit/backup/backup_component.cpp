@@ -114,8 +114,7 @@ void BackupComponent::BeginManagerObservation()
     m_backupState.requestedModel[0] = '\0';
 }
 
-void BackupComponent::CompleteManagerObservation(
-    native::AICopManager* nativeManager)
+void BackupComponent::CompleteManagerObservation(native::AICopManager* nativeManager)
 {
     const auto context = RefreshObservationContext();
     if (!context.pursuit)

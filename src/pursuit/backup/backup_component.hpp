@@ -38,6 +38,7 @@ private:
         native::IPursuit* pursuit = nullptr;
         bool baseline = false;
     };
+
     ObservationContext RefreshObservationContext();
     void ObserveParticipants(const nfs::IPursuitView& pursuit, bool baseline);
     void LogNativeSpawnResult(const CAICopManager& manager, const nfs::IPursuitView& pursuit);

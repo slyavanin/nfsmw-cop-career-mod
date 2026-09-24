@@ -25,6 +25,7 @@ private:
         std::uint32_t bodyBit = 0;
         std::uint32_t colliderBit = 0;
     } m_lease;
+
     void CaptureLease(native::ISimable* player, native::RigidBody* body, native::WCollider* collider);
     static void ApplyExclusion(native::RigidBody* body, native::WCollider* collider);
 };

@@ -68,7 +68,8 @@ private:
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
-        std::uint32_t nParam2);
+        std::uint32_t nParam2
+    );
     void BeginCareerTransition(const nfs::CMainMenuFramework::SAction& action, StockCareerTransition transition);
     void RequestPrologueWarning(const char* packageName);
     InputDisposition OnActivate(const nfs::CMainMenuFramework::SAction& action);

@@ -12,7 +12,11 @@ class PoliceProfileStorage final
 public:
     static bool BuildSidecarPath(const char* nativePath, char* sidecarPath, std::size_t capacity);
     static bool ReadSidecar(
-        const char* nativePath, const SNativeFingerprint& fingerprint, SState& state, CPoliceCareerProfile::TLog log);
+        const char* nativePath,
+        const SNativeFingerprint& fingerprint,
+        SState& state,
+        CPoliceCareerProfile::TLog log
+    );
     static bool WriteSidecar(const char* nativePath, const SNativeFingerprint& fingerprint, const SState& state);
     static bool FingerprintNativeFile(const char* nativePath, SNativeFingerprint& fingerprint);
 };

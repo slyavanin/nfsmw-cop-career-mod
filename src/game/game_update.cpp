@@ -2,8 +2,7 @@
 
 namespace cpa
 {
-void CGame::BeforeNativeHudTick(
-    nfs::CHudWidgetArray& hud)
+void CGame::BeforeNativeHudTick(nfs::CHudWidgetArray& hud)
 {
     pHUD->PrepareNativeTick();
     pPursuit->UpdateController();
@@ -12,8 +11,7 @@ void CGame::BeforeNativeHudTick(
     pHUD->SynchronizePursuitBoard(hud);
 }
 
-void CGame::AfterNativeHudTick(
-    nfs::CHudWidgetArray& hud)
+void CGame::AfterNativeHudTick(nfs::CHudWidgetArray& hud)
 {
     RefreshWorld();
     pPhone->Update();
@@ -29,8 +27,7 @@ void CGame::AfterNativeHudTick(
     }
 }
 
-void CGame::OnHudTick(
-    native::HudWidgetArray* self, std::uint32_t argument1, std::uint32_t argument2)
+void CGame::OnHudTick(native::HudWidgetArray* self, std::uint32_t argument1, std::uint32_t argument2)
 {
     RefreshWorld();
     auto hud = pHUD->GetWidgets(self);

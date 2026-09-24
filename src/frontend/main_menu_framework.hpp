@@ -55,9 +55,9 @@ public:
 
     enum class InputDisposition
     {
-        Consumed,
-        ContinueNative
+        Consumed, ContinueNative
     };
+
     // ContinueNative also completes the exit animation of a prepared transition.
     using TActivate = InputDisposition (*)(void* pContext, const SAction& action);
     using TNotify = void (*)(void* pContext, const SNotification& notification);
@@ -240,7 +240,8 @@ private:
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
-        std::uint32_t nParam2);
+        std::uint32_t nParam2
+    );
     // Internal dense index, never an externally visible generation handle.
     std::uint32_t FindOptionIndex(native::IconOption* pOption) const;
     void Log(const char* szMessage) const;

@@ -5,8 +5,7 @@
 
 namespace cpa::runtime
 {
-bool CPursuitSystem::ObservePursuitKey(
-    bool down)
+bool CPursuitSystem::ObservePursuitKey(bool down)
 {
     auto& detection = m_pursuit.GetDetection();
     const bool pressed = down && !detection.m_bPursuitKeyWasDown;
@@ -14,8 +13,7 @@ bool CPursuitSystem::ObservePursuitKey(
     return pressed;
 }
 
-bool CPursuitSystem::RefreshJoinRetry(
-    DWORD now)
+bool CPursuitSystem::RefreshJoinRetry(DWORD now)
 {
     bool joinRetryBlocked = false;
     if (g_pGame->pPlayer->Session().HasJoinFailed())
@@ -45,13 +43,17 @@ void CPursuitSystem::ReleaseResolvedRaceTarget()
 }
 
 RacePursuitRequestResult CPursuitSystem::TryStartRacePursuit(
-    native::IVehicle* playerVehicle, native::ISimable* playerSimable, bool keyPressed, bool automatic)
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
+    bool keyPressed,
+    bool automatic
+)
 {
     PursuitTargetContext* target = m_targeting.FindPursuitTarget(m_pursuit.FocusTarget());
     const auto canRequestPursuit = [this, automatic](const PursuitTargetContext& candidate)
     {
-        return m_targeting.IsSelectablePursuitTarget(candidate, true)
-            && (automatic || m_targeting.IsRacerVisibleToPlayer(candidate.vehicle));
+        return m_targeting.IsSelectablePursuitTarget(candidate, true) && (
+                   automatic || m_targeting.IsRacerVisibleToPlayer(candidate.vehicle));
     };
     if (target && !canRequestPursuit(*target))
     {
@@ -96,13 +98,13 @@ RacePursuitRequestResult CPursuitSystem::TryStartRacePursuit(
         automatic ? "warrant" : "pursuit key",
         target->simable,
         target->raceIndex + 1,
-        playerVehicle);
+        playerVehicle
+    );
     g_pGame->pPlatform->LogMessage(line);
     return RacePursuitRequestResult::Started;
 }
 
-void CPursuitSystem::CompleteRacePursuit(
-    bool victory)
+void CPursuitSystem::CompleteRacePursuit(bool victory)
 {
     if (victory)
     {
@@ -115,8 +117,9 @@ void CPursuitSystem::CompleteRacePursuit(
     g_pGame->pPlayer->Lifecycle().SetRaceActive(false);
     g_pGame->pPlayer->Lifecycle().Suspend();
     g_pGame->pSound->StopPolicePursuitMusic(true);
-    if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining()
-        || g_pGame->pAI->GetPursuit(m_pursuit.NativePursuit()).IsValid())
+    if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining() || g_pGame->pAI->GetPursuit(
+            m_pursuit.NativePursuit()
+        ).IsValid())
     {
         DetachPlayerFromPursuit();
     }

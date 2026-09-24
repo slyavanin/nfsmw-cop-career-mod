@@ -11,8 +11,7 @@ namespace cpa
 {
 enum class ResourceLoadResult
 {
-    Ready,
-    AllocationFailed
+    Ready, AllocationFailed
 };
 
 // Declarative adapter over speed.exe's ResourceFile scheduler. Phase-bound

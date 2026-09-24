@@ -87,8 +87,7 @@ void CFrontendDialog::OnPackageReady(const char* packageName)
     m_pendingText.clear();
 }
 
-CFrontendDialog::DialogRequest CFrontendDialog::RequestOkDialog(
-    const char* szOwnerPackage, const char* szText)
+CFrontendDialog::DialogRequest CFrontendDialog::RequestOkDialog(const char* szOwnerPackage, const char* szText)
 {
     if (!szOwnerPackage || !*szOwnerPackage || !szText || !*szText)
     {
@@ -116,7 +115,11 @@ CFrontendDialog::DialogRequest CFrontendDialog::RequestOkDialog(
 }
 
 CFrontendDialog::DialogRequest CFrontendDialog::RequestYesNoDialog(
-    const char* ownerPackage, const char* text, std::uint32_t yesResponse, std::uint32_t noResponse)
+    const char* ownerPackage,
+    const char* text,
+    std::uint32_t yesResponse,
+    std::uint32_t noResponse
+)
 {
     if (!ownerPackage || !*ownerPackage || !text || !*text)
     {
@@ -170,8 +173,7 @@ CFrontendDialog::DialogRequest CFrontendDialog::RequestYesNoDialog(
     );
 }
 
-CFrontendDialog::DialogRequest CFrontendDialog::RememberDialog(
-    std::uint32_t request, const char* text)
+CFrontendDialog::DialogRequest CFrontendDialog::RememberDialog(std::uint32_t request, const char* text)
 {
     m_pendingRequest = request;
     m_pendingText = request ? text : "";

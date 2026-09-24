@@ -53,10 +53,8 @@ VehiclePopulation* Population = nullptr;
 
 bool RetainPopulationVehicle(const IVehicleView& vehicle)
 {
-    return Population 
-    && g_pGame->pRace->GetStatus().IsFreeroam() 
-    && g_pGame->pWorld->IsAvailable() 
-    && Population->KeepsVehicle(vehicle);
+    return Population && g_pGame->pRace->GetStatus().IsFreeroam() && g_pGame->pWorld->IsAvailable() && Population->
+           KeepsVehicle(vehicle);
 }
 
 bool Supported()
@@ -82,29 +80,25 @@ bool NoticeablePosition(const IVehicleView& player, const Vector3& position, flo
     const float dx = position.x - origin->x, dz = position.z - origin->z;
     const float distance = std::sqrt(dx * dx + dz * dz);
     const float length = std::sqrt(forward.x * forward.x + forward.z * forward.z);
-    return std::isfinite(distance) 
-    && distance >= kMinimumSpawnDistanceMeters 
-    && distance <= maximumDistance 
-    && length > kHeadingLengthEpsilon 
-    && (dx * forward.x + dz * forward.z) >= kMinimumForwardProjection * distance * length;
+    return std::isfinite(distance) && distance >= kMinimumSpawnDistanceMeters && distance <= maximumDistance && length >
+           kHeadingLengthEpsilon && (dx * forward.x + dz * forward.z) >= kMinimumForwardProjection * distance * length;
 }
 
 enum class SpawnPurpose
 {
-    Ambient,
-    Assignment
+    Ambient, Assignment
 };
 
-bool AssignmentPosition(
-    const Vector3& origin, const Vector3& position, float lead)
+bool AssignmentPosition(const Vector3& origin, const Vector3& position, float lead)
 {
-    return std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z)
-        && DistanceSquared(origin, position) >= kSpawnClearanceMeters * kSpawnClearanceMeters
-        && DistanceSquared(origin, position) <= lead * lead * kSpawnSearchRadiusFactor * kSpawnSearchRadiusFactor;
+    return std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z) &&
+           DistanceSquared(origin, position) >= kSpawnClearanceMeters * kSpawnClearanceMeters && DistanceSquared(
+               origin,
+               position
+           ) <= lead * lead * kSpawnSearchRadiusFactor * kSpawnSearchRadiusFactor;
 }
 
-bool PlacementOccupied(
-    const VehicleList& vehicles, const Vector3& position, native::IVehicle* pendingVehicle)
+bool PlacementOccupied(const VehicleList& vehicles, const Vector3& position, native::IVehicle* pendingVehicle)
 {
     for (int i = 0; i < vehicles.GetCount(); ++i)
     {
@@ -127,7 +121,8 @@ bool SpawnPosition(
     Vector3& position,
     Vector3& heading,
     native::IVehicle* pendingVehicle,
-    SpawnPurpose purpose)
+    SpawnPurpose purpose
+)
 {
     const bool requested = purpose == SpawnPurpose::Assignment;
     const auto* origin = player.GetPosition();
@@ -157,8 +152,9 @@ bool SpawnPosition(
         heading = nav.Heading();
         // A curved road may put every candidate outside the forward cone.
         // Foreground assignments need a safe road position, not ambient concealment.
-        const bool noticeable = requested ? AssignmentPosition(*origin, position, lead)
-                                          : NoticeablePosition(player, position, lead * kSpawnSearchRadiusFactor);
+        const bool noticeable = requested
+                                    ? AssignmentPosition(*origin, position, lead)
+                                    : NoticeablePosition(player, position, lead * kSpawnSearchRadiusFactor);
         if (!nav.IsValid() || !noticeable || !std::isfinite(heading.x) || !std::isfinite(heading.y) || !std::isfinite(
                 heading.z
             ))
@@ -276,8 +272,7 @@ void VehiclePopulation::ResetDistanceTimers()
     }
 }
 
-bool VehiclePopulation::PrepareUpdate(
-    const IVehicleView& player, bool enabled, bool paused)
+bool VehiclePopulation::PrepareUpdate(const IVehicleView& player, bool enabled, bool paused)
 {
     const auto race = g_pGame->pRace->GetStatus();
     if (!race.IsValid() || g_pGame->pWorld->IsLoading())
@@ -337,8 +332,7 @@ bool VehiclePopulation::EnsureNativeSupport()
     return true;
 }
 
-bool VehiclePopulation::BeginScheduledUpdate(
-    std::uint32_t now)
+bool VehiclePopulation::BeginScheduledUpdate(std::uint32_t now)
 {
     if (!m_wasReady)
     {
@@ -361,8 +355,7 @@ bool VehiclePopulation::BeginScheduledUpdate(
     return true;
 }
 
-void VehiclePopulation::UpdateTrackedRacers(
-    const UpdateFrame& frame)
+void VehiclePopulation::UpdateTrackedRacers(const UpdateFrame& frame)
 {
     for (auto& entry : m_racers)
     {
@@ -370,8 +363,7 @@ void VehiclePopulation::UpdateTrackedRacers(
     }
 }
 
-void VehiclePopulation::UpdateTrackedRacer(
-    Racer& entry, const UpdateFrame& frame)
+void VehiclePopulation::UpdateTrackedRacer(Racer& entry, const UpdateFrame& frame)
 {
     if (!entry.handle)
     {
@@ -405,8 +397,8 @@ void VehiclePopulation::UpdateTrackedRacer(
     {
         return;
     }
-    if (m_spawnRequested && !m_milestoneRacer.handle && entry.state == RacerState::Active
-        && !vehicle.IsStoppedOrUnavailable())
+    if (m_spawnRequested && !m_milestoneRacer.handle && entry.state == RacerState::Active && !vehicle.
+        IsStoppedOrUnavailable())
     {
         const auto ai = vehicle.GetAIVehiclePtr();
         if (ai.IsValid() && !ai.GetPursuit().IsValid())
@@ -433,8 +425,7 @@ void VehiclePopulation::UpdateTrackedRacer(
     }
 }
 
-void VehiclePopulation::TryPlaceRacer(
-    Racer& entry, const IVehicleView& vehicle, const UpdateFrame& frame)
+void VehiclePopulation::TryPlaceRacer(Racer& entry, const IVehicleView& vehicle, const UpdateFrame& frame)
 {
     const RacerVehicle racer(vehicle);
 
@@ -462,12 +453,12 @@ void VehiclePopulation::TryPlaceRacer(
     entry.nextPlacement = frame.now + (m_spawnRequested ? kUpdateIntervalMs : kSpawnRetryMs);
     Vector3 position{}, heading{};
     if (!SpawnPosition(
-            frame.player,
-            position,
-            heading,
-            vehicle.GetNativeObject(),
-            m_spawnRequested && entry.handle == m_milestoneRacer.handle ? SpawnPurpose::Assignment
-                                                                        : SpawnPurpose::Ambient))
+        frame.player,
+        position,
+        heading,
+        vehicle.GetNativeObject(),
+        m_spawnRequested && entry.handle == m_milestoneRacer.handle ? SpawnPurpose::Assignment : SpawnPurpose::Ambient
+    ))
     {
         return; // Keep this prepared car; do not regenerate it.
     }
@@ -482,8 +473,7 @@ void VehiclePopulation::TryPlaceRacer(
     return;
 }
 
-void VehiclePopulation::UpdateActiveRacer(
-    Racer& entry, const IVehicleView& vehicle, const UpdateFrame& frame)
+void VehiclePopulation::UpdateActiveRacer(Racer& entry, const IVehicleView& vehicle, const UpdateFrame& frame)
 {
     // Preserve the reserved target until the launch sequence confirms its
     // pursuit; population maintenance must not retire it during retries.
@@ -492,8 +482,8 @@ void VehiclePopulation::UpdateActiveRacer(
         return;
     }
     const auto* position = vehicle.GetPosition();
-    const bool distant =
-        position && DistanceSquared(*frame.origin, *position) > kDespawnDistanceMeters * kDespawnDistanceMeters;
+    const bool distant = position && DistanceSquared(*frame.origin, *position) > kDespawnDistanceMeters *
+                         kDespawnDistanceMeters;
     // Unknown stop state keeps the vehicle protected from retirement.
     const bool stopped = vehicle.IsStoppedOrUnavailable();
     const auto ai = vehicle.GetAIVehiclePtr();
@@ -517,8 +507,7 @@ void VehiclePopulation::UpdateActiveRacer(
     }
 }
 
-void VehiclePopulation::ScheduleSpawn(
-    const UpdateFrame& frame)
+void VehiclePopulation::ScheduleSpawn(const UpdateFrame& frame)
 {
     // Keep one identity from construction through confirmed pursuit join.
     if (m_spawnRequested && m_milestoneRacer.handle)
@@ -564,8 +553,7 @@ void VehiclePopulation::ScheduleSpawn(
     CreateRacer(*free, requested, frame);
 }
 
-void VehiclePopulation::RetireOldestIdleRacer(
-    const UpdateFrame& frame)
+void VehiclePopulation::RetireOldestIdleRacer(const UpdateFrame& frame)
 {
     // Replace the oldest mod-owned free racer, not the first array slot.
     // Wait for native deletion before reusing its customization/storage.
@@ -605,8 +593,7 @@ void VehiclePopulation::RetireOldestIdleRacer(
     return;
 }
 
-bool VehiclePopulation::SelectRacerModel(
-    const IVehicleView& player, std::uint32_t& key)
+bool VehiclePopulation::SelectRacerModel(const IVehicleView& player, std::uint32_t& key)
 {
     // Each attempt reads the current player's performance. Selection does not
     // reuse a race roster or a pointer saved from an earlier world.
@@ -638,8 +625,7 @@ bool VehiclePopulation::SelectRacerModel(
     return true;
 }
 
-void VehiclePopulation::CreateRacer(
-    Racer& entry, bool requested, const UpdateFrame& frame)
+void VehiclePopulation::CreateRacer(Racer& entry, bool requested, const UpdateFrame& frame)
 {
     // Construction failures get a fresh attempt, not a 30-second success delay.
     m_nextSpawn = frame.now + (requested ? kUpdateIntervalMs : kSpawnRetryMs);
@@ -676,7 +662,8 @@ void VehiclePopulation::CreateRacer(
         heading,
         entry.customization,
         desiredPerformance,
-        customization != VehicleCustomizationStatus::Ready);
+        customization != VehicleCustomizationStatus::Ready
+    );
     if (requested && creation.status == RacerCreationStatus::NativeFailure && !creation.simable.IsValid())
     {
         // Random customization/performance must not veto a requested pursuit.

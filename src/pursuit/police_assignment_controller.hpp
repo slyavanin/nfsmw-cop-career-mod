@@ -8,6 +8,7 @@ namespace cpa
 {
 class CWorldSystem;
 class CPlayerSystem;
+
 namespace nfs
 {
 class CVehicleSystem;
@@ -43,7 +44,8 @@ public:
         const PoliceAssignmentContext& context,
         native::IVehicle* playerVehicle,
         native::ISimable* playerSimable,
-        native::ISimable* racer);
+        native::ISimable* racer
+    );
     void ObserveRaceCopAssignments(const PoliceAssignmentContext& context);
     void ResetRaceCopAssignments();
 
@@ -54,6 +56,7 @@ private:
         WorldVehicleRef target;
         bool awaitingReplacement = false;
     };
+
     bool DispatchCopToTarget(const PoliceAssignmentContext& context, native::IVehicle* vehicle, PursuitTarget& target);
     void RepairCopTargets(const PoliceAssignmentContext& context, native::ISimable* playerSimable);
 

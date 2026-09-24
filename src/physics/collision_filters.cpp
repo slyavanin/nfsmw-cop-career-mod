@@ -166,8 +166,7 @@ bool CPlayerBarrierFilter::Apply(const ISimableView& currentPlayer)
     return true;
 }
 
-void CPlayerBarrierFilter::CaptureLease(
-    native::ISimable* player, native::RigidBody* body, native::WCollider* collider)
+void CPlayerBarrierFilter::CaptureLease(native::ISimable* player, native::RigidBody* body, native::WCollider* collider)
 {
     m_lease.player = player;
     m_lease.body = body;
@@ -176,8 +175,7 @@ void CPlayerBarrierFilter::CaptureLease(
     m_lease.colliderBit = WColliderView(collider).GetExclusionMask() & kBarrierExclusion;
 }
 
-void CPlayerBarrierFilter::ApplyExclusion(
-    native::RigidBody* body, native::WCollider* collider)
+void CPlayerBarrierFilter::ApplyExclusion(native::RigidBody* body, native::WCollider* collider)
 {
     auto bodyMask = RigidBodyView(body).GetExclusionMask();
     auto colliderMask = WColliderView(collider).GetExclusionMask();
@@ -197,8 +195,8 @@ void CPlayerBarrierFilter::Restore(const ISimableView& currentPlayer)
     native::RigidBody* body = nullptr;
     native::WCollider* collider = nullptr;
     // Reacquire through the live player: the old world may already be destroyed.
-    if (m_lease.player && m_lease.player == player && IsSupported() && PlayerCollisionObjects(player, body, collider)
-        && m_lease.body == body)
+    if (m_lease.player && m_lease.player == player && IsSupported() && PlayerCollisionObjects(player, body, collider) &&
+        m_lease.body == body)
     {
         auto mask = RigidBodyView(body).GetExclusionMask();
         mask = (mask & ~kBarrierExclusion) | m_lease.bodyBit;
@@ -219,10 +217,9 @@ bool CPlayerBarrierFilter::IsAppliedTo(const ISimableView& currentPlayer) const
     auto* player = currentPlayer.GetNativeObject();
     native::RigidBody* body = nullptr;
     native::WCollider* collider = nullptr;
-    return m_lease.player && m_lease.player == player && PlayerCollisionObjects(player, body, collider)
-        && m_lease.body == body && m_lease.collider == collider
-        && (RigidBodyView(body).GetExclusionMask() & kBarrierExclusion)
-        && (WColliderView(collider).GetExclusionMask() & kBarrierExclusion);
+    return m_lease.player && m_lease.player == player && PlayerCollisionObjects(player, body, collider) && m_lease.body
+           == body && m_lease.collider == collider && (RigidBodyView(body).GetExclusionMask() & kBarrierExclusion) && (
+               WColliderView(collider).GetExclusionMask() & kBarrierExclusion);
 }
 
 bool CCameraBarrierFilter::Install(bool (*enabled)())

@@ -342,8 +342,7 @@ bool CMainMenuFramework::RememberItemFocusForNextStartup(TItemHandle nItem)
     return true;
 }
 
-void CMainMenuFramework::RefreshTexturePresentation(
-    std::uint32_t nTextureHash)
+void CMainMenuFramework::RefreshTexturePresentation(std::uint32_t nTextureHash)
 {
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {
@@ -982,7 +981,8 @@ void CMainMenuFramework::OnMainMenuNotify(
             nMessage,
             pObject,
             nParam1,
-            nParam2);
+            nParam2
+        );
     }
     DispatchNotifications(ENotifyPhase::BeforeNative, pScreen, nMessage, pObject, nParam1, nParam2, nSelectedItem);
     // A blocked action must not reach IconScrollerMenu::Notify: its native
@@ -1145,7 +1145,8 @@ CMainMenuFramework::InputDisposition CMainMenuFramework::ActivateItem(
     std::uint32_t nMessage,
     void* pObject,
     std::uint32_t nParam1,
-    std::uint32_t nParam2)
+    std::uint32_t nParam2
+)
 {
     if (nItem >= m_nItemCount || !m_items[nItem].snapshot.pActivate)
     {

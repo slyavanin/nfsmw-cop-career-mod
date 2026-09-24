@@ -186,7 +186,9 @@ bool DecodeState(
     const bool experienceVersion = current.nVersion == kExperienceSidecarVersion || modelFleetVersion;
     const bool vehicleVersion = current.nVersion == kVehicleSidecarVersion || experienceVersion;
     const bool phoneVersion = current.nVersion == kPhoneSidecarVersion || vehicleVersion;
-    const std::uint32_t nChecksum = registryVersion ? registryRecord.nChecksum : quickVersion
+    const std::uint32_t nChecksum = registryVersion
+                                        ? registryRecord.nChecksum
+                                        : quickVersion
                                         ? quickRecord.nChecksum
                                         : caseVersion
                                         ? caseRecord.nChecksum
@@ -201,7 +203,8 @@ bool DecodeState(
                                         : phoneVersion
                                         ? phoneRecord.nChecksum
                                         : current.nChecksum;
-    if (registryVersion) registryRecord.nChecksum = 0;
+    if (registryVersion)
+        registryRecord.nChecksum = 0;
     if (quickVersion)
     {
         quickRecord.nChecksum = 0u;
@@ -233,7 +236,9 @@ bool DecodeState(
     }
     if (current.nMagic != kSidecarMagic || (current.nVersion != kCampaignSidecarVersion && current.nVersion !=
                                             kSidecarVersion && !phoneVersion) || current.nSize != size || size != (
-            registryVersion ? sizeof(SFleetRegistrySidecarFile) : quickVersion
+            registryVersion
+                ? sizeof(SFleetRegistrySidecarFile)
+                : quickVersion
                 ? sizeof(SQuickArrestsSidecarFile)
                 : caseVersion
                 ? sizeof(SCaseExperienceSidecarFile)
@@ -248,7 +253,9 @@ bool DecodeState(
                 : phoneVersion
                 ? sizeof(SPhoneSidecarFile)
                 : sizeof(current)) || current.nNativeIdentity != nativeIdentity || current.nNativeFileSize !=
-        nativeFileSize || !(registryVersion ? MatchesChecksum(registryRecord, nChecksum) : quickVersion
+        nativeFileSize || !(registryVersion
+                                ? MatchesChecksum(registryRecord, nChecksum)
+                                : quickVersion
                                 ? MatchesChecksum(quickRecord, nChecksum)
                                 : caseVersion
                                 ? MatchesChecksum(caseRecord, nChecksum)
@@ -271,13 +278,16 @@ bool DecodeState(
         for (std::size_t i = 0; i < state.knownFleetModels.size(); ++i)
         {
             const auto& entry = registryRecord.models[i];
-            if ((!entry.key && entry.slot) || entry.slot >= kPoliceFleetVehicleCount) return false;
+            if ((!entry.key && entry.slot) || entry.slot >= kPoliceFleetVehicleCount)
+                return false;
             for (std::size_t j = 0; entry.key && j < i; ++j)
-                if (registryRecord.models[j].key == entry.key) return false;
+                if (registryRecord.models[j].key == entry.key)
+                    return false;
             state.knownFleetModels[i] = entry;
         }
     }
-    else migration = "Police Career fleet registry migration is pending";
+    else
+        migration = "Police Career fleet registry migration is pending";
     if (quickVersion)
     {
         std::copy(std::begin(quickRecord.arrests), std::end(quickRecord.arrests), state.nQuickMilestoneArrests.begin());
