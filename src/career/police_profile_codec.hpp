@@ -9,7 +9,7 @@ namespace cpa::career
 class PoliceProfileCodec final
 {
 public:
-    static constexpr std::size_t EncodedSize = 1882 + 6 * PoliceCampaignCaseCount + 8;
+    static constexpr std::size_t EncodedSize = 1882 + 6 * PoliceCampaignCaseCount + 8 + 8 * CPoliceCareerProfile::kKnownFleetModelCount + 4;
     using Buffer = std::array<std::uint8_t, EncodedSize>;
 
     static bool IsSupportedSize(std::size_t size);

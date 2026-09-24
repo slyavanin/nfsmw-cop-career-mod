@@ -14,6 +14,7 @@
 #include <windows.h>
 
 #include <array>
+#include <vector>
 #include <cstddef>
 #include <cstdint>
 
@@ -50,8 +51,20 @@ public:
 
     static_assert(sizeof(SVehicleArrests) == 8u);
 
+    static constexpr std::size_t kKnownFleetModelCount = 256;
+    struct SKnownFleetModel
+    {
+        std::uint32_t key = 0;
+        std::uint32_t slot = 0;
+        void Serialize(Serializer& ser)
+        {
+            ser.Value("key", key);
+            ser.Value("slot", slot);
+        }
+    };
     struct SState final : PoliceCampaignState
     {
+        std::array<SKnownFleetModel, kKnownFleetModelCount> knownFleetModels{};
         std::uint32_t nExperience = 0u;
 
         std::uint8_t ServiceBin() const
@@ -111,6 +124,7 @@ public:
     bool PendingFleetNotification(std::size_t& nFleetIndex) const;
     bool MarkFleetNotificationShown(std::size_t nFleetIndex);
     bool FlushActive();
+    bool RememberFleetModels(const std::vector<SKnownFleetModel>& models);
     std::uint32_t VehicleArrests(std::uint32_t key) const;
     std::uint32_t RecordVehicleArrest(std::uint32_t key, float heat);
     void ClearVehicleArrests(std::uint32_t key);

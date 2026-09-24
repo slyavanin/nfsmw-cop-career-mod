@@ -11,7 +11,7 @@ namespace
 {
 using namespace archive;
 using SState = CPoliceCareerProfile::SState;
-static_assert(PoliceProfileCodec::EncodedSize == sizeof(SQuickArrestsSidecarFile));
+static_assert(PoliceProfileCodec::EncodedSize == sizeof(SFleetRegistrySidecarFile));
 // Versions before v7 did not store XP. Migrate using their historical five
 // rank thresholds, not the new configurable service-bin mapping.
 std::uint32_t LegacyRankExperience(std::uint8_t bin)
@@ -59,7 +59,8 @@ bool DecodeState(
 {
     SLegacySidecarFile legacyRecord{};
     SCarIsolationSidecarFile isolationRecord{};
-    SQuickArrestsSidecarFile quickRecord{};
+    SFleetRegistrySidecarFile registryRecord{};
+    auto& quickRecord = registryRecord.previous;
     auto& caseRecord = quickRecord.previous;
     auto& milestoneRecord = caseRecord.previous;
     auto& modelFleetRecord = milestoneRecord.previous;
@@ -114,6 +115,10 @@ bool DecodeState(
     else if (size == sizeof(SQuickArrestsSidecarFile))
     {
         reader.Value("PoliceCareer", quickRecord);
+    }
+    else if (size == sizeof(SFleetRegistrySidecarFile))
+    {
+        reader.Value("PoliceCareer", registryRecord);
     }
     if (!reader.Complete())
     {
@@ -173,14 +178,15 @@ bool DecodeState(
     }
 
     auto& current = currentRecord;
-    const bool quickVersion = current.nVersion == kQuickArrestsSidecarVersion;
+    const bool registryVersion = current.nVersion == kFleetRegistrySidecarVersion;
+    const bool quickVersion = current.nVersion == kQuickArrestsSidecarVersion || registryVersion;
     const bool caseVersion = current.nVersion == kCaseExperienceSidecarVersion || quickVersion;
     const bool milestoneVersion = current.nVersion == kMilestoneSidecarVersion || caseVersion;
     const bool modelFleetVersion = current.nVersion == kModelFleetSidecarVersion || milestoneVersion;
     const bool experienceVersion = current.nVersion == kExperienceSidecarVersion || modelFleetVersion;
     const bool vehicleVersion = current.nVersion == kVehicleSidecarVersion || experienceVersion;
     const bool phoneVersion = current.nVersion == kPhoneSidecarVersion || vehicleVersion;
-    const std::uint32_t nChecksum = quickVersion
+    const std::uint32_t nChecksum = registryVersion ? registryRecord.nChecksum : quickVersion
                                         ? quickRecord.nChecksum
                                         : caseVersion
                                         ? caseRecord.nChecksum
@@ -195,6 +201,7 @@ bool DecodeState(
                                         : phoneVersion
                                         ? phoneRecord.nChecksum
                                         : current.nChecksum;
+    if (registryVersion) registryRecord.nChecksum = 0;
     if (quickVersion)
     {
         quickRecord.nChecksum = 0u;
@@ -226,7 +233,7 @@ bool DecodeState(
     }
     if (current.nMagic != kSidecarMagic || (current.nVersion != kCampaignSidecarVersion && current.nVersion !=
                                             kSidecarVersion && !phoneVersion) || current.nSize != size || size != (
-            quickVersion
+            registryVersion ? sizeof(SFleetRegistrySidecarFile) : quickVersion
                 ? sizeof(SQuickArrestsSidecarFile)
                 : caseVersion
                 ? sizeof(SCaseExperienceSidecarFile)
@@ -241,7 +248,7 @@ bool DecodeState(
                 : phoneVersion
                 ? sizeof(SPhoneSidecarFile)
                 : sizeof(current)) || current.nNativeIdentity != nativeIdentity || current.nNativeFileSize !=
-        nativeFileSize || !(quickVersion
+        nativeFileSize || !(registryVersion ? MatchesChecksum(registryRecord, nChecksum) : quickVersion
                                 ? MatchesChecksum(quickRecord, nChecksum)
                                 : caseVersion
                                 ? MatchesChecksum(caseRecord, nChecksum)
@@ -259,6 +266,18 @@ bool DecodeState(
     {
         return false;
     }
+    if (registryVersion)
+    {
+        for (std::size_t i = 0; i < state.knownFleetModels.size(); ++i)
+        {
+            const auto& entry = registryRecord.models[i];
+            if ((!entry.key && entry.slot) || entry.slot >= kPoliceFleetVehicleCount) return false;
+            for (std::size_t j = 0; entry.key && j < i; ++j)
+                if (registryRecord.models[j].key == entry.key) return false;
+            state.knownFleetModels[i] = entry;
+        }
+    }
+    else migration = "Police Career fleet registry migration is pending";
     if (quickVersion)
     {
         std::copy(std::begin(quickRecord.arrests), std::end(quickRecord.arrests), state.nQuickMilestoneArrests.begin());
@@ -388,7 +407,7 @@ bool PoliceProfileCodec::IsSupportedSize(std::size_t size)
                SSidecarFile) || size == sizeof(SPhoneSidecarFile) || size == sizeof(SVehicleSidecarFile) || size ==
            sizeof(SExperienceSidecarFile) || size == sizeof(SModelFleetSidecarFile) || size == sizeof(
                SMilestoneSidecarFile) || size == sizeof(SCaseExperienceSidecarFile) || size == sizeof(
-               SQuickArrestsSidecarFile);
+               SQuickArrestsSidecarFile) || size == sizeof(SFleetRegistrySidecarFile);
 }
 
 bool PoliceProfileCodec::Decode(
@@ -423,7 +442,8 @@ bool PoliceProfileCodec::Encode(
     Buffer& output
 )
 {
-    SQuickArrestsSidecarFile quickRecord{};
+    SFleetRegistrySidecarFile registryRecord{};
+    auto& quickRecord = registryRecord.previous;
     auto& caseRecord = quickRecord.previous;
     auto& milestone = caseRecord.previous;
     auto& modelFleet = milestone.previous;
@@ -431,8 +451,8 @@ bool PoliceProfileCodec::Encode(
     auto& vehicles = experience.previous;
     auto& phone = vehicles.previous;
     auto& file = phone.previous;
-    file.nVersion = kQuickArrestsSidecarVersion;
-    file.nSize = static_cast<std::uint16_t>(sizeof(quickRecord));
+    file.nVersion = kFleetRegistrySidecarVersion;
+    file.nSize = static_cast<std::uint16_t>(sizeof(registryRecord));
     file.nNativeIdentity = nativeIdentity;
     file.nNativeFileSize = nativeFileSize;
     file.nCurrentBin = state.nCurrentBin;
@@ -475,17 +495,18 @@ bool PoliceProfileCodec::Encode(
         state.nQuickMilestoneArrests.end(),
         std::begin(quickRecord.arrests)
     );
+    std::copy(state.knownFleetModels.begin(), state.knownFleetModels.end(), std::begin(registryRecord.models));
     Buffer encoded{};
     auto writer = Serializer::Writing(encoded.data(), encoded.size());
-    writer.Value("PoliceCareer", quickRecord);
+    writer.Value("PoliceCareer", registryRecord);
     if (!writer.Complete())
     {
         return false;
     }
 
-    quickRecord.nChecksum = Checksum(encoded.data(), encoded.size());
+    registryRecord.nChecksum = Checksum(encoded.data(), encoded.size());
     auto finalWriter = Serializer::Writing(encoded.data(), encoded.size());
-    finalWriter.Value("PoliceCareer", quickRecord);
+    finalWriter.Value("PoliceCareer", registryRecord);
     if (!finalWriter.Complete())
     {
         return false;

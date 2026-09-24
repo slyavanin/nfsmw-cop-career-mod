@@ -2,6 +2,9 @@
 #include "game/game.hpp"
 #include "career/police_career.hpp"
 #include "career/police_fleet.hpp"
+#include <string>
+#include <vector>
+#include <cctype>
 #include <cstring>
 #include <cwchar>
 #include <cstdio>
@@ -593,12 +596,16 @@ FleetSettings ReadFleetSettings()
             std::min<std::size_t>(vehicle.rankIndex, g_pGame->pCareer->pProgression->Ranks().size() - 1));
     }
     result.configuration = result.defaults;
+    bool legacyModels = false;
 
     for (std::size_t i = 0; i < result.configuration.vehicles.size(); ++i)
     {
         char section[32]{};
         std::snprintf(section, sizeof(section), "Vehicle%u", static_cast<unsigned>(i + 1));
         auto& vehicle = result.configuration.vehicles[i];
+        char legacyModel[64]{};
+        result.valid = ReadText(fleetFile, section, "Model", legacyModel, sizeof(legacyModel)) && result.valid;
+        legacyModels = legacyModels || legacyModel[0];
         result.valid =
             ReadText(fleetFile, section, "Model", vehicle.modelName.data(), vehicle.modelName.size()) && result.valid;
         result.valid =
@@ -630,6 +637,63 @@ FleetSettings ReadFleetSettings()
             result.valid = result.valid && found;
         }
     }
+    char absoluteFile[MAX_PATH]{};
+    const auto pathSize = GetFullPathNameA(fleetFile, MAX_PATH, absoluteFile, nullptr);
+    if (!pathSize || pathSize >= MAX_PATH) result.valid = false;
+    char active[128]{};
+    if (GetPrivateProfileStringA("Fleet", "ActivePreset", "", active, sizeof(active), absoluteFile) >= sizeof(active) - 1)
+        result.valid = false;
+    std::vector<PoliceFleetConfiguration::Preset> presets;
+    for (std::size_t i = 0; i < result.configuration.vehicles.size(); ++i)
+    {
+        char section[32]{};
+        std::snprintf(section, sizeof(section), "Vehicle%u", static_cast<unsigned>(i + 1));
+        std::vector<char> entries(65536);
+        const auto size = GetPrivateProfileSectionA(section, entries.data(), static_cast<DWORD>(entries.size()), absoluteFile);
+        if (size >= entries.size() - 2) { result.valid = false; continue; }
+        for (const char* entry = entries.data(); *entry; entry += std::strlen(entry) + 1)
+        {
+            const char* equal = std::strchr(entry, '=');
+            if (!equal) continue;
+            std::string key(entry, equal);
+            while (!key.empty() && std::isspace(static_cast<unsigned char>(key.back()))) key.pop_back();
+            if (key.size() <= 6 || _strnicmp(key.c_str(), "Model.", 6) != 0) continue;
+            std::string name = key.substr(6);
+            std::string model = equal + 1;
+            const auto first = model.find_first_not_of(" \t");
+            model = first == std::string::npos ? "" : model.substr(first, model.find_last_not_of(" \t") - first + 1);
+            if (model.empty()) result.valid = false;
+            for (char& ch : model) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            if (model == "none") model.clear();
+            auto found = std::find_if(presets.begin(), presets.end(), [&](const auto& preset)
+            { return lstrcmpiA(preset.name.c_str(), name.c_str()) == 0; });
+            if (found == presets.end())
+            {
+                presets.push_back({name, {}});
+                found = presets.end() - 1;
+            }
+            found->models[i] = model;
+        }
+    }
+    if (!presets.empty() || active[0])
+    {
+        result.configuration.presets = presets;
+        result.configuration.activePreset = active;
+        const auto selected = std::find_if(presets.begin(), presets.end(), [&](const auto& preset)
+        { return lstrcmpiA(preset.name.c_str(), active) == 0; });
+        if (selected == presets.end()) result.valid = false;
+        else
+        {
+            result.configuration.activePreset = selected->name;
+        }
+    }
+    else if (legacyModels)
+    {
+        // Preserve the old single-Model format, including its original model IDs.
+        result.configuration.presets.clear();
+        result.configuration.activePreset = "Legacy";
+    }
+    result.configuration.valid = result.valid;
     return result;
 }
 
@@ -638,8 +702,10 @@ void ApplyFleetSettings(
 {
     if (!settings.valid || !g_pGame->pCareer->pFleet->Configure(settings.configuration))
     {
-        OutputDebugStringA("[CopPlayerAlly] Invalid Fleet.ini; default models retained.\n");
-        g_pGame->pCareer->pFleet->Configure(settings.defaults);
+        OutputDebugStringA("[CopPlayerAlly] Invalid Fleet.ini; police garage disabled.\n");
+        auto invalid = settings.defaults;
+        invalid.valid = false;
+        g_pGame->pCareer->pFleet->Configure(invalid);
     }
 }
 

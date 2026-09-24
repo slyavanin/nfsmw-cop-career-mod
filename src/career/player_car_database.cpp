@@ -169,7 +169,7 @@ CareerCarCreateResult PlayerCarDatabaseView::TryCreateCareerCar(std::uint32_t so
     // native constructor starts allocating any profile slots.
     {
         PVehicleAttributes attributes(source.vehicleKey);
-        const auto* reference = attributes.GetInstance().Get(game::car_model_attribute::EcarReference, 0);
+        const auto* reference = attributes.GetInstance().Get(game::car_model_attribute::FrontendReference, 0);
         if (!GameMemory::IsReadable(reference, 12) || reference[1] != source.frontendKey || !
             AttributeCollectionView::Find(reference[0], reference[1]).IsValid())
         {
@@ -257,7 +257,15 @@ bool PlayerCarDatabaseView::EnsureSourceRecord(
     }
     if (auto* existing = FindCarRecordByKey(sourceKey))
     {
-        return CarRecordView(existing).MatchesModel(identityA, identityB);
+        if (CarRecordView(existing).MatchesModel(identityA, identityB)) return true;
+        // Only refresh an unowned synthetic catalog source. Never rewrite an
+        // owned car when an asset changes its frontend reference.
+        CarRecordSnapshot source;
+        if (IsCareerVehicleRecord(existing) || !ReadCar(sourceKey, source) ||
+            source.customizationHandle != 0xFF || source.careerHandle != 0xFF ||
+            source.vehicleKey != identityB) return false;
+        game::Field<std::uint32_t>(existing, game::layout::FECarRecordIdentityA) = identityA;
+        return true;
     }
     using Initialize = void(CPA_THISCALL*)(void*);
     const auto initialize = reinterpret_cast<Initialize>(GameMemory::Rebase(

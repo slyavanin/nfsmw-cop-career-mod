@@ -89,7 +89,7 @@ using BuildList = void(CPA_THISCALL*)(void*);
 bool CPoliceGarage::OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price)
 {
     auto& garage = *g_pGame->pCareer->pGarage;
-    if (!garage.installed || !garage.Dealer() || !record.CanReadKey() || CFrontendCareer::PoliceVehicleIndex(
+    if (!garage.installed || !garage.Dealer() || !record.CanReadKey() || CFrontendCareer::ActivePoliceVehicleIndex(
             record.GetKey()
         ) >= kPoliceFleetVehicleCount)
     {
@@ -143,6 +143,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
     );
     for (const auto index : order)
     {
+        if (!vehicles[index].modelName || !vehicles[index].modelName[0]) continue;
         if (keys[index] == invalidKey)
         {
             missingMask |= 1u << index;
@@ -372,7 +373,7 @@ bool CPoliceGarage::ConfirmVehicleAcquisition(
     {
         return true;
     }
-    const auto index = CFrontendCareer::PoliceVehicleIndex(key);
+    const auto index = CFrontendCareer::ActivePoliceVehicleIndex(key);
     const auto state = profile->State();
     if (index >= kPoliceFleetVehicleCount
         || !g_pGame->pCareer->pFleet->IsUnlocked(state.ServiceBin(), g_pGame->pCareer->pFleet->Vehicles()[index]))
@@ -381,11 +382,11 @@ bool CPoliceGarage::ConfirmVehicleAcquisition(
     }
     const auto result =
         career->IssueUnlockedPoliceFleet(state.ServiceBin(), state.nSelectedServiceCar, state.nSelectedRacerCar, index);
-    profile->SynchronizeSelectedCars(result.racerCar, result.serviceCar);
+    if (result.garageReady) profile->SynchronizeSelectedCars(result.racerCar, result.serviceCar);
     static constexpr std::size_t kTextCapacity = 256;
     char text[kTextCapacity]{};
     const bool acquired =
-        !result.profileUnavailable && ((result.issuedVehicleMask | result.existingVehicleMask) & (1u << index));
+        result.garageReady && ((result.issuedVehicleMask | result.existingVehicleMask) & (1u << index));
     noticeScreen = screen;
     const auto dialogRequest = g_pGame->pFrontend->pDialog->RequestOkDialog(
         Package(screen),
@@ -412,7 +413,7 @@ bool CPoliceGarage::RequestVehicleAcquisition(
         return true;
     }
     const auto key = SelectedKey(screen);
-    const auto index = CFrontendCareer::PoliceVehicleIndex(key);
+    const auto index = CFrontendCareer::ActivePoliceVehicleIndex(key);
     static constexpr std::size_t kTextCapacity = 256;
     char text[kTextCapacity]{};
     if (index >= kPoliceFleetVehicleCount || !g_pGame->pCareer->pFleet->IsUnlocked(
@@ -456,13 +457,13 @@ void CPoliceGarage::PrepareRefresh(void* screen)
     {
         return;
     }
-    const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));
+    const auto index = CFrontendCareer::ActivePoliceVehicleIndex(SelectedKey(screen));
     if (index >= kPoliceFleetVehicleCount)
     {
         return;
     }
     nfs::CarSelectView(screen).SetSelectedLocked(
-        !g_pGame->pCareer->pFleet->IsUnlocked(
+        Dealer() && !g_pGame->pCareer->pFleet->IsUnlocked(
             profile->State().ServiceBin(),
             g_pGame->pCareer->pFleet->Vehicles()[index]
         )
@@ -503,10 +504,10 @@ void CPoliceGarage::OnRefresh(void* screen)
     {
         package.SetLiteralTextNode(game::garage_widget::DealerPrice, "0");
     }
-    const auto index = CFrontendCareer::PoliceVehicleIndex(SelectedKey(screen));
+    const auto index = CFrontendCareer::ActivePoliceVehicleIndex(SelectedKey(screen));
     if (index < kPoliceFleetVehicleCount)
     {
-        const bool locked = !g_pGame->pCareer->pFleet->IsUnlocked(
+        const bool locked = Dealer() && !g_pGame->pCareer->pFleet->IsUnlocked(
             profile->State().ServiceBin(),
             g_pGame->pCareer->pFleet->Vehicles()[index]
         );

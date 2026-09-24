@@ -3,6 +3,7 @@
 #include "vehicle/customization/pvehicle_attributes.hpp"
 
 #include <array>
+#include "vehicle/car_type_database.hpp"
 #include <cstring>
 #include "platform/calling_conventions.hpp"
 #include "platform/game_memory.hpp"
@@ -42,7 +43,7 @@ bool CarModelAttributes::IsAvailable()
     return available;
 }
 
-bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std::uint32_t& pvehicleKey)
+bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& frontendKey, std::uint32_t& pvehicleKey)
 {
     if (!lower || !IsAvailable())
     {
@@ -54,7 +55,7 @@ bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std:
         return false;
     }
     PVehicleAttributes attributes(pvehicleKey);
-    const auto* reference = attributes.GetInstance().Get(game::car_model_attribute::EcarReference, 0);
+    const auto* reference = attributes.GetInstance().Get(game::car_model_attribute::FrontendReference, 0);
     if (!GameMemory::IsReadable(reference, 12) || !reference[0] || !reference[1] || !AttributeCollectionView::Find(
             reference[0],
             reference[1]
@@ -62,8 +63,21 @@ bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& ecarKey, std:
     {
         return false;
     }
-    ecarKey = reference[1];
+    frontendKey = reference[1];
     return true;
+}
+
+bool CarModelAttributes::CanLoad(std::uint32_t frontendKey, std::uint32_t pvehicleKey)
+{
+    if (!IsAvailable() || !AttributeCollectionView::Find(game::car_model_attribute::PvehicleClass, pvehicleKey).IsValid())
+        return false;
+    PVehicleAttributes attributes(pvehicleKey);
+    const auto* reference = attributes.GetInstance().Get(game::car_model_attribute::FrontendReference, 0);
+    std::uint32_t model = 0;
+    int carType = 0;
+    return GameMemory::IsReadable(reference, 12) && reference[0] && frontendKey &&
+        AttributeCollectionView::Find(reference[0], frontendKey).IsValid() &&
+        attributes.ReadModelNameHash(model) && CarTypeDatabaseView::Find(model, carType);
 }
 
 std::uint32_t CarModelAttributes::HashName(const char* name)

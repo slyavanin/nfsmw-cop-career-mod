@@ -578,7 +578,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned long>(remaining),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size())
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->AvailableVehicleCount())
                 );
             }
             else
@@ -592,7 +592,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
                     static_cast<unsigned>(ranks.size()),
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size())
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->AvailableVehicleCount())
                 );
             }
             g_pGame->pFrontend->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
@@ -612,7 +612,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned long>(remaining),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size())
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->AvailableVehicleCount())
                 );
             }
             else
@@ -626,7 +626,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
                     static_cast<unsigned>(ranks.size()),
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->Vehicles().size())
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->AvailableVehicleCount())
                 );
             }
         }
@@ -758,12 +758,18 @@ bool CPoliceCareerMenu::SwitchToPoliceBranch()
         state.nSelectedServiceCar,
         state.nSelectedRacerCar
     );
-    if (result.profileUnavailable)
+    if (!result.garageReady)
     {
+        char message[192]{};
+        std::snprintf(message, sizeof(message),
+            "Police garage unavailable: profile=%u capacity=%u unsupported=%X failed=%X",
+            result.profileUnavailable ? 1u : 0u, result.garageCapacityBlocked ? 1u : 0u,
+            result.unsupportedVehicleMask, result.failedVehicleMask);
+        Log(message);
         return false;
     }
     m_pProfile->SynchronizeSelectedCars(result.racerCar, result.serviceCar);
-    return result.selectedCar != game::car_record::InvalidKey;
+    return result.garageReady;
 }
 
 void CPoliceCareerMenu::SwitchToRacerBranch()
