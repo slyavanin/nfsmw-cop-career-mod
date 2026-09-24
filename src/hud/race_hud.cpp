@@ -1,37 +1,50 @@
 #include "hud/race_hud.hpp"
 #include "frontend/feng_package.hpp"
 #include "platform/mw05/race_presentation.hpp"
+
 namespace cpa::nfs
 {
 namespace
 {
 using Profile = game::mw05::RaceHud;
 }
-bool RaceHud::GetTimingTransform(
-HudTransform& transform, float localYOffset) const
+
+bool RaceHud::GetTimingTransform(HudTransform& transform, float localYOffset) const
 {
     const CFEngPackage package(Profile::Package);
     HudTransform root, board, timing;
-    if (
-    !package.GetObjectTransform(Profile::Root, root.x, root.y, root.scaleX, root.scaleY) ||
-    !package.GetObjectTransform(Profile::Board, board.x, board.y, board.scaleX, board.scaleY) ||
-    !package.GetObjectTransform(Profile::Timing, timing.x, timing.y, timing.scaleX, timing.scaleY))
+    if (!package.GetObjectTransform(Profile::Root, root.x, root.y, root.scaleX, root.scaleY) || !package.
+        GetObjectTransform(Profile::Board, board.x, board.y, board.scaleX, board.scaleY) || !package.GetObjectTransform(
+            Profile::Timing,
+            timing.x,
+            timing.y,
+            timing.scaleX,
+            timing.scaleY
+        ))
+    {
         return false;
+    }
     transform = {
-    root.x + root.scaleX * (board.x + board.scaleX * timing.x),
-    root.y + root.scaleY * (board.y + board.scaleY * (timing.y + localYOffset)),
-    root.scaleX * board.scaleX * timing.scaleX,
-    root.scaleY * board.scaleY * timing.scaleY};
+        root.x + root.scaleX * (board.x + board.scaleX * timing.x),
+        root.y + root.scaleY * (board.y + board.scaleY * (timing.y + localYOffset)),
+        root.scaleX * board.scaleX * timing.scaleX,
+        root.scaleY * board.scaleY * timing.scaleY
+    };
     return true;
 }
-bool RaceHud::GetPursuitTransform(
-HudTransform& transform) const
+
+bool RaceHud::GetPursuitTransform(HudTransform& transform) const
 {
-    return CFEngPackage(Profile::Package)
-    .GetObjectTransform(Profile::PursuitRoot, transform.x, transform.y, transform.scaleX, transform.scaleY);
+    return CFEngPackage(Profile::Package).GetObjectTransform(
+        Profile::PursuitRoot,
+        transform.x,
+        transform.y,
+        transform.scaleX,
+        transform.scaleY
+    );
 }
-bool RaceHud::SetRaceBoardVisible(
-bool visible) const
+
+bool RaceHud::SetRaceBoardVisible(bool visible) const
 {
     const CFEngPackage package(Profile::Package);
     // Their common parent also contains the speedometer.
@@ -39,8 +52,8 @@ bool visible) const
     const bool timing = package.SetObjectVisible(Profile::Timing, visible);
     return rows || timing;
 }
-bool RaceHud::SetMilestonesVisible(
-bool visible) const
+
+bool RaceHud::SetMilestonesVisible(bool visible) const
 {
     return CFEngPackage(Profile::Package).SetObjectVisible(Profile::Milestones, visible);
 }

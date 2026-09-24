@@ -125,14 +125,37 @@ bool CFEngPackage::SetObjectVisible(std::uint32_t hash, bool visible) const
     return FEObjectView(ResolveObject(hash)).SetVisible(visible);
 }
 
+void CFEngPackage::AnimateObject(std::uint32_t hash, std::uint32_t animation, bool restart) const
+{
+    using Animate = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t, bool);
+    GameMemory::RebasedFunction<Animate>(game::address::function::FEngAnimateObject)(
+        m_szPackageName,
+        hash,
+        animation,
+        restart
+    );
+}
+
+void CFEngPackage::SetTextureNode(std::uint32_t hash, std::uint32_t texture) const
+{
+    using SetTexture = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t);
+    GameMemory::RebasedFunction<SetTexture>(game::address::function::FEngSetNamedTexture)(
+        m_szPackageName,
+        hash,
+        texture
+    );
+}
+
 bool CFEngPackage::SetObjectColor(std::uint32_t hash, std::uint32_t color) const
 {
     return FEObjectView(ResolveObject(hash)).SetColor(color);
 }
+
 bool CFEngPackage::GetObjectTransform(std::uint32_t hash, float& x, float& y, float& scaleX, float& scaleY) const
 {
     return FEObjectView(ResolveObject(hash)).GetTransform(x, y, scaleX, scaleY);
 }
+
 bool CFEngPackage::SetObjectTransform(std::uint32_t hash, float x, float y, float scaleX, float scaleY) const
 {
     return FEObjectView(ResolveObject(hash)).SetTransform(x, y, scaleX, scaleY);
@@ -201,20 +224,4 @@ native::FEObject* CFEngPackage::ResolveObject(std::uint32_t hash) const
     auto* object = find(m_szPackageName, hash);
     return GameMemory::IsReadable(object, game::layout::FEObjectSize) ? object : nullptr;
 }
-void CFEngPackage::AnimateObject(
-std::uint32_t hash, std::uint32_t animation, bool restart) const
-{
-    using Animate = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t, bool);
-    GameMemory::RebasedFunction<Animate>(game::address::function::FEngAnimateObject)(
-    m_szPackageName, hash, animation, restart);
-}
-
-void CFEngPackage::SetTextureNode(
-std::uint32_t hash, std::uint32_t texture) const
-{
-    using SetTexture = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t);
-    GameMemory::RebasedFunction<SetTexture>(game::address::function::FEngSetNamedTexture)(
-    m_szPackageName, hash, texture);
-}
-
 } // namespace cpa::nfs

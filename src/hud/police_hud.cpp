@@ -51,10 +51,18 @@ constexpr char kPoliceHudPackageName[] = "CopPlayerHUD.fng";
 // Use the same exclusion list on package entry and on subsequent HUD ticks:
 // frontend menus can stop HUD updates before the pause check runs again.
 constexpr const char* kHudBlockingPackages[] = {
-    "Car_Select.fng", "GarageMain.fng", "CustomizeMain.fng", "ShoppingCart.fng",
-    "InGameReputationOverview.fng", "InGameRivalChallenge.fng", "InGameRivalBio.fng",
-    "InGameRaceSheet.fng", "InGameMilestones.fng", "InGameBounty.fng",
-    "SMS_MailBoxes.fng", "SMS_Message.fng"
+    "Car_Select.fng",
+    "GarageMain.fng",
+    "CustomizeMain.fng",
+    "ShoppingCart.fng",
+    "InGameReputationOverview.fng",
+    "InGameRivalChallenge.fng",
+    "InGameRivalBio.fng",
+    "InGameRaceSheet.fng",
+    "InGameMilestones.fng",
+    "InGameBounty.fng",
+    "SMS_MailBoxes.fng",
+    "SMS_Message.fng"
 };
 constexpr std::uint32_t kTargetTextHash = nfs::StringHash::From("COPPLAYER_TARGET");
 constexpr std::uint32_t kPanelHash = nfs::StringHash::From("COPPLAYER_PANEL");
@@ -63,151 +71,6 @@ constexpr std::uint32_t kRequestHash = nfs::StringHash::From("COPPLAYER_REQUEST"
 constexpr std::uint32_t kRequestTargetHash = nfs::StringHash::From("COPPLAYER_REQUEST_TARGET");
 constexpr std::uint32_t kRequestActionHash = nfs::StringHash::From("COPPLAYER_REQUEST_ACTION");
 } // namespace
-
-bool CPoliceHUD::UpdateRacePanel(const PoliceRacePanel& model)
-{
-    using Layout = PoliceRacePanelLayout;
-    // A live race can keep ticking underneath the standings frontend.
-    // Resume naturally once the native package is closed; keep the race model.
-    if (nfs::RaceResultsScreen().IsLoaded())
-    {
-        HideRacePanel();
-        return false;
-    }
-    constexpr auto root = nfs::StringHash::From("COPPLAYER_RACE");
-    const char* prefix = "COPPLAYER_RACE";
-    if (!m_package.IsLoaded()) return false;
-    const auto set = [&](const char* name, const char* text)
-    {
-        char fullName[64]{};
-        std::snprintf(fullName, sizeof(fullName), "%s_%s", prefix, name);
-        const auto hash = nfs::StringHash::From(fullName);
-        return m_package.SetLiteralTextNode(hash, text) &&
-               (!*text || m_package.FitTextWidth(hash, Layout::TextWidth, Layout::TextScale));
-    };
-    bool ready = set("TITLE", model.title) &&
-                 set("COUNT", model.count) &&
-                 set("ACTION", model.action) &&
-                 set("HINT", model.hint);
-    for (int i = 0; i < PoliceRacePanel::RowCapacity; ++i)
-    {
-        char name[48]{};
-        std::snprintf(name, sizeof(name), "ROW_%d", i);
-        ready = set(name, model.rows[i]) && ready;
-    }
-    if (!ready) { HideRacePanel(); return false; }
-    {
-        // Compose the actual stock hierarchy, including widescreen placement.
-        nfs::HudTransform transform;
-        if (!nfs::RaceHud().GetTimingTransform(transform, Layout::NativeTimingOffset))
-        {
-            HideRacePanel();
-            return false;
-        }
-        m_package.SetObjectTransform(root, transform.x, transform.y, transform.scaleX, transform.scaleY);
-    }
-    m_package.SetObjectVisible(nfs::StringHash::From("COPPLAYER_RESULTS"), false);
-    m_package.SetObjectVisible(root, true);
-    {
-        const int rows = model.rowCount > 0 && model.rowCount <= PoliceRacePanel::RowCapacity ? model.rowCount : 1;
-        const float height = (model.hint[0] ? Layout::HeightWithHint : Layout::BaseHeight) + Layout::RowHeight * rows;
-        m_package.SetObjectTransform(
-        nfs::StringHash::From("COPPLAYER_RACE_BACK"),
-        0,
-        height * .5f - Layout::BackgroundOffset,
-        Layout::PanelWidth,
-        height);
-        m_package.SetObjectTransform(
-        nfs::StringHash::From("COPPLAYER_RACE_ACTION"),
-        0,
-        Layout::ActionOffset + Layout::RowHeight * rows,
-        Layout::TextScale,
-        Layout::TextScale);
-        if (model.action[0])
-            m_package.FitTextWidth(
-            nfs::StringHash::From("COPPLAYER_RACE_ACTION"), Layout::TextWidth, Layout::TextScale);
-        const auto hint = nfs::StringHash::From("COPPLAYER_RACE_HINT");
-        m_package.SetObjectTransform(
-        hint, 0, Layout::HintOffset + Layout::RowHeight * rows, Layout::HintScale, Layout::HintScale);
-        if (model.hint[0])
-            m_package.FitTextWidth(hint, Layout::TextWidth, Layout::HintScale);
-        m_package.SetObjectVisible(hint, model.hint[0] != '\0');
-        const auto highlight = nfs::StringHash::From("COPPLAYER_RACE_SELECTED");
-        if (model.selectedRow >= 0 && model.selectedRow < PoliceRacePanel::RowCapacity)
-            m_package.SetObjectTransform(
-            highlight,
-            0,
-            Layout::SelectionOffset + model.selectedRow * Layout::RowHeight,
-            Layout::PanelWidth,
-            Layout::SelectionHeight);
-        m_package.SetObjectVisible(
-        highlight, model.selectedRow >= 0 && model.selectedRow < PoliceRacePanel::RowCapacity);
-        const auto progress = nfs::StringHash::From("COPPLAYER_RACE_PROGRESS");
-        const bool showProgress = model.arrestProgress > 0.0f && model.arrestProgress <= 1.0f;
-        if (showProgress)
-            m_package.SetObjectTransform(
-            progress,
-            -Layout::ProgressHalfWidth + Layout::ProgressHalfWidth * model.arrestProgress,
-            Layout::ProgressOffset + Layout::RowHeight * rows,
-            Layout::ProgressWidth * model.arrestProgress,
-            Layout::ProgressHeight);
-        m_package.SetObjectVisible(progress, showProgress);
-        for (int i = 0; i < PoliceRacePanel::RowCapacity; ++i)
-        {
-            char name[48]{};
-            std::snprintf(name, sizeof(name), "COPPLAYER_RACE_BACK_%d", i);
-            m_package.SetObjectVisible(nfs::StringHash::From(name), i < model.rowCount);
-        }
-        SuppressStockRaceBoard();
-    }
-    return true;
-}
-
-bool CPoliceHUD::UpdateRaceResults(const PoliceRacePanel& model)
-{
-    // Reuse the native table: its amber type, shadows, striped backing and
-    // frontend animations remain owned by PostRace_Results, not by the HUD.
-    HideRacePanel();
-    const nfs::RaceResultsScreen table;
-    if (!table.IsLoaded()) return false;
-    bool ready = table.SetMetricHeading(model.title, model.count);
-    for (unsigned i = 0; i < nfs::RaceResultsScreen::RowCount; ++i)
-    {
-        char label[192]{};
-        const char* value = "";
-        if (i < nfs::RaceResultsScreen::MetricRowCount)
-        {
-            std::snprintf(label, sizeof(label), "%s", model.rows[i]);
-            if (auto* separator = std::strchr(label, ':'))
-            {
-                *separator = '\0';
-                value = separator + 1;
-                while (*value == ' ') ++value;
-            }
-        }
-        ready = table.SetMetricRow(i, label, value, i < nfs::RaceResultsScreen::MetricRowCount) && ready;
-    }
-    return ready;
-}
-
-void CPoliceHUD::HideRacePanel()
-{
-    m_package.SetObjectVisible(nfs::StringHash::From("COPPLAYER_RACE"), false);
-    m_package.SetObjectVisible(nfs::StringHash::From("COPPLAYER_RESULTS"), false);
-}
-
-void CPoliceHUD::SuppressStockRaceBoard()
-{
-    const bool hidden = nfs::RaceHud().SetRaceBoardVisible(false);
-    m_raceBoardHidden = m_raceBoardHidden || hidden;
-}
-
-void CPoliceHUD::RestoreStockRaceBoard()
-{
-    if (!m_raceBoardHidden) return;
-    nfs::RaceHud().SetRaceBoardVisible(true);
-    m_raceBoardHidden = false;
-}
 
 CPoliceHUD::CPoliceHUD() :
     m_package(kPoliceHudPackageName)
@@ -251,8 +114,8 @@ void CPoliceHUD::HidePlayerPursuitMeters(nfs::CHudWidgetArray& hud)
 
 bool CPoliceHUD::UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPanelModel& model)
 {
-    if ((!model.m_bRaceObjective && (!hud.GetPursuitBoard().IsValid() || !model.m_bAssignedPursuitTarget)) ||
-        !model.m_szTarget[0])
+    if ((!model.m_bRaceObjective && (!hud.GetPursuitBoard().IsValid() || !model.m_bAssignedPursuitTarget)) || !model.
+        m_szTarget[0])
     {
         HideCustomTargetPanel();
         return false;
@@ -261,13 +124,16 @@ bool CPoliceHUD::UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPa
     // transform; local offsets and visual scale belong to the FNG layout.
     nfs::HudTransform transform;
     float lineX, lineY, width, height;
-    if (
-    !nfs::RaceHud().GetPursuitTransform(transform) ||
-    !m_package.GetObjectTransform(kLineHash, lineX, lineY, width, height) ||
-    !m_package.SetObjectTransform(kPanelHash, transform.x, transform.y, transform.scaleX, transform.scaleY) ||
-    !m_package.SetLiteralTextNode(kTargetTextHash, model.m_szTarget) ||
-    !m_package.FitTextWidth(kTargetTextHash, width, 1.0f) || !m_package.SetObjectVisible(kPanelHash, true) ||
-    !m_package.SetObjectVisible(kTargetTextHash, true))
+    if (!nfs::RaceHud().GetPursuitTransform(transform) || !m_package.
+        GetObjectTransform(kLineHash, lineX, lineY, width, height) || !m_package.SetObjectTransform(
+            kPanelHash,
+            transform.x,
+            transform.y,
+            transform.scaleX,
+            transform.scaleY
+        ) || !m_package.SetLiteralTextNode(kTargetTextHash, model.m_szTarget) || !m_package.
+        FitTextWidth(kTargetTextHash, width, 1.0f) || !m_package.SetObjectVisible(kPanelHash, true) || !m_package.
+        SetObjectVisible(kTargetTextHash, true))
     {
         HideCustomTargetPanel();
         return false;
@@ -282,6 +148,192 @@ bool CPoliceHUD::UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPa
     }
     m_state.m_bTargetPanelVisible = true;
     return true;
+}
+
+bool CPoliceHUD::UpdateRaceResults(const PoliceRacePanel& model)
+{
+    // Reuse the native table: its amber type, shadows, striped backing and
+    // frontend animations remain owned by PostRace_Results, not by the HUD.
+    HideRacePanel();
+    const nfs::RaceResultsScreen table;
+    if (!table.IsLoaded())
+    {
+        return false;
+    }
+    bool ready = table.SetMetricHeading(model.title, model.count);
+    for (unsigned i = 0; i < nfs::RaceResultsScreen::RowCount; ++i)
+    {
+        char label[192]{};
+        const char* value = "";
+        if (i < nfs::RaceResultsScreen::MetricRowCount)
+        {
+            std::snprintf(label, sizeof(label), "%s", model.rows[i]);
+            if (auto* separator = std::strchr(label, ':'))
+            {
+                *separator = '\0';
+                value = separator + 1;
+                while (*value == ' ')
+                {
+                    ++value;
+                }
+            }
+        }
+        ready = table.SetMetricRow(i, label, value, i < nfs::RaceResultsScreen::MetricRowCount) && ready;
+    }
+    return ready;
+}
+
+bool CPoliceHUD::UpdateRacePanel(const PoliceRacePanel& model)
+{
+    using Layout = PoliceRacePanelLayout;
+    // A live race can keep ticking underneath the standings frontend.
+    // Resume naturally once the native package is closed; keep the race model.
+    if (nfs::RaceResultsScreen().IsLoaded())
+    {
+        HideRacePanel();
+        return false;
+    }
+    constexpr auto root = nfs::StringHash::From("COPPLAYER_RACE");
+    const char* prefix = "COPPLAYER_RACE";
+    if (!m_package.IsLoaded())
+    {
+        return false;
+    }
+    const auto set = [&](const char* name, const char* text)
+    {
+        char fullName[64]{};
+        std::snprintf(fullName, sizeof(fullName), "%s_%s", prefix, name);
+        const auto hash = nfs::StringHash::From(fullName);
+        return m_package.SetLiteralTextNode(hash, text) && (!*text || m_package.FitTextWidth(
+                                                                hash,
+                                                                Layout::TextWidth,
+                                                                Layout::TextScale
+                                                            ));
+    };
+    bool ready = set("TITLE", model.title) && set("COUNT", model.count) && set("ACTION", model.action) && set(
+                     "HINT",
+                     model.hint
+                 );
+    for (int i = 0; i < PoliceRacePanel::RowCapacity; ++i)
+    {
+        char name[48]{};
+        std::snprintf(name, sizeof(name), "ROW_%d", i);
+        ready = set(name, model.rows[i]) && ready;
+    }
+    if (!ready)
+    {
+        HideRacePanel();
+        return false;
+    }
+    {
+        // Compose the actual stock hierarchy, including widescreen placement.
+        nfs::HudTransform transform;
+        if (!nfs::RaceHud().GetTimingTransform(transform, Layout::NativeTimingOffset))
+        {
+            HideRacePanel();
+            return false;
+        }
+        m_package.SetObjectTransform(root, transform.x, transform.y, transform.scaleX, transform.scaleY);
+    }
+    m_package.SetObjectVisible(nfs::StringHash::From("COPPLAYER_RESULTS"), false);
+    m_package.SetObjectVisible(root, true);
+    {
+        const int rows = model.rowCount > 0 && model.rowCount <= PoliceRacePanel::RowCapacity ? model.rowCount : 1;
+        const float height = (model.hint[0] ? Layout::HeightWithHint : Layout::BaseHeight) + Layout::RowHeight * rows;
+        m_package.SetObjectTransform(
+            nfs::StringHash::From("COPPLAYER_RACE_BACK"),
+            0,
+            height * .5f - Layout::BackgroundOffset,
+            Layout::PanelWidth,
+            height
+        );
+        m_package.SetObjectTransform(
+            nfs::StringHash::From("COPPLAYER_RACE_ACTION"),
+            0,
+            Layout::ActionOffset + Layout::RowHeight * rows,
+            Layout::TextScale,
+            Layout::TextScale
+        );
+        if (model.action[0])
+        {
+            m_package.FitTextWidth(
+                nfs::StringHash::From("COPPLAYER_RACE_ACTION"),
+                Layout::TextWidth,
+                Layout::TextScale
+            );
+        }
+        const auto hint = nfs::StringHash::From("COPPLAYER_RACE_HINT");
+        m_package.SetObjectTransform(
+            hint,
+            0,
+            Layout::HintOffset + Layout::RowHeight * rows,
+            Layout::HintScale,
+            Layout::HintScale
+        );
+        if (model.hint[0])
+        {
+            m_package.FitTextWidth(hint, Layout::TextWidth, Layout::HintScale);
+        }
+        m_package.SetObjectVisible(hint, model.hint[0] != '\0');
+        const auto highlight = nfs::StringHash::From("COPPLAYER_RACE_SELECTED");
+        if (model.selectedRow >= 0 && model.selectedRow < PoliceRacePanel::RowCapacity)
+        {
+            m_package.SetObjectTransform(
+                highlight,
+                0,
+                Layout::SelectionOffset + model.selectedRow * Layout::RowHeight,
+                Layout::PanelWidth,
+                Layout::SelectionHeight
+            );
+        }
+        m_package.SetObjectVisible(
+            highlight,
+            model.selectedRow >= 0 && model.selectedRow < PoliceRacePanel::RowCapacity
+        );
+        const auto progress = nfs::StringHash::From("COPPLAYER_RACE_PROGRESS");
+        const bool showProgress = model.arrestProgress > 0.0f && model.arrestProgress <= 1.0f;
+        if (showProgress)
+        {
+            m_package.SetObjectTransform(
+                progress,
+                -Layout::ProgressHalfWidth + Layout::ProgressHalfWidth * model.arrestProgress,
+                Layout::ProgressOffset + Layout::RowHeight * rows,
+                Layout::ProgressWidth * model.arrestProgress,
+                Layout::ProgressHeight
+            );
+        }
+        m_package.SetObjectVisible(progress, showProgress);
+        for (int i = 0; i < PoliceRacePanel::RowCapacity; ++i)
+        {
+            char name[48]{};
+            std::snprintf(name, sizeof(name), "COPPLAYER_RACE_BACK_%d", i);
+            m_package.SetObjectVisible(nfs::StringHash::From(name), i < model.rowCount);
+        }
+        SuppressStockRaceBoard();
+    }
+    return true;
+}
+
+void CPoliceHUD::HideRacePanel()
+{
+    m_package.SetObjectVisible(nfs::StringHash::From("COPPLAYER_RACE"), false);
+    m_package.SetObjectVisible(nfs::StringHash::From("COPPLAYER_RESULTS"), false);
+}
+
+void CPoliceHUD::SuppressStockRaceBoard()
+{
+    const bool hidden = nfs::RaceHud().SetRaceBoardVisible(false);
+    m_raceBoardHidden = m_raceBoardHidden || hidden;
+}
+
+void CPoliceHUD::RestoreStockRaceBoard()
+{
+    if (!m_raceBoardHidden)
+    {
+        return;
+    }
+    nfs::RaceHud().SetRaceBoardVisible(true);
+    m_raceBoardHidden = false;
 }
 
 void CPoliceHUD::HideTargetPanel(nfs::CHudWidgetArray&)
@@ -311,10 +363,8 @@ bool CPoliceHUD::UpdatePursuitRequest(const char* target, const char* action)
             kRequestTargetHash,
             kRequestTextWidth,
             1.0f
-        ) || (action && *action && !m_package.FitTextWidth(kRequestActionHash, kRequestTextWidth, 1.0f)) || !m_package.SetObjectVisible(
-            kRequestHash,
-            true
-        ))
+        ) || (action && *action && !m_package.FitTextWidth(kRequestActionHash, kRequestTextWidth, 1.0f)) || !m_package.
+        SetObjectVisible(kRequestHash, true))
     {
         HidePursuitRequest();
         return false;
@@ -329,10 +379,16 @@ void CPoliceHUD::HidePursuitRequest()
 
 bool CPoliceHUD::IsServicePackage(const char* name)
 {
-    if (!name) return false;
+    if (!name)
+    {
+        return false;
+    }
     for (const char* package : kHudBlockingPackages)
     {
-        if (!lstrcmpiA(name, package)) return true;
+        if (!lstrcmpiA(name, package))
+        {
+            return true;
+        }
     }
     return false;
 }
@@ -347,11 +403,6 @@ bool CPoliceHUD::IsServiceScreenActive()
         }
     }
     return false;
-}
-
-void CPoliceHUD::QueueServiceNotice(const char* text)
-{
-    if (text && *text) m_arrestNotices.emplace_back(text);
 }
 
 void CPoliceHUD::QueueArrestExperience(const char* vehicleName, std::uint32_t experience)
@@ -370,6 +421,14 @@ void CPoliceHUD::QueueArrestExperience(const char* vehicleName, std::uint32_t ex
         static_cast<unsigned long>(experience)
     );
     m_arrestNotices.emplace_back(text);
+}
+
+void CPoliceHUD::QueueServiceNotice(const char* text)
+{
+    if (text && *text)
+    {
+        m_arrestNotices.emplace_back(text);
+    }
 }
 
 bool CPoliceHUD::ShowArrestExperience(nfs::CHudWidgetArray& hud)

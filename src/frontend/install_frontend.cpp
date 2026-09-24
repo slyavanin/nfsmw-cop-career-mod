@@ -31,7 +31,8 @@ bool GameHookInstaller::InstallArrestedRacerMinimapHook()
         game::mw05::FrontendHooks::MinimapRacerIsActiveSignature,
         replacement,
         sizeof(game::mw05::FrontendHooks::MinimapRacerIsActiveSignature),
-        false))
+        false
+    ))
     {
         DebugWrite("minimap racer filter signature mismatch; arrest and visibility filters disabled");
         return false;
@@ -67,7 +68,8 @@ bool GameHookInstaller::InstallPoliceMinimapVisibilityHook()
         game::mw05::FrontendHooks::MinimapUpdatePoliceSignature,
         replacement,
         sizeof(game::mw05::FrontendHooks::MinimapUpdatePoliceSignature),
-        false))
+        false
+    ))
     {
         DebugWrite("police minimap call signature mismatch; override disabled");
         return false;

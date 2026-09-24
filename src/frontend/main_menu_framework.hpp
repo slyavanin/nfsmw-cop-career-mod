@@ -37,8 +37,7 @@ public:
 
     enum class ENotifyPhase : std::uint8_t
     {
-        BeforeNative,
-        AfterNative
+        BeforeNative, AfterNative
     };
 
     struct SNotification
@@ -54,9 +53,13 @@ public:
         bool bThisItemSelected = false;
     };
 
-    // true consumes the activation; false allows native menu processing,
-    // including the exit animation of a successfully prepared transition.
-    using TActivate = bool (*)(void* pContext, const SAction& action);
+    enum class InputDisposition
+    {
+        Consumed,
+        ContinueNative
+    };
+    // ContinueNative also completes the exit animation of a prepared transition.
+    using TActivate = InputDisposition (*)(void* pContext, const SAction& action);
     using TNotify = void (*)(void* pContext, const SNotification& notification);
     using TSelectedLabel = const char* (*)(void* pContext);
 
@@ -111,7 +114,7 @@ public:
     bool Install(TLog pLog, TEnsureResources pEnsureResources = nullptr);
     bool PreparePackageSlots(void* pPackage);
     bool RememberItemFocusForNextStartup(TItemHandle nItem);
-    void OnTextureResourceReady(std::uint32_t nTextureHash);
+    void RefreshTexturePresentation(std::uint32_t nTextureHash);
 
     bool IsInstalled() const
     {
@@ -157,9 +160,14 @@ private:
     std::uint32_t FindActiveIndex(TItemHandle handle) const;
     void SnapshotRegisteredItems();
 
-    using TScreenFactory = native::IconScroller*(CPA_CDECL*)(FEngScreenConstructorData * pConstructorData);
+    using TScreenFactory = native::IconScroller*(CPA_CDECL*)(FEngScreenConstructorData* pConstructorData);
     using TScreenNotify = void(CPA_THISCALL*)(
-    native::IconScroller* pScreen, std::uint32_t nMessage, void* pObject, std::uint32_t nParam1, std::uint32_t nParam2);
+        native::IconScroller* pScreen,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
     using TScreenRefresh = void(CPA_THISCALL*)(native::IconScroller* pScreen);
     using TControllerTick = void(CPA_THISCALL*)(native::IconScrollerController* pController);
     using TBuildOptions = void(CPA_THISCALL*)(native::IconScroller* pScreen);
@@ -167,20 +175,22 @@ private:
 
     static native::IconScroller* CPA_CDECL CreateMainMenu(FEngScreenConstructorData* pConstructorData);
     static std::uint32_t CPA_FASTCALL ReactCustomItem(
-    native::IconOption* pOption,
-    void* pEdx,
-    const char* szPackageName,
-    std::uint32_t nMessage,
-    void* pObject,
-    std::uint32_t nParam1,
-    std::uint32_t nParam2);
+        native::IconOption* pOption,
+        void* pEdx,
+        const char* szPackageName,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
     static void CPA_FASTCALL NotifyMainMenu(
-    native::IconScroller* pScreen,
-    void* pEdx,
-    std::uint32_t nMessage,
-    void* pObject,
-    std::uint32_t nParam1,
-    std::uint32_t nParam2);
+        native::IconScroller* pScreen,
+        void* pEdx,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
     static void CPA_FASTCALL RefreshMainMenu(native::IconScroller* pScreen, void* pEdx);
     static void CPA_FASTCALL TickMainMenuController(native::IconScrollerController* pController, void* pEdx);
     static void CPA_FASTCALL BuildMainMenuOptions(native::IconScroller* pScreen, void* pEdx);
@@ -197,33 +207,40 @@ private:
     void OnBuildMainMenuOptions(native::IconScroller* pScreen);
     void OnBeforeMainMenuFinalize(native::IconScroller* pScreen, const char* szPackageName);
     std::uint32_t OnReactCustomItem(
-    native::IconOption* pOption,
-    const char* szPackageName,
-    std::uint32_t nMessage,
-    void* pObject,
-    std::uint32_t nParam1,
-    std::uint32_t nParam2);
+        native::IconOption* pOption,
+        const char* szPackageName,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
     void OnMainMenuNotify(
-    native::IconScroller* pScreen, std::uint32_t nMessage, void* pObject, std::uint32_t nParam1, std::uint32_t nParam2);
+        native::IconScroller* pScreen,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2
+    );
     void OnMainMenuRefresh(native::IconScroller* pScreen);
     void OnMainMenuControllerTick(native::IconScrollerController* pController);
     void RefreshPresentations(native::IconScroller* pScreen);
     void DispatchNotifications(
-    ENotifyPhase ePhase,
-    native::IconScroller* pScreen,
-    std::uint32_t nMessage,
-    void* pObject,
-    std::uint32_t nParam1,
-    std::uint32_t nParam2,
-    TItemHandle nSelectedItem);
-    bool ActivateItem(
-    TItemHandle nItem,
-    native::IconOption* pOption,
-    const char* szPackageName,
-    std::uint32_t nMessage,
-    void* pObject,
-    std::uint32_t nParam1,
-    std::uint32_t nParam2);
+        ENotifyPhase ePhase,
+        native::IconScroller* pScreen,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2,
+        TItemHandle nSelectedItem
+    );
+    InputDisposition ActivateItem(
+        TItemHandle nItem,
+        native::IconOption* pOption,
+        const char* szPackageName,
+        std::uint32_t nMessage,
+        void* pObject,
+        std::uint32_t nParam1,
+        std::uint32_t nParam2);
     // Internal dense index, never an externally visible generation handle.
     std::uint32_t FindOptionIndex(native::IconOption* pOption) const;
     void Log(const char* szMessage) const;

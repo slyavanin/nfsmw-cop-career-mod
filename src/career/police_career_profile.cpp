@@ -15,68 +15,16 @@
 
 #include "career/police_fleet.hpp"
 #include "platform/game_memory.hpp"
-#include "platform/save_game_file.hpp"
+#include "career/police_profile_storage.hpp"
 #include "platform/mw05/native.hpp"
 
 namespace cpa::career
 {
 namespace
 {
-constexpr char kSidecarSuffix[] = ".CopPlayerAllyPolice";
-
 bool EqualPath(const char* pLeft, const char* pRight)
 {
     return pLeft && pRight && lstrcmpiA(pLeft, pRight) == 0;
-}
-
-const char* LastPathPart(const char* szPath)
-{
-    if (!szPath)
-    {
-        return nullptr;
-    }
-    const char* pPart = szPath;
-    for (const char* p = szPath; *p; ++p)
-    {
-        if (*p == '\\' || *p == '/')
-        {
-            pPart = p + 1;
-        }
-    }
-    return pPart;
-}
-
-bool CopyParentPath(const char* szPath, char* szParent, std::size_t nParentSize)
-{
-    if (!szPath || !szParent || nParentSize == 0u)
-    {
-        return false;
-    }
-    const std::size_t nLength = std::strlen(szPath);
-    if (nLength == 0u || nLength >= nParentSize)
-    {
-        return false;
-    }
-    std::memcpy(szParent, szPath, nLength + 1u);
-    char* pEnd = szParent + nLength;
-    while (pEnd > szParent && (pEnd[-1] == '\\' || pEnd[-1] == '/'))
-    {
-        *--pEnd = '\0';
-    }
-    while (pEnd > szParent && pEnd[-1] != '\\' && pEnd[-1] != '/')
-    {
-        --pEnd;
-    }
-    if (pEnd == szParent)
-    {
-        return false;
-    }
-    while (pEnd > szParent && (pEnd[-1] == '\\' || pEnd[-1] == '/'))
-    {
-        --pEnd;
-    }
-    *pEnd = '\0';
-    return pEnd > szParent;
 }
 } // namespace
 
@@ -197,15 +145,12 @@ bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
     char szProfileName[kProfileNameCapacity]{};
     lstrcpynA(szProfileName, reinterpret_cast<const char*>(pUserProfile), sizeof(szProfileName));
     char szNativePath[MAX_PATH]{};
-    if (!FindObservedProfilePath(szProfileName, szNativePath, sizeof(szNativePath)) && !DiscoverNativeProfilePath(
-            szProfileName,
-            szNativePath,
-            sizeof(szNativePath)
-        ))
+    if (!m_profileFiles.FindObservedProfilePath(szProfileName, szNativePath, sizeof(szNativePath))
+        && !NativeProfileFiles::DiscoverNativeProfilePath(szProfileName, szNativePath, sizeof(szNativePath)))
     {
         return false;
     }
-    RememberNativeProfilePath(szNativePath);
+    m_profileFiles.RememberNativeProfilePath(szNativePath);
 
     return ActivateNativeProfile(szNativePath);
 }
@@ -278,6 +223,7 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
 )
 {
     PoliceCampaignResult result{};
+    PoliceCareerProgressEvent progress{};
     if (!m_bInstalled)
     {
         return result;
@@ -304,10 +250,14 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
             ++m_state.nProgressGeneration;
         }
     }
-    LeaveCriticalSection(&m_lock);
-    if (result.bChanged && !FlushActive())
+    if (result.bChanged)
     {
-        Log("Police Career result is live but its sidecar flush failed");
+        progress = CaptureProgressLocked();
+    }
+    LeaveCriticalSection(&m_lock);
+    if (result.bChanged)
+    {
+        PersistAndNotifyProgress(progress, "Police Career result is live but its sidecar flush failed");
     }
     return result;
 }
@@ -368,23 +318,28 @@ bool CPoliceCareerProfile::MarkFleetNotificationShown(std::size_t nFleetIndex)
 bool CPoliceCareerProfile::FlushActive()
 {
     const ScopedCriticalSection saveGuard(m_saveLock);
-    char szNativePath[MAX_PATH]{};
-    SState state{};
+    SaveSnapshot snapshot;
+    if (!CaptureSaveSnapshot(snapshot))
+    {
+        return false;
+    }
+    SNativeFingerprint fingerprint{};
+    return PoliceProfileStorage::FingerprintNativeFile(snapshot.nativePath, fingerprint)
+        && PoliceProfileStorage::WriteSidecar(snapshot.nativePath, fingerprint, snapshot.state);
+}
+
+bool CPoliceCareerProfile::CaptureSaveSnapshot(
+    SaveSnapshot& snapshot) const
+{
     EnterCriticalSection(&m_lock);
     const bool bActive = m_bActivePoliceProfile;
     if (bActive)
     {
-        lstrcpynA(szNativePath, m_szActiveNativePath, sizeof(szNativePath));
-        state = m_state;
+        lstrcpynA(snapshot.nativePath, m_szActiveNativePath, sizeof(snapshot.nativePath));
+        snapshot.state = m_state;
     }
     LeaveCriticalSection(&m_lock);
-    if (!bActive || szNativePath[0] == '\0')
-    {
-        return false;
-    }
-
-    SNativeFingerprint fingerprint{};
-    return FingerprintNativeFile(szNativePath, fingerprint) && WriteSidecar(szNativePath, fingerprint, state);
+    return bActive && snapshot.nativePath[0] != '\0';
 }
 
 std::uint32_t CPoliceCareerProfile::VehicleArrests(std::uint32_t key) const
@@ -410,30 +365,6 @@ std::uint32_t CPoliceCareerProfile::VehicleArrests(std::uint32_t key) const
     return count;
 }
 
-bool CPoliceCareerProfile::TrackMilestone(std::uint8_t index)
-{
-    if (!m_bInstalled || (index >= PoliceMilestoneCount && index != 0xFFu)) return false;
-    EnterCriticalSection(&m_lock);
-    const bool active = m_bActivePoliceProfile && !m_state.nCampaignCompleted;
-    if (active) m_state.nTrackedMilestone = index;
-    LeaveCriticalSection(&m_lock);
-    if (active) FlushActive();
-    return active;
-}
-
-std::uint8_t CPoliceCareerProfile::RecordMilestoneArrest(
-    std::uint32_t identity, std::uint8_t bin, const PoliceMilestoneArrest& arrest)
-{
-    if (!m_bInstalled || !identity) return 0u;
-    EnterCriticalSection(&m_lock);
-    const bool active = m_bActivePoliceProfile && m_state.nCurrentBin == bin && !m_state.nCampaignCompleted &&
-        identity == StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath));
-    const auto completed = active ? PoliceCampaignDirector::RecordMilestoneArrest(m_state, arrest) : 0u;
-    LeaveCriticalSection(&m_lock);
-    if (active) FlushActive();
-    return static_cast<std::uint8_t>(completed);
-}
-
 std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float heat)
 {
     if (!m_bInstalled)
@@ -442,6 +373,7 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
     }
     bool changed = false;
     std::uint32_t awarded = 0u;
+    PoliceCareerProgressEvent progress{};
     EnterCriticalSection(&m_lock);
     if (m_bActivePoliceProfile)
     {
@@ -482,10 +414,14 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
             changed = true;
         }
     }
-    LeaveCriticalSection(&m_lock);
-    if (changed && !FlushActive())
+    if (changed)
     {
-        Log("Police arrest XP is live but its sidecar flush failed");
+        progress = CaptureProgressLocked();
+    }
+    LeaveCriticalSection(&m_lock);
+    if (changed)
+    {
+        PersistAndNotifyProgress(progress, "Police arrest XP is live but its sidecar flush failed");
     }
     return awarded;
 }
@@ -542,51 +478,100 @@ std::uint32_t CPoliceCareerProfile::ActiveIdentity() const
     return identity;
 }
 
+bool CPoliceCareerProfile::TrackMilestone(std::uint8_t index)
+{
+    if (!m_bInstalled || (index >= PoliceMilestoneCount && index != 0xFFu))
+    {
+        return false;
+    }
+    EnterCriticalSection(&m_lock);
+    const bool active = m_bActivePoliceProfile && !m_state.nCampaignCompleted;
+    if (active)
+    {
+        m_state.nTrackedMilestone = index;
+    }
+    LeaveCriticalSection(&m_lock);
+    if (active)
+    {
+        FlushActive();
+    }
+    return active;
+}
+
+std::uint8_t CPoliceCareerProfile::RecordMilestoneArrest(
+    std::uint32_t identity,
+    std::uint8_t bin,
+    const PoliceMilestoneArrest& arrest
+)
+{
+    if (!m_bInstalled || !identity)
+    {
+        return 0u;
+    }
+    EnterCriticalSection(&m_lock);
+    const bool active = m_bActivePoliceProfile && m_state.nCurrentBin == bin && !m_state.nCampaignCompleted && identity
+                        == StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath));
+    const auto previousGeneration = m_state.nProgressGeneration;
+    const auto completed = active ? PoliceCampaignDirector::RecordMilestoneArrest(m_state, arrest) : 0u;
+    PoliceCareerProgressEvent progress{};
+    if (active)
+    {
+        progress = CaptureProgressLocked(static_cast<std::uint8_t>(completed));
+    }
+    LeaveCriticalSection(&m_lock);
+    if (active)
+    {
+        progress.persisted = FlushActive();
+        if (progress.generation != previousGeneration)
+        {
+            NotifyProgress(progress);
+        }
+    }
+    return static_cast<std::uint8_t>(completed);
+}
+
 bool CPoliceCareerProfile::IsNativeProfilePath(const char* szPath)
 {
-    if (!szPath || szPath[0] == '\0')
-    {
-        return false;
-    }
-    const char* const szFile = LastPathPart(szPath);
-    if (!szFile || szFile[0] == '\0' || std::strchr(szFile, '.') != nullptr)
-    {
-        return false;
-    }
-
-    char szParent[MAX_PATH]{};
-    char szGrandParent[MAX_PATH]{};
-    if (!CopyParentPath(szPath, szParent, sizeof(szParent)) || !CopyParentPath(
-            szParent,
-            szGrandParent,
-            sizeof(szGrandParent)
-        ))
-    {
-        return false;
-    }
-    const char* const szProfileDirectory = LastPathPart(szParent);
-    const char* const szSaveDirectory = LastPathPart(szGrandParent);
-    return szProfileDirectory && szSaveDirectory && lstrcmpiA(szFile, szProfileDirectory) == 0 && lstrcmpiA(
-               szSaveDirectory,
-               "NFS Most Wanted"
-           ) == 0;
+    return NativeProfileFiles::IsNativeProfilePath(szPath);
 }
 
 bool CPoliceCareerProfile::BuildSidecarPath(const char* szNativePath, char* szSidecarPath, std::size_t nSidecarPathSize)
 {
-    if (!szNativePath || !szSidecarPath || nSidecarPathSize == 0u)
+    return PoliceProfileStorage::BuildSidecarPath(szNativePath, szSidecarPath, nSidecarPathSize);
+}
+
+PoliceCareerProgressEvent CPoliceCareerProfile::CaptureProgressLocked(std::uint8_t completedMilestones) const
+{
+    return {
+        StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath)),
+        m_state.nProgressGeneration,
+        m_state.nExperience,
+        m_state.ServiceBin(),
+        completedMilestones,
+        false
+    };
+}
+
+void CPoliceCareerProfile::PersistAndNotifyProgress(
+    PoliceCareerProgressEvent progress, const char* failureMessage)
+{
+    // Called after releasing m_lock: disk I/O and listeners may reenter the profile.
+    progress.persisted = FlushActive();
+    if (!progress.persisted)
     {
-        return false;
+        Log(failureMessage);
     }
-    const std::size_t nNativeLength = std::strlen(szNativePath);
-    constexpr std::size_t nSuffixLength = sizeof(kSidecarSuffix) - 1u;
-    if (nNativeLength + nSuffixLength + 1u > nSidecarPathSize)
-    {
-        return false;
-    }
-    std::memcpy(szSidecarPath, szNativePath, nNativeLength);
-    std::memcpy(szSidecarPath + nNativeLength, kSidecarSuffix, nSuffixLength + 1u);
-    return true;
+    NotifyProgress(progress);
+}
+
+void CPoliceCareerProfile::NotifyProgress(const PoliceCareerProgressEvent& event)
+{
+    m_listeners.NotifyListeners(
+        [&event](IPoliceCareerListener& listener)
+        {
+            listener.OnPoliceCareerProgressChanged(event);
+        }
+    );
 }
 
 HANDLE WINAPI CPoliceCareerProfile::HookCreateFileA(
@@ -642,7 +627,7 @@ HANDLE CPoliceCareerProfile::OnCreateFileA(
             szFileName
         ))
     {
-        TrackFile(hFile, szFileName, nDesiredAccess);
+        m_profileFiles.TrackFile(hFile, szFileName, nDesiredAccess);
     }
     return hFile;
 }
@@ -650,7 +635,7 @@ HANDLE CPoliceCareerProfile::OnCreateFileA(
 BOOL CPoliceCareerProfile::OnCloseHandle(HANDLE hObject)
 {
     STrackedFile tracked{};
-    const bool bTracked = TakeTrackedFile(hObject, tracked);
+    const bool bTracked = m_profileFiles.TakeTrackedFile(hObject, tracked);
     const BOOL bClosed = m_pCloseHandle ? m_pCloseHandle(hObject) : FALSE;
     if (bTracked)
     {
@@ -659,162 +644,22 @@ BOOL CPoliceCareerProfile::OnCloseHandle(HANDLE hObject)
     return bClosed;
 }
 
-void CPoliceCareerProfile::TrackFile(HANDLE hFile, const char* szPath, DWORD nDesiredAccess)
-{
-    EnterCriticalSection(&m_lock);
-    STrackedFile* pSlot = nullptr;
-    for (auto& tracked : m_trackedFiles)
-    {
-        if (tracked.hFile == hFile)
-        {
-            pSlot = &tracked;
-            break;
-        }
-        if (!pSlot && tracked.hFile == INVALID_HANDLE_VALUE)
-        {
-            pSlot = &tracked;
-        }
-    }
-    if (pSlot)
-    {
-        pSlot->hFile = hFile;
-        pSlot->nDesiredAccess = nDesiredAccess;
-        lstrcpynA(pSlot->szPath, szPath, sizeof(pSlot->szPath));
-    }
-    LeaveCriticalSection(&m_lock);
-}
-
-bool CPoliceCareerProfile::TakeTrackedFile(HANDLE hFile, STrackedFile& tracked)
-{
-    bool bFound = false;
-    EnterCriticalSection(&m_lock);
-    for (auto& candidate : m_trackedFiles)
-    {
-        if (candidate.hFile == hFile)
-        {
-            tracked = candidate;
-            candidate = {};
-            candidate.hFile = INVALID_HANDLE_VALUE;
-            bFound = true;
-            break;
-        }
-    }
-    LeaveCriticalSection(&m_lock);
-    return bFound;
-}
-
 void CPoliceCareerProfile::ObserveClosedNativeFile(const STrackedFile& tracked, bool bCloseSucceeded)
 {
     if (!bCloseSucceeded)
     {
         return;
     }
-    RememberNativeProfilePath(tracked.szPath);
+    m_profileFiles.RememberNativeProfilePath(tracked.szPath);
     bool bActivePath = false;
     EnterCriticalSection(&m_lock);
     bActivePath = m_bActivePoliceProfile && EqualPath(tracked.szPath, m_szActiveNativePath);
     LeaveCriticalSection(&m_lock);
     if ((tracked.nDesiredAccess & GENERIC_WRITE) != 0u && bActivePath)
     {
-        FlushActive();
-        Log("Police Career sidecar synchronized after native profile save");
+        Log(FlushActive() ? "Police Career sidecar synchronized after native profile save"
+                          : "Police Career sidecar synchronization failed after native profile save");
     }
-}
-
-void CPoliceCareerProfile::RememberNativeProfilePath(const char* szNativePath)
-{
-    if (!IsNativeProfilePath(szNativePath))
-    {
-        return;
-    }
-    EnterCriticalSection(&m_lock);
-    std::array<char, MAX_PATH>* pEmpty = nullptr;
-    for (auto& path : m_observedProfilePaths)
-    {
-        if (path[0] != '\0' && EqualPath(path.data(), szNativePath))
-        {
-            LeaveCriticalSection(&m_lock);
-            return;
-        }
-        if (!pEmpty && path[0] == '\0')
-        {
-            pEmpty = &path;
-        }
-    }
-    if (pEmpty)
-    {
-        lstrcpynA(pEmpty->data(), szNativePath, static_cast<int>(pEmpty->size()));
-    }
-    LeaveCriticalSection(&m_lock);
-}
-
-bool CPoliceCareerProfile::FindObservedProfilePath(
-    const char* szProfileName,
-    char* szNativePath,
-    std::size_t nNativePathSize
-) const
-{
-    if (!szProfileName || !szNativePath || nNativePathSize == 0u)
-    {
-        return false;
-    }
-    bool bFound = false;
-    EnterCriticalSection(&m_lock);
-    for (const auto& path : m_observedProfilePaths)
-    {
-        if (path[0] != '\0' && lstrcmpiA(LastPathPart(path.data()), szProfileName) == 0)
-        {
-            lstrcpynA(szNativePath, path.data(), static_cast<int>(nNativePathSize));
-            bFound = true;
-            break;
-        }
-    }
-    LeaveCriticalSection(&m_lock);
-    return bFound;
-}
-
-bool CPoliceCareerProfile::DiscoverNativeProfilePath(
-    const char* szProfileName,
-    char* szNativePath,
-    std::size_t nNativePathSize
-)
-{
-    if (!szProfileName || szProfileName[0] == '\0' || !szNativePath || nNativePathSize == 0u)
-    {
-        return false;
-    }
-    char szUserProfile[MAX_PATH]{};
-    const DWORD nUserProfileLength = GetEnvironmentVariableA("USERPROFILE", szUserProfile, sizeof(szUserProfile));
-    if (nUserProfileLength == 0u || nUserProfileLength >= sizeof(szUserProfile))
-    {
-        return false;
-    }
-    constexpr const char* kDocumentDirectories[] = {"Documents", "My Documents"};
-    for (const char* szDocuments : kDocumentDirectories)
-    {
-        const std::size_t nRequired = std::strlen(szUserProfile) + std::strlen(szDocuments) + (
-                                          kHexDigitsPerProfileNameByte * std::strlen(szProfileName)) + sizeof(
-                                          "\\\\NFS Most Wanted\\\\");
-        if (nRequired > nNativePathSize)
-        {
-            continue;
-        }
-        lstrcpynA(szNativePath, szUserProfile, static_cast<int>(nNativePathSize));
-        lstrcatA(szNativePath, "\\");
-        lstrcatA(szNativePath, szDocuments);
-        lstrcatA(szNativePath, "\\NFS Most Wanted\\");
-        lstrcatA(szNativePath, szProfileName);
-        lstrcatA(szNativePath, "\\");
-        lstrcatA(szNativePath, szProfileName);
-        const DWORD nAttributes = GetFileAttributesA(szNativePath);
-        if (nAttributes != INVALID_FILE_ATTRIBUTES && (nAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0u &&
-            IsNativeProfilePath(szNativePath))
-        {
-            return true;
-        }
-    }
-    szNativePath[0] = '\0';
-    return false;
 }
 
 bool CPoliceCareerProfile::ActivateNativeProfile(const char* szNativePath)
@@ -830,8 +675,8 @@ bool CPoliceCareerProfile::ActivateNativeProfile(const char* szNativePath)
 
     SNativeFingerprint fingerprint{};
     SState state{};
-    const bool bFingerprint = FingerprintNativeFile(szNativePath, fingerprint);
-    const bool bPolice = bFingerprint && ReadSidecar(szNativePath, fingerprint, state);
+    const bool bFingerprint = PoliceProfileStorage::FingerprintNativeFile(szNativePath, fingerprint);
+    const bool bPolice = bFingerprint && PoliceProfileStorage::ReadSidecar(szNativePath, fingerprint, state, m_pLog);
 
     EnterCriticalSection(&m_lock);
     lstrcpynA(m_szActiveNativePath, szNativePath, sizeof(m_szActiveNativePath));
@@ -853,13 +698,13 @@ bool CPoliceCareerProfile::CreatePoliceProfile(const char* szNativePath)
 {
     const ScopedCriticalSection saveGuard(m_saveLock);
     SNativeFingerprint fingerprint{};
-    if (!FingerprintNativeFile(szNativePath, fingerprint))
+    if (!PoliceProfileStorage::FingerprintNativeFile(szNativePath, fingerprint))
     {
         Log("Police Career could not fingerprint the selected native profile");
         return false;
     }
     SState state{};
-    if (!WriteSidecar(szNativePath, fingerprint, state))
+    if (!PoliceProfileStorage::WriteSidecar(szNativePath, fingerprint, state))
     {
         Log("Police Career could not create its profile sidecar");
         return false;
@@ -871,114 +716,6 @@ bool CPoliceCareerProfile::CreatePoliceProfile(const char* szNativePath)
     m_bActivePoliceProfile = true;
     LeaveCriticalSection(&m_lock);
     Log("Police branch state created beside the native save");
-    return true;
-}
-
-bool CPoliceCareerProfile::ReadSidecar(
-    const char* szNativePath,
-    const SNativeFingerprint& fingerprint,
-    SState& state
-) const
-{
-    char szSidecarPath[MAX_PATH]{};
-    if (!BuildSidecarPath(szNativePath, szSidecarPath, sizeof(szSidecarPath)))
-    {
-        return false;
-    }
-    PoliceProfileCodec::Buffer encoded{};
-    std::size_t nFileSize = 0;
-    if (!SaveGameFile::Read(szSidecarPath, encoded.data(), encoded.size(), nFileSize))
-    {
-        return false;
-    }
-
-    const char* migration = nullptr;
-    if (!PoliceProfileCodec::Decode(
-        encoded.data(),
-        nFileSize,
-        fingerprint.nIdentity,
-        fingerprint.nFileSize,
-        state,
-        migration
-    ))
-    {
-        return false;
-    }
-    Log(migration);
-    return true;
-}
-
-bool CPoliceCareerProfile::WriteSidecar(
-    const char* szNativePath,
-    const SNativeFingerprint& fingerprint,
-    const SState& state
-) const
-{
-    char szSidecarPath[MAX_PATH]{};
-    if (!BuildSidecarPath(szNativePath, szSidecarPath, sizeof(szSidecarPath)))
-    {
-        return false;
-    }
-
-    PoliceProfileCodec::Buffer encoded{};
-    if (!PoliceProfileCodec::Encode(fingerprint.nIdentity, fingerprint.nFileSize, state, encoded))
-    {
-        return false;
-    }
-
-    return SaveGameFile::Replace(szSidecarPath, encoded.data(), encoded.size());
-}
-
-bool CPoliceCareerProfile::FingerprintNativeFile(const char* szNativePath, SNativeFingerprint& fingerprint)
-{
-    HANDLE hFile = CreateFileA(
-        szNativePath,
-        GENERIC_READ,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
-        nullptr,
-        OPEN_EXISTING,
-        FILE_ATTRIBUTE_NORMAL,
-        nullptr
-    );
-    if (hFile == INVALID_HANDLE_VALUE)
-    {
-        return false;
-    }
-    LARGE_INTEGER nSize{};
-    const bool bRead = GetFileSizeEx(hFile, &nSize) != FALSE && nSize.QuadPart >= kMinimumNativeProfileSize && nSize.
-                       QuadPart <= kMaximumNativeProfileSize;
-    CloseHandle(hFile);
-    if (!bRead)
-    {
-        return false;
-    }
-
-    std::uint64_t nHash = 1469598103934665603ull;
-    const auto mix = [&nHash](const std::uint8_t* p, std::size_t n)
-    {
-        for (std::size_t i = 0u; i < n; ++i)
-        {
-            nHash ^= p[i];
-            nHash *= 1099511628211ull;
-        }
-    };
-    // The save header contains checksums and mutable campaign state. Hashing
-    // it would invalidate the sidecar after the very next stock save. The
-    // stable identity is the adjacent native profile name plus its fixed
-    // serializer size; the path is already constrained to NAME\\NAME.
-    const char* const szProfileName = LastPathPart(szNativePath);
-    for (const char* p = szProfileName; p && *p; ++p)
-    {
-        const unsigned char nCharacter = static_cast<unsigned char>(*p);
-        const std::uint8_t nUpper = static_cast<std::uint8_t>(nCharacter >= 'a' && nCharacter <= 'z'
-                                                                  ? nCharacter - ('a' - 'A')
-                                                                  : nCharacter);
-        mix(&nUpper, 1u);
-    }
-    const std::uint32_t nFileSize = static_cast<std::uint32_t>(nSize.QuadPart);
-    mix(reinterpret_cast<const std::uint8_t*>(&nFileSize), sizeof(nFileSize));
-    fingerprint.nIdentity = nHash;
-    fingerprint.nFileSize = nFileSize;
     return true;
 }
 
@@ -1002,8 +739,12 @@ void CPoliceCareerProfile::AwardExperienceLocked(std::uint32_t reward, std::uint
     const auto previousBin = m_state.ServiceBin();
     m_state.nExperience = g_pGame->pCareer->pProgression->AddExperience(m_state.nExperience, reward);
     if (caseIndex < PoliceCampaignCaseCount)
+    {
         m_state.nCaseExperience[caseIndex] = g_pGame->pCareer->pProgression->AddExperience(
-            m_state.nCaseExperience[caseIndex], m_state.nExperience - oldExperience);
+            m_state.nCaseExperience[caseIndex],
+            m_state.nExperience - oldExperience
+        );
+    }
     const auto currentBin = m_state.ServiceBin();
     for (const auto& rank : g_pGame->pCareer->pProgression->Ranks())
     {

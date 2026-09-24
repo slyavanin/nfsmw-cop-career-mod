@@ -1,6 +1,5 @@
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
-#include "career/frontend/police_milestones.hpp"
 #include "platform/mw05/types.hpp"
 
 #include "audio/sound_system.hpp"
@@ -49,11 +48,17 @@ namespace
 bool CommitRacerBust(const IVehicleView& vehicle)
 {
     const auto state = nfs::IRacerBustStateView::Find(vehicle);
-    if (!state.CanCommit()) return false;
+    if (!state.CanCommit())
+    {
+        return false;
+    }
     // Police arrests must synchronize the racer controller after AIPursuit
     // confirms Busted. This policy is not an IVehicle native method.
     const float progress = state.GetProgress();
-    if ((!std::isfinite(progress) || progress < 1.0f) && !state.SetProgress(1.0f)) return false;
+    if ((!std::isfinite(progress) || progress < 1.0f) && !state.SetProgress(1.0f))
+    {
+        return false;
+    }
     return state.Ready() && state.Commit();
 }
 }
@@ -222,40 +227,49 @@ float CPursuitSystem::ArrestRewardHeat(const PursuitTargetContext& target)
 
 void CPursuitSystem::RecordPlayerArrest(const PursuitTargetContext& target, float heat)
 {
-    static constexpr std::size_t kNameCapacity = 192;
-    char name[kNameCapacity]{};
+    PoliceArrestEvent event{};
+    event.target = target.worldVehicle;
+    event.heat = heat;
     const char* displayName = g_pGame->pVehicles->GetVehicle(target.vehicle).GetDisplayName();
-    lstrcpynA(name, displayName && *displayName ? displayName : "RACER", sizeof(name));
-    const auto awarded = g_pGame->pCareer->pGarage->RecordCurrentVehicleArrest(heat);
-    if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() &&
-        g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile() &&
-        (!g_pGame->pRace->GetStatus().IsRacing() ||
-         g_pGame->pRace->GetStatus().GetContext() == nfs::RaceContext::Career))
+    lstrcpynA(event.displayName, displayName && *displayName ? displayName : "RACER", sizeof(event.displayName));
+    event.awardedExperience = g_pGame->pCareer->pGarage->RecordCurrentVehicleArrest(heat);
+    if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() && g_pGame->pCareer->PoliceCareerProfile().
+        HasActivePoliceProfile() && (!g_pGame->pRace->GetStatus().IsRacing() || g_pGame->pRace->GetStatus().GetContext()
+                                     == nfs::RaceContext::Career))
     {
         auto& profile = g_pGame->pCareer->PoliceCareerProfile();
         const auto before = profile.State();
         const auto completed = profile.RecordMilestoneArrest(
-            target.milestoneProfile, target.milestoneBin, target.milestoneArrest);
+            target.milestoneProfile,
+            target.milestoneBin,
+            target.milestoneArrest
+        );
+        event.completedMilestones = completed;
         const auto after = profile.State();
         const auto index = PoliceCampaignDirector::CaseIndexForBin(target.milestoneBin);
         char diagnostic[320]{};
-        std::snprintf(diagnostic, sizeof(diagnostic),
+        std::snprintf(
+            diagnostic,
+            sizeof(diagnostic),
             "Milestone arrest: assignment=%u bin=%u currentBin=%u identityMatch=%u seconds=%.3f "
             "quick=%u->%u completedMask=%u",
-            static_cast<unsigned>(target.milestoneArrest.assignment), static_cast<unsigned>(target.milestoneBin),
-            static_cast<unsigned>(after.nCurrentBin), target.milestoneProfile == profile.ActiveIdentity() ? 1u : 0u,
+            static_cast<unsigned>(target.milestoneArrest.assignment),
+            static_cast<unsigned>(target.milestoneBin),
+            static_cast<unsigned>(after.nCurrentBin),
+            target.milestoneProfile == profile.ActiveIdentity() ? 1u : 0u,
             static_cast<double>(target.milestoneArrest.seconds),
             index < PoliceCampaignCaseCount ? static_cast<unsigned>(before.nQuickMilestoneArrests[index]) : 0u,
             index < PoliceCampaignCaseCount ? static_cast<unsigned>(after.nQuickMilestoneArrests[index]) : 0u,
-            static_cast<unsigned>(completed));
+            static_cast<unsigned>(completed)
+        );
         g_pGame->pPlatform->LogMessage(diagnostic);
-        if (completed)
-        {
-            career::NotifyMilestonesCompleted(completed);
-            g_pGame->pPlatform->LogMessage("Police service milestones completed by confirmed player arrest");
-        }
     }
-    g_pGame->pHUD->Hud().QueueArrestExperience(name, awarded);
+    m_arrestListeners.NotifyListeners(
+        [&event](IPoliceArrestListener& listener)
+        {
+            listener.OnPoliceArrestRecorded(event);
+        }
+    );
 }
 
 void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
@@ -281,10 +295,9 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     }
     EnforceFreeRoamArrests(now);
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
-    const bool busted = g_pGame->pPlayer->Session().IsActive() && g_pGame->pAI->GetPursuit(pursuit).IsValid() && (
-                            debugArrest || g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->GetPursuit(
-                                pursuit
-                            ).GetPursuitStatus() == PursuitStatus::Busted);
+    const bool busted = g_pGame->pPlayer->Session().IsActive()
+    && g_pGame->pAI->GetPursuit(pursuit).IsValid()
+    && (debugArrest || g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->GetPursuit(pursuit).GetPursuitStatus() == PursuitStatus::Busted);
     if (!busted)
     {
         ResetBustedAiStopState();
@@ -292,7 +305,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         return;
     }
 
-    g_pGame->pSound->State().m_dwSuppressLostVisualUntil = now + kLostVisualHandoffSuppressionMs;
+    g_pGame->pSound->SuppressLostVisualUntil(now + kLostVisualHandoffSuppressionMs);
 
     auto* target = m_targeting.FindPursuitTarget(g_pGame->pPlayer->Session().activeTarget);
     if (!target || target->worldGeneration != g_pGame->pPlayer->Session().activeWorldGeneration || !m_targeting.
@@ -326,20 +339,27 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     // can release the task. Periodic targeting snapshots may be one tick old.
     float duration = -1.0f;
     int losses = -1;
-    if (target->milestonePursuit == pursuit && target->milestoneJoinedAt >= 0.0f &&
-        g_pGame->pAI->GetPursuit(pursuit).ReadOutcomeStatistics(duration, losses))
+    if (target->milestonePursuit == pursuit && target->milestoneJoinedAt >= 0.0f && g_pGame->pAI->GetPursuit(pursuit).
+        ReadOutcomeStatistics(duration, losses))
     {
         if (std::isfinite(duration) && duration >= target->milestoneJoinedAt)
-            target->milestoneArrest.seconds = std::max(target->milestoneArrest.seconds,
-                duration - target->milestoneJoinedAt);
+        {
+            target->milestoneArrest.seconds = std::max(
+                target->milestoneArrest.seconds,
+                duration - target->milestoneJoinedAt
+            );
+        }
         // This path has already confirmed Busted. A terminal timer reset
         // must not erase the last valid participating-time snapshot.
         if (losses >= 0)
+        {
             target->milestoneArrest.copsDestroyed = std::max(target->milestoneArrest.copsDestroyed, losses);
+        }
         target->milestoneArrest.heat = arrestHeat;
     }
-    const bool raceArrest = target->source == EPursuitTargetSource::Race && g_pGame->pRace->PoliceArrestRaceActive() &&
-                            g_pGame->pRace->RaceParameters() != nullptr;
+    const bool raceArrest = target->source == EPursuitTargetSource::Race
+    && g_pGame->pRace->PoliceArrestRaceActive()
+    && g_pGame->pRace->RaceParameters() != nullptr;
     if (!raceArrest)
     {
         if (target->source != EPursuitTargetSource::FreeRoam)
@@ -404,10 +424,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     g_pGame->pSound->SynchronizePoliceRadioContext();
     if (CommitRacerBust(racerVehicle))
     {
-        const bool recorded = g_pGame->pRace->Race().AddArrestedOpponent(
-            g_pGame->pRace->RaceParameters(),
-            target->simable
-        );
+        const bool recorded = g_pGame->pRace->RecordArrestedOpponent(g_pGame->pRace->RaceParameters(), target->simable);
         if (recorded)
         {
             RecordPlayerArrest(*target, arrestHeat);
@@ -437,10 +454,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     }
     if (!m_pursuit.GetArrest().m_bStopGoalAssigned)
     {
-        const bool recorded = g_pGame->pRace->Race().AddArrestedOpponent(
-            g_pGame->pRace->RaceParameters(),
-            target->simable
-        );
+        const bool recorded = g_pGame->pRace->RecordArrestedOpponent(g_pGame->pRace->RaceParameters(), target->simable);
         if (recorded)
         {
             RecordPlayerArrest(*target, arrestHeat);

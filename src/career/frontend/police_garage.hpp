@@ -1,4 +1,5 @@
 #pragma once
+#include "frontend/frontend_listener.hpp"
 #include "platform/mw05/types.hpp"
 #include "vehicle/vehicle_prices.hpp"
 
@@ -14,7 +15,7 @@ class CPoliceCareerProfile;
 class CFrontendCareer;
 
 // Native frontend hooks; all database/UI work happens on the frontend thread.
-class CPoliceGarage final
+class CPoliceGarage final : public IFrontendListener
 {
 public:
     CPoliceGarage() = default;
@@ -29,6 +30,16 @@ public:
     void OnPackageStarting(const char* packageName);
     void OnPackageReady(const char* packageName);
 
+    void OnFrontendPackageStarting(const char* name) override
+    {
+        OnPackageStarting(name);
+    }
+
+    void OnFrontendPackageReady(const char* name) override
+    {
+        OnPackageReady(name);
+    }
+
 private:
     static bool OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price);
     static bool OverridePartPrice(nfs::CarCustomizeManagerView manager, nfs::SelectablePartView part, int& price);
@@ -42,10 +53,19 @@ private:
     CFrontendCareer* career = nullptr;
     void (*logMessage)(const char*) = nullptr;
     std::atomic<bool> installed{false};
-    void* pendingScreen = nullptr;
-    void* pendingProfile = nullptr;
-    std::uint32_t pendingKey = game::car_record::InvalidKey;
-    std::uint32_t pendingIdentity = 0u;
+    struct PendingVehicleAcquisition
+    {
+        void* screen = nullptr;
+        void* nativeProfile = nullptr;
+        std::uint32_t key = game::car_record::InvalidKey;
+        std::uint32_t identity = 0u;
+    };
+    PendingVehicleAcquisition pendingAcquisition;
+    bool GuardServiceVehicleSale(void* screen, std::uint32_t message);
+    bool HandleNotice(void* screen, std::uint32_t message);
+    bool ConfirmVehicleAcquisition(void* screen);
+    bool RequestVehicleAcquisition(void* screen);
+    bool MatchesAcquisition(void* screen, const PendingVehicleAcquisition& request);
     bool noticeOpen = false;
     void* noticeScreen = nullptr;
     std::uint32_t displayedCarKey = game::car_record::InvalidKey;

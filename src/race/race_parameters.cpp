@@ -23,40 +23,6 @@ bool GRaceParametersView::IsValid() const
     return GameMemory::IsReadable(m_object);
 }
 
-std::uint32_t GRaceParametersView::GetEventKey() const
-{
-    using CareerRace = game::mw05::CareerRace;
-    const auto address = GameMemory::Rebase(CareerRace::EventHash);
-    const auto* code = reinterpret_cast<const void*>(address);
-    if (!GameMemory::IsReadable(m_object, game::layout::RaceParametersReadableSize) ||
-        !GameMemory::IsExecutableAddress(code) ||
-        !GameMemory::IsReadable(code, sizeof(CareerRace::EventHashSignature)) ||
-        std::memcmp(code, CareerRace::EventHashSignature, sizeof(CareerRace::EventHashSignature)) != 0)
-    {
-        return 0u;
-    }
-    const auto* record = game::Field<const void*>(m_object, CareerRace::ParametersIndex);
-    if (record && !GameMemory::IsReadable(record, CareerRace::EventRecordExtent))
-    {
-        return 0u;
-    }
-    using GetKey = std::uint32_t(CPA_THISCALL*)(native::GRaceParameters*);
-    return reinterpret_cast<GetKey>(address)(m_object);
-}
-
-std::uint32_t GRaceParametersView::GetActivityKey() const
-{
-    using CareerRace = game::mw05::CareerRace;
-    if (!GameMemory::IsReadable(m_object, CareerRace::ParametersIndex + sizeof(void*)))
-    {
-        return 0u;
-    }
-    // SetRaceActivity (6031F0 -> 600A20) uses compact record+0 for the
-    // activity key. Record+14 is a different key used for career results.
-    const auto* record = game::Field<const std::uint32_t*>(m_object, CareerRace::ParametersIndex);
-    return GameMemory::IsReadable(record) ? record[0] : 0u;
-}
-
 int GRaceParametersView::GetRaceType() const
 {
     native::GRaceParameters* pParameters = m_object;
@@ -111,5 +77,38 @@ std::uint32_t GRaceParametersView::GetCashReward() const
     }
     constexpr auto maximum = std::numeric_limits<std::uint32_t>::max();
     return static_cast<double>(reward) >= maximum ? maximum : static_cast<std::uint32_t>(reward);
+}
+
+std::uint32_t GRaceParametersView::GetEventKey() const
+{
+    using CareerRace = game::mw05::CareerRace;
+    const auto address = GameMemory::Rebase(CareerRace::EventHash);
+    const auto* code = reinterpret_cast<const void*>(address);
+    if (!GameMemory::IsReadable(m_object, game::layout::RaceParametersReadableSize) || !
+        GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(CareerRace::EventHashSignature))
+        || std::memcmp(code, CareerRace::EventHashSignature, sizeof(CareerRace::EventHashSignature)) != 0)
+    {
+        return 0u;
+    }
+    const auto* record = game::Field<const void*>(m_object, CareerRace::ParametersIndex);
+    if (record && !GameMemory::IsReadable(record, CareerRace::EventRecordExtent))
+    {
+        return 0u;
+    }
+    using GetKey = std::uint32_t(CPA_THISCALL*)(native::GRaceParameters*);
+    return reinterpret_cast<GetKey>(address)(m_object);
+}
+
+std::uint32_t GRaceParametersView::GetActivityKey() const
+{
+    using CareerRace = game::mw05::CareerRace;
+    if (!GameMemory::IsReadable(m_object, CareerRace::ParametersIndex + sizeof(void*)))
+    {
+        return 0u;
+    }
+    // SetRaceActivity (6031F0 -> 600A20) uses compact record+0 for the
+    // activity key. Record+14 is a different key used for career results.
+    const auto* record = game::Field<const std::uint32_t*>(m_object, CareerRace::ParametersIndex);
+    return GameMemory::IsReadable(record) ? record[0] : 0u;
 }
 } // namespace cpa::nfs

@@ -27,38 +27,48 @@ CareerRaceDatabaseView CareerRaceDatabaseView::Get()
     return database;
 }
 
-bool CareerRaceDatabaseView::ReadRecords(
-const native::CareerRaceRecord*& records, std::uint32_t& count) const
+GRaceBinView CareerRaceDatabaseView::FindBin(unsigned number) const
 {
-    records = nullptr;
-    count = 0;
-    if (!GameMemory::IsReadable(m_database, CareerRace::DatabaseExtent))
+    if (!GameMemory::IsReadable(m_database, Profile::DatabaseBinsExtent) || !GameMemory::MatchesCode(
+            Menu::FindBin,
+            Menu::FindBinSignature
+        ))
     {
-        return false;
+        return GRaceBinView{};
     }
-    count = game::Field<std::uint32_t>(m_database, CareerRace::RecordCount);
-    records = game::Field<const native::CareerRaceRecord*>(m_database, CareerRace::Records);
-    return count && count <= CareerRace::MaximumRecords &&
-           GameMemory::IsReadable(records, count * CareerRace::RecordSize);
+    using FindBin = native::GRaceBin*(CPA_THISCALL*)(native::CareerRaceDatabase*, unsigned);
+    return GRaceBinView(GameMemory::RebasedFunction<FindBin>(Menu::FindBin)(m_database, number));
 }
 
-CareerRaceRecordView CareerRaceDatabaseView::RecordAt(
-const native::CareerRaceRecord* records, std::uint32_t index)
+GRaceBinView CareerRaceDatabaseView::FindBinForEvent(native::GRaceParameters* parameters) const
 {
-    return CareerRaceRecordView(
-    reinterpret_cast<const native::CareerRaceRecord*>(
-    reinterpret_cast<const std::uint8_t*>(records) + index * CareerRace::RecordSize));
-}
-bool CareerRaceDatabaseView::HasResultRecorder() const
-{
-    const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(CareerRace::RecordResult));
-    return GameMemory::IsExecutableAddress(code) &&
-           GameMemory::IsReadable(code, sizeof(CareerRace::RecordResultSignature)) &&
-           std::memcmp(code, CareerRace::RecordResultSignature, sizeof(CareerRace::RecordResultSignature)) == 0;
+    if (!GameMemory::IsReadable(parameters, Profile::ParametersParent + sizeof(void*)))
+    {
+        return GRaceBinView{};
+    }
+    if (!GameMemory::IsReadable(m_database, Profile::DatabaseBinsExtent))
+    {
+        return GRaceBinView{};
+    }
+    const auto count = game::Field<std::uint32_t>(m_database, Profile::BinCount);
+    auto* bins = game::Field<std::uint8_t*>(m_database, Profile::Bins);
+    const auto* parent = game::Field<void*>(parameters, Profile::ParametersParent);
+    if (!parent || !count || count > Profile::MaximumBins || !GameMemory::IsReadable(bins, count * Profile::BinSize))
+    {
+        return GRaceBinView{};
+    }
+    for (std::uint32_t i = 0; i < count; ++i)
+    {
+        auto* bin = bins + i * Profile::BinSize;
+        if (game::Field<void*>(bin, Profile::BinParent) == parent)
+        {
+            return GRaceBinView(reinterpret_cast<native::GRaceBin*>(bin));
+        }
+    }
+    return GRaceBinView{};
 }
 
-bool CareerRaceDatabaseView::CanRecordRaceResult(
-std::uint32_t eventKey) const
+bool CareerRaceDatabaseView::CanRecordRaceResult(std::uint32_t eventKey) const
 {
     const native::CareerRaceRecord* records = nullptr;
     std::uint32_t count = 0;
@@ -77,15 +87,7 @@ std::uint32_t eventKey) const
     return false;
 }
 
-bool CareerRaceDatabaseView::HasWonRace(
-std::uint32_t eventKey) const
-{
-    RaceResultSnapshot result;
-    return ReadRaceResult(eventKey, result) == RaceResultReadStatus::Found && result.won;
-}
-
-RaceResultReadStatus CareerRaceDatabaseView::ReadRaceResult(
-std::uint32_t eventKey, RaceResultSnapshot& result) const
+RaceResultReadStatus CareerRaceDatabaseView::ReadRaceResult(std::uint32_t eventKey, RaceResultSnapshot& result) const
 {
     result = {};
     const native::CareerRaceRecord* records = nullptr;
@@ -94,7 +96,10 @@ std::uint32_t eventKey, RaceResultSnapshot& result) const
     {
         return RaceResultReadStatus::Unavailable;
     }
-    if (!eventKey) return RaceResultReadStatus::NotFound;
+    if (!eventKey)
+    {
+        return RaceResultReadStatus::NotFound;
+    }
     // Native query 5DCA93 creates missing records. Inspect the table directly.
     for (std::uint32_t i = 0; i < count; ++i)
     {
@@ -118,22 +123,32 @@ bool CareerRaceDatabaseView::EnumerateRaceResults(std::vector<RaceResultSnapshot
     results.clear();
     const native::CareerRaceRecord* records = nullptr;
     std::uint32_t count = 0;
-    if (!ReadRecords(records, count)) return false;
+    if (!ReadRecords(records, count))
+    {
+        return false;
+    }
     for (std::uint32_t i = 0; i < count; ++i)
     {
         const auto record = RecordAt(records, i);
-        if (record.IsEmpty()) break;
+        if (record.IsEmpty())
+        {
+            break;
+        }
         results.push_back({record.GetEventKey(), record.HasWon()});
     }
     return true;
 }
 
-bool CareerRaceDatabaseView::RecordCurrentRaceResult(
-std::uint32_t expectedEventKey, bool won) const
+bool CareerRaceDatabaseView::HasWonRace(std::uint32_t eventKey) const
 {
-    if (
-    !CanRecordRaceResult(expectedEventKey) ||
-    GRaceParametersView(GRaceStatusView::Get().GetParameters()).GetEventKey() != expectedEventKey)
+    RaceResultSnapshot result;
+    return ReadRaceResult(eventKey, result) == RaceResultReadStatus::Found && result.won;
+}
+
+bool CareerRaceDatabaseView::RecordCurrentRaceResult(std::uint32_t expectedEventKey, bool won) const
+{
+    if (!CanRecordRaceResult(expectedEventKey) || GRaceParametersView(GRaceStatusView::Get().GetParameters()).
+        GetEventKey() != expectedEventKey)
     {
         return false;
     }
@@ -141,36 +156,37 @@ std::uint32_t expectedEventKey, bool won) const
     reinterpret_cast<RecordResult>(GameMemory::Rebase(CareerRace::RecordResult))(m_database, won);
     return true;
 }
-GRaceBinView CareerRaceDatabaseView::FindBin(
-unsigned number) const
-{
-    if (
-    !GameMemory::IsReadable(m_database, Profile::DatabaseBinsExtent) ||
-    !GameMemory::MatchesCode(Menu::FindBin, Menu::FindBinSignature))
-        return GRaceBinView{};
-    using FindBin = native::GRaceBin*(CPA_THISCALL*)(native::CareerRaceDatabase*, unsigned);
-    return GRaceBinView(GameMemory::RebasedFunction<FindBin>(Menu::FindBin)(m_database, number));
-}
 
-GRaceBinView CareerRaceDatabaseView::FindBinForEvent(
-native::GRaceParameters* parameters) const
+bool CareerRaceDatabaseView::ReadRecords(const native::CareerRaceRecord*& records, std::uint32_t& count) const
 {
-    if (!GameMemory::IsReadable(parameters, Profile::ParametersParent + sizeof(void*)))
-        return GRaceBinView{};
-    if (!GameMemory::IsReadable(m_database, Profile::DatabaseBinsExtent))
-        return GRaceBinView{};
-    const auto count = game::Field<std::uint32_t>(m_database, Profile::BinCount);
-    auto* bins = game::Field<std::uint8_t*>(m_database, Profile::Bins);
-    const auto* parent = game::Field<void*>(parameters, Profile::ParametersParent);
-    if (!parent || !count || count > Profile::MaximumBins || !GameMemory::IsReadable(bins, count * Profile::BinSize))
-        return GRaceBinView{};
-    for (std::uint32_t i = 0; i < count; ++i)
+    records = nullptr;
+    count = 0;
+    if (!GameMemory::IsReadable(m_database, CareerRace::DatabaseExtent))
     {
-        auto* bin = bins + i * Profile::BinSize;
-        if (game::Field<void*>(bin, Profile::BinParent) == parent)
-            return GRaceBinView(reinterpret_cast<native::GRaceBin*>(bin));
+        return false;
     }
-    return GRaceBinView{};
+    count = game::Field<std::uint32_t>(m_database, CareerRace::RecordCount);
+    records = game::Field<const native::CareerRaceRecord*>(m_database, CareerRace::Records);
+    return count && count <= CareerRace::MaximumRecords && GameMemory::IsReadable(
+               records,
+               count * CareerRace::RecordSize
+           );
 }
 
+CareerRaceRecordView CareerRaceDatabaseView::RecordAt(const native::CareerRaceRecord* records, std::uint32_t index)
+{
+    return CareerRaceRecordView(
+        reinterpret_cast<const native::CareerRaceRecord*>(
+            reinterpret_cast<const std::uint8_t*>(records) + index * CareerRace::RecordSize)
+    );
+}
+
+bool CareerRaceDatabaseView::HasResultRecorder() const
+{
+    const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(CareerRace::RecordResult));
+    return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(
+               code,
+               sizeof(CareerRace::RecordResultSignature)
+           ) && std::memcmp(code, CareerRace::RecordResultSignature, sizeof(CareerRace::RecordResultSignature)) == 0;
+}
 } // namespace cpa::nfs

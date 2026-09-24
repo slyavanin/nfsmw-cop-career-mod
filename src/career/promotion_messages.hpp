@@ -28,6 +28,5 @@ private:
     nfs::Phone* m_phone = nullptr;
     nfs::CGameLanguage* m_language = nullptr;
     char m_text[kPromotionMessageCount][kPhoneTextPartCount][kPhoneTextCapacity]{};
-
 };
 } // namespace cpa::career

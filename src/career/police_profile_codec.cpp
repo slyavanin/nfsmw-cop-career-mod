@@ -180,7 +180,11 @@ bool DecodeState(
     const bool experienceVersion = current.nVersion == kExperienceSidecarVersion || modelFleetVersion;
     const bool vehicleVersion = current.nVersion == kVehicleSidecarVersion || experienceVersion;
     const bool phoneVersion = current.nVersion == kPhoneSidecarVersion || vehicleVersion;
-    const std::uint32_t nChecksum = quickVersion ? quickRecord.nChecksum : caseVersion ? caseRecord.nChecksum : milestoneVersion
+    const std::uint32_t nChecksum = quickVersion
+                                        ? quickRecord.nChecksum
+                                        : caseVersion
+                                        ? caseRecord.nChecksum
+                                        : milestoneVersion
                                         ? milestoneRecord.nChecksum
                                         : modelFleetVersion
                                         ? modelFleetRecord.nChecksum
@@ -191,9 +195,18 @@ bool DecodeState(
                                         : phoneVersion
                                         ? phoneRecord.nChecksum
                                         : current.nChecksum;
-    if (quickVersion) quickRecord.nChecksum = 0u;
-    if (caseVersion) caseRecord.nChecksum = 0u;
-    if (milestoneVersion) milestoneRecord.nChecksum = 0u;
+    if (quickVersion)
+    {
+        quickRecord.nChecksum = 0u;
+    }
+    if (caseVersion)
+    {
+        caseRecord.nChecksum = 0u;
+    }
+    if (milestoneVersion)
+    {
+        milestoneRecord.nChecksum = 0u;
+    }
     if (modelFleetVersion)
     {
         modelFleetRecord.nChecksum = 0u;
@@ -213,7 +226,11 @@ bool DecodeState(
     }
     if (current.nMagic != kSidecarMagic || (current.nVersion != kCampaignSidecarVersion && current.nVersion !=
                                             kSidecarVersion && !phoneVersion) || current.nSize != size || size != (
-            quickVersion ? sizeof(SQuickArrestsSidecarFile) : caseVersion ? sizeof(SCaseExperienceSidecarFile) : milestoneVersion
+            quickVersion
+                ? sizeof(SQuickArrestsSidecarFile)
+                : caseVersion
+                ? sizeof(SCaseExperienceSidecarFile)
+                : milestoneVersion
                 ? sizeof(SMilestoneSidecarFile)
                 : modelFleetVersion
                 ? sizeof(SModelFleetSidecarFile)
@@ -224,7 +241,11 @@ bool DecodeState(
                 : phoneVersion
                 ? sizeof(SPhoneSidecarFile)
                 : sizeof(current)) || current.nNativeIdentity != nativeIdentity || current.nNativeFileSize !=
-        nativeFileSize || !(quickVersion ? MatchesChecksum(quickRecord, nChecksum) : caseVersion ? MatchesChecksum(caseRecord, nChecksum) : milestoneVersion
+        nativeFileSize || !(quickVersion
+                                ? MatchesChecksum(quickRecord, nChecksum)
+                                : caseVersion
+                                ? MatchesChecksum(caseRecord, nChecksum)
+                                : milestoneVersion
                                 ? MatchesChecksum(milestoneRecord, nChecksum)
                                 : modelFleetVersion
                                 ? MatchesChecksum(modelFleetRecord, nChecksum)
@@ -238,12 +259,22 @@ bool DecodeState(
     {
         return false;
     }
-    if (quickVersion) std::copy(std::begin(quickRecord.arrests), std::end(quickRecord.arrests), state.nQuickMilestoneArrests.begin());
-    if (caseVersion) std::copy(std::begin(caseRecord.experience), std::end(caseRecord.experience), state.nCaseExperience.begin());
+    if (quickVersion)
+    {
+        std::copy(std::begin(quickRecord.arrests), std::end(quickRecord.arrests), state.nQuickMilestoneArrests.begin());
+    }
+    if (caseVersion)
+    {
+        std::copy(std::begin(caseRecord.experience), std::end(caseRecord.experience), state.nCaseExperience.begin());
+    }
     if (milestoneVersion)
     {
         std::copy(std::begin(milestoneRecord.masks), std::end(milestoneRecord.masks), state.nMilestoneMasks.begin());
-        std::copy(std::begin(milestoneRecord.arrests), std::end(milestoneRecord.arrests), state.nMilestoneArrests.begin());
+        std::copy(
+            std::begin(milestoneRecord.arrests),
+            std::end(milestoneRecord.arrests),
+            state.nMilestoneArrests.begin()
+        );
         state.nTrackedMilestone = milestoneRecord.tracked;
     }
     state.nCurrentBin = current.nCurrentBin;
@@ -355,9 +386,9 @@ bool PoliceProfileCodec::IsSupportedSize(std::size_t size)
 {
     return size == sizeof(SLegacySidecarFile) || size == sizeof(SCarIsolationSidecarFile) || size == sizeof(
                SSidecarFile) || size == sizeof(SPhoneSidecarFile) || size == sizeof(SVehicleSidecarFile) || size ==
-           sizeof(SExperienceSidecarFile) || size == sizeof(SModelFleetSidecarFile) ||
-           size == sizeof(SMilestoneSidecarFile) || size == sizeof(SCaseExperienceSidecarFile) ||
-           size == sizeof(SQuickArrestsSidecarFile);
+           sizeof(SExperienceSidecarFile) || size == sizeof(SModelFleetSidecarFile) || size == sizeof(
+               SMilestoneSidecarFile) || size == sizeof(SCaseExperienceSidecarFile) || size == sizeof(
+               SQuickArrestsSidecarFile);
 }
 
 bool PoliceProfileCodec::Decode(
@@ -439,7 +470,11 @@ bool PoliceProfileCodec::Encode(
     milestone.tracked = state.nTrackedMilestone;
 
     std::copy(state.nCaseExperience.begin(), state.nCaseExperience.end(), std::begin(caseRecord.experience));
-    std::copy(state.nQuickMilestoneArrests.begin(), state.nQuickMilestoneArrests.end(), std::begin(quickRecord.arrests));
+    std::copy(
+        state.nQuickMilestoneArrests.begin(),
+        state.nQuickMilestoneArrests.end(),
+        std::begin(quickRecord.arrests)
+    );
     Buffer encoded{};
     auto writer = Serializer::Writing(encoded.data(), encoded.size());
     writer.Value("PoliceCareer", quickRecord);

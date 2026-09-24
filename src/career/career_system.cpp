@@ -1,4 +1,5 @@
 #include "career/career_system.hpp"
+#include "career/frontend/police_milestones.hpp"
 #include "game/game.hpp"
 
 #include "career/police_fleet.hpp"
@@ -26,6 +27,16 @@ using career::CFrontendCareer;
 using career::CPoliceCareerProfile;
 
 using namespace cpa::hooks;
+
+void CCareerSystem::OnPoliceCareerProgressChanged(const career::PoliceCareerProgressEvent& event)
+{
+    if (!event.completedMilestones || event.identity != m_policeCareerProfile.ActiveIdentity())
+    {
+        return;
+    }
+    career::NotifyMilestonesCompleted(event.completedMilestones);
+    g_pGame->pPlatform->LogMessage("Police service milestones completed by confirmed player arrest");
+}
 
 void CCareerSystem::PrepareCarList(void* package)
 {

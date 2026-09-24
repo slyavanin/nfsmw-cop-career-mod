@@ -11,7 +11,8 @@ enum class PoliceRaceMode : int
     Circuit = 1,
     // Fallback for an active event whose native type could not be read.
     // Do not alias Drag (native type 2).
-    NativeOther = 0x7fffffff, };
+    NativeOther = 0x7fffffff,
+};
 
 enum class PoliceRaceOutcome : std::uint8_t
 {

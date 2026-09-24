@@ -2,6 +2,7 @@
 #include "platform/mw05/types.hpp"
 #include "platform/calling_conventions.hpp"
 #include <cstdint>
+
 namespace cpa::nfs
 {
 // Borrowed native score object. Session/lease/restart policy lives separately.
@@ -9,11 +10,12 @@ class MusicFlowView final
 {
 public:
     using StopFunction = void(CPA_THISCALL*)(native::MusicFlow*);
-    explicit MusicFlowView(
-    native::MusicFlow* object) :
+
+    explicit MusicFlowView(native::MusicFlow* object) :
         m_object(object)
     {
     }
+
     bool IsValid() const;
     int GetMode() const;
     // Resolve and validate the native object before accessing event/control fields.

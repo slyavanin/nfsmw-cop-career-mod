@@ -105,6 +105,7 @@ set(CPA_GAME_SOURCES
         src/camera/camera.hpp
 
         # career
+        src/career/career_listener.hpp
         src/career/fe_career_record.cpp
         src/career/fe_career_record.hpp
         src/career/sms_context.cpp
@@ -150,6 +151,8 @@ set(CPA_GAME_SOURCES
         src/career/police_career.hpp
         src/career/police_career_enums.hpp
         src/career/police_career_profile.cpp
+        src/career/native_profile_files.cpp
+        src/career/native_profile_files.hpp
         src/career/police_career_profile.hpp
         src/career/police_fleet.cpp
         src/career/police_fleet.hpp
@@ -157,6 +160,8 @@ set(CPA_GAME_SOURCES
         src/career/police_performance.hpp
         src/career/police_profile_archive.hpp
         src/career/police_profile_codec.cpp
+        src/career/police_profile_storage.cpp
+        src/career/police_profile_storage.hpp
         src/career/police_profile_codec.hpp
         src/career/promotion_messages.cpp
         src/career/promotion_messages.hpp
@@ -203,6 +208,7 @@ set(CPA_GAME_SOURCES
         src/frontend/frontend_dialog.hpp
         src/frontend/frontend_system.cpp
         src/frontend/frontend_system.hpp
+        src/frontend/frontend_listener.hpp
         src/frontend/grid_menu.cpp
         src/frontend/grid_menu.hpp
         src/frontend/icon_scroller_menu_framework.cpp
@@ -216,6 +222,7 @@ set(CPA_GAME_SOURCES
         src/frontend/native_callbacks.cpp
 
         # game
+        src/game/game_update.cpp
         src/game/game.cpp
         src/game/game.hpp
         src/game/game_hook_callbacks.hpp
@@ -340,6 +347,7 @@ set(CPA_GAME_SOURCES
         src/player/player_role.hpp
         src/player/player_system.cpp
         src/player/player_system.hpp
+        src/player/player_listener.hpp
         src/player/police_player.cpp
         src/player/police_player.hpp
         src/player/police_player_context.hpp
@@ -383,8 +391,10 @@ set(CPA_GAME_SOURCES
         src/pursuit/pursuit_constants.hpp
         src/pursuit/pursuit_enums.hpp
         src/pursuit/pursuit_state.hpp
+        src/pursuit/pursuit_system_race.cpp
         src/pursuit/pursuit_system.cpp
         src/pursuit/pursuit_system.hpp
+        src/pursuit/arrest_listener.hpp
         src/pursuit/pursuit_system_arrests.cpp
         src/pursuit/pursuit_system_membership.cpp
         src/pursuit/pursuit_target.hpp
@@ -396,6 +406,10 @@ set(CPA_GAME_SOURCES
         src/pursuit/targeting_component.cpp
         src/pursuit/targeting_component.hpp
         src/pursuit/targeting_component_detection.cpp
+        src/pursuit/police_assignment_controller.cpp
+        src/pursuit/police_assignment_controller.hpp
+        src/pursuit/targeting_component_continuation.cpp
+        src/pursuit/targeting_component_observation.cpp
         src/pursuit/targeting_component_targets.cpp
 
         # race
@@ -436,8 +450,14 @@ set(CPA_GAME_SOURCES
         src/race/race_status.cpp
         src/race/race_status.hpp
         src/race/race_status_enums.hpp
+        src/race/race_results_presentation.cpp
+        src/race/race_results_presentation.hpp
+        src/race/finished_race_vehicles.cpp
+        src/race/finished_race_vehicles.hpp
+        src/race/race_system_results.cpp
         src/race/race_system.cpp
         src/race/race_system.hpp
+        src/race/race_listener.hpp
         src/race/race_vehicle_cache.cpp
         src/race/race_vehicle_cache.hpp
         src/race/racer_catchup.cpp

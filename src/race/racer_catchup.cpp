@@ -73,9 +73,9 @@ bool RacerCatchup::Install()
         std::uintptr_t address;
         const std::uint8_t (&bytes)[13];
     } signatures[] = {
-    {Profile::GetSkill, Profile::GetSkillSignature},
-    {Profile::GetShortcutSkill, Profile::GetShortcutSkillSignature},
-    {Profile::GetCatchupCheat, Profile::GetCatchupCheatSignature},
+        {Profile::GetSkill, Profile::GetSkillSignature},
+        {Profile::GetShortcutSkill, Profile::GetShortcutSkillSignature},
+        {Profile::GetCatchupCheat, Profile::GetCatchupCheatSignature},
     };
     const struct
     {
@@ -83,12 +83,12 @@ bool RacerCatchup::Install()
         std::uintptr_t original;
         GetRating replacement;
     } slots[] = {
-    {Profile::RacerSkillSlot, Profile::GetSkill, &GetSkill},
-    {Profile::TrafficRacerSkillSlot, Profile::GetSkill, &GetSkill},
-    {Profile::RacerShortcutSkillSlot, Profile::GetShortcutSkill, &GetShortcutSkill},
-    {Profile::TrafficRacerShortcutSkillSlot, Profile::GetShortcutSkill, &GetShortcutSkill},
-    {Profile::RacerCatchupSlot, Profile::GetCatchupCheat, &GetCatchupCheat},
-    {Profile::TrafficRacerCatchupSlot, Profile::GetCatchupCheat, &GetCatchupCheat},
+        {Profile::RacerSkillSlot, Profile::GetSkill, &GetSkill},
+        {Profile::TrafficRacerSkillSlot, Profile::GetSkill, &GetSkill},
+        {Profile::RacerShortcutSkillSlot, Profile::GetShortcutSkill, &GetShortcutSkill},
+        {Profile::TrafficRacerShortcutSkillSlot, Profile::GetShortcutSkill, &GetShortcutSkill},
+        {Profile::RacerCatchupSlot, Profile::GetCatchupCheat, &GetCatchupCheat},
+        {Profile::TrafficRacerCatchupSlot, Profile::GetCatchupCheat, &GetCatchupCheat},
     };
     // Validate every consumer before changing any slot. PlayerCar's separate
     // AIVehicleHuman tables and methods are deliberately outside this patch.

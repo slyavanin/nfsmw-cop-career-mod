@@ -26,9 +26,9 @@ bool Supported()
         const std::uint8_t (&bytes)[16];
     };
     static constexpr Signature signatures[] = {
-    {Profile::GenerateOpponents, Profile::GenerateOpponentsSignature},
-    {Profile::CreateListNode, Profile::CreateListNodeSignature},
-    {Profile::DestroyList, Profile::DestroyListSignature},
+        {Profile::GenerateOpponents, Profile::GenerateOpponentsSignature},
+        {Profile::CreateListNode, Profile::CreateListNodeSignature},
+        {Profile::DestroyList, Profile::DestroyListSignature},
     };
     for (const auto& signature : signatures)
     {

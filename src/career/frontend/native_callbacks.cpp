@@ -9,14 +9,19 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-void CPA_THISCALL CPlatformSystem::HookCarSelectRefresh(
-void* self)
+void CPA_THISCALL CPlatformSystem::HookCarSelectRefresh(void* self)
 {
     g_pGame->pCareer->OnCarSelectRefresh(self);
 }
 
 void CPA_FASTCALL CPlatformSystem::HookCarSelectNotify(
-void* self, void*, std::uint32_t message, void* object, std::uint32_t param1, std::uint32_t param2)
+    void* self,
+    void*,
+    std::uint32_t message,
+    void* object,
+    std::uint32_t param1,
+    std::uint32_t param2
+)
 {
     g_pGame->pCareer->OnCarSelectNotify(self, message, object, param1, param2);
 }

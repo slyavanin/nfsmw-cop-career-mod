@@ -16,17 +16,27 @@ class VehiclePopulation final
 public:
     static constexpr std::size_t MaximumRacers = 3;
     void Reset();
+
     void RequestMilestoneRacer()
     {
         if (!m_spawnRequested)
         {
             m_nextSpawn = 0u;
             m_nextUpdate = 0u;
-            for (auto& racer : m_racers) racer.nextPlacement = 0u;
+            for (auto& racer : m_racers)
+            {
+                racer.nextPlacement = 0u;
+            }
         }
         m_spawnRequested = true;
     }
-    void ReleaseMilestoneRacer() { m_spawnRequested = false; m_milestoneRacer = {}; }
+
+    void ReleaseMilestoneRacer()
+    {
+        m_spawnRequested = false;
+        m_milestoneRacer = {};
+    }
+
     WorldVehicleRef MilestoneRacer() const;
     void Update(const nfs::IVehicleView& player, bool enabled, bool paused, std::uint32_t now);
     bool KeepsVehicle(const nfs::IVehicleView& vehicle) const;
@@ -60,6 +70,20 @@ private:
             customization.Reset();
         }
     };
+
+    struct UpdateFrame;
+    bool PrepareUpdate(const nfs::IVehicleView& player, bool enabled, bool paused);
+    bool EnsureNativeSupport();
+    bool BeginScheduledUpdate(std::uint32_t now);
+    void ResetDistanceTimers();
+    void UpdateTrackedRacers(const UpdateFrame& frame);
+    void UpdateTrackedRacer(Racer& entry, const UpdateFrame& frame);
+    void TryPlaceRacer(Racer& entry, const nfs::IVehicleView& vehicle, const UpdateFrame& frame);
+    void UpdateActiveRacer(Racer& entry, const nfs::IVehicleView& vehicle, const UpdateFrame& frame);
+    void ScheduleSpawn(const UpdateFrame& frame);
+    void RetireOldestIdleRacer(const UpdateFrame& frame);
+    static bool SelectRacerModel(const nfs::IVehicleView& player, std::uint32_t& key);
+    void CreateRacer(Racer& entry, bool requested, const UpdateFrame& frame);
 
     // A foreground assignment must not wait for ambient retirement.
     std::array<Racer, MaximumRacers + 1u> m_racers{};

@@ -17,11 +17,16 @@ public:
     bool IsAppliedTo(const ISimableView& currentPlayer) const;
 
 private:
-    native::ISimable* m_player = nullptr;
-    native::RigidBody* m_body = nullptr;
-    native::WCollider* m_collider = nullptr;
-    std::uint32_t m_bodyBit = 0;
-    std::uint32_t m_colliderBit = 0;
+    struct BarrierLease
+    {
+        native::ISimable* player = nullptr;
+        native::RigidBody* body = nullptr;
+        native::WCollider* collider = nullptr;
+        std::uint32_t bodyBit = 0;
+        std::uint32_t colliderBit = 0;
+    } m_lease;
+    void CaptureLease(native::ISimable* player, native::RigidBody* body, native::WCollider* collider);
+    static void ApplyExclusion(native::RigidBody* body, native::WCollider* collider);
 };
 
 // Installs only camera callsite adapters, leaving other world queries untouched.

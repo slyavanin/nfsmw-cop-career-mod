@@ -33,7 +33,8 @@ bool PoliceRaceResults::Publish(const nfs::GRaceStatusView& race, native::ISimab
         }
     }
     std::stable_sort(
-        opponents.begin(), opponents.begin() + count,
+        opponents.begin(),
+        opponents.begin() + count,
         [](const nfs::GRacerInfoView& a, const nfs::GRacerInfoView& b)
         {
             return a.GetRanking() < b.GetRanking();
@@ -75,17 +76,20 @@ bool PoliceRaceResults::EnsureCareerWin(const nfs::GRaceStatusView& race, native
     // The normal finish can skip RecordRaceResult. Restore our objective
     // outcome before its finished-human-winner lookup (5EB4E0), then use
     // the recorder called by 611CB4. Never replay the finish or its rewards.
-    return Publish(race, player, true) && database.RecordCurrentRaceResult(eventKey, true) &&
-           database.HasWonRace(eventKey);
+    return Publish(race, player, true) && database.RecordCurrentRaceResult(eventKey, true) && database.HasWonRace(
+               eventKey
+           );
 }
 
 bool PoliceRaceResults::QueueBossVictory(
-    const nfs::GRaceStatusView& race, native::ISimable* player, std::uint32_t& queuedActivityKey
+    const nfs::GRaceStatusView& race,
+    native::ISimable* player,
+    std::uint32_t& queuedActivityKey
 )
 {
     queuedActivityKey = 0u;
-    if (!race.IsValid() || race.IsLoading() || race.GetPlayMode() != nfs::eRPM_Racing ||
-        !race.GetBlacklistOpponentBin() || !race.FindRacer(player).IsFinished())
+    if (!race.IsValid() || race.IsLoading() || race.GetPlayMode() != nfs::eRPM_Racing || !race.GetBlacklistOpponentBin()
+        || !race.FindRacer(player).IsFinished())
     {
         return false;
     }

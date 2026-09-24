@@ -3,7 +3,10 @@
 namespace cpa::runtime
 {
 bool CRaceSystem::UpdateKnockoutRace(
-    native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
+    DWORD now,
+    int raceMode
 )
 {
     if (PoliceArrestRaceActive() && !GetStatus().GetBlacklistOpponentBin())
@@ -58,5 +61,4 @@ void CRaceSystem::ResolveLastKnockoutRacer(native::ISimable* playerSimable)
     // would still count PlayerCar and wait for another elimination.
     OnNotifyRaceFinished(survivor);
 }
-
 } // namespace cpa::runtime

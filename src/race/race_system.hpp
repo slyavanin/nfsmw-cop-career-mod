@@ -1,4 +1,6 @@
 #pragma once
+#include "core/listeners.hpp"
+#include "race/race_listener.hpp"
 #include "world/world_listener.hpp"
 
 #include "race/race_status.hpp"
@@ -11,11 +13,11 @@
 #include "race/police_objective_settings.hpp"
 #include "race/police_race_controller.hpp"
 #include "race/race_state.hpp"
-#include "world/world_vehicle_ref.hpp"
+#include "race/race_results_presentation.hpp"
+#include "race/finished_race_vehicles.hpp"
 
 #include "race/race_constants.hpp"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
@@ -27,35 +29,52 @@ using nfs::CHudWidgetArray;
 // Owns police race completion and the event-scoped, deferred results state.
 class CRaceSystem final : public IWorldListener
 {
+    Listeners<IRaceListener> m_listeners;
+
 public:
     CRaceSystem() = default;
+
+    void AddListener(IRaceListener* listener)
+    {
+        m_listeners.AddListener(listener);
+    }
+
+    void RemoveListener(IRaceListener* listener)
+    {
+        m_listeners.RemoveListener(listener);
+    }
+
     void OnWorldGenerationChanged(std::uint32_t previous, std::uint32_t) override
     {
-        if (previous) OnWorldUnloading();
+        if (previous)
+        {
+            OnWorldUnloading();
+        }
     }
+
     void OnRacerBustedUpdateRanks(native::GRaceStatus* nativeStatus);
     CRaceSystem(const CRaceSystem&) = delete;
     CRaceSystem& operator=(const CRaceSystem&) = delete;
-
-    CPoliceRace& Race()
-    {
-        return m_race;
-    }
 
     const CPoliceRace& Race() const
     {
         return m_race;
     }
 
-    RaceState& State()
+    bool RecordArrestedOpponent(
+        native::GRaceParameters* event, native::ISimable* racer)
     {
-        return m_raceState;
+        return m_race.AddArrestedOpponent(event, racer);
     }
 
-    const RaceState& State() const
+    void ResetObjective()
     {
-        return m_raceState;
+        m_race.Reset();
     }
+
+    bool IsGameplayReady() const;
+    void SynchronizeGameplayReadiness();
+    bool HasPendingResults() const;
 
     nfs::GRaceStatusView GetStatus() const;
 
@@ -94,7 +113,10 @@ public:
 
 private:
     bool UpdateRaceArrestObjective(
-        native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        DWORD now,
+        int raceMode
     );
     bool UpdateSprintRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
     bool UpdateCircuitRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
@@ -102,33 +124,54 @@ private:
     bool UpdateKnockoutRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
     bool UpdateTollboothRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
     bool UpdateSpeedtrapRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
-    bool UpdateCheckpointRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateCheckpointRace(
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        DWORD now,
+        int raceMode
+    );
     bool UpdateCashGrabRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
     bool UpdateChallengeRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
-    bool UpdateJumpToSpeedtrapRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
-    bool UpdateJumpToMilestoneRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
-    bool UpdateNativeOtherRace(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode);
+    bool UpdateJumpToSpeedtrapRace(
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        DWORD now,
+        int raceMode
+    );
+    bool UpdateJumpToMilestoneRace(
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        DWORD now,
+        int raceMode
+    );
+    bool UpdateNativeOtherRace(
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        DWORD now,
+        int raceMode
+    );
     int CurrentRaceType();
     bool IsRaceOpponent(native::ISimable* racerSimable, native::ISimable* playerSimable);
     PoliceRaceRoster ReadPoliceRaceRoster(native::ISimable* playerSimable);
+    struct RaceResultPublication
+    {
+        int arrested = 0;
+        int finished = 0;
+    };
+    RaceResultPublication PublishResolvedOpponents(const nfs::GRaceStatusView& race, native::ISimable* playerSimable);
+    void CommitCareerResult(const nfs::GRaceStatusView& race, bool victory);
     void FinalizePoliceRace(native::ISimable* playerSimable, bool victory);
     void ResolveLastKnockoutRacer(native::ISimable* playerSimable);
 
-    struct FinishedVehicle
-    {
-        WorldVehicleRef reference;
-        DWORD finishedAt = 0;
-        bool despawnRequested = false;
-    };
-
-    bool IsCurrentFinishedVehicle(const FinishedVehicle& entry) const;
     void StopFinishedVehicle(native::ISimable* simable);
-    std::array<FinishedVehicle, kMaxRaceEntries> m_finishedVehicles{};
+    FinishedRaceVehicles m_finishedVehicles;
 
     native::GRaceParameters* m_observedRaceEvent = nullptr;
     bool m_observedRacing = false;
 
     CPoliceRace m_race;
-    RaceState m_raceState;
+    RaceStartState m_start;
+    BossOperationState m_boss;
+    RaceResultsPresentation m_results;
 };
 } // namespace cpa::runtime

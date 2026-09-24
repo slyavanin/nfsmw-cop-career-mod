@@ -70,8 +70,7 @@ void PoliceRadioController::QueueRoadblockReport(native::IPursuit* pursuit, std:
     pendingRoadblockUntil_ = now + kRoadblockReportTimeoutMilliseconds;
 }
 
-bool PoliceRadioController::DispatchPoliceTactic(
-native::IActivity* activity, native::EAXCop* actor, std::uint32_t now)
+bool PoliceRadioController::DispatchPoliceTactic(native::IActivity* activity, native::EAXCop* actor, std::uint32_t now)
 {
     const nfs::IPursuitView pursuit(Pursuit());
     if (!IsActive() || !pursuit.IsValid() || pursuit.IsPerpBusted() || pursuit.IsInCooldown() || targetSwitchPending_)
@@ -125,13 +124,14 @@ void PoliceRadioController::Clear()
 }
 
 PoliceRadioStateUpdate PoliceRadioController::Synchronize(
-native::IActivity* soundAiActivity,
-native::EAXCop* voiceActor,
-native::IPursuit* pursuit,
-bool pursuitActive,
-bool pursuitInCooldown,
-bool offenderBusted,
-std::uint32_t now)
+    native::IActivity* soundAiActivity,
+    native::EAXCop* voiceActor,
+    native::IPursuit* pursuit,
+    bool pursuitActive,
+    bool pursuitInCooldown,
+    bool offenderBusted,
+    std::uint32_t now
+)
 {
     PoliceRadioStateUpdate update{};
     const bool supportedPursuit = nfs::IPursuitView(pursuit).IsValid();
@@ -328,7 +328,10 @@ bool PoliceRadioController::IsActive() const
 }
 
 nfs::SoundAiBustedOutcomeUpdate PoliceRadioController::DispatchPendingOutcome(
-native::IActivity* activity, native::EAXCop* actor, std::uint32_t now)
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    std::uint32_t now
+)
 {
     if (outcomePursuit_ && !outcomeActivity_ && m_speech.IsSupportedActivity(activity))
     {
@@ -352,8 +355,7 @@ native::IActivity* activity, native::EAXCop* actor, std::uint32_t now)
     return update;
 }
 
-void PoliceRadioController::RestoreOutcomeVoiceContext(
-native::SoundAI* soundAi, native::EAXCop* actor) const
+void PoliceRadioController::RestoreOutcomeVoiceContext(native::SoundAI* soundAi, native::EAXCop* actor) const
 {
     if (!outcomePursuit_ || !m_speech.IsSupportedPrimary(soundAi) || m_speech.ResolvePrimary(outcomeActivity_) !=
         soundAi)
@@ -393,8 +395,7 @@ bool PoliceRadioController::ShouldSuppressLostVisual(std::uint32_t now) const
            outcomePursuit_ != nullptr;
 }
 
-PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(
-native::SoundAI* soundAi)
+PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(native::SoundAI* soundAi)
 {
     PoliceRadioPromotion result{};
     result.soundAi = soundAi;
@@ -417,15 +418,19 @@ native::SoundAI* soundAi)
     result.focus = game::Field<int>(soundAi, game::layout::SoundAiFocus);
     native::IActivity* activity = m_speech.ResolveActivityFromPrimary(soundAi);
     result.voiceActorCount = m_speech.VoiceActorCount(activity);
-    result.selectedPursuitAlreadyAttached =
-    m_speech.IsObjectAttached(activity, reinterpret_cast<native::SimInterface*>(selectedPursuit));
+    result.selectedPursuitAlreadyAttached = m_speech.IsObjectAttached(
+        activity,
+        reinterpret_cast<native::SimInterface*>(selectedPursuit)
+    );
     if (!result.selectedPursuitAlreadyAttached)
     {
         // Native SoundAI retains only the first non-local pursuit in
         // mAIPursuit. If several racers are being chased, explicitly attach
         // the player's selected pursuit before exposing it to the radio flow.
-        result.attachedSelectedPursuit =
-        m_speech.AttachObject(activity, reinterpret_cast<native::SimInterface*>(selectedPursuit));
+        result.attachedSelectedPursuit = m_speech.AttachObject(
+            activity,
+            reinterpret_cast<native::SimInterface*>(selectedPursuit)
+        );
         if (!result.attachedSelectedPursuit)
         {
             return result;
@@ -532,8 +537,7 @@ void PoliceRadioController::ForgetRoadblockReport()
     pendingRoadblockUntil_ = 0;
 }
 
-void PoliceRadioController::QueuePursuitStartReport(
-native::IPursuit* pursuit, native::EAXCop* voiceActor)
+void PoliceRadioController::QueuePursuitStartReport(native::IPursuit* pursuit, native::EAXCop* voiceActor)
 {
     describedVehicleHandle_ = 0;
     startReportPursuit_ = pursuit;

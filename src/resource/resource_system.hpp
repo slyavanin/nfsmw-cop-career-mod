@@ -26,7 +26,7 @@ public:
         return m_loader.IsInstalled();
     }
 
-    bool Install(CLzcResourceLoader::LogFn log, CLzcResourceLoader::ResourceReadyFn iconReady);
+    bool Install(CLzcResourceLoader::LogFn log, CLzcResourceLoader::ResourceCompletionFn iconCompleted);
 
     bool EnsurePoliceHudQueued()
     {

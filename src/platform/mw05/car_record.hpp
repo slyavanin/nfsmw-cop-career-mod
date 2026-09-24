@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <cstddef>
+
 namespace game::mw05
 {
 struct CarRecord final

@@ -27,21 +27,22 @@ inline constexpr std::size_t Changed = 0x2Au;
 inline constexpr std::uint32_t Left = 0x9120409Eu;
 inline constexpr std::uint32_t Right = 0xB5971BF1u;
 inline constexpr std::uintptr_t ExpectedTrafficToggleVtable[] = {
-0x007B4BC0u,
-0x007AC2A0u,
-0x00574540u,
-0x007AC310u,
-0x00589390u,
-0x005745B0u,
-0x005745F0u,
-0x00589410u,
-0x00589440u,
-0x00574630u,
-0x00574660u,
-0x0051A6C0u,
-0x00574480u,
-0x005744E0u,
-0x00574670u};
+    0x007B4BC0u,
+    0x007AC2A0u,
+    0x00574540u,
+    0x007AC310u,
+    0x00589390u,
+    0x005745B0u,
+    0x005745F0u,
+    0x00589410u,
+    0x00589440u,
+    0x00574630u,
+    0x00574660u,
+    0x0051A6C0u,
+    0x00574480u,
+    0x005744E0u,
+    0x00574670u
+};
 } // namespace cpa::nfs::mw05::quick_race_options
 
 namespace game::mw05

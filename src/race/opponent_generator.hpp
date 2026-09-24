@@ -8,7 +8,11 @@ namespace cpa::nfs
 {
 enum class OpponentGenerationStatus
 {
-    Success, Unsupported, InvalidRequest, AllocationFailed, NoCandidates
+    Success,
+    Unsupported,
+    InvalidRequest,
+    AllocationFailed,
+    NoCandidates
 };
 
 struct OpponentGenerationResult

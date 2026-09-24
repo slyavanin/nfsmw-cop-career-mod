@@ -64,18 +64,18 @@ void BackupComponent::AppendBackupCountdownToHudText(char* text, int textCapacit
     lstrcpynA(text + length, suffix, textCapacity - length);
 }
 
-void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManager, bool afterNativeUpdate)
+BackupComponent::ObservationContext BackupComponent::RefreshObservationContext()
 {
     if (!g_pGame->pPursuit->PoliceRuntimeHooksActive())
     {
         ResetPoliceBackupObservation();
-        return;
+        return {};
     }
     const IPursuitView pursuit(g_pGame->pPursuit->Pursuit().NativePursuit());
     if (!pursuit.IsValid())
     {
         ResetPoliceBackupObservation();
-        return;
+        return {};
     }
     const auto target = g_pGame->pWorld->TrackVehicle(
         g_pGame->pVehicles->GetSimable(pursuit.GetTargetSimable()).GetVehicle()
@@ -83,7 +83,7 @@ void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManage
     if (!target.handle)
     {
         ResetPoliceBackupObservation();
-        return;
+        return {};
     }
     const bool baseline = m_backupState.m_pBackupPursuit != pursuit.GetNativeObject() || target.handle != m_backupState.
                           target.handle || target.generation != m_backupState.target.generation;
@@ -94,17 +94,37 @@ void BackupComponent::SynchronizePoliceBackup(native::AICopManager* nativeManage
         m_backupState.target = target;
         ObserveParticipants(pursuit, true);
     }
-    if (!afterNativeUpdate)
+    return {pursuit.GetNativeObject(), baseline};
+}
+
+void BackupComponent::BeginManagerObservation()
+{
+    const auto context = RefreshObservationContext();
+    if (!context.pursuit)
     {
-        m_backupState.observingManagerUpdate = true;
-        m_backupState.requestObserved = false;
-        m_backupState.modelReturned = false;
-        m_backupState.placementObserved = false;
-        m_backupState.placementSucceeded = false;
-        m_backupState.requestStateValid = false;
-        m_backupState.requestedModel[0] = '\0';
         return;
     }
+
+    m_backupState.observingManagerUpdate = true;
+    m_backupState.requestObserved = false;
+    m_backupState.modelReturned = false;
+    m_backupState.placementObserved = false;
+    m_backupState.placementSucceeded = false;
+    m_backupState.requestStateValid = false;
+    m_backupState.requestedModel[0] = '\0';
+}
+
+void BackupComponent::CompleteManagerObservation(
+    native::AICopManager* nativeManager)
+{
+    const auto context = RefreshObservationContext();
+    if (!context.pursuit)
+    {
+        return;
+    }
+    const IPursuitView pursuit(context.pursuit);
+    const bool baseline = context.baseline;
+
     ObserveParticipants(pursuit, baseline);
     const auto status = pursuit.GetPursuitStatus();
     if (!baseline && status == PursuitStatus::BackupRequested && m_backupState.speechStatus !=

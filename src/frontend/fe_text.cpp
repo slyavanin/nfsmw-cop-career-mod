@@ -3,18 +3,20 @@
 #include "platform/calling_conventions.hpp"
 #include "platform/mw05/native.hpp"
 #include <cmath>
+
 namespace cpa::nfs
 {
-CFEText::CFEText(
-native::FEText* pNativeText) :
+CFEText::CFEText(native::FEText* pNativeText) :
     m_pNativeText(pNativeText)
 {
 }
 
 bool CFEText::IsValid() const
 {
-    return GameMemory::IsReadable(m_pNativeText, game::layout::FEObjectRenderState + sizeof(void*)) &&
-           game::Field<int>(m_pNativeText, game::layout::FEObjectType) == game::layout::FEObjectTypeText;
+    return GameMemory::IsReadable(m_pNativeText, game::layout::FEObjectRenderState + sizeof(void*)) && game::Field<int>(
+               m_pNativeText,
+               game::layout::FEObjectType
+           ) == game::layout::FEObjectTypeText;
 }
 
 native::FEText* CFEText::GetNativeObject() const
@@ -24,12 +26,11 @@ native::FEText* CFEText::GetNativeObject() const
 
 bool CFEText::IsVisible() const
 {
-    return IsValid() &&
-           (game::Field<std::uint32_t>(m_pNativeText, game::layout::FEObjectFlags) & game::layout::FEObjectHidden) == 0;
+    return IsValid() && (game::Field<std::uint32_t>(m_pNativeText, game::layout::FEObjectFlags) &
+                         game::layout::FEObjectHidden) == 0;
 }
 
-bool CFEText::GetCenter(
-float& fX, float& fY) const
+bool CFEText::GetCenter(float& fX, float& fY) const
 {
     if (!IsValid())
     {
@@ -51,16 +52,16 @@ float& fX, float& fY) const
     return true;
 }
 
-bool CFEText::SetCenter(
-float fX, float fY) const
+bool CFEText::SetCenter(float fX, float fY) const
 {
     if (!IsValid() || !std::isfinite(fX) || !std::isfinite(fY))
     {
         return false;
     }
     using TSetCenter = void(CPA_CDECL*)(void*, float, float);
-    const auto setCenter =
-    reinterpret_cast<TSetCenter>(GameMemory::Rebase(game::address::function::FEngSetObjectCenter));
+    const auto setCenter = reinterpret_cast<TSetCenter>(GameMemory::Rebase(
+        game::address::function::FEngSetObjectCenter
+    ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(setCenter)))
     {
         return false;
@@ -69,8 +70,18 @@ float fX, float fY) const
     return true;
 }
 
-bool CFEText::SetText(
-const char* szText) const
+bool CFEText::SetNamedText(const char* package, std::uint32_t hash, const char* text)
+{
+    using Set = int(CPA_CDECL*)(const char*, std::uint32_t, const char*, ...);
+    const auto call = GameMemory::RebasedFunction<Set>(game::address::function::FEngSetNamedFormattedText);
+    if (!package || !text || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)))
+    {
+        return false;
+    }
+    return call(package, hash, "%s", text) == 0;
+}
+
+bool CFEText::SetText(const char* szText) const
 {
     if (!IsValid() || !szText)
     {
@@ -86,31 +97,21 @@ const char* szText) const
     return setText(nullptr, m_pNativeText, "%s", szText) == 0;
 }
 
-bool CFEText::SetVisible(
-bool bVisible) const
+bool CFEText::SetVisible(bool bVisible) const
 {
     if (!IsValid())
     {
         return false;
     }
     using TSetVisible = void(CPA_CDECL*)(void*);
-    const auto setVisible = reinterpret_cast<TSetVisible>(
-    GameMemory::Rebase(bVisible ? game::address::function::FEngShowObject : game::address::function::FEngHideObject));
+    const auto setVisible = reinterpret_cast<TSetVisible>(GameMemory::Rebase(
+        bVisible ? game::address::function::FEngShowObject : game::address::function::FEngHideObject
+    ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(setVisible)))
     {
         return false;
     }
     setVisible(m_pNativeText);
     return true;
-}
-
-bool CFEText::SetNamedText(
-const char* package, std::uint32_t hash, const char* text)
-{
-    using Set = int(CPA_CDECL*)(const char*, std::uint32_t, const char*, ...);
-    const auto call = GameMemory::RebasedFunction<Set>(game::address::function::FEngSetNamedFormattedText);
-    if (!package || !text || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)))
-        return false;
-    return call(package, hash, "%s", text) == 0;
 }
 } // namespace cpa::nfs

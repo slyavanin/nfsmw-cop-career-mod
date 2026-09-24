@@ -1,6 +1,7 @@
 #include "frontend/feng_screen_metadata.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/mw05/native.hpp"
+
 namespace cpa::nfs
 {
 namespace
@@ -20,48 +21,53 @@ constexpr std::uint32_t kMinimumPackageVersion = 0x00020000u;
 } // namespace
 static_assert(sizeof(FEngScreenConstructorData) == 12);
 static_assert(sizeof(FEngScreenFactoryRecord) == 8);
+
 bool FEngScreenMetadataView::IsValid() const
 {
     return GameMemory::IsReadable(m_object, kMetadataFactoryRecordOffset + sizeof(void*));
 }
+
 FEngScreenFactoryRecord* FEngScreenMetadataView::GetFactory() const
 {
     return IsValid() ? game::Field<FEngScreenFactoryRecord*>(m_object, kMetadataFactoryRecordOffset) : nullptr;
 }
-void FEngScreenMetadataView::SetFactory(
-FEngScreenFactoryRecord* factory) const
+
+void FEngScreenMetadataView::SetFactory(FEngScreenFactoryRecord* factory) const
 {
     if (IsValid())
+    {
         game::Field<FEngScreenFactoryRecord*>(m_object, kMetadataFactoryRecordOffset) = factory;
+    }
 }
+
 native::FrontendScreen* FEngScreenMetadataView::GetScreen() const
 {
     return IsValid() ? game::Field<native::FrontendScreen*>(m_object, kMetadataScreenOffset) : nullptr;
 }
-void FEngScreenMetadataView::SetScreen(
-native::FrontendScreen* screen) const
+
+void FEngScreenMetadataView::SetScreen(native::FrontendScreen* screen) const
 {
     if (IsValid())
+    {
         game::Field<native::FrontendScreen*>(m_object, kMetadataScreenOffset) = screen;
+    }
 }
+
 const char* FEngResourceChunkView::GetPackageName() const
 {
     const auto* const pChunk = reinterpret_cast<const std::uint8_t*>(m_object);
-    if (
-    !GameMemory::IsReadable(pChunk, kResourcePayloadOffset + kPackageNameOffset + 1u) ||
-    *reinterpret_cast<const std::uint32_t*>(pChunk) != kUncompressedResourceChunk)
+    if (!GameMemory::IsReadable(pChunk, kResourcePayloadOffset + kPackageNameOffset + 1u) || *reinterpret_cast<const
+            std::uint32_t*>(pChunk) != kUncompressedResourceChunk)
     {
         return nullptr;
     }
     const auto* const pPayload = pChunk + kResourcePayloadOffset;
-    if (
-    *reinterpret_cast<const std::uint32_t*>(pPayload + kFEngSignatureOffset) != kFEngChunkSignature ||
-    *reinterpret_cast<const std::uint32_t*>(pPayload + kPackageSignatureOffset) != kPackageHeaderSignature ||
-    *reinterpret_cast<const std::uint32_t*>(pPayload + kPackageVersionOffset) < kMinimumPackageVersion)
+    if (*reinterpret_cast<const std::uint32_t*>(pPayload + kFEngSignatureOffset) != kFEngChunkSignature || *
+        reinterpret_cast<const std::uint32_t*>(pPayload + kPackageSignatureOffset) != kPackageHeaderSignature || *
+        reinterpret_cast<const std::uint32_t*>(pPayload + kPackageVersionOffset) < kMinimumPackageVersion)
     {
         return nullptr;
     }
     return reinterpret_cast<const char*>(pPayload + kPackageNameOffset);
 }
-
 } // namespace cpa::nfs

@@ -15,7 +15,11 @@ namespace cpa::nfs
 class CameraAIView final
 {
 public:
-    explicit CameraAIView(game::CameraAI* object = nullptr) : m_object(object) {}
+    explicit CameraAIView(game::CameraAI* object = nullptr) :
+        m_object(object)
+    {
+    }
+
     static CameraAIView GetPlayer();
     bool IsValid() const;
     bool IsImpactActive() const;
@@ -31,7 +35,11 @@ private:
 class TrackCopCameraMoverView final
 {
 public:
-    explicit TrackCopCameraMoverView(game::TrackCopCameraMover* object) : m_object(object) {}
+    explicit TrackCopCameraMoverView(game::TrackCopCameraMover* object) :
+        m_object(object)
+    {
+    }
+
     bool FindCopPosition(Vector3* position) const;
     // Conversion used by this mover, not by physics/world collision queries.
     static Vector3 WorldToCameraPosition(const Vector3& position);

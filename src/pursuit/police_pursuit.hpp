@@ -30,8 +30,6 @@ struct SPolicePursuitDiagnostics
     bool m_bBrokerDeferred = false;
     int m_nLastCopCount = -1;
     int m_nLastTargetCount = -1;
-    native::IPursuit* m_pRadioPromotedPursuit = nullptr;
-    void* m_pRadioPromotionFailure = nullptr;
     void* m_pBullhornFailure = nullptr;
 };
 

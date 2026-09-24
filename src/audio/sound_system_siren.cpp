@@ -35,18 +35,11 @@ bool CSoundSystem::IsGameAudioPaused()
     return game::AudioManager::IsMenuPaused();
 }
 
-void CSoundSystem::OnServiceFrontendOpening()
-{
-    // Package startup can suspend HUD ticks without setting the audio pause flag.
-    if (g_pGame->pPlatform->Configuration().m_bSirenEnabled) SetPlayerSirenMixerMuted(true);
-}
-
 void CSoundSystem::UpdatePlayerSirenMixer()
 {
     const bool pitchChanged = UpdatePlayerSirenPitch();
-    const bool shouldMute = IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive() ||
-                            !g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) ||
-                            m_siren.GetState().m_nLiveState == kNativeSirenOff;
+    const bool shouldMute = IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive() || !g_pGame->pPursuit->
+                            PolicePlayerMode(nullptr, nullptr) || m_siren.GetState().m_nLiveState == kNativeSirenOff;
     const bool muteChanged = shouldMute != m_siren.GetState().m_bMixerMuted;
     if (muteChanged)
     {
@@ -66,12 +59,32 @@ void CSoundSystem::UpdatePlayerSirenMixer()
     }
 }
 
+void CSoundSystem::OnServiceFrontendOpening()
+{
+    // Package startup can suspend HUD ticks without setting the audio pause flag.
+    if (g_pGame->pPlatform->Configuration().m_bSirenEnabled)
+    {
+        SetPlayerSirenMixerMuted(true);
+    }
+}
+
 void CSoundSystem::OnSetSoundControlFlag(int enabled, int flagIndex, int source)
+{
+    PrepareAudioPauseTransition(enabled, flagIndex);
+    g_pGame->pPlatform->Hooks().m_pSetSoundControlFlag(enabled, flagIndex, source);
+    CompleteAudioPauseTransition(enabled, flagIndex);
+}
+
+void CSoundSystem::PrepareAudioPauseTransition(
+    int enabled, int flagIndex)
 {
     constexpr int kPauseMenuFlagIndex = 1;
     const bool pauseTransition = flagIndex == kPauseMenuFlagIndex;
 
-    if (pauseTransition) g_pGame->pHUD->ResetRacePanelClock();
+    if (pauseTransition)
+    {
+        g_pGame->pHUD->ResetRacePanelClock();
+    }
 
     // HUD updates stop before the pause menu becomes active. Mute the
     // existing voice first so the gain reaches the audio backend while the
@@ -82,14 +95,21 @@ void CSoundSystem::OnSetSoundControlFlag(int enabled, int flagIndex, int source)
         // overlay here instead of keeping a HudWidgetArray pointer alive.
         g_pGame->pHUD->Hud().HideCustomTargetPanel();
         if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
+        {
             nfs::RaceHud().SetMilestonesVisible(false);
+        }
         if (g_pGame->pPlatform->Configuration().m_bSirenEnabled)
         {
             SetPlayerSirenMixerMuted(true);
         }
     }
+}
 
-    g_pGame->pPlatform->Hooks().m_pSetSoundControlFlag(enabled, flagIndex, source);
+void CSoundSystem::CompleteAudioPauseTransition(
+    int enabled, int flagIndex)
+{
+    constexpr int kPauseMenuFlagIndex = 1;
+    const bool pauseTransition = flagIndex == kPauseMenuFlagIndex;
 
     // Restore only after the game has cleared its native pause state. The
     // regular detector remains authoritative if the clear was rejected.
@@ -118,6 +138,18 @@ void CSoundSystem::UpdatePoliceSirenBackingState()
     // gameplay state latched.
     m_siren.GetState().m_pPlayerSimable = playerSimable;
 
+    ApplySirenMode(CalculateDesiredSirenMode());
+    if (!m_siren.GetDiagnostics().m_bConfiguredStateLogged)
+    {
+        g_pGame->pPlatform->LogMessage("player siren follows native IPursuitAI pursuit state");
+        m_siren.GetDiagnostics().m_bConfiguredStateLogged = true;
+    }
+
+    BindPlayerSirenAudio(playerSimable);
+}
+
+int CSoundSystem::CalculateDesiredSirenMode()
+{
     // The player's siren must follow its police role, not merely the COP*
     // vehicle name. Patrol keeps the voice stopped; native AIPursuit methods
     // switch the adapter state on when the player actually joins a chase.
@@ -152,6 +184,13 @@ void CSoundSystem::UpdatePoliceSirenBackingState()
             }
         }
     }
+    return desiredMode;
+}
+
+void CSoundSystem::ApplySirenMode(
+    int desiredMode)
+{
+    auto& sirenState = m_siren.GetState();
     const DWORD now = GetTickCount();
     if (desiredMode == kNativeSirenOff || sirenState.m_nLiveState == kNativeSirenOff || (
             !IsGameAudioPaused() && now - sirenState.m_dwModeChangedAt >= 2500u))
@@ -162,12 +201,11 @@ void CSoundSystem::UpdatePoliceSirenBackingState()
             sirenState.m_dwModeChangedAt = now;
         }
     }
-    if (!m_siren.GetDiagnostics().m_bConfiguredStateLogged)
-    {
-        g_pGame->pPlatform->LogMessage("player siren follows native IPursuitAI pursuit state");
-        m_siren.GetDiagnostics().m_bConfiguredStateLogged = true;
-    }
+}
 
+void CSoundSystem::BindPlayerSirenAudio(
+    native::ISimable* playerSimable)
+{
     const auto activeAudio = GetVehicleAudio();
     const int count = activeAudio.GetCount();
     for (int i = 0; i < count; ++i)
@@ -532,9 +570,11 @@ bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::Vehicl
         m_siren.GetState().m_nPitchCents = m_siren.GetState().m_nBasePitchCents;
     }
     m_siren.GetState().m_activeMixer.SetSirenVolumePercent(PlayerSirenVolumePercent());
-    m_siren.GetState().m_bMixerMuted = IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive() ||
-                                       m_siren.GetState().m_nLiveState == kNativeSirenOff || !g_pGame->pPursuit->
-                                       PolicePlayerMode(nullptr, nullptr);
+    m_siren.GetState().m_bMixerMuted = IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive() || m_siren.GetState().
+                                       m_nLiveState == kNativeSirenOff || !g_pGame->pPursuit->PolicePlayerMode(
+                                           nullptr,
+                                           nullptr
+                                       );
     if (m_siren.GetState().m_bMixerMuted)
     {
         m_siren.GetState().m_activeMixer.SetMuted();

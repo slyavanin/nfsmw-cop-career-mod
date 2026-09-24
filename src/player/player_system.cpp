@@ -41,8 +41,7 @@ PlayerRole CPlayerSystem::QuickRaceRole() const
     return profile && profile == m_quickRaceProfile ? m_quickRaceRole : PlayerRole::Racer;
 }
 
-void CPlayerSystem::SetQuickRaceRole(
-PlayerRole role)
+void CPlayerSystem::SetQuickRaceRole(PlayerRole role)
 {
     const auto frontend = nfs::FrontendDatabaseView::Get();
     if (!frontend.IsOfflineQuickRace())

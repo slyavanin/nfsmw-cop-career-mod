@@ -43,23 +43,28 @@ bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
 
     if (!GameMemory::MatchesCode(
         address + sizeof(game::mw05::PursuitHooks::HelicopterTargetLevelProfileSignature),
-        game::mw05::PursuitHooks::HelicopterTargetLevelContinuationSignature))
+        game::mw05::PursuitHooks::HelicopterTargetLevelContinuationSignature
+    ))
     {
         DebugWrite("helicopter visibility guard: unsupported native continuation");
         return false;
     }
     std::array<std::uint8_t, sizeof(game::mw05::PursuitHooks::HelicopterTargetLevelProfileSignature)> replacement{
-    0x8B, 0xCE, 0xE8};
+        0x8B,
+        0xCE,
+        0xE8
+    };
     const auto displacement = static_cast<std::int32_t>(
         reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) - GameMemory::Rebase(address) - replacement.
         size());
     std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
     installed = CodePatcher::Patch(
-    address,
-    game::mw05::PursuitHooks::HelicopterTargetLevelProfileSignature,
-    replacement.data(),
-    replacement.size(),
-    false);
+        address,
+        game::mw05::PursuitHooks::HelicopterTargetLevelProfileSignature,
+        replacement.data(),
+        replacement.size(),
+        false
+    );
     DebugWrite(
         installed
             ? "helicopter visibility guard installed: absent perpetrator uses native default range"
@@ -71,7 +76,10 @@ bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
 bool GameHookInstaller::InstallHelicopterPursuitProfileGuard()
 {
     static bool installed = false;
-    if (installed) return true;
+    if (installed)
+    {
+        return true;
+    }
     constexpr auto address = game::address::callsite::HelicopterPursuitLevelProfile;
     // 412F6A resolves IPerpetrator, but the native call dereferences even a
     // null result (also explicitly produced at 412F71). The police player
@@ -80,26 +88,33 @@ bool GameHookInstaller::InstallHelicopterPursuitProfileGuard()
 
     if (!GameMemory::MatchesCode(
         address + sizeof(game::mw05::PursuitHooks::HelicopterPursuitLevelProfileSignature),
-        game::mw05::PursuitHooks::HelicopterPursuitLevelContinuationSignature))
+        game::mw05::PursuitHooks::HelicopterPursuitLevelContinuationSignature
+    ))
     {
         DebugWrite("helicopter pursuit profile guard: unsupported native continuation");
         return false;
     }
     std::array<std::uint8_t, sizeof(game::mw05::PursuitHooks::HelicopterPursuitLevelProfileSignature)> replacement{
-    0x8B, 0xC8, 0xE8};
+        0x8B,
+        0xC8,
+        0xE8
+    };
     const auto displacement = static_cast<std::int32_t>(
-        reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) -
-        GameMemory::Rebase(address) - replacement.size());
+        reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) - GameMemory::Rebase(address) - replacement.
+        size());
     std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
     installed = CodePatcher::Patch(
-    address,
-    game::mw05::PursuitHooks::HelicopterPursuitLevelProfileSignature,
-    replacement.data(),
-    replacement.size(),
-    false);
-    DebugWrite(installed
-        ? "helicopter pursuit profile guard installed: absent perpetrator uses native skip"
-        : "helicopter pursuit profile guard installation failed");
+        address,
+        game::mw05::PursuitHooks::HelicopterPursuitLevelProfileSignature,
+        replacement.data(),
+        replacement.size(),
+        false
+    );
+    DebugWrite(
+        installed
+            ? "helicopter pursuit profile guard installed: absent perpetrator uses native skip"
+            : "helicopter pursuit profile guard installation failed"
+    );
     return installed;
 }
 
@@ -227,9 +242,10 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
     // keeps the request IVehicle alive until AICopManager::Update returns.
 
     std::memcpy(
-    stub,
-    game::mw05::PursuitHooks::CopManagerCreatePursuitStub,
-    sizeof(game::mw05::PursuitHooks::CopManagerCreatePursuitStub));
+        stub,
+        game::mw05::PursuitHooks::CopManagerCreatePursuitStub,
+        sizeof(game::mw05::PursuitHooks::CopManagerCreatePursuitStub)
+    );
     const auto helper = reinterpret_cast<std::uintptr_t>(m_callbacks.RegisterPolicePlayerWithNewPursuitTask);
     std::memcpy(stub + kCopManagerTaskAddHelperOffset, &helper, sizeof(helper));
     CodePatcher::WriteRelativeJump(stub + kCopManagerTaskAddJumpOffset, target + kCopManagerTaskAddContinuation);

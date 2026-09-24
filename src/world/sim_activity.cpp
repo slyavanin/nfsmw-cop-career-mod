@@ -3,6 +3,7 @@
 #include "platform/game_memory.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/mw05/native.hpp"
+
 namespace cpa::nfs
 {
 namespace
@@ -23,8 +24,7 @@ constexpr std::size_t kActivityObjectCount = 0x0Cu;
 constexpr std::size_t kActivityNodeNext = 0x00u;
 constexpr std::size_t kActivityNodeAttachable = 0x08u;
 
-native::SimAttachable* ResolveObjectAttachable(
-native::SimInterface* object)
+native::SimAttachable* ResolveObjectAttachable(native::SimInterface* object)
 {
     if (!GameMemory::IsReadable(object, game::layout::ComObjectSize))
     {
@@ -36,69 +36,72 @@ native::SimInterface* object)
         return nullptr;
     }
 
-    const auto getHandle =
-    reinterpret_cast<GetInterfaceHandleFn>(GameMemory::Rebase(game::address::function::GetAttachableInterfaceHandle));
+    const auto getHandle = reinterpret_cast<GetInterfaceHandleFn>(GameMemory::Rebase(
+        game::address::function::GetAttachableInterfaceHandle
+    ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(getHandle)))
+    {
         return nullptr;
+    }
     return reinterpret_cast<native::SimAttachable*>(SimObjectView(comObject).FindInterface(getHandle()));
 }
 } // namespace
-bool AttachableView::IsUsableObject(
-native::SimInterface* object)
+bool AttachableView::IsUsableObject(native::SimInterface* object)
 {
     if (!GameMemory::IsReadable(object, game::layout::ComObjectSize))
     {
         return false;
     }
     auto** table = *reinterpret_cast<void***>(object);
-    native::SimObject* comOwner =
-    *reinterpret_cast<native::SimObject**>(reinterpret_cast<std::uint8_t*>(object) + sizeof(void*));
-    return GameMemory::IsReadable(table) && GameMemory::IsExecutableAddress(table[0]) &&
-           GameMemory::IsReadable(comOwner);
+    native::SimObject* comOwner = *reinterpret_cast<native::SimObject**>(
+        reinterpret_cast<std::uint8_t*>(object) + sizeof(void*));
+    return GameMemory::IsReadable(table) && GameMemory::IsExecutableAddress(table[0]) && GameMemory::IsReadable(
+               comOwner
+           );
 }
 
-AttachableView AttachableView::Resolve(
-native::SimInterface* object)
+AttachableView AttachableView::Resolve(native::SimInterface* object)
 {
     return AttachableView(IsUsableObject(object) ? ResolveObjectAttachable(object) : nullptr);
 }
-bool SimActivityView::Contains(
-AttachableView object) const
+
+bool SimActivityView::Contains(AttachableView object) const
 {
     auto* attachable = object.GetNativeObject();
-    if (
-    !GameMemory::IsReadable(m_activity, kActivityImplementation + sizeof(void*)) ||
-    !GameMemory::IsReadable(attachable, game::layout::ComObjectSize))
+    if (!GameMemory::IsReadable(m_activity, kActivityImplementation + sizeof(void*)) || !GameMemory::IsReadable(
+            attachable,
+            game::layout::ComObjectSize
+        ))
+    {
         return false;
+    }
     native::SimActivityImplementation* implementation = *reinterpret_cast<native::SimActivityImplementation**>(
-    reinterpret_cast<std::uint8_t*>(m_activity) + kActivityImplementation);
+        reinterpret_cast<std::uint8_t*>(m_activity) + kActivityImplementation);
     if (!GameMemory::IsReadable(implementation, kActivityObjectCount + sizeof(std::uint32_t)))
     {
         return false;
     }
 
-    native::SimActivityNode* sentinel =
-    *reinterpret_cast<native::SimActivityNode**>(reinterpret_cast<std::uint8_t*>(implementation) + kActivityObjectList);
+    native::SimActivityNode* sentinel = *reinterpret_cast<native::SimActivityNode**>(
+        reinterpret_cast<std::uint8_t*>(implementation) + kActivityObjectList);
     const auto count = *reinterpret_cast<const std::uint32_t*>(
-    reinterpret_cast<const std::uint8_t*>(implementation) + kActivityObjectCount);
-    if (
-    !GameMemory::IsReadable(sentinel, game::layout::IntrusiveListLinkSize) ||
-    count > static_cast<std::uint32_t>(kMaximumActivityObjects))
+        reinterpret_cast<const std::uint8_t*>(implementation) + kActivityObjectCount);
+    if (!GameMemory::IsReadable(sentinel, game::layout::IntrusiveListLinkSize) || count > static_cast<std::uint32_t>(
+            kMaximumActivityObjects))
     {
         return false;
     }
 
-    native::SimActivityNode* node =
-    *reinterpret_cast<native::SimActivityNode**>(reinterpret_cast<std::uint8_t*>(sentinel) + kActivityNodeNext);
+    native::SimActivityNode* node = *reinterpret_cast<native::SimActivityNode**>(
+        reinterpret_cast<std::uint8_t*>(sentinel) + kActivityNodeNext);
     for (std::uint32_t index = 0; index < count && node != sentinel; ++index)
     {
         if (!GameMemory::IsReadable(node, kActivityNodeAttachable + sizeof(void*)))
         {
             return false;
         }
-        if (
-        *reinterpret_cast<native::SimAttachable**>(reinterpret_cast<std::uint8_t*>(node) + kActivityNodeAttachable) ==
-        attachable)
+        if (*reinterpret_cast<native::SimAttachable**>(reinterpret_cast<std::uint8_t*>(node) + kActivityNodeAttachable)
+            == attachable)
         {
             return true;
         }
@@ -106,19 +109,23 @@ AttachableView object) const
     }
     return false;
 }
-bool SimActivityView::Attach(
-native::SimInterface* object) const
+
+bool SimActivityView::Attach(native::SimInterface* object) const
 {
     if (!AttachableView::IsUsableObject(object))
+    {
         return false;
+    }
     const auto call = GameMemory::ExecutableVirtualFunction<ActivityObjectFn>(m_activity, game::slot::ActivityAttach);
     return call && call(m_activity, object);
 }
-bool SimActivityView::Detach(
-native::SimInterface* object) const
+
+bool SimActivityView::Detach(native::SimInterface* object) const
 {
     if (!AttachableView::IsUsableObject(object))
+    {
         return false;
+    }
     const auto call = GameMemory::ExecutableVirtualFunction<ActivityObjectFn>(m_activity, game::slot::ActivityDetach);
     return call && call(m_activity, object);
 }

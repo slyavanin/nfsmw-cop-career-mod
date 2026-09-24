@@ -9,6 +9,12 @@
 
 namespace cpa
 {
+enum class ResourceLoadResult
+{
+    Ready,
+    AllocationFailed
+};
+
 // Declarative adapter over speed.exe's ResourceFile scheduler. Phase-bound
 // archives are submitted only while their native parent archive is being
 // created, so they inherit a live scheduler phase and memory class.
@@ -17,7 +23,7 @@ class CLzcResourceLoader final
 public:
     using LogFn = void (*)(const char*);
     using ResourcePrepareFn = bool (*)();
-    using ResourceReadyFn = void (*)();
+    using ResourceCompletionFn = void (*)(ResourceLoadResult result);
 
     CLzcResourceLoader() = default;
     CLzcResourceLoader(const CLzcResourceLoader&) = delete;
@@ -38,8 +44,7 @@ public:
 
     enum class EFormat : std::uint8_t
     {
-        Jdlz,
-        TexturePack,
+        Jdlz, TexturePack,
     };
 
     struct SDescriptor final
@@ -53,7 +58,8 @@ public:
         std::uint32_t explicitPhase = 0;
         std::uint32_t explicitMemoryClass = 0;
         ResourcePrepareFn prepare = nullptr;
-        ResourceReadyFn ready = nullptr;
+        // Terminal native outcome only. Validation/preparation failures remain retryable.
+        ResourceCompletionFn completed = nullptr;
     };
 
     // Descriptor strings and callbacks must outlive this loader. Registration
@@ -71,8 +77,7 @@ private:
         Queueing = 1,
         Queued = 2,
         Ready = 3,
-        Failed = 4,
-    };
+        Failed = 4, };
 
     struct SRuntime final
     {
@@ -84,25 +89,32 @@ private:
     };
 
     static void* CPA_CDECL HookCreateResourceFile(
-    const char* path,
-    std::uint32_t phase,
-    std::uint32_t memoryClass,
-    std::uint32_t fileOffset,
-    std::uint32_t sizeOverride);
+        const char* path,
+        std::uint32_t phase,
+        std::uint32_t memoryClass,
+        std::uint32_t fileOffset,
+        std::uint32_t sizeOverride
+    );
     static void CPA_CDECL OnResourceReady(void* context);
 
     void QueueFollowers(const char* nativePath, std::uint32_t phase, std::uint32_t memoryClass);
     bool QueueResource(
-    std::size_t index, std::uint32_t inheritedPhase, std::uint32_t inheritedMemoryClass, bool explicitRequest);
+        std::size_t index,
+        std::uint32_t inheritedPhase,
+        std::uint32_t inheritedMemoryClass,
+        bool explicitRequest
+    );
+    bool PrepareResource(const SDescriptor& descriptor, SRuntime& runtime);
     bool ValidateResource(const SDescriptor& descriptor) const;
     bool ValidateArchive(const char* path) const;
     bool ValidateTexturePack(const char* path) const;
     native::ResourceFile* CreateOriginal(
-    const char* path,
-    std::uint32_t phase,
-    std::uint32_t memoryClass,
-    std::uint32_t fileOffset,
-    std::uint32_t sizeOverride) const;
+        const char* path,
+        std::uint32_t phase,
+        std::uint32_t memoryClass,
+        std::uint32_t fileOffset,
+        std::uint32_t sizeOverride
+    ) const;
     void Log(const char* message) const;
 
     static CLzcResourceLoader* s_instance;

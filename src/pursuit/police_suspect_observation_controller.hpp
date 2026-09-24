@@ -32,12 +32,13 @@ public:
     void Reset();
 
     SPoliceSuspectObservationUpdate Synchronize(
-    native::IActivity* pSoundAiActivity,
-    native::EAXCop* pVoiceActor,
-    native::IPursuit* pPursuit,
-    native::IVehicle* pTargetVehicle,
-    bool bPursuitActive,
-    DWORD dwNow);
+        native::IActivity* pSoundAiActivity,
+        native::EAXCop* pVoiceActor,
+        native::IPursuit* pPursuit,
+        native::IVehicle* pTargetVehicle,
+        bool bPursuitActive,
+        DWORD dwNow
+    );
 
 private:
     static bool DeadlineReached(DWORD dwDeadline, DWORD dwNow);

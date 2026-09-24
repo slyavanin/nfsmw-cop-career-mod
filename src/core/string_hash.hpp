@@ -1,17 +1,19 @@
 #pragma once
 #include <cstdint>
+
 namespace cpa::nfs
 {
 class StringHash final
 {
 public:
     // Native bStringHash, case-sensitive and wrapping at 32 bits.
-    static constexpr std::uint32_t From(
-    const char* text)
+    static constexpr std::uint32_t From(const char* text)
     {
         std::uint32_t value = InitialValue;
         while (*text)
+        {
             value = value * Multiplier + static_cast<unsigned char>(*text++);
+        }
         return value;
     }
 

@@ -53,9 +53,9 @@ void RequireAt(bool condition, int line) {
 }
 #define Require(condition) RequireAt((condition), __LINE__)
 
-bool ActivateTestMainMenuItem(
+cpa::nfs::CMainMenuFramework::InputDisposition ActivateTestMainMenuItem(
     void*, const cpa::nfs::CMainMenuFramework::SAction&) {
-    return true;
+    return cpa::nfs::CMainMenuFramework::InputDisposition::Consumed;
 }
 
 }  // namespace

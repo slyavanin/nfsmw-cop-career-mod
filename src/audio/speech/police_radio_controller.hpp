@@ -74,23 +74,31 @@ public:
         std::uint32_t secondArgument = 0
     );
     void ObserveNativeReport(
-    nfs::PoliceSpeechEvent event, native::EAXCop* actor, std::uint32_t argument, std::uint32_t secondArgument);
+        nfs::PoliceSpeechEvent event,
+        native::EAXCop* actor,
+        std::uint32_t argument,
+        std::uint32_t secondArgument
+    );
     void SynchronizeReports(native::IActivity* activity, native::EAXCop* actor, std::uint32_t now, bool hasSight);
     void InstallNativeReportObservers();
     void Clear();
     PoliceRadioStateUpdate Synchronize(
-    native::IActivity* soundAiActivity,
-    native::EAXCop* voiceActor,
-    native::IPursuit* pursuit,
-    bool pursuitActive,
-    bool pursuitInCooldown,
-    bool offenderBusted,
-    std::uint32_t now);
+        native::IActivity* soundAiActivity,
+        native::EAXCop* voiceActor,
+        native::IPursuit* pursuit,
+        bool pursuitActive,
+        bool pursuitInCooldown,
+        bool offenderBusted,
+        std::uint32_t now
+    );
 
     native::IPursuit* Pursuit() const;
     bool IsActive() const;
-    nfs::SoundAiBustedOutcomeUpdate
-    DispatchPendingOutcome(native::IActivity* activity, native::EAXCop* actor, std::uint32_t now);
+    nfs::SoundAiBustedOutcomeUpdate DispatchPendingOutcome(
+        native::IActivity* activity,
+        native::EAXCop* actor,
+        std::uint32_t now
+    );
     void RestoreOutcomeVoiceContext(native::SoundAI* soundAi, native::EAXCop* actor) const;
     bool AllowsObservationSpeech(std::uint32_t now) const;
     bool ShouldSuppressLostVisual(std::uint32_t now) const;

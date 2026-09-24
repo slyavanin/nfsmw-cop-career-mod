@@ -26,8 +26,8 @@ bool Supported()
         const std::uint8_t (&bytes)[16];
     };
     static constexpr Signature signatures[] = {
-    {Profile::ConstructVehicle, Profile::ConstructVehicleSignature},
-    {Profile::InitVehicleParamType, Profile::InitVehicleParamTypeSignature},
+        {Profile::ConstructVehicle, Profile::ConstructVehicleSignature},
+        {Profile::InitVehicleParamType, Profile::InitVehicleParamTypeSignature},
     };
     for (const auto& signature : signatures)
     {
@@ -71,8 +71,10 @@ bool RacerFactory::IsAvailable()
     // ConstructVehicle calls MatchPerformance at 689967 and checks AL. Verify
     // that entry too: a desired rating does not mean an exact installed level.
 
-    static const bool available =
-    Supported() && GameMemory::MatchesCode(Profile::MatchPerformance, Profile::MatchPerformanceSignature);
+    static const bool available = Supported() && GameMemory::MatchesCode(
+                                      Profile::MatchPerformance,
+                                      Profile::MatchPerformanceSignature
+                                  );
     return available;
 }
 
@@ -81,7 +83,8 @@ RacerCreationResult RacerFactory::Create(
     const Vector3& position,
     const Vector3& heading,
     VehicleCustomization& customization,
-    const VehiclePerformance& performance, bool useStockSetup
+    const VehiclePerformance& performance,
+    bool useStockSetup
 )
 {
     RacerCreationResult result;
@@ -98,9 +101,9 @@ RacerCreationResult RacerFactory::Create(
     {
         return std::isfinite(value) && value >= 0.0f && value <= 1.0f;
     };
-    if (!key || (!useStockSetup && (customization.ModelKey() != key || !customization.GetNativeObject())) || !finite(position) || !
-        finite(heading) || heading.x * heading.x + heading.y * heading.y + heading.z * heading.z < 0.001f || !
-        validRating(performance.topSpeed) || !validRating(performance.handling) || !validRating(
+    if (!key || (!useStockSetup && (customization.ModelKey() != key || !customization.GetNativeObject())) || !
+        finite(position) || !finite(heading) || heading.x * heading.x + heading.y * heading.y + heading.z * heading.z <
+        0.001f || !validRating(performance.topSpeed) || !validRating(performance.handling) || !validRating(
             performance.acceleration
         ))
     {
@@ -116,8 +119,9 @@ RacerCreationResult RacerFactory::Create(
     params.customization = useStockSetup ? nullptr : customization.GetNativeObject();
     params.performance = useStockSetup ? nullptr : &performance;
     Native<void(CPA_CDECL*)(void*)>(Profile::InitVehicleParamType)(&params);
-    result.simable =
-    ISimableView(Native<native::ISimable*(CPA_CDECL*)(SimParam)>(Profile::ConstructVehicle)(params.base));
+    result.simable = ISimableView(
+        Native<native::ISimable*(CPA_CDECL*)(SimParam)>(Profile::ConstructVehicle)(params.base)
+    );
     result.status = result.simable.IsValid() && result.simable.GetVehicle().IsValid()
                         ? RacerCreationStatus::Created
                         : RacerCreationStatus::NativeFailure;

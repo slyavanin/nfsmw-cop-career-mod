@@ -7,7 +7,10 @@
 
 namespace cpa::nfs
 {
-enum class RaceResultReadStatus { Found, NotFound, Unavailable };
+enum class RaceResultReadStatus
+{
+    Found, NotFound, Unavailable
+};
 
 struct RaceResultSnapshot final
 {

@@ -38,8 +38,12 @@ public:
     void Configure(const SRacerHeatConfiguration& configuration);
     void Reset();
 
-    SRacerHeatUpdate
-    Synchronize(PursuitTarget* pTargets, int nTargetCount, bool bRaceContext, float fAuthoritativeMaximum);
+    SRacerHeatUpdate Synchronize(
+        PursuitTarget* pTargets,
+        int nTargetCount,
+        bool bRaceContext,
+        float fAuthoritativeMaximum
+    );
 
     static float ClampMinimum(float fConfiguredMinimum, float fMaximum);
 

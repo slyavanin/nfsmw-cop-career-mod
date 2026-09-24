@@ -12,7 +12,12 @@ class GMilestoneView final
 {
 public:
     using NativeType = native::GMilestone;
-    explicit GMilestoneView(NativeType* object = nullptr) : m_object(object) {}
+
+    explicit GMilestoneView(NativeType* object = nullptr) :
+        m_object(object)
+    {
+    }
+
     bool IsValid() const;
     unsigned GetOpponentBin() const;
     std::uint32_t GetEventKey() const;
@@ -20,5 +25,4 @@ public:
 private:
     NativeType* m_object = nullptr;
 };
-
 } // namespace cpa::nfs

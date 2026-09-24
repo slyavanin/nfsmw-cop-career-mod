@@ -27,8 +27,8 @@ struct SPoliceConfiguration
 
     DWORD m_dwRetargetInterval = settings_constant::DefaultRetargetIntervalMs;
     int m_nPursuitKey = 'H';
-    float m_fSpeedLimit =
-    settings_constant::DefaultSpeedLimitKph / settings_constant::KilometersPerHourPerMeterPerSecond;
+    float m_fSpeedLimit = settings_constant::DefaultSpeedLimitKph /
+                          settings_constant::KilometersPerHourPerMeterPerSecond;
     float m_fDetectionRange = settings_constant::DefaultDetectionRangeMeters;
     float m_fDetectionFOVCosine = settings_constant::DefaultFieldOfViewCosine;
     DWORD m_dwDetectionConfirmation = settings_constant::DefaultConfirmationMs;
@@ -45,10 +45,10 @@ struct SPoliceConfiguration
     int m_nFallbackMaximumHeat = settings_constant::DefaultMaximumHeatLevel;
 
     AbilityKeyBinding m_abilityKeys[AbilityKeyCount] = {
-    {'1', VK_NUMPAD8, nullptr},
-    {'2', VK_NUMPAD6, nullptr},
-    {'3', VK_NUMPAD2, nullptr},
-    {'4', VK_NUMPAD4, nullptr},
+        {'1', VK_NUMPAD8, nullptr},
+        {'2', VK_NUMPAD6, nullptr},
+        {'3', VK_NUMPAD2, nullptr},
+        {'4', VK_NUMPAD4, nullptr},
     };
 };
 } // namespace cpa

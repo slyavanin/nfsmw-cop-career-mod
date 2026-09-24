@@ -16,7 +16,9 @@ public:
     // Call once per victory. Success means queued, not transition completed.
     // The activity key is output only and is zero on failure.
     static bool QueueBossVictory(
-        const nfs::GRaceStatusView& race, native::ISimable* player, std::uint32_t& queuedActivityKey
+        const nfs::GRaceStatusView& race,
+        native::ISimable* player,
+        std::uint32_t& queuedActivityKey
     );
 };
 } // namespace cpa

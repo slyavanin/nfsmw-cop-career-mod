@@ -21,43 +21,42 @@ using Profile = game::mw05::RacerTireDamage;
 // velocity to the complex body. Do not replace that transition with a field write.
 bool installed = false;
 
-bool ShouldUseFullPhysics(
-const IVehicleView& vehicle)
+bool ShouldUseFullPhysics(const IVehicleView& vehicle)
 {
-    return g_pGame->pWorld->IsAvailable() && g_pGame->pPursuit->PoliceRuntimeHooksActive() && vehicle.IsActive() &&
-           !vehicle.IsDestroyed() && !vehicle.IsPoliceVehicle() && ISpikeableView::Find(vehicle).HasDamagedTires();
+    return g_pGame->pWorld->IsAvailable() && g_pGame->pPursuit->PoliceRuntimeHooksActive() && vehicle.IsActive() && !
+           vehicle.IsDestroyed() && !vehicle.IsPoliceVehicle() && ISpikeableView::Find(vehicle).HasDamagedTires();
 }
 
-void CPA_THISCALL EnableSimplePhysics(
-void* nativeAI)
+void CPA_THISCALL EnableSimplePhysics(void* nativeAI)
 {
     const IVehicleAIView ai(static_cast<native::IVehicleAI*>(nativeAI));
     if (ShouldUseFullPhysics(ai.GetVehicle()))
+    {
         ai.DisableSimplePhysics();
+    }
     else
+    {
         ai.EnableSimplePhysics();
+    }
 }
 } // namespace
-
-void RacerTireDamage::Update(
-const IVehicleView& vehicle)
-{
-    if (!installed || !ShouldUseFullPhysics(vehicle))
-        return;
-    vehicle.GetAIVehiclePtr().DisableSimplePhysics();
-}
 
 bool RacerTireDamage::Install()
 {
     if (installed)
+    {
         return true;
+    }
 
-    if (
-    !GameMemory::MatchesCode(Profile::EnableSimplePhysics, Profile::EnableSimplePhysicsSignature) ||
-    !GameMemory::MatchesCode(Profile::DisableSimplePhysics, Profile::DisableSimplePhysicsSignature) ||
-    !GameMemory::MatchesCode(Profile::GetTireDamage, Profile::GetTireDamageSignature) ||
-    !GameMemory::MatchesCode(Profile::SpikeableHandle, Profile::SpikeableHandleSignature))
+    if (!GameMemory::MatchesCode(Profile::EnableSimplePhysics, Profile::EnableSimplePhysicsSignature) || !
+        GameMemory::MatchesCode(Profile::DisableSimplePhysics, Profile::DisableSimplePhysicsSignature) || !
+        GameMemory::MatchesCode(Profile::GetTireDamage, Profile::GetTireDamageSignature) || !GameMemory::MatchesCode(
+            Profile::SpikeableHandle,
+            Profile::SpikeableHandleSignature
+        ))
+    {
         return false;
+    }
 
     const auto original = GameMemory::Rebase(Profile::EnableSimplePhysics);
     const auto replacement = reinterpret_cast<std::uintptr_t>(&EnableSimplePhysics);
@@ -65,7 +64,9 @@ bool RacerTireDamage::Install()
     {
         const auto* entry = reinterpret_cast<const std::uintptr_t*>(GameMemory::Rebase(slot));
         if (!GameMemory::IsReadable(entry, sizeof(*entry)) || *entry != original)
+        {
             return false;
+        }
     }
     for (const auto slot : Profile::EnableSlots)
     {
@@ -74,10 +75,22 @@ bool RacerTireDamage::Install()
             reinterpret_cast<const std::uint8_t*>(&original),
             reinterpret_cast<const std::uint8_t*>(&replacement),
             sizeof(replacement),
-            false))
+            false
+        ))
+        {
             return false;
+        }
     }
     installed = true;
     return true;
+}
+
+void RacerTireDamage::Update(const IVehicleView& vehicle)
+{
+    if (!installed || !ShouldUseFullPhysics(vehicle))
+    {
+        return;
+    }
+    vehicle.GetAIVehiclePtr().DisableSimplePhysics();
 }
 } // namespace cpa::nfs

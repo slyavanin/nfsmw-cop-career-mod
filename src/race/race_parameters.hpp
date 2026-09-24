@@ -10,7 +10,11 @@ namespace cpa::nfs
 class GRaceParametersView final
 {
 public:
-    explicit GRaceParametersView(native::GRaceParameters* object = nullptr) : m_object(object) {}
+    explicit GRaceParametersView(native::GRaceParameters* object = nullptr) :
+        m_object(object)
+    {
+    }
+
     bool IsValid() const;
     int GetRaceType() const;
     float GetMaximumHeatLevel() const;
@@ -22,5 +26,4 @@ public:
 private:
     native::GRaceParameters* m_object = nullptr;
 };
-
 } // namespace cpa::nfs

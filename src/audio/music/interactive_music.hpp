@@ -52,11 +52,17 @@ class CInteractiveMusicFlow final
 public:
     using StopInteractiveMusicFn = void(CPA_THISCALL*)(native::MusicFlow*);
     void SetStopInteractiveOriginal(StopInteractiveMusicFn original);
-    SInteractiveMusicFlowUpdate
-    Synchronize(native::IActivity* pSoundAiActivity, const contracts::PursuitMusicRequest& update);
+    SInteractiveMusicFlowUpdate Synchronize(
+        native::IActivity* pSoundAiActivity,
+        const contracts::PursuitMusicRequest& update
+    );
     SInteractiveMusicFlowUpdate Release(native::IActivity* pSoundAiActivity);
     bool OverridePursuitControl(
-    native::MusicFlow* pMusicFlow, const void* pMessage, void* pOutputMessage, std::size_t nOutputSize) const;
+        native::MusicFlow* pMusicFlow,
+        const void* pMessage,
+        void* pOutputMessage,
+        std::size_t nOutputSize
+    ) const;
     bool ShouldHoldInteractiveScore(native::MusicFlow* pMusicFlow) const;
     void Reset();
 

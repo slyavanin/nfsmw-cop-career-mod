@@ -12,16 +12,17 @@ enum class MilestoneIcon
     Heat,
     Completed
 };
+
 std::uint32_t InGameMilestoneIcon(MilestoneIcon icon);
 
 class MilestoneOverviewScreen final
 {
 public:
-    explicit MilestoneOverviewScreen(
-    const char* package) :
+    explicit MilestoneOverviewScreen(const char* package) :
         m_package(package)
     {
     }
+
     void SetMilestones(const char* title, unsigned completed, unsigned required) const;
     void SetExperience(const char* label, std::uint32_t current, std::uint32_t required) const;
     void SetChecks(bool milestonesComplete, bool experienceComplete) const;

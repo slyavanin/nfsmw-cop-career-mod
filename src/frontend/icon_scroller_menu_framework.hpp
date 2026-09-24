@@ -111,7 +111,7 @@ public:
     }
 
 private:
-    using TScreenFactory = native::IconScroller*(CPA_CDECL*)(FEngScreenConstructorData * pConstructorData);
+    using TScreenFactory = native::IconScroller*(CPA_CDECL*)(FEngScreenConstructorData* pConstructorData);
     using TScreenNotify = void(CPA_THISCALL*)(
         native::IconScroller* pScreen,
         std::uint32_t nMessage,
@@ -162,7 +162,11 @@ private:
         std::uint32_t nParam2
     );
     static void CPA_FASTCALL RefreshScreen(native::IconScroller* pScreen, void* pEdx);
-    static void* CPA_FASTCALL AddCareerNewOption(native::IconScroller* pScreen, void* pEdx, native::IconOption* pOption);
+    static void* CPA_FASTCALL AddCareerNewOption(
+        native::IconScroller* pScreen,
+        void* pEdx,
+        native::IconOption* pOption
+    );
 
     native::IconScroller* OnCreateScreen(FEngScreenConstructorData* pConstructorData);
     std::uint32_t OnReactItem(

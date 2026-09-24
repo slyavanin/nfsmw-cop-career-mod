@@ -9,7 +9,6 @@
 
 namespace cpa::nfs
 {
-
 bool Phone::AddMessageSource(MessageSource source, void* owner)
 {
     return m_sources.Add(source, owner);

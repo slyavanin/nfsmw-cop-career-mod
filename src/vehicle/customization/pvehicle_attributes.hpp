@@ -1,6 +1,7 @@
 #pragma once
 #include "resource/attributes/attributes.hpp"
 #include <array>
+
 namespace cpa::nfs
 {
 // Owns a constructed Attrib::Gen::pvehicle instance. Native references must
@@ -13,10 +14,12 @@ public:
     bool ReadModelNameHash(std::uint32_t& hash) const;
     PVehicleAttributes(const PVehicleAttributes&) = delete;
     PVehicleAttributes& operator=(const PVehicleAttributes&) = delete;
+
     AttributeInstanceView GetInstance()
     {
         return AttributeInstanceView(
-        reinterpret_cast<native::AttributeInstance*>(m_constructed ? m_storage.data() : nullptr));
+            reinterpret_cast<native::AttributeInstance*>(m_constructed ? m_storage.data() : nullptr)
+        );
     }
 
 private:

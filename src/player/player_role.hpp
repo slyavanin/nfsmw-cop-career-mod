@@ -4,7 +4,6 @@ namespace cpa
 {
 enum class PlayerRole
 {
-    Racer,
-    Police
+    Racer, Police
 };
 } // namespace cpa

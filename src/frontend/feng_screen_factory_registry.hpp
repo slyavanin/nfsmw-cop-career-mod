@@ -35,12 +35,15 @@ public:
 
 private:
     using TScreenFactory = FEngScreenFactory;
-    using TAssociateFactory = native::FEngScreenMetadata*(CPA_THISCALL*)(native::FEngScreenMetadata * pMetadata,
-                                                                         native::FEngResourceChunk* pResourceChunk);
+    using TAssociateFactory = native::FEngScreenMetadata*(CPA_THISCALL*)(
+        native::FEngScreenMetadata* pMetadata,
+        native::FEngResourceChunk* pResourceChunk
+    );
     using TInstantiateScreen = void(CPA_THISCALL*)(
-    native::FEngScreenMetadata* pMetadata,
-    native::FrontendOwner* pFrontendOwner,
-    native::FrontendScreenContext* pContext);
+        native::FEngScreenMetadata* pMetadata,
+        native::FrontendOwner* pFrontendOwner,
+        native::FrontendScreenContext* pContext
+    );
 
     using SFactoryRecord = FEngScreenFactoryRecord;
 
@@ -53,19 +56,26 @@ private:
         bool bConstructed = false;
     };
 
-    static native::FEngScreenMetadata* CPA_FASTCALL
-    AssociateFactory(native::FEngScreenMetadata* pMetadata, void* pEdx, native::FEngResourceChunk* pResourceChunk);
+    static native::FEngScreenMetadata* CPA_FASTCALL AssociateFactory(
+        native::FEngScreenMetadata* pMetadata,
+        void* pEdx,
+        native::FEngResourceChunk* pResourceChunk
+    );
     static void CPA_FASTCALL InstantiateScreen(
-    native::FEngScreenMetadata* pMetadata,
-    void* pEdx,
-    native::FrontendOwner* pFrontendOwner,
-    native::FrontendScreenContext* pContext);
-    native::FEngScreenMetadata*
-    OnAssociateFactory(native::FEngScreenMetadata* pMetadata, native::FEngResourceChunk* pResourceChunk);
+        native::FEngScreenMetadata* pMetadata,
+        void* pEdx,
+        native::FrontendOwner* pFrontendOwner,
+        native::FrontendScreenContext* pContext
+    );
+    native::FEngScreenMetadata* OnAssociateFactory(
+        native::FEngScreenMetadata* pMetadata,
+        native::FEngResourceChunk* pResourceChunk
+    );
     void OnInstantiateScreen(
-    native::FEngScreenMetadata* pMetadata,
-    native::FrontendOwner* pFrontendOwner,
-    native::FrontendScreenContext* pContext);
+        native::FEngScreenMetadata* pMetadata,
+        native::FrontendOwner* pFrontendOwner,
+        native::FrontendScreenContext* pContext
+    );
     bool ResolveNativeFactories();
     void Log(const char* szMessage) const;
 

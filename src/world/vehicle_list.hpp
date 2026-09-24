@@ -14,8 +14,17 @@ class VehicleList final
 public:
     static constexpr std::size_t Capacity = 512;
     static VehicleList Capture();
-    bool IsValid() const { return m_valid; }
-    int GetCount() const { return m_count; }
+
+    bool IsValid() const
+    {
+        return m_valid;
+    }
+
+    int GetCount() const
+    {
+        return m_count;
+    }
+
     native::IVehicle* GetIdentity(int index) const;
     IVehicleView GetVehicle(int index) const;
     IVehicleView Find(native::IVehicle* identity) const;

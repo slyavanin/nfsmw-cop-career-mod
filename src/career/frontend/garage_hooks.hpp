@@ -7,11 +7,12 @@ class GarageHooks final
 {
 public:
     bool Install(
-    void (*logger)(const char*),
-    const void* listCallback,
-    const void* smsCallback,
-    const void* languageCallback,
-    std::uint32_t mailboxLastId);
+        void (*logger)(const char*),
+        const void* listCallback,
+        const void* smsCallback,
+        const void* languageCallback,
+        std::uint32_t mailboxLastId
+    );
     FunctionDetour listHook, smsHook, languageHook;
 
 private:

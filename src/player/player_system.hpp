@@ -1,5 +1,8 @@
 #pragma once
 
+#include "core/listeners.hpp"
+#include "player/player_listener.hpp"
+
 #include "player/police_player.hpp"
 #include "player/police_player_session.hpp"
 #include "player/police_player_lifecycle.hpp"
@@ -12,6 +15,37 @@ class CPlayerSystem final
 {
 public:
     CPlayerSystem();
+
+    void AddListener(IPolicePlayerListener* listener)
+    {
+        m_listeners.AddListener(listener);
+    }
+
+    void RemoveListener(IPolicePlayerListener* listener)
+    {
+        m_listeners.RemoveListener(listener);
+    }
+
+    void NotifyPolicePlayerBindingStarted()
+    {
+        m_listeners.NotifyListeners(
+            [](IPolicePlayerListener& listener)
+            {
+                listener.OnPolicePlayerBindingStarted();
+            }
+        );
+    }
+
+    void NotifyPolicePlayerDetached()
+    {
+        m_listeners.NotifyListeners(
+            [](IPolicePlayerListener& listener)
+            {
+                listener.OnPolicePlayerDetached();
+            }
+        );
+    }
+
     CPlayerSystem(const CPlayerSystem&) = delete;
     CPlayerSystem& operator=(const CPlayerSystem&) = delete;
 
@@ -54,6 +88,7 @@ public:
     }
 
 private:
+    Listeners<IPolicePlayerListener> m_listeners;
     PlayerRole m_quickRaceRole = PlayerRole::Racer;
     void* m_quickRaceProfile = nullptr;
     CPolicePlayer m_player;

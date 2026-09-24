@@ -9,34 +9,29 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-void CPA_THISCALL CPlatformSystem::HookCopManagerUpdate(
-native::AICopManager* manager)
+void CPA_THISCALL CPlatformSystem::HookCopManagerUpdate(native::AICopManager* manager)
 {
     g_pGame->pPursuit->OnCopManagerUpdate(manager);
 }
 
-int CPA_THISCALL CPlatformSystem::HookPursuitSupportRequest(
-native::IPursuit* pursuit)
+int CPA_THISCALL CPlatformSystem::HookPursuitSupportRequest(native::IPursuit* pursuit)
 {
     return g_pGame->pPursuit->pBackup->OnPursuitSupportRequest(pursuit);
 }
 
-native::Attrib::Gen::pursuitlevels* CPA_THISCALL CPlatformSystem::HookContingentProfile(
-void* pursuitPrimary)
+native::Attrib::Gen::pursuitlevels* CPA_THISCALL CPlatformSystem::HookContingentProfile(void* pursuitPrimary)
 {
     auto* pursuit = reinterpret_cast<native::IPursuit*>(
-    static_cast<std::uint8_t*>(pursuitPrimary) + game::layout::PursuitInterfaceOffset);
+        static_cast<std::uint8_t*>(pursuitPrimary) + game::layout::PursuitInterfaceOffset);
     return g_pGame->pPursuit->pBackup->GetContingentProfile(pursuit);
 }
 
-bool CPA_THISCALL CPlatformSystem::HookContingentUsesHeatBudget(
-native::IPursuit* pursuit)
+bool CPA_THISCALL CPlatformSystem::HookContingentUsesHeatBudget(native::IPursuit* pursuit)
 {
     return g_pGame->pPursuit->pBackup->ContingentUsesHeatBudget(pursuit);
 }
 
-const char* CPA_THISCALL CPlatformSystem::HookPursuitCopRequest(
-native::IPursuit* pursuit)
+const char* CPA_THISCALL CPlatformSystem::HookPursuitCopRequest(native::IPursuit* pursuit)
 {
     const char* model = g_pGame->pPlatform->Hooks().m_pPursuitCopRequest(pursuit);
     g_pGame->pPursuit->pBackup->ObserveCopRequest(pursuit, model);
@@ -44,7 +39,10 @@ native::IPursuit* pursuit)
 }
 
 bool CPA_THISCALL CPlatformSystem::HookPlacePursuitCop(
-native::AICopManager* manager, native::IPursuit* pursuit, native::IVehicle* vehicle)
+    native::AICopManager* manager,
+    native::IPursuit* pursuit,
+    native::IVehicle* vehicle
+)
 {
     const bool placed = g_pGame->pPlatform->Hooks().m_pPlacePursuitCop(manager, pursuit, vehicle);
     g_pGame->pPursuit->pBackup->ObserveCopPlacement(pursuit, placed);
@@ -52,19 +50,25 @@ native::AICopManager* manager, native::IPursuit* pursuit, native::IVehicle* vehi
 }
 
 void CPA_THISCALL CPlatformSystem::HookSetCopGoal(
-native::IPursuitAI* self, native::AITarget* requestedTarget, native::ISimable* requestedSimable)
+    native::IPursuitAI* self,
+    native::AITarget* requestedTarget,
+    native::ISimable* requestedSimable
+)
 {
     g_pGame->pPursuit->OnSetCopGoal(self, requestedTarget, requestedSimable);
 }
 
 void CPA_CDECL CPlatformSystem::HookScriptSpawnCop(
-void* requestedElement, const char* vehicleName, bool inPursuit, bool roadBlock)
+    void* requestedElement,
+    const char* vehicleName,
+    bool inPursuit,
+    bool roadBlock
+)
 {
     g_pGame->pPursuit->OnScriptSpawnCop(requestedElement, vehicleName, inPursuit, roadBlock);
 }
 
-void CPA_THISCALL CPlatformSystem::HookVehicleForceStopOff(
-native::IVehicle* vehicle, std::uint32_t flags)
+void CPA_THISCALL CPlatformSystem::HookVehicleForceStopOff(native::IVehicle* vehicle, std::uint32_t flags)
 {
     g_pGame->pPursuit->OnVehicleForceStopOff(vehicle, flags);
 }

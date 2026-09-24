@@ -9,6 +9,12 @@
 #include <cstdint>
 #include <array>
 
+namespace cpa::nfs
+{
+class PlayerCarDatabaseView;
+struct CareerCarContext;
+} // namespace cpa::nfs
+
 namespace cpa::career
 {
 struct PoliceFleetIssueResult final
@@ -60,17 +66,47 @@ class CFrontendCareer final
 public:
     static bool IsCareerCarListPackage(const void* package);
     PoliceFleetIssueResult IssueUnlockedPoliceFleet(
-    std::uint8_t nPoliceCareerBin,
-    std::uint32_t nPreferredServiceCar,
-    std::uint32_t nPreferredRacerCar,
-    std::size_t purchaseIndex = static_cast<std::size_t>(-1));
+        std::uint8_t nPoliceCareerBin,
+        std::uint32_t nPreferredServiceCar,
+        std::uint32_t nPreferredRacerCar,
+        std::size_t purchaseIndex = static_cast<std::size_t>(-1)
+    );
     // Catalog records are stock model sources; ownership uses separate career records.
     std::array<std::uint32_t, kPoliceFleetVehicleCount> PreparePoliceDealerCatalog();
     static std::size_t PoliceVehicleIndex(std::uint32_t carKey);
-    PoliceFleetHideResult
-    HidePoliceFleetFromCareer(std::uint32_t nPreferredRacerCar, std::uint32_t nPreferredServiceCar);
+    PoliceFleetHideResult HidePoliceFleetFromCareer(
+        std::uint32_t nPreferredRacerCar,
+        std::uint32_t nPreferredServiceCar
+    );
 
 private:
+    struct FleetUpdatePlan;
+    void InspectFleetRecords(
+        const nfs::PlayerCarDatabaseView& records,
+        std::uint32_t currentCar,
+        std::size_t purchaseIndex,
+        FleetUpdatePlan& plan,
+        PoliceFleetIssueResult& result);
+    void PlanServiceVehicleSelection(
+        const nfs::PlayerCarDatabaseView& records,
+        std::uint32_t currentCar,
+        FleetUpdatePlan& plan,
+        PoliceFleetIssueResult& result);
+    void RestrictFleetCreationToCapacity(
+        const nfs::PlayerCarDatabaseView& records, FleetUpdatePlan& plan, PoliceFleetIssueResult& result);
+    void PlanFleetRestoration(const nfs::PlayerCarDatabaseView& records, FleetUpdatePlan& plan);
+    FleetUpdatePlan BuildFleetUpdatePlan(
+        const nfs::PlayerCarDatabaseView& records,
+        std::uint32_t currentCar,
+        std::size_t purchaseIndex,
+        PoliceFleetIssueResult& result);
+    void ApplyFleetUpdatePlan(
+        const nfs::CareerCarContext& context,
+        const nfs::PlayerCarDatabaseView& records,
+        FleetUpdatePlan& plan,
+        PoliceFleetIssueResult& result);
+    void SelectServiceVehicle(
+        const nfs::CareerCarContext& context, FleetUpdatePlan& plan, PoliceFleetIssueResult& result);
     native::UserProfile* m_pScopedUserProfile = nullptr;
     std::uint32_t m_profileIdentity = 0u;
     bool m_policeBranchActive = false;

@@ -56,8 +56,17 @@ bool CPlatformSystem::InstallCarSfxContainerRecorderHook()
 
 void CPlatformSystem::LoadConfiguration()
 {
-    g_pGame->pPlatform->pSettings->LoadPoliceCareerBalance();
-    const Settings settings = g_pGame->pPlatform->pSettings->Load();
+    pSettings->InitializePoliceCareerBalanceOnce();
+    ApplyConfiguration(pSettings->Read());
+}
+
+void CPlatformSystem::ApplyConfiguration(
+    const Settings& settings)
+{
+    for (std::size_t index = 0; index < settings.cases.size(); ++index)
+    {
+        PoliceCampaignDirector::ConfigureCase(PoliceCampaignDirector::Cases()[index].nActiveBin, settings.cases[index]);
+    }
     m_config.m_objectives = settings.objectives;
     m_config.m_bEnabled = settings.general.enabled;
     m_config.m_bDebugLog = settings.general.debugLog;

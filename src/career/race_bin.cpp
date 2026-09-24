@@ -5,30 +5,33 @@
 #include "platform/mw05/audio_objects.hpp"
 #include "platform/mw05/career_race.hpp"
 #include "platform/mw05/milestone_menu.hpp"
+
 namespace cpa::nfs
 {
 using Profile = game::mw05::CareerRace;
 using Menu = game::mw05::MilestoneMenu;
+
+GRaceBinView GRaceBinView::Find(unsigned number)
+{
+    return CareerRaceDatabaseView::Get().FindBin(number);
+}
+
+GRaceBinView GRaceBinView::FindForEvent(native::GRaceParameters* parameters)
+{
+    return CareerRaceDatabaseView::Get().FindBinForEvent(parameters);
+}
+
 bool GRaceBinView::IsValid() const
 {
     return GameMemory::IsReadable(m_object, Profile::BinSize);
 }
 
-GRaceBinView GRaceBinView::Find(
-unsigned number)
-{
-    return CareerRaceDatabaseView::Get().FindBin(number);
-}
-GRaceBinView GRaceBinView::FindForEvent(
-native::GRaceParameters* parameters)
-{
-    return CareerRaceDatabaseView::Get().FindBinForEvent(parameters);
-}
-
 int GRaceBinView::GetNumber() const
 {
     if (!IsValid() || !GameMemory::MatchesCode(Profile::BinNumber, Profile::BinNumberSignature))
+    {
         return 0;
+    }
     using Get = int(CPA_THISCALL*)(native::GRaceBin*);
     const int number = GameMemory::RebasedFunction<Get>(Profile::BinNumber)(m_object);
     return number >= 1 && number <= 15 ? number : 0;
@@ -44,10 +47,16 @@ bool GRaceBinView::RaceWinsComplete() const
 bool GRaceBinView::ReadRaceWins(int& wins) const
 {
     wins = 0;
-    if (!IsValid() || !GameMemory::MatchesCode(Menu::RaceWins, Menu::RaceWinsSignature)) return false;
+    if (!IsValid() || !GameMemory::MatchesCode(Menu::RaceWins, Menu::RaceWinsSignature))
+    {
+        return false;
+    }
     using Get = int(CPA_THISCALL*)(native::GRaceBin*);
     const int value = GameMemory::RebasedFunction<Get>(Menu::RaceWins)(m_object);
-    if (value < 0) return false;
+    if (value < 0)
+    {
+        return false;
+    }
     wins = value;
     return true;
 }
@@ -55,10 +64,16 @@ bool GRaceBinView::ReadRaceWins(int& wins) const
 bool GRaceBinView::ReadRequiredRaceWins(int& wins) const
 {
     wins = 0;
-    if (!IsValid() || !GameMemory::MatchesCode(Menu::RequiredRaceWins, Menu::RequiredRaceWinsSignature)) return false;
+    if (!IsValid() || !GameMemory::MatchesCode(Menu::RequiredRaceWins, Menu::RequiredRaceWinsSignature))
+    {
+        return false;
+    }
     using Get = int(CPA_THISCALL*)(native::GRaceBin*);
     const int value = GameMemory::RebasedFunction<Get>(Menu::RequiredRaceWins)(m_object);
-    if (value < 0) return false;
+    if (value < 0)
+    {
+        return false;
+    }
     wins = value;
     return true;
 }
@@ -66,11 +81,17 @@ bool GRaceBinView::ReadRequiredRaceWins(int& wins) const
 bool GRaceBinView::ReadRivalRaceKeys(std::vector<std::uint32_t>& keys) const
 {
     keys.clear();
-    if (!IsValid() || !GameMemory::MatchesCode(Profile::RivalRaceCount, Profile::RivalRaceCountSignature) ||
-        !GameMemory::MatchesCode(Profile::RivalRaceKey, Profile::RivalRaceKeySignature)) return false;
+    if (!IsValid() || !GameMemory::MatchesCode(Profile::RivalRaceCount, Profile::RivalRaceCountSignature) || !
+        GameMemory::MatchesCode(Profile::RivalRaceKey, Profile::RivalRaceKeySignature))
+    {
+        return false;
+    }
     using Count = unsigned(CPA_THISCALL*)(native::GRaceBin*);
     const auto count = GameMemory::RebasedFunction<Count>(Profile::RivalRaceCount)(m_object);
-    if (count > Profile::MaximumRivalRaces) return false;
+    if (count > Profile::MaximumRivalRaces)
+    {
+        return false;
+    }
     for (unsigned i = 0; i < count; ++i)
     {
         const auto key = GetRivalRaceKey(i);
@@ -87,17 +108,20 @@ bool GRaceBinView::ReadRivalRaceKeys(std::vector<std::uint32_t>& keys) const
 unsigned GRaceBinView::GetRivalRaceCount() const
 {
     if (!IsValid() || !GameMemory::MatchesCode(Profile::RivalRaceCount, Profile::RivalRaceCountSignature))
+    {
         return 0u;
+    }
     using Get = unsigned(CPA_THISCALL*)(native::GRaceBin*);
     const auto count = GameMemory::RebasedFunction<Get>(Profile::RivalRaceCount)(m_object);
     return count <= Profile::MaximumRivalRaces ? count : 0u;
 }
 
-std::uint32_t GRaceBinView::GetRivalRaceKey(
-unsigned index) const
+std::uint32_t GRaceBinView::GetRivalRaceKey(unsigned index) const
 {
     if (index >= GetRivalRaceCount() || !GameMemory::MatchesCode(Profile::RivalRaceKey, Profile::RivalRaceKeySignature))
+    {
         return 0u;
+    }
     using Get = std::uint32_t(CPA_THISCALL*)(native::GRaceBin*, unsigned);
     return GameMemory::RebasedFunction<Get>(Profile::RivalRaceKey)(m_object, index);
 }

@@ -24,7 +24,8 @@ public:
     void ResetPoliceBackupObservation();
     float BackupCountdownSeconds(native::IPursuit* pursuit) const;
     void AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit) const;
-    void SynchronizePoliceBackup(native::AICopManager* nativeManager, bool afterNativeUpdate = false);
+    void BeginManagerObservation();
+    void CompleteManagerObservation(native::AICopManager* nativeManager);
     int OnPursuitSupportRequest(native::IPursuit* pursuit);
     native::Attrib::Gen::pursuitlevels* GetContingentProfile(native::IPursuit* pursuit) const;
     bool ContingentUsesHeatBudget(native::IPursuit* pursuit) const;
@@ -32,6 +33,12 @@ public:
     void ObserveCopPlacement(native::IPursuit* pursuit, bool placed);
 
 private:
+    struct ObservationContext
+    {
+        native::IPursuit* pursuit = nullptr;
+        bool baseline = false;
+    };
+    ObservationContext RefreshObservationContext();
     void ObserveParticipants(const nfs::IPursuitView& pursuit, bool baseline);
     void LogNativeSpawnResult(const CAICopManager& manager, const nfs::IPursuitView& pursuit);
     BackupState m_backupState;

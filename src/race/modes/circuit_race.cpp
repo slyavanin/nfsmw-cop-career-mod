@@ -3,7 +3,10 @@
 namespace cpa::runtime
 {
 bool CRaceSystem::UpdateCircuitRace(
-    native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now, int raceMode
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
+    DWORD now,
+    int raceMode
 )
 {
     return UpdateRaceArrestObjective(playerVehicle, playerSimable, now, raceMode);

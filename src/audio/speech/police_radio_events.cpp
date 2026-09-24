@@ -56,7 +56,11 @@ void PoliceRadioController::QueueReport(
 }
 
 void PoliceRadioController::ObserveNativeReport(
-PoliceSpeechEvent event, native::EAXCop* actor, std::uint32_t argument, std::uint32_t secondArgument)
+    PoliceSpeechEvent event,
+    native::EAXCop* actor,
+    std::uint32_t argument,
+    std::uint32_t secondArgument
+)
 {
     if (actor != g_pGame->pSound->PlayerVoice().VoiceActor() || !IsActive() || !BindReportIdentity(
             g_pGame->pSound->PlayerVoice().Activity()
@@ -88,7 +92,11 @@ PoliceSpeechEvent event, native::EAXCop* actor, std::uint32_t argument, std::uin
 }
 
 void PoliceRadioController::SynchronizeReports(
-native::IActivity* activity, native::EAXCop* actor, std::uint32_t now, bool hasSight)
+    native::IActivity* activity,
+    native::EAXCop* actor,
+    std::uint32_t now,
+    bool hasSight
+)
 {
     if (!BindReportIdentity(activity))
     {

@@ -14,7 +14,9 @@ struct CarSelectNode final
     std::uint8_t locked;
     std::uint8_t padding[game::layout::CarSelectNodePadding];
 };
+
 static_assert(sizeof(CarSelectNode) == game::layout::CarSelectNodeSize);
+
 struct CarSelectEntry final
 {
     std::uint32_t key;
@@ -40,11 +42,11 @@ private:
 class CarSelectListView final
 {
 public:
-    explicit CarSelectListView(
-    CarSelectNode* sentinel) :
+    explicit CarSelectListView(CarSelectNode* sentinel) :
         m_sentinel(sentinel)
     {
     }
+
     void Append(CarSelectNode* node) const;
     void Clear() const;
     CarSelectIterator GetEntries(std::size_t limit) const;
@@ -58,11 +60,11 @@ private:
 class CarSelectView final
 {
 public:
-    explicit CarSelectView(
-    void* screen) :
+    explicit CarSelectView(void* screen) :
         m_screen(screen)
     {
     }
+
     const char* GetPackageName() const;
     std::uint32_t GetSelectedKey() const;
     CarSelectIterator GetEntries() const;

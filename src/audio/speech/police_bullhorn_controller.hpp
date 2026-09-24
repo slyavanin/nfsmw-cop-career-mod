@@ -23,8 +23,7 @@ struct PoliceBullhornUpdate
 class PoliceBullhornController final
 {
 public:
-    explicit PoliceBullhornController(
-    const nfs::SoundAiFacade& speech) :
+    explicit PoliceBullhornController(const nfs::SoundAiFacade& speech) :
         m_speech(speech)
     {
     }
@@ -35,12 +34,13 @@ public:
     void Clear();
 
     PoliceBullhornUpdate Synchronize(
-    native::IActivity* soundAiActivity,
-    native::EAXCop* voiceActor,
-    native::IPursuit* pursuit,
-    bool pursuitActive,
-    bool commandEligible,
-    std::uint32_t now);
+        native::IActivity* soundAiActivity,
+        native::EAXCop* voiceActor,
+        native::IPursuit* pursuit,
+        bool pursuitActive,
+        bool commandEligible,
+        std::uint32_t now
+    );
 
 private:
     const nfs::SoundAiFacade& m_speech;

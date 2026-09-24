@@ -3,7 +3,8 @@
 
 namespace cpa
 {
-bool PoliceRaceController::SupportsMode(int raceMode)
+bool PoliceRaceController::SupportsMode(
+    int raceMode)
 {
     // Rework's pursuit-race switch applies to every native race event. The
     // previous Sprint/Circuit-only filter incorrectly routed Drag, Knockout,
@@ -18,8 +19,7 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
     bool raceActive,
     const PoliceRaceRoster& roster,
     PoliceRacePursuitState pursuitState,
-    std::uint32_t
-)
+    std::uint32_t)
 {
     PoliceRaceUpdate update{};
     if (!raceActive || !eventIdentity || !SupportsMode(raceMode))
@@ -28,29 +28,29 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
         return update;
     }
 
-    if (eventIdentity_ != eventIdentity || mode_ != raceMode || outcome_ == PoliceRaceOutcome::Inactive)
+    if (m_eventIdentity != eventIdentity || m_mode != raceMode || m_outcome == PoliceRaceOutcome::Inactive)
     {
         Reset();
-        eventIdentity_ = eventIdentity;
-        mode_ = raceMode;
-        outcome_ = PoliceRaceOutcome::Running;
+        m_eventIdentity = eventIdentity;
+        m_mode = raceMode;
+        m_outcome = PoliceRaceOutcome::Running;
         update.started = true;
     }
 
-    const int previousOpponents = opponentCount_;
-    const int previousArrested = arrestedCount_;
-    const int previousEscaped = escapedCount_;
-    const int previousDisabled = disabledCount_;
-    if (roster.opponents > opponentCount_)
+    const int previousOpponents = m_opponentCount;
+    const int previousArrested = m_arrestedCount;
+    const int previousEscaped = m_escapedCount;
+    const int previousDisabled = m_disabledCount;
+    if (roster.opponents > m_opponentCount)
     {
-        opponentCount_ = roster.opponents;
+        m_opponentCount = roster.opponents;
     }
-    arrestedCount_ = roster.arrested;
-    escapedCount_ = roster.escaped;
-    disabledCount_ = roster.disabledWithoutArrest;
-    requiredArrests_ = roster.requiredArrests;
-    update.objectiveChanged = previousOpponents != opponentCount_ || previousArrested != arrestedCount_ ||
-                              previousEscaped != escapedCount_ || previousDisabled != disabledCount_;
+    m_arrestedCount = roster.arrested;
+    m_escapedCount = roster.escaped;
+    m_disabledCount = roster.disabledWithoutArrest;
+    m_requiredArrests = roster.requiredArrests;
+    update.objectiveChanged = previousOpponents != m_opponentCount || previousArrested != m_arrestedCount
+        || previousEscaped != m_escapedCount || previousDisabled != m_disabledCount;
 
     // AIPursuit owns InitialChase, BackupRequested, Cooldown, Busted and
     // Evaded. The race objective observes those states but never normalizes,
@@ -58,27 +58,26 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
     // native busted pursuit has completed its own participant teardown.
     const bool nativePursuitStillTerminating = pursuitState == PoliceRacePursuitState::Busted;
 
-    if (outcome_ == PoliceRaceOutcome::Running)
+    if (m_outcome == PoliceRaceOutcome::Running)
     {
-        if (opponentCount_ > 0 && arrestedCount_ >= opponentCount_ && escapedCount_ == 0 && disabledCount_ == 0)
+        if (m_opponentCount > 0 && m_arrestedCount >= m_opponentCount && m_escapedCount == 0 && m_disabledCount == 0)
         {
-            outcome_ = PoliceRaceOutcome::VictoryPending;
+            m_outcome = PoliceRaceOutcome::VictoryPending;
         }
-        else if (opponentCount_ > 0 && arrestedCount_ + escapedCount_ + disabledCount_ >= opponentCount_)
+        else if (m_opponentCount > 0 && m_arrestedCount + m_escapedCount + m_disabledCount >= m_opponentCount)
         {
             // Keep remaining suspects available for additional arrests.
             // Escapes cannot revoke a fulfilled arrest quota.
-            outcome_ = arrestedCount_ >= RequiredArrestCount()
-                           ? PoliceRaceOutcome::VictoryPending
-                           : PoliceRaceOutcome::FailurePending;
+            m_outcome = m_arrestedCount >= RequiredArrestCount() ? PoliceRaceOutcome::VictoryPending
+                                                                 : PoliceRaceOutcome::FailurePending;
         }
     }
 
-    if (!nativePursuitStillTerminating && outcome_ == PoliceRaceOutcome::VictoryPending)
+    if (!nativePursuitStillTerminating && m_outcome == PoliceRaceOutcome::VictoryPending)
     {
         update.finalizeVictory = true;
     }
-    else if (!nativePursuitStillTerminating && outcome_ == PoliceRaceOutcome::FailurePending)
+    else if (!nativePursuitStillTerminating && m_outcome == PoliceRaceOutcome::FailurePending)
     {
         update.finalizeFailure = true;
     }
@@ -87,57 +86,57 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
 
 void PoliceRaceController::Reset()
 {
-    eventIdentity_ = nullptr;
-    mode_ = static_cast<int>(PoliceRaceMode::None);
-    outcome_ = PoliceRaceOutcome::Inactive;
-    opponentCount_ = 0;
-    arrestedCount_ = 0;
-    escapedCount_ = 0;
-    disabledCount_ = 0;
-    requiredArrests_ = 0;
+    m_eventIdentity = nullptr;
+    m_mode = static_cast<int>(PoliceRaceMode::None);
+    m_outcome = PoliceRaceOutcome::Inactive;
+    m_opponentCount = 0;
+    m_arrestedCount = 0;
+    m_escapedCount = 0;
+    m_disabledCount = 0;
+    m_requiredArrests = 0;
 }
 
 void PoliceRaceController::MarkFinalized()
 {
     if (IsActive())
     {
-        outcome_ = PoliceRaceOutcome::Finalized;
+        m_outcome = PoliceRaceOutcome::Finalized;
     }
 }
 
 bool PoliceRaceController::IsActive() const
 {
-    return outcome_ != PoliceRaceOutcome::Inactive;
+    return m_outcome != PoliceRaceOutcome::Inactive;
 }
 
 bool PoliceRaceController::IsRunning() const
 {
-    return outcome_ == PoliceRaceOutcome::Running || outcome_ == PoliceRaceOutcome::VictoryPending || outcome_ ==
-           PoliceRaceOutcome::FailurePending;
+    return m_outcome == PoliceRaceOutcome::Running || m_outcome == PoliceRaceOutcome::VictoryPending
+        || m_outcome == PoliceRaceOutcome::FailurePending;
 }
 
 int PoliceRaceController::Mode() const
 {
-    return mode_;
+    return m_mode;
 }
 
 PoliceRaceOutcome PoliceRaceController::Outcome() const
 {
-    return outcome_;
+    return m_outcome;
 }
 
 int PoliceRaceController::OpponentCount() const
 {
-    return opponentCount_;
+    return m_opponentCount;
 }
 
 int PoliceRaceController::ArrestedCount() const
 {
-    return arrestedCount_;
+    return m_arrestedCount;
 }
 
 int PoliceRaceController::RequiredArrestCount() const
 {
-    return requiredArrests_ > 0 ? std::min(requiredArrests_, opponentCount_) : opponentCount_;
+    return m_requiredArrests > 0 ? std::min(m_requiredArrests, m_opponentCount) : m_opponentCount;
 }
 } // namespace cpa

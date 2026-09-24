@@ -21,7 +21,7 @@ using career::CFrontendCareer;
 using career::CPoliceCareerProfile;
 
 // Owns career persistence, progression and native garage operations.
-class CCareerSystem final
+class CCareerSystem final : public career::IPoliceCareerListener
 {
     career::CPoliceGarage m_garage;
     career::CPolicePerformance m_performance;
@@ -36,6 +36,7 @@ public:
     PoliceCareerProgression* const pProgression = &m_progression;
     PoliceFleetProgression* const pFleet = &m_fleet;
     CCareerSystem() = default;
+    void OnPoliceCareerProgressChanged(const career::PoliceCareerProgressEvent& event) override;
     CCareerSystem(const CCareerSystem&) = delete;
     CCareerSystem& operator=(const CCareerSystem&) = delete;
 

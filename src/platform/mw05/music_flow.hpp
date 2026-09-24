@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+
 namespace game::mw05
 {
 struct MusicFlow final

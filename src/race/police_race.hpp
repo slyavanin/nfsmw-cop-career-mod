@@ -40,6 +40,7 @@ public:
     PoliceRacePursuitState ClassifyPursuit(native::IPursuit* pPursuit) const;
 
     PoliceRaceController& GetRules();
+    const PoliceRaceController& GetRules() const;
     SPoliceRaceRuntime& GetRuntime();
 
 private:

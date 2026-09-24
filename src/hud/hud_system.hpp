@@ -1,4 +1,8 @@
 #pragma once
+#include "frontend/frontend_listener.hpp"
+#include "pursuit/arrest_listener.hpp"
+#include "player/player_listener.hpp"
+#include "race/race_listener.hpp"
 #include "hud/race_results.hpp"
 
 #include "platform/mw05/types.hpp"
@@ -22,7 +26,11 @@ using nfs::CHudMinimap;
 using nfs::CHudWidgetArray;
 
 // Owns police HUD presentation, pending package activation and ability key patches.
-class CHudSystem final : public nfs::IRaceResultsListener
+class CHudSystem final : public nfs::IRaceResultsListener,
+public IFrontendListener,
+public IPoliceArrestListener,
+public IPolicePlayerListener,
+public IRaceListener
 {
 public:
     CHudSystem() = default;
@@ -51,24 +59,44 @@ public:
         return m_hudState;
     }
 
-    CHudWidgetArray GetWidgets(
-    native::HudWidgetArray* object) const
+    CHudWidgetArray GetWidgets(native::HudWidgetArray* object) const
     {
         return CHudWidgetArray(object);
     }
 
-    CHudMinimap GetMinimap(
-    native::HudMinimap* object) const
+    CHudMinimap GetMinimap(native::HudMinimap* object) const
     {
         return CHudMinimap(object);
     }
 
-    void ResetRacePanelClock() { m_racePanelTick = 0; }
+    void ClearTargetStatus()
+    {
+        m_hud.GetState().m_szStatusText[0] = '\0';
+    }
+
+    void ResetRacePanelClock()
+    {
+        m_racePanelTick = 0;
+    }
+
     void OnRaceResultsRefreshed() override;
-    void OnFrontendPackageReady(const char* name);
-    void CaptureRaceResult(bool victory, int arrested, int escaped);
+    void OnFrontendPackageReady(const char* name) override;
+
+    void OnServiceFrontendOpening() override
+    {
+        m_hud.HideCustomTargetPanel();
+    }
+
+    void OnPoliceArrestRecorded(const PoliceArrestEvent& event) override;
+    void OnPolicePlayerBindingStarted() override;
+    void OnPolicePlayerDetached() override;
+    void OnRaceIntervalStarted() override;
+    void OnPoliceRaceResult(const PoliceRaceResultEvent& event) override;
     void SetPolicePlayerMinimapClassification(bool enabled);
-    void OnHudTick(native::HudWidgetArray* self, std::uint32_t argument1, std::uint32_t argument2);
+    void PrepareNativeTick();
+    void SynchronizePursuitBoard(CHudWidgetArray& hud);
+    // False while arrest feedback is using the HUD; defer the results handoff.
+    bool UpdatePresentation(CHudWidgetArray& hud);
     void* OnHudPackageLoad(void* manager, const char* packageName, std::uint32_t category);
     void OnMinimapTick(native::HudMinimap* self, void* player);
 

@@ -23,10 +23,11 @@ unsigned GMilestoneView::GetOpponentBin() const
 std::uint32_t GMilestoneView::GetEventKey() const
 {
     if (!IsValid() || !GameMemory::MatchesCode(Profile::MilestoneEvent, Profile::MilestoneEventSignature))
+    {
         return 0u;
+    }
     // 5E5640: ECX=GMilestone, no stack arguments, result in EAX (ret).
     using GetEvent = std::uint32_t(CPA_THISCALL*)(NativeType*);
     return GameMemory::RebasedFunction<GetEvent>(Profile::MilestoneEvent)(m_object);
 }
-
 } // namespace cpa::nfs

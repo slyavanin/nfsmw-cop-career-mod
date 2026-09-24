@@ -6,7 +6,10 @@
 
 namespace cpa::nfs
 {
-enum class VehicleCustomizationStatus { Ready, Unsupported, InvalidModel };
+enum class VehicleCustomizationStatus
+{
+    Ready, Unsupported, InvalidModel
+};
 
 // Owns stable opaque storage for a native FE record, never a player-save slot.
 // Do not reset while a created vehicle can still borrow the record.
@@ -21,7 +24,12 @@ public:
     static bool IsAvailable();
     VehicleCustomizationStatus GenerateRandom(std::uint32_t modelKey);
     void Reset();
-    std::uint32_t ModelKey() const { return m_modelKey; }
+
+    std::uint32_t ModelKey() const
+    {
+        return m_modelKey;
+    }
+
     native::FECustomizationRecord* GetNativeObject();
 
 private:

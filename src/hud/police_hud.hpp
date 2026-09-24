@@ -63,7 +63,6 @@ struct SPoliceHUDState
     char m_szHeatText[kHeatTextCapacity]{};
     static constexpr std::size_t kStatusTextCapacity = 64;
     char m_szStatusText[kStatusTextCapacity]{};
-    DWORD m_dwNextTelemetry = 0;
     void* m_pLastDebugTarget = nullptr;
 };
 
