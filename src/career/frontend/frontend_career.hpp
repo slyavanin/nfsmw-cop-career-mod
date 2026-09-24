@@ -38,6 +38,7 @@ struct PoliceFleetIssueResult final
     bool profileUnavailable = false;
     bool garageCapacityBlocked = false;
     bool serviceVehicleSelected = false;
+    bool garageReady = false;
 };
 
 struct PoliceFleetHideResult final
@@ -74,43 +75,15 @@ public:
     // Catalog records are stock model sources; ownership uses separate career records.
     std::array<std::uint32_t, kPoliceFleetVehicleCount> PreparePoliceDealerCatalog();
     static std::size_t PoliceVehicleIndex(std::uint32_t carKey);
+    static std::size_t ActivePoliceVehicleIndex(std::uint32_t carKey);
     PoliceFleetHideResult HidePoliceFleetFromCareer(
         std::uint32_t nPreferredRacerCar,
         std::uint32_t nPreferredServiceCar
     );
 
 private:
-    struct FleetUpdatePlan;
-    void InspectFleetRecords(
-        const nfs::PlayerCarDatabaseView& records,
-        std::uint32_t currentCar,
-        std::size_t purchaseIndex,
-        FleetUpdatePlan& plan,
-        PoliceFleetIssueResult& result);
-    void PlanServiceVehicleSelection(
-        const nfs::PlayerCarDatabaseView& records,
-        std::uint32_t currentCar,
-        FleetUpdatePlan& plan,
-        PoliceFleetIssueResult& result);
-    void RestrictFleetCreationToCapacity(
-        const nfs::PlayerCarDatabaseView& records, FleetUpdatePlan& plan, PoliceFleetIssueResult& result);
-    void PlanFleetRestoration(const nfs::PlayerCarDatabaseView& records, FleetUpdatePlan& plan);
-    FleetUpdatePlan BuildFleetUpdatePlan(
-        const nfs::PlayerCarDatabaseView& records,
-        std::uint32_t currentCar,
-        std::size_t purchaseIndex,
-        PoliceFleetIssueResult& result);
-    void ApplyFleetUpdatePlan(
-        const nfs::CareerCarContext& context,
-        const nfs::PlayerCarDatabaseView& records,
-        FleetUpdatePlan& plan,
-        PoliceFleetIssueResult& result);
-    void SelectServiceVehicle(
-        const nfs::CareerCarContext& context, FleetUpdatePlan& plan, PoliceFleetIssueResult& result);
     native::UserProfile* m_pScopedUserProfile = nullptr;
     std::uint32_t m_profileIdentity = 0u;
     bool m_policeBranchActive = false;
-    std::uint32_t m_lastCivilianCar = game::car_record::InvalidKey;
-    std::uint32_t m_lastPoliceCar = game::car_record::InvalidKey;
 };
 } // namespace cpa::career

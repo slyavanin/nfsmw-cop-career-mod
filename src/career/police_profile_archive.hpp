@@ -19,6 +19,7 @@ constexpr std::uint16_t kModelFleetSidecarVersion = 8u;
 constexpr std::uint16_t kMilestoneSidecarVersion = 9u;
 constexpr std::uint16_t kCaseExperienceSidecarVersion = 10u;
 constexpr std::uint16_t kQuickArrestsSidecarVersion = 11u;
+constexpr std::uint16_t kFleetRegistrySidecarVersion = 12u;
 
 #pragma pack(push, 1)
 struct SLegacySidecarFile final
@@ -235,6 +236,18 @@ struct SQuickArrestsSidecarFile final
     {
         ser.Value("previous", previous);
         ser.Value("arrests", arrests);
+        ser.Value("nChecksum", nChecksum);
+    }
+};
+struct SFleetRegistrySidecarFile final
+{
+    SQuickArrestsSidecarFile previous{};
+    CPoliceCareerProfile::SKnownFleetModel models[CPoliceCareerProfile::kKnownFleetModelCount]{};
+    std::uint32_t nChecksum = 0;
+    void Serialize(Serializer& ser)
+    {
+        ser.Value("previous", previous);
+        ser.Value("models", models);
         ser.Value("nChecksum", nChecksum);
     }
 };

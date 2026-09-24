@@ -1,4 +1,6 @@
 #include "career/career_system.hpp"
+#include "career/player_car_database.hpp"
+#include "frontend/frontend_database.hpp"
 #include "career/frontend/police_milestones.hpp"
 #include "game/game.hpp"
 
@@ -53,7 +55,7 @@ void CCareerSystem::PrepareCarList(void* package)
                 policeState.nSelectedServiceCar,
                 policeState.nSelectedRacerCar
             );
-            if (!result.profileUnavailable)
+            if (result.garageReady)
             {
                 m_policeCareerProfile.SynchronizeSelectedCars(result.racerCar, result.serviceCar);
             }
@@ -180,10 +182,12 @@ void CCareerSystem::OnCarSelectNotify(
     }
     // Native keys can be reused after a sale. Only clear statistics when
     // the confirmed sale actually removed the service-car record.
-    if (soldKey != game::car_record::InvalidKey && CFrontendCareer::PoliceVehicleIndex(soldKey) >=
-        kPoliceFleetVehicleCount)
+    if (soldKey != game::car_record::InvalidKey)
     {
-        m_policeCareerProfile.ClearVehicleArrests(soldKey);
+        const auto context = nfs::CareerCarContext::Resolve();
+        nfs::CarRecordSnapshot remaining;
+        if (context.userProfile && !nfs::UserProfileView(context.userProfile).GetCars().ReadCar(soldKey, remaining))
+            m_policeCareerProfile.ClearVehicleArrests(soldKey);
     }
     pGarage->OnRefresh(self);
 }

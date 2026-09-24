@@ -212,20 +212,20 @@ int main(int argc, char** argv) {
         !cpa::PoliceFleetProgression::IsValidCareerBin(17));
     Require(
         cpa::PoliceFleetProgression::UnlockedVehicleCount(16) == 1);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(13) == 4);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(12) == 5);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(8) == 9);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(4) == 10);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(1) == 10);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(13) == 1);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(12) == 2);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(8) == 4);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(4) == 4);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(1) == 4);
     Require(
         cpa::PoliceFleetProgression::UnlockedVehicleMask(16) == 0x01u);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(12) == 0x073u);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(8) == 0x3FBu);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(4) == 0x3FFu);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(12) == 0x003u);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(8) == 0x08Bu);
+    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(4) == 0x08Bu);
     Require(
         cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(13, 12) ==
         0x02u);
-    Require(cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(9, 8) == 0x200u);
+    Require(cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(9, 8) == 0u);
     Require(cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(5, 4) == 0u);
     Require(cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(12, 11) == 0x080u);
     Require(
@@ -398,10 +398,10 @@ int main(int argc, char** argv) {
     }
     const auto& fleet =
         cpa::PoliceFleetProgression::Vehicles();
-    Require(lstrcmpiA(fleet[0].modelName, "COPMIDSIZE") == 0);
-    Require(lstrcmpiA(fleet[1].modelName, "COPGTO") == 0);
-    Require(lstrcmpiA(fleet[2].modelName, "COPSPORT") == 0);
-    Require(lstrcmpiA(fleet[3].modelName, "COPSPORTHENCH") == 0);
+    Require(lstrcmpiA(fleet[0].modelName, "cs_viper_copmidsize") == 0);
+    Require(lstrcmpiA(fleet[1].modelName, "cs_gto_copgto") == 0);
+    Require(lstrcmpiA(fleet[2].modelName, "") == 0);
+    Require(lstrcmpiA(fleet[3].modelName, "cs_c6_copsporthench") == 0);
     Require(
         game::address::function::FEngSetFormattedText ==
         0x005253B0u);

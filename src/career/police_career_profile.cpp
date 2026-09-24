@@ -185,6 +185,39 @@ bool CPoliceCareerProfile::EnsureActivePoliceProfile()
     return bCreated;
 }
 
+bool CPoliceCareerProfile::RememberFleetModels(const std::vector<SKnownFleetModel>& models)
+{
+    if (!m_bInstalled) return false;
+    bool changed = false;
+    bool valid = true;
+    EnterCriticalSection(&m_lock);
+    const auto previous = m_state.knownFleetModels;
+    auto entries = previous;
+    if (!m_bActivePoliceProfile) valid = false;
+    for (const auto& model : models)
+    {
+        if (!model.key || model.slot >= kPoliceFleetVehicleCount) { valid = false; break; }
+        auto found = std::find_if(entries.begin(), entries.end(), [&](const auto& entry) { return entry.key == model.key; });
+        if (found != entries.end())
+        {
+            if (found->slot != model.slot) { valid = false; break; }
+            continue;
+        }
+        found = std::find_if(entries.begin(), entries.end(), [](const auto& entry) { return entry.key == 0; });
+        if (found == entries.end()) { valid = false; break; }
+        *found = model;
+        changed = true;
+    }
+    if (valid && changed) m_state.knownFleetModels = entries;
+    LeaveCriticalSection(&m_lock);
+    if (!valid) { Log("Police fleet registry conflict or capacity exhausted"); return false; }
+    if (!changed || FlushActive()) return true;
+    EnterCriticalSection(&m_lock);
+    m_state.knownFleetModels = previous;
+    LeaveCriticalSection(&m_lock);
+    return false;
+}
+
 void CPoliceCareerProfile::SynchronizeSelectedCars(std::uint32_t nSelectedRacerCar, std::uint32_t nSelectedServiceCar)
 {
     if (!m_bInstalled)
@@ -272,8 +305,8 @@ bool CPoliceCareerProfile::PendingFleetNotification(std::size_t& nFleetIndex) co
     EnterCriticalSection(&m_lock);
     if (m_bActivePoliceProfile)
     {
-        nPending = static_cast<std::uint16_t>(m_state.nPendingFleetNotificationMask & ~m_state.
-                                              nShownFleetNotificationMask);
+        nPending = static_cast<std::uint16_t>(m_state.nPendingFleetNotificationMask &
+            PoliceFleetProgression::AvailableVehicleMask() & ~m_state.nShownFleetNotificationMask);
     }
     LeaveCriticalSection(&m_lock);
     for (std::size_t index = 1u; index < g_pGame->pCareer->pFleet->Vehicles().size(); ++index)

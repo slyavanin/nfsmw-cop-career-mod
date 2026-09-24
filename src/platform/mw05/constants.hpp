@@ -8,7 +8,7 @@ namespace game
 namespace car_model_attribute
 {
 inline constexpr std::uint32_t PvehicleClass = 0x4A97EC8Fu;
-inline constexpr std::uint32_t EcarReference = 0x85885722u;
+inline constexpr std::uint32_t FrontendReference = 0x85885722u;
 } // namespace car_model_attribute
 
 namespace world_collision

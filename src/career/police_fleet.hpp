@@ -5,6 +5,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace cpa
 {
@@ -31,6 +33,14 @@ struct PoliceFleetConfiguration final
         std::uint8_t rankIndex = 0;
     };
 
+    struct Preset
+    {
+        std::string name;
+        std::array<std::string, kPoliceFleetVehicleCount> models{};
+    };
+    std::string activePreset = "Stock";
+    std::vector<Preset> presets;
+    bool valid = true;
     std::array<Vehicle, kPoliceFleetVehicleCount> vehicles{};
 };
 
@@ -44,6 +54,10 @@ public:
     static PoliceFleetConfiguration DefaultConfiguration();
     static bool Configure(const PoliceFleetConfiguration& configuration);
     static const std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount>& Vehicles();
+    static bool IsConfigured();
+    static const std::vector<PoliceFleetConfiguration::Preset>& Presets();
+    static std::uint16_t AvailableVehicleMask();
+    static std::size_t AvailableVehicleCount();
     static bool IsValidCareerBin(std::uint8_t currentBin);
     static bool IsUnlocked(std::uint8_t currentBin, const PoliceFleetVehicle& vehicle);
     static std::size_t UnlockedVehicleCount(std::uint8_t currentBin);
