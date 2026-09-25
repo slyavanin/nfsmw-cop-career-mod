@@ -3,8 +3,7 @@
 
 namespace cpa
 {
-bool PoliceRaceController::SupportsMode(
-    int raceMode)
+bool PoliceRaceController::SupportsMode(int raceMode)
 {
     // Rework's pursuit-race switch applies to every native race event. The
     // previous Sprint/Circuit-only filter incorrectly routed Drag, Knockout,
@@ -19,7 +18,8 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
     bool raceActive,
     const PoliceRaceRoster& roster,
     PoliceRacePursuitState pursuitState,
-    std::uint32_t)
+    std::uint32_t
+)
 {
     PoliceRaceUpdate update{};
     if (!raceActive || !eventIdentity || !SupportsMode(raceMode))
@@ -49,8 +49,8 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
     m_escapedCount = roster.escaped;
     m_disabledCount = roster.disabledWithoutArrest;
     m_requiredArrests = roster.requiredArrests;
-    update.objectiveChanged = previousOpponents != m_opponentCount || previousArrested != m_arrestedCount
-        || previousEscaped != m_escapedCount || previousDisabled != m_disabledCount;
+    update.objectiveChanged = previousOpponents != m_opponentCount || previousArrested != m_arrestedCount ||
+                              previousEscaped != m_escapedCount || previousDisabled != m_disabledCount;
 
     // AIPursuit owns InitialChase, BackupRequested, Cooldown, Busted and
     // Evaded. The race objective observes those states but never normalizes,
@@ -68,8 +68,9 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
         {
             // Keep remaining suspects available for additional arrests.
             // Escapes cannot revoke a fulfilled arrest quota.
-            m_outcome = m_arrestedCount >= RequiredArrestCount() ? PoliceRaceOutcome::VictoryPending
-                                                                 : PoliceRaceOutcome::FailurePending;
+            m_outcome = m_arrestedCount >= RequiredArrestCount()
+                            ? PoliceRaceOutcome::VictoryPending
+                            : PoliceRaceOutcome::FailurePending;
         }
     }
 
@@ -111,8 +112,8 @@ bool PoliceRaceController::IsActive() const
 
 bool PoliceRaceController::IsRunning() const
 {
-    return m_outcome == PoliceRaceOutcome::Running || m_outcome == PoliceRaceOutcome::VictoryPending
-        || m_outcome == PoliceRaceOutcome::FailurePending;
+    return m_outcome == PoliceRaceOutcome::Running || m_outcome == PoliceRaceOutcome::VictoryPending || m_outcome ==
+           PoliceRaceOutcome::FailurePending;
 }
 
 int PoliceRaceController::Mode() const

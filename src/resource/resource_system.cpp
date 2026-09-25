@@ -16,8 +16,7 @@ constexpr std::uint32_t kInGamePhase = 3u;
 constexpr std::uint32_t kCompressedMemoryClass = 9u;
 }
 
-bool CResourceSystem::Install(
-    CLzcResourceLoader::LogFn log, CLzcResourceLoader::ResourceCompletionFn iconCompleted)
+bool CResourceSystem::Install(CLzcResourceLoader::LogFn log, CLzcResourceLoader::ResourceCompletionFn iconCompleted)
 {
     using Format = CLzcResourceLoader::EFormat;
     if (m_hud == CLzcResourceLoader::InvalidResource)
@@ -37,16 +36,19 @@ bool CResourceSystem::Install(
             }
         );
         m_icon = m_loader.Register(
-            {"police_career_icon",
-             kPoliceCareerIconPack,
-             kFrontEndArchive,
-             Format::TexturePack,
-             false,
-             true,
-             kGlobalPhase,
-             kGlobalMemoryClass,
-             nullptr,
-             iconCompleted});
+            {
+                "police_career_icon",
+                kPoliceCareerIconPack,
+                kFrontEndArchive,
+                Format::TexturePack,
+                false,
+                true,
+                kGlobalPhase,
+                kGlobalMemoryClass,
+                nullptr,
+                iconCompleted
+            }
+        );
         m_frontend = m_loader.Register(
             {
                 "police_frontend",

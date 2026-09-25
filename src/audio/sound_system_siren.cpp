@@ -75,8 +75,7 @@ void CSoundSystem::OnSetSoundControlFlag(int enabled, int flagIndex, int source)
     CompleteAudioPauseTransition(enabled, flagIndex);
 }
 
-void CSoundSystem::PrepareAudioPauseTransition(
-    int enabled, int flagIndex)
+void CSoundSystem::PrepareAudioPauseTransition(int enabled, int flagIndex)
 {
     constexpr int kPauseMenuFlagIndex = 1;
     const bool pauseTransition = flagIndex == kPauseMenuFlagIndex;
@@ -105,8 +104,7 @@ void CSoundSystem::PrepareAudioPauseTransition(
     }
 }
 
-void CSoundSystem::CompleteAudioPauseTransition(
-    int enabled, int flagIndex)
+void CSoundSystem::CompleteAudioPauseTransition(int enabled, int flagIndex)
 {
     constexpr int kPauseMenuFlagIndex = 1;
     const bool pauseTransition = flagIndex == kPauseMenuFlagIndex;
@@ -187,8 +185,7 @@ int CSoundSystem::CalculateDesiredSirenMode()
     return desiredMode;
 }
 
-void CSoundSystem::ApplySirenMode(
-    int desiredMode)
+void CSoundSystem::ApplySirenMode(int desiredMode)
 {
     auto& sirenState = m_siren.GetState();
     const DWORD now = GetTickCount();
@@ -203,8 +200,7 @@ void CSoundSystem::ApplySirenMode(
     }
 }
 
-void CSoundSystem::BindPlayerSirenAudio(
-    native::ISimable* playerSimable)
+void CSoundSystem::BindPlayerSirenAudio(native::ISimable* playerSimable)
 {
     const auto activeAudio = GetVehicleAudio();
     const int count = activeAudio.GetCount();

@@ -15,8 +15,7 @@ namespace cpa::runtime
 {
 namespace
 {
-nfs::GRaceStatusView ReadStatus(
-    const RacePresentationContext& context)
+nfs::GRaceStatusView ReadStatus(const RacePresentationContext& context)
 {
     return context.platform.pMemory->ImageBase() ? nfs::GRaceStatusView::Get() : nfs::GRaceStatusView{};
 }
@@ -33,21 +32,21 @@ void RaceResultsPresentation::BeginObjective()
     m_finishNotified = false;
 }
 
-void RaceResultsPresentation::RecordCompletion(
-    native::GRaceParameters* event, native::ISimable* victoryPlayer)
+void RaceResultsPresentation::RecordCompletion(native::GRaceParameters* event, native::ISimable* victoryPlayer)
 {
     m_completedEvent = event;
     m_pendingPlayer = victoryPlayer;
     m_pendingEvent = victoryPlayer ? event : nullptr;
 }
 
-void RaceResultsPresentation::BeginPresentation(
-    bool victory, bool bossFailure)
+void RaceResultsPresentation::BeginPresentation(bool victory, bool bossFailure)
 {
     m_messageAt = 0;
-    m_stage = bossFailure ? RacePresentationStage::BossMessage
-        : victory         ? RacePresentationStage::VictoryFinish
-                          : RacePresentationStage::DefeatMessage;
+    m_stage = bossFailure
+                  ? RacePresentationStage::BossMessage
+                  : victory
+                  ? RacePresentationStage::VictoryFinish
+                  : RacePresentationStage::DefeatMessage;
 }
 
 bool RaceResultsPresentation::HasPendingResults() const
@@ -55,14 +54,16 @@ bool RaceResultsPresentation::HasPendingResults() const
     return m_stage != RacePresentationStage::Idle;
 }
 
-bool RaceResultsPresentation::IsCompletedEvent(
-    native::GRaceParameters* event) const
+bool RaceResultsPresentation::IsCompletedEvent(native::GRaceParameters* event) const
 {
     return m_completedEvent && m_completedEvent == event;
 }
 
 void RaceResultsPresentation::Update(
-    nfs::CHudWidgetArray& hud, BossOperationState& boss, const RacePresentationContext& context)
+    nfs::CHudWidgetArray& hud,
+    BossOperationState& boss,
+    const RacePresentationContext& context
+)
 {
     switch (m_stage)
     {
@@ -91,7 +92,10 @@ void RaceResultsPresentation::Update(
 }
 
 void RaceResultsPresentation::ShowBossResult(
-    nfs::CHudWidgetArray& hud, BossOperationState& boss, const RacePresentationContext& context)
+    nfs::CHudWidgetArray& hud,
+    BossOperationState& boss,
+    const RacePresentationContext& context
+)
 {
     const auto race = ReadStatus(context);
     if (race.GetParameters() != m_completedEvent || context.world.IsLoading() || race.IsFreeroam())
@@ -140,7 +144,8 @@ void RaceResultsPresentation::ShowBossResult(
     {
         m_stage = RacePresentationStage::Idle;
         context.platform.LogMessage(
-            "police boss operation: return to patrol requested; native rival standings bypassed");
+            "police boss operation: return to patrol requested; native rival standings bypassed"
+        );
     }
     else if (!boss.exitFailureLogged)
     {
@@ -150,8 +155,7 @@ void RaceResultsPresentation::ShowBossResult(
     return;
 }
 
-void RaceResultsPresentation::DispatchVictory(
-    BossOperationState& boss, const RacePresentationContext& context)
+void RaceResultsPresentation::DispatchVictory(BossOperationState& boss, const RacePresentationContext& context)
 {
     native::ISimable* player = m_pendingPlayer;
     native::GRaceParameters* event = m_pendingEvent;
@@ -159,8 +163,8 @@ void RaceResultsPresentation::DispatchVictory(
     m_pendingEvent = nullptr;
     m_stage = RacePresentationStage::Idle;
     const auto race = ReadStatus(context);
-    if (race.GetParameters() == event && player == context.player.GetSimable().GetNativeObject()
-        && race.FindRacer(player).IsValid() && context.platform.Hooks().m_pNotifyRaceFinished)
+    if (race.GetParameters() == event && player == context.player.GetSimable().GetNativeObject() && race.
+        FindRacer(player).IsValid() && context.platform.Hooks().m_pNotifyRaceFinished)
     {
         const bool arrestQuota = context.objective.requiredArrests > 0 && !race.GetBlacklistOpponentBin();
         if ((boss.opponentBin || arrestQuota) && !PoliceRaceResults::Publish(race, player, true))
@@ -178,8 +182,8 @@ void RaceResultsPresentation::DispatchVictory(
         }
         // Native finish processing may rank escaped racers ahead of us.
         // Restore the arrest-based result before opening the results UI.
-        if (arrestQuota && race.GetParameters() == event && player == context.player.GetSimable().GetNativeObject()
-            && !PoliceRaceResults::Publish(race, player, true))
+        if (arrestQuota && race.GetParameters() == event && player == context.player.GetSimable().GetNativeObject() && !
+            PoliceRaceResults::Publish(race, player, true))
         {
             m_pendingPlayer = player;
             m_pendingEvent = event;
@@ -198,7 +202,8 @@ void RaceResultsPresentation::DispatchVictory(
                     boss.exitFailureLogged = true;
                     context.platform.LogMessage(
                         "police career victory deferred: native event win flag is missing; finish/rewards will not be "
-                        "replayed");
+                        "replayed"
+                    );
                 }
                 m_pendingPlayer = player;
                 m_pendingEvent = event;
@@ -210,16 +215,16 @@ void RaceResultsPresentation::DispatchVictory(
         // Complete the actual boss activity so the owning scenario can
         // select its next event and run the post-race presentation.
         const auto finishedRace = ReadStatus(context);
-        if (finishedRace.GetParameters() == event && player == context.player.GetSimable().GetNativeObject()
-            && finishedRace.FindRacer(player).IsFinished())
+        if (finishedRace.GetParameters() == event && player == context.player.GetSimable().GetNativeObject() &&
+            finishedRace.FindRacer(player).IsFinished())
         {
             m_photoEvent = event;
             m_photoSeen = false;
             m_stage = RacePresentationStage::VictoryPhoto;
             std::uint32_t queuedActivityKey = 0u;
             const bool queued = boss.opponentBin
-                ? PoliceRaceResults::QueueBossVictory(finishedRace, player, queuedActivityKey)
-                : finishedRace.ShowWinningPostRaceScreen();
+                                    ? PoliceRaceResults::QueueBossVictory(finishedRace, player, queuedActivityKey)
+                                    : finishedRace.ShowWinningPostRaceScreen();
             if (!queued)
             {
                 m_photoEvent = nullptr;
@@ -233,7 +238,8 @@ void RaceResultsPresentation::DispatchVictory(
                     {
                         boss.exitFailureLogged = true;
                         context.platform.LogMessage(
-                            "police boss post-race entry unavailable; victory retained for retry");
+                            "police boss post-race entry unavailable; victory retained for retry"
+                        );
                     }
                     return;
                 }
@@ -250,13 +256,16 @@ void RaceResultsPresentation::DispatchVictory(
                     sizeof(line),
                     "police boss placement queued: activity=%08X player=%p rank=1; awaiting native event transition",
                     static_cast<unsigned int>(queuedActivityKey),
-                    static_cast<void*>(player));
+                    static_cast<void*>(player)
+                );
                 context.platform.LogMessage(line);
                 return;
             }
             context.platform.LogMessage(
-                queued ? "police victory PhotoFinish invoked; awaiting photo close"
-                       : "police victory photo unavailable; results pending");
+                queued
+                    ? "police victory PhotoFinish invoked; awaiting photo close"
+                    : "police victory photo unavailable; results pending"
+            );
         }
         else
         {
@@ -270,12 +279,11 @@ void RaceResultsPresentation::DispatchVictory(
     return;
 }
 
-bool RaceResultsPresentation::WaitForPhoto(
-    const BossOperationState& boss, const RacePresentationContext& context)
+bool RaceResultsPresentation::WaitForPhoto(const BossOperationState& boss, const RacePresentationContext& context)
 {
     const auto race = ReadStatus(context);
-    if (race.GetParameters() != m_photoEvent || race.IsFreeroam() || (boss.opponentBin && context.world.IsLoading())
-        || context.frontend.GetPackage("PostRace_Results.fng").IsLoaded())
+    if (race.GetParameters() != m_photoEvent || race.IsFreeroam() || (boss.opponentBin && context.world.IsLoading()) ||
+        context.frontend.GetPackage("PostRace_Results.fng").IsLoaded())
     {
         if (boss.opponentBin)
         {
@@ -311,8 +319,7 @@ bool RaceResultsPresentation::WaitForPhoto(
     return true;
 }
 
-void RaceResultsPresentation::ShowResults(
-    nfs::CHudWidgetArray& hud, const RacePresentationContext& context)
+void RaceResultsPresentation::ShowResults(nfs::CHudWidgetArray& hud, const RacePresentationContext& context)
 {
     if (m_stage == RacePresentationStage::DefeatMessage)
     {
@@ -334,6 +341,7 @@ void RaceResultsPresentation::ShowResults(
     m_stage = RacePresentationStage::Idle;
     const bool shown = ReadStatus(context).ShowPostRaceResults();
     context.platform.LogMessage(
-        shown ? "native PostRace_Results frontend opened" : "failed to construct native EShowResults event");
+        shown ? "native PostRace_Results frontend opened" : "failed to construct native EShowResults event"
+    );
 }
 } // namespace cpa::runtime

@@ -9,8 +9,7 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-void CPlatformSystem::OnPoliceCareerIconResourceCompleted(
-    ResourceLoadResult result)
+void CPlatformSystem::OnPoliceCareerIconResourceCompleted(ResourceLoadResult result)
 {
     g_pGame->pFrontend->PoliceCareerMenu().OnIconResourceLoadCompleted(result);
 }

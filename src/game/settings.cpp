@@ -147,8 +147,9 @@ Settings SettingsLoader::Read()
     Settings settings{};
     for (std::size_t index = 0; index < settings.cases.size(); ++index)
     {
-        settings.cases[index] =
-            PoliceCampaignDirector::MilestoneRequirements(PoliceCampaignDirector::Cases()[index].nActiveBin);
+        settings.cases[index] = PoliceCampaignDirector::MilestoneRequirements(
+            PoliceCampaignDirector::Cases()[index].nActiveBin
+        );
     }
     char casesFile[MAX_PATH]{};
     const auto casesLength = GetFullPathNameA(
@@ -192,8 +193,12 @@ Settings SettingsLoader::Read()
                 1u,
                 10u
             ));
-            value.cleanSeconds =
-                static_cast<float>(read("CleanArrestSeconds", static_cast<unsigned>(value.cleanSeconds), 0u, 3600u));
+            value.cleanSeconds = static_cast<float>(read(
+                "CleanArrestSeconds",
+                static_cast<unsigned>(value.cleanSeconds),
+                0u,
+                3600u
+            ));
         }
     }
     char objectivesFile[MAX_PATH]{};
@@ -450,8 +455,7 @@ Settings SettingsLoader::Read()
 
 namespace
 {
-std::uint32_t ReadUnsigned(
-    const char* file, const char* section, const char* key, std::uint32_t fallback)
+std::uint32_t ReadUnsigned(const char* file, const char* section, const char* key, std::uint32_t fallback)
 {
     char absoluteFile[MAX_PATH]{};
     const DWORD pathLength = GetFullPathNameA(file, MAX_PATH, absoluteFile, nullptr);
@@ -485,8 +489,7 @@ std::uint32_t ReadUnsigned(
     return static_cast<std::uint32_t>(value);
 }
 
-bool ReadText(
-    const char* file, const char* section, const char* key, char* destination, DWORD capacity)
+bool ReadText(const char* file, const char* section, const char* key, char* destination, DWORD capacity)
 {
     char absoluteFile[MAX_PATH]{};
     const DWORD pathLength = GetFullPathNameA(file, MAX_PATH, absoluteFile, nullptr);
@@ -509,8 +512,7 @@ bool ReadText(
     return true;
 }
 
-bool ReadRussian(
-    const char* file, const char* section, const char* key, wchar_t* destination, int capacity)
+bool ReadRussian(const char* file, const char* section, const char* key, wchar_t* destination, int capacity)
 {
     char value[512]{};
     if (!ReadText(file, section, key, value, sizeof(value)))
@@ -530,12 +532,14 @@ struct RankSettings
     PoliceCareerBalance configuration;
     bool valid = true;
 };
+
 struct FleetSettings
 {
     PoliceFleetConfiguration configuration;
     PoliceFleetConfiguration defaults;
     bool valid = true;
 };
+
 struct PerformanceSettings
 {
     career::CPolicePerformance::Configuration configuration;
@@ -554,26 +558,37 @@ RankSettings ReadRankSettings()
     {
         char section[32]{};
         std::snprintf(section, sizeof(section), "Rank%u", static_cast<unsigned>(i + 1));
-        result.configuration.experienceRequired[i] =
-            ReadUnsigned(ranksFile, section, "ExperienceRequired", result.configuration.experienceRequired[i]);
-        result.valid =
-            ReadText(
-                ranksFile, section, "Name", result.configuration.names[i].data(), result.configuration.names[i].size())
-            && ReadRussian(
-                ranksFile,
-                section,
-                "RussianName",
-                result.configuration.russianNames[i].data(),
-                static_cast<int>(result.configuration.russianNames[i].size()));
+        result.configuration.experienceRequired[i] = ReadUnsigned(
+            ranksFile,
+            section,
+            "ExperienceRequired",
+            result.configuration.experienceRequired[i]
+        );
+        result.valid = ReadText(
+                           ranksFile,
+                           section,
+                           "Name",
+                           result.configuration.names[i].data(),
+                           result.configuration.names[i].size()
+                       ) && ReadRussian(
+                           ranksFile,
+                           section,
+                           "RussianName",
+                           result.configuration.russianNames[i].data(),
+                           static_cast<int>(result.configuration.russianNames[i].size())
+                       );
     }
     result.configuration.arrestExperiencePerHeat = ReadUnsigned(rewardsFile, "Arrest", "ExperiencePerHeatLevel", 1000);
-    result.configuration.raceExperiencePercent =
-        ReadUnsigned(rewardsFile, "RaceVictory", "ExperiencePercentOfCashReward", 100);
+    result.configuration.raceExperiencePercent = ReadUnsigned(
+        rewardsFile,
+        "RaceVictory",
+        "ExperiencePercentOfCashReward",
+        100
+    );
     return result;
 }
 
-void ApplyRankSettings(
-    const RankSettings& settings)
+void ApplyRankSettings(const RankSettings& settings)
 {
     if (!settings.valid || !g_pGame->pCareer->pProgression->Configure(settings.configuration))
     {
@@ -592,8 +607,10 @@ FleetSettings ReadFleetSettings()
     result.defaults = g_pGame->pCareer->pFleet->DefaultConfiguration();
     for (auto& vehicle : result.defaults.vehicles)
     {
-        vehicle.rankIndex = static_cast<std::uint8_t>(
-            std::min<std::size_t>(vehicle.rankIndex, g_pGame->pCareer->pProgression->Ranks().size() - 1));
+        vehicle.rankIndex = static_cast<std::uint8_t>(std::min<std::size_t>(
+            vehicle.rankIndex,
+            g_pGame->pCareer->pProgression->Ranks().size() - 1
+        ));
     }
     result.configuration = result.defaults;
     bool legacyModels = false;
@@ -606,18 +623,27 @@ FleetSettings ReadFleetSettings()
         char legacyModel[64]{};
         result.valid = ReadText(fleetFile, section, "Model", legacyModel, sizeof(legacyModel)) && result.valid;
         legacyModels = legacyModels || legacyModel[0];
-        result.valid =
-            ReadText(fleetFile, section, "Model", vehicle.modelName.data(), vehicle.modelName.size()) && result.valid;
-        result.valid =
-            ReadText(fleetFile, section, "DisplayName", vehicle.displayName.data(), vehicle.displayName.size())
-            && result.valid;
+        result.valid = ReadText(
+                           fleetFile,
+                           section,
+                           "Model",
+                           vehicle.modelName.data(),
+                           vehicle.modelName.size()
+                       ) && result.valid;
+        result.valid = ReadText(
+                           fleetFile,
+                           section,
+                           "DisplayName",
+                           vehicle.displayName.data(),
+                           vehicle.displayName.size()
+                       ) && result.valid;
         result.valid = ReadRussian(
                            fleetFile,
                            section,
                            "RussianDisplayName",
                            vehicle.russianDisplayName.data(),
-                           vehicle.russianDisplayName.size())
-            && result.valid;
+                           vehicle.russianDisplayName.size()
+                       ) && result.valid;
         char rank[32]{};
         result.valid = ReadText(fleetFile, section, "Rank", rank, sizeof(rank)) && result.valid;
         if (rank[0])
@@ -639,9 +665,11 @@ FleetSettings ReadFleetSettings()
     }
     char absoluteFile[MAX_PATH]{};
     const auto pathSize = GetFullPathNameA(fleetFile, MAX_PATH, absoluteFile, nullptr);
-    if (!pathSize || pathSize >= MAX_PATH) result.valid = false;
+    if (!pathSize || pathSize >= MAX_PATH)
+        result.valid = false;
     char active[128]{};
-    if (GetPrivateProfileStringA("Fleet", "ActivePreset", "", active, sizeof(active), absoluteFile) >= sizeof(active) - 1)
+    if (GetPrivateProfileStringA("Fleet", "ActivePreset", "", active, sizeof(active), absoluteFile) >= sizeof(active) -
+        1)
         result.valid = false;
     std::vector<PoliceFleetConfiguration::Preset> presets;
     for (std::size_t i = 0; i < result.configuration.vehicles.size(); ++i)
@@ -649,24 +677,45 @@ FleetSettings ReadFleetSettings()
         char section[32]{};
         std::snprintf(section, sizeof(section), "Vehicle%u", static_cast<unsigned>(i + 1));
         std::vector<char> entries(65536);
-        const auto size = GetPrivateProfileSectionA(section, entries.data(), static_cast<DWORD>(entries.size()), absoluteFile);
-        if (size >= entries.size() - 2) { result.valid = false; continue; }
+        const auto size = GetPrivateProfileSectionA(
+            section,
+            entries.data(),
+            static_cast<DWORD>(entries.size()),
+            absoluteFile
+        );
+        if (size >= entries.size() - 2)
+        {
+            result.valid = false;
+            continue;
+        }
         for (const char* entry = entries.data(); *entry; entry += std::strlen(entry) + 1)
         {
             const char* equal = std::strchr(entry, '=');
-            if (!equal) continue;
+            if (!equal)
+                continue;
             std::string key(entry, equal);
-            while (!key.empty() && std::isspace(static_cast<unsigned char>(key.back()))) key.pop_back();
-            if (key.size() <= 6 || _strnicmp(key.c_str(), "Model.", 6) != 0) continue;
+            while (!key.empty() && std::isspace(static_cast<unsigned char>(key.back())))
+                key.pop_back();
+            if (key.size() <= 6 || _strnicmp(key.c_str(), "Model.", 6) != 0)
+                continue;
             std::string name = key.substr(6);
             std::string model = equal + 1;
             const auto first = model.find_first_not_of(" \t");
             model = first == std::string::npos ? "" : model.substr(first, model.find_last_not_of(" \t") - first + 1);
-            if (model.empty()) result.valid = false;
-            for (char& ch : model) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            if (model == "none") model.clear();
-            auto found = std::find_if(presets.begin(), presets.end(), [&](const auto& preset)
-            { return lstrcmpiA(preset.name.c_str(), name.c_str()) == 0; });
+            if (model.empty())
+                result.valid = false;
+            for (char& ch : model)
+                ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            if (model == "none")
+                model.clear();
+            auto found = std::find_if(
+                presets.begin(),
+                presets.end(),
+                [&](const auto& preset)
+                {
+                    return lstrcmpiA(preset.name.c_str(), name.c_str()) == 0;
+                }
+            );
             if (found == presets.end())
             {
                 presets.push_back({name, {}});
@@ -679,9 +728,16 @@ FleetSettings ReadFleetSettings()
     {
         result.configuration.presets = presets;
         result.configuration.activePreset = active;
-        const auto selected = std::find_if(presets.begin(), presets.end(), [&](const auto& preset)
-        { return lstrcmpiA(preset.name.c_str(), active) == 0; });
-        if (selected == presets.end()) result.valid = false;
+        const auto selected = std::find_if(
+            presets.begin(),
+            presets.end(),
+            [&](const auto& preset)
+            {
+                return lstrcmpiA(preset.name.c_str(), active) == 0;
+            }
+        );
+        if (selected == presets.end())
+            result.valid = false;
         else
         {
             result.configuration.activePreset = selected->name;
@@ -697,8 +753,7 @@ FleetSettings ReadFleetSettings()
     return result;
 }
 
-void ApplyFleetSettings(
-    const FleetSettings& settings)
+void ApplyFleetSettings(const FleetSettings& settings)
 {
     if (!settings.valid || !g_pGame->pCareer->pFleet->Configure(settings.configuration))
     {
@@ -714,7 +769,14 @@ PerformanceSettings ReadPerformanceSettings()
     constexpr const char* performanceFile = "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Performance.ini";
     // Same RankN references as Fleet.ini, resolved after Ranks.ini.
     constexpr const char* performanceSections[] = {
-        "Tires", "Brakes", "Suspension", "Transmission", "Engine", "Induction", "Nitrous"};
+        "Tires",
+        "Brakes",
+        "Suspension",
+        "Transmission",
+        "Engine",
+        "Induction",
+        "Nitrous"
+    };
     PerformanceSettings result;
     result.defaults = career::CPolicePerformance::DefaultConfiguration();
     result.configuration = result.defaults;
@@ -727,8 +789,13 @@ PerformanceSettings ReadPerformanceSettings()
             char key[32]{};
             std::snprintf(key, sizeof(key), "Stage%d", level);
             char rank[32]{};
-            result.valid =
-                ReadText(performanceFile, performanceSections[type], key, rank, sizeof(rank)) && result.valid;
+            result.valid = ReadText(
+                               performanceFile,
+                               performanceSections[type],
+                               key,
+                               rank,
+                               sizeof(rank)
+                           ) && result.valid;
             if (!rank[0])
             {
                 continue;
@@ -751,8 +818,7 @@ PerformanceSettings ReadPerformanceSettings()
     return result;
 }
 
-void ApplyPerformanceSettings(
-    const PerformanceSettings& settings)
+void ApplyPerformanceSettings(const PerformanceSettings& settings)
 {
     if (!settings.valid || !g_pGame->pCareer->pPerformance->Configure(settings.configuration))
     {

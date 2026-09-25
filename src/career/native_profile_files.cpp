@@ -5,14 +5,12 @@ namespace cpa::career
 {
 namespace
 {
-bool EqualPath(
-    const char* pLeft, const char* pRight)
+bool EqualPath(const char* pLeft, const char* pRight)
 {
     return pLeft && pRight && lstrcmpiA(pLeft, pRight) == 0;
 }
 
-bool CopyParentPath(
-    const char* szPath, char* szParent, std::size_t nParentSize)
+bool CopyParentPath(const char* szPath, char* szParent, std::size_t nParentSize)
 {
     if (!szPath || !szParent || nParentSize == 0u)
     {
@@ -46,8 +44,7 @@ bool CopyParentPath(
 }
 } // namespace
 
-const char* NativeProfileFiles::FileName(
-    const char* szPath)
+const char* NativeProfileFiles::FileName(const char* szPath)
 {
     if (!szPath)
     {
@@ -64,8 +61,7 @@ const char* NativeProfileFiles::FileName(
     return pPart;
 }
 
-bool NativeProfileFiles::IsNativeProfilePath(
-    const char* szPath)
+bool NativeProfileFiles::IsNativeProfilePath(const char* szPath)
 {
     if (!szPath || szPath[0] == '\0')
     {
@@ -79,19 +75,23 @@ bool NativeProfileFiles::IsNativeProfilePath(
 
     char szParent[MAX_PATH]{};
     char szGrandParent[MAX_PATH]{};
-    if (!CopyParentPath(szPath, szParent, sizeof(szParent))
-        || !CopyParentPath(szParent, szGrandParent, sizeof(szGrandParent)))
+    if (!CopyParentPath(szPath, szParent, sizeof(szParent)) || !CopyParentPath(
+            szParent,
+            szGrandParent,
+            sizeof(szGrandParent)
+        ))
     {
         return false;
     }
     const char* const szProfileDirectory = FileName(szParent);
     const char* const szSaveDirectory = FileName(szGrandParent);
-    return szProfileDirectory && szSaveDirectory && lstrcmpiA(szFile, szProfileDirectory) == 0
-        && lstrcmpiA(szSaveDirectory, "NFS Most Wanted") == 0;
+    return szProfileDirectory && szSaveDirectory && lstrcmpiA(szFile, szProfileDirectory) == 0 && lstrcmpiA(
+               szSaveDirectory,
+               "NFS Most Wanted"
+           ) == 0;
 }
 
-void NativeProfileFiles::TrackFile(
-    HANDLE hFile, const char* szPath, DWORD nDesiredAccess)
+void NativeProfileFiles::TrackFile(HANDLE hFile, const char* szPath, DWORD nDesiredAccess)
 {
     EnterCriticalSection(&m_lock);
     STrackedFile* pSlot = nullptr;
@@ -116,8 +116,7 @@ void NativeProfileFiles::TrackFile(
     LeaveCriticalSection(&m_lock);
 }
 
-bool NativeProfileFiles::TakeTrackedFile(
-    HANDLE hFile, STrackedFile& tracked)
+bool NativeProfileFiles::TakeTrackedFile(HANDLE hFile, STrackedFile& tracked)
 {
     bool bFound = false;
     EnterCriticalSection(&m_lock);
@@ -136,8 +135,7 @@ bool NativeProfileFiles::TakeTrackedFile(
     return bFound;
 }
 
-void NativeProfileFiles::RememberNativeProfilePath(
-    const char* szNativePath)
+void NativeProfileFiles::RememberNativeProfilePath(const char* szNativePath)
 {
     if (!IsNativeProfilePath(szNativePath))
     {
@@ -165,7 +163,10 @@ void NativeProfileFiles::RememberNativeProfilePath(
 }
 
 bool NativeProfileFiles::FindObservedProfilePath(
-    const char* szProfileName, char* szNativePath, std::size_t nNativePathSize) const
+    const char* szProfileName,
+    char* szNativePath,
+    std::size_t nNativePathSize
+) const
 {
     if (!szProfileName || !szNativePath || nNativePathSize == 0u)
     {
@@ -187,7 +188,10 @@ bool NativeProfileFiles::FindObservedProfilePath(
 }
 
 bool NativeProfileFiles::DiscoverNativeProfilePath(
-    const char* szProfileName, char* szNativePath, std::size_t nNativePathSize)
+    const char* szProfileName,
+    char* szNativePath,
+    std::size_t nNativePathSize
+)
 {
     if (!szProfileName || szProfileName[0] == '\0' || !szNativePath || nNativePathSize == 0u)
     {
@@ -202,8 +206,9 @@ bool NativeProfileFiles::DiscoverNativeProfilePath(
     constexpr const char* kDocumentDirectories[] = {"Documents", "My Documents"};
     for (const char* szDocuments : kDocumentDirectories)
     {
-        const std::size_t nRequired = std::strlen(szUserProfile) + std::strlen(szDocuments)
-            + (kHexDigitsPerProfileNameByte * std::strlen(szProfileName)) + sizeof("\\\\NFS Most Wanted\\\\");
+        const std::size_t nRequired = std::strlen(szUserProfile) + std::strlen(szDocuments) + (
+                                          kHexDigitsPerProfileNameByte * std::strlen(szProfileName)) + sizeof(
+                                          "\\\\NFS Most Wanted\\\\");
         if (nRequired > nNativePathSize)
         {
             continue;
@@ -216,8 +221,8 @@ bool NativeProfileFiles::DiscoverNativeProfilePath(
         lstrcatA(szNativePath, "\\");
         lstrcatA(szNativePath, szProfileName);
         const DWORD nAttributes = GetFileAttributesA(szNativePath);
-        if (nAttributes != INVALID_FILE_ATTRIBUTES && (nAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0u
-            && IsNativeProfilePath(szNativePath))
+        if (nAttributes != INVALID_FILE_ATTRIBUTES && (nAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0u &&
+            IsNativeProfilePath(szNativePath))
         {
             return true;
         }

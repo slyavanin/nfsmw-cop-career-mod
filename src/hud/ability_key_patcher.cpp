@@ -101,7 +101,8 @@ void AbilityKeyPatcher::Update(AbilityKeyBinding* bindings, std::size_t count, L
                     sizeof(message),
                     "Rework Extras ability key patch attempt stopped after %u/%u writes; installation incomplete",
                     static_cast<unsigned>(result.writtenCount),
-                    static_cast<unsigned>(count));
+                    static_cast<unsigned>(count)
+                );
                 log(message);
             }
             m_partialLogged = true;
@@ -158,7 +159,11 @@ AbilityKeyPatcher::ModuleImage AbilityKeyPatcher::ResolveModuleImage()
 }
 
 bool AbilityKeyPatcher::PrepareBindings(
-    const ModuleImage& image, AbilityKeyBinding* bindings, std::size_t count, LogSink log)
+    const ModuleImage& image,
+    AbilityKeyBinding* bindings,
+    std::size_t count,
+    LogSink log
+)
 {
     for (std::size_t index = 0; index < count; ++index)
     {
@@ -167,7 +172,8 @@ bool AbilityKeyPatcher::PrepareBindings(
             image.base,
             image.size,
             static_cast<std::uint8_t>(binding.originalKey),
-            static_cast<std::uint8_t>(binding.configuredKey));
+            static_cast<std::uint8_t>(binding.configuredKey)
+        );
         if (!binding.instruction)
         {
             if (!m_mismatchLogged)
@@ -185,8 +191,7 @@ bool AbilityKeyPatcher::PrepareBindings(
     return true;
 }
 
-AbilityKeyPatcher::PatchResult AbilityKeyPatcher::ApplyBindings(
-    const AbilityKeyBinding* bindings, std::size_t count)
+AbilityKeyPatcher::PatchResult AbilityKeyPatcher::ApplyBindings(const AbilityKeyBinding* bindings, std::size_t count)
 {
     for (std::size_t index = 0; index < count; ++index)
     {

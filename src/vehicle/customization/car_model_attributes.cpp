@@ -69,15 +69,16 @@ bool CarModelAttributes::Resolve(const char* lower, std::uint32_t& frontendKey, 
 
 bool CarModelAttributes::CanLoad(std::uint32_t frontendKey, std::uint32_t pvehicleKey)
 {
-    if (!IsAvailable() || !AttributeCollectionView::Find(game::car_model_attribute::PvehicleClass, pvehicleKey).IsValid())
+    if (!IsAvailable() || !AttributeCollectionView::Find(game::car_model_attribute::PvehicleClass, pvehicleKey).
+        IsValid())
         return false;
     PVehicleAttributes attributes(pvehicleKey);
     const auto* reference = attributes.GetInstance().Get(game::car_model_attribute::FrontendReference, 0);
     std::uint32_t model = 0;
     int carType = 0;
     return GameMemory::IsReadable(reference, 12) && reference[0] && frontendKey &&
-        AttributeCollectionView::Find(reference[0], frontendKey).IsValid() &&
-        attributes.ReadModelNameHash(model) && CarTypeDatabaseView::Find(model, carType);
+           AttributeCollectionView::Find(reference[0], frontendKey).IsValid() && attributes.ReadModelNameHash(model) &&
+           CarTypeDatabaseView::Find(model, carType);
 }
 
 std::uint32_t CarModelAttributes::HashName(const char* name)

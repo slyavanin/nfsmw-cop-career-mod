@@ -38,6 +38,7 @@ struct PoliceFleetConfiguration final
         std::string name;
         std::array<std::string, kPoliceFleetVehicleCount> models{};
     };
+
     std::string activePreset = "Stock";
     std::vector<Preset> presets;
     bool valid = true;

@@ -16,11 +16,12 @@ public:
         DWORD nDesiredAccess = 0u;
         char szPath[MAX_PATH]{};
     };
-    explicit NativeProfileFiles(
-        CRITICAL_SECTION& lock) :
+
+    explicit NativeProfileFiles(CRITICAL_SECTION& lock) :
         m_lock(lock)
     {
     }
+
     NativeProfileFiles(const NativeProfileFiles&) = delete;
     NativeProfileFiles& operator=(const NativeProfileFiles&) = delete;
     static const char* FileName(const char* path);

@@ -103,14 +103,12 @@ void CHudSystem::PrepareNativeTick()
     InstallAbilityKeyPatches();
 }
 
-void CHudSystem::SynchronizePursuitBoard(
-    CHudWidgetArray& hud)
+void CHudSystem::SynchronizePursuitBoard(CHudWidgetArray& hud)
 {
     UpdateNativePolicePursuitBoardModel(hud);
 }
 
-bool CHudSystem::UpdatePresentation(
-    CHudWidgetArray& hud)
+bool CHudSystem::UpdatePresentation(CHudWidgetArray& hud)
 {
     const DWORD panelNow = GetTickCount();
     if (m_racePanelTick && g_pGame->pRace->PoliceArrestRaceActive() && !g_pGame->pSound->IsGameAudioPaused())
@@ -130,8 +128,8 @@ bool CHudSystem::UpdatePresentation(
         hud.GetGenericMessage().HideText();
         return true;
     }
-    if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer()
-        && (g_pGame->pWorld->IsAvailable() || g_pGame->pRace->HasPendingResults()))
+    if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() && (
+            g_pGame->pWorld->IsAvailable() || g_pGame->pRace->HasPendingResults()))
     {
         if (m_hud.ShowArrestExperience(hud))
         {
@@ -1056,9 +1054,8 @@ void CHudSystem::ApplyPursuitHud(CHudWidgetArray& hud)
     }
     // Leaving Racing is not permission to show its widgets: PhotoFinish and
     // free roam still retain the package. Restore only for a playable racer race.
-    else if (
-        raceStatus.GetPlayMode() == nfs::eRPM_Racing && !resultsOpen && !g_pGame->pRace->HasPendingResults()
-        && !g_pGame->pSound->IsGameAudioPaused() && !Hud().IsServiceScreenActive())
+    else if (raceStatus.GetPlayMode() == nfs::eRPM_Racing && !resultsOpen && !g_pGame->pRace->HasPendingResults() && !
+             g_pGame->pSound->IsGameAudioPaused() && !Hud().IsServiceScreenActive())
     {
         m_hud.RestoreStockRaceBoard();
     }

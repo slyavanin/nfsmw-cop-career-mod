@@ -266,7 +266,9 @@ bool Select(unsigned index, const char* package)
     if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining())
     {
         g_pGame->pFrontend->pDialog->RequestOkDialog(
-            package, Text("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str());
+            package,
+            Text("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str()
+        );
         return true;
     }
     // Reopening the menu cancels an attempt still waiting for a racer. Never
@@ -281,7 +283,9 @@ bool Select(unsigned index, const char* package)
     if (!nfs::LaunchPursuitLocation(package, ResolveMilestoneLocation(state.nCurrentBin - 1u)))
     {
         g_pGame->pFrontend->pDialog->RequestOkDialog(
-            package, Text("Unable to start this pursuit right now.", L"Сейчас не удалось начать погоню.").c_str());
+            package,
+            Text("Unable to start this pursuit right now.", L"Сейчас не удалось начать погоню.").c_str()
+        );
         return true; // A dialog now owns focus.
     }
     ++locationSequence;
@@ -333,7 +337,9 @@ void StartBountyPursuit(const char* package, std::uint32_t event)
     if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining())
     {
         g_pGame->pFrontend->pDialog->RequestOkDialog(
-            package, Text("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str());
+            package,
+            Text("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str()
+        );
         return;
     }
     const auto identity = profile.ActiveIdentity();

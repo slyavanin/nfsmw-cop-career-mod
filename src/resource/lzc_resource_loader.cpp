@@ -199,8 +199,7 @@ bool CLzcResourceLoader::QueueResource(
     return true;
 }
 
-bool CLzcResourceLoader::PrepareResource(
-    const SDescriptor& descriptor, SRuntime& runtime)
+bool CLzcResourceLoader::PrepareResource(const SDescriptor& descriptor, SRuntime& runtime)
 {
     if (!ValidateResource(descriptor))
     {

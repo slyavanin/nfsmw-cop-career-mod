@@ -25,11 +25,8 @@ CAICopManager::PoliceVehicleRoster::PoliceVehicleRoster(native::IVehicle** pVehi
     m_nCapacity(nCapacity),
     m_nCount(nCount)
 {
-    m_bValid = nCapacity >= 0 
-    && nCapacity <= MAX_POLICE_ROSTER_CAPACITY 
-    && nCount >= 0 
-    && nCount <= nCapacity 
-    && (nCount == 0 || GameMemory::IsReadable(pVehicles, static_cast<std::size_t>(nCount) * sizeof(void*)));
+    m_bValid = nCapacity >= 0 && nCapacity <= MAX_POLICE_ROSTER_CAPACITY && nCount >= 0 && nCount <= nCapacity && (
+                   nCount == 0 || GameMemory::IsReadable(pVehicles, static_cast<std::size_t>(nCount) * sizeof(void*)));
 }
 
 bool CAICopManager::PoliceVehicleRoster::IsValid() const

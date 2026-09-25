@@ -61,8 +61,7 @@ public:
         return m_race;
     }
 
-    bool RecordArrestedOpponent(
-        native::GRaceParameters* event, native::ISimable* racer)
+    bool RecordArrestedOpponent(native::GRaceParameters* event, native::ISimable* racer)
     {
         return m_race.AddArrestedOpponent(event, racer);
     }
@@ -153,11 +152,13 @@ private:
     int CurrentRaceType();
     bool IsRaceOpponent(native::ISimable* racerSimable, native::ISimable* playerSimable);
     PoliceRaceRoster ReadPoliceRaceRoster(native::ISimable* playerSimable);
+
     struct RaceResultPublication
     {
         int arrested = 0;
         int finished = 0;
     };
+
     RaceResultPublication PublishResolvedOpponents(const nfs::GRaceStatusView& race, native::ISimable* playerSimable);
     void CommitCareerResult(const nfs::GRaceStatusView& race, bool victory);
     void FinalizePoliceRace(native::ISimable* playerSimable, bool victory);

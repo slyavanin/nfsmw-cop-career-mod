@@ -68,13 +68,21 @@ bool PoliceFleetProgression::Configure(const PoliceFleetConfiguration& input)
     Instance().m_configuration.valid = false;
     if (!configuration.presets.empty())
     {
-        const auto selected = std::find_if(configuration.presets.begin(), configuration.presets.end(),
-            [&](const auto& preset) { return preset.name == configuration.activePreset; });
-        if (selected == configuration.presets.end()) return false;
+        const auto selected = std::find_if(
+            configuration.presets.begin(),
+            configuration.presets.end(),
+            [&](const auto& preset)
+            {
+                return preset.name == configuration.activePreset;
+            }
+        );
+        if (selected == configuration.presets.end())
+            return false;
         for (std::size_t i = 0; i < selected->models.size(); ++i)
         {
             auto& model = configuration.vehicles[i].modelName;
-            if (selected->models[i].size() >= model.size()) return false;
+            if (selected->models[i].size() >= model.size())
+                return false;
             model.fill(0);
             std::strcpy(model.data(), selected->models[i].c_str());
         }
@@ -89,9 +97,9 @@ bool PoliceFleetProgression::Configure(const PoliceFleetConfiguration& input)
     for (std::size_t i = 0; i < configuration.vehicles.size(); ++i)
     {
         const auto& vehicle = configuration.vehicles[i];
-        if (vehicle.rankIndex >= PoliceCareerProgression::Ranks().size() || vehicle.modelName.
-            back() || !vehicle.displayName[0] || vehicle.displayName.back() || !vehicle.russianDisplayName[0] || vehicle
-            .russianDisplayName.back())
+        if (vehicle.rankIndex >= PoliceCareerProgression::Ranks().size() || vehicle.modelName.back() || !vehicle.
+            displayName[0] || vehicle.displayName.back() || !vehicle.russianDisplayName[0] || vehicle.russianDisplayName
+            .back())
         {
             return false;
         }
@@ -128,17 +136,22 @@ bool PoliceFleetProgression::Configure(const PoliceFleetConfiguration& input)
     }
     for (const auto& preset : configuration.presets)
     {
-        if (preset.name.empty() || preset.models[0] != "cs_viper_copmidsize") return false;
+        if (preset.name.empty() || preset.models[0] != "cs_viper_copmidsize")
+            return false;
         for (std::size_t i = 0; i < preset.models.size(); ++i)
         {
             const auto& model = preset.models[i];
-            if (model.size() >= 64) return false;
+            if (model.size() >= 64)
+                return false;
             for (const unsigned char ch : model)
-                if (!std::isalnum(ch) && ch != '_') return false;
-            if (model.empty()) continue;
+                if (!std::isalnum(ch) && ch != '_')
+                    return false;
+            if (model.empty())
+                continue;
             for (const auto& other : configuration.presets)
                 for (std::size_t j = 0; j < other.models.size(); ++j)
-                    if (i != j && model == other.models[j]) return false;
+                    if (i != j && model == other.models[j])
+                        return false;
         }
     }
     auto& storage = Instance().m_configuration;
@@ -173,7 +186,8 @@ std::uint16_t PoliceFleetProgression::AvailableVehicleMask()
 {
     std::uint16_t mask = 0;
     for (std::size_t i = 0; i < Vehicles().size(); ++i)
-        if (Vehicles()[i].modelName && Vehicles()[i].modelName[0]) mask |= 1u << i;
+        if (Vehicles()[i].modelName && Vehicles()[i].modelName[0])
+            mask |= 1u << i;
     return mask;
 }
 
@@ -181,7 +195,8 @@ std::size_t PoliceFleetProgression::AvailableVehicleCount()
 {
     std::size_t count = 0;
     for (const auto& vehicle : Vehicles())
-        if (vehicle.modelName && vehicle.modelName[0]) ++count;
+        if (vehicle.modelName && vehicle.modelName[0])
+            ++count;
     return count;
 }
 
@@ -192,7 +207,8 @@ bool PoliceFleetProgression::IsValidCareerBin(std::uint8_t currentBin)
 
 bool PoliceFleetProgression::IsUnlocked(std::uint8_t currentBin, const PoliceFleetVehicle& vehicle)
 {
-    return vehicle.modelName && vehicle.modelName[0] && IsValidCareerBin(currentBin) && currentBin <= vehicle.unlockAtBin;
+    return vehicle.modelName && vehicle.modelName[0] && IsValidCareerBin(currentBin) && currentBin <= vehicle.
+           unlockAtBin;
 }
 
 std::size_t PoliceFleetProgression::UnlockedVehicleCount(std::uint8_t currentBin)

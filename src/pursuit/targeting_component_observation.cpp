@@ -19,22 +19,23 @@ void TargetingComponent::SynchronizeRacerHeat()
         g_pGame->pPursuit->Pursuit().GetTargets(),
         g_pGame->pPursuit->Pursuit().TargetCount(),
         raceContext,
-        raceContext ? race.GetMaximumHeatLevel() : 0.0f);
+        raceContext ? race.GetMaximumHeatLevel() : 0.0f
+    );
     if (update.m_nAssigned > 0 || update.m_nRangesUpdated > 0)
     {
         static constexpr std::size_t kLineCapacity = 224;
         char line[kLineCapacity]{};
         wsprintfA(
             line,
-            "AI racer Heat synchronized: "
-            "assigned=%ld rangesUpdated=%ld unchanged=%ld unavailable=%ld "
+            "AI racer Heat synchronized: " "assigned=%ld rangesUpdated=%ld unchanged=%ld unavailable=%ld "
             "failed=%ld context=%s",
             update.m_nAssigned,
             update.m_nRangesUpdated,
             update.m_nUnchanged,
             update.m_nUnavailable,
             update.m_nFailed,
-            raceContext ? "race" : "freeroam");
+            raceContext ? "race" : "freeroam"
+        );
         g_pGame->pPlatform->LogMessage(line);
     }
 }
@@ -58,8 +59,9 @@ void TargetingComponent::RefreshNativePursuitState()
         }
         // Preserve the last live level before native arrest cleanup changes Heat.
         if (!cpa::nfs::IsCompletedPursuit(
-                g_pGame->pAI->GetPursuit(target.pursuit).GetPursuitStatus(),
-                g_pGame->pAI->GetPursuit(target.pursuit).IsPerpBusted()))
+            g_pGame->pAI->GetPursuit(target.pursuit).GetPursuitStatus(),
+            g_pGame->pAI->GetPursuit(target.pursuit).IsPerpBusted()
+        ))
         {
             const float heat = g_pGame->pAI->FindPerpetrator(g_pGame->pVehicles->GetVehicle(target.vehicle)).GetHeat();
             if (std::isfinite(heat) && heat >= 1.0f)
@@ -68,27 +70,32 @@ void TargetingComponent::RefreshNativePursuitState()
             }
         }
         const int nativeCopCount = g_pGame->pAI->GetPursuit(target.pursuit).GetNumCops();
-        target.nativeCopCount =
-            nativeCopCount >= 0 && nativeCopCount <= kMaxActiveVehicleComponents ? nativeCopCount : 0;
+        target.nativeCopCount = nativeCopCount >= 0 && nativeCopCount <= kMaxActiveVehicleComponents
+                                    ? nativeCopCount
+                                    : 0;
         const float cooldownSeconds = g_pGame->pAI->GetPursuit(target.pursuit).GetCoolDownTimeRemaining();
-        target.cooldownSecondsRemaining =
-            std::isfinite(cooldownSeconds) && cooldownSeconds >= 0.0f ? cooldownSeconds : 0.0f;
+        target.cooldownSecondsRemaining = std::isfinite(cooldownSeconds) && cooldownSeconds >= 0.0f
+                                              ? cooldownSeconds
+                                              : 0.0f;
         const float elapsedSeconds = g_pGame->pAI->GetPursuit(target.pursuit).GetPursuitDuration();
         const auto nativePursuit = g_pGame->pAI->GetPursuit(target.pursuit);
         float observedSeconds = -1.0f;
         int observedLosses = -1;
-        const bool statistics = nativePursuit.ReadOutcomeStatistics(observedSeconds, observedLosses)
-            && std::isfinite(observedSeconds) && observedSeconds >= 0.0f;
-        const bool live = nativePursuit.IsValid()
-            && !nfs::IsCompletedPursuit(nativePursuit.GetPursuitStatus(), nativePursuit.IsPerpBusted());
-        const bool playerParticipating = g_pGame->pPlayer->Session().IsActive()
-            && g_pGame->pPlayer->Session().activeTarget == target.simable
-            && g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer()
-            && g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile() &&
-            // Free-roam pursuit starts do not establish a GRaceStatus career
-            // context. Restrict that context check to actual races.
-            (!g_pGame->pRace->GetStatus().IsRacing()
-             || g_pGame->pRace->GetStatus().GetContext() == nfs::RaceContext::Career);
+        const bool statistics = nativePursuit.ReadOutcomeStatistics(observedSeconds, observedLosses) && std::isfinite(
+                                    observedSeconds
+                                ) && observedSeconds >= 0.0f;
+        const bool live = nativePursuit.IsValid() && !nfs::IsCompletedPursuit(
+                              nativePursuit.GetPursuitStatus(),
+                              nativePursuit.IsPerpBusted()
+                          );
+        const bool playerParticipating = g_pGame->pPlayer->Session().IsActive() && g_pGame->pPlayer->Session().
+                                         activeTarget == target.simable && g_pGame->pFrontend->PoliceCareerMenu().
+                                         HasActivePoliceCareer() && g_pGame->pCareer->PoliceCareerProfile().
+                                                                             HasActivePoliceProfile() &&
+                                         // Free-roam pursuit starts do not establish a GRaceStatus career
+                                         // context. Restrict that context check to actual races.
+                                         (!g_pGame->pRace->GetStatus().IsRacing() || g_pGame->pRace->GetStatus().
+                                          GetContext() == nfs::RaceContext::Career);
         if (live && playerParticipating && target.milestoneJoinedAt == -1.0f && statistics)
         {
             auto& profile = g_pGame->pCareer->PoliceCareerProfile();
@@ -107,15 +114,19 @@ void TargetingComponent::RefreshNativePursuitState()
         }
         if (target.milestoneJoinedAt >= 0.0f && statistics)
         {
-            target.milestoneArrest.seconds =
-                std::max(target.milestoneArrest.seconds, observedSeconds - target.milestoneJoinedAt);
+            target.milestoneArrest.seconds = std::max(
+                target.milestoneArrest.seconds,
+                observedSeconds - target.milestoneJoinedAt
+            );
             if (live)
             {
                 target.milestoneArrest.heat = target.lastPursuitHeat;
                 if (observedLosses >= 0)
                 {
-                    target.milestoneArrest.copsDestroyed =
-                        std::max(target.milestoneArrest.copsDestroyed, observedLosses);
+                    target.milestoneArrest.copsDestroyed = std::max(
+                        target.milestoneArrest.copsDestroyed,
+                        observedLosses
+                    );
                 }
             }
         }
@@ -126,5 +137,4 @@ void TargetingComponent::RefreshNativePursuitState()
         target.canShowBusted = g_pGame->pAI->GetPursuit(target.pursuit).PursuitMeterCanShowBusted();
     }
 }
-
 } // namespace cpa::runtime

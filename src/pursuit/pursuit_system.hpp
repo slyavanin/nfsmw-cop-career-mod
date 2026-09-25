@@ -25,9 +25,7 @@ using PursuitTargetContext = PursuitTarget;
 
 enum class RacePursuitRequestResult
 {
-    NoRequest,
-    Deferred,
-    Started
+    NoRequest, Deferred, Started
 };
 
 // Owns pursuit rules, target selection, backup and world-transition cleanup.
@@ -94,14 +92,19 @@ public:
     bool RefreshJoinRetry(DWORD now);
     void ReleaseResolvedRaceTarget();
     RacePursuitRequestResult TryStartRacePursuit(
-        native::IVehicle* playerVehicle, native::ISimable* playerSimable, bool keyPressed, bool automatic);
+        native::IVehicle* playerVehicle,
+        native::ISimable* playerSimable,
+        bool keyPressed,
+        bool automatic
+    );
     void CompleteRacePursuit(bool victory);
     void ReconcileWorldAvailability();
-    void SetBarrierFilterSupported(
-        bool supported)
+
+    void SetBarrierFilterSupported(bool supported)
     {
         m_pursuitState.m_bBarrierFilterSupported = supported;
     }
+
     bool IsBarrierFilterSupported() const
     {
         return m_pursuitState.m_bBarrierFilterSupported;

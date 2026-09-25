@@ -14,15 +14,15 @@ using nfs::IVehicleView;
 
 void TargetingComponent::ObservePoliceRacePursuitContinuation()
 {
-    if (!g_pGame->pRace->PoliceArrestRaceActive()
-        || (!g_pGame->pPlayer->Session().IsActive() && !g_pGame->pPlayer->Session().IsJoining()))
+    if (!g_pGame->pRace->PoliceArrestRaceActive() || (
+            !g_pGame->pPlayer->Session().IsActive() && !g_pGame->pPlayer->Session().IsJoining()))
     {
         return;
     }
 
     native::ISimable* targetSimable = g_pGame->pPlayer->Session().IsActive()
-        ? g_pGame->pPlayer->Session().activeTarget
-        : g_pGame->pPlayer->Session().candidateTarget;
+                                          ? g_pGame->pPlayer->Session().activeTarget
+                                          : g_pGame->pPlayer->Session().candidateTarget;
     if (!g_pGame->pPlatform->pMemory->IsReadable(targetSimable))
     {
         return;
@@ -40,11 +40,11 @@ void TargetingComponent::ObservePoliceRacePursuitContinuation()
         target ? target->raceIndex : -1,
         position ? &position->x : nullptr,
         g_pGame->pPlayer->PolicePlayer().GetPursuitAI().canSeeTarget,
-        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().withinEngagementRadius);
+        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().withinEngagementRadius
+    );
 }
 
-bool TargetingComponent::SuspendPoliceRacePursuit(
-    EPolicePursuitTransitionReason reason, DWORD now)
+bool TargetingComponent::SuspendPoliceRacePursuit(EPolicePursuitTransitionReason reason, DWORD now)
 {
     ObservePoliceRacePursuitContinuation();
     if (!g_pGame->pPursuit->PursuitContinuation().Suspend(reason, g_pGame->pWorld->GetGeneration(), now))
@@ -53,17 +53,22 @@ bool TargetingComponent::SuspendPoliceRacePursuit(
     }
 
     g_pGame->pPlatform->LogMessage(
-        reason == EPolicePursuitTransitionReason::RaceCompleted ? "police pursuit suspended across race results"
-                                                                : "police pursuit suspended across race exit");
+        reason == EPolicePursuitTransitionReason::RaceCompleted
+            ? "police pursuit suspended across race results"
+            : "police pursuit suspended across race exit"
+    );
     return true;
 }
 
 bool TargetingComponent::UpdateContinuedPursuit(
-    native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now)
+    native::IVehicle* playerVehicle,
+    native::ISimable* playerSimable,
+    DWORD now
+)
 {
     const GRaceStatusView raceStatus = g_pGame->pRace->GetStatus();
-    if (!g_pGame->pWorld->IsAvailable() || !raceStatus.IsFreeroam()
-        || !g_pGame->pPursuit->PursuitContinuation().IsPending())
+    if (!g_pGame->pWorld->IsAvailable() || !raceStatus.IsFreeroam() || !g_pGame->pPursuit->PursuitContinuation().
+        IsPending())
     {
         return false;
     }
@@ -84,8 +89,9 @@ bool TargetingComponent::UpdateContinuedPursuit(
     if (g_pGame->pPursuit->PursuitContinuation().IsJoinPending())
     {
         void* continuedTarget = g_pGame->pPursuit->PursuitContinuation().GetSnapshot().m_pResolvedSimable;
-        if (g_pGame->pPlayer->Session().IsActive()
-            && g_pGame->pPursuit->PursuitContinuation().IsJoinedTarget(g_pGame->pPlayer->Session().activeTarget))
+        if (g_pGame->pPlayer->Session().IsActive() && g_pGame->pPursuit->PursuitContinuation().IsJoinedTarget(
+                g_pGame->pPlayer->Session().activeTarget
+            ))
         {
             g_pGame->pPursuit->PursuitContinuation().Complete();
             g_pGame->pPlatform->LogMessage("police pursuit continued after race transition");
@@ -103,9 +109,9 @@ bool TargetingComponent::UpdateContinuedPursuit(
             g_pGame->pPursuit->PursuitContinuation().ReturnToResolve();
             g_pGame->pPlatform->LogMessage("retrying continued police pursuit join");
         }
-        else if (
-            !g_pGame->pPlayer->Session().IsJoining()
-            && (!g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().activeTarget != continuedTarget))
+        else if (!g_pGame->pPlayer->Session().IsJoining() && (
+                     !g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().activeTarget !=
+                     continuedTarget))
         {
             g_pGame->pPursuit->PursuitContinuation().ReturnToResolve();
         }
@@ -118,9 +124,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
     if (g_pGame->pPursuit->PursuitContinuation().HasResolveTimedOut(now, kPursuitContinuationResolveTimeoutMs))
     {
         g_pGame->pPursuit->PursuitContinuation().Reset();
-        g_pGame->pPlatform->LogMessage(
-            "continued police pursuit cancelled: "
-            "suspect did not enter Free Roam world");
+        g_pGame->pPlatform->LogMessage("continued police pursuit cancelled: " "suspect did not enter Free Roam world");
         return false;
     }
 
@@ -139,9 +143,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
     }
     g_pGame->pPursuit->PursuitContinuation().MarkJoinPending(target->simable);
     g_pGame->pHUD->ClearTargetStatus();
-    g_pGame->pPlatform->LogMessage(
-        "continued suspect dispatched to PlayerCar "
-        "without a new manual request");
+    g_pGame->pPlatform->LogMessage("continued suspect dispatched to PlayerCar " "without a new manual request");
     return true;
 }
 
@@ -166,10 +168,11 @@ PursuitTargetContext* TargetingComponent::ResolveContinuedPursuitTarget()
         const auto vehicle = g_pGame->pVehicles->GetVehicle(target.vehicle);
         const Vector3* position = vehicle.GetPosition();
         if (!g_pGame->pPursuit->PursuitContinuation().Matches(
-                target.simable,
-                vehicle.GetVehicleName(),
-                position ? &position->x : nullptr,
-                kPursuitContinuationResolveRangeMeters * kPursuitContinuationResolveRangeMeters))
+            target.simable,
+            vehicle.GetVehicleName(),
+            position ? &position->x : nullptr,
+            kPursuitContinuationResolveRangeMeters * kPursuitContinuationResolveRangeMeters
+        ))
         {
             continue;
         }
@@ -177,8 +180,9 @@ PursuitTargetContext* TargetingComponent::ResolveContinuedPursuitTarget()
         {
             return &target;
         }
-        const float distanceSquared = snapshot.m_bHasPosition && position ? DistanceSquared(previousPosition, *position)
-                                                                          : target.distanceToPlayerSquared;
+        const float distanceSquared = snapshot.m_bHasPosition && position
+                                          ? DistanceSquared(previousPosition, *position)
+                                          : target.distanceToPlayerSquared;
         if (!best || distanceSquared < bestDistanceSquared)
         {
             best = &target;
@@ -187,5 +191,4 @@ PursuitTargetContext* TargetingComponent::ResolveContinuedPursuitTarget()
     }
     return best;
 }
-
 } // namespace cpa::runtime

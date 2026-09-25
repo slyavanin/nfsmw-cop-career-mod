@@ -145,8 +145,8 @@ bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
     char szProfileName[kProfileNameCapacity]{};
     lstrcpynA(szProfileName, reinterpret_cast<const char*>(pUserProfile), sizeof(szProfileName));
     char szNativePath[MAX_PATH]{};
-    if (!m_profileFiles.FindObservedProfilePath(szProfileName, szNativePath, sizeof(szNativePath))
-        && !NativeProfileFiles::DiscoverNativeProfilePath(szProfileName, szNativePath, sizeof(szNativePath)))
+    if (!m_profileFiles.FindObservedProfilePath(szProfileName, szNativePath, sizeof(szNativePath)) && !
+        NativeProfileFiles::DiscoverNativeProfilePath(szProfileName, szNativePath, sizeof(szNativePath)))
     {
         return false;
     }
@@ -187,31 +187,65 @@ bool CPoliceCareerProfile::EnsureActivePoliceProfile()
 
 bool CPoliceCareerProfile::RememberFleetModels(const std::vector<SKnownFleetModel>& models)
 {
-    if (!m_bInstalled) return false;
+    if (!m_bInstalled)
+        return false;
     bool changed = false;
     bool valid = true;
     EnterCriticalSection(&m_lock);
     const auto previous = m_state.knownFleetModels;
     auto entries = previous;
-    if (!m_bActivePoliceProfile) valid = false;
+    if (!m_bActivePoliceProfile)
+        valid = false;
     for (const auto& model : models)
     {
-        if (!model.key || model.slot >= kPoliceFleetVehicleCount) { valid = false; break; }
-        auto found = std::find_if(entries.begin(), entries.end(), [&](const auto& entry) { return entry.key == model.key; });
+        if (!model.key || model.slot >= kPoliceFleetVehicleCount)
+        {
+            valid = false;
+            break;
+        }
+        auto found = std::find_if(
+            entries.begin(),
+            entries.end(),
+            [&](const auto& entry)
+            {
+                return entry.key == model.key;
+            }
+        );
         if (found != entries.end())
         {
-            if (found->slot != model.slot) { valid = false; break; }
+            if (found->slot != model.slot)
+            {
+                valid = false;
+                break;
+            }
             continue;
         }
-        found = std::find_if(entries.begin(), entries.end(), [](const auto& entry) { return entry.key == 0; });
-        if (found == entries.end()) { valid = false; break; }
+        found = std::find_if(
+            entries.begin(),
+            entries.end(),
+            [](const auto& entry)
+            {
+                return entry.key == 0;
+            }
+        );
+        if (found == entries.end())
+        {
+            valid = false;
+            break;
+        }
         *found = model;
         changed = true;
     }
-    if (valid && changed) m_state.knownFleetModels = entries;
+    if (valid && changed)
+        m_state.knownFleetModels = entries;
     LeaveCriticalSection(&m_lock);
-    if (!valid) { Log("Police fleet registry conflict or capacity exhausted"); return false; }
-    if (!changed || FlushActive()) return true;
+    if (!valid)
+    {
+        Log("Police fleet registry conflict or capacity exhausted");
+        return false;
+    }
+    if (!changed || FlushActive())
+        return true;
     EnterCriticalSection(&m_lock);
     m_state.knownFleetModels = previous;
     LeaveCriticalSection(&m_lock);
@@ -306,7 +340,8 @@ bool CPoliceCareerProfile::PendingFleetNotification(std::size_t& nFleetIndex) co
     if (m_bActivePoliceProfile)
     {
         nPending = static_cast<std::uint16_t>(m_state.nPendingFleetNotificationMask &
-            PoliceFleetProgression::AvailableVehicleMask() & ~m_state.nShownFleetNotificationMask);
+                                              PoliceFleetProgression::AvailableVehicleMask() & ~m_state.
+                                              nShownFleetNotificationMask);
     }
     LeaveCriticalSection(&m_lock);
     for (std::size_t index = 1u; index < g_pGame->pCareer->pFleet->Vehicles().size(); ++index)
@@ -357,12 +392,11 @@ bool CPoliceCareerProfile::FlushActive()
         return false;
     }
     SNativeFingerprint fingerprint{};
-    return PoliceProfileStorage::FingerprintNativeFile(snapshot.nativePath, fingerprint)
-        && PoliceProfileStorage::WriteSidecar(snapshot.nativePath, fingerprint, snapshot.state);
+    return PoliceProfileStorage::FingerprintNativeFile(snapshot.nativePath, fingerprint) &&
+           PoliceProfileStorage::WriteSidecar(snapshot.nativePath, fingerprint, snapshot.state);
 }
 
-bool CPoliceCareerProfile::CaptureSaveSnapshot(
-    SaveSnapshot& snapshot) const
+bool CPoliceCareerProfile::CaptureSaveSnapshot(SaveSnapshot& snapshot) const
 {
     EnterCriticalSection(&m_lock);
     const bool bActive = m_bActivePoliceProfile;
@@ -585,8 +619,7 @@ PoliceCareerProgressEvent CPoliceCareerProfile::CaptureProgressLocked(std::uint8
     };
 }
 
-void CPoliceCareerProfile::PersistAndNotifyProgress(
-    PoliceCareerProgressEvent progress, const char* failureMessage)
+void CPoliceCareerProfile::PersistAndNotifyProgress(PoliceCareerProgressEvent progress, const char* failureMessage)
 {
     // Called after releasing m_lock: disk I/O and listeners may reenter the profile.
     progress.persisted = FlushActive();
@@ -690,8 +723,11 @@ void CPoliceCareerProfile::ObserveClosedNativeFile(const STrackedFile& tracked, 
     LeaveCriticalSection(&m_lock);
     if ((tracked.nDesiredAccess & GENERIC_WRITE) != 0u && bActivePath)
     {
-        Log(FlushActive() ? "Police Career sidecar synchronized after native profile save"
-                          : "Police Career sidecar synchronization failed after native profile save");
+        Log(
+            FlushActive()
+                ? "Police Career sidecar synchronized after native profile save"
+                : "Police Career sidecar synchronization failed after native profile save"
+        );
     }
 }
 

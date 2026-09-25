@@ -239,11 +239,13 @@ struct SQuickArrestsSidecarFile final
         ser.Value("nChecksum", nChecksum);
     }
 };
+
 struct SFleetRegistrySidecarFile final
 {
     SQuickArrestsSidecarFile previous{};
     CPoliceCareerProfile::SKnownFleetModel models[CPoliceCareerProfile::kKnownFleetModelCount]{};
     std::uint32_t nChecksum = 0;
+
     void Serialize(Serializer& ser)
     {
         ser.Value("previous", previous);

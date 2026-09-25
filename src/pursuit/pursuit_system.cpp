@@ -47,8 +47,7 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-void CPursuitSystem::ReleaseRaceArrests(
-    const nfs::GRaceStatusView& race)
+void CPursuitSystem::ReleaseRaceArrests(const nfs::GRaceStatusView& race)
 {
     const auto releaseStop = g_pGame->pPlatform->Hooks().m_pVehicleForceStopOff;
     for (int i = 0; i < m_pursuit.TargetCount(); ++i)
@@ -918,8 +917,8 @@ SPolicePlayerFrameContext CPursuitSystem::CapturePolicePlayerFrame()
     frame.m_bLoading = g_pGame->pWorld->IsLoading();
     frame.m_bFreeroam = raceStatus.IsFreeroam();
     frame.m_bRaceActive = raceStatus.IsRacing();
-    frame.m_bDrivingSessionActive =
-        frame.m_bPoliceRole && g_pGame->pWorld->IsAvailable() && g_pGame->pRace->IsGameplayReady();
+    frame.m_bDrivingSessionActive = frame.m_bPoliceRole && g_pGame->pWorld->IsAvailable() && g_pGame->pRace->
+                                    IsGameplayReady();
     return frame;
 }
 

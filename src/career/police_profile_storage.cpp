@@ -11,8 +11,7 @@ namespace
 constexpr char kSidecarSuffix[] = ".CopPlayerAllyPolice";
 } // namespace
 
-bool PoliceProfileStorage::BuildSidecarPath(
-    const char* szNativePath, char* szSidecarPath, std::size_t nSidecarPathSize)
+bool PoliceProfileStorage::BuildSidecarPath(const char* szNativePath, char* szSidecarPath, std::size_t nSidecarPathSize)
 {
     if (!szNativePath || !szSidecarPath || nSidecarPathSize == 0u)
     {
@@ -30,7 +29,11 @@ bool PoliceProfileStorage::BuildSidecarPath(
 }
 
 bool PoliceProfileStorage::ReadSidecar(
-    const char* szNativePath, const SNativeFingerprint& fingerprint, SState& state, CPoliceCareerProfile::TLog log)
+    const char* szNativePath,
+    const SNativeFingerprint& fingerprint,
+    SState& state,
+    CPoliceCareerProfile::TLog log
+)
 {
     char szSidecarPath[MAX_PATH]{};
     if (!BuildSidecarPath(szNativePath, szSidecarPath, sizeof(szSidecarPath)))
@@ -46,7 +49,13 @@ bool PoliceProfileStorage::ReadSidecar(
 
     const char* migration = nullptr;
     if (!PoliceProfileCodec::Decode(
-            encoded.data(), nFileSize, fingerprint.nIdentity, fingerprint.nFileSize, state, migration))
+        encoded.data(),
+        nFileSize,
+        fingerprint.nIdentity,
+        fingerprint.nFileSize,
+        state,
+        migration
+    ))
     {
         return false;
     }
@@ -58,7 +67,10 @@ bool PoliceProfileStorage::ReadSidecar(
 }
 
 bool PoliceProfileStorage::WriteSidecar(
-    const char* szNativePath, const SNativeFingerprint& fingerprint, const SState& state)
+    const char* szNativePath,
+    const SNativeFingerprint& fingerprint,
+    const SState& state
+)
 {
     char szSidecarPath[MAX_PATH]{};
     if (!BuildSidecarPath(szNativePath, szSidecarPath, sizeof(szSidecarPath)))
@@ -75,8 +87,7 @@ bool PoliceProfileStorage::WriteSidecar(
     return SaveGameFile::Replace(szSidecarPath, encoded.data(), encoded.size());
 }
 
-bool PoliceProfileStorage::FingerprintNativeFile(
-    const char* szNativePath, SNativeFingerprint& fingerprint)
+bool PoliceProfileStorage::FingerprintNativeFile(const char* szNativePath, SNativeFingerprint& fingerprint)
 {
     HANDLE hFile = CreateFileA(
         szNativePath,
@@ -85,14 +96,15 @@ bool PoliceProfileStorage::FingerprintNativeFile(
         nullptr,
         OPEN_EXISTING,
         FILE_ATTRIBUTE_NORMAL,
-        nullptr);
+        nullptr
+    );
     if (hFile == INVALID_HANDLE_VALUE)
     {
         return false;
     }
     LARGE_INTEGER nSize{};
-    const bool bRead = GetFileSizeEx(hFile, &nSize) != FALSE && nSize.QuadPart >= kMinimumNativeProfileSize
-        && nSize.QuadPart <= kMaximumNativeProfileSize;
+    const bool bRead = GetFileSizeEx(hFile, &nSize) != FALSE && nSize.QuadPart >= kMinimumNativeProfileSize && nSize.
+                       QuadPart <= kMaximumNativeProfileSize;
     CloseHandle(hFile);
     if (!bRead)
     {
@@ -116,8 +128,9 @@ bool PoliceProfileStorage::FingerprintNativeFile(
     for (const char* p = szProfileName; p && *p; ++p)
     {
         const unsigned char nCharacter = static_cast<unsigned char>(*p);
-        const std::uint8_t nUpper =
-            static_cast<std::uint8_t>(nCharacter >= 'a' && nCharacter <= 'z' ? nCharacter - ('a' - 'A') : nCharacter);
+        const std::uint8_t nUpper = static_cast<std::uint8_t>(nCharacter >= 'a' && nCharacter <= 'z'
+                                                                  ? nCharacter - ('a' - 'A')
+                                                                  : nCharacter);
         mix(&nUpper, 1u);
     }
     const std::uint32_t nFileSize = static_cast<std::uint32_t>(nSize.QuadPart);

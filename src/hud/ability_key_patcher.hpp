@@ -19,18 +19,19 @@ private:
         std::uint8_t* base = nullptr;
         std::size_t size = 0;
     };
+
     enum class PatchStatus
     {
-        Deferred,
-        PartiallyApplied,
-        Applied
+        Deferred, PartiallyApplied, Applied
     };
+
     // Describes one application attempt; successful writes are retained for retries.
     struct PatchResult
     {
         PatchStatus status;
         std::size_t writtenCount;
     };
+
     bool BeginAttempt();
     static ModuleImage ResolveModuleImage();
     bool PrepareBindings(const ModuleImage& image, AbilityKeyBinding* bindings, std::size_t count, LogSink log);

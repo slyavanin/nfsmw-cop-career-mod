@@ -26,6 +26,7 @@ public:
     struct DialogRequest
     {
         std::uint32_t id = 0;
+
         bool Accepted() const
         {
             return id != 0;
@@ -34,7 +35,11 @@ public:
 
     DialogRequest RequestOkDialog(const char* szOwnerPackage, const char* szText);
     DialogRequest RequestYesNoDialog(
-        const char* ownerPackage, const char* text, std::uint32_t yesResponse, std::uint32_t noResponse);
+        const char* ownerPackage,
+        const char* text,
+        std::uint32_t yesResponse,
+        std::uint32_t noResponse
+    );
 
 private:
     DialogRequest RememberDialog(std::uint32_t request, const char* text);

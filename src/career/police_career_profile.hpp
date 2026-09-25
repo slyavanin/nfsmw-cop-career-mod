@@ -52,16 +52,19 @@ public:
     static_assert(sizeof(SVehicleArrests) == 8u);
 
     static constexpr std::size_t kKnownFleetModelCount = 256;
+
     struct SKnownFleetModel
     {
         std::uint32_t key = 0;
         std::uint32_t slot = 0;
+
         void Serialize(Serializer& ser)
         {
             ser.Value("key", key);
             ser.Value("slot", slot);
         }
     };
+
     struct SState final : PoliceCampaignState
     {
         std::array<SKnownFleetModel, kKnownFleetModelCount> knownFleetModels{};
@@ -141,11 +144,13 @@ public:
 
 private:
     friend class PoliceProfileStorage;
+
     struct SaveSnapshot
     {
         char nativePath[MAX_PATH]{};
         SState state{};
     };
+
     bool CaptureSaveSnapshot(SaveSnapshot& snapshot) const;
     void PersistAndNotifyProgress(PoliceCareerProgressEvent progress, const char* failureMessage);
     Listeners<IPoliceCareerListener> m_listeners;

@@ -10,7 +10,10 @@ void FinishedRaceVehicles::Reset()
 }
 
 void FinishedRaceVehicles::ReleaseForRace(
-    const nfs::GRaceStatusView& race, CWorldSystem& world, hooks::VehicleForceStopOffFn releaseStop)
+    const nfs::GRaceStatusView& race,
+    CWorldSystem& world,
+    hooks::VehicleForceStopOffFn releaseStop
+)
 {
     for (auto& entry : m_entries)
     {
@@ -26,8 +29,7 @@ void FinishedRaceVehicles::ReleaseForRace(
     }
 }
 
-void FinishedRaceVehicles::Update(
-    CWorldSystem& world, DWORD now, void (*log)(const char*))
+void FinishedRaceVehicles::Update(CWorldSystem& world, DWORD now, void (*log)(const char*))
 {
     for (auto& entry : m_entries)
     {
@@ -51,8 +53,7 @@ void FinishedRaceVehicles::Update(
     }
 }
 
-bool FinishedRaceVehicles::Contains(
-    native::IVehicle* vehicle, const CWorldSystem& world) const
+bool FinishedRaceVehicles::Contains(native::IVehicle* vehicle, const CWorldSystem& world) const
 {
     if (!vehicle)
     {
@@ -68,8 +69,7 @@ bool FinishedRaceVehicles::Contains(
     return false;
 }
 
-void FinishedRaceVehicles::Stop(
-    const nfs::ISimableView& simable, CWorldSystem& world, DWORD now)
+void FinishedRaceVehicles::Stop(const nfs::ISimableView& simable, CWorldSystem& world, DWORD now)
 {
     const auto vehicle = simable.GetVehicle();
     if (!vehicle.IsValid())

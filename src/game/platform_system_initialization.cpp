@@ -60,8 +60,7 @@ void CPlatformSystem::LoadConfiguration()
     ApplyConfiguration(pSettings->Read());
 }
 
-void CPlatformSystem::ApplyConfiguration(
-    const Settings& settings)
+void CPlatformSystem::ApplyConfiguration(const Settings& settings)
 {
     for (std::size_t index = 0; index < settings.cases.size(); ++index)
     {
