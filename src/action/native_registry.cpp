@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "action/native_settings.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/function_detour.hpp"
 #include "platform/mw05/action_registry.hpp"
@@ -166,7 +167,9 @@ void InitializeActionRegistry()
 {
     if (!installed || initialized || failed) return;
     const auto& declarations = g_pGame->pActions->RegisteredActions();
-    if (declarations.empty()) return;
+    if (declarations.empty() || !CanInstallActionSettings()) return;
+    // An existing native settings snapshot has the old allocation size. Wait
+    // until its transaction completes before increasing snapshot/save sizes.
     auto* dictionary = reinterpret_cast<Dictionary*>(GameMemory::Rebase(kDictionary));
     auto* stockNames = reinterpret_cast<NameEntry*>(GameMemory::Rebase(kNames));
     auto* stockKeys = reinterpret_cast<KeyboardChannel*>(GameMemory::Rebase(kKeyboardBindings));
@@ -178,7 +181,7 @@ void InitializeActionRegistry()
             if (MatchesName(stockNames[i].name, action.definition.name))
             {
                 failed = true;
-                g_pGame->pPlatform->DebugWrite("action registration failed: native name collision");
+                runtime::CPlatformSystem::LogMessage("action registration failed: native name collision");
                 return;
             }
     std::copy_n(stockNames, kStockActions, names.begin());
@@ -204,15 +207,23 @@ void InitializeActionRegistry()
             for (auto& patch : patches) patch.Restore();
             GameMemory::RebasedFunction<Destroy>(kDictionaryDestroy)(&replacement);
             failed = true;
-            g_pGame->pPlatform->DebugWrite("action registration failed: table patch conflict");
+            runtime::CPlatformSystem::LogMessage("action registration failed: table patch conflict");
             return;
         }
+    }
+    if (!InstallActionSettings(channels.data()))
+    {
+        for (auto& patch : patches) patch.Restore();
+        GameMemory::RebasedFunction<Destroy>(kDictionaryDestroy)(&replacement);
+        failed = true;
+        runtime::CPlatformSystem::LogMessage("action registration failed: native settings hooks unavailable");
+        return;
     }
     auto previous = *dictionary;
     *dictionary = replacement;
     GameMemory::RebasedFunction<Destroy>(kDictionaryDestroy)(&previous);
     initialized = true;
-    g_pGame->pPlatform->DebugWrite("native action declarations and keyboard channels registered");
+    runtime::CPlatformSystem::LogMessage("native action declarations and keyboard channels registered");
 }
 
 void PrepareActionKeyboard(void* keyboard)
@@ -220,10 +231,6 @@ void PrepareActionKeyboard(void* keyboard)
     if (!initialized || !GameMemory::IsReadable(keyboard, kKeyboardCount + 4) ||
         Field<std::uintptr_t>(keyboard, 0) != GameMemory::Rebase(kKeyboardVtable) ||
         Field<std::int32_t>(keyboard, kDevicePort) != 0) return;
-    // Stock settings continue to own their original table. Refresh its prefix
-    // before the native evaluator runs, so stock rebinding remains effective.
-    const auto* stock = reinterpret_cast<const KeyboardChannel*>(GameMemory::Rebase(kKeyboardBindings));
-    std::copy_n(stock, kStockChannels, channels.begin());
     auto* deviceChannels = Field<DeviceChannel*>(keyboard, kDeviceChannels);
     auto* previous = Field<float*>(keyboard, kDevicePrevious);
     auto* current = Field<float*>(keyboard, kDeviceCurrent);

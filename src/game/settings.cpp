@@ -296,7 +296,6 @@ Settings SettingsLoader::Read()
             ? settings_constant::MinimumRetargetIntervalMs
             : retargetInterval);
 
-    settings.speedDetection.pursuitKey = ReadVirtualKey("SpeedDetection", "PursuitKey", "H");
     const int speedLimitKph = GetPrivateProfileIntA(
         "SpeedDetection",
         "SpeedLimitKph",

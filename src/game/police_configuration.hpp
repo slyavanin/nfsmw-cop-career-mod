@@ -26,7 +26,6 @@ struct SPoliceConfiguration
     bool m_bBullhornEnabled = true;
 
     DWORD m_dwRetargetInterval = settings_constant::DefaultRetargetIntervalMs;
-    int m_nPursuitKey = 'H';
     float m_fSpeedLimit = settings_constant::DefaultSpeedLimitKph /
                           settings_constant::KilometersPerHourPerMeterPerSecond;
     float m_fDetectionRange = settings_constant::DefaultDetectionRangeMeters;

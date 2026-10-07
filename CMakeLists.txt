@@ -275,6 +275,9 @@ set(CPA_GAME_SOURCES
         src/action/action_system.cpp
         src/action/native_callbacks.cpp
         src/action/native_registry.cpp
+        src/action/native_settings.cpp
+        src/action/native_settings.hpp
+        src/platform/mw05/action_settings.hpp
         src/platform/mw05/action_registry.hpp
         src/platform/mw05/action.hpp
 

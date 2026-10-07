@@ -1,7 +1,8 @@
 #include "action/action_system.hpp"
 #include "platform/mw05/action.hpp"
 #include "platform/mw05/action_registry.hpp"
-#include "input/input_system.hpp"
+#include "action/native_settings.hpp"
+#include "platform/mw05/action_settings.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -10,7 +11,8 @@ namespace cpa
 {
 EAction CActionSystem::RegisterAction(ActionDefinition definition)
 {
-    if (m_registrationClosed || definition.name.empty() || definition.context.empty() ||
+    if (m_registrationClosed || definition.name.empty() || definition.name.size() >= nfs::action_settings::kNameCapacity ||
+        definition.name.find('\0') != std::string::npos || definition.context.empty() ||
         static_cast<std::uint32_t>(definition.key) == 0 ||
         static_cast<std::uint32_t>(definition.key) > 255 ||
         static_cast<std::uint32_t>(definition.trigger) > 2)
@@ -23,7 +25,9 @@ EAction CActionSystem::RegisterAction(ActionDefinition definition)
         {
             return action.definition.key == definition.key &&
                    action.definition.trigger == definition.trigger &&
-                   action.definition.context == definition.context ? action.id : EAction::NULL_ACTION;
+                   action.definition.context == definition.context &&
+                   action.definition.label == definition.label &&
+                   action.definition.russianLabel == definition.russianLabel ? action.id : EAction::NULL_ACTION;
         }
     }
     if (m_actions.size() == nfs::action_registry::kMaxAddedActions)
@@ -32,7 +36,7 @@ EAction CActionSystem::RegisterAction(ActionDefinition definition)
     }
     // 138 is the game's not-found sentinel, never allocate it.
     const auto id = static_cast<EAction>(139 + m_actions.size());
-    m_actions.push_back({id, std::move(definition)});
+    m_actions.push_back({id, std::move(definition), nullptr, {}});
     return id;
 }
 
@@ -47,8 +51,7 @@ const RegisteredAction* CActionSystem::FindAction(EAction id) const
 
 std::string CActionSystem::KeyName(EAction id) const
 {
-    const auto* action = FindAction(id);
-    return action ? CInputSystem::KeyName(action->definition.key) : "-";
+    return nfs::RegisteredActionKeyName(id);
 }
 
 bool CActionSystem::Invoke(EAction action, float value, std::int32_t slot)

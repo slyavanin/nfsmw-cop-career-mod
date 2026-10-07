@@ -20,6 +20,16 @@ struct ActionDefinition
     ActionTrigger trigger;
     EInputKey key;
     std::string context = "InputPlayer";
+    std::string label;
+    std::wstring russianLabel;
+};
+struct PressActionDefinition
+{
+    std::string name;
+    std::string label;
+    EInputKey key;
+    std::wstring russianLabel;
+    std::string context = "InputPlayer";
 };
 struct RegisteredAction
 {
@@ -55,12 +65,12 @@ public:
     EAction RegisterAction(ActionDefinition definition);
     // Callback shares the listener lifetime: RemoveListener disconnects it.
     template<class Receiver>
-    EAction RegisterPress(std::string name, EInputKey key, Receiver* receiver,
-                          void (Receiver::*handler)(const ActionEvent&),
-                          std::string context = "InputPlayer")
+    EAction RegisterPress(PressActionDefinition definition, Receiver* receiver,
+                          void (Receiver::*handler)(const ActionEvent&))
     {
         if (!receiver || !handler || m_registrationClosed) return EAction::NULL_ACTION;
-        const auto id = RegisterAction({std::move(name), ActionTrigger::Press, key, std::move(context)});
+        const auto id = RegisterAction({std::move(definition.name), ActionTrigger::Press, definition.key,
+            std::move(definition.context), std::move(definition.label), std::move(definition.russianLabel)});
         if (id == EAction::NULL_ACTION) return id;
         for (auto& action : m_actions)
         {

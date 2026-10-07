@@ -4,12 +4,12 @@ namespace cpa::runtime
 {
 void CPursuitSystem::RegisterActions()
 {
-    const auto key = CInputSystem::FromVirtualKey(g_pGame->pPlatform->Configuration().m_nPursuitKey);
     m_startPursuitAction = g_pGame->pActions->RegisterPress(
-        "COPACTION_START_PURSUIT", key, this, &CPursuitSystem::OnActionStartPursuit
+        {"COPACTION_START_PURSUIT", "Start pursuit", EInputKey::H, L"Начать погоню"},
+        this, &CPursuitSystem::OnActionStartPursuit
     );
     if (m_startPursuitAction == EAction::NULL_ACTION)
-        g_pGame->pPlatform->DebugWrite("start pursuit action registration failed or binding disabled");
+        CPlatformSystem::LogMessage("start pursuit action registration failed or binding disabled");
 }
 
 void CPursuitSystem::OnActionStartPursuit(const ActionEvent& event)
