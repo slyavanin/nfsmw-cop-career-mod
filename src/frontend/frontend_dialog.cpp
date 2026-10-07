@@ -1,3 +1,5 @@
+#include "game/game.hpp"
+#include "platform/mw05/menu_functions.hpp"
 #include "frontend/frontend_dialog.hpp"
 #include "platform/mw05/frontend_dialog.hpp"
 #include "platform/mw05/constants.hpp"
@@ -20,30 +22,12 @@ using FrontendDialog = game::mw05::FrontendDialog;
 
 namespace
 {
-// 0x00598970 is the direct-text ONE-button wrapper (seven fixed args).
-// 0x00598BB0 always builds two buttons; its arguments are not style hashes.
-constexpr std::uint32_t kOkButtonLanguageHash = FrontendDialog::OkLanguage;
-// 0x0059842B selects Dialog.fng in frontend and InGameDialog.fng in-game
-// when the override is empty. A dialog request ID is allocated even when an
-// explicit package cannot be opened, so it does not prove screen visibility.
-constexpr char kDialogPackage[] = "";
 // Native dialog descriptor is copied before the asynchronous FNG startup.
 // Keep our literal until that package is ready; clear its localization binding.
 constexpr std::uintptr_t kCurrentDialogRequest = FrontendDialog::CurrentRequest;
 constexpr std::uint32_t kDialogBody = FrontendDialog::Body; // UIDialog::Refresh, 0x58F734/0x58F753.
 
-using TCreateDirectGenericDialog = std::uint32_t(CPA_CDECL*)(
-    const char* szOwnerPackage,
-    const char* szDialogPackage,
-    std::uint32_t nDialogType,
-    std::uint32_t nButtonLanguageHash,
-    std::uint32_t nButtonResponse,
-    std::uint32_t nDismissResponse,
-    const char* szFormat,
-    ...
-);
-
-TCreateDirectGenericDialog ResolveFactory()
+auto ResolveFactory() -> decltype(mw05::menu_functions::CreateOkDialog.Get())
 {
     const auto pFactory = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
         game::address::function::CreateDirectGenericDialog
@@ -59,7 +43,7 @@ TCreateDirectGenericDialog ResolveFactory()
     {
         return nullptr;
     }
-    return reinterpret_cast<TCreateDirectGenericDialog>(const_cast<std::uint8_t*>(pFactory));
+    return mw05::menu_functions::CreateOkDialog.Get();
 }
 } // namespace
 
@@ -100,16 +84,7 @@ CFrontendDialog::DialogRequest CFrontendDialog::RequestOkDialog(const char* szOw
     }
 
     return RememberDialog(
-        createDialog(
-            szOwnerPackage,
-            kDialogPackage,
-            1u,
-            kOkButtonLanguageHash,
-            DismissedMessage,
-            DismissedMessage,
-            "%s",
-            szText
-        ),
+        g_pGame->pHUD->CreateOkDialog(szOwnerPackage, szText, DismissedMessage),
         szText
     );
 }
@@ -140,35 +115,8 @@ CFrontendDialog::DialogRequest CFrontendDialog::RequestYesNoDialog(
     {
         return {};
     }
-    // Direct-text equivalent of the stock 0x007C1AE5 two-button call.
-    // Last fixed integer is the initially selected button (No).
-    using Create = std::uint32_t(CPA_CDECL*)(
-        const char*,
-        const char*,
-        std::uint32_t,
-        std::uint32_t,
-        std::uint32_t,
-        std::uint32_t,
-        std::uint32_t,
-        std::uint32_t,
-        std::uint32_t,
-        const char*,
-        ...
-    );
     return RememberDialog(
-        reinterpret_cast<Create>(const_cast<std::uint8_t*>(code))(
-            ownerPackage,
-            "",
-            1u,
-            game::dialog::YesLanguageHash,
-            game::dialog::NoLanguageHash,
-            yesResponse,
-            noResponse,
-            noResponse,
-            1u,
-            "%s",
-            text
-        ),
+        g_pGame->pHUD->CreateYesNoDialog(ownerPackage, text, yesResponse, noResponse),
         text
     );
 }

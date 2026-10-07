@@ -1,3 +1,4 @@
+#include "game/game.hpp"
 #include "frontend/icon_scroller_controller.hpp"
 #include "frontend/icon_scroller.hpp"
 #include "frontend/frontend_screen.hpp"
@@ -649,7 +650,8 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     {
         return false;
     }
-    if (!FEPackageView(static_cast<native::FEPackage*>(pPackage)).CloneAfter(
+    if (!g_pGame->pHUD->CloneMenuObjectAfter(
+        FEPackageView(static_cast<native::FEPackage*>(pPackage)),
         FEObjectView(static_cast<native::FEObject*>(pCloneTarget)),
         nTargetHash
     ))
@@ -700,7 +702,7 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
         return false;
     }
     const auto& descriptor = m_items[nItem].snapshot.Descriptor();
-    native::IconOption* pOption = IconOptionView::Create(
+    native::IconOption* pOption = g_pGame->pHUD->CreateMenuIconOption(
         descriptor.nIconHash,
         descriptor.nLanguageHash,
         descriptor.nAuxiliaryHash

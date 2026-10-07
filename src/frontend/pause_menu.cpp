@@ -140,12 +140,12 @@ void AddLeaveOption(Screen* screen)
             std::snprintf(nameBuffer, sizeof(nameBuffer), "option_%u", --previous);
             source = package.FindObject(hash(nameBuffer));
         }
-        if (!source.IsValid() || !package.CloneAfter(source, targetHash))
+        if (!source.IsValid() || !g_pGame->pHUD->CloneMenuObjectAfter(package, source, targetHash))
         {
             return;
         }
     }
-    const auto option = IconOptionView::Create(Profile::ExitIcon, Profile::ExitLabel, 0u);
+    const auto option = g_pGame->pHUD->CreateMenuIconOption(Profile::ExitIcon, Profile::ExitLabel, 0u);
     if (!option.IsValid())
     {
         return;

@@ -87,27 +87,10 @@ bool TextSource(void*, std::uint32_t key, const char*& text)
     }
     return false;
 }
-void Redraw(void* screen)
-{
-    auto* list = static_cast<std::uint8_t*>(screen) + kMenuList;
-    auto** vtable = Field<void**>(list, 0);
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(vtable[2])(list);
-}
 void UpdateRows(void* screen)
 {
     if (menu.screen != screen || menu.device != 1) return;
-    auto* list = static_cast<std::uint8_t*>(screen) + kMenuList;
-    const auto columns = Field<int>(screen, kMenuColumns);
-    for (std::size_t i = 0; i < menu.saved.size(); ++i)
-        for (int column = 0; column < 2; ++column)
-        {
-            auto* row = Native<void*(CPA_THISCALL*)(void*, int)>(kRowAt)(
-                list, static_cast<int>(kStockKeyboardRows + i) * columns + column);
-            if (!row) continue;
-            Native<void(CPA_CDECL*)(char*, int, int, bool)>(kFormatBinding)(
-                static_cast<char*>(row) + kRowText, 1, action_registry::kStockChannels + i, column == 0);
-        }
-    Redraw(screen);
+    g_pGame->pHUD->UpdateActionSettingsRows(screen, menu.saved.size());
 }
 void CPA_FASTCALL OnBuild(void* screen, void*)
 {
@@ -116,22 +99,12 @@ void CPA_FASTCALL OnBuild(void* screen, void*)
     menu.screen = screen;
     menu.device = Field<int>(screen, kMenuDevice);
     if (menu.device != 1) return;
-    auto* list = static_cast<std::uint8_t*>(screen) + kMenuList;
     for (std::size_t i = 0; i < Actions().size(); ++i)
     {
-        // Native rows are allocated/constructed exactly as in 52AD4C..52AE06.
-        for (int column = 0; column < 2; ++column)
-        {
-            auto* row = Native<void*(CPA_CDECL*)(std::size_t)>(kAllocate)(kRowSize);
-            if (!row) return;
-            Native<void*(CPA_THISCALL*)(void*, std::uint32_t)>(kRowConstruct)(row, LabelHash(i));
-            Native<void(CPA_CDECL*)(char*, int, int, bool)>(kFormatBinding)(
-                static_cast<char*>(row) + kRowText, 1, action_registry::kStockChannels + i, column == 0);
-            Native<void(CPA_THISCALL*)(void*, void*)>(kAppendRow)(list, row);
-        }
+        if (!g_pGame->pHUD->AppendActionSettingsRow(screen, LabelHash(i), action_registry::kStockChannels + i)) return;
         menu.saved.push_back(Read(i));
     }
-    Redraw(screen);
+    g_pGame->pHUD->RedrawActionSettings(screen);
 }
 void CPA_FASTCALL OnRefresh(void* screen, void*)
 {

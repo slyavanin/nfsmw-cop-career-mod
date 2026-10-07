@@ -5,27 +5,6 @@
 
 namespace cpa::nfs
 {
-IconOptionView IconOptionView::Create(std::uint32_t icon, std::uint32_t label, std::uint32_t auxiliary)
-{
-    using Allocate = void*(CPA_CDECL*)(std::size_t);
-    using Construct = native::IconOption*(CPA_THISCALL*)(
-        native::IconOption*,
-        std::uint32_t,
-        std::uint32_t,
-        std::uint32_t
-    );
-    const auto allocate = GameMemory::RebasedFunction<Allocate>(game::address::function::GameAllocate);
-    const auto construct = GameMemory::RebasedFunction<Construct>(game::address::function::ConstructIconOption);
-    if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(allocate)) || !GameMemory::IsExecutableAddress(
-            reinterpret_cast<const void*>(construct)
-        ))
-    {
-        return IconOptionView();
-    }
-    auto* memory = static_cast<native::IconOption*>(allocate(game::layout::IconOptionSize));
-    return IconOptionView(memory ? construct(memory, icon, label, auxiliary) : nullptr);
-}
-
 bool IconOptionView::IsValid() const
 {
     return GameMemory::IsReadable(m_object, game::layout::IconOptionSize);

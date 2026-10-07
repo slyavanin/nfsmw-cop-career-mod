@@ -97,6 +97,29 @@ void CHudSystem::SetPolicePlayerMinimapClassification(bool enabled)
     );
 }
 
+void CHudSystem::AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit) const
+{
+    if (!text || textCapacity <= 1)
+    {
+        return;
+    }
+    const float remaining = g_pGame->pPursuit->pBackup->BackupCountdownSeconds(pursuit);
+    if (!std::isfinite(remaining) || remaining <= 0.0f)
+    {
+        return;
+    }
+
+    static constexpr std::size_t kSuffixCapacity = 24;
+    char suffix[kSuffixCapacity]{};
+    wsprintfA(suffix, " - BACKUP %lds", static_cast<LONG>(std::ceil(remaining)));
+    const int length = lstrlenA(text);
+    if (length >= textCapacity - 1)
+    {
+        return;
+    }
+    lstrcpynA(text + length, suffix, textCapacity - length);
+}
+
 void CHudSystem::PrepareNativeTick()
 {
     TryActivatePendingPoliceHud();
@@ -424,7 +447,7 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
             {
                 wsprintfA(text, "POLICE %ld/%ld - PURSUE %.16s", objectiveArrests, requiredArrests, vehicleName);
             }
-            g_pGame->pPursuit->pBackup->AppendBackupCountdownToHudText(text, textCapacity, pursuit);
+            AppendBackupCountdownToHudText(text, textCapacity, pursuit);
             return true;
         }
         if (busted)
@@ -447,7 +470,7 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
         {
             wsprintfA(text, "TARGET %.16s - %s U%ld", vehicleName, inSight ? "PURSUED" : "EVADING", unitCount);
         }
-        g_pGame->pPursuit->pBackup->AppendBackupCountdownToHudText(text, textCapacity, pursuit);
+        AppendBackupCountdownToHudText(text, textCapacity, pursuit);
         return true;
     }
 
@@ -473,7 +496,8 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
             // Keep the string stable. Continuously embedding the live speed
             // made the stock message widget restart its transition on almost
             // every frame.
-            wsprintfA(text, "SPEEDING %.20s - H: PURSUE", vehicleName);
+            const auto key = g_pGame->pActions->KeyName(g_pGame->pPursuit->StartPursuitAction());
+            std::snprintf(text, textCapacity, "SPEEDING %.20s - %s: PURSUE", vehicleName, key.c_str());
         }
         return true;
     }

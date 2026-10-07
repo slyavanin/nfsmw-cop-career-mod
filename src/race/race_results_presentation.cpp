@@ -7,9 +7,9 @@
 #include "player/player_system.hpp"
 #include "frontend/frontend_system.hpp"
 #include "audio/sound_system.hpp"
+#include "hud/hud_system.hpp"
 
 #include <cstdio>
-#include <limits>
 
 namespace cpa::runtime
 {
@@ -111,22 +111,7 @@ void RaceResultsPresentation::ShowBossResult(
     const DWORD now = GetTickCount();
     if (m_stage == RacePresentationStage::BossMessage)
     {
-        const char* english = "SUSPECT IN CUSTODY. OPERATION COMPLETE.";
-        const wchar_t* russian = L"Подозреваемый задержан. Операция завершена.";
-        switch (boss.result)
-        {
-        case BossOperationResult::Escaped:
-            english = "SUSPECT EVADED. OPERATION FAILED.";
-            russian = L"Подозреваемый скрылся. Операция провалена.";
-            break;
-        case BossOperationResult::UnitDisabled:
-            english = "PATROL VEHICLE DISABLED. OPERATION FAILED.";
-            russian = L"Патрульный автомобиль выведен из строя. Операция провалена.";
-            break;
-        default:
-            break;
-        }
-        if (!hud.GetGenericMessage().RequestLocalized(english, russian, std::numeric_limits<int>::max()))
+        if (!context.hud.ShowBossOperationResult(hud, boss.result))
         {
             return;
         }
@@ -323,7 +308,7 @@ void RaceResultsPresentation::ShowResults(nfs::CHudWidgetArray& hud, const RaceP
 {
     if (m_stage == RacePresentationStage::DefeatMessage)
     {
-        const bool shown = hud.GetGenericMessage().RequestPoliceRaceDefeat();
+        const bool shown = context.hud.ShowPoliceRaceDefeat(hud);
         m_stage = shown ? RacePresentationStage::DefeatDelay : RacePresentationStage::Results;
         m_messageAt = GetTickCount();
         if (!shown)

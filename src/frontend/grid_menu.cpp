@@ -8,20 +8,6 @@ namespace cpa::nfs
 using Profile = game::mw05::MilestoneMenu;
 // Call only from a validated live screen callback after the menu installer
 // verifies the native entrypoints. A transition invalidates all these views.
-GridMenuOptionView GridMenuOptionView::Create(std::uint32_t icon, std::uint32_t language)
-{
-    using Allocate = void*(CPA_CDECL*)(std::size_t);
-    using Construct = native::GridMenuOption*(CPA_THISCALL*)(native::GridMenuOption*, std::uint32_t, std::uint32_t);
-    auto* option = static_cast<native::GridMenuOption*>(GameMemory::RebasedFunction<Allocate>(Profile::AllocateOption)(
-        Profile::OptionSize
-    ));
-    if (option)
-    {
-        GameMemory::RebasedFunction<Construct>(Profile::ConstructOption)(option, icon, language);
-    }
-    return GridMenuOptionView(option);
-}
-
 GridMenuOptionView GridMenuView::GetOption(unsigned index) const
 {
     using Get = native::GridMenuOption*(CPA_THISCALL*)(native::GridMenu*, int);

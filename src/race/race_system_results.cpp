@@ -16,11 +16,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
 {
     if (m_boss.briefingPending && !HasPendingResults())
     {
-        m_boss.briefingPending = !hud.GetGenericMessage().RequestLocalized(
-            "ARREST THE SUSPECT BEFORE THE FINISH LINE.",
-            L"Задержите подозреваемого до финиша.",
-            1
-        );
+        m_boss.briefingPending = !g_pGame->pHUD->ShowBossOperationBriefing(hud);
     }
     const RacePresentationContext context{
         *g_pGame->pPlatform,
@@ -28,6 +24,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         *g_pGame->pPlayer,
         *g_pGame->pFrontend,
         *g_pGame->pSound,
+        *g_pGame->pHUD,
         CurrentObjective()
     };
     m_results.Update(hud, m_boss, context);

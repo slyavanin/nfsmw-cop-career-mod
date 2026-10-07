@@ -17,6 +17,7 @@ namespace cpa::runtime
 {
 class CPlatformSystem;
 class CSoundSystem;
+class CHudSystem;
 
 // Borrowed only for one presentation pass. Native calls can change the world,
 // so each phase re-reads native status rather than retaining a status snapshot.
@@ -27,6 +28,7 @@ struct RacePresentationContext
     CPlayerSystem& player;
     CFrontendSystem& frontend;
     CSoundSystem& sound;
+    CHudSystem& hud;
     PoliceObjectiveSettings objective;
 };
 

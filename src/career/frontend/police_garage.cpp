@@ -152,7 +152,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
         }
         entries[availableCount++] = {keys[index], !g_pGame->pCareer->pFleet->IsUnlocked(bin, vehicles[index])};
     }
-    if (!selector.ReplaceCatalog(entries.data(), availableCount))
+    if (!g_pGame->pHUD->ReplaceCarSelectCatalog(screen, entries.data(), availableCount))
     {
         if (logMessage)
         {

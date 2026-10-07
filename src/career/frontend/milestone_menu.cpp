@@ -1,3 +1,4 @@
+#include "game/game.hpp"
 #include "frontend/frontend_screen.hpp"
 #include "career/frontend/milestone_menu.hpp"
 #include "career/frontend/ui_milestones.hpp"
@@ -276,7 +277,7 @@ void CPA_FASTCALL Build(void* screen, void*)
     {
         MilestoneMenuPresentation model;
         callbacks.present(i, model);
-        const auto option = GridMenuOptionView::Create(ResolveMilestoneIcon(screen, model.icon), 0u);
+        const auto option = g_pGame->pHUD->CreateGridMenuOption(ResolveMilestoneIcon(screen, model.icon), 0u);
         if (!option.GetNativeObject())
         {
             break;
