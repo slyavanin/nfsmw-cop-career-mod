@@ -5,6 +5,7 @@
 #include "career/career_system.hpp"
 #include "frontend/frontend_system.hpp"
 #include "hud/hud_system.hpp"
+#include "input/input_system.hpp"
 #include "ai/ai_system.hpp"
 #include "physics/physics_system.hpp"
 #include "player/player_system.hpp"
@@ -22,6 +23,7 @@ namespace cpa
 class CGame final
 {
     runtime::CPlatformSystem m_platform;
+    CInputSystem m_input;
     CResourceSystem m_resources;
     CFrontendSystem m_frontend;
     CWorldSystem m_world;
@@ -43,6 +45,7 @@ public:
     CGame& operator=(const CGame&) = delete;
 
     runtime::CPlatformSystem* const pPlatform = &m_platform;
+    CInputSystem* const pInput = &m_input;
     CResourceSystem* const pResources = &m_resources;
     CFrontendSystem* const pFrontend = &m_frontend;
     CWorldSystem* const pWorld = &m_world;

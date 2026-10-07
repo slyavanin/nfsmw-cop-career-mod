@@ -32,6 +32,9 @@ DWORD CGame::Initialize()
     // Retry the early audio hooks after startup, before installing gameplay hooks.
     InitializeVehicleAudio();
     InitializeFrontend();
+    pPlatform->DebugWrite(pInput->Install()
+        ? "native keyboard input events installed"
+        : "native keyboard input events unavailable: signature mismatch or hook failure");
 
     // Required systems initialize in native dependency order. Stop on the first
     // failure; optional hooks below are installed only after the player gate.

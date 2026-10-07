@@ -1,0 +1,58 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "WineDBG: Attach CopPlayerAlly.asi (Bottles)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${env:HOME}/.var/app/com.usebottles.bottles/data/bottles/bottles/Endless-Space/drive_c/Games/Need for Speed - Most Wanted/speed.exe",
+      "cwd": "${env:HOME}/.var/app/com.usebottles.bottles/data/bottles/bottles/Endless-Space/drive_c/Games/Need for Speed - Most Wanted",
+      "MIMode": "gdb",
+      "targetArchitecture": "x86",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "miDebuggerArgs": "-nx",
+      "miDebuggerServerAddress": "127.0.0.1:31337",
+      "debugServerPath": "/usr/bin/python3",
+      "debugServerArgs": "\"${workspaceFolder}/tools/debug/winedbg_server.py\" --pid \"${input:winePid}\" --port 31337",
+      "serverStarted": "target remote localhost:31337",
+      "filterStdout": true,
+      "filterStderr": true,
+      "serverLaunchTimeout": 45000,
+      "setupCommands": [
+        {
+          "text": "set architecture i386"
+        },
+        {
+          "text": "set breakpoint pending on"
+        },
+        {
+          "text": "set auto-solib-add off"
+        },
+        {
+          "text": "source ${workspaceFolder}/tools/debug/nfsmw_gdb.py"
+        }
+      ],
+      "customLaunchSetupCommands": [
+        {
+          "text": "-file-exec-and-symbols \"${env:HOME}/.var/app/com.usebottles.bottles/data/bottles/bottles/Endless-Space/drive_c/Games/Need for Speed - Most Wanted/speed.exe\""
+        },
+        {
+          "text": "-target-select remote 127.0.0.1:31337"
+        },
+        {
+          "text": "cpa-asi-symbols"
+        }
+      ],
+      "launchCompleteCommand": "exec-continue",
+      "externalConsole": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "winePid",
+      "type": "promptString",
+      "description": "Windows PID из WineDBG в hex (не Linux PID); auto — найти speed.exe",
+      "default": "auto"
+    }
+  ]
+}
