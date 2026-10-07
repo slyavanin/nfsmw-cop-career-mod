@@ -74,7 +74,6 @@ void CPlatformSystem::ApplyConfiguration(const Settings& settings)
     m_config.m_bDebugTargetOverlay = settings.general.debugTargetOverlay;
     m_config.m_dwRetargetInterval = settings.general.retargetIntervalMs;
 
-    m_config.m_nPursuitKey = settings.speedDetection.pursuitKey;
     m_config.m_fSpeedLimit = settings.speedDetection.speedLimitMetersPerSecond;
     m_config.m_fDetectionRange = settings.speedDetection.rangeMeters;
     m_config.m_fDetectionFOVCosine = settings.speedDetection.fieldOfViewCosine;

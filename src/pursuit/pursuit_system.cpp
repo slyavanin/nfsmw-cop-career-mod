@@ -83,6 +83,7 @@ void CPursuitSystem::ReconcileWorldAvailability()
 
 void CPursuitSystem::Reset()
 {
+    ClearStartPursuitRequest();
     m_targeting.ResetRaceCopAssignments();
     g_pGame->pPlayer->Session().Reset();
     m_pursuit.Reset();
@@ -324,9 +325,8 @@ void CPursuitSystem::UpdateController()
                 CancelOutgoingPolicePlayerPursuitRequest(g_pGame->pAI->GetCopManager().GetNativeObject());
                 DetachPlayerFromPursuit();
                 m_pursuit.FocusTarget() = nullptr;
-                const bool pursuitKeyWasDown = m_pursuit.GetDetection().m_bPursuitKeyWasDown;
                 m_pursuit.GetDetection() = {};
-                m_pursuit.GetDetection().m_bPursuitKeyWasDown = pursuitKeyWasDown;
+                ClearStartPursuitRequest();
                 m_pursuit.GetDetection().m_dwNextRequest =
                 GetTickCount() + g_pGame->pPlatform->Configuration().m_dwPursuitRequestCooldown;
                 m_pursuit.GetRequestTarget().Reset();
@@ -414,7 +414,7 @@ void CPursuitSystem::UpdateController()
             m_pursuit.GetDetection().m_dwCandidateSince = 0;
             m_pursuit.GetDetection().m_pAcceptedOffender = nullptr;
             m_pursuit.GetDetection().m_nAcceptedWorldGeneration = 0;
-            m_pursuit.GetDetection().m_bPursuitKeyWasDown = false;
+            ClearStartPursuitRequest();
             m_pursuit.GetDetection().m_dwNextRequest = 0;
             ResetBustedAiStopState();
             m_pursuit.PendingVehicle().Exchange(nullptr);
@@ -519,7 +519,7 @@ void CPursuitSystem::UpdateController()
         m_pursuit.GetDetection().m_dwCandidateSince = 0;
         m_pursuit.GetDetection().m_pAcceptedOffender = nullptr;
         m_pursuit.GetDetection().m_nAcceptedWorldGeneration = 0;
-        m_pursuit.GetDetection().m_bPursuitKeyWasDown = false;
+        ClearStartPursuitRequest();
         m_pursuit.GetDetection().m_dwNextRequest = 0;
         m_pursuit.PendingVehicle().Exchange(nullptr);
         m_nextTelemetryAt = 0;

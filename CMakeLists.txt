@@ -268,6 +268,19 @@ set(CPA_GAME_SOURCES
         src/input/native_callbacks.cpp
         src/platform/mw05/input.hpp
 
+        # mapped actions
+        src/action/action.hpp
+        src/action/action_listener.hpp
+        src/action/action_system.hpp
+        src/action/action_system.cpp
+        src/action/native_callbacks.cpp
+        src/action/native_registry.cpp
+        src/action/native_settings.cpp
+        src/action/native_settings.hpp
+        src/platform/mw05/action_settings.hpp
+        src/platform/mw05/action_registry.hpp
+        src/platform/mw05/action.hpp
+
         # physics
         src/physics/vehicle_events.hpp
         src/physics/vehicle_events.cpp
@@ -399,6 +412,7 @@ set(CPA_GAME_SOURCES
         src/pursuit/pursuit_enums.hpp
         src/pursuit/pursuit_state.hpp
         src/pursuit/pursuit_system_race.cpp
+        src/pursuit/pursuit_actions.cpp
         src/pursuit/pursuit_system.cpp
         src/pursuit/pursuit_system.hpp
         src/pursuit/arrest_listener.hpp

@@ -27,7 +27,6 @@ struct GeneralSettings
 
 struct SpeedDetectionSettings
 {
-    int pursuitKey = 'H';
     float speedLimitMetersPerSecond = settings_constant::DefaultSpeedLimitKph /
                                       settings_constant::KilometersPerHourPerMeterPerSecond;
     float rangeMeters = settings_constant::DefaultDetectionRangeMeters;

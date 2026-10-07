@@ -259,11 +259,9 @@ bool CRaceSystem::UpdateRaceArrestObjective(
     int raceMode
 )
 {
-    // Observe the edge even while joining/active or paused: holding H
-    // must not start another pursuit when the current target disappears.
-    const bool keyDown = (GetAsyncKeyState(g_pGame->pPlatform->Configuration().m_nPursuitKey) & platform::KeyDownMask)
-                         != 0;
-    const bool keyPressed = g_pGame->pPursuit->ObservePursuitKey(keyDown);
+    // Consume the command even while joining/active or paused. Native press
+    // mappings require a fresh press before another pursuit can start.
+    const bool keyPressed = g_pGame->pPursuit->ConsumeStartPursuitRequest();
     const bool raceActive = PoliceArrestRaceActive();
     const PoliceRaceRoster roster = ReadPoliceRaceRoster(playerSimable);
 

@@ -5,14 +5,6 @@
 
 namespace cpa::runtime
 {
-bool CPursuitSystem::ObservePursuitKey(bool down)
-{
-    auto& detection = m_pursuit.GetDetection();
-    const bool pressed = down && !detection.m_bPursuitKeyWasDown;
-    detection.m_bPursuitKeyWasDown = down;
-    return pressed;
-}
-
 bool CPursuitSystem::RefreshJoinRetry(DWORD now)
 {
     bool joinRetryBlocked = false;

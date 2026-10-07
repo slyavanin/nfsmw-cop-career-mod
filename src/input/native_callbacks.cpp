@@ -2,6 +2,7 @@
 #include "platform/calling_conventions.hpp"
 #include "platform/function_detour.hpp"
 #include "platform/mw05/input.hpp"
+#include "platform/mw05/action_registry.hpp"
 
 namespace cpa::nfs
 {
@@ -48,6 +49,7 @@ native::InputEvent* CPA_FASTCALL OnNextInputEvent(void* input, void*)
 
 void CPA_FASTCALL OnKeyboardUpdate(void* keyboard, void*)
 {
+    PrepareActionKeyboard(keyboard);
     reinterpret_cast<KeyboardUpdate>(keyboardUpdateDetour.trampoline)(keyboard);
     const auto* active = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(kApplicationActive));
     g_pGame->pInput->OnNativeKeyboardUpdated(GameMemory::IsReadable(active) && *active != 0);

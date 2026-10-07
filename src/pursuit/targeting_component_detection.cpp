@@ -142,14 +142,11 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
     DWORD now
 )
 {
-    const bool pursuitKeyDown = (GetAsyncKeyState(g_pGame->pPlatform->Configuration().m_nPursuitKey) &
-                                 platform::KeyDownMask) != 0;
-    const bool pursuitKeyPressed = pursuitKeyDown && !g_pGame->pPursuit->Pursuit().GetDetection().m_bPursuitKeyWasDown;
-    g_pGame->pPursuit->Pursuit().GetDetection().m_bPursuitKeyWasDown = pursuitKeyDown;
+    const bool pursuitKeyPressed = g_pGame->pPursuit->ConsumeStartPursuitRequest();
 
     const auto race = g_pGame->pRace->GetStatus();
-    // Restart recreates targets before the countdown ends. Consume the key
-    // edge above, but discard candidates and accepted requests until GO.
+    // Restart recreates targets before the countdown ends. Consume the action
+    // request above, but discard candidates and accepted requests until GO.
     const bool raceWaitingForStart = race.GetPlayMode() == nfs::eRPM_Racing && !race.IsRaceTimerRunning();
     if (g_pGame->pSound->IsGameAudioPaused() || raceWaitingForStart)
     {

@@ -27,6 +27,7 @@ CGame::CGame()
 
 CGame::~CGame()
 {
+    pActions->RemoveListener(pPursuit);
     pCareer->PoliceCareerProfile().RemoveListener(pCareer);
     pRace->RemoveListener(pHUD);
     pPursuit->RemoveListener(pHUD);

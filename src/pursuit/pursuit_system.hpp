@@ -1,5 +1,6 @@
 #pragma once
 #include "core/listeners.hpp"
+#include "action/action_listener.hpp"
 #include "pursuit/arrest_listener.hpp"
 #include "world/world_listener.hpp"
 #include "race/race_status.hpp"
@@ -30,8 +31,13 @@ enum class RacePursuitRequestResult
 
 // Owns pursuit rules, target selection, backup and world-transition cleanup.
 // Coordinates the gameplay update in the native callback order.
-class CPursuitSystem final : public IWorldListener
+class CPursuitSystem final : public IWorldListener, public IActionListener
 {
+    EAction m_startPursuitAction = EAction::NULL_ACTION;
+    bool m_startPursuitRequested = false;
+    std::uint64_t m_startPursuitSerial = 0;
+    std::uint32_t m_startPursuitGeneration = 0;
+    ActionSource m_startPursuitSource{};
     TargetingComponent m_targeting;
     BackupComponent m_backup;
     Listeners<IPoliceArrestListener> m_arrestListeners;
@@ -53,6 +59,7 @@ public:
 
     void OnWorldGenerationChanged(std::uint32_t previous, std::uint32_t) override
     {
+        m_startPursuitRequested = false;
         // Native detach must remain in its safe post-AICopManager phase.
         if (previous)
         {
@@ -88,7 +95,12 @@ public:
     }
 
     void ReleaseRaceArrests(const nfs::GRaceStatusView& race);
-    bool ObservePursuitKey(bool down);
+    void RegisterActions();
+    EAction StartPursuitAction() const { return m_startPursuitAction; }
+    void OnActionStartPursuit(const ActionEvent& event);
+    void OnActionsReset(const ActionSource& source) override;
+    bool ConsumeStartPursuitRequest();
+    void ClearStartPursuitRequest() { m_startPursuitRequested = false; }
     bool RefreshJoinRetry(DWORD now);
     void ReleaseResolvedRaceTarget();
     RacePursuitRequestResult TryStartRacePursuit(

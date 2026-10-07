@@ -6,6 +6,7 @@
 #include "frontend/frontend_system.hpp"
 #include "hud/hud_system.hpp"
 #include "input/input_system.hpp"
+#include "action/action_system.hpp"
 #include "ai/ai_system.hpp"
 #include "physics/physics_system.hpp"
 #include "player/player_system.hpp"
@@ -24,6 +25,7 @@ class CGame final
 {
     runtime::CPlatformSystem m_platform;
     CInputSystem m_input;
+    CActionSystem m_actions;
     CResourceSystem m_resources;
     CFrontendSystem m_frontend;
     CWorldSystem m_world;
@@ -46,6 +48,7 @@ public:
 
     runtime::CPlatformSystem* const pPlatform = &m_platform;
     CInputSystem* const pInput = &m_input;
+    CActionSystem* const pActions = &m_actions;
     CResourceSystem* const pResources = &m_resources;
     CFrontendSystem* const pFrontend = &m_frontend;
     CWorldSystem* const pWorld = &m_world;
