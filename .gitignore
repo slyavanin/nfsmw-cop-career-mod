@@ -28,7 +28,11 @@ __pycache__/
 
 # IDE and editor files
 /.vs/
-/.vscode/
+/.vscode/*
+!/.vscode/settings.json
+!/.vscode/extensions.json
+!/.vscode/tasks.json
+!/.vscode/launch.json
 /.idea/
 *.user
 *.suo

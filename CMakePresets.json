@@ -33,18 +33,56 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
+    },
+    {
+      "name": "mingw-relwithdebinfo",
+      "displayName": "Windows x86 RelWithDebInfo",
+      "inherits": "mingw-i686",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
+    },
+    {
+      "name": "mingw-minsizerel",
+      "displayName": "Windows x86 MinSizeRel",
+      "inherits": "mingw-i686",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "MinSizeRel"
+      }
     }
   ],
   "buildPresets": [
     {
       "name": "mingw-debug",
       "configurePreset": "mingw-debug",
-      "jobs": 4
+      "jobs": 4,
+      "targets": [
+        "CopPlayerAlly"
+      ]
     },
     {
       "name": "mingw-release",
       "configurePreset": "mingw-release",
-      "jobs": 4
+      "jobs": 4,
+      "targets": [
+        "CopPlayerAlly"
+      ]
+    },
+    {
+      "name": "mingw-relwithdebinfo",
+      "configurePreset": "mingw-relwithdebinfo",
+      "jobs": 4,
+      "targets": [
+        "CopPlayerAlly"
+      ]
+    },
+    {
+      "name": "mingw-minsizerel",
+      "configurePreset": "mingw-minsizerel",
+      "jobs": 4,
+      "targets": [
+        "CopPlayerAlly"
+      ]
     }
   ]
 }
