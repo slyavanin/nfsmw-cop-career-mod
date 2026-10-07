@@ -388,9 +388,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         m_pursuit.PendingVehicle().Exchange(nullptr);
         m_pursuit.FocusTarget() = nullptr;
         m_pursuit.GetDetection() = {};
-        m_pursuit.GetDetection().m_bPursuitKeyWasDown = (GetAsyncKeyState(
-                                                             g_pGame->pPlatform->Configuration().m_nPursuitKey
-                                                         ) & platform::KeyDownMask) != 0;
+        ClearStartPursuitRequest();
         m_pursuitContinuation.Reset();
         m_backup.ResetPoliceBackupObservation();
         ResetBustedAiStopState();

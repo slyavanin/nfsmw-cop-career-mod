@@ -792,18 +792,12 @@ bool CHudSystem::UpdateRacePanel()
                 target->vehicle
             ))
         {
-            char key[32]{};
-            const auto vk = g_pGame->pPlatform->Configuration().m_nPursuitKey;
-            const UINT scan = MapVirtualKeyA(vk, MAPVK_VK_TO_VSC);
-            if (!GetKeyNameTextA(static_cast<LONG>(scan << kKeyNameScanCodeShift), key, sizeof(key)))
-            {
-                std::snprintf(key, sizeof(key), "VK %02X", vk);
-            }
+            const auto key = g_pGame->pActions->KeyName(g_pGame->pPursuit->StartPursuitAction());
             std::snprintf(
                 model.action,
                 sizeof(model.action),
                 "[%s] %s",
-                key,
+                key.c_str(),
                 RaceLabel("START PURSUIT", L"НАЧАТЬ ПОГОНЮ").c_str()
             );
         }
@@ -898,16 +892,10 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
             static constexpr std::size_t kNameCapacity = 192;
             char name[kNameCapacity]{};
             g_pGame->pPursuit->FormatPoliceTargetLabel(*candidate, name, sizeof(name));
-            static constexpr std::size_t kKeyCapacity = 32;
-            char key[kKeyCapacity]{};
-            const UINT scan = MapVirtualKeyA(g_pGame->pPlatform->Configuration().m_nPursuitKey, MAPVK_VK_TO_VSC);
-            if (!GetKeyNameTextA(static_cast<LONG>(scan << kKeyNameScanCodeShift), key, sizeof(key)))
-            {
-                wsprintfA(key, "VK %02X", g_pGame->pPlatform->Configuration().m_nPursuitKey);
-            }
+            const auto key = g_pGame->pActions->KeyName(g_pGame->pPursuit->StartPursuitAction());
             static constexpr std::size_t kActionCapacity = 64;
             char action[kActionCapacity]{};
-            wsprintfA(action, "[%s] START PURSUIT", key);
+            std::snprintf(action, sizeof(action), "[%s] START PURSUIT", key.c_str());
             m_hud.UpdatePursuitRequest(name, action);
             return;
         }

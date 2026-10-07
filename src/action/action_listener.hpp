@@ -12,7 +12,7 @@ namespace cpa
 struct IActionListener
 {
     virtual ~IActionListener() = default;
-    virtual void OnAction(const ActionEvent& event) = 0;
+    virtual void OnAction(const ActionEvent&) {}
 
     // Clear any consumer-owned held state. A reset is not a physical release.
     // Also delivered when a queue is destroyed, even without ACTION_FLUSH.

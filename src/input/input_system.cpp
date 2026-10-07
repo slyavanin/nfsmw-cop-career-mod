@@ -1,8 +1,27 @@
 #include "input/input_system.hpp"
 #include "platform/mw05/input.hpp"
+#include <windows.h>
+#include <cstdio>
 
 namespace cpa
 {
+EInputKey CInputSystem::FromVirtualKey(std::uint32_t virtualKey)
+{
+    const UINT scan = MapVirtualKeyA(virtualKey, MAPVK_VK_TO_VSC_EX);
+    return static_cast<EInputKey>((scan & 0x7F) | ((scan & 0xFF00) ? 0x80 : 0));
+}
+
+std::string CInputSystem::KeyName(EInputKey key)
+{
+    const auto scan = static_cast<std::uint32_t>(key);
+    if (!scan || scan > 255) return "-";
+    char name[128]{};
+    const auto parameter = static_cast<LONG>(((scan & 0x7F) << 16) | ((scan & 0x80) << 17));
+    if (!GetKeyNameTextA(parameter, name, sizeof(name)))
+        std::snprintf(name, sizeof(name), "DIK %02X", static_cast<unsigned>(scan));
+    return name;
+}
+
 bool CInputSystem::Install()
 {
     if (!m_installed)

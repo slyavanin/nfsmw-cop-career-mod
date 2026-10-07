@@ -4,6 +4,7 @@
 #include "input/input_listener.hpp"
 
 #include <array>
+#include <string>
 #include <vector>
 
 namespace cpa
@@ -27,6 +28,8 @@ public:
     CInputSystem& operator=(const CInputSystem&) = delete;
 
     bool Install();
+    static EInputKey FromVirtualKey(std::uint32_t virtualKey);
+    static std::string KeyName(EInputKey key);
 
     void AddListener(IInputListener* listener)
     {

@@ -1,12 +1,64 @@
 #include "action/action_system.hpp"
 #include "platform/mw05/action.hpp"
+#include "platform/mw05/action_registry.hpp"
+#include "input/input_system.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace cpa
 {
+EAction CActionSystem::RegisterAction(ActionDefinition definition)
+{
+    if (m_registrationClosed || definition.name.empty() || definition.context.empty() ||
+        static_cast<std::uint32_t>(definition.key) == 0 ||
+        static_cast<std::uint32_t>(definition.key) > 255 ||
+        static_cast<std::uint32_t>(definition.trigger) > 2)
+    {
+        return EAction::NULL_ACTION;
+    }
+    for (const auto& action : m_actions)
+    {
+        if (action.definition.name == definition.name)
+        {
+            return action.definition.key == definition.key &&
+                   action.definition.trigger == definition.trigger &&
+                   action.definition.context == definition.context ? action.id : EAction::NULL_ACTION;
+        }
+    }
+    if (m_actions.size() == nfs::action_registry::kMaxAddedActions)
+    {
+        return EAction::NULL_ACTION;
+    }
+    // 138 is the game's not-found sentinel, never allocate it.
+    const auto id = static_cast<EAction>(139 + m_actions.size());
+    m_actions.push_back({id, std::move(definition)});
+    return id;
+}
+
+const RegisteredAction* CActionSystem::FindAction(EAction id) const
+{
+    for (const auto& action : m_actions)
+    {
+        if (action.id == id) return &action;
+    }
+    return nullptr;
+}
+
+std::string CActionSystem::KeyName(EAction id) const
+{
+    const auto* action = FindAction(id);
+    return action ? CInputSystem::KeyName(action->definition.key) : "-";
+}
+
+bool CActionSystem::Invoke(EAction action, float value, std::int32_t slot)
+{
+    return nfs::InvokeRegisteredAction(action, value, slot);
+}
+
 bool CActionSystem::Install()
 {
+    m_registrationClosed = true;
     if (!m_installed)
     {
         m_installed = nfs::InstallActionHooks();
@@ -16,11 +68,11 @@ bool CActionSystem::Install()
 
 void CActionSystem::OnNativeAction(EAction action, float value, ActionSource source)
 {
-    if (action == EAction::NULL_ACTION || action > EAction::ACTION_FLUSH)
+    if (action == EAction::NULL_ACTION || (action > EAction::ACTION_FLUSH && !FindAction(action)))
     {
         return;
     }
-    const auto state = action >= EAction::ACTION_PLUGGED
+    const auto state = action >= EAction::ACTION_PLUGGED && action <= EAction::ACTION_FLUSH
         ? EActionState::System
         : (value == 0.0f ? EActionState::Released : EActionState::Pressed);
     m_pending.push_back({{action, state, value, source}, false});
@@ -45,6 +97,7 @@ void CActionSystem::OnNativeUpdateCompleted()
         return;
     }
     m_dispatching = true;
+    ++m_updateSerial;
     std::vector<Notification> events;
     events.swap(m_pending);
     for (const auto& item : events)
@@ -67,7 +120,18 @@ void CActionSystem::OnNativeUpdateCompleted()
             }
             else
             {
-                listener.OnAction(item.event);
+                const auto* action = FindAction(item.event.action);
+                if (action && action->receiver == &listener && action->onPress &&
+                    item.event.state == EActionState::Pressed)
+                {
+                    // Copy before invoking: the callback may disconnect itself.
+                    const auto callback = action->onPress;
+                    callback(item.event);
+                }
+                else
+                {
+                    listener.OnAction(item.event);
+                }
             }
         });
     }

@@ -20,7 +20,6 @@ struct SPolicePursuitDetection
     DWORD m_dwCandidateSince = 0;
     native::ISimable* m_pAcceptedOffender = nullptr;
     std::uint32_t m_nAcceptedWorldGeneration = 0;
-    bool m_bPursuitKeyWasDown = false;
     DWORD m_dwNextRequest = 0;
 };
 

@@ -2,6 +2,7 @@
 #include "platform/calling_conventions.hpp"
 #include "platform/function_detour.hpp"
 #include "platform/mw05/action.hpp"
+#include "platform/mw05/action_registry.hpp"
 
 namespace cpa::nfs
 {
@@ -26,6 +27,14 @@ bool CPA_FASTCALL OnEnqueue(Queue* queue, void*, const native::ActionData* actio
     const bool accepted = reinterpret_cast<Enqueue>(enqueueDetour.trampoline)(queue, action);
     if (accepted && readable)
     {
+        // The stock keyboard skips polling when inactive. Do not publish a
+        // registered gameplay command from its last sampled device values.
+        if (g_pGame->pActions->FindAction(static_cast<EAction>(data.id)))
+        {
+            const auto* active = reinterpret_cast<const std::uint32_t*>(
+                GameMemory::Rebase(action_registry::kApplicationActive));
+            if (!GameMemory::IsReadable(active) || !*active) return accepted;
+        }
         g_pGame->pActions->OnNativeAction(static_cast<EAction>(data.id), data.value, source);
     }
     return accepted;
@@ -55,6 +64,7 @@ void CPA_FASTCALL OnDestroy(Queue* queue, void*)
 
 void CPA_FASTCALL OnUpdate(void* manager, void*)
 {
+    InitializeActionRegistry();
     reinterpret_cast<Update>(updateDetour.trampoline)(manager);
     g_pGame->pActions->OnNativeUpdateCompleted();
 }
@@ -72,6 +82,7 @@ bool InstallActionHooks()
     {
         return false;
     }
+    if (!InstallActionRegistryHooks()) return false;
     if (!updateDetour.Attach(kUpdate, reinterpret_cast<const void*>(&OnUpdate),
                              kUpdatePrefix, sizeof(kUpdatePrefix)) ||
         !resetDetour.Attach(kReset, reinterpret_cast<const void*>(&OnReset),
@@ -85,6 +96,7 @@ bool InstallActionHooks()
         destroyDetour.Restore();
         resetDetour.Restore();
         updateDetour.Restore();
+        RestoreActionRegistryHooks();
         return false;
     }
     return true;
