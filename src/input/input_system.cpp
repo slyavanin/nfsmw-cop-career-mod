@@ -12,18 +12,19 @@ bool CInputSystem::Install()
     return m_installed;
 }
 
-void CInputSystem::OnNativeInputEvent(InputKey key, EInputState state)
+void CInputSystem::OnNativeInputEvent(EInputKey key, EInputState state)
 {
-    if (key >= m_down.size())
+    const auto scanCode = static_cast<std::uint32_t>(key);
+    if (scanCode >= m_down.size())
     {
         return;
     }
     const bool down = state == EInputState::Pressed;
-    if (m_down[key] == down)
+    if (m_down[scanCode] == down)
     {
         return;
     }
-    m_down[key] = down;
+    m_down[scanCode] = down;
     m_pending.push_back({key, state});
 }
 
@@ -33,9 +34,9 @@ void CInputSystem::OnNativeKeyboardUpdated(bool focused)
     {
         // The stock update skips polling while inactive. Complete outstanding
         // presses once so a key released outside the game cannot stay latched.
-        for (InputKey key = 0; key < m_down.size(); ++key)
+        for (std::uint32_t scanCode = 0; scanCode < m_down.size(); ++scanCode)
         {
-            OnNativeInputEvent(key, EInputState::Released);
+            OnNativeInputEvent(static_cast<EInputKey>(scanCode), EInputState::Released);
         }
     }
 

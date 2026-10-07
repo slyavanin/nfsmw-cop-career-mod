@@ -12,7 +12,7 @@ class CInputSystem final
 {
     struct Event
     {
-        InputKey key;
+        EInputKey key;
         EInputState state;
     };
 
@@ -38,14 +38,15 @@ public:
         m_listeners.RemoveListener(listener);
     }
 
-    bool IsKeyDown(InputKey key) const
+    bool IsKeyDown(EInputKey key) const
     {
-        return key < m_down.size() && m_down[key];
+        const auto scanCode = static_cast<std::uint32_t>(key);
+        return scanCode < m_down.size() && m_down[scanCode];
     }
 
     // Native adapter entry points; events are copied before the queue reuses
     // its borrowed node. Holding a key produces no repeated Pressed events.
-    void OnNativeInputEvent(InputKey key, EInputState state);
+    void OnNativeInputEvent(EInputKey key, EInputState state);
     void OnNativeKeyboardUpdated(bool focused);
 };
 } // namespace cpa

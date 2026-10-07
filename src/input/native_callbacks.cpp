@@ -39,7 +39,8 @@ native::InputEvent* CPA_FASTCALL OnNextInputEvent(void* input, void*)
         if (device[2] == 1)
         {
             g_pGame->pInput->OnNativeInputEvent(
-                event->scanCode, event->action == 2 ? EInputState::Pressed : EInputState::Released);
+                static_cast<EInputKey>(event->scanCode),
+                event->action == 2 ? EInputState::Pressed : EInputState::Released);
         }
     }
     return event;
