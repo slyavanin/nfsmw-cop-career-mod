@@ -966,6 +966,10 @@ void CMainMenuFramework::OnMainMenuNotify(
     std::uint32_t nParam2
 )
 {
+    if (g_pGame->pFrontend->pDialog->HandleResponse(
+            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
+            pScreen, nMessage)) return;
+
     native::IconOption* pCurrentOption = nullptr;
     if (GameMemory::IsReadable(pScreen, game::layout::IconScrollerCurrentOption + sizeof(void*)))
     {

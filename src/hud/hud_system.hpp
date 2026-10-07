@@ -66,9 +66,9 @@ public:
 
     // CFrontendDialog validates arguments and factory signatures before calling,
     // then retains literal text until the requested package is ready.
-    std::uint32_t CreateOkDialog(const char* ownerPackage, const char* text, std::uint32_t dismissedMessage);
+    std::uint32_t CreateOkDialog(const char* ownerPackage, const char* text, std::uint32_t okResponse, std::uint32_t dismissResponse);
     std::uint32_t CreateYesNoDialog(const char* ownerPackage, const char* text,
-                                  std::uint32_t yesResponse, std::uint32_t noResponse);
+                                  std::uint32_t yesResponse, std::uint32_t noResponse, std::uint32_t dismissResponse);
 
     // Replaces the catalog and clears its selection pointer; allocation failure
     // leaves an empty list. Native menu contracts must already be validated.

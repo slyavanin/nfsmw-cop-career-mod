@@ -265,10 +265,13 @@ bool Select(unsigned index, const char* package)
     }
     if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining())
     {
-        g_pGame->pFrontend->pDialog->RequestOkDialog(
-            package,
-            Text("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str()
-        );
+        nfs::OkDialog dialog;
+        dialog.id = "finish_current_pursuit";
+        dialog.ownerPackage = package;
+        dialog.text = Text("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str();
+        dialog.onOk = [](void*) {}; // Informational: close without a gameplay action.
+        dialog.onDismiss = dialog.onOk;
+        g_pGame->pFrontend->pDialog->ShowOk(dialog);
         return true;
     }
     // Reopening the menu cancels an attempt still waiting for a racer. Never
@@ -282,10 +285,13 @@ bool Select(unsigned index, const char* package)
     }
     if (!nfs::LaunchPursuitLocation(package, ResolveMilestoneLocation(state.nCurrentBin - 1u)))
     {
-        g_pGame->pFrontend->pDialog->RequestOkDialog(
-            package,
-            Text("Unable to start this pursuit right now.", L"Сейчас не удалось начать погоню.").c_str()
-        );
+        nfs::OkDialog dialog;
+        dialog.id = "milestone_launch_unavailable";
+        dialog.ownerPackage = package;
+        dialog.text = Text("Unable to start this pursuit right now.", L"Сейчас не удалось начать погоню.").c_str();
+        dialog.onOk = [](void*) {}; // Informational: close without a gameplay action.
+        dialog.onDismiss = dialog.onOk;
+        g_pGame->pFrontend->pDialog->ShowOk(dialog);
         return true; // A dialog now owns focus.
     }
     ++locationSequence;
@@ -336,10 +342,13 @@ void StartBountyPursuit(const char* package, std::uint32_t event)
     auto& profile = g_pGame->pCareer->PoliceCareerProfile();
     if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining())
     {
-        g_pGame->pFrontend->pDialog->RequestOkDialog(
-            package,
-            Text("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str()
-        );
+        nfs::OkDialog dialog;
+        dialog.id = "finish_current_pursuit";
+        dialog.ownerPackage = package;
+        dialog.text = Text("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str();
+        dialog.onOk = [](void*) {}; // Informational: close without a gameplay action.
+        dialog.onDismiss = dialog.onOk;
+        g_pGame->pFrontend->pDialog->ShowOk(dialog);
         return;
     }
     const auto identity = profile.ActiveIdentity();

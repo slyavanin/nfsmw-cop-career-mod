@@ -91,6 +91,10 @@ void CPA_FASTCALL BountyNotify(
     std::uint32_t param2
 )
 {
+    if (g_pGame->pFrontend->pDialog->HandleResponse(
+            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName(),
+            screen, message)) return;
+
     if (PoliceScreen(screen, "InGameBounty.fng", "SafehouseBounty.fng", Profile::BountyScreenExtent) && (
             message == Profile::Accept || message == Profile::Confirm || message == Profile::Launch))
     {
@@ -321,6 +325,10 @@ void CPA_FASTCALL Notify(
     std::uint32_t param2
 )
 {
+    if (g_pGame->pFrontend->pDialog->HandleResponse(
+            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName(),
+            screen, message)) return;
+
     using NotifyFn = void(CPA_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
     if (!Active(screen) || message == game::feng_message::PadBack)
     {

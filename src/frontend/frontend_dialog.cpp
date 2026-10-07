@@ -1,3 +1,4 @@
+#include "frontend/feng_manager.hpp"
 #include "game/game.hpp"
 #include "platform/mw05/menu_functions.hpp"
 #include "frontend/frontend_dialog.hpp"
@@ -7,6 +8,7 @@
 #include <windows.h>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include "frontend/feng_package.hpp"
 #include <cstring>
@@ -26,6 +28,9 @@ namespace
 // Keep our literal until that package is ready; clear its localization binding.
 constexpr std::uintptr_t kCurrentDialogRequest = FrontendDialog::CurrentRequest;
 constexpr std::uint32_t kDialogBody = FrontendDialog::Body; // UIDialog::Refresh, 0x58F734/0x58F753.
+// Private mod notification range. Tokens are never reused during the process.
+constexpr std::uint32_t ResponseBase = 0xCDA00000u;
+constexpr std::uint32_t ResponseLimit = 0x000FFFFFu;
 
 auto ResolveFactory() -> decltype(mw05::menu_functions::CreateOkDialog.Get())
 {
@@ -52,79 +57,98 @@ bool CFrontendDialog::IsSupported()
     return ResolveFactory() != nullptr;
 }
 
-void CFrontendDialog::OnPackageReady(const char* packageName)
+bool CFrontendDialog::OwnerIsCurrent() const
 {
-    if (!m_pendingRequest || !packageName || (lstrcmpiA(packageName, "Dialog.fng") && lstrcmpiA(
-                                                  packageName,
-                                                  "InGameDialog.fng"
-                                              )))
-    {
-        return;
-    }
+    return m_pending.owner && FEngManagerView::Get().FindPackage(
+        m_pending.description.ownerPackage.c_str()).GetNativeObject() == m_pending.owner;
+}
+
+void CFrontendDialog::Invalidate()
+{
+    auto callback = std::move(m_pending.description.onInvalidated);
+    m_pending = {};
+    if (callback) callback();
+}
+
+void CFrontendDialog::OnFrontendPackageStarting(const char* name)
+{
+    if (m_pending.owner && name && !lstrcmpiA(name, m_pending.description.ownerPackage.c_str())) Invalidate();
+}
+
+void CFrontendDialog::OnFrontendStartupCompleted()
+{
+    if (m_pending.owner && !OwnerIsCurrent()) Invalidate();
+}
+
+void CFrontendDialog::OnFrontendPackageReady(const char* name)
+{
+    if (!m_pending.request || !name || (lstrcmpiA(name, "Dialog.fng") && lstrcmpiA(name, "InGameDialog.fng"))) return;
+    if (!OwnerIsCurrent()) { Invalidate(); return; }
     const auto* current = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(kCurrentDialogRequest));
-    if (GameMemory::IsReadable(current) && *current == m_pendingRequest)
-    {
-        CFEngPackage package(packageName);
-        package.SetLiteralTextNode(kDialogBody, m_pendingText.c_str());
-    }
-    m_pendingRequest = 0;
-    m_pendingText.clear();
+    if (GameMemory::IsReadable(current) && *current == m_pending.request)
+        CFEngPackage(name).SetLiteralTextNode(kDialogBody, m_pending.description.text.c_str());
 }
 
-CFrontendDialog::DialogRequest CFrontendDialog::RequestOkDialog(const char* szOwnerPackage, const char* szText)
+bool CFrontendDialog::Prepare(const DialogDescription& dialog, DialogCallback yes, DialogCallback no)
 {
-    if (!szOwnerPackage || !*szOwnerPackage || !szText || !*szText)
-    {
-        return {};
-    }
-    const auto createDialog = ResolveFactory();
-    if (!createDialog)
-    {
-        return {};
-    }
-
-    return RememberDialog(
-        g_pGame->pHUD->CreateOkDialog(szOwnerPackage, szText, DismissedMessage),
-        szText
-    );
+    if (m_pending.owner && !OwnerIsCurrent()) Invalidate();
+    if (m_pending.owner || dialog.id.empty() || dialog.ownerPackage.empty() || dialog.text.empty() ||
+        m_responseSerial > ResponseLimit - 3) return false;
+    const auto owner = FEngManagerView::Get().FindPackage(dialog.ownerPackage.c_str());
+    if (!owner.IsValid()) return false;
+    m_pending.description = dialog;
+    m_pending.owner = owner.GetNativeObject();
+    m_pending.yes = std::move(yes);
+    m_pending.no = std::move(no);
+    m_pending.yesResponse = ResponseBase + ++m_responseSerial;
+    m_pending.noResponse = ResponseBase + ++m_responseSerial;
+    m_pending.dismissResponse = ResponseBase + ++m_responseSerial;
+    return true;
 }
 
-CFrontendDialog::DialogRequest CFrontendDialog::RequestYesNoDialog(
-    const char* ownerPackage,
-    const char* text,
-    std::uint32_t yesResponse,
-    std::uint32_t noResponse
-)
+CFrontendDialog::DialogRequest CFrontendDialog::CompleteRequest(std::uint32_t request)
 {
-    if (!ownerPackage || !*ownerPackage || !text || !*text)
-    {
-        return {};
-    }
-    const auto* code = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::CreateYesNoDialog
-    ));
-
-    if (!GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(
-            code,
-            sizeof(FrontendDialog::CreateYesNoDialogSignature)
-        ) || std::memcmp(
-            code,
-            FrontendDialog::CreateYesNoDialogSignature,
-            sizeof(FrontendDialog::CreateYesNoDialogSignature)
-        ))
-    {
-        return {};
-    }
-    return RememberDialog(
-        g_pGame->pHUD->CreateYesNoDialog(ownerPackage, text, yesResponse, noResponse),
-        text
-    );
-}
-
-CFrontendDialog::DialogRequest CFrontendDialog::RememberDialog(std::uint32_t request, const char* text)
-{
-    m_pendingRequest = request;
-    m_pendingText = request ? text : "";
+    if (!request) { m_pending = {}; return {}; }
+    m_pending.request = request;
     return {request};
+}
+
+CFrontendDialog::DialogRequest CFrontendDialog::ShowOk(const OkDialog& dialog)
+{
+    if (!dialog.onOk || !dialog.onDismiss || !ResolveFactory() || !Prepare(dialog, dialog.onOk, {})) return {};
+    return CompleteRequest(g_pGame->pHUD->CreateOkDialog(
+        m_pending.description.ownerPackage.c_str(), m_pending.description.text.c_str(),
+        m_pending.yesResponse, m_pending.dismissResponse));
+}
+
+CFrontendDialog::DialogRequest CFrontendDialog::ShowYesNo(const YesNoDialog& dialog)
+{
+    const auto* code = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
+        game::address::function::CreateYesNoDialog));
+    if (!dialog.onYes || !dialog.onNo || !dialog.onDismiss ||
+        !GameMemory::IsExecutableAddress(code) || !GameMemory::MatchesBytes(
+            code, FrontendDialog::CreateYesNoDialogSignature) ||
+        !Prepare(dialog, dialog.onYes, dialog.onNo)) return {};
+    return CompleteRequest(g_pGame->pHUD->CreateYesNoDialog(
+        m_pending.description.ownerPackage.c_str(), m_pending.description.text.c_str(),
+        m_pending.yesResponse, m_pending.noResponse, m_pending.dismissResponse));
+}
+
+bool CFrontendDialog::HandleResponse(const char* ownerPackage, void* sender, std::uint32_t message)
+{
+    if (message <= ResponseBase || message > ResponseBase + m_responseSerial) return false;
+    // Consume duplicate/stale replies without forwarding them to stock actions.
+    if (!m_pending.request || !sender || !ownerPackage ||
+        !GameMemory::IsReadable(ownerPackage, m_pending.description.ownerPackage.size() + 1) ||
+        lstrcmpiA(ownerPackage, m_pending.description.ownerPackage.c_str())) return true;
+    if (!OwnerIsCurrent()) { Invalidate(); return true; }
+    DialogCallback callback;
+    if (message == m_pending.yesResponse) callback = std::move(m_pending.yes);
+    else if (message == m_pending.noResponse) callback = std::move(m_pending.no);
+    else if (message == m_pending.dismissResponse) callback = std::move(m_pending.description.onDismiss);
+    else return true;
+    m_pending = {}; // Callback may open another dialog or destroy its owner.
+    if (callback) callback(sender);
+    return true;
 }
 } // namespace cpa::nfs

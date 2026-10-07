@@ -1,3 +1,4 @@
+#include "game/game.hpp"
 #include "frontend/icon_scroller.hpp"
 #include "frontend/frontend_screen.hpp"
 #include "resource/texture_info.hpp"
@@ -356,6 +357,10 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
     std::uint32_t nParam2
 )
 {
+    if (g_pGame->pFrontend->pDialog->HandleResponse(
+            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
+            pScreen, nMessage)) return;
+
     if (m_pActiveMenu && m_pActiveMenu->descriptor.pNotify)
     {
         m_pActiveMenu->descriptor.pNotify(m_pActiveMenu->descriptor.pContext, nMessage, pObject, nParam1, nParam2);

@@ -41,7 +41,6 @@ constexpr char kCareerCarSelectPackage[] = "Car_Select.fng";
 constexpr std::uintptr_t kActiveLanguage = game::address::global::ActiveLanguage;
 constexpr std::uintptr_t kActiveCharacterMap = game::address::global::ActiveCharacterMap;
 constexpr std::uintptr_t kEncodeFrontendText = game::address::function::EncodeFrontendText;
-constexpr std::uint32_t kDialogAccepted = nfs::CFrontendDialog::DismissedMessage;
 
 bool HasCompletedRacerPrologue()
 {
@@ -292,7 +291,14 @@ CPoliceCareerMenu::InputDisposition CPoliceCareerMenu::OnActivate(const nfs::CMa
 void CPoliceCareerMenu::RequestPrologueWarning(const char* packageName)
 {
     RefreshLocalizedText();
-    m_bPrologueWarningOpen = g_pGame->pFrontend->pDialog->RequestOkDialog(packageName, m_szPrologueWarning).Accepted();
+    nfs::OkDialog dialog;
+    dialog.id = "police_career_prologue_warning";
+    dialog.ownerPackage = packageName;
+    dialog.text = m_szPrologueWarning;
+    dialog.onOk = [this](void*) { m_bPrologueWarningOpen = false; };
+    dialog.onDismiss = dialog.onOk;
+    dialog.onInvalidated = [this] { m_bPrologueWarningOpen = false; };
+    m_bPrologueWarningOpen = g_pGame->pFrontend->pDialog->ShowOk(dialog).Accepted();
     Log(
         m_bPrologueWarningOpen
             ? "Police Career blocked: prologue warning queued (native context dialog, OK)"
@@ -329,10 +335,6 @@ void CPoliceCareerMenu::BeginCareerTransition(
 void CPoliceCareerMenu::OnNotify(const nfs::CMainMenuFramework::SNotification& notification)
 {
     RefreshLocalizedText();
-    if (notification.nMessage == kDialogAccepted)
-    {
-        m_bPrologueWarningOpen = false;
-    }
     const bool bAccept = notification.nMessage == game::feng_message::PadAccept || notification.nMessage ==
                          game::feng_message::ButtonPressed;
     if (notification.ePhase == nfs::CMainMenuFramework::ENotifyPhase::BeforeNative)
@@ -470,16 +472,6 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
 
 void CPoliceCareerMenu::OnNotifySubMenu(std::uint32_t nMessage)
 {
-    if (nMessage == kDialogAccepted && m_bSummaryOpen)
-    {
-        ++m_nSummaryPage;
-        if (ShowSummaryPage())
-        {
-            return;
-        }
-        m_bSummaryOpen = false;
-        m_nSummaryPage = 0u;
-    }
     if (nMessage == game::feng_message::PadBack)
     {
         m_bSummaryOpen = false;
@@ -545,7 +537,23 @@ bool CPoliceCareerMenu::ShowSummaryPage()
         return false;
     }
     BuildSummaryPage();
-    return g_pGame->pFrontend->pDialog->RequestOkDialog(kMainMenuSubPackage, m_szSummaryText).Accepted();
+    nfs::OkDialog dialog;
+    dialog.id = "police_career_summary";
+    dialog.ownerPackage = kMainMenuSubPackage;
+    dialog.text = m_szSummaryText;
+    dialog.onOk = [this](void*) { AdvanceSummaryPage(); };
+    dialog.onDismiss = dialog.onOk; // Preserve the existing close-to-next-page behavior.
+    dialog.onInvalidated = [this] { m_bSummaryOpen = false; m_nSummaryPage = 0u; };
+    return g_pGame->pFrontend->pDialog->ShowOk(dialog).Accepted();
+}
+
+void CPoliceCareerMenu::AdvanceSummaryPage()
+{
+    if (!m_bSummaryOpen) return;
+    ++m_nSummaryPage;
+    if (ShowSummaryPage()) return;
+    m_bSummaryOpen = false;
+    m_nSummaryPage = 0u;
 }
 
 void CPoliceCareerMenu::BuildSummaryPage()

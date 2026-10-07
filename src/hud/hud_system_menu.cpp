@@ -68,23 +68,23 @@ bool CHudSystem::CloneMenuObjectAfter(nfs::FEPackageView package, nfs::FEObjectV
     return package.FindObject(name).IsValid();
 }
 std::uint32_t CHudSystem::CreateOkDialog(
-    const char* ownerPackage, const char* text, std::uint32_t dismissedMessage)
+    const char* ownerPackage, const char* text, std::uint32_t okResponse, std::uint32_t dismissResponse)
 {
     // An empty override selects Dialog.fng or InGameDialog.fng for the current flow.
     // A request ID acknowledges the request, not visibility of the screen.
     return menu::CreateOkDialog(
         ownerPackage, "", 1u, game::mw05::FrontendDialog::OkLanguage,
-        dismissedMessage, dismissedMessage, "%s", text
+        okResponse, dismissResponse, "%s", text
     );
 }
 
 std::uint32_t CHudSystem::CreateYesNoDialog(
-    const char* ownerPackage, const char* text, std::uint32_t yesResponse, std::uint32_t noResponse)
+    const char* ownerPackage, const char* text, std::uint32_t yesResponse, std::uint32_t noResponse, std::uint32_t dismissResponse)
 {
     // Direct-text equivalent of stock call 0x007C1AE5; select No initially.
     return menu::CreateYesNoDialog(
         ownerPackage, "", 1u, game::dialog::YesLanguageHash, game::dialog::NoLanguageHash,
-        yesResponse, noResponse, noResponse, 1u, "%s", text
+        yesResponse, noResponse, dismissResponse, 1u, "%s", text
     );
 }
 
