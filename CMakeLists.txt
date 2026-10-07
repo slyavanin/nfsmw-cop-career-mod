@@ -261,6 +261,13 @@ set(CPA_GAME_SOURCES
         src/hud/race_results.cpp
         src/hud/race_results.hpp
 
+        # input
+        src/input/input_listener.hpp
+        src/input/input_system.hpp
+        src/input/input_system.cpp
+        src/input/native_callbacks.cpp
+        src/platform/mw05/input.hpp
+
         # physics
         src/physics/vehicle_events.hpp
         src/physics/vehicle_events.cpp
