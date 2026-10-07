@@ -3,9 +3,8 @@
 
 namespace cpa::nfs
 {
-// Native screen owns a toggle after AddToScreen. The supplied vtable must
-// remain valid until the game deletes the option; native delete is preserved.
-// Entry points and replacement table are checked by CQuickRaceOptions::Install.
+// Borrowed toggle created by CHudSystem::AddMenuToggle and owned by the native
+// screen. HUD validates and retains its replacement vtable for the game lifetime.
 class QuickRaceToggleView final
 {
 public:
@@ -14,9 +13,7 @@ public:
     {
     }
 
-    static QuickRaceToggleView Create(std::uintptr_t* table);
     bool IsValid() const;
-    void AddToScreen(void* screen) const;
     void MarkChanged() const;
     void SetText(const char* label, const char* value) const;
 

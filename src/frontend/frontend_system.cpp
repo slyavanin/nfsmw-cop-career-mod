@@ -1,3 +1,4 @@
+#include "frontend/frontend_database.hpp"
 #include "frontend/frontend_system.hpp"
 #include "game/game.hpp"
 #include "hud/police_hud.hpp"
@@ -7,10 +8,20 @@ namespace cpa
 {
 namespace
 {
-void ToggleQuickRaceRole()
+bool GetQuickRacePoliceMode()
+{
+    return g_pGame->pPlayer->QuickRaceRole() == PlayerRole::Police;
+}
+
+bool CanChangeQuickRacePoliceMode()
+{
+    return nfs::FrontendDatabaseView::Get().IsOfflineQuickRace();
+}
+
+void SetQuickRacePoliceMode(bool enabled)
 {
     auto& player = *g_pGame->pPlayer;
-    player.SetQuickRaceRole(player.QuickRaceRole() == PlayerRole::Police ? PlayerRole::Racer : PlayerRole::Police);
+    player.SetQuickRaceRole(enabled ? PlayerRole::Police : PlayerRole::Racer);
     g_pGame->pPlatform->LogMessage(
         player.QuickRaceRole() == PlayerRole::Police
             ? "Quick Race role selected: police"
@@ -18,24 +29,22 @@ void ToggleQuickRaceRole()
     );
 }
 
-void QuickRaceRoleText(const char*& label, const char*& value)
+void AddQuickRaceRoleOption(void* screen)
 {
-    static char labelBuffer[96]{};
-    static char valueBuffer[96]{};
-    const bool police = g_pGame->pPlayer->QuickRaceRole() == PlayerRole::Police;
-    label = "Player role";
-    value = police ? "Police" : "Racer";
-    const auto& language = *g_pGame->pFrontend->pLanguage;
-    if (language.IsLanguage(game::frontend_language::Russian))
+    runtime::MenuToggle toggle;
+    toggle.id = "quick_race_police_mode";
+    toggle.label = "Player role";
+    toggle.russianLabel = L"Роль игрока";
+    toggle.falseLabel = "Racer";
+    toggle.russianFalseLabel = L"Гонщик";
+    toggle.trueLabel = "Police";
+    toggle.russianTrueLabel = L"Полицейский";
+    toggle.getValue = &GetQuickRacePoliceMode;
+    toggle.onChanged = &SetQuickRacePoliceMode;
+    toggle.canChange = &CanChangeQuickRacePoliceMode;
+    if (!g_pGame->pHUD->AddMenuToggle(screen, toggle))
     {
-        if (language.EncodeText(L"Роль игрока", labelBuffer, sizeof(labelBuffer)))
-        {
-            label = labelBuffer;
-        }
-        if (language.EncodeText(police ? L"Полицейский" : L"Гонщик", valueBuffer, sizeof(valueBuffer)))
-        {
-            value = valueBuffer;
-        }
+        g_pGame->pPlatform->LogMessage("Quick Race role toggle creation failed");
     }
 }
 } // namespace
@@ -131,6 +140,6 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
 
 bool CFrontendSystem::InstallQuickRaceRoleOption()
 {
-    return m_quickRaceOptions.Install({&ToggleQuickRaceRole, &QuickRaceRoleText});
+    return m_quickRaceOptions.Install(&AddQuickRaceRoleOption);
 }
 } // namespace cpa

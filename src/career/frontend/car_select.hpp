@@ -70,9 +70,6 @@ public:
     CarSelectIterator GetEntries() const;
     bool SetSelectedLocked(bool locked) const;
 
-    // Native allocator and list ownership. Replaces the old list, clears its
-    // selection pointer, and leaves an empty list if allocation fails.
-    bool ReplaceCatalog(const CarSelectEntry* entries, std::size_t count) const;
     // Clamp the remembered index; invoke native selection only for a nonempty list.
     void RestoreSelection(std::size_t count) const;
 

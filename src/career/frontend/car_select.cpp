@@ -104,50 +104,6 @@ bool CarSelectView::SetSelectedLocked(bool locked) const
     return true;
 }
 
-bool CarSelectView::ReplaceCatalog(const CarSelectEntry* entries, std::size_t count) const
-{
-    if (!GetPackageName() || (!entries && count))
-    {
-        return false;
-    }
-    using Allocate = void*(CPA_CDECL*)(std::size_t);
-    const auto allocate = GameMemory::RebasedFunction<Allocate>(game::address::function::AllocateCarSelectNode);
-    CarSelectNode pending{};
-    pending.next = &pending;
-    pending.previous = &pending;
-    bool ready = true;
-    for (std::size_t i = 0; i < count; ++i)
-    {
-        auto* node = static_cast<CarSelectNode*>(allocate(sizeof(CarSelectNode)));
-        if (!node)
-        {
-            ready = false;
-            break;
-        }
-        *node = {};
-        node->key = entries[i].key;
-        node->locked = entries[i].locked;
-        CarSelectListView(&pending).Append(node);
-    }
-    auto* sentinel = reinterpret_cast<CarSelectNode*>(
-        static_cast<std::uint8_t*>(m_screen) + game::layout::CarSelectList);
-    CarSelectListView(sentinel).Clear();
-    game::Field<void*>(m_screen, game::layout::CarSelectSelectedNode) = nullptr;
-    if (!ready)
-    {
-        CarSelectListView(&pending).Clear();
-        return false;
-    }
-    while (pending.next != &pending)
-    {
-        CarSelectNode* node = pending.next;
-        pending.next = node->next;
-        node->next->previous = &pending;
-        CarSelectListView(sentinel).Append(node);
-    }
-    return true;
-}
-
 void CarSelectView::RestoreSelection(std::size_t count) const
 {
     auto& selection = game::Field<int>(m_screen, game::layout::CarSelectSelectionIndex);

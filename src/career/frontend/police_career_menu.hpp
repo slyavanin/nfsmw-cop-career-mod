@@ -80,6 +80,7 @@ private:
     bool OpenPoliceMotorPool();
     bool OpenSummary();
     bool ShowSummaryPage();
+    void AdvanceSummaryPage();
     void BuildSummaryPage();
     bool EnterNativeCareerFrontendMode();
     bool SwitchToPoliceBranch();

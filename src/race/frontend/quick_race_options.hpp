@@ -1,33 +1,21 @@
 #pragma once
 
 #include "platform/calling_conventions.hpp"
-#include "platform/mw05/quick_race_options.hpp"
-
-#include <array>
-
 namespace cpa::nfs
 {
-// Adds one native toggle row. The stock screen owns allocation, scrolling,
-// mouse hit testing and destruction; no screen/node is retained by the mod.
+// Hooks native Quick Race option setup; delegates custom row creation to the
+// supplied callback before stock selection. Does not retain screen pointers.
 class CQuickRaceOptions final
 {
 public:
-    struct Callbacks
-    {
-        void (*toggle)() = nullptr;
-        void (*text)(const char*& label, const char*& value) = nullptr;
-    };
-
-    bool Install(const Callbacks& callbacks);
+    // Called during native option setup, before selection and layout.
+    bool Install(void (*populate)(void* screen));
 
 private:
     static void CPA_FASTCALL Select(void* screen, void*, int index);
-    static void CPA_FASTCALL React(void* option, void*, const char* package, std::uint32_t message);
-    static void CPA_FASTCALL Refresh(void* option, void*);
 
     static CQuickRaceOptions* s_instance;
-    std::array<std::uintptr_t, mw05::quick_race_options::VirtualCount> m_vtable{};
-    Callbacks m_callbacks{};
+    void (*m_populate)(void* screen) = nullptr;
     bool m_installed = false;
 };
 } // namespace cpa::nfs

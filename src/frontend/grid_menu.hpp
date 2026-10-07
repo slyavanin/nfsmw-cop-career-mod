@@ -16,8 +16,6 @@ public:
     {
     }
 
-    static GridMenuOptionView Create(std::uint32_t icon, std::uint32_t language);
-
     native::GridMenuOption* GetNativeObject() const
     {
         return m_object;

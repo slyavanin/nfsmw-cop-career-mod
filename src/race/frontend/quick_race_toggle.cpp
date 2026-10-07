@@ -27,26 +27,10 @@ void SetLiteral(void* node, const char* text)
     }
 }
 } // namespace
-QuickRaceToggleView QuickRaceToggleView::Create(std::uintptr_t* table)
-{
-    void* option = Native<void*(CPA_CDECL*)(std::size_t)>(qr::Allocate)(qr::ToggleSize);
-    if (option)
-    {
-        Native<void*(CPA_THISCALL*)(void*, bool)>(qr::ConstructToggle)(option, true);
-        *static_cast<std::uintptr_t**>(option) = table;
-    }
-    return QuickRaceToggleView(option);
-}
 
 bool QuickRaceToggleView::IsValid() const
 {
     return GameMemory::IsReadable(m_object, qr::ToggleSize);
-}
-
-void QuickRaceToggleView::AddToScreen(void* screen) const
-{
-    // Native AddToggle creates labels/arrows, links the row, then calls Refresh.
-    Native<int(CPA_THISCALL*)(void*, void*, int)>(qr::AddToggle)(screen, m_object, 1);
 }
 
 void QuickRaceToggleView::MarkChanged() const

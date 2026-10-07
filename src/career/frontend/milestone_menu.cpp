@@ -1,3 +1,4 @@
+#include "game/game.hpp"
 #include "frontend/frontend_screen.hpp"
 #include "career/frontend/milestone_menu.hpp"
 #include "career/frontend/ui_milestones.hpp"
@@ -90,6 +91,10 @@ void CPA_FASTCALL BountyNotify(
     std::uint32_t param2
 )
 {
+    if (g_pGame->pFrontend->pDialog->HandleResponse(
+            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName(),
+            screen, message)) return;
+
     if (PoliceScreen(screen, "InGameBounty.fng", "SafehouseBounty.fng", Profile::BountyScreenExtent) && (
             message == Profile::Accept || message == Profile::Confirm || message == Profile::Launch))
     {
@@ -276,7 +281,7 @@ void CPA_FASTCALL Build(void* screen, void*)
     {
         MilestoneMenuPresentation model;
         callbacks.present(i, model);
-        const auto option = GridMenuOptionView::Create(ResolveMilestoneIcon(screen, model.icon), 0u);
+        const auto option = g_pGame->pHUD->CreateGridMenuOption(ResolveMilestoneIcon(screen, model.icon), 0u);
         if (!option.GetNativeObject())
         {
             break;
@@ -320,6 +325,10 @@ void CPA_FASTCALL Notify(
     std::uint32_t param2
 )
 {
+    if (g_pGame->pFrontend->pDialog->HandleResponse(
+            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName(),
+            screen, message)) return;
+
     using NotifyFn = void(CPA_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
     if (!Active(screen) || message == game::feng_message::PadBack)
     {

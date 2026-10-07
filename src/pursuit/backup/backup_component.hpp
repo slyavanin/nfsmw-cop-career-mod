@@ -23,7 +23,6 @@ public:
 
     void ResetPoliceBackupObservation();
     float BackupCountdownSeconds(native::IPursuit* pursuit) const;
-    void AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit) const;
     void BeginManagerObservation();
     void CompleteManagerObservation(native::AICopManager* nativeManager);
     int OnPursuitSupportRequest(native::IPursuit* pursuit);

@@ -251,6 +251,11 @@ set(CPA_GAME_SOURCES
         src/hud/hud_system.cpp
         src/hud/hud_system.hpp
         src/hud/hud_system_abilities.cpp
+        src/hud/hud_system_action_settings.cpp
+        src/hud/hud_system_menu.cpp
+        src/hud/hud_system_menu_toggle.cpp
+        src/hud/menu_toggle.hpp
+        src/hud/hud_system_race_messages.cpp
         src/hud/hud_widgets.cpp
         src/hud/hud_widgets.hpp
         src/hud/native_callbacks.cpp
@@ -348,6 +353,8 @@ set(CPA_GAME_SOURCES
         src/platform/function_detour.hpp
         src/platform/game_memory.cpp
         src/platform/game_memory.hpp
+        src/platform/native_function.hpp
+        src/platform/mw05/menu_functions.hpp
         src/platform/logger.cpp
         src/platform/logger.hpp
         src/platform/platform_constants.hpp

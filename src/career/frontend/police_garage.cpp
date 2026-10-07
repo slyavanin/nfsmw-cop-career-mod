@@ -36,8 +36,6 @@
 namespace cpa::career
 {
 constexpr std::uint32_t invalidKey = game::car_record::InvalidKey;
-constexpr std::uint32_t buyAccepted = 0x6F56DDB1u;
-constexpr std::uint32_t buyCancelled = 0x6F56DDB2u;
 
 static void* NativeProfile()
 {
@@ -152,7 +150,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
         }
         entries[availableCount++] = {keys[index], !g_pGame->pCareer->pFleet->IsUnlocked(bin, vehicles[index])};
     }
-    if (!selector.ReplaceCatalog(entries.data(), availableCount))
+    if (!g_pGame->pHUD->ReplaceCarSelectCatalog(screen, entries.data(), availableCount))
     {
         if (logMessage)
         {
@@ -271,20 +269,11 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
     {
         return false;
     }
+    if (g_pGame->pFrontend->pDialog->HandleResponse(Package(screen), screen, message)) return true;
     if (GuardServiceVehicleSale(screen, message) || HandleNotice(screen, message))
     {
         return true;
     }
-    if (message == buyCancelled)
-    {
-        pendingAcquisition = {};
-        return true;
-    }
-    if (message == buyAccepted)
-    {
-        return ConfirmVehicleAcquisition(screen);
-    }
-
     if (!Dealer() || !Package(screen))
     {
         return false;
@@ -321,15 +310,19 @@ bool CPoliceGarage::GuardServiceVehicleSale(void* screen, std::uint32_t message)
             static constexpr std::size_t kTextCapacity = 256;
             char text[kTextCapacity]{};
             noticeScreen = screen;
-            const auto dialogRequest = g_pGame->pFrontend->pDialog->RequestOkDialog(
-                Package(screen),
-                Text(
+            nfs::OkDialog dialog;
+            dialog.id = "last_service_vehicle";
+            dialog.ownerPackage = Package(screen);
+            dialog.text = Text(
                     "You cannot sell your last available service vehicle.",
                     L"Нельзя продать последний доступный автомобиль для службы.",
                     text,
                     sizeof(text)
-                )
-            );
+                );
+            dialog.onOk = [this](void*) { noticeOpen = false; };
+            dialog.onDismiss = dialog.onOk;
+            dialog.onInvalidated = [this] { noticeOpen = false; };
+            const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowOk(dialog);
             noticeOpen = dialogRequest.Accepted();
         }
         return true;
@@ -339,11 +332,6 @@ bool CPoliceGarage::GuardServiceVehicleSale(void* screen, std::uint32_t message)
 
 bool CPoliceGarage::HandleNotice(void* screen, std::uint32_t message)
 {
-    if (noticeOpen && noticeScreen == screen && message == nfs::CFrontendDialog::DismissedMessage)
-    {
-        noticeOpen = false;
-        return true;
-    }
     if (noticeOpen && noticeScreen == screen && (
             message == game::feng_message::PadAccept || message == game::feng_message::ButtonPressed))
     {
@@ -394,9 +382,10 @@ bool CPoliceGarage::ConfirmVehicleAcquisition(void* screen)
     const bool acquired = result.garageReady && (
                               (result.issuedVehicleMask | result.existingVehicleMask) & (1u << index));
     noticeScreen = screen;
-    const auto dialogRequest = g_pGame->pFrontend->pDialog->RequestOkDialog(
-        Package(screen),
-        acquired
+    nfs::OkDialog dialog;
+    dialog.id = "vehicle_acquisition_result";
+    dialog.ownerPackage = Package(screen);
+    dialog.text = acquired
             ? Text(
                 "Vehicle added to your garage. Price: $0.",
                 L"Автомобиль доступен в вашем гараже. Стоимость: 0.",
@@ -408,8 +397,11 @@ bool CPoliceGarage::ConfirmVehicleAcquisition(void* screen)
                 L"Не удалось получить автомобиль. Проверьте наличие места в гараже.",
                 text,
                 sizeof(text)
-            )
-    );
+            );
+    dialog.onOk = [this](void*) { noticeOpen = false; };
+    dialog.onDismiss = dialog.onOk;
+    dialog.onInvalidated = [this] { noticeOpen = false; };
+    const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowOk(dialog);
     noticeOpen = dialogRequest.Accepted();
     OnRefresh(screen);
     return true;
@@ -431,15 +423,19 @@ bool CPoliceGarage::RequestVehicleAcquisition(void* screen)
         ))
     {
         noticeScreen = screen;
-        const auto dialogRequest = g_pGame->pFrontend->pDialog->RequestOkDialog(
-            Package(screen),
-            Text(
+        nfs::OkDialog dialog;
+        dialog.id = "service_promotion_required";
+        dialog.ownerPackage = Package(screen);
+        dialog.text = Text(
                 "This vehicle requires a service promotion.",
                 L"Для получения этого автомобиля необходимо повышение по службе.",
                 text,
                 sizeof(text)
-            )
-        );
+            );
+        dialog.onOk = [this](void*) { noticeOpen = false; };
+        dialog.onDismiss = dialog.onOk;
+        dialog.onInvalidated = [this] { noticeOpen = false; };
+        const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowOk(dialog);
         noticeOpen = dialogRequest.Accepted();
         return true;
     }
@@ -447,12 +443,15 @@ bool CPoliceGarage::RequestVehicleAcquisition(void* screen)
     pendingAcquisition.nativeProfile = NativeProfile();
     pendingAcquisition.identity = profile->ActiveIdentity();
     pendingAcquisition.key = key;
-    const auto dialogRequest = g_pGame->pFrontend->pDialog->RequestYesNoDialog(
-        Package(screen),
-        Text("Acquire this service vehicle for $0?", L"Получить этот служебный автомобиль за 0?", text, sizeof(text)),
-        buyAccepted,
-        buyCancelled
-    );
+    nfs::YesNoDialog dialog;
+    dialog.id = "acquire_service_vehicle";
+    dialog.ownerPackage = Package(screen);
+    dialog.text = Text("Acquire this service vehicle for $0?", L"Получить этот служебный автомобиль за 0?", text, sizeof(text));
+    dialog.onYes = [this](void* owner) { ConfirmVehicleAcquisition(owner); };
+    dialog.onNo = [this](void*) { pendingAcquisition = {}; };
+    dialog.onDismiss = dialog.onNo;
+    dialog.onInvalidated = [this] { pendingAcquisition = {}; };
+    const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowYesNo(dialog);
     if (!dialogRequest.Accepted())
     {
         pendingAcquisition = {};

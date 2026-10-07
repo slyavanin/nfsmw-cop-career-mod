@@ -41,29 +41,6 @@ float BackupComponent::BackupCountdownSeconds(native::IPursuit* pursuit) const
     return std::isfinite(remaining) && remaining > 0.0f ? remaining : 0.0f;
 }
 
-void BackupComponent::AppendBackupCountdownToHudText(char* text, int textCapacity, native::IPursuit* pursuit) const
-{
-    if (!text || textCapacity <= 1)
-    {
-        return;
-    }
-    const float remaining = BackupCountdownSeconds(pursuit);
-    if (!std::isfinite(remaining) || remaining <= 0.0f)
-    {
-        return;
-    }
-
-    static constexpr std::size_t kSuffixCapacity = 24;
-    char suffix[kSuffixCapacity]{};
-    wsprintfA(suffix, " - BACKUP %lds", static_cast<LONG>(std::ceil(remaining)));
-    const int length = lstrlenA(text);
-    if (length >= textCapacity - 1)
-    {
-        return;
-    }
-    lstrcpynA(text + length, suffix, textCapacity - length);
-}
-
 BackupComponent::ObservationContext BackupComponent::RefreshObservationContext()
 {
     if (!g_pGame->pPursuit->PoliceRuntimeHooksActive())

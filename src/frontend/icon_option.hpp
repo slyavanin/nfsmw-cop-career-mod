@@ -16,8 +16,6 @@ public:
         return m_object;
     }
 
-    // Native allocation is transferred to the menu by AddOption.
-    static IconOptionView Create(std::uint32_t icon, std::uint32_t label, std::uint32_t auxiliary);
     bool IsValid() const;
     bool CanActivate() const;
     std::uint32_t GetIconHash() const;
