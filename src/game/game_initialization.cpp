@@ -35,6 +35,9 @@ DWORD CGame::Initialize()
     pPlatform->DebugWrite(pInput->Install()
         ? "native keyboard input events installed"
         : "native keyboard input events unavailable: signature mismatch or hook failure");
+    pPlatform->DebugWrite(pActions->Install()
+        ? "native mapped action events installed"
+        : "native mapped action events unavailable: signature mismatch or hook failure");
 
     // Required systems initialize in native dependency order. Stop on the first
     // failure; optional hooks below are installed only after the player gate.

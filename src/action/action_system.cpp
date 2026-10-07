@@ -1,0 +1,76 @@
+#include "action/action_system.hpp"
+#include "platform/mw05/action.hpp"
+
+#include <algorithm>
+
+namespace cpa
+{
+bool CActionSystem::Install()
+{
+    if (!m_installed)
+    {
+        m_installed = nfs::InstallActionHooks();
+    }
+    return m_installed;
+}
+
+void CActionSystem::OnNativeAction(EAction action, float value, ActionSource source)
+{
+    if (action == EAction::NULL_ACTION || action > EAction::ACTION_FLUSH)
+    {
+        return;
+    }
+    const auto state = action >= EAction::ACTION_PLUGGED
+        ? EActionState::System
+        : (value == 0.0f ? EActionState::Released : EActionState::Pressed);
+    m_pending.push_back({{action, state, value, source}, false});
+}
+
+void CActionSystem::OnNativeReset(ActionSource source)
+{
+    // The game discards pending native actions on reset. Do not subsequently
+    // publish their copied counterparts as if they were still actionable.
+    m_pending.erase(std::remove_if(m_pending.begin(), m_pending.end(),
+        [source](const Notification& item)
+        {
+            return item.event.source.queueId == source.queueId;
+        }), m_pending.end());
+    m_pending.push_back({{EAction::NULL_ACTION, EActionState::System, 0.0f, source}, true});
+}
+
+void CActionSystem::OnNativeUpdateCompleted()
+{
+    if (m_dispatching)
+    {
+        return;
+    }
+    m_dispatching = true;
+    std::vector<Notification> events;
+    events.swap(m_pending);
+    for (const auto& item : events)
+    {
+        m_listeners.NotifyListeners([this, &item](IActionListener& listener)
+        {
+            // A previous observer may have changed screen/world and destroyed
+            // this queue. Suppress the rest of its old batch, including delivery
+            // to later observers; the new reset is dispatched on the next pump.
+            if (std::any_of(m_pending.begin(), m_pending.end(), [&item](const Notification& pending)
+                {
+                    return pending.reset && pending.event.source.queueId == item.event.source.queueId;
+                }))
+            {
+                return;
+            }
+            if (item.reset)
+            {
+                listener.OnActionsReset(item.event.source);
+            }
+            else
+            {
+                listener.OnAction(item.event);
+            }
+        });
+    }
+    m_dispatching = false;
+}
+} // namespace cpa
