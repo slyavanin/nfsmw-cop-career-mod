@@ -286,7 +286,7 @@ void CGame::InitializePhysics()
 
 void CGame::InitializePoliceAI()
 {
-    pPlatform->GetHookInstaller().InstallSetCopGoalDetour();
+    pPlatform->GetHookInstaller().InstallStartCopPursuitDetour();
     pPlatform->GetHookInstaller().InstallScriptSpawnCopDetour();
 }
 

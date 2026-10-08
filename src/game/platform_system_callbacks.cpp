@@ -44,7 +44,7 @@ GameHookCallbacks CPlatformSystem::CreateHookCallbacks()
     callbacks.HookRacerBustedUpdateRanks = &HookRacerBustedUpdateRanks;
     callbacks.HookRacerDriveTaskUpdate = &HookRacerDriveTaskUpdate;
     callbacks.HookScriptSpawnCop = &HookScriptSpawnCop;
-    callbacks.HookSetCopGoal = &HookSetCopGoal;
+    callbacks.HookStartCopPursuit = &HookStartCopPursuit;
     callbacks.HookSetSoundControlFlag = &HookSetSoundControlFlag;
     callbacks.HookSoundAiSyncPursuit = &HookSoundAiSyncPursuit;
     callbacks.HookSoundAiUpdatePoliceVehicles = &HookSoundAiUpdatePoliceVehicles;

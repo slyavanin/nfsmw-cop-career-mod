@@ -40,6 +40,13 @@ endif ()
 set(CPA_GAME_SOURCES
 
         # ai
+        src/ai/ai_goal.hpp
+        src/ai/ai_action.hpp
+        src/ai/ai_state.hpp
+        src/ai/ai_target_kind.hpp
+        src/ai/ai_command_result.hpp
+        src/platform/mw05/ai.hpp
+        src/platform/mw05/ai.cpp
         src/ai/ai_system.cpp
         src/ai/ai_system.hpp
         src/ai/ai_target.cpp

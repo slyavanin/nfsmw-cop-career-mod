@@ -42,6 +42,30 @@ bool CAITarget::IsActive() const
     return IsValid() && game::GetField<std::uint8_t>(m_pNativeTarget, game::layout::PursuitTargetActive) != 0;
 }
 
+AITargetKind CAITarget::GetKind() const
+{
+    if (!IsValid())
+    {
+        return AITargetKind::Unknown;
+    }
+    if (!IsActive())
+    {
+        return AITargetKind::None;
+    }
+    return GetSimable() ? AITargetKind::Object : AITargetKind::Position;
+}
+
+bool CAITarget::ReadPosition(Vector3& position) const
+{
+    position = {};
+    if (!IsActive())
+    {
+        return false;
+    }
+    position = game::GetField<Vector3>(m_pNativeTarget, game::layout::PursuitTargetPosition);
+    return true;
+}
+
 void CAITarget::Acquire(native::ISimable* pSimable) const
 {
     if (!IsValid() || !pSimable || GetSimable() == pSimable)

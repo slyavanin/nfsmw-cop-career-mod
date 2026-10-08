@@ -40,7 +40,7 @@ public:
     bool InstallMusicFlowStopInteractiveDetour();
     bool InstallMusicFlowStartLicensedDetour();
     bool InstallEaxCopLostVisualHook();
-    bool InstallSetCopGoalDetour();
+    bool InstallStartCopPursuitDetour();
     bool InstallPoliceTakedownNotificationHook();
     bool InstallHudTickHook();
     bool InstallFEPackageStartupHook();

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "platform/mw05/types.hpp"
+#include "ai/ai_target_kind.hpp"
+#include "core/vector3.hpp"
 
 #include <array>
 #include <cstddef>
@@ -30,6 +32,8 @@ public:
     NativeType* GetNativeObject() const;
     native::ISimable* GetSimable() const;
     bool IsActive() const;
+    AITargetKind GetKind() const;
+    bool ReadPosition(Vector3& position) const;
     void Acquire(native::ISimable* simable) const;
     void Clear() const;
 

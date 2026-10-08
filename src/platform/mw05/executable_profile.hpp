@@ -336,7 +336,7 @@ inline constexpr std::uint8_t kExpectedDirectGenericDialogPrologue[] = {
     0x50
 };
 
-inline constexpr std::uint8_t kExpectedSetCopGoalPrologue[] = {0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF};
+inline constexpr std::uint8_t kExpectedStartCopPursuitPrologue[] = {0x53, 0x8B, 0xD9, 0x8B, 0x83, 0xF4, 0xF8, 0xFF, 0xFF};
 inline constexpr std::uint8_t kExpectedInitializeCarSfxPrologue[] = {0x8B, 0x44, 0x24, 0x04, 0x56, 0x8B, 0xF1};
 inline constexpr std::uint8_t kExpectedCreateCarSfxSirenPrologue[] = {
     0x8B,

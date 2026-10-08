@@ -611,7 +611,7 @@ void CPursuitSystem::UpdateController()
     }
 }
 
-void CPursuitSystem::OnSetCopGoal(
+void CPursuitSystem::OnStartCopPursuit(
     native::IPursuitAI* self,
     native::AITarget* requestedTarget,
     native::ISimable* requestedSimable
@@ -621,7 +621,7 @@ void CPursuitSystem::OnSetCopGoal(
     native::ISimable* playerSimable = nullptr;
     if (!IsPolicePlayerMode(&playerVehicle, &playerSimable))
     {
-        g_pGame->pPlatform->GetHooks().m_pSetCopGoal(self, requestedTarget, requestedSimable);
+        g_pGame->pPlatform->GetHooks().m_pStartCopPursuit(self, requestedTarget, requestedSimable);
         return;
     }
     // Native StartPursuit gives AITarget precedence over the simable argument.
@@ -630,7 +630,7 @@ void CPursuitSystem::OnSetCopGoal(
                                       : requestedSimable;
     if (candidate != playerSimable)
     {
-        g_pGame->pPlatform->GetHooks().m_pSetCopGoal(self, requestedTarget, requestedSimable);
+        g_pGame->pPlatform->GetHooks().m_pStartCopPursuit(self, requestedTarget, requestedSimable);
         return;
     }
     const IVehicleAIView copAi = g_pGame->pAI->GetPursuitAI(self).GetVehicleAI();

@@ -49,13 +49,13 @@ bool CPA_THISCALL CPlatformSystem::HookPlacePursuitCop(
     return placed;
 }
 
-void CPA_THISCALL CPlatformSystem::HookSetCopGoal(
+void CPA_THISCALL CPlatformSystem::HookStartCopPursuit(
     native::IPursuitAI* self,
     native::AITarget* requestedTarget,
     native::ISimable* requestedSimable
 )
 {
-    g_pGame->pPursuit->OnSetCopGoal(self, requestedTarget, requestedSimable);
+    g_pGame->pPursuit->OnStartCopPursuit(self, requestedTarget, requestedSimable);
 }
 
 void CPA_CDECL CPlatformSystem::HookScriptSpawnCop(
