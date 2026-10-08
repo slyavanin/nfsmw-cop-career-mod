@@ -82,7 +82,7 @@ RacerCreationResult RacerFactory::Create(
     std::uint32_t key,
     const Vector3& position,
     const Vector3& heading,
-    VehicleCustomization& customization,
+    CarCustomization& customization,
     const VehiclePerformance& performance,
     bool useStockSetup
 )

@@ -1,12 +1,13 @@
 #include "career/fe_career_record.hpp"
-#include "vehicle/customization/ride.hpp"
+#include "vehicle/car/customization/car_appearance.hpp"
+#include "vehicle/car/customization/customization_record.hpp"
 #include "platform/mw05/car_record.hpp"
 #include "career/player_car_database.hpp"
 #include "frontend/frontend_database.hpp"
-#include "vehicle/customization/car_model_attributes.hpp"
-#include "vehicle/customization/vehicle_customization.hpp"
-#include "vehicle/customization/pvehicle_attributes.hpp"
-#include "vehicle/car_type_database.hpp"
+#include "vehicle/car/car_model_attributes.hpp"
+#include "vehicle/car/customization/car_customization.hpp"
+#include "vehicle/car/pvehicle_attributes.hpp"
+#include "vehicle/car/car_type_database.hpp"
 
 #include <array>
 #include <cstring>
@@ -223,12 +224,12 @@ bool PlayerCarDatabaseView::ReadInstalledPart(std::uint32_t key, std::size_t slo
     return FECustomizationRecordView(FindCustomization(key)).ReadInstalledPart(slot, partIndex);
 }
 
-bool PlayerCarDatabaseView::ApplyRideParts(std::uint32_t key, const RideView& ride) const
+bool PlayerCarDatabaseView::ApplyAppearanceParts(std::uint32_t key, const CarAppearanceView& appearance) const
 {
     auto* record = FindCustomization(key);
     CarRecordSnapshot car;
-    int rideType = 0;
-    if (!record || !VehicleCustomization::IsAvailable() || !ReadCar(key, car) || !ride.ReadCarType(rideType))
+    int appearanceType = 0;
+    if (!record || !CarCustomization::IsAvailable() || !ReadCar(key, car) || !appearance.ReadCarType(appearanceType))
     {
         return false;
     }
@@ -237,12 +238,12 @@ bool PlayerCarDatabaseView::ApplyRideParts(std::uint32_t key, const RideView& ri
         std::uint32_t modelHash = 0;
         int carType = 0;
         if (!attributes.ReadModelNameHash(modelHash) || !CarTypeDatabaseView::Find(modelHash, carType) || carType !=
-            rideType)
+            appearanceType)
         {
             return false;
         }
     }
-    return FECustomizationRecordView(record).TryWriteInstalledParts(ride);
+    return FECustomizationRecordView(record).TryWriteInstalledParts(appearance);
 }
 
 bool PlayerCarDatabaseView::EnsureSourceRecord(

@@ -7,7 +7,7 @@
 
 namespace cpa::nfs
 {
-class RideView;
+class CarAppearanceView;
 
 struct CarRecordSnapshot final
 {
@@ -91,8 +91,8 @@ public:
     CareerCarCreateResult TryCreateCareerCar(std::uint32_t sourceKey) const;
     bool SetCareerVisibility(std::uint32_t key, bool visible) const;
     bool ReadInstalledPart(std::uint32_t key, std::size_t slot, std::int16_t& partIndex) const;
-    // Prepared ride for the same model; no live render/physics rebuild or save.
-    bool ApplyRideParts(std::uint32_t key, const RideView& ride) const;
+    // Prepared appearance for the same model; no live render/physics rebuild or save.
+    bool ApplyAppearanceParts(std::uint32_t key, const CarAppearanceView& appearance) const;
     // Initialize a stock source record off-list, then publish into a free slot.
     // Existing keys must match both identities. No career ownership is added.
     bool EnsureSourceRecord(std::uint32_t identityA, std::uint32_t identityB, std::uint32_t sourceKey) const;

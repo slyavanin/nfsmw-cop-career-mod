@@ -1,7 +1,8 @@
-#include "vehicle/customization/vehicle_customization.hpp"
-#include "vehicle/customization/pvehicle_attributes.hpp"
-#include "vehicle/customization/ride.hpp"
-#include "vehicle/car_type_database.hpp"
+#include "vehicle/car/customization/car_customization.hpp"
+#include "vehicle/car/pvehicle_attributes.hpp"
+#include "vehicle/car/customization/car_appearance.hpp"
+#include "vehicle/car/customization/customization_record.hpp"
+#include "vehicle/car/car_type_database.hpp"
 #include "platform/mw05/vehicle_customization.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/game_memory.hpp"
@@ -43,23 +44,23 @@ bool IsSupported()
 }
 } // namespace
 
-bool VehicleCustomization::IsAvailable()
+bool CarCustomization::IsAvailable()
 {
     static const bool available = IsSupported();
     return available;
 }
 
 // Same customization pipeline as the race participant factory at 5E8F5E.
-VehicleCustomizationStatus VehicleCustomization::GenerateRandom(std::uint32_t key)
+CarCustomizationStatus CarCustomization::GenerateRandomAppearance(std::uint32_t key)
 {
     Reset();
     if (!IsAvailable())
     {
-        return VehicleCustomizationStatus::Unsupported;
+        return CarCustomizationStatus::Unsupported;
     }
     if (!key)
     {
-        return VehicleCustomizationStatus::InvalidModel;
+        return CarCustomizationStatus::InvalidModel;
     }
     int type = Profile::InvalidCarType;
     {
@@ -67,29 +68,29 @@ VehicleCustomizationStatus VehicleCustomization::GenerateRandom(std::uint32_t ke
         std::uint32_t modelHash = 0;
         if (!attributes.ReadModelNameHash(modelHash) || !CarTypeDatabaseView::Find(modelHash, type))
         {
-            return VehicleCustomizationStatus::InvalidModel;
+            return CarCustomizationStatus::InvalidModel;
         }
-    } // Release native attribute references before constructing the ride.
+    } // Release native attribute references before constructing the appearance.
     alignas(4) std::uint8_t storage[Profile::RideSize]{};
-    const RideView ride(reinterpret_cast<native::Ride*>(storage));
-    ride.Initialize(type);
-    ride.RandomizeParts();
-    ride.RandomizePaint();
+    const CarAppearanceView appearance(reinterpret_cast<native::Ride*>(storage));
+    appearance.Initialize(type);
+    appearance.RandomizeParts();
+    appearance.RandomizePaint();
     const FECustomizationRecordView customization(reinterpret_cast<native::FECustomizationRecord*>(m_record.data()));
     customization.Initialize();
-    customization.WriteRide(ride);
+    customization.WriteAppearanceParts(appearance);
     m_modelKey = key;
-    return VehicleCustomizationStatus::Ready;
+    return CarCustomizationStatus::Ready;
 }
 
-void VehicleCustomization::Reset()
+void CarCustomization::Reset()
 {
     // FE record stores part indices and values; it owns no native allocations.
     m_modelKey = 0;
     m_record.fill(0);
 }
 
-native::FECustomizationRecord* VehicleCustomization::GetNativeObject()
+native::FECustomizationRecord* CarCustomization::GetNativeObject()
 {
     return m_modelKey ? reinterpret_cast<native::FECustomizationRecord*>(m_record.data()) : nullptr;
 }

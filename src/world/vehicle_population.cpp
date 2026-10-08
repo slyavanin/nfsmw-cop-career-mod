@@ -308,7 +308,7 @@ bool VehiclePopulation::EnsureNativeSupport()
         return false;
     }
     static const bool generationAvailable = OpponentGenerator::IsAvailable();
-    static const bool customizationAvailable = VehicleCustomization::IsAvailable();
+    static const bool customizationAvailable = CarCustomization::IsAvailable();
     static const bool creationAvailable = RacerFactory::IsAvailable();
     if (!generationAvailable || !customizationAvailable || !creationAvailable)
     {
@@ -639,11 +639,11 @@ void VehiclePopulation::CreateRacer(Racer& entry, bool requested, const UpdateFr
     {
         return;
     }
-    const auto customization = entry.customization.GenerateRandom(key);
-    if (customization != VehicleCustomizationStatus::Ready && !requested)
+    const auto customization = entry.customization.GenerateRandomAppearance(key);
+    if (customization != CarCustomizationStatus::Ready && !requested)
     {
         Logger::Write(
-            customization == VehicleCustomizationStatus::Unsupported
+            customization == CarCustomizationStatus::Unsupported
                 ? "freeroam customization deferred: unsupported native profile"
                 : "freeroam customization deferred: selected model has no supported ride",
             true
@@ -662,7 +662,7 @@ void VehiclePopulation::CreateRacer(Racer& entry, bool requested, const UpdateFr
         heading,
         entry.customization,
         desiredPerformance,
-        customization != VehicleCustomizationStatus::Ready
+        customization != CarCustomizationStatus::Ready
     );
     if (requested && creation.status == RacerCreationStatus::NativeFailure && !creation.simable.IsValid())
     {

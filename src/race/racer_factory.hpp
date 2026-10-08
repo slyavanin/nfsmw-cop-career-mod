@@ -1,6 +1,6 @@
 #pragma once
 
-#include "vehicle/customization/vehicle_customization.hpp"
+#include "vehicle/car/customization/car_customization.hpp"
 #include "vehicle/vehicle.hpp"
 
 namespace cpa::nfs
@@ -30,7 +30,7 @@ public:
         std::uint32_t modelKey,
         const Vector3& position,
         const Vector3& heading,
-        VehicleCustomization& customization,
+        CarCustomization& customization,
         const VehiclePerformance& desiredPerformance,
         bool useStockSetup = false
     );

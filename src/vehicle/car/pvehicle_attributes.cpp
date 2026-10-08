@@ -1,4 +1,4 @@
-#include "vehicle/customization/pvehicle_attributes.hpp"
+#include "vehicle/car/pvehicle_attributes.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/mw05/native.hpp"

@@ -528,18 +528,20 @@ set(CPA_GAME_SOURCES
         src/vehicle/spikeable.hpp
         src/vehicle/vehicle_navigation.cpp
         src/vehicle/vehicle_navigation.hpp
-        src/vehicle/customization/car_model_attributes.cpp
-        src/vehicle/customization/car_model_attributes.hpp
-        src/vehicle/customization/performance_parts.cpp
-        src/vehicle/customization/performance_parts.hpp
-        src/vehicle/customization/pvehicle_attributes.cpp
-        src/vehicle/customization/pvehicle_attributes.hpp
-        src/vehicle/customization/ride.cpp
-        src/vehicle/customization/ride.hpp
-        src/vehicle/customization/vehicle_customization.cpp
-        src/vehicle/customization/vehicle_customization.hpp
-        src/vehicle/car_type_database.cpp
-        src/vehicle/car_type_database.hpp
+        src/vehicle/car/car_model_attributes.cpp
+        src/vehicle/car/car_model_attributes.hpp
+        src/vehicle/car/customization/performance_parts.cpp
+        src/vehicle/car/customization/performance_parts.hpp
+        src/vehicle/car/pvehicle_attributes.cpp
+        src/vehicle/car/pvehicle_attributes.hpp
+        src/vehicle/car/customization/car_appearance.cpp
+        src/vehicle/car/customization/car_appearance.hpp
+        src/vehicle/car/customization/customization_record.cpp
+        src/vehicle/car/customization/customization_record.hpp
+        src/vehicle/car/customization/car_customization.cpp
+        src/vehicle/car/customization/car_customization.hpp
+        src/vehicle/car/car_type_database.cpp
+        src/vehicle/car/car_type_database.hpp
         src/vehicle/vehicle_instance.cpp
         src/vehicle/vehicle_instance.hpp
         src/vehicle/helicopter/helicopter.cpp

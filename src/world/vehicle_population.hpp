@@ -5,7 +5,7 @@
 
 #include "vehicle/vehicle.hpp"
 #include "world/world_vehicle_ref.hpp"
-#include "vehicle/customization/vehicle_customization.hpp"
+#include "vehicle/car/customization/car_customization.hpp"
 
 namespace cpa
 {
@@ -58,7 +58,7 @@ private:
         RacerState state = RacerState::Empty;
         std::uint32_t distantSince = 0;
         std::uint32_t nextPlacement = 0;
-        nfs::VehicleCustomization customization;
+        nfs::CarCustomization customization;
 
         void Reset()
         {

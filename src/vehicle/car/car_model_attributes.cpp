@@ -1,9 +1,9 @@
 #include "platform/mw05/car_model_attributes.hpp"
-#include "vehicle/customization/car_model_attributes.hpp"
-#include "vehicle/customization/pvehicle_attributes.hpp"
+#include "vehicle/car/car_model_attributes.hpp"
+#include "vehicle/car/pvehicle_attributes.hpp"
 
 #include <array>
-#include "vehicle/car_type_database.hpp"
+#include "vehicle/car/car_type_database.hpp"
 #include <cstring>
 #include "platform/calling_conventions.hpp"
 #include "platform/game_memory.hpp"

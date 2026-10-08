@@ -395,7 +395,7 @@ bool InstallPoliceMilestones()
 {
     return nfs::InstallMilestoneMenu(
         {
-            &Active,
+            &IsActive,
             &Present,
             &Select,
             &CanChallengeWarrant,

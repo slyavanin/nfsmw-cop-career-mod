@@ -1,6 +1,6 @@
 #pragma once
 #include "career/player_car_database.hpp"
-#include "vehicle/customization/performance_parts.hpp"
+#include "vehicle/car/customization/performance_parts.hpp"
 #include <cstdint>
 
 namespace cpa::nfs

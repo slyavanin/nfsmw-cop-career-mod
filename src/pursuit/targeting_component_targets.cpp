@@ -315,8 +315,9 @@ native::ISimable* TargetingComponent::SelectStableRacer(native::IVehicle* player
 bool TargetingComponent::IsTargetPresentInWorld(const PursuitTargetContext& target)
 {
     const auto vehicle = g_pGame->pWorld->ResolveVehicle(target.worldVehicle);
-    return vehicle.IsValid() && vehicle.IsActive() && !vehicle.IsDestroyed() && vehicle.GetNativeObject() == target.
-           vehicle && vehicle.GetSimable().GetNativeObject() == target.vehicle.GetNativeSimable();
+    return vehicle.IsValid() && vehicle.IsActive() && !vehicle.IsDestroyed() &&
+           vehicle.GetNativeObject() == target.vehicle.GetNativeVehicle() &&
+           vehicle.GetSimable().GetNativeObject() == target.vehicle.GetNativeSimable();
 }
 
 bool TargetingComponent::IsCurrentWorldTarget(const PursuitTargetContext& target, bool requireStable)

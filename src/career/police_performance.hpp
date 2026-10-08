@@ -4,7 +4,7 @@
 #include "career/police_career.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/function_detour.hpp"
-#include "vehicle/customization/performance_parts.hpp"
+#include "vehicle/car/customization/performance_parts.hpp"
 #include <array>
 
 namespace cpa::career

@@ -4,7 +4,7 @@
 #include "career/police_career_profile.hpp"
 #include "frontend/feng_package.hpp"
 #include "frontend/frontend_database.hpp"
-#include "vehicle/customization/car_model_attributes.hpp"
+#include "vehicle/car/car_model_attributes.hpp"
 #include "platform/mw05/native.hpp"
 #include "platform/mw05/car_record.hpp"
 
@@ -296,7 +296,7 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         records.SetCareerVisibility(car.key, visible);
         if (GetKnownSlot(car.vehicleKey, known) == missingSlot && visible)
         {
-            if (car.filterBits & game::mw05::GetCarRecord::CareerRecordBit)
+            if (car.filterBits & game::mw05::CarRecord::CareerRecordBit)
                 ++result.civilianAlreadyVisible;
             else
                 ++result.civilianRestored;

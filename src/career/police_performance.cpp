@@ -2,7 +2,7 @@
 #include "career/police_performance.hpp"
 #include "game/game.hpp"
 #include "frontend/frontend_database.hpp"
-#include "vehicle/customization/performance_parts.hpp"
+#include "vehicle/car/customization/performance_parts.hpp"
 #include <cstdio>
 #include <cwchar>
 
