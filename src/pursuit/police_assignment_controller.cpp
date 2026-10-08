@@ -24,17 +24,15 @@ void PoliceAssignmentController::RetargetAllCops(
 )
 {
     (void)playerVehicle;
-    native::IPursuit* pursuit = context.pursuit.GetPursuit(context.pursuit.Pursuit().NativePursuit()).IsValid()
-                                    ? context.pursuit.Pursuit().NativePursuit()
-                                    : nullptr;
-    native::AITarget* globalTarget = pursuit ? context.pursuit.GetPursuit(pursuit).GetTarget().GetNativeObject() : nullptr;
+    const auto pursuit = context.pursuit.GetPursuit(context.pursuit.Pursuit().NativePursuit());
+    const auto globalTarget = context.ai.GetTarget(pursuit.IsValid() ? pursuit.GetTarget().GetNativeObject() : nullptr);
     if (racer)
     {
-        context.ai.GetTarget(globalTarget).Acquire(racer);
+        globalTarget.Acquire(racer);
     }
-    else if (context.ai.GetTarget(globalTarget).GetSimable() == playerSimable)
+    else if (globalTarget.GetSimable() == playerSimable)
     {
-        context.ai.GetTarget(globalTarget).Clear();
+        globalTarget.Clear();
     }
     RepairCopTargets(context, playerSimable);
 }
@@ -182,10 +180,10 @@ bool PoliceAssignmentController::DispatchCopToTarget(
     {
         return false;
     }
-    ai.GetTarget().Acquire(target.simable);
-    if (ai.GetTarget().IsActive() && ai.GetTarget().GetSimable() == target.simable && manager.SetPursuitRequestVehicle(
-            vehicle
-        ))
+    const auto personalTarget = ai.GetTarget();
+    personalTarget.Acquire(target.simable);
+    if (personalTarget.IsActive() && personalTarget.GetSimable() == target.simable
+        && manager.SetPursuitRequestVehicle(vehicle))
     {
         ++target.assignedCops;
     }

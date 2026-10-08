@@ -35,6 +35,41 @@ CAITarget IPursuitView::GetTarget() const
     return CAITarget(function ? function(m_pNativePursuit) : nullptr);
 }
 
+PursuitDiagnosticState IPursuitView::GetDiagnosticState() const
+{
+    PursuitDiagnosticState state{};
+    if (!IsValid())
+    {
+        return state;
+    }
+    if (GameMemory::IsReadable(m_pNativePursuit, game::layout::PursuitCooldownSecondsRemaining + sizeof(float)))
+    {
+        state.participantsReadable = true;
+        state.participantCount = game::Field<int>(m_pNativePursuit, game::layout::PursuitNativePoliceCount);
+        state.cooldownSecondsRemaining =
+            game::Field<float>(m_pNativePursuit, game::layout::PursuitCooldownSecondsRemaining);
+    }
+    if (GameMemory::IsReadable(m_pNativePursuit, game::layout::PursuitPerpInSight + sizeof(std::uint8_t)))
+    {
+        state.perpInSight = game::Field<std::uint8_t>(m_pNativePursuit, game::layout::PursuitPerpInSight) ? 1 : 0;
+    }
+    return state;
+}
+
+PursuitTakedownDetails IPursuitView::GetTakedownDetails() const
+{
+    if (!IsValid()
+        || !GameMemory::IsReadable(
+            m_pNativePursuit, game::layout::PursuitRecentCopDestroyedType + sizeof(std::uint32_t)))
+    {
+        return {};
+    }
+    return {
+        game::Field<std::uint32_t>(m_pNativePursuit, game::layout::PursuitRecentCopDestroyedType),
+        game::Field<int>(m_pNativePursuit, game::layout::PursuitCopDestroyedBonusMultiplier),
+        game::Field<int>(m_pNativePursuit, game::layout::PursuitRecentCopDestroyedRepPoints)};
+}
+
 NFSPluginSDK::MW05::ISimable* IPursuitView::GetTargetSimable() const
 {
     return GetTarget().GetSimable();

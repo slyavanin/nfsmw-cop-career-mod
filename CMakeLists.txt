@@ -252,6 +252,8 @@ set(CPA_GAME_SOURCES
         src/hud/hud_system.hpp
         src/hud/hud_system_abilities.cpp
         src/hud/hud_system_action_settings.cpp
+        src/hud/action_settings_menu.cpp
+        src/hud/action_settings_menu.hpp
         src/hud/hud_system_menu.cpp
         src/hud/hud_system_menu_toggle.cpp
         src/hud/menu_toggle.hpp

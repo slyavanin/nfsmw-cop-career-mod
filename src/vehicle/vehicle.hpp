@@ -59,6 +59,9 @@ public:
     bool DisableSimplePhysics() const;
     IPursuitAIView GetPursuitAI() const;
     IPursuitView GetPursuit() const;
+    // Local field operations; these do not detach native pursuit participants.
+    bool ClearPursuitLink(bool& changed) const;
+    void ClearPursuitLinkIf(native::IPursuit* expected) const;
     CAITarget GetTarget() const;
     IVehicleView GetVehicle() const;
 

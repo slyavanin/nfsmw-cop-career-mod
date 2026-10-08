@@ -2,7 +2,7 @@
 #include "game/game.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/function_detour.hpp"
-#include "platform/mw05/action_settings.hpp"
+#include "platform/mw05/action_settings_functions.hpp"
 #include "platform/mw05/constants.hpp"
 
 #include <algorithm>
@@ -15,6 +15,8 @@ namespace cpa::nfs
 {
 namespace
 {
+namespace settings = action_settings::functions;
+
 using namespace action_settings;
 using Binding = action_registry::KeyBinding;
 using Channel = action_registry::KeyboardChannel;
@@ -43,7 +45,6 @@ template<class T> T& Field(void* p, std::size_t offset)
 {
     return *reinterpret_cast<T*>(static_cast<std::uint8_t*>(p) + offset);
 }
-template<class F> F Native(std::uintptr_t address) { return GameMemory::RebasedFunction<F>(address); }
 Bindings Read(std::size_t i)
 {
     Bindings result;
@@ -68,7 +69,7 @@ int ChannelIndex(int device, int row)
 }
 std::uint32_t LabelHash(std::size_t i)
 {
-    return Native<std::uint32_t(CPA_CDECL*)(const char*)>(kHashName)(Actions()[i].definition.name.c_str());
+    return settings::HashName(Actions()[i].definition.name.c_str());
 }
 bool TextSource(void*, std::uint32_t key, const char*& text)
 {
@@ -135,20 +136,20 @@ void CPA_FASTCALL OnCancel(void* screen, void*)
 }
 void CPA_FASTCALL OnDefaults(void* keyboard, void*)
 {
-    Native<void(CPA_THISCALL*)(void*)>(kDefaults)(keyboard);
+    settings::Defaults(keyboard);
     Defaults();
 }
 void CPA_FASTCALL OnCapture(void* keyboard, void*, int device, int row, bool primary)
 {
-    Native<void(CPA_THISCALL*)(void*, int, int, bool)>(kBeginCapture)(keyboard, device, ChannelIndex(device, row), primary);
+    settings::BeginCapture(keyboard, device, ChannelIndex(device, row), primary);
 }
 void CPA_FASTCALL OnClear(void* keyboard, void*, int device, int row, bool primary)
 {
-    Native<void(CPA_THISCALL*)(void*, int, int, bool)>(kClearBinding)(keyboard, device, ChannelIndex(device, row), primary);
+    settings::ClearBinding(keyboard, device, ChannelIndex(device, row), primary);
 }
 std::uint32_t CPA_CDECL OnLabel(int row)
 {
-    return Native<std::uint32_t(CPA_CDECL*)(int)>(kActionLabelHash)(ChannelIndex(menu.device, row));
+    return settings::ActionLabelHash(ChannelIndex(menu.device, row));
 }
 void CPA_FASTCALL OnCommit(void* keyboard, void*, void* event, const Binding* binding)
 {
@@ -178,7 +179,7 @@ void CPA_FASTCALL OnCommit(void* keyboard, void*, void* event, const Binding* bi
 
 std::uint8_t* CPA_CDECL OnWrite(std::uint8_t* begin, std::uint8_t* end)
 {
-    auto* next = Native<std::uint8_t*(CPA_CDECL*)(std::uint8_t*, std::uint8_t*)>(kWriteBindings)(begin, end);
+    auto* next = settings::WriteBindings(begin, end);
     if (next > end || static_cast<std::size_t>(end - next) < sizeof(Archive) + 16) return next;
     Archive archive{};
     archive.magic = kArchiveMagic;
@@ -195,7 +196,7 @@ std::uint8_t* CPA_CDECL OnWrite(std::uint8_t* begin, std::uint8_t* end)
 }
 std::uint8_t* CPA_CDECL OnRead(std::uint8_t* begin, std::uint8_t* end)
 {
-    auto* next = Native<std::uint8_t*(CPA_CDECL*)(std::uint8_t*, std::uint8_t*)>(kReadBindings)(begin, end);
+    auto* next = settings::ReadBindings(begin, end);
     Defaults();
     if (next > end || static_cast<std::size_t>(end - next) < sizeof(Archive) + 16) return next;
     Archive archive;
@@ -237,8 +238,7 @@ std::uint32_t CPA_FASTCALL OnSize(void* owner, void*, bool partial)
 }
 std::uint32_t CPA_CDECL OnReadSize(std::uint32_t value, int bits, int stream)
 {
-    const auto actual = Native<std::uint32_t(CPA_CDECL*)(std::uint32_t, int, int)>(kReadSizeValue)(
-        value, bits, stream);
+    const auto actual = settings::ReadSizeValue(value, bits, stream);
     auto* operation = *reinterpret_cast<void**>(GameMemory::Rebase(kSaveOperation));
     if (GameMemory::IsReadable(operation, 0xC4))
     {
@@ -333,11 +333,11 @@ std::string RegisteredActionKeyName(EAction id)
         const auto current = Read(i);
         char text[260]{};
         const bool primary = current[0].type != 0 || current[1].type == 0;
-        Native<void(CPA_CDECL*)(char*, int, int, bool)>(kFormatBinding)(text, 1, action_registry::kStockChannels + i, primary);
+        settings::FormatBinding(text, 1, action_registry::kStockChannels + i, primary);
         std::string result = text;
         if (current[0].type && current[1].type)
         {
-            Native<void(CPA_CDECL*)(char*, int, int, bool)>(kFormatBinding)(text, 1, action_registry::kStockChannels + i, false);
+            settings::FormatBinding(text, 1, action_registry::kStockChannels + i, false);
             result += " / ";
             result += text;
         }

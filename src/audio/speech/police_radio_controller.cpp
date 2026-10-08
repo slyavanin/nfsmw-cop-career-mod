@@ -133,8 +133,9 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
     std::uint32_t now
 )
 {
+    const nfs::IPursuitView pursuitView(pursuit);
     PoliceRadioStateUpdate update{};
-    const bool supportedPursuit = nfs::IPursuitView(pursuit).IsValid();
+    const bool supportedPursuit = pursuitView.IsValid();
 
     if (pursuitActive && supportedPursuit && !offenderBusted)
     {
@@ -247,7 +248,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
             native::SoundAI* soundAi = m_speech.ResolvePrimary(soundAiActivity);
             outcomeHeat_ = soundAi ? game::Field<int>(soundAi, game::layout::SoundAiHeat) : 1;
             outcomeHeat_ = outcomeHeat_ >= 1 && outcomeHeat_ <= 10 ? outcomeHeat_ : 1;
-            outcomeDuration_ = nfs::IPursuitView(pursuit).GetPursuitDuration();
+            outcomeDuration_ = pursuitView.GetPursuitDuration();
             if (!std::isfinite(outcomeDuration_) || outcomeDuration_ < 0.0f)
             {
                 outcomeDuration_ = 0.0f;
@@ -405,7 +406,8 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(native::Sound
     }
 
     native::IPursuit* selectedPursuit = Pursuit();
-    if (!nfs::IPursuitView(selectedPursuit).IsValid())
+    const nfs::IPursuitView pursuitView(selectedPursuit);
+    if (!pursuitView.IsValid())
     {
         return result;
     }
@@ -446,8 +448,8 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(native::Sound
     game::Field<native::IPursuit*>(soundAi, game::layout::SoundAiAiPursuit) = selectedPursuit;
     result.reboundNativeAiPursuit = result.nativeAiPursuit != selectedPursuit;
 
-    if (!nfs::IPursuitView(selectedPursuit).IsPerpBusted() && nfs::IPursuitView(selectedPursuit).GetPursuitStatus() !=
-        nfs::PursuitStatus::Busted && selectedPursuit != outcomePursuit_)
+    if (!pursuitView.IsPerpBusted() && pursuitView.GetPursuitStatus() != nfs::PursuitStatus::Busted
+        && selectedPursuit != outcomePursuit_)
     {
         auto& state = game::Field<int>(soundAi, game::layout::SoundAiPursuitState);
         auto& focus = game::Field<int>(soundAi, game::layout::SoundAiFocus);

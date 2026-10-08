@@ -39,21 +39,19 @@ bool TargetingComponent::IsSelectablePursuitTarget(const PursuitTargetContext& t
         return false;
     }
 
+    const auto pursuitView = g_pGame->pPursuit->GetPursuit(target.pursuit);
     if (policeRace)
     {
         if (g_pGame->pRace->IsResolvedRaceOpponent(target.simable))
         {
             return false;
         }
-        if (!g_pGame->pPursuit->GetPursuit(target.pursuit).IsValid())
+        if (!pursuitView.IsValid())
         {
             return true;
         }
-        if (g_pGame->pAI->GetTarget(g_pGame->pPursuit->GetPursuit(target.pursuit).GetTarget().GetNativeObject()).GetSimable()
-            != target.simable || cpa::nfs::IsCompletedPursuit(
-                g_pGame->pPursuit->GetPursuit(target.pursuit).GetPursuitStatus(),
-                g_pGame->pPursuit->GetPursuit(target.pursuit).IsPerpBusted()
-            ))
+        if (g_pGame->pAI->GetTarget(pursuitView.GetTarget().GetNativeObject()).GetSimable() != target.simable
+            || cpa::nfs::IsCompletedPursuit(pursuitView.GetPursuitStatus(), pursuitView.IsPerpBusted()))
         {
             return false;
         }
@@ -63,16 +61,12 @@ bool TargetingComponent::IsSelectablePursuitTarget(const PursuitTargetContext& t
         return true;
     }
 
-    if (!g_pGame->pPursuit->GetPursuit(target.pursuit).IsValid() || g_pGame->pAI->GetTarget(
-            g_pGame->pPursuit->GetPursuit(target.pursuit).GetTarget().GetNativeObject()
-        ).GetSimable() != target.simable)
+    if (!pursuitView.IsValid()
+        || g_pGame->pAI->GetTarget(pursuitView.GetTarget().GetNativeObject()).GetSimable() != target.simable)
     {
         return false;
     }
-    return !cpa::nfs::IsCompletedPursuit(
-        g_pGame->pPursuit->GetPursuit(target.pursuit).GetPursuitStatus(),
-        g_pGame->pPursuit->GetPursuit(target.pursuit).IsPerpBusted()
-    );
+    return !cpa::nfs::IsCompletedPursuit(pursuitView.GetPursuitStatus(), pursuitView.IsPerpBusted());
 }
 
 void TargetingComponent::RestorePreviousPursuitTarget(
@@ -437,16 +431,11 @@ PursuitTargetContext* TargetingComponent::SelectBalancedTarget(
         {
             continue;
         }
-        const bool hasOwnPursuit = g_pGame->pPursuit->GetPursuit(target.pursuit).IsValid() && g_pGame->pAI->GetTarget(
-                                       g_pGame->pPursuit->GetPursuit(target.pursuit).GetTarget().GetNativeObject()
-                                   ).GetSimable() == target.simable;
-        const auto status = hasOwnPursuit
-                                ? g_pGame->pPursuit->GetPursuit(target.pursuit).GetPursuitStatus()
-                                : PursuitStatus::Unknown;
-        if (hasOwnPursuit && cpa::nfs::IsCompletedPursuit(
-                status,
-                g_pGame->pPursuit->GetPursuit(target.pursuit).IsPerpBusted()
-            ))
+        const auto pursuitView = g_pGame->pPursuit->GetPursuit(target.pursuit);
+        const bool hasOwnPursuit = pursuitView.IsValid()
+            && g_pGame->pAI->GetTarget(pursuitView.GetTarget().GetNativeObject()).GetSimable() == target.simable;
+        const auto status = hasOwnPursuit ? pursuitView.GetPursuitStatus() : PursuitStatus::Unknown;
+        if (hasOwnPursuit && cpa::nfs::IsCompletedPursuit(status, pursuitView.IsPerpBusted()))
         {
             continue;
         }

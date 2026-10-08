@@ -60,6 +60,21 @@ bool SoundAIView::ReadVoiceActors(VoiceActorPair** begin, VoiceActorPair** end) 
     return true;
 }
 
+float SoundAIView::GetNearestCopDistance() const
+{
+    return game::Field<float>(m_object, game::layout::SoundAiNearestCopDistance);
+}
+
+int SoundAIView::GetCopObservationCount() const
+{
+    return game::Field<std::uint16_t>(m_object, game::layout::SoundAiCopObservationCount);
+}
+
+float SoundAIView::GetSpeedMph() const
+{
+    return game::Field<float>(m_object, game::layout::SoundAiPerpSpeedMph);
+}
+
 SoundAIView SoundAIView::FromActivity(native::IActivity* activity)
 {
     if (!IsSupportedActivity(activity))

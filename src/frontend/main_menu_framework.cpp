@@ -1040,8 +1040,9 @@ void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
     const char* szPackageName = nullptr;
     if (GameMemory::IsReadable(pScreen, game::layout::UIMainSize))
     {
-        pCurrentOption = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
-        pText = IconScrollerView(pScreen).GetPrimaryText().GetNativeObject();
+        const auto screen = IconScrollerView(pScreen);
+        pCurrentOption = screen.GetCurrentOption().GetNativeObject();
+        pText = screen.GetPrimaryText().GetNativeObject();
         szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName();
     }
 

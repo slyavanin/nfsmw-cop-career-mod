@@ -2,21 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "platform/mw05/layouts.hpp"
+#include "platform/mw05/car_select.hpp"
 
 namespace cpa::nfs
 {
-struct CarSelectNode final
-{
-    CarSelectNode* next;
-    CarSelectNode* previous;
-    std::uint32_t key;
-    std::uint8_t locked;
-    std::uint8_t padding[game::layout::CarSelectNodePadding];
-};
-
-static_assert(sizeof(CarSelectNode) == game::layout::CarSelectNodeSize);
-
 struct CarSelectEntry final
 {
     std::uint32_t key;
@@ -69,6 +58,7 @@ public:
     std::uint32_t GetSelectedKey() const;
     CarSelectIterator GetEntries() const;
     bool SetSelectedLocked(bool locked) const;
+    bool ReplaceCatalog(const CarSelectEntry* entries, std::size_t count) const;
 
     // Clamp the remembered index; invoke native selection only for a nonempty list.
     void RestoreSelection(std::size_t count) const;

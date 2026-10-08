@@ -238,6 +238,33 @@ IPursuitView IVehicleAIView::GetPursuit() const
     return IPursuitView(function ? function(ai) : nullptr);
 }
 
+bool IVehicleAIView::ClearPursuitLink(
+    bool& changed) const
+{
+    changed = false;
+    if (!GameMemory::IsReadable(m_pNativeAI, game::layout::VehicleAiPursuit + sizeof(void*)))
+    {
+        return false;
+    }
+    auto& pursuit = game::Field<native::IPursuit*>(m_pNativeAI, game::layout::VehicleAiPursuit);
+    changed = pursuit != nullptr;
+    if (changed)
+    {
+        pursuit = nullptr;
+    }
+    return true;
+}
+
+void IVehicleAIView::ClearPursuitLinkIf(
+    native::IPursuit* expected) const
+{
+    if (GameMemory::IsReadable(m_pNativeAI, game::layout::VehicleAiPursuit + sizeof(void*))
+        && game::Field<native::IPursuit*>(m_pNativeAI, game::layout::VehicleAiPursuit) == expected)
+    {
+        game::Field<native::IPursuit*>(m_pNativeAI, game::layout::VehicleAiPursuit) = nullptr;
+    }
+}
+
 CAITarget IVehicleAIView::GetTarget() const
 {
     auto* ai = GetNativeObject();

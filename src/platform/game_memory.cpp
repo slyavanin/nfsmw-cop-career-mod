@@ -79,8 +79,8 @@ bool GameMemory::IsExecutableProtection(DWORD protection)
 bool GameMemory::IsExecutableAddress(const void* address)
 {
     MEMORY_BASIC_INFORMATION region{};
-    return address && VirtualQuery(address, &region, sizeof(region)) && region.State == MEM_COMMIT &&
-           IsExecutableProtection(region.Protect);
+    return address && VirtualQuery(address, &region, sizeof(region)) && region.State == MEM_COMMIT
+        && !(region.Protect & (PAGE_GUARD | PAGE_NOACCESS)) && IsExecutableProtection(region.Protect);
 }
 
 bool GameMemory::IsExternalExecutableAddress(const void* address)

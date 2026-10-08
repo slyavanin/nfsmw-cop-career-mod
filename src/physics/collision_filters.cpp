@@ -177,14 +177,16 @@ void CPlayerBarrierFilter::CaptureLease(native::ISimable* player, native::RigidB
 
 void CPlayerBarrierFilter::ApplyExclusion(native::RigidBody* body, native::WCollider* collider)
 {
-    auto bodyMask = RigidBodyView(body).GetExclusionMask();
-    auto colliderMask = WColliderView(collider).GetExclusionMask();
+    const WColliderView colliderView(collider);
+    const RigidBodyView bodyView(body);
+    auto bodyMask = bodyView.GetExclusionMask();
+    auto colliderMask = colliderView.GetExclusionMask();
     if (!(bodyMask & kBarrierExclusion) || !(colliderMask & kBarrierExclusion))
     {
         bodyMask |= kBarrierExclusion;
         colliderMask |= kBarrierExclusion;
-        RigidBodyView(body).SetExclusionMask(bodyMask);
-        WColliderView(collider).SetExclusionMask(colliderMask);
+        bodyView.SetExclusionMask(bodyMask);
+        colliderView.SetExclusionMask(colliderMask);
         ClearCollisionCache(collider);
     }
 }
@@ -198,14 +200,16 @@ void CPlayerBarrierFilter::Restore(const ISimableView& currentPlayer)
     if (m_lease.player && m_lease.player == player && IsSupported() && PlayerCollisionObjects(player, body, collider) &&
         m_lease.body == body)
     {
-        auto mask = RigidBodyView(body).GetExclusionMask();
+        const RigidBodyView bodyView(body);
+        auto mask = bodyView.GetExclusionMask();
         mask = (mask & ~kBarrierExclusion) | m_lease.bodyBit;
-        RigidBodyView(body).SetExclusionMask(mask);
+        bodyView.SetExclusionMask(mask);
         if (m_lease.collider == collider)
         {
-            auto worldMask = WColliderView(collider).GetExclusionMask();
+            const WColliderView colliderView(collider);
+            auto worldMask = colliderView.GetExclusionMask();
             worldMask = (worldMask & ~kBarrierExclusion) | m_lease.colliderBit;
-            WColliderView(collider).SetExclusionMask(worldMask);
+            colliderView.SetExclusionMask(worldMask);
             ClearCollisionCache(collider);
         }
     }

@@ -1,4 +1,5 @@
 #include "career/frontend/car_select.hpp"
+#include "platform/mw05/menu_functions.hpp"
 
 #include "platform/calling_conventions.hpp"
 #include "platform/game_memory.hpp"
@@ -117,4 +118,49 @@ void CarSelectView::RestoreSelection(std::size_t count) const
         GameMemory::RebasedFunction<Select>(game::address::function::SelectCarSelectIndex)(m_screen, selection);
     }
 }
+bool CarSelectView::ReplaceCatalog(
+    const CarSelectEntry* entries, std::size_t count) const
+{
+    if (!GetPackageName() || (!entries && count))
+    {
+        return false;
+    }
+    CarSelectNode pending{};
+    pending.next = &pending;
+    pending.previous = &pending;
+    const auto pendingList = CarSelectListView(&pending);
+    bool ready = true;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        auto* node = static_cast<CarSelectNode*>(mw05::menu_functions::AllocateCarSelectNode(sizeof(CarSelectNode)));
+        if (!node)
+        {
+            ready = false;
+            break;
+        }
+        *node = {};
+        node->key = entries[i].key;
+        node->locked = entries[i].locked;
+        pendingList.Append(node);
+    }
+    auto* sentinel =
+        reinterpret_cast<CarSelectNode*>(static_cast<std::uint8_t*>(m_screen) + game::layout::CarSelectList);
+    const auto catalog = CarSelectListView(sentinel);
+    catalog.Clear();
+    game::Field<void*>(m_screen, game::layout::CarSelectSelectedNode) = nullptr;
+    if (!ready)
+    {
+        pendingList.Clear();
+        return false;
+    }
+    while (pending.next != &pending)
+    {
+        CarSelectNode* node = pending.next;
+        pending.next = node->next;
+        node->next->previous = &pending;
+        catalog.Append(node);
+    }
+    return true;
+}
+
 } // namespace cpa::nfs

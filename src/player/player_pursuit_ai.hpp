@@ -1,7 +1,6 @@
 #pragma once
 #include "platform/mw05/types.hpp"
 
-#include "platform/mw05/types.hpp"
 
 #include <windows.h>
 

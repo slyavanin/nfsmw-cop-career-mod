@@ -26,4 +26,36 @@ FEObjectView FEPackageView::FindObject(std::uint32_t hash) const
     );
 }
 
+bool FEPackageView::CloneObjectAfter(
+    FEObjectView source, std::uint32_t name) const
+{
+    if (!IsValid() || !source.IsValid())
+    {
+        return false;
+    }
+    const auto clone = source.Clone(false);
+    if (!clone.IsValid())
+    {
+        return false;
+    }
+    clone.SetNameHash(name);
+    clone.ClearCachedObject();
+    void* original = source.GetNativeObject();
+    void* object = clone.GetNativeObject();
+    void* next = game::Field<void*>(original, game::layout::FEObjectNext);
+    game::Field<void*>(object, game::layout::FEObjectPrevious) = original;
+    game::Field<void*>(object, game::layout::FEObjectNext) = next;
+    game::Field<void*>(original, game::layout::FEObjectNext) = object;
+    if (GameMemory::IsReadable(next, game::layout::FEObjectPrevious + sizeof(void*)))
+    {
+        game::Field<void*>(next, game::layout::FEObjectPrevious) = object;
+    }
+    if (game::Field<void*>(m_package, game::layout::FEPackageObjectTail) == original)
+    {
+        game::Field<void*>(m_package, game::layout::FEPackageObjectTail) = object;
+    }
+    ++game::Field<std::uint32_t>(m_package, game::layout::FEPackageObjectCount);
+    return FindObject(name).IsValid();
+}
+
 } // namespace cpa::nfs

@@ -55,7 +55,8 @@ void CHudSystem::OnMinimapUpdatePolice(native::HudMinimap* minimap, native::IVeh
 
 bool CHudSystem::OnMinimapRacerIsActive(native::IVehicle* vehicle)
 {
-    if (!g_pGame->pVehicles->GetVehicle(vehicle).IsActive())
+    const auto vehicleView = g_pGame->pVehicles->GetVehicle(vehicle);
+    if (!vehicleView.IsActive())
     {
         return false;
     }
@@ -64,8 +65,7 @@ bool CHudSystem::OnMinimapRacerIsActive(native::IVehicle* vehicle)
         return true;
     }
     const bool visible = g_pGame->pPursuit->pTargeting->IsRacerDetected(vehicle);
-    if (g_pGame->pVehicles->GetVehicle(vehicle).GetSimable().GetNativeObject() == g_pGame->pPlayer->Session().
-        activeTarget)
+    if (vehicleView.GetSimable().GetNativeObject() == g_pGame->pPlayer->Session().activeTarget)
     {
         const DWORD now = GetTickCount();
         if (now - m_lastMinimapLogAt >= kMinimapDiagnosticIntervalMs)
@@ -357,7 +357,13 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
                                 : requiredArrests > 0 && objectiveArrests >= requiredArrests
                                 ? "OBJECTIVE COMPLETE"
                                 : "ACQUIRING TARGET";
-        wsprintfA(text, "POLICE RACE %ld/%ld - %s", objectiveArrests, requiredArrests, state);
+        std::snprintf(
+            text,
+            static_cast<std::size_t>(textCapacity),
+            "POLICE RACE %d/%d - %s",
+            objectiveArrests,
+            requiredArrests,
+            state);
         return true;
     }
 
@@ -372,17 +378,21 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
         const bool switchingTarget = g_pGame->pPursuit->Pursuit().GetTargetSelector().IsInProgress();
         if (policeRaceActive)
         {
-            wsprintfA(
+            std::snprintf(
                 text,
-                switchingTarget ? "POLICE %ld/%ld - SWITCH %.18s" : "POLICE %ld/%ld - DISPATCH %.18s",
+                static_cast<std::size_t>(textCapacity),
+                switchingTarget ? "POLICE %d/%d - SWITCH %.18s" : "POLICE %d/%d - DISPATCH %.18s",
                 objectiveArrests,
                 requiredArrests,
-                vehicleName
-            );
+                vehicleName);
         }
         else
         {
-            wsprintfA(text, switchingTarget ? "SWITCHING TARGET %.24s" : "DISPATCHING TARGET %.24s", vehicleName);
+            std::snprintf(
+                text,
+                static_cast<std::size_t>(textCapacity),
+                switchingTarget ? "SWITCHING TARGET %.24s" : "DISPATCHING TARGET %.24s",
+                vehicleName);
         }
         return true;
     }
@@ -417,49 +427,81 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
         {
             if (busted)
             {
-                wsprintfA(text, "POLICE %ld/%ld - %.14s BUSTED", objectiveArrests, requiredArrests, vehicleName);
+                std::snprintf(
+                    text,
+                    static_cast<std::size_t>(textCapacity),
+                    "POLICE %d/%d - %.14s BUSTED",
+                    objectiveArrests,
+                    requiredArrests,
+                    vehicleName);
             }
             else if (cooldown)
             {
-                wsprintfA(text, "POLICE %ld/%ld - SEARCH %.15s", objectiveArrests, requiredArrests, vehicleName);
+                std::snprintf(
+                    text,
+                    static_cast<std::size_t>(textCapacity),
+                    "POLICE %d/%d - SEARCH %.15s",
+                    objectiveArrests,
+                    requiredArrests,
+                    vehicleName);
             }
             else if (canBust)
             {
-                wsprintfA(
+                std::snprintf(
                     text,
-                    "POLICE %ld/%ld - ARREST %ld%% %.10s",
+                    static_cast<std::size_t>(textCapacity),
+                    "POLICE %d/%d - ARREST %d%% %.10s",
                     objectiveArrests,
                     requiredArrests,
                     arrestPercent,
-                    vehicleName
-                );
+                    vehicleName);
             }
             else
             {
-                wsprintfA(text, "POLICE %ld/%ld - PURSUE %.16s", objectiveArrests, requiredArrests, vehicleName);
+                std::snprintf(
+                    text,
+                    static_cast<std::size_t>(textCapacity),
+                    "POLICE %d/%d - PURSUE %.16s",
+                    objectiveArrests,
+                    requiredArrests,
+                    vehicleName);
             }
             AppendBackupCountdownToHudText(text, textCapacity, pursuit.GetNativeObject());
             return true;
         }
         if (busted)
         {
-            wsprintfA(text, "TARGET %.14s - BUSTED U%ld", vehicleName, unitCount);
+            std::snprintf(
+                text, static_cast<std::size_t>(textCapacity), "TARGET %.14s - BUSTED U%d", vehicleName, unitCount);
         }
         else if (canBust)
         {
-            wsprintfA(text, "TARGET %.12s - ARREST %ld%% U%ld", vehicleName, arrestPercent, unitCount);
+            std::snprintf(
+                text,
+                static_cast<std::size_t>(textCapacity),
+                "TARGET %.12s - ARREST %d%% U%d",
+                vehicleName,
+                arrestPercent,
+                unitCount);
         }
         else if (cooldown)
         {
-            wsprintfA(text, "TARGET %.16s - SEARCH U%ld", vehicleName, unitCount);
+            std::snprintf(
+                text, static_cast<std::size_t>(textCapacity), "TARGET %.16s - SEARCH U%d", vehicleName, unitCount);
         }
         else if (unitCount <= 0)
         {
-            wsprintfA(text, "TARGET %.18s - NO UNITS", vehicleName);
+            std::snprintf(text, static_cast<std::size_t>(textCapacity), "TARGET %.18s - NO UNITS", vehicleName);
         }
         else
         {
-            wsprintfA(text, "TARGET %.16s - %s U%ld", vehicleName, inSight ? "PURSUED" : "EVADING", unitCount);
+            std::snprintf(
+                text,
+                static_cast<std::size_t>(textCapacity),
+                "TARGET %.16s - %s U%d",
+                vehicleName,
+                inSight ? "PURSUED" : "EVADING",
+                unitCount);
         }
         AppendBackupCountdownToHudText(text, textCapacity, pursuit.GetNativeObject());
         return true;
@@ -467,7 +509,13 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
 
     if (policeRaceActive)
     {
-        wsprintfA(text, "POLICE %ld/%ld - TARGET %.24s", objectiveArrests, requiredArrests, vehicleName);
+        std::snprintf(
+            text,
+            static_cast<std::size_t>(textCapacity),
+            "POLICE %d/%d - TARGET %.24s",
+            objectiveArrests,
+            requiredArrests,
+            vehicleName);
         return true;
     }
 
@@ -497,7 +545,8 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
                                                                            m_bDebugTargetOverlay) && g_pGame->pPursuit->
         pTargeting->IsRacerDetected(target->vehicle))
     {
-        wsprintfA(text, "TARGET %ld: %.24s", target->raceIndex + 1, vehicleName);
+        std::snprintf(
+            text, static_cast<std::size_t>(textCapacity), "TARGET %d: %.24s", target->raceIndex + 1, vehicleName);
         return true;
     }
     return false;
@@ -931,13 +980,13 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
         return;
     }
     auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(g_pGame->pPlayer->Session().activeTarget);
-    if (!target || !target->vehicle || !g_pGame->pVehicles->GetVehicle(target->vehicle).IsActive() || g_pGame->pVehicles
-        ->GetVehicle(target->vehicle).IsDestroyed())
+    const auto vehicle = g_pGame->pVehicles->GetVehicle(target ? target->vehicle : nullptr);
+    if (!target || !target->vehicle || !vehicle.IsActive() || vehicle.IsDestroyed())
     {
         m_hud.HideTargetPanel(hud);
         return;
     }
-    const char* name = g_pGame->pVehicles->GetVehicle(target->vehicle).GetDisplayName();
+    const char* name = vehicle.GetDisplayName();
     if (!name || !*name)
     {
         m_hud.HideTargetPanel(hud);
@@ -960,16 +1009,16 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
     const bool active = g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) && g_pGame->pPursuit->
                         PlayerPursuitPresentationActive();
-    int unitCount = active ? g_pGame->pPursuit->GetPursuit(pursuit).GetNumCops() : 0;
+    const auto nativePursuit = g_pGame->pPursuit->GetPursuit(active ? pursuit : nullptr);
+    int unitCount = active ? nativePursuit.GetNumCops() : 0;
     if (active && unitCount < 1)
     {
         unitCount = 1;
     }
 
-    float arrestProgress = active ? g_pGame->pPursuit->GetPursuit(pursuit).GetArrestProgress() : 0.0f;
-    const bool busted = active && (g_pGame->pPursuit->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pPursuit->GetPursuit(pursuit)
-                                   .GetPursuitStatus() == PursuitStatus::Busted);
-    const auto nativePursuit = g_pGame->pPursuit->GetPursuit(active ? pursuit : nullptr);
+    float arrestProgress = active ? nativePursuit.GetArrestProgress() : 0.0f;
+    const bool busted =
+        active && (nativePursuit.IsPerpBusted() || nativePursuit.GetPursuitStatus() == PursuitStatus::Busted);
     // Use the same source for the native board, text overlay and diagnostics.
     const float backupSeconds = active ? g_pGame->pPursuit->pBackup->BackupCountdownSeconds(pursuit) : 0.0f;
 
@@ -980,16 +1029,9 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
         return;
     }
 
-    const bool validPursuit = nativePursuit.IsValid() && g_pGame->pPlatform->pMemory->IsReadable(
-                                  pursuit,
-                                  game::layout::PursuitRecentCopDestroyedType + sizeof(std::uint32_t)
-                              );
+    const auto takedown = nativePursuit.GetTakedownDetails();
     board.SetTakedownCount(
-        nativePursuit.GetNumCopsDestroyed(),
-        validPursuit ? game::Field<std::uint32_t>(pursuit, game::layout::PursuitRecentCopDestroyedType) : 0u,
-        validPursuit ? game::Field<int>(pursuit, game::layout::PursuitCopDestroyedBonusMultiplier) : 0,
-        validPursuit ? game::Field<int>(pursuit, game::layout::PursuitRecentCopDestroyedRepPoints) : 0
-    );
+        nativePursuit.GetNumCopsDestroyed(), takedown.vehicleType, takedown.bonusMultiplier, takedown.reputationPoints);
     board.SetTargetInSight(active && nativePursuit.IsPerpInSight());
     board.SetElapsedSeconds(active ? nativePursuit.GetPursuitDuration() : 0.0f);
     board.SetGaugeCurrent(active ? nativePursuit.GetCoolDownTimeRemaining() : 0.0f);

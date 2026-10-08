@@ -29,7 +29,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstddef>
-#include <cstdio>
 #include <cstring>
 
 namespace cpa::runtime
@@ -214,11 +213,10 @@ void CPursuitSystem::EnforceFreeRoamArrests(DWORD now)
 
 float CPursuitSystem::ArrestRewardHeat(const PursuitTargetContext& target)
 {
+    const auto pursuitView = GetPursuit(target.pursuit);
     const float heat = g_pGame->pAI->FindPerpetrator(g_pGame->pVehicles->GetVehicle(target.vehicle)).GetHeat();
-    if (cpa::nfs::IsCompletedPursuit(
-            g_pGame->pPursuit->GetPursuit(target.pursuit).GetPursuitStatus(),
-            g_pGame->pPursuit->GetPursuit(target.pursuit).IsPerpBusted()
-        ) && target.lastPursuitHeat >= 1.0f)
+    if (cpa::nfs::IsCompletedPursuit(pursuitView.GetPursuitStatus(), pursuitView.IsPerpBusted())
+        && target.lastPursuitHeat >= 1.0f)
     {
         return target.lastPursuitHeat;
     }
@@ -233,9 +231,10 @@ void CPursuitSystem::RecordPlayerArrest(const PursuitTargetContext& target, floa
     const char* displayName = g_pGame->pVehicles->GetVehicle(target.vehicle).GetDisplayName();
     lstrcpynA(event.displayName, displayName && *displayName ? displayName : "RACER", sizeof(event.displayName));
     event.awardedExperience = g_pGame->pCareer->pGarage->RecordCurrentVehicleArrest(heat);
-    if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() && g_pGame->pCareer->PoliceCareerProfile().
-        HasActivePoliceProfile() && (!g_pGame->pRace->GetStatus().IsRacing() || g_pGame->pRace->GetStatus().GetContext()
-                                     == nfs::RaceContext::Career))
+    const auto race = g_pGame->pRace->GetStatus();
+    if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer()
+        && g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile()
+        && (!race.IsRacing() || race.GetContext() == nfs::RaceContext::Career))
     {
         auto& profile = g_pGame->pCareer->PoliceCareerProfile();
         const auto before = profile.State();
@@ -295,10 +294,9 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     }
     EnforceFreeRoamArrests(now);
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
-    const bool busted = g_pGame->pPlayer->Session().IsActive() && g_pGame->pPursuit->GetPursuit(pursuit).IsValid() && (
-                            debugArrest || g_pGame->pPursuit->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pPursuit->GetPursuit(
-                                pursuit
-                            ).GetPursuitStatus() == PursuitStatus::Busted);
+    const auto pursuitView = GetPursuit(pursuit);
+    const bool busted = g_pGame->pPlayer->Session().IsActive() && pursuitView.IsValid()
+        && (debugArrest || pursuitView.IsPerpBusted() || pursuitView.GetPursuitStatus() == PursuitStatus::Busted);
     if (!busted)
     {
         ResetBustedAiStopState();
@@ -340,8 +338,8 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     // can release the task. Periodic targeting snapshots may be one tick old.
     float duration = -1.0f;
     int losses = -1;
-    if (target->milestonePursuit == pursuit && target->milestoneJoinedAt >= 0.0f && g_pGame->pPursuit->GetPursuit(pursuit).
-        ReadOutcomeStatistics(duration, losses))
+    if (target->milestonePursuit == pursuit && target->milestoneJoinedAt >= 0.0f
+        && pursuitView.ReadOutcomeStatistics(duration, losses))
     {
         if (std::isfinite(duration) && duration >= target->milestoneJoinedAt)
         {

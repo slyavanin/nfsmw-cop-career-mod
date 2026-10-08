@@ -182,7 +182,8 @@ native::FEngScreenMetadata* CFEngScreenFactoryRegistry::OnAssociateFactory(
     native::FEngScreenMetadata* const pResult = m_pAssociateFactory
                                                     ? m_pAssociateFactory(pMetadata, pResourceChunk)
                                                     : pMetadata;
-    if (!pResult || !FEngScreenMetadataView(pMetadata).IsValid())
+    const auto metadata = FEngScreenMetadataView(pMetadata);
+    if (!pResult || !metadata.IsValid())
     {
         return pResult;
     }
@@ -199,7 +200,7 @@ native::FEngScreenMetadata* CFEngScreenFactoryRegistry::OnAssociateFactory(
         {
             continue;
         }
-        FEngScreenMetadataView(pMetadata).SetFactory(&alias.record);
+        metadata.SetFactory(&alias.record);
         if (!alias.bBound)
         {
             alias.bBound = true;
@@ -228,16 +229,17 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(
     {
         m_pInstantiateScreen(pMetadata, pFrontendOwner, pContext);
     }
-    if (!FEngScreenMetadataView(pMetadata).IsValid())
+    const auto metadata = FEngScreenMetadataView(pMetadata);
+    if (!metadata.IsValid())
     {
         return;
     }
-    auto* pScreen = FEngScreenMetadataView(pMetadata).GetScreen();
+    auto* pScreen = metadata.GetScreen();
     if (pScreen)
     {
         return;
     }
-    const auto* const pRecord = FEngScreenMetadataView(pMetadata).GetFactory();
+    const auto* const pRecord = metadata.GetFactory();
     for (std::uint32_t nAlias = 0u; nAlias < m_nAliasCount; ++nAlias)
     {
         auto& alias = m_aliases[nAlias];
@@ -247,7 +249,7 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(
         }
         FEngScreenConstructorData constructorData{alias.descriptor.szPackageName, pFrontendOwner, pContext};
         pScreen = alias.pNativeFactory ? alias.pNativeFactory(&constructorData) : nullptr;
-        FEngScreenMetadataView(pMetadata).SetScreen(pScreen);
+        metadata.SetScreen(pScreen);
         if (pScreen && alias.descriptor.pPostConstruct)
         {
             alias.descriptor.pPostConstruct(pScreen);

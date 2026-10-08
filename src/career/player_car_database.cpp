@@ -325,7 +325,8 @@ bool PlayerCarDatabaseView::IsCareerVehicleRecord(const native::FECarRecord* rec
 
 bool PlayerCarDatabaseView::IsCareerVehicleVisible(const native::FECarRecord* record) const
 {
-    return CarRecordView(record).IsCareerVehicle() && CarRecordView(record).HasCareerVisibility();
+    const auto car = CarRecordView(record);
+    return car.IsCareerVehicle() && car.HasCareerVisibility();
 }
 
 native::FECarRecord* PlayerCarDatabaseView::FindCarRecordByKey(std::uint32_t key) const
@@ -370,7 +371,8 @@ native::FECarRecord* PlayerCarDatabaseView::FindCareerVehicle(
         {
             continue;
         }
-        if (!CarRecordView(record).MatchesModel(identityA, identityB) || CarRecordView(record).GetKey() == sourceKey)
+        const auto car = CarRecordView(record);
+        if (!car.MatchesModel(identityA, identityB) || car.GetKey() == sourceKey)
         {
             continue;
         }
@@ -514,11 +516,12 @@ void CareerCarContext::CaptureCarStable() const
 
 bool CareerCarContext::SelectCurrentCar(std::uint32_t carKey) const
 {
+    const auto profile = UserProfileView(userProfile);
     CarRecordSnapshot car;
-    if (!UserProfileView(userProfile).GetCars().ReadCar(carKey, car))
+    if (!profile.GetCars().ReadCar(carKey, car))
     {
         return false;
     }
-    return FrontendDatabaseView::FromNative(frontendDatabase).SelectCurrentCar(UserProfileView(userProfile), carKey);
+    return FrontendDatabaseView::FromNative(frontendDatabase).SelectCurrentCar(profile, carKey);
 }
 } // namespace cpa::nfs

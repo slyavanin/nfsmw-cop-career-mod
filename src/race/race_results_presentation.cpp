@@ -165,22 +165,26 @@ void RaceResultsPresentation::DispatchVictory(BossOperationState& boss, const Ra
             context.platform.LogMessage("police victory dispatched through native player finish");
             context.platform.Hooks().m_pNotifyRaceFinished(player);
         }
+        const auto currentRace = ReadStatus(context);
         // Native finish processing may rank escaped racers ahead of us.
         // Restore the arrest-based result before opening the results UI.
-        if (arrestQuota && race.GetParameters() == event && player == context.player.GetSimable().GetNativeObject() && !
-            PoliceRaceResults::Publish(race, player, true))
+        if (arrestQuota && currentRace.GetParameters() == event
+            && player == context.player.GetSimable().GetNativeObject()
+            && !PoliceRaceResults::Publish(currentRace, player, true))
         {
             m_pendingPlayer = player;
             m_pendingEvent = event;
             m_stage = RacePresentationStage::VictoryFinish;
             return;
         }
-        const bool needsCareerWin = boss.opponentBin || (arrestQuota && race.GetContext() == nfs::RaceContext::Career);
-        if (needsCareerWin && race.GetParameters() == event && player == context.player.GetSimable().GetNativeObject())
+        const bool needsCareerWin =
+            boss.opponentBin || (arrestQuota && currentRace.GetContext() == nfs::RaceContext::Career);
+        if (needsCareerWin && currentRace.GetParameters() == event
+            && player == context.player.GetSimable().GetNativeObject())
         {
             // PhotoFinish and published rankings do not themselves record
             // completion in the native career event database.
-            if (!PoliceRaceResults::EnsureCareerWin(race, player))
+            if (!PoliceRaceResults::EnsureCareerWin(currentRace, player))
             {
                 if (!boss.exitFailureLogged)
                 {

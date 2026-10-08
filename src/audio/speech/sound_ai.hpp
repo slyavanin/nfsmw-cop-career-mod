@@ -111,6 +111,9 @@ struct SoundAiRuntimeState
     int voiceActorCount = -1;
     int strategyStage = -1;
     std::uint32_t roadblockFlags = 0;
+    float nearestCopDistance = -1.0f;
+    int copObservationCount = -1;
+    float speedMph = -1.0f;
 };
 
 struct SoundAiBullhornUpdate

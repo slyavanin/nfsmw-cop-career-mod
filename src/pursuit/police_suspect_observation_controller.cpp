@@ -57,8 +57,9 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
     DWORD dwNow
 )
 {
+    const auto target = g_pGame->pVehicles->GetVehicle(pTargetVehicle);
     SPoliceSuspectObservationUpdate update{};
-    if (!bPursuitActive || !pPursuit || !pTargetVehicle || !g_pGame->pVehicles->GetVehicle(pTargetVehicle).IsValid())
+    if (!bPursuitActive || !pPursuit || !pTargetVehicle || !target.IsValid())
     {
         Reset();
         return update;
@@ -77,7 +78,6 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
         return update;
     }
 
-    auto target = g_pGame->pVehicles->GetVehicle(pTargetVehicle);
     if (!target.IsActive() || target.IsDestroyed())
     {
         Reset();
