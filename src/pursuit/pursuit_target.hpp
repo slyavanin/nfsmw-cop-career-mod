@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "vehicle/vehicle_instance.hpp"
 #include "world/world_vehicle_ref.hpp"
 #include "career/police_campaign.hpp"
 
@@ -12,8 +12,7 @@ namespace cpa
 {
 struct PursuitTarget
 {
-    native::ISimable* simable = nullptr;
-    native::IVehicle* vehicle = nullptr;
+    CVehicle vehicle;
     native::IVehicleAI* vehicleAi = nullptr;
     native::IPursuit* pursuit = nullptr;
     std::uint32_t worldGeneration = 0;

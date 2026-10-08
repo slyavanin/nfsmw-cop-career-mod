@@ -24,23 +24,22 @@ bool CPolicePlayerLifecycle::IsCoreReady() const
 
 bool CPolicePlayerLifecycle::ShouldRun(const SPolicePlayerFrameContext& frame) const
 {
-    return IsCoreReady() && frame.m_bPoliceRole && frame.m_bDrivingSessionActive && !frame.m_bLoading && frame.
-           m_pSimable && frame.m_pVehicle;
+    return IsCoreReady() && frame.m_bPoliceRole && frame.m_bDrivingSessionActive && !frame.m_bLoading &&
+           frame.m_vehicle.IsValid();
 }
 
-bool CPolicePlayerLifecycle::BeginBinding(native::ISimable* pSimable, native::IVehicle* pVehicle)
+bool CPolicePlayerLifecycle::BeginBinding(const CVehicle& vehicle)
 {
-    if (!IsCoreReady() || !pSimable || !pVehicle)
+    if (!IsCoreReady() || !vehicle.IsValid())
     {
         return false;
     }
 
     const bool newBinding = m_phase == EPolicePlayerLifecyclePhase::Detached || m_phase ==
-                            EPolicePlayerLifecyclePhase::Suspended || !IsBoundTo(pSimable, pVehicle);
+                            EPolicePlayerLifecyclePhase::Suspended || !IsBoundTo(vehicle);
     if (newBinding)
     {
-        m_pSimable = pSimable;
-        m_pVehicle = pVehicle;
+        m_vehicle = vehicle;
         m_phase = EPolicePlayerLifecyclePhase::Binding;
     }
     return newBinding;
@@ -74,8 +73,7 @@ void CPolicePlayerLifecycle::Suspend()
 void CPolicePlayerLifecycle::Detach()
 {
     m_phase = EPolicePlayerLifecyclePhase::Detached;
-    m_pSimable = nullptr;
-    m_pVehicle = nullptr;
+    m_vehicle = {};
     m_bRaceActive = false;
 }
 
@@ -99,9 +97,9 @@ void CPolicePlayerLifecycle::SetRaceActive(bool bActive)
     m_bRaceActive = bActive;
 }
 
-bool CPolicePlayerLifecycle::IsBoundTo(native::ISimable* pSimable, native::IVehicle* pVehicle) const
+bool CPolicePlayerLifecycle::IsBoundTo(const CVehicle& vehicle) const
 {
-    return m_pSimable == pSimable && m_pVehicle == pVehicle;
+    return m_vehicle.IsSame(vehicle);
 }
 
 EPolicePlayerLifecyclePhase CPolicePlayerLifecycle::GetPhase() const

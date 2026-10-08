@@ -66,6 +66,8 @@ struct SPoliceHookState
     bool m_bFindInterfaceInstalled = false;
     bool m_bMinimapInstalled = false;
     bool m_bHudPackageLoadInstalled = false;
+    bool m_bHelicopterPerpetratorGuardInstalled = false;
+    bool m_bHelicopterPursuitProfileGuardInstalled = false;
     bool m_bCopManagerUpdateInstalled = false;
     bool m_bCopManagerAddVehicleInstalled = false;
     bool m_bPursuitSupportRequestInstalled = false;

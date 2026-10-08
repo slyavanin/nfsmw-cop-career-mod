@@ -7,116 +7,10 @@
 #include "platform/code_patch.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/mw05/executable_profile.hpp"
-#include "pursuit/perpetrator.hpp"
-#include "platform/calling_conventions.hpp"
-#include <array>
 
 namespace cpa::hooks
 {
 using namespace cpa::profile;
-
-namespace
-{
-native::Attrib::Gen::pursuitlevels* CPA_FASTCALL HelicopterTargetLevelProfile(
-    nfs::IPerpetratorView::NativeType* perpetrator,
-    void*
-)
-{
-    // A helicopter may observe a police/civilian object or a detached target.
-    // A live helicopter pursuit does not imply that this object has IPerpetrator.
-    return nfs::IPerpetratorView(perpetrator).GetLevelProfile();
-}
-}
-
-bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
-{
-    static bool installed = false;
-    if (installed)
-    {
-        return true;
-    }
-    constexpr auto address = game::address::callsite::HelicopterTargetLevelProfile;
-    // mov eax,[esi]; mov ecx,esi; call [eax+10h]. Replace all three whole
-    // instructions with mov ecx,esi; call fastcall(perp, unused). Both calls
-    // have no stack arguments and return the profile in EAX. The existing
-    // null-result branch at 41713E selects the native 250-unit default range.
-
-    if (!GameMemory::MatchesCode(
-        address + sizeof(game::mw05::PursuitHooks::HelicopterTargetLevelProfileSignature),
-        game::mw05::PursuitHooks::HelicopterTargetLevelContinuationSignature
-    ))
-    {
-        DebugWrite("helicopter visibility guard: unsupported native continuation");
-        return false;
-    }
-    std::array<std::uint8_t, sizeof(game::mw05::PursuitHooks::HelicopterTargetLevelProfileSignature)> replacement{
-        0x8B,
-        0xCE,
-        0xE8
-    };
-    const auto displacement = static_cast<std::int32_t>(
-        reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) - GameMemory::Rebase(address) - replacement.
-        size());
-    std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
-    installed = CodePatcher::Patch(
-        address,
-        game::mw05::PursuitHooks::HelicopterTargetLevelProfileSignature,
-        replacement.data(),
-        replacement.size(),
-        false
-    );
-    DebugWrite(
-        installed
-            ? "helicopter visibility guard installed: absent perpetrator uses native default range"
-            : "helicopter visibility guard installation failed"
-    );
-    return installed;
-}
-
-bool GameHookInstaller::InstallHelicopterPursuitProfileGuard()
-{
-    static bool installed = false;
-    if (installed)
-    {
-        return true;
-    }
-    constexpr auto address = game::address::callsite::HelicopterPursuitLevelProfile;
-    // 412F6A resolves IPerpetrator, but the native call dereferences even a
-    // null result (also explicitly produced at 412F71). The police player
-    // has no perpetrator. Preserve the existing null-profile exit at 412F7C.
-    // mov edx,[eax]; mov ecx,eax; call [edx+10h] -> mov ecx,eax; call guard.
-
-    if (!GameMemory::MatchesCode(
-        address + sizeof(game::mw05::PursuitHooks::HelicopterPursuitLevelProfileSignature),
-        game::mw05::PursuitHooks::HelicopterPursuitLevelContinuationSignature
-    ))
-    {
-        DebugWrite("helicopter pursuit profile guard: unsupported native continuation");
-        return false;
-    }
-    std::array<std::uint8_t, sizeof(game::mw05::PursuitHooks::HelicopterPursuitLevelProfileSignature)> replacement{
-        0x8B,
-        0xC8,
-        0xE8
-    };
-    const auto displacement = static_cast<std::int32_t>(
-        reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) - GameMemory::Rebase(address) - replacement.
-        size());
-    std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
-    installed = CodePatcher::Patch(
-        address,
-        game::mw05::PursuitHooks::HelicopterPursuitLevelProfileSignature,
-        replacement.data(),
-        replacement.size(),
-        false
-    );
-    DebugWrite(
-        installed
-            ? "helicopter pursuit profile guard installed: absent perpetrator uses native skip"
-            : "helicopter pursuit profile guard installation failed"
-    );
-    return installed;
-}
 
 bool GameHookInstaller::InstallScriptSpawnCopDetour()
 {
@@ -270,7 +164,7 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
 
 bool GameHookInstaller::InstallCopManagerUpdateHook()
 {
-    if (!InstallHelicopterPerpetratorGuard() || !InstallHelicopterPursuitProfileGuard())
+    if (!InstallHelicopterTargetGuards())
     {
         return false;
     }

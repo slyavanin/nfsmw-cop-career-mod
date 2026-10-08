@@ -55,7 +55,7 @@ RacePursuitRequestResult CPursuitSystem::TryStartRacePursuit(
     const auto canRequestPursuit = [this, automatic](const PursuitTargetContext& candidate)
     {
         return m_targeting.IsSelectablePursuitTarget(candidate, true) && (
-                   automatic || m_targeting.IsRacerVisibleToPlayer(candidate.vehicle));
+                   automatic || m_targeting.IsRacerVisibleToPlayer(candidate.vehicle.NativeVehicle()));
     };
     if (target && !canRequestPursuit(*target))
     {
@@ -83,7 +83,7 @@ RacePursuitRequestResult CPursuitSystem::TryStartRacePursuit(
         return RacePursuitRequestResult::NoRequest;
     }
 
-    m_targeting.m_targets.FocusTarget() = target->simable;
+    m_targeting.m_targets.FocusTarget() = target->vehicle.NativeSimable();
     if (!keyPressed && !automatic)
     {
         return RacePursuitRequestResult::NoRequest;
@@ -98,7 +98,7 @@ RacePursuitRequestResult CPursuitSystem::TryStartRacePursuit(
         line,
         "police race pursuit dispatched: source=%s target=%p race=%ld unit=%p",
         automatic ? "warrant" : "pursuit key",
-        target->simable,
+        target->vehicle.NativeSimable(),
         target->raceIndex + 1,
         playerVehicle
     );

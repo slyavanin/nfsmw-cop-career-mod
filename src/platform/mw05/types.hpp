@@ -22,6 +22,7 @@ struct pursuitsupport;
 struct AITarget;
 struct IPursuit;
 struct IVehicle;
+struct IAIHelicopter;
 struct FECustomizationRecord;
 struct IVehicleAI;
 struct ISimable;

@@ -57,7 +57,7 @@ void TargetingComponent::RefreshNativePursuitState()
         // Preserve the last live level before native arrest cleanup changes Heat.
         if (!cpa::nfs::IsCompletedPursuit(nativePursuit.GetPursuitStatus(), nativePursuit.IsPerpBusted()))
         {
-            const float heat = g_pGame->pAI->FindPerpetrator(g_pGame->pVehicles->GetVehicle(target.vehicle)).GetHeat();
+            const float heat = target.vehicle.GetPerpetrator().GetHeat();
             if (std::isfinite(heat) && heat >= 1.0f)
             {
                 target.lastPursuitHeat = heat;
@@ -83,7 +83,7 @@ void TargetingComponent::RefreshNativePursuitState()
                           );
         const auto race = g_pGame->pRace->GetStatus();
         const bool playerParticipating = g_pGame->pPursuit->ReadStatus().IsActive()
-            && g_pGame->pPursuit->ReadStatus().activeTarget == target.simable
+            && g_pGame->pPursuit->ReadStatus().activeTarget == target.vehicle.NativeSimable()
             && g_pGame->pCareer->HasActivePoliceCareer()
             && g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile() &&
             // Free-roam pursuit starts do not establish a GRaceStatus career

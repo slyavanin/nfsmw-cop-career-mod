@@ -18,6 +18,11 @@ nfs::ISimableView CPlayerSystem::GetSimable() const
     return g_pGame->pPlatform->pMemory->ImageBase() ? nfs::ISimableView::GetPlayer() : nfs::ISimableView{};
 }
 
+CVehicle CPlayerSystem::GetVehicle() const
+{
+    return CVehicle::FromSimable(GetSimable().GetNativeObject());
+}
+
 bool CPlayerSystem::HasPoliceRole() const
 {
     const auto race = nfs::GRaceStatusView::Get();

@@ -25,7 +25,7 @@ void PoliceAssignmentController::RetargetAllCops(
 {
     (void)playerVehicle;
     const auto pursuit = context.pursuit.RegisteredPursuit();
-    const auto globalTarget = context.ai.GetTarget(pursuit.IsValid() ? pursuit.GetTarget().GetNativeObject() : nullptr);
+    const auto globalTarget = pursuit.IsValid() ? pursuit.GetTarget() : nfs::CAITarget{};
     if (racer)
     {
         globalTarget.Acquire(racer);
@@ -144,7 +144,7 @@ bool PoliceAssignmentController::DispatchCopToTarget(
     const auto ai = cop.GetAIVehiclePtr();
     const auto manager = context.ai.GetCopManager();
     if (!ai.IsPoliceCar() || !context.targeting.IsCurrentWorldTarget(target) || target.arrestedInFreeRoam || (
-            target.source == EPursuitTargetSource::Race && !context.race.RacerInfoAllowsTarget(target.simable)))
+            target.source == EPursuitTargetSource::Race && !context.race.RacerInfoAllowsTarget(target.vehicle.NativeSimable())))
     {
         return false;
     }
@@ -181,8 +181,8 @@ bool PoliceAssignmentController::DispatchCopToTarget(
         return false;
     }
     const auto personalTarget = ai.GetTarget();
-    personalTarget.Acquire(target.simable);
-    if (personalTarget.IsActive() && personalTarget.GetSimable() == target.simable
+    personalTarget.Acquire(target.vehicle.NativeSimable());
+    if (personalTarget.IsActive() && personalTarget.GetSimable() == target.vehicle.NativeSimable()
         && manager.SetPursuitRequestVehicle(vehicle))
     {
         ++target.assignedCops;
@@ -210,14 +210,13 @@ void PoliceAssignmentController::RepairCopTargets(
         }
         native::ISimable* simable = liveVehicle.GetSimable().GetNativeObject();
         native::IVehicle* vehicle = liveVehicle.GetNativeObject();
-        native::IVehicleAI* ai = vehicle
-                                     ? context.vehicles.GetVehicle(vehicle).GetAIVehiclePtr().GetNativeObject()
-                                     : nullptr;
+        const auto copAi = liveVehicle.GetAIVehiclePtr();
+        native::IVehicleAI* ai = copAi.GetNativeObject();
         if (simable == playerSimable || !context.targeting.IsPoliceVehicle(vehicle, ai))
         {
             continue;
         }
-        const auto pursuit = context.ai.GetVehicleAI(ai).GetPursuit();
+        const auto pursuit = copAi.GetPursuit();
         // A personal AITarget (and flashing lights) does not prove membership.
         native::ISimable* assignedSimable = pursuit.IsValid() ? pursuit.GetTargetSimable() : nullptr;
         auto* assigned = context.targeting.FindMutableTarget(assignedSimable);
@@ -237,15 +236,13 @@ void PoliceAssignmentController::RepairCopTargets(
         }
         native::ISimable* simable = liveVehicle.GetSimable().GetNativeObject();
         native::IVehicle* vehicle = liveVehicle.GetNativeObject();
-        native::IVehicleAI* ai = vehicle
-                                     ? context.vehicles.GetVehicle(vehicle).GetAIVehiclePtr().GetNativeObject()
-                                     : nullptr;
+        const auto copAi = liveVehicle.GetAIVehiclePtr();
+        native::IVehicleAI* ai = copAi.GetNativeObject();
         if (simable == playerSimable || !context.targeting.IsPoliceVehicle(vehicle, ai))
         {
             continue;
         }
         ++policeCount;
-        const auto copAi = context.ai.GetVehicleAI(ai);
         // Helicopters remain native pursuit participants, but their goals and
         // lifecycle must not pass through AICopCar patrol/target repair.
         if (!copAi.IsPoliceCar())
@@ -272,7 +269,7 @@ void PoliceAssignmentController::RepairCopTargets(
             // racer to pass through this cop's local detection radius again.
             auto* replacement = context.targeting.SelectBalancedTarget(vehicle, false, true);
             if (replacement && replacement->source == EPursuitTargetSource::Race && context.race.RacerInfoAllowsTarget(
-                    replacement->simable
+                    replacement->vehicle.NativeSimable()
                 ))
             {
                 if (DispatchCopToTarget(context, vehicle, *replacement))
@@ -331,8 +328,8 @@ void PoliceAssignmentController::RepairCopTargets(
         }
 
 
-        native::AITarget* personalTarget = context.ai.GetVehicleAI(ai).GetTarget().GetNativeObject();
-        native::ISimable* assignedSimable = context.ai.GetTarget(personalTarget).GetSimable();
+        const auto personalTarget = copAi.GetTarget();
+        native::ISimable* assignedSimable = personalTarget.GetSimable();
         if (!assignedSimable)
         {
             // A collision reaction may have enabled emergency equipment

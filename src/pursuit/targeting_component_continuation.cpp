@@ -133,14 +133,14 @@ bool TargetingComponent::UpdateContinuedPursuit(
         return true;
     }
 
-    m_targets.FocusTarget() = target->simable;
+    m_targets.FocusTarget() = target->vehicle.NativeSimable();
     m_targets.GetDetection().m_pAcceptedOffender = nullptr;
     m_targets.GetDetection().m_nAcceptedWorldGeneration = 0;
     if (!g_pGame->pPursuit->RequestJoin(playerVehicle, playerSimable, *target))
     {
         return true;
     }
-    g_pGame->pPursuit->MutableContinuation().MarkJoinPending(target->simable);
+    g_pGame->pPursuit->MutableContinuation().MarkJoinPending(target->vehicle.NativeSimable());
     g_pGame->pHUD->ClearTargetStatus();
     g_pGame->pPlatform->LogMessage("continued suspect dispatched to PlayerCar " "without a new manual request");
     return true;
@@ -164,17 +164,18 @@ PursuitTargetContext* TargetingComponent::ResolveContinuedPursuitTarget()
         {
             continue;
         }
-        const auto vehicle = g_pGame->pVehicles->GetVehicle(target.vehicle);
-        const Vector3* position = vehicle.GetPosition();
+        const auto& vehicle = target.vehicle;
+        Vector3 positionValue{};
+        const Vector3* position = vehicle.TryGetPosition(positionValue) ? &positionValue : nullptr;
         if (!g_pGame->pPursuit->MutableContinuation().Matches(
-                target.simable,
+                target.vehicle.NativeSimable(),
                 vehicle.GetVehicleName(),
                 position ? &position->x : nullptr,
                 kPursuitContinuationResolveRangeMeters * kPursuitContinuationResolveRangeMeters))
         {
             continue;
         }
-        if (target.simable == snapshot.m_pTransientSimable)
+        if (target.vehicle.NativeSimable() == snapshot.m_pTransientSimable)
         {
             return &target;
         }

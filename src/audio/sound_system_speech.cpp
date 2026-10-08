@@ -573,7 +573,7 @@ void CSoundSystem::SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle
         const auto policeVehicle = g_pGame->pVehicles->GetVehicle(playerVehicle);
         const auto targetVehicle = g_pGame->pVehicles->GetVehicle(
             targetContext
-                ? targetContext->vehicle
+                ? targetContext->vehicle.NativeVehicle()
                 : g_pGame->pVehicles->GetSimable(target).GetVehicle().GetNativeObject()
         );
         const Vector3* policePosition = policeVehicle.GetPosition();
@@ -651,9 +651,9 @@ void CSoundSystem::SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DW
         ? g_pGame->pPursuit->pTargeting->FindPursuitTarget(g_pGame->pPursuit->ReadStatus().activeTarget)
         : nullptr;
     if (activeTarget && !pursuitView.IsInCooldown()
-        && g_pGame->pPursuit->pTargeting->IsRacerDetected(activeTarget->vehicle))
+        && g_pGame->pPursuit->pTargeting->IsRacerDetected(activeTarget->vehicle.NativeVehicle()))
     {
-        targetVehicle = activeTarget->vehicle;
+        targetVehicle = activeTarget->vehicle.NativeVehicle();
         const auto target = g_pGame->pVehicles->GetVehicle(targetVehicle);
         const Vector3* playerPosition = g_pGame->pVehicles->GetVehicle(playerVehicle).GetPosition();
         const Vector3* targetPosition = target.GetPosition();
@@ -743,7 +743,7 @@ void CSoundSystem::SynchronizeSuspectObservations(DWORD now)
         PlayerVoice().Activity(),
         PlayerVoice().VoiceActor(),
         pursuit,
-        target ? target->vehicle : nullptr,
+        target ? target->vehicle.NativeVehicle() : nullptr,
         pursuitActive,
         now);
     if (!update.m_bManeuverDetected)
@@ -772,7 +772,7 @@ void CSoundSystem::SynchronizeSuspectObservations(DWORD now)
         "voice=%ld context=%ld focus=%ld actors=%ld",
         maneuver,
         pursuit,
-        target ? target->simable : nullptr,
+        target ? target->vehicle.NativeSimable() : nullptr,
         static_cast<int>(update.m_fSpeedMetersPerSecond * kKilometersPerHourPerMeterPerSecond +
                          numeric::PositiveIntegerRoundingBias),
         static_cast<int>(update.m_fDeceleration * kDiagnosticDecelerationScale),
@@ -929,9 +929,10 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
         return;
     }
 
-    const auto playerVehicle = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->PolicePlayer().GetVehicle());
+    const auto& playerVehicle = g_pGame->pPlayer->PolicePlayer().GetTransport();
     const IVehicleView targetVehicle = g_pGame->pVehicles->GetSimable(pursuitView.GetTargetSimable()).GetVehicle();
-    const Vector3* playerPosition = playerVehicle.GetPosition();
+    Vector3 playerPositionValue{};
+    const Vector3* playerPosition = playerVehicle.TryGetPosition(playerPositionValue) ? &playerPositionValue : nullptr;
     const Vector3* targetPosition = targetVehicle.GetPosition();
     if (!playerPosition || !targetPosition)
     {
@@ -1164,7 +1165,7 @@ bool CSoundSystem::SynchronizePlayerSpeechContext(native::SoundAI* soundAi)
     for (int i = 0; i < g_pGame->pPursuit->pTargeting->Targets().TargetCount(); ++i)
     {
         const auto& target = g_pGame->pPursuit->pTargeting->Targets().GetTargets()[i];
-        if (target.simable != g_pGame->pPlayer->GetSimable().GetNativeObject() && !target.arrestedInFreeRoam && g_pGame
+        if (target.vehicle.NativeSimable() != g_pGame->pPlayer->GetSimable().GetNativeObject() && !target.arrestedInFreeRoam && g_pGame
             ->pPursuit->pTargeting->IsCurrentWorldTarget(target) && target.distanceToPlayerSquared <= rangeSquared)
         {
             ++nearbyRacers;

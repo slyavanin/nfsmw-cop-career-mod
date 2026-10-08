@@ -48,7 +48,7 @@ bool TargetingComponent::IsRacerDetected(native::IVehicle* vehicle)
     for (int i = 0; i < m_targets.TargetCount(); ++i)
     {
         const auto& target = m_targets.GetTargets()[i];
-        if (target.vehicle == vehicle && target.arrestedInFreeRoam && g_pGame->pWorld->ResolveVehicle(
+        if (target.vehicle.NativeVehicle() == vehicle && target.arrestedInFreeRoam && g_pGame->pWorld->ResolveVehicle(
                 target.worldVehicle
             ).GetNativeObject() == vehicle)
         {
@@ -119,12 +119,11 @@ void TargetingComponent::UpdatePlayerPursuitObservation(DWORD now)
     PursuitTargetContext directTarget{};
     if (!target && observedTarget)
     {
-        directTarget.simable = observedTarget;
-        directTarget.vehicle = g_pGame->pVehicles->GetSimable(observedTarget).GetVehicle().GetNativeObject();
-        target = directTarget.vehicle ? &directTarget : nullptr;
+        directTarget.vehicle = CVehicle::FromSimable(observedTarget);
+        target = directTarget.vehicle.NativeVehicle() ? &directTarget : nullptr;
     }
     // Other police units publish their own observations to the native pursuit.
-    pursuitAi.canSeeTarget = pursuitAi.inPursuit && target && IsRacerVisibleToPlayer(target->vehicle);
+    pursuitAi.canSeeTarget = pursuitAi.inPursuit && target && IsRacerVisibleToPlayer(target->vehicle.NativeVehicle());
     if (pursuitAi.canSeeTarget)
     {
         pursuitAi.targetSeenAt = now;

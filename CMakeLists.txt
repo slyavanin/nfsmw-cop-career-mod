@@ -538,6 +538,13 @@ set(CPA_GAME_SOURCES
         src/vehicle/customization/vehicle_customization.hpp
         src/vehicle/car_type_database.cpp
         src/vehicle/car_type_database.hpp
+        src/vehicle/vehicle_instance.cpp
+        src/vehicle/vehicle_instance.hpp
+        src/vehicle/helicopter/helicopter.cpp
+        src/vehicle/helicopter/helicopter.hpp
+        src/vehicle/helicopter/install_helicopter.cpp
+        src/platform/mw05/helicopter.hpp
+        src/platform/mw05/helicopter_hooks.hpp
         src/vehicle/vehicle.cpp
         src/vehicle/vehicle.hpp
         src/vehicle/vehicle_interface_handles.cpp

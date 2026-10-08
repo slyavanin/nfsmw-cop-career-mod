@@ -1,5 +1,5 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "vehicle/vehicle_instance.hpp"
 
 
 #include <windows.h>
@@ -21,7 +21,7 @@ public:
     explicit PlayerPursuitAiAdapter(LogSink logSink);
 
     void StartPatrol();
-    void PrepareJoin(native::AITarget* target, native::ISimable* simable, native::IVehicle* vehicle);
+    void PrepareJoin(native::AITarget* target, const CVehicle& vehicle);
     void StartPursuit(native::AITarget* target);
     void EndPursuit();
     void SetNativePursuitRetention(bool enabled);
@@ -35,8 +35,7 @@ public:
     void** vtable = nullptr;
     native::SimObject* comObject = nullptr;
     native::AITarget* pursuitTarget = nullptr;
-    native::ISimable* targetSimable = nullptr;
-    native::IVehicle* targetVehicle = nullptr;
+    CVehicle targetVehicle;
     bool inPursuit = false;
     bool inFormation = false;
     bool inPosition = false;
@@ -59,6 +58,8 @@ public:
     LogSink logSink = nullptr;
 };
 
+static_assert(std::is_standard_layout_v<CVehicle>);
+static_assert(sizeof(CVehicle) == 2 * sizeof(void*));
 static_assert(std::is_standard_layout_v<PlayerPursuitAiAdapter>);
 static_assert(offsetof(PlayerPursuitAiAdapter, vtable) == 0);
 static_assert(offsetof(PlayerPursuitAiAdapter, comObject) == sizeof(void*));

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "vehicle/vehicle_instance.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +9,7 @@ namespace cpa
 {
 struct SPolicePlayerFrameContext
 {
-    native::ISimable* m_pSimable = nullptr;
-    native::IVehicle* m_pVehicle = nullptr;
+    CVehicle m_vehicle;
     bool m_bPoliceRole = false;
     bool m_bDrivingSessionActive = false;
     bool m_bLoading = false;

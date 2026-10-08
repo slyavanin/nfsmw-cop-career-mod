@@ -44,7 +44,7 @@ PursuitTarget* PursuitTargets::FindTarget(
     }
     for (int i = 0; i < m_nTargetCount; ++i)
     {
-        if (m_targets[i].simable == pSimable)
+        if (m_targets[i].vehicle.NativeSimable() == pSimable)
         {
             return &m_targets[i];
         }
@@ -58,7 +58,7 @@ const PursuitTarget* PursuitTargets::FindTarget(
     if (!simable)
         return nullptr;
     for (int i = 0; i < m_nTargetCount; ++i)
-        if (m_targets[i].simable == simable)
+        if (m_targets[i].vehicle.NativeSimable() == simable)
             return &m_targets[i];
     return nullptr;
 }

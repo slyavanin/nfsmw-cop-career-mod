@@ -3,11 +3,10 @@
 namespace cpa
 {
 void PlayerPursuitAiAdapter::PrepareJoin(
-    native::AITarget* target, native::ISimable* simable, native::IVehicle* vehicle)
+    native::AITarget* target, const CVehicle& vehicle)
 {
     StartPatrol();
     pursuitTarget = target;
-    targetSimable = simable;
     targetVehicle = vehicle;
 }
 

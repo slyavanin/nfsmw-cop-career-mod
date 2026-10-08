@@ -77,10 +77,10 @@ bool CPursuitSystem::PreparePolicePlayerRequest(native::IVehicle* playerVehicle,
         );
         return false;
     }
+    const CVehicle playerTransport(playerVehicle);
     const bool firstPreparation = !g_pGame->pPlayer->PolicePlayer().IsBound();
     if (g_pGame->pPlayer->PolicePlayer().IsBound() && !g_pGame->pPlayer->PolicePlayer().IsBoundTo(
-            g_pGame->pVehicles->GetSimable(playerSimable).GetNativeObject(),
-            g_pGame->pVehicles->GetVehicle(playerVehicle).GetNativeObject()
+            playerTransport
         ))
     {
         ReleasePolicePlayerRequestState();
@@ -98,8 +98,7 @@ bool CPursuitSystem::PreparePolicePlayerRequest(native::IVehicle* playerVehicle,
         return false;
     }
     g_pGame->pPlayer->PolicePlayer().Bind(
-        g_pGame->pVehicles->GetSimable(playerSimable).GetNativeObject(),
-        g_pGame->pVehicles->GetVehicle(playerVehicle).GetNativeObject(),
+        playerTransport,
         g_pGame->pPlayer->PolicePlayer().GetAIObject()
     );
     m_pursuit.PlayerTarget() = m_pursuit.GetRequestTarget().GetNativeObject();
@@ -181,7 +180,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
                                               : nullptr;
         const auto targetPursuitView = GetPursuit(targetPursuit);
         if (g_pGame->pPlayer->PolicePlayer().GetPursuitAI().inPursuit && targetPursuitView.IsValid()
-            && g_pGame->pAI->GetTarget(targetPursuitView.GetTarget().GetNativeObject()).GetSimable()
+            && targetPursuitView.GetTargetSimable()
                 == ReadStatus().candidateTarget)
         {
             nativePursuit = targetPursuit;
@@ -250,15 +249,14 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
         {
             g_pGame->pAI->GetTarget(m_pursuit.PlayerTarget()).Clear();
         }
-        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().targetSimable = nullptr;
-        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().targetVehicle = nullptr;
+        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().targetVehicle = {};
         m_pursuit.m_session.Finish();
         m_pursuit.GetTargetSelector().CancelSwitch();
         m_pursuit.SetRegistration(nullptr, nullptr);
         return;
     }
 
-    native::ISimable* target = g_pGame->pAI->GetTarget(pursuitView.GetTarget().GetNativeObject()).GetSimable();
+    native::ISimable* target = pursuitView.GetTargetSimable();
     void* expected = ReadStatus().IsJoining() ? ReadStatus().candidateTarget : ReadStatus().activeTarget;
     if (!target || (expected && target != expected))
     {
@@ -316,7 +314,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
     m_pursuit.SetRegistration(nativePursuit, playerVehicle);
     m_targeting.m_targets.FocusTarget() = target;
     g_pGame->pPlayer->PolicePlayer().GetPursuitAI().pursuitTarget = pursuitView.GetTarget().GetNativeObject();
-    g_pGame->pPlayer->PolicePlayer().GetPursuitAI().targetSimable = target;
+    g_pGame->pPlayer->PolicePlayer().GetPursuitAI().targetVehicle = currentTarget->vehicle;
     const bool cooldown = pursuitView.IsInCooldown();
     m_pursuit.m_session.SetCooldown(cooldown);
     const bool targetSwitchCompleted = m_pursuit.GetTargetSelector().CompleteIfMatches(target);
@@ -324,7 +322,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
     {
         if (!targetSwitchCompleted)
         {
-            PolicePursuitIntro::Start(currentTarget->vehicle);
+            PolicePursuitIntro::Start(currentTarget->vehicle.NativeVehicle());
         }
         g_pGame->pPlatform->LogMessage("PlayerCar joined native AI-racer pursuit as police");
     }
@@ -402,7 +400,7 @@ void CPursuitSystem::AcceptNativePolicePlayerRegistration(
     }
 
     const auto pursuitView = GetPursuit(pursuitTask);
-    native::ISimable* taskTarget = g_pGame->pAI->GetTarget(pursuitView.GetTarget().GetNativeObject()).GetSimable();
+    native::ISimable* taskTarget = pursuitView.GetTargetSimable();
     native::ISimable* expectedTarget = ReadStatus().IsJoining() ? ReadStatus().candidateTarget : nullptr;
     static constexpr std::size_t kResultLineCapacity = 256;
     char resultLine[kResultLineCapacity]{};
@@ -467,7 +465,7 @@ void CPursuitSystem::AcceptNativePolicePlayerRegistration(
             "task=%p vehicle=%p target=%p",
             pursuitTask,
             playerVehicle,
-            g_pGame->pAI->GetTarget(pursuitView.GetTarget().GetNativeObject()).GetSimable());
+            pursuitView.GetTargetSimable());
         g_pGame->pPlatform->LogMessage(line);
     }
 }

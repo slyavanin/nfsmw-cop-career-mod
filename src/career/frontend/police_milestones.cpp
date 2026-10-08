@@ -494,7 +494,7 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
     }
     if (g_pGame->pPursuit->RequestJoin(vehicle, simable, *target))
     {
-        g_pGame->pPursuit->SelectFocus(target->simable);
+        g_pGame->pPursuit->SelectFocus(target->vehicle.NativeSimable());
     }
     return true;
 }

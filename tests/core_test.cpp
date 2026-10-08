@@ -35,6 +35,19 @@
 #include "player/police_player_lifecycle.hpp"
 
 namespace {
+// Minimal native interface fixture: CVehicle derives Simable through IVehicle.
+struct VehicleBindingFixture
+{
+    void** vtable;
+    void* simableStorage[3]{};
+};
+
+cpa::native::ISimable* CPA_THISCALL BindingFixtureGetSimable(cpa::native::IVehicle* vehicle)
+{
+    return reinterpret_cast<cpa::native::ISimable*>(
+        reinterpret_cast<VehicleBindingFixture*>(vehicle)->simableStorage);
+}
+
 
 std::uint32_t g_forceStopArgument = 0;
 cpa::native::IVehicle* g_forceStopVehicle = nullptr;
@@ -1302,9 +1315,9 @@ int main(int argc, char** argv) {
 
     cpa::CPolicePlayerLifecycle lifecycle{};
     cpa::SPolicePlayerFrameContext playerFrame{};
-    playerFrame.m_pSimable = reinterpret_cast<cpa::native::ISimable*>(0x1000);
-    playerFrame.m_pVehicle =
-        reinterpret_cast<cpa::native::IVehicle*>(0x1100);
+    void* bindingVtable[2]{nullptr, reinterpret_cast<void*>(&BindingFixtureGetSimable)};
+    VehicleBindingFixture bindingFixture{bindingVtable};
+    playerFrame.m_vehicle = cpa::CVehicle(reinterpret_cast<cpa::native::IVehicle*>(&bindingFixture));
     playerFrame.m_bPoliceRole = true;
     playerFrame.m_bDrivingSessionActive = true;
     Require(!lifecycle.ShouldRun(playerFrame));
@@ -1317,12 +1330,8 @@ int main(int argc, char** argv) {
     lifecycle.SetCoreCapabilities(capabilities);
     Require(lifecycle.IsCoreReady());
     Require(lifecycle.ShouldRun(playerFrame));
-    Require(lifecycle.BeginBinding(
-        playerFrame.m_pSimable,
-        playerFrame.m_pVehicle));
-    Require(!lifecycle.BeginBinding(
-        playerFrame.m_pSimable,
-        playerFrame.m_pVehicle));
+    Require(lifecycle.BeginBinding(playerFrame.m_vehicle));
+    Require(!lifecycle.BeginBinding(playerFrame.m_vehicle));
     lifecycle.EnterPatrol();
     Require(lifecycle.HoldsPoliceRole());
     Require(lifecycle.IsRuntimeActive());
@@ -1336,9 +1345,7 @@ int main(int argc, char** argv) {
     Require(lifecycle.HoldsPoliceRole());
     Require(!lifecycle.IsRuntimeActive());
     Require(!lifecycle.WasRaceActive());
-    Require(lifecycle.BeginBinding(
-        playerFrame.m_pSimable,
-        playerFrame.m_pVehicle));
+    Require(lifecycle.BeginBinding(playerFrame.m_vehicle));
     const auto boundWorld = world.GetGeneration();
     lifecycle.Detach();
     Require(world.GetGeneration() == boundWorld);
