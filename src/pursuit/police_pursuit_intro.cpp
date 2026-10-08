@@ -97,7 +97,7 @@ bool PolicePursuitIntro::Install()
 bool PolicePursuitIntro::Start(native::IVehicle* target)
 {
     if (!installed || !g_pGame->pWorld->IsAvailable() || !g_pGame->pPlayer->HasPoliceRole() || g_pGame->pSound->
-        IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive())
+        IsGameAudioPaused() || g_pGame->pUI->pFrontend->IsServiceScreenActive())
     {
         return false;
     }

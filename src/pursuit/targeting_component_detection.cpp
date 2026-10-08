@@ -10,7 +10,7 @@
 #include "platform/game_memory.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
-#include "hud/hud_system.hpp"
+#include "ui/hud/hud_system.hpp"
 #include "pursuit/cop_manager.hpp"
 #include "pursuit/pursuit.hpp"
 #include "vehicle/vehicle.hpp"

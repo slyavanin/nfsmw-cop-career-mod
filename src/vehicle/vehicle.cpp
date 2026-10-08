@@ -15,7 +15,7 @@
 #include "platform/game_memory.hpp"
 #include "platform/mw05/executable_profile.hpp"
 #include "platform/mw05/native.hpp"
-#include "frontend/language.hpp"
+#include "ui/language/language.hpp"
 
 namespace cpa::nfs
 {
@@ -447,7 +447,7 @@ const char* IVehicleView::GetDisplayName() const
         hash = hash * game::string_hash::Multiplier + c;
     }
 
-    const char* localized = g_pGame->pFrontend->pLanguage->FindNativeText(hash);
+    const char* localized = g_pGame->pUI->pLanguage->FindNativeText(hash);
     return localized ? localized : name;
 }
 

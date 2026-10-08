@@ -5,9 +5,9 @@
 #include "game/platform_system.hpp"
 #include "world/world_system.hpp"
 #include "player/player_system.hpp"
-#include "frontend/frontend_system.hpp"
+#include "ui/ui_system.hpp"
 #include "audio/sound_system.hpp"
-#include "hud/hud_system.hpp"
+#include "ui/hud/hud_system.hpp"
 
 #include <cstdio>
 
@@ -235,7 +235,7 @@ void RaceResultsPresentation::DispatchVictory(BossOperationState& boss, const Ra
             }
             else
             {
-                m_photoSeen = context.frontend.GetPackage("InGamePhotoMaster.fng").IsLoaded();
+                m_photoSeen = context.ui.GetPackage("InGamePhotoMaster.fng").IsLoaded();
             }
             if (queued && boss.opponentBin)
             {
@@ -272,7 +272,7 @@ bool RaceResultsPresentation::WaitForPhoto(const BossOperationState& boss, const
 {
     const auto race = ReadStatus(context);
     if (race.GetParameters() != m_photoEvent || race.IsFreeroam() || (boss.opponentBin && context.world.IsLoading()) ||
-        context.frontend.GetPackage("PostRace_Results.fng").IsLoaded())
+        context.ui.GetPackage("PostRace_Results.fng").IsLoaded())
     {
         if (boss.opponentBin)
         {
@@ -283,7 +283,7 @@ bool RaceResultsPresentation::WaitForPhoto(const BossOperationState& boss, const
         m_stage = RacePresentationStage::Idle;
         return false;
     }
-    if (context.frontend.GetPackage("InGamePhotoMaster.fng").IsLoaded())
+    if (context.ui.GetPackage("InGamePhotoMaster.fng").IsLoaded())
     {
         m_photoSeen = true;
         return false;

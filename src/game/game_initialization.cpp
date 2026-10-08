@@ -4,8 +4,8 @@
 #include "race/racer_recovery.hpp"
 #include "race/racer_tire_damage.hpp"
 #include "pursuit/police_pursuit_intro.hpp"
-#include "hud/race_results.hpp"
-#include "frontend/pause_menu.hpp"
+#include "race/frontend/race_results.hpp"
+#include "ui/frontend/pause_menu.hpp"
 
 #include "platform/mw05/executable_profile.hpp"
 #include "platform/runtime_constants.hpp"
@@ -117,16 +117,16 @@ bool CGame::ReloadConfigurationAfterStartup()
 
 void CGame::InitializeFrontend()
 {
-    if (!pFrontend->GetPoliceCareerMenu().Register(
-            pFrontend->GetMainMenuFramework(),
-            pFrontend->GetIconScrollerMenuFramework(),
+    if (!pCareer->GetPoliceCareerMenu().Register(
+            pUI->pFrontend->GetMainMenuFramework(),
+            pUI->pFrontend->GetIconScrollerMenuFramework(),
             pCareer->GetPoliceCareerProfile(),
             pCareer->GetFrontendCareer(),
             &CPlatformSystem::LogMessage
-        ) || !pFrontend->GetMainMenuFramework().Install(
+        ) || !pUI->pFrontend->GetMainMenuFramework().Install(
             &CPlatformSystem::LogMessage,
             &CPlatformSystem::EnsurePoliceCareerIconResource
-        ) || !pFrontend->GetIconScrollerMenuFramework().Install(&CPlatformSystem::LogMessage))
+        ) || !pUI->pFrontend->GetIconScrollerMenuFramework().Install(&CPlatformSystem::LogMessage))
     {
         pPlatform->WriteDebug("Police Career main-menu entry could not be installed");
     }
@@ -147,7 +147,7 @@ void CGame::InitializeFrontend()
     {
         pPlatform->LogMessage("Police race results unavailable: native refresh signature mismatch");
     }
-    if (!pPlatform->GetHooks().m_bFEPackageStartupInstalled || !pFrontend->InstallQuickRaceRoleOption())
+    if (!pPlatform->GetHooks().m_bFEPackageStartupInstalled || !pRace->InstallQuickRaceRoleOption())
     {
         pPlatform->LogMessage("Quick Race role option unavailable: native frontend signature or startup hook mismatch");
     }
@@ -161,7 +161,7 @@ void CGame::InitializeFrontend()
         ->GetHooks().m_bCarSelectNotifyInstalled)
     {
         pCareer->pGarage->Install(
-            pFrontend->GetPoliceCareerMenu(),
+            pCareer->GetPoliceCareerMenu(),
             pCareer->GetPoliceCareerProfile(),
             pCareer->GetFrontendCareer(),
             &CPlatformSystem::LogMessage

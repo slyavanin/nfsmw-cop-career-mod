@@ -3,7 +3,7 @@
 #include "vehicle/car/customization/customization_record.hpp"
 #include "platform/mw05/car_record.hpp"
 #include "career/player_car_database.hpp"
-#include "frontend/frontend_database.hpp"
+#include "ui/frontend/frontend_database.hpp"
 #include "vehicle/car/car_model_attributes.hpp"
 #include "vehicle/car/customization/car_customization.hpp"
 #include "vehicle/car/pvehicle_attributes.hpp"

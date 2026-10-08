@@ -2,9 +2,9 @@
 
 #include <cstddef>
 
-#include "frontend/icon_scroller_menu_framework.hpp"
+#include "ui/frontend/icon_scroller_menu_framework.hpp"
 #include "career/frontend/frontend_career.hpp"
-#include "frontend/main_menu_framework.hpp"
+#include "ui/frontend/main_menu_framework.hpp"
 #include "career/police_career_profile.hpp"
 
 namespace cpa

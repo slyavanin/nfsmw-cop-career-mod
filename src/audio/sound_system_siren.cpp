@@ -1,4 +1,4 @@
-#include "hud/race_hud.hpp"
+#include "ui/hud/race_hud.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
 #include "platform/mw05/types.hpp"
@@ -9,7 +9,7 @@
 #include "platform/game_memory.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
-#include "hud/hud_system.hpp"
+#include "ui/hud/hud_system.hpp"
 #include "platform/mw05/constants.hpp"
 #include "vehicle/vehicle.hpp"
 #include "audio/vehicle_audio.hpp"
@@ -38,7 +38,7 @@ bool CSoundSystem::IsGameAudioPaused()
 void CSoundSystem::UpdatePlayerSirenMixer()
 {
     const bool pitchChanged = UpdatePlayerSirenPitch();
-    const bool shouldMute = IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive() || !g_pGame->pPursuit->
+    const bool shouldMute = IsGameAudioPaused() || g_pGame->pUI->pFrontend->IsServiceScreenActive() || !g_pGame->pPursuit->
                             IsPolicePlayerMode(nullptr, nullptr) || m_siren.GetState().m_nLiveState == kNativeSirenOff;
     const bool muteChanged = shouldMute != m_siren.GetState().m_bMixerMuted;
     if (muteChanged)
@@ -82,7 +82,7 @@ void CSoundSystem::PrepareAudioPauseTransition(int enabled, int flagIndex)
 
     if (pauseTransition)
     {
-        g_pGame->pHUD->ResetRacePanelClock();
+        g_pGame->pUI->pHUD->ResetRacePanelClock();
     }
 
     // HUD updates stop before the pause menu becomes active. Mute the
@@ -92,7 +92,7 @@ void CSoundSystem::PrepareAudioPauseTransition(int enabled, int flagIndex)
     {
         // No further HUD tick is guaranteed until resume. Re-resolve the
         // overlay here instead of keeping a HudWidgetArray pointer alive.
-        g_pGame->pHUD->GetHud().HideCustomTargetPanel();
+        g_pGame->pUI->pHUD->GetHud().HideCustomTargetPanel();
         if (g_pGame->pCareer->HasActivePoliceCareer())
         {
             nfs::RaceHud().SetMilestonesVisible(false);
@@ -567,7 +567,7 @@ bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::Vehicl
         m_siren.GetState().m_nPitchCents = m_siren.GetState().m_nBasePitchCents;
     }
     m_siren.GetState().m_activeMixer.SetSirenVolumePercent(GetPlayerSirenVolumePercent());
-    m_siren.GetState().m_bMixerMuted = IsGameAudioPaused() || CPoliceHUD::IsServiceScreenActive() || m_siren.GetState().
+    m_siren.GetState().m_bMixerMuted = IsGameAudioPaused() || g_pGame->pUI->pFrontend->IsServiceScreenActive() || m_siren.GetState().
                                        m_nLiveState == kNativeSirenOff || !g_pGame->pPursuit->IsPolicePlayerMode(
                                            nullptr,
                                            nullptr

@@ -1,5 +1,5 @@
 #pragma once
-#include "frontend/frontend_listener.hpp"
+#include "ui/frontend/frontend_listener.hpp"
 #include "player/player_listener.hpp"
 #include "platform/mw05/types.hpp"
 

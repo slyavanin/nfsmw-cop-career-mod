@@ -16,15 +16,15 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
 {
     if (m_race.m_boss.briefingPending && !HasPendingResults())
     {
-        m_race.m_boss.briefingPending = !g_pGame->pHUD->ShowBossOperationBriefing(hud);
+        m_race.m_boss.briefingPending = !g_pGame->pUI->pHUD->ShowBossOperationBriefing(hud);
     }
     const RacePresentationContext context{
         *g_pGame->pPlatform,
         *g_pGame->pWorld,
         *g_pGame->pPlayer,
-        *g_pGame->pFrontend,
+        *g_pGame->pUI,
         *g_pGame->pSound,
-        *g_pGame->pHUD,
+        *g_pGame->pUI->pHUD,
         GetCurrentObjective()
     };
     m_race.m_results.Update(hud, m_race.m_boss, context);

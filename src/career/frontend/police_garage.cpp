@@ -8,7 +8,7 @@
 #include "platform/mw05/layouts.hpp"
 #include "platform/mw05/addresses.hpp"
 #include "platform/x86.hpp"
-#include "frontend/language.hpp"
+#include "ui/language/language.hpp"
 
 #include <algorithm>
 #include <array>
@@ -23,11 +23,11 @@
 #include "platform/code_patch.hpp"
 #include "platform/game_memory.hpp"
 #include "career/frontend/frontend_career.hpp"
-#include "frontend/frontend_dialog.hpp"
-#include "frontend/feng_package.hpp"
+#include "ui/dialogs/frontend_dialog.hpp"
+#include "ui/feng/feng_package.hpp"
 #include "career/frontend/car_select.hpp"
 #include "career/player_car_database.hpp"
-#include "frontend/frontend_database.hpp"
+#include "ui/frontend/frontend_database.hpp"
 #include "career/phone.hpp"
 #include "platform/mw05/native.hpp"
 #include "career/frontend/police_career_menu.hpp"
@@ -150,7 +150,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
         }
         entries[availableCount++] = {keys[index], !g_pGame->pCareer->pFleet->IsUnlocked(bin, vehicles[index])};
     }
-    if (!g_pGame->pHUD->ReplaceCarSelectCatalog(screen, entries.data(), availableCount))
+    if (!nfs::CarSelectView(screen).ReplaceCatalog(entries.data(), availableCount))
     {
         if (logMessage)
         {
@@ -177,7 +177,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
 const char* CPoliceGarage::GetText(const char* english, const wchar_t* russian, char* buffer, int size)
 {
     lstrcpynA(buffer, english, size);
-    const auto& language = *g_pGame->pFrontend->pLanguage;
+    const auto& language = *g_pGame->pUI->pLanguage;
     if (language.IsLanguage(game::frontend_language::Russian))
     {
         language.EncodeText(russian, buffer, size);
@@ -192,7 +192,7 @@ static void* CPA_FASTCALL GetSms(void* nativeCareer, void*, unsigned id)
 
 static const char* CPA_FASTCALL GetLocalized(void* nativeContext, std::uint32_t key)
 {
-    return g_pGame->pFrontend->pLanguage->FindText(key, nativeContext);
+    return g_pGame->pUI->pLanguage->FindText(key, nativeContext);
 }
 
 bool CPoliceGarage::Install(
@@ -212,7 +212,7 @@ bool CPoliceGarage::Install(
     logMessage = logger;
     auto& messages = g_pGame->pCareer->GetPromotionMessages();
     // Register both providers before making any native entry point reachable.
-    if (!messages.Bind(*profile, *g_pGame->pCareer, *g_pGame->pPhone, *g_pGame->pFrontend->pLanguage))
+    if (!messages.Bind(*profile, *g_pGame->pCareer, *g_pGame->pPhone, *g_pGame->pUI->pLanguage))
     {
         if (logger)
         {
@@ -248,7 +248,7 @@ bool CPoliceGarage::Install(
         return false;
     }
     g_pGame->pPhone->SetOriginalMessageLookup(hooks.smsHook.trampoline);
-    g_pGame->pFrontend->pLanguage->SetOriginalLookup(hooks.languageHook.trampoline);
+    g_pGame->pUI->pLanguage->SetOriginalLookup(hooks.languageHook.trampoline);
     g_pGame->pCareer->pPerformance->Install(logger);
     installed = true;
     if (logger)
@@ -269,7 +269,7 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
     {
         return false;
     }
-    if (g_pGame->pFrontend->pDialog->HandleResponse(GetPackage(screen), screen, message)) return true;
+    if (g_pGame->pUI->pDialogs->HandleResponse(GetPackage(screen), screen, message)) return true;
     if (GuardServiceVehicleSale(screen, message) || HandleNotice(screen, message))
     {
         return true;
@@ -322,7 +322,7 @@ bool CPoliceGarage::GuardServiceVehicleSale(void* screen, std::uint32_t message)
             dialog.onOk = [this](void*) { noticeOpen = false; };
             dialog.onDismiss = dialog.onOk;
             dialog.onInvalidated = [this] { noticeOpen = false; };
-            const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowOk(dialog);
+            const auto dialogRequest = g_pGame->pUI->pDialogs->ShowOk(dialog);
             noticeOpen = dialogRequest.IsAccepted();
         }
         return true;
@@ -401,7 +401,7 @@ bool CPoliceGarage::ConfirmVehicleAcquisition(void* screen)
     dialog.onOk = [this](void*) { noticeOpen = false; };
     dialog.onDismiss = dialog.onOk;
     dialog.onInvalidated = [this] { noticeOpen = false; };
-    const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowOk(dialog);
+    const auto dialogRequest = g_pGame->pUI->pDialogs->ShowOk(dialog);
     noticeOpen = dialogRequest.IsAccepted();
     OnRefresh(screen);
     return true;
@@ -435,7 +435,7 @@ bool CPoliceGarage::RequestVehicleAcquisition(void* screen)
         dialog.onOk = [this](void*) { noticeOpen = false; };
         dialog.onDismiss = dialog.onOk;
         dialog.onInvalidated = [this] { noticeOpen = false; };
-        const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowOk(dialog);
+        const auto dialogRequest = g_pGame->pUI->pDialogs->ShowOk(dialog);
         noticeOpen = dialogRequest.IsAccepted();
         return true;
     }
@@ -451,7 +451,7 @@ bool CPoliceGarage::RequestVehicleAcquisition(void* screen)
     dialog.onNo = [this](void*) { pendingAcquisition = {}; };
     dialog.onDismiss = dialog.onNo;
     dialog.onInvalidated = [this] { pendingAcquisition = {}; };
-    const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowYesNo(dialog);
+    const auto dialogRequest = g_pGame->pUI->pDialogs->ShowYesNo(dialog);
     if (!dialogRequest.IsAccepted())
     {
         pendingAcquisition = {};
@@ -510,7 +510,7 @@ void CPoliceGarage::OnRefresh(void* screen)
     {
         pendingAcquisition = {};
     }
-    auto package = g_pGame->pFrontend->GetPackage(packageName);
+    auto package = g_pGame->pUI->GetPackage(packageName);
     if (IsDealer())
     {
         package.SetLiteralTextNode(game::garage_widget::DealerPrice, "0");
@@ -583,7 +583,7 @@ void CPoliceGarage::PresentVehicleArrests(std::uint32_t key)
     {
         return;
     }
-    auto package = g_pGame->pFrontend->GetPackage("Car_Select.fng");
+    auto package = g_pGame->pUI->GetPackage("Car_Select.fng");
     if (!package.IsLoaded())
     {
         return;

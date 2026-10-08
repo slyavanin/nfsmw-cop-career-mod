@@ -3,8 +3,7 @@
 #include "audio/sound_system.hpp"
 #include "career/phone.hpp"
 #include "career/career_system.hpp"
-#include "frontend/frontend_system.hpp"
-#include "hud/hud_system.hpp"
+#include "ui/ui_system.hpp"
 #include "input/input_system.hpp"
 #include "action/action_system.hpp"
 #include "ai/ai_system.hpp"
@@ -27,7 +26,7 @@ class CGame final
     CInputSystem m_input;
     CActionSystem m_actions;
     CResourceSystem m_resources;
-    CFrontendSystem m_frontend;
+    CUISystem m_ui;
     CWorldSystem m_world;
     nfs::CVehicleSystem m_vehicles;
     nfs::CPhysicsSystem m_physics;
@@ -35,7 +34,6 @@ class CGame final
     CPlayerSystem m_player;
     nfs::Phone m_phone;
     runtime::CSoundSystem m_sound;
-    runtime::CHudSystem m_hud;
     runtime::CCareerSystem m_career;
     runtime::CRaceSystem m_race;
     runtime::CPursuitSystem m_pursuit;
@@ -50,7 +48,7 @@ public:
     CInputSystem* const pInput = &m_input;
     CActionSystem* const pActions = &m_actions;
     CResourceSystem* const pResources = &m_resources;
-    CFrontendSystem* const pFrontend = &m_frontend;
+    CUISystem* const pUI = &m_ui;
     CWorldSystem* const pWorld = &m_world;
     nfs::CVehicleSystem* const pVehicles = &m_vehicles;
     nfs::CPhysicsSystem* const pPhysics = &m_physics;
@@ -58,7 +56,6 @@ public:
     CPlayerSystem* const pPlayer = &m_player;
     nfs::Phone* const pPhone = &m_phone;
     runtime::CSoundSystem* const pSound = &m_sound;
-    runtime::CHudSystem* const pHUD = &m_hud;
     runtime::CCareerSystem* const pCareer = &m_career;
     runtime::CRaceSystem* const pRace = &m_race;
     runtime::CPursuitSystem* const pPursuit = &m_pursuit;

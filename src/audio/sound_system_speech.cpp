@@ -11,7 +11,7 @@
 #include "core/vector3.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
-#include "hud/hud_system.hpp"
+#include "ui/hud/hud_system.hpp"
 #include "platform/mw05/native.hpp"
 #include "pursuit/pursuit.hpp"
 #include "race/race_status.hpp"
