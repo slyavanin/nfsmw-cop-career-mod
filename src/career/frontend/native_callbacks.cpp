@@ -3,11 +3,10 @@
 
 namespace cpa::runtime
 {
-using nfs::GRaceStatusView;
-using nfs::ISimableView;
-using nfs::IVehicleView;
-
-using namespace cpa::hooks;
+void CPlatformSystem::OnPoliceCareerIconResourceCompleted(ResourceLoadResult result)
+{
+    g_pGame->pCareer->GetPoliceCareerMenu().OnIconResourceLoadCompleted(result);
+}
 
 void CPA_THISCALL CPlatformSystem::HookCarSelectRefresh(void* self)
 {

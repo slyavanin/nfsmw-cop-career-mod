@@ -1,5 +1,5 @@
 #pragma once
-#include "frontend/frontend_listener.hpp"
+#include "ui/frontend/frontend_listener.hpp"
 #include "platform/borrowed_sources.hpp"
 
 #include "core/serializer.hpp"

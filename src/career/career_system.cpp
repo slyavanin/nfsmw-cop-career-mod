@@ -1,6 +1,6 @@
 #include "career/career_system.hpp"
 #include "career/player_car_database.hpp"
-#include "frontend/frontend_database.hpp"
+#include "ui/frontend/frontend_database.hpp"
 #include "career/frontend/police_milestones.hpp"
 #include "game/game.hpp"
 
@@ -13,7 +13,7 @@
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "platform/mw05/constants.hpp"
-#include "frontend/frontend_dialog.hpp"
+#include "ui/dialogs/frontend_dialog.hpp"
 #include "platform/mw05/native.hpp"
 #include "game/police_configuration.hpp"
 
@@ -46,7 +46,7 @@ void CCareerSystem::PrepareCarList(void* package)
     {
         static constexpr std::size_t kLineCapacity = 512;
         char line[kLineCapacity]{};
-        g_pGame->pFrontend->GetPoliceCareerMenu().RefreshActiveProfile();
+        g_pGame->pCareer->GetPoliceCareerMenu().RefreshActiveProfile();
         if (HasActivePoliceCareer())
         {
             const auto policeState = m_policeCareerProfile.GetState();

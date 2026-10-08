@@ -1,7 +1,7 @@
 #pragma once
 
 #include "platform/mw05/types.hpp"
-#include "hud/hud_widgets.hpp"
+#include "ui/hud/hud_widgets.hpp"
 
 #include <cstddef>
 #include <cstdint>

@@ -4,7 +4,7 @@
 #include "platform/calling_conventions.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/mw05/addresses.hpp"
-#include "frontend/frontend_database.hpp"
+#include "ui/frontend/frontend_database.hpp"
 #include <cstring>
 
 namespace cpa::nfs

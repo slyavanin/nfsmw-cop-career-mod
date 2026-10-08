@@ -4,7 +4,7 @@
 #include "career/frontend/milestone_menu.hpp"
 #include "career/milestone.hpp"
 #include "career/game_manager.hpp"
-#include "frontend/frontend_database.hpp"
+#include "ui/frontend/frontend_database.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -36,7 +36,7 @@ bool IsActive()
 std::string GetText(const char* english, const wchar_t* russian)
 {
     char buffer[1024]{};
-    const auto& language = *g_pGame->pFrontend->pLanguage;
+    const auto& language = *g_pGame->pUI->pLanguage;
     if (language.IsLanguage(game::frontend_language::Russian) && language.EncodeText(russian, buffer, sizeof(buffer)))
     {
         return buffer;
@@ -271,7 +271,7 @@ bool Select(unsigned index, const char* package)
         dialog.text = GetText("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str();
         dialog.onOk = [](void*) {}; // Informational: close without a gameplay action.
         dialog.onDismiss = dialog.onOk;
-        g_pGame->pFrontend->pDialog->ShowOk(dialog);
+        g_pGame->pUI->pDialogs->ShowOk(dialog);
         return true;
     }
     // Reopening the menu cancels an attempt still waiting for a racer. Never
@@ -291,7 +291,7 @@ bool Select(unsigned index, const char* package)
         dialog.text = GetText("Unable to start this pursuit right now.", L"Сейчас не удалось начать погоню.").c_str();
         dialog.onOk = [](void*) {}; // Informational: close without a gameplay action.
         dialog.onDismiss = dialog.onOk;
-        g_pGame->pFrontend->pDialog->ShowOk(dialog);
+        g_pGame->pUI->pDialogs->ShowOk(dialog);
         return true; // A dialog now owns focus.
     }
     ++locationSequence;
@@ -348,7 +348,7 @@ void StartBountyPursuit(const char* package, std::uint32_t event)
         dialog.text = GetText("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str();
         dialog.onOk = [](void*) {}; // Informational: close without a gameplay action.
         dialog.onDismiss = dialog.onOk;
-        g_pGame->pFrontend->pDialog->ShowOk(dialog);
+        g_pGame->pUI->pDialogs->ShowOk(dialog);
         return;
     }
     const auto identity = profile.GetActiveIdentity();
@@ -435,7 +435,7 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
         return false;
     }
     if (g_pGame->pWorld->IsLoading() || !g_pGame->pWorld->IsAvailable() || g_pGame->pSound->IsGameAudioPaused() ||
-        CPoliceHUD::IsServiceScreenActive())
+        g_pGame->pUI->pFrontend->IsServiceScreenActive())
     {
         return true;
     }
@@ -508,7 +508,7 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
     {
         return display;
     }
-    if (!IsActive() || !g_pGame->pPursuit->IsPlayerPursuitPresentationActive() || CPoliceHUD::IsServiceScreenActive() ||
+    if (!IsActive() || !g_pGame->pPursuit->IsPlayerPursuitPresentationActive() || g_pGame->pUI->pFrontend->IsServiceScreenActive() ||
         g_pGame->pSound->IsGameAudioPaused())
     {
         return display;
@@ -665,7 +665,7 @@ void NotifyMilestonesCompleted(std::uint8_t mask)
     {
         if (mask & (1u << i))
         {
-            g_pGame->pHUD->GetHud().QueueServiceNotice(
+            g_pGame->pUI->pHUD->GetHud().QueueServiceNotice(
                 (GetTitle(i) + "\n" + GetText("Milestone completed", L"Задание выполнено")).c_str()
             );
         }

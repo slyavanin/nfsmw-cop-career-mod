@@ -4,7 +4,7 @@
 
 #include "platform/code_patch.hpp"
 #include "platform/game_memory.hpp"
-#include "frontend/frontend_database.hpp"
+#include "ui/frontend/frontend_database.hpp"
 #include "platform/mw05/native.hpp"
 
 #include <cstring>
@@ -32,7 +32,7 @@ bool CQuickRaceOptions::Install(void (*populate)(void* screen))
     {
         return false;
     }
-    if (!g_pGame->pHUD->InitializeMenuToggles() || !GameMemory::MatchesBytes(
+    if (!g_pGame->pUI->pControls->InitializeMenuToggles() || !GameMemory::MatchesBytes(
             ResolveNativeAddress<const void*>(qr::SelectOption),
             game::mw05::QuickRaceOptions::SelectOptionSignature))
     {

@@ -1,5 +1,5 @@
 #include "game/game.hpp"
-#include "frontend/frontend_screen.hpp"
+#include "ui/feng/frontend_screen.hpp"
 #include "career/frontend/milestone_menu.hpp"
 #include "career/frontend/ui_milestones.hpp"
 #include "career/frontend/career_screens.hpp"
@@ -11,7 +11,7 @@
 
 #include "platform/calling_conventions.hpp"
 #include "platform/function_detour.hpp"
-#include "frontend/feng_package.hpp"
+#include "ui/feng/feng_package.hpp"
 #include "platform/mw05/native.hpp"
 
 #include <cstdio>
@@ -91,7 +91,7 @@ void CPA_FASTCALL OnBountyNotify(
     std::uint32_t param2
 )
 {
-    if (g_pGame->pFrontend->pDialog->HandleResponse(
+    if (g_pGame->pUI->pDialogs->HandleResponse(
             FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName(),
             screen, message)) return;
 
@@ -281,7 +281,7 @@ void CPA_FASTCALL Build(void* screen, void*)
     {
         MilestoneMenuPresentation model;
         callbacks.present(i, model);
-        const auto option = g_pGame->pHUD->CreateGridMenuOption(ResolveMilestoneIcon(screen, model.icon), 0u);
+        const auto option = g_pGame->pUI->pControls->CreateGridMenuOption(ResolveMilestoneIcon(screen, model.icon), 0u);
         if (!option.GetNativeObject())
         {
             break;
@@ -325,7 +325,7 @@ void CPA_FASTCALL Notify(
     std::uint32_t param2
 )
 {
-    if (g_pGame->pFrontend->pDialog->HandleResponse(
+    if (g_pGame->pUI->pDialogs->HandleResponse(
             FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName(),
             screen, message)) return;
 

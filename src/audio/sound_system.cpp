@@ -9,7 +9,7 @@
 #include "platform/logger.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
-#include "hud/hud_system.hpp"
+#include "ui/hud/hud_system.hpp"
 #include "platform/mw05/native.hpp"
 #include "vehicle/vehicle.hpp"
 #include "pursuit/pursuit_system.hpp"

@@ -1,7 +1,7 @@
 #pragma once
 #include "platform/mw05/types.hpp"
-#include "frontend/grid_menu.hpp"
-#include "frontend/map/frontend_map.hpp"
+#include "ui/controls/grid_menu.hpp"
+#include "ui/frontend/map/frontend_map.hpp"
 
 namespace cpa::nfs
 {

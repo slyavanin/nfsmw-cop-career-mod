@@ -1,4 +1,4 @@
-#include "frontend/frontend_database.hpp"
+#include "ui/frontend/frontend_database.hpp"
 #include "platform/mw05/language.hpp"
 #include "platform/mw05/career_menu.hpp"
 #include "career/frontend/police_career_menu.hpp"
@@ -21,8 +21,8 @@
 #include "career/police_career.hpp"
 #include "career/police_fleet.hpp"
 #include "platform/game_memory.hpp"
-#include "frontend/feng_package.hpp"
-#include "frontend/frontend_dialog.hpp"
+#include "ui/feng/feng_package.hpp"
+#include "ui/dialogs/frontend_dialog.hpp"
 #include "resource/lzc_resource_loader.hpp"
 #include "platform/mw05/native.hpp"
 
@@ -298,7 +298,7 @@ void CPoliceCareerMenu::RequestPrologueWarning(const char* packageName)
     dialog.onOk = [this](void*) { m_bPrologueWarningOpen = false; };
     dialog.onDismiss = dialog.onOk;
     dialog.onInvalidated = [this] { m_bPrologueWarningOpen = false; };
-    m_bPrologueWarningOpen = g_pGame->pFrontend->pDialog->ShowOk(dialog).IsAccepted();
+    m_bPrologueWarningOpen = g_pGame->pUI->pDialogs->ShowOk(dialog).IsAccepted();
     Log(
         m_bPrologueWarningOpen
             ? "Police Career blocked: prologue warning queued (native context dialog, OK)"
@@ -455,7 +455,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
         lstrcpynA(szRemaining, "--", sizeof(szRemaining));
     }
 
-    auto package = g_pGame->pFrontend->GetPackage(kMainMenuSubPackage);
+    auto package = g_pGame->pUI->GetPackage(kMainMenuSubPackage);
     const bool bExperienceLabel = package.SetTextNode(CareerMenu::CareerLabelObjectHash, m_szExperienceLabel);
     const bool bRankLabel = package.SetLiteralTextNode(CareerMenu::BountyLabelObjectHash, m_szRankLabel);
     const bool bNextRankLabel = package.SetTextNode(CareerMenu::CashLabelObjectHash, m_szNextRankLabel);
@@ -544,7 +544,7 @@ bool CPoliceCareerMenu::ShowSummaryPage()
     dialog.onOk = [this](void*) { AdvanceSummaryPage(); };
     dialog.onDismiss = dialog.onOk; // Preserve the existing close-to-next-page behavior.
     dialog.onInvalidated = [this] { m_bSummaryOpen = false; m_nSummaryPage = 0u; };
-    return g_pGame->pFrontend->pDialog->ShowOk(dialog).IsAccepted();
+    return g_pGame->pUI->pDialogs->ShowOk(dialog).IsAccepted();
 }
 
 void CPoliceCareerMenu::AdvanceSummaryPage()
@@ -566,7 +566,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
     const auto state = m_pProfile->GetState();
     const auto& ranks = g_pGame->pCareer->pProgression->GetRanks();
     const auto& currentRank = g_pGame->pCareer->pProgression->GetRankForExperience(state.nExperience);
-    const bool russian = g_pGame->pFrontend->pLanguage->IsLanguage(game::frontend_language::Russian);
+    const bool russian = g_pGame->pUI->pLanguage->IsLanguage(game::frontend_language::Russian);
     std::size_t currentIndex = 0u;
     for (; currentIndex < ranks.size() && &ranks[currentIndex] != &currentRank; ++currentIndex)
     {
@@ -609,7 +609,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
                     static_cast<unsigned>(g_pGame->pCareer->pFleet->GetAvailableVehicleCount())
                 );
             }
-            g_pGame->pFrontend->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
+            g_pGame->pUI->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
         }
         else
         {
@@ -659,7 +659,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
                 static_cast<unsigned long>(state.nTotalArrests),
                 static_cast<unsigned long>(state.nEscapedSuspects)
             );
-            g_pGame->pFrontend->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
+            g_pGame->pUI->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
         }
         else
         {
@@ -703,7 +703,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
             );
             wcsncat(text, line, kSummaryTextCapacity - 1u - wcslen(text));
         }
-        g_pGame->pFrontend->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
+        g_pGame->pUI->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
     }
     else
     {

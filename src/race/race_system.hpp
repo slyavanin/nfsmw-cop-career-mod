@@ -1,6 +1,7 @@
 #pragma once
 #include "core/listeners.hpp"
 #include "race/race_listener.hpp"
+#include "race/frontend/quick_race_options.hpp"
 #include "world/world_listener.hpp"
 
 #include "race/race_status.hpp"
@@ -8,7 +9,7 @@
 
 #include "platform/mw05/types.hpp"
 
-#include "hud/hud_widgets.hpp"
+#include "ui/hud/hud_widgets.hpp"
 #include "race/police_race.hpp"
 #include "race/police_objective_settings.hpp"
 #include "race/police_race_controller.hpp"
@@ -30,9 +31,11 @@ using nfs::CHudWidgetArray;
 class CRaceSystem final : public IWorldListener
 {
     Listeners<IRaceListener> m_listeners;
+    nfs::CQuickRaceOptions m_quickRaceOptions;
 
 public:
     CRaceSystem() = default;
+    bool InstallQuickRaceRoleOption();
 
     void AddListener(IRaceListener* listener)
     {

@@ -1,7 +1,7 @@
 #include "platform/mw05/vehicle_performance.hpp"
 #include "career/police_performance.hpp"
 #include "game/game.hpp"
-#include "frontend/frontend_database.hpp"
+#include "ui/frontend/frontend_database.hpp"
 #include "vehicle/car/customization/performance_parts.hpp"
 #include <cstdio>
 #include <cwchar>
@@ -66,7 +66,7 @@ bool CPolicePerformance::Install(void (*logger)(const char*))
     // Verified against speed.exe SHA256 325304a2cdd5...: whole instructions,
     // no relative operands. IsPartLocked and GetUnlockHash both return with ret 8.
 
-    auto& language = *g_pGame->pFrontend->pLanguage;
+    auto& language = *g_pGame->pUI->pLanguage;
     if (!GameMemory::MatchesCode(
             game::address::function::GetPhysicsUpgradeMaxLevel,
             game::mw05::VehiclePerformance::GetPhysicsUpgradeMaxLevelSignature
@@ -167,7 +167,7 @@ bool CPolicePerformance::ResolveText(void* owner, std::uint32_t hash, const char
     auto& self = *static_cast<CPolicePerformance*>(owner);
     auto& buffer = self.m_text[index];
     const auto& rank = ranks[index];
-    auto& language = *g_pGame->pFrontend->pLanguage;
+    auto& language = *g_pGame->pUI->pLanguage;
     std::snprintf(
         buffer.data(),
         buffer.size(),

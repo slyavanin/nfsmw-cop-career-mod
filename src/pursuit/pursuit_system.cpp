@@ -15,8 +15,8 @@
 #include "platform/logger.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
-#include "hud/hud_constants.hpp"
-#include "hud/hud_system.hpp"
+#include "ui/hud/hud_constants.hpp"
+#include "ui/hud/hud_system.hpp"
 #include "pursuit/cop_manager.hpp"
 #include "platform/mw05/native.hpp"
 #include "pursuit/pursuit.hpp"
@@ -810,7 +810,7 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
         soundObservationCount,
         soundPerpSpeedMph,
         rosterContainsPlayer ? 1 : 0,
-        g_pGame->pHUD->GetState().m_bInsideMinimapTick ? 1 : 0);
+        g_pGame->pUI->pHUD->GetState().m_bInsideMinimapTick ? 1 : 0);
     g_pGame->pPlatform->LogMessage(line);
 }
 

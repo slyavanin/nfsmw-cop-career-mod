@@ -10,7 +10,7 @@
 #include "core/vector3.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
-#include "hud/hud_system.hpp"
+#include "ui/hud/hud_system.hpp"
 #include "vehicle/vehicle.hpp"
 #include "pursuit/pursuit_constants.hpp"
 #include "pursuit/pursuit_system.hpp"
