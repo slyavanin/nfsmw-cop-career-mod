@@ -12,7 +12,7 @@ struct PoliceObjectiveSettings
     // Zero means all opponents; positive values are capped to the roster size.
     int requiredArrests = 0;
 
-    int RequiredArrestCount(int opponents) const
+    int GetRequiredArrestCount(int opponents) const
     {
         return requiredArrests > 0 ? std::min(requiredArrests, opponents) : opponents;
     }
@@ -31,7 +31,7 @@ struct PoliceObjectivesSettings
     PoliceObjectiveSettings boss;
     PoliceObjectiveSettings other;
 
-    const PoliceObjectiveSettings& ForRace(int mode, bool blacklistOpponent) const
+    const PoliceObjectiveSettings& GetForRace(int mode, bool blacklistOpponent) const
     {
         if (blacklistOpponent)
         {

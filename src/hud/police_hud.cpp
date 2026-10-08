@@ -64,12 +64,12 @@ constexpr const char* kHudBlockingPackages[] = {
     "SMS_MailBoxes.fng",
     "SMS_Message.fng"
 };
-constexpr std::uint32_t kTargetTextHash = nfs::StringHash::From("COPPLAYER_TARGET");
-constexpr std::uint32_t kPanelHash = nfs::StringHash::From("COPPLAYER_PANEL");
-constexpr std::uint32_t kLineHash = nfs::StringHash::From("COPPLAYER_LINE");
-constexpr std::uint32_t kRequestHash = nfs::StringHash::From("COPPLAYER_REQUEST");
-constexpr std::uint32_t kRequestTargetHash = nfs::StringHash::From("COPPLAYER_REQUEST_TARGET");
-constexpr std::uint32_t kRequestActionHash = nfs::StringHash::From("COPPLAYER_REQUEST_ACTION");
+constexpr std::uint32_t kTargetTextHash = nfs::StringHash::Calculate("COPPLAYER_TARGET");
+constexpr std::uint32_t kPanelHash = nfs::StringHash::Calculate("COPPLAYER_PANEL");
+constexpr std::uint32_t kLineHash = nfs::StringHash::Calculate("COPPLAYER_LINE");
+constexpr std::uint32_t kRequestHash = nfs::StringHash::Calculate("COPPLAYER_REQUEST");
+constexpr std::uint32_t kRequestTargetHash = nfs::StringHash::Calculate("COPPLAYER_REQUEST_TARGET");
+constexpr std::uint32_t kRequestActionHash = nfs::StringHash::Calculate("COPPLAYER_REQUEST_ACTION");
 } // namespace
 
 CPoliceHUD::CPoliceHUD() :
@@ -193,7 +193,7 @@ bool CPoliceHUD::UpdateRacePanel(const PoliceRacePanel& model)
         HideRacePanel();
         return false;
     }
-    constexpr auto root = nfs::StringHash::From("COPPLAYER_RACE");
+    constexpr auto root = nfs::StringHash::Calculate("COPPLAYER_RACE");
     const char* prefix = "COPPLAYER_RACE";
     if (!m_package.IsLoaded())
     {
@@ -203,7 +203,7 @@ bool CPoliceHUD::UpdateRacePanel(const PoliceRacePanel& model)
     {
         char fullName[64]{};
         std::snprintf(fullName, sizeof(fullName), "%s_%s", prefix, name);
-        const auto hash = nfs::StringHash::From(fullName);
+        const auto hash = nfs::StringHash::Calculate(fullName);
         return m_package.SetLiteralTextNode(hash, text) && (!*text || m_package.FitTextWidth(
                                                                 hash,
                                                                 Layout::TextWidth,
@@ -235,20 +235,20 @@ bool CPoliceHUD::UpdateRacePanel(const PoliceRacePanel& model)
         }
         m_package.SetObjectTransform(root, transform.x, transform.y, transform.scaleX, transform.scaleY);
     }
-    m_package.SetObjectVisible(nfs::StringHash::From("COPPLAYER_RESULTS"), false);
+    m_package.SetObjectVisible(nfs::StringHash::Calculate("COPPLAYER_RESULTS"), false);
     m_package.SetObjectVisible(root, true);
     {
         const int rows = model.rowCount > 0 && model.rowCount <= PoliceRacePanel::RowCapacity ? model.rowCount : 1;
         const float height = (model.hint[0] ? Layout::HeightWithHint : Layout::BaseHeight) + Layout::RowHeight * rows;
         m_package.SetObjectTransform(
-            nfs::StringHash::From("COPPLAYER_RACE_BACK"),
+            nfs::StringHash::Calculate("COPPLAYER_RACE_BACK"),
             0,
             height * .5f - Layout::BackgroundOffset,
             Layout::PanelWidth,
             height
         );
         m_package.SetObjectTransform(
-            nfs::StringHash::From("COPPLAYER_RACE_ACTION"),
+            nfs::StringHash::Calculate("COPPLAYER_RACE_ACTION"),
             0,
             Layout::ActionOffset + Layout::RowHeight * rows,
             Layout::TextScale,
@@ -257,12 +257,12 @@ bool CPoliceHUD::UpdateRacePanel(const PoliceRacePanel& model)
         if (model.action[0])
         {
             m_package.FitTextWidth(
-                nfs::StringHash::From("COPPLAYER_RACE_ACTION"),
+                nfs::StringHash::Calculate("COPPLAYER_RACE_ACTION"),
                 Layout::TextWidth,
                 Layout::TextScale
             );
         }
-        const auto hint = nfs::StringHash::From("COPPLAYER_RACE_HINT");
+        const auto hint = nfs::StringHash::Calculate("COPPLAYER_RACE_HINT");
         m_package.SetObjectTransform(
             hint,
             0,
@@ -275,7 +275,7 @@ bool CPoliceHUD::UpdateRacePanel(const PoliceRacePanel& model)
             m_package.FitTextWidth(hint, Layout::TextWidth, Layout::HintScale);
         }
         m_package.SetObjectVisible(hint, model.hint[0] != '\0');
-        const auto highlight = nfs::StringHash::From("COPPLAYER_RACE_SELECTED");
+        const auto highlight = nfs::StringHash::Calculate("COPPLAYER_RACE_SELECTED");
         if (model.selectedRow >= 0 && model.selectedRow < PoliceRacePanel::RowCapacity)
         {
             m_package.SetObjectTransform(
@@ -290,7 +290,7 @@ bool CPoliceHUD::UpdateRacePanel(const PoliceRacePanel& model)
             highlight,
             model.selectedRow >= 0 && model.selectedRow < PoliceRacePanel::RowCapacity
         );
-        const auto progress = nfs::StringHash::From("COPPLAYER_RACE_PROGRESS");
+        const auto progress = nfs::StringHash::Calculate("COPPLAYER_RACE_PROGRESS");
         const bool showProgress = model.arrestProgress > 0.0f && model.arrestProgress <= 1.0f;
         if (showProgress)
         {
@@ -307,7 +307,7 @@ bool CPoliceHUD::UpdateRacePanel(const PoliceRacePanel& model)
         {
             char name[48]{};
             std::snprintf(name, sizeof(name), "COPPLAYER_RACE_BACK_%d", i);
-            m_package.SetObjectVisible(nfs::StringHash::From(name), i < model.rowCount);
+            m_package.SetObjectVisible(nfs::StringHash::Calculate(name), i < model.rowCount);
         }
         SuppressStockRaceBoard();
     }
@@ -316,8 +316,8 @@ bool CPoliceHUD::UpdateRacePanel(const PoliceRacePanel& model)
 
 void CPoliceHUD::HideRacePanel()
 {
-    m_package.SetObjectVisible(nfs::StringHash::From("COPPLAYER_RACE"), false);
-    m_package.SetObjectVisible(nfs::StringHash::From("COPPLAYER_RESULTS"), false);
+    m_package.SetObjectVisible(nfs::StringHash::Calculate("COPPLAYER_RACE"), false);
+    m_package.SetObjectVisible(nfs::StringHash::Calculate("COPPLAYER_RESULTS"), false);
 }
 
 void CPoliceHUD::SuppressStockRaceBoard()

@@ -21,7 +21,7 @@ bool RacerVehicle::IsAvailable()
 
 bool RacerVehicle::CanQueryLoading() const
 {
-    return GameMemory::VirtualFunction<bool(CPA_THISCALL*)(void*)>(
+    return GameMemory::GetVirtualFunction<bool(CPA_THISCALL*)(void*)>(
                m_vehicle.GetNativeObject(),
                game::slot::VehicleLoading
            ) != nullptr;
@@ -29,7 +29,7 @@ bool RacerVehicle::CanQueryLoading() const
 
 bool RacerVehicle::IsLoading() const
 {
-    const auto query = GameMemory::VirtualFunction<bool(CPA_THISCALL*)(void*)>(
+    const auto query = GameMemory::GetVirtualFunction<bool(CPA_THISCALL*)(void*)>(
         m_vehicle.GetNativeObject(),
         game::slot::VehicleLoading
     );
@@ -38,7 +38,7 @@ bool RacerVehicle::IsLoading() const
 
 bool RacerVehicle::Deactivate() const
 {
-    const auto deactivate = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*)>(
+    const auto deactivate = GameMemory::GetVirtualFunction<void(CPA_THISCALL*)(void*)>(
         m_vehicle.GetNativeObject(),
         game::slot::VehicleDeactivate
     );
@@ -52,7 +52,7 @@ bool RacerVehicle::Deactivate() const
 
 bool RacerVehicle::PrepareForPlacement() const
 {
-    const auto deactivate = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*)>(
+    const auto deactivate = GameMemory::GetVirtualFunction<void(CPA_THISCALL*)(void*)>(
         m_vehicle.GetNativeObject(),
         game::slot::VehicleDeactivate
     );
@@ -74,15 +74,15 @@ bool RacerVehicle::PlaceAndStart(const Vector3& position, const Vector3& heading
     using Start = void(CPA_THISCALL*)(void*, int);
     using Place = bool(CPA_THISCALL*)(void*, const Vector3*, const Vector3*);
     using Action = void(CPA_THISCALL*)(void*);
-    const auto start = GameMemory::VirtualFunction<Start>(racer, game::slot::RacerStart);
-    const auto activate = GameMemory::VirtualFunction<Action>(object, game::slot::VehicleActivate);
-    const auto deactivate = GameMemory::VirtualFunction<Action>(object, game::slot::VehicleDeactivate);
-    const auto place = GameMemory::VirtualFunction<Place>(object, game::slot::VehicleSetOnGround);
-    const auto speed = GameMemory::VirtualFunction<void(CPA_THISCALL*)(void*, float)>(
+    const auto start = GameMemory::GetVirtualFunction<Start>(racer, game::slot::RacerStart);
+    const auto activate = GameMemory::GetVirtualFunction<Action>(object, game::slot::VehicleActivate);
+    const auto deactivate = GameMemory::GetVirtualFunction<Action>(object, game::slot::VehicleDeactivate);
+    const auto place = GameMemory::GetVirtualFunction<Place>(object, game::slot::VehicleSetOnGround);
+    const auto speed = GameMemory::GetVirtualFunction<void(CPA_THISCALL*)(void*, float)>(
         object,
         game::slot::VehicleSetSpeed
     );
-    if (start != GameMemory::RebasedFunction<Start>(Profile::Start) || !activate || !deactivate || !place || !speed)
+    if (start != GameMemory::GetRebasedFunction<Start>(Profile::Start) || !activate || !deactivate || !place || !speed)
     {
         return false;
     }

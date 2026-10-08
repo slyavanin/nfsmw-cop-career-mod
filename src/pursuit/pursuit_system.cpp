@@ -49,10 +49,10 @@ using namespace cpa::hooks;
 
 void CPursuitSystem::ReleaseRaceArrests(const nfs::GRaceStatusView& race)
 {
-    const auto releaseStop = g_pGame->pPlatform->Hooks().m_pVehicleForceStopOff;
-    for (int i = 0; i < m_pursuit.TargetCount(); ++i)
+    const auto releaseStop = g_pGame->pPlatform->GetHooks().m_pVehicleForceStopOff;
+    for (int i = 0; i < m_targeting.m_targets.GetTargetCount(); ++i)
     {
-        auto& target = m_pursuit.GetTargets()[i];
+        auto& target = m_targeting.m_targets.GetTargets()[i];
         const auto vehicle = g_pGame->pWorld->ResolveVehicle(target.worldVehicle);
         if (!vehicle.IsValid() || !race.ContainsRacer(vehicle.GetSimable().GetNativeObject()))
         {
@@ -74,7 +74,7 @@ void CPursuitSystem::ReleaseRaceArrests(const nfs::GRaceStatusView& race)
 
 void CPursuitSystem::ReconcileWorldAvailability()
 {
-    if (!PolicePlayerMode(nullptr, nullptr) || !g_pGame->pWorld->IsAvailable())
+    if (!IsPolicePlayerMode(nullptr, nullptr) || !g_pGame->pWorld->IsAvailable())
     {
         InterlockedExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L);
         UpdateController();
@@ -85,31 +85,33 @@ void CPursuitSystem::Reset()
 {
     ClearStartPursuitRequest();
     m_targeting.ResetRaceCopAssignments();
-    g_pGame->pPlayer->Session().Reset();
     m_pursuit.Reset();
-    g_pGame->pSound->Radio().Clear();
-    g_pGame->pSound->Bullhorn().Clear();
-    m_pursuit.GetSuspectObservations().Reset();
-    g_pGame->pSound->PursuitMusic().Reset();
+    m_targeting.m_targets.ResetTargets();
+    m_targeting.m_targets.GetDetection().Reset();
+    m_targeting.m_assignments.ResetDiagnostics();
+    g_pGame->pSound->GetRadio().Clear();
+    g_pGame->pSound->GetBullhorn().Clear();
+    g_pGame->pSound->ClearBullhornDiagnostic();
+    g_pGame->pSound->ResetSuspectObservations();
+    g_pGame->pSound->GetPursuitMusic().Reset();
     m_pursuit.GetTargetSelector().Reset();
 }
 
 void CPursuitSystem::ResetNativeRegistration()
 {
-    g_pGame->pPlayer->Session().Reset();
     m_pursuit.ResetNativeRegistration();
 }
 
 void CPursuitSystem::SynchronizePlayerPursuitSight()
 {
-    native::IPursuit* pursuit = m_pursuit.NativePursuit();
-    if (!g_pGame->pPlayer->PolicePlayer().GetPursuitAI().inPursuit || !g_pGame->pAI->GetPursuit(pursuit).IsValid())
+    native::IPursuit* pursuit = m_pursuit.GetNativePursuit();
+    const auto nativePursuit = GetPursuit(pursuit);
+    if (!g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().inPursuit || !nativePursuit.IsValid())
     {
         return;
     }
 
-    const bool playerObservation = g_pGame->pPlayer->PolicePlayer().GetPursuitAI().canSeeTarget;
-    const auto nativePursuit = g_pGame->pAI->GetPursuit(pursuit);
+    const bool playerObservation = g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().canSeeTarget;
     const bool nativeObservation = nativePursuit.IsPerpInSight();
     if (!playerObservation && !nativeObservation)
     {
@@ -127,10 +129,10 @@ void CPursuitSystem::SynchronizePlayerPursuitSight()
         return;
     }
     const bool restoredActiveChase = nativePursuit.RestoreActiveChase();
-    if (!g_pGame->pPlayer->PolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized)
+    if (!g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized)
     {
         g_pGame->pPlatform->LogMessage("police-player target visibility synchronized with AIPursuit");
-        g_pGame->pPlayer->PolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized = true;
+        g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized = true;
     }
     if (restoredActiveChase)
     {
@@ -140,20 +142,21 @@ void CPursuitSystem::SynchronizePlayerPursuitSight()
 
 void CPursuitSystem::DetachPlayerFromPursuit(bool preserveTargetSwitch)
 {
-    g_pGame->pPlayer->PolicePlayer().GetPursuitAI().SetNativePursuitRetention(false);
+    g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().SetNativePursuitRetention(false);
     if (!preserveTargetSwitch)
     {
         m_pursuit.GetTargetSelector().CancelSwitch();
     }
-    native::IPursuit* pursuit = m_pursuit.NativePursuit();
-    native::IVehicle* playerVehicle = g_pGame->pPlatform->pMemory->IsReadable(m_pursuit.RegisteredVehicle())
-                                          ? m_pursuit.RegisteredVehicle()
-                                          : g_pGame->pPlayer->PolicePlayer().GetVehicle();
+    native::IPursuit* pursuit = m_pursuit.GetNativePursuit();
+    const auto pursuitView = GetPursuit(pursuit);
+    native::IVehicle* playerVehicle = g_pGame->pPlatform->pMemory->IsReadable(m_pursuit.GetRegisteredVehicle())
+                                          ? m_pursuit.GetRegisteredVehicle()
+                                          : g_pGame->pPlayer->GetPolicePlayer().GetVehicle();
     native::IVehicleAI* playerAi = g_pGame->pPlatform->pMemory->IsReadable(playerVehicle)
                                        ? g_pGame->pVehicles->GetVehicle(playerVehicle).GetAIVehiclePtr().
                                                   GetNativeObject()
                                        : nullptr;
-    if (g_pGame->pAI->GetPursuit(pursuit).IsValid())
+    if (pursuitView.IsValid())
     {
         if (g_pGame->pAI->GetCopManager().ClearSupportRequestIf(pursuit))
         {
@@ -162,26 +165,21 @@ void CPursuitSystem::DetachPlayerFromPursuit(bool preserveTargetSwitch)
             );
         }
     }
-    if (g_pGame->pAI->GetPursuit(pursuit).IsValid() && g_pGame->pPlatform->pMemory->IsReadable(playerVehicle))
+    if (pursuitView.IsValid() && g_pGame->pPlatform->pMemory->IsReadable(playerVehicle))
     {
-        g_pGame->pAI->GetPursuit(pursuit).RemoveVehicle(playerVehicle);
+        pursuitView.RemoveVehicle(playerVehicle);
     }
-    if (g_pGame->pPlatform->pMemory->IsReadable(playerAi, game::layout::VehicleAiPursuit + sizeof(void*)) && game::Field
-        <void*>(playerAi, game::layout::VehicleAiPursuit) == pursuit)
+    g_pGame->pAI->GetVehicleAI(playerAi).ClearPursuitLinkIf(pursuit);
+    if (m_pursuit.GetPlayerTarget())
     {
-        game::Field<void*>(playerAi, game::layout::VehicleAiPursuit) = nullptr;
+        g_pGame->pAI->GetTarget(m_pursuit.GetPlayerTarget()).Clear();
     }
-    if (m_pursuit.PlayerTarget())
-    {
-        g_pGame->pAI->GetTarget(m_pursuit.PlayerTarget()).Clear();
-    }
-    m_pursuit.NativePursuit() = nullptr;
-    m_pursuit.RegisteredVehicle() = nullptr;
-    g_pGame->pPlayer->Session().Reset();
-    m_pursuit.NativeJoinFailed() = false;
-    m_pursuit.JoinFailureUntil() = 0;
-    g_pGame->pPlayer->PolicePlayer().GetPursuitAI().EndPursuit();
-    g_pGame->pPlayer->PolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized = false;
+    m_pursuit.SetRegistration(nullptr, nullptr);
+    ResetParticipation();
+    m_pursuit.HasNativeJoinFailed() = false;
+    m_pursuit.GetJoinFailureUntil() = 0;
+    g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().EndPursuit();
+    g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized = false;
     if (pursuit)
     {
         g_pGame->pPlatform->LogMessage("police player detached from AI racer pursuit");
@@ -190,10 +188,10 @@ void CPursuitSystem::DetachPlayerFromPursuit(bool preserveTargetSwitch)
 
 bool CPursuitSystem::CanLeavePursuit()
 {
-    return g_pGame->pPlayer->HasPoliceRole() && g_pGame->pWorld->IsAvailable() && !g_pGame->pWorld->IsLoading() &&
-           g_pGame->pRace->GetStatus().IsFreeroam() && (
-               g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining() ||
-               m_pursuitContinuation.IsPending() || career::HasPendingMilestonePursuit());
+    return g_pGame->pPlayer->HasPoliceRole() && g_pGame->pWorld->IsAvailable() && !g_pGame->pWorld->IsLoading()
+        && g_pGame->pRace->GetStatus().IsFreeroam()
+        && (ReadStatus().IsActive() || ReadStatus().IsJoining() || m_pursuit.m_continuation.IsPending()
+            || career::HasPendingMilestonePursuit());
 }
 
 bool CPursuitSystem::RequestLeavePursuit()
@@ -207,20 +205,20 @@ bool CPursuitSystem::RequestLeavePursuit()
     return true;
 }
 
-bool CPursuitSystem::PoliceRuntimeHooksActive()
+bool CPursuitSystem::ArePoliceRuntimeHooksActive()
 {
     return InterlockedCompareExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L, 0L) != 0 && g_pGame->pPlayer->
-           Lifecycle().IsRuntimeActive() && g_pGame->pPlayer->HasPoliceRole() && g_pGame->pWorld->IsAvailable();
+           GetLifecycle().IsRuntimeActive() && g_pGame->pPlayer->HasPoliceRole() && g_pGame->pWorld->IsAvailable();
 }
 
-bool CPursuitSystem::PolicePlayerMode(native::IVehicle** playerVehicleOut, native::ISimable** playerSimableOut)
+bool CPursuitSystem::IsPolicePlayerMode(native::IVehicle** playerVehicleOut, native::ISimable** playerSimableOut)
 {
     int gate = mode_gate::Ready;
-    if (!g_pGame->pPlatform->Configuration().m_bEnabled)
+    if (!g_pGame->pPlatform->GetConfiguration().m_bEnabled)
     {
         gate = mode_gate::Disabled;
     }
-    if (!gate && !g_pGame->pPlayer->Lifecycle().IsCoreReady())
+    if (!gate && !g_pGame->pPlayer->GetLifecycle().IsCoreReady())
     {
         gate = mode_gate::CoreUnavailable;
     }
@@ -242,13 +240,13 @@ bool CPursuitSystem::PolicePlayerMode(native::IVehicle** playerVehicleOut, nativ
         gate = mode_gate::NotPoliceRole;
     }
 
-    if (gate != m_pursuitState.m_nLastModeGate && g_pGame->pPlatform->Configuration().m_bDebugLog)
+    if (gate != m_pursuitState.m_nLastModeGate && g_pGame->pPlatform->GetConfiguration().m_bDebugLog)
     {
         switch (gate)
         {
         case mode_gate::Ready:
             g_pGame->pPlatform->LogMessage(
-                g_pGame->pRace->RaceIsActive()
+                g_pGame->pRace->IsRaceActive()
                     ? "mode check: police player role active in race"
                     : "mode check: police player role active in FREEROAM"
             );
@@ -286,21 +284,22 @@ bool CPursuitSystem::PolicePlayerMode(native::IVehicle** playerVehicleOut, nativ
     return true;
 }
 
-bool CPursuitSystem::PlayerPursuitPresentationActive()
+bool CPursuitSystem::IsPlayerPursuitPresentationActive()
 {
-    if (!PoliceRuntimeHooksActive() || !g_pGame->pPlayer->Session().IsActive() || !g_pGame->pPlayer->PolicePlayer().
-        GetPursuitAI().inPursuit)
+    if (!ArePoliceRuntimeHooksActive() || !ReadStatus().IsActive()
+        || !g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().inPursuit)
     {
         return false;
     }
 
-    native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
-    if (!g_pGame->pAI->GetPursuit(pursuit).IsValid() || g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted())
+    native::IPursuit* pursuit = ReadStatus().activePursuit;
+    const auto pursuitView = GetPursuit(pursuit);
+    if (!pursuitView.IsValid() || pursuitView.IsPerpBusted())
     {
         return false;
     }
 
-    return !cpa::nfs::IsTerminalPursuitStatus(g_pGame->pAI->GetPursuit(pursuit).GetPursuitStatus());
+    return !cpa::nfs::IsTerminalPursuitStatus(pursuitView.GetPursuitStatus());
 }
 
 void CPursuitSystem::UpdateController()
@@ -318,19 +317,19 @@ void CPursuitSystem::UpdateController()
             if (CanLeavePursuit())
             {
                 career::CancelMilestonePursuit();
-                m_pursuitContinuation.Reset();
+                m_pursuit.m_continuation.Reset();
                 g_pGame->pSound->StopPolicePursuitMusic();
-                g_pGame->pSound->Radio().Clear();
-                g_pGame->pSound->Bullhorn().Clear();
+                g_pGame->pSound->GetRadio().Clear();
+                g_pGame->pSound->GetBullhorn().Clear();
                 CancelOutgoingPolicePlayerPursuitRequest(g_pGame->pAI->GetCopManager().GetNativeObject());
                 DetachPlayerFromPursuit();
-                m_pursuit.FocusTarget() = nullptr;
-                m_pursuit.GetDetection() = {};
+                m_targeting.m_targets.GetFocusTarget() = nullptr;
+                m_targeting.m_targets.GetDetection().Reset();
                 ClearStartPursuitRequest();
-                m_pursuit.GetDetection().m_dwNextRequest =
-                GetTickCount() + g_pGame->pPlatform->Configuration().m_dwPursuitRequestCooldown;
+                m_targeting.m_targets.GetDetection().SetNextRequestTime(
+                    GetTickCount() + g_pGame->pPlatform->GetConfiguration().m_dwPursuitRequestCooldown);
                 m_pursuit.GetRequestTarget().Reset();
-                g_pGame->pPlayer->PolicePlayer().GetPursuitAI().pursuitTarget = nullptr;
+                g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().pursuitTarget = nullptr;
                 g_pGame->pPlatform->LogMessage("player voluntarily left the freeroam pursuit");
             }
         }
@@ -341,18 +340,18 @@ void CPursuitSystem::UpdateController()
     // Sample even outside gameplay, so holding Y through a transition does
     // not arrest the next target when the driving session resumes.
     m_pursuitState.m_bDebugArrestKeyWasDown = debugArrestKeyDown;
-    g_pGame->pWorld->Population().Update(
-        g_pGame->pVehicles->GetSimable(g_pGame->pPlayer->GetSimable().GetNativeObject()).GetVehicle(),
-        g_pGame->pPlatform->Configuration().m_bEnabled,
+    g_pGame->pWorld->GetPopulation().Update(
+        g_pGame->pPlayer->GetSimable().GetVehicle(),
+        g_pGame->pPlatform->GetConfiguration().m_bEnabled,
         g_pGame->pSound->IsGameAudioPaused(),
         GetTickCount()
     );
     g_pGame->pRace->SynchronizeGameplayReadiness();
     const SPolicePlayerFrameContext frame = CapturePolicePlayerFrame();
-    native::IVehicle* playerVehicle = frame.m_pVehicle;
-    native::ISimable* playerSimable = frame.m_pSimable;
+    native::IVehicle* playerVehicle = frame.m_vehicle.GetNativeVehicle();
+    native::ISimable* playerSimable = frame.m_vehicle.GetNativeSimable();
     const bool policeMode = frame.m_bPoliceRole;
-    const bool drivingSessionActive = g_pGame->pPlayer->Lifecycle().ShouldRun(frame);
+    const bool drivingSessionActive = g_pGame->pPlayer->GetLifecycle().ShouldRun(frame);
     if (frame.m_bLoading)
     {
         g_pGame->pRace->ClearFinishedVehicles();
@@ -365,81 +364,75 @@ void CPursuitSystem::UpdateController()
     {
         if (frame.m_bLoading)
         {
-            m_pursuit.ResetTargets();
+            m_targeting.m_targets.ResetTargets();
             g_pGame->pRace->OnWorldUnloading();
         }
         else
         {
             EnforceFreeRoamArrests(GetTickCount());
         }
-        const bool heldPoliceRole = g_pGame->pPlayer->Lifecycle().HoldsPoliceRole();
-        if (g_pGame->pPlayer->Lifecycle().WasRaceActive())
+        const bool heldPoliceRole = g_pGame->pPlayer->GetLifecycle().HoldsPoliceRole();
+        if (g_pGame->pPlayer->GetLifecycle().WasRaceActive())
         {
-            if (!m_pursuitContinuation.IsPending() && (
-                    g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining()))
+            if (!m_pursuit.m_continuation.IsPending() && (ReadStatus().IsActive() || ReadStatus().IsJoining()))
             {
                 m_targeting.SuspendPoliceRacePursuit(EPolicePursuitTransitionReason::RaceExited, GetTickCount());
             }
-            else if (!m_pursuitContinuation.IsPending())
+            else if (!m_pursuit.m_continuation.IsPending())
             {
-                m_pursuitContinuation.Reset();
+                m_pursuit.m_continuation.Reset();
             }
-            g_pGame->pPlayer->Lifecycle().SetRaceActive(false);
+            g_pGame->pPlayer->GetLifecycle().SetRaceActive(false);
         }
-        g_pGame->pPlayer->Lifecycle().Suspend();
+        g_pGame->pPlayer->GetLifecycle().Suspend();
         // This flag is consumed by AICopManager and SoundAI hooks that can
         // run at other points in the same frame. Drop it before touching
         // native activity state so neither hook can resurrect the outgoing
         // PlayerCar or pursuit while GRaceStatus is changing worlds.
         InterlockedExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L);
         g_pGame->pSound->StopPolicePursuitMusic(frame.m_bLoading || frame.m_bDrivingSessionActive);
-        g_pGame->pSound->Radio().Clear();
-        g_pGame->pSound->Bullhorn().Clear();
+        g_pGame->pSound->GetRadio().Clear();
+        g_pGame->pSound->GetBullhorn().Clear();
         g_pGame->pRace->ResetObjective();
         // Release only the current player's collision-mask lease.
         RestorePlayerBarrierFilter();
-        m_targeting.RacerHeat().Reset();
-        m_pursuit.GetDiagnostics().m_pBullhornFailure = nullptr;
+        m_targeting.GetRacerHeat().Reset();
+        g_pGame->pSound->ClearBullhornDiagnostic();
         g_pGame->pSound->ResetRadioDiagnostics();
         g_pGame->pSound->SynchronizePlayerSoundAiRegistration(nullptr, nullptr, false);
         if (heldPoliceRole)
         {
-            g_pGame->pSound->UpdatePlayerPoliceLights(g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle, false);
+            g_pGame->pSound->UpdatePlayerPoliceLights(g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle, false);
             DetachPlayerFromPursuit();
             ReleasePolicePlayerRequestState();
             RestorePlayerBarrierFilter();
-            m_pursuit.FocusTarget() = nullptr;
-            m_pursuit.GetDetection().m_pSpeedingCandidate = nullptr;
-            m_pursuit.GetDetection().m_nCandidateWorldGeneration = 0;
-            m_pursuit.GetDetection().m_dwCandidateSince = 0;
-            m_pursuit.GetDetection().m_pAcceptedOffender = nullptr;
-            m_pursuit.GetDetection().m_nAcceptedWorldGeneration = 0;
+            m_targeting.m_targets.GetFocusTarget() = nullptr;
+            m_targeting.m_targets.GetDetection().ClearObservations();
             ClearStartPursuitRequest();
-            m_pursuit.GetDetection().m_dwNextRequest = 0;
+            m_targeting.m_targets.GetDetection().SetNextRequestTime(0);
             ResetBustedAiStopState();
-            m_pursuit.PendingVehicle().Exchange(nullptr);
-            g_pGame->pPlayer->PolicePlayer().GetPursuitAI().StartPatrol();
-            if (m_pursuit.PlayerTarget())
+            m_pursuit.GetPendingVehicle().Exchange(nullptr);
+            g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().StartPatrol();
+            if (m_pursuit.GetPlayerTarget())
             {
-                g_pGame->pAI->GetTarget(m_pursuit.PlayerTarget()).Clear();
+                g_pGame->pAI->GetTarget(m_pursuit.GetPlayerTarget()).Clear();
             }
-            g_pGame->pPlayer->PolicePlayer().GetPursuitAI().pursuitTarget = m_pursuit.PlayerTarget();
-            g_pGame->pPlayer->PolicePlayer().SetAIObject(nullptr);
-            g_pGame->pPlayer->PolicePlayer().GetAttachable().Reset();
+            g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().pursuitTarget = m_pursuit.GetPlayerTarget();
+            g_pGame->pPlayer->GetPolicePlayer().SetAIObject(nullptr);
+            g_pGame->pPlayer->GetPolicePlayer().GetAttachable().Reset();
             g_pGame->pPlatform->LogMessage(
                 policeMode ? "police-player runtime detached for world transition" : "police-player mode ended"
             );
         }
-        g_pGame->pPlayer->Lifecycle().Detach();
+        g_pGame->pPlayer->GetLifecycle().Detach();
         if (heldPoliceRole)
         {
             g_pGame->pPlayer->NotifyPolicePlayerDetached();
         }
         return;
     }
-    if (g_pGame->pPlayer->PolicePlayer().IsBound() && !g_pGame->pPlayer->PolicePlayer().IsBoundTo(
-            g_pGame->pVehicles->GetSimable(playerSimable).GetNativeObject(),
-            g_pGame->pVehicles->GetVehicle(playerVehicle).GetNativeObject()
+    if (g_pGame->pPlayer->GetPolicePlayer().IsBound() && !g_pGame->pPlayer->GetPolicePlayer().IsBoundTo(
+            frame.m_vehicle
         ))
     {
         InterlockedExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L);
@@ -447,34 +440,34 @@ void CPursuitSystem::UpdateController()
         // Keep the old COM identity exposed until both native activities have
         // detached from the outgoing PlayerCar.
         g_pGame->pSound->SynchronizePlayerSoundAiRegistration(nullptr, nullptr, false);
-        g_pGame->pSound->Radio().Clear();
-        g_pGame->pSound->Bullhorn().Clear();
-        m_pursuit.GetDiagnostics().m_pBullhornFailure = nullptr;
-        m_targeting.RacerHeat().Reset();
+        g_pGame->pSound->GetRadio().Clear();
+        g_pGame->pSound->GetBullhorn().Clear();
+        g_pGame->pSound->ClearBullhornDiagnostic();
+        m_targeting.GetRacerHeat().Reset();
         ReleasePolicePlayerRequestState();
-        g_pGame->pPlayer->PolicePlayer().GetAttachable().Reset();
-        g_pGame->pPlayer->PolicePlayer().SetAIObject(nullptr);
+        g_pGame->pPlayer->GetPolicePlayer().GetAttachable().Reset();
+        g_pGame->pPlayer->GetPolicePlayer().SetAIObject(nullptr);
     }
     native::SimObject* playerAiComObject = g_pGame->pPlatform->pMemory->
                                                     IsReadable(playerVehicle, game::layout::ComObjectSize)
                                                ? *reinterpret_cast<native::SimObject**>(
                                                    reinterpret_cast<std::uint8_t*>(playerVehicle) + sizeof(void*))
                                                : nullptr;
-    g_pGame->pPlayer->PolicePlayer().SetAIObject(
+    g_pGame->pPlayer->GetPolicePlayer().SetAIObject(
         g_pGame->pPlatform->pMemory->IsReadable(playerAiComObject) ? playerAiComObject : nullptr
     );
     if (!ValidatePolicePlayerOwnership(playerVehicle))
     {
         InterlockedExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L);
-        g_pGame->pPlayer->Lifecycle().Suspend();
+        g_pGame->pPlayer->GetLifecycle().Suspend();
         g_pGame->pSound->StopPolicePursuitMusic();
         g_pGame->pSound->SynchronizePlayerSoundAiRegistration(nullptr, nullptr, false);
-        g_pGame->pSound->UpdatePlayerPoliceLights(g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle, false);
+        g_pGame->pSound->UpdatePlayerPoliceLights(g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle, false);
         return;
     }
-    const bool policeArrestRace = g_pGame->pRace->PoliceArrestRaceActive();
-    const bool raceFeatures = g_pGame->pRace->PoliceRaceFeaturesEnabled() || policeArrestRace;
-    if (g_pGame->pPlayer->Lifecycle().WasRaceActive() && !policeArrestRace)
+    const bool policeArrestRace = g_pGame->pRace->IsPoliceArrestRaceActive();
+    const bool raceFeatures = g_pGame->pRace->ArePoliceRaceFeaturesEnabled() || policeArrestRace;
+    if (g_pGame->pPlayer->GetLifecycle().WasRaceActive() && !policeArrestRace)
     {
         const bool suspended = m_targeting.SuspendPoliceRacePursuit(
             EPolicePursuitTransitionReason::RaceExited,
@@ -483,56 +476,52 @@ void CPursuitSystem::UpdateController()
         if (suspended)
         {
             g_pGame->pSound->StopPolicePursuitMusic(true);
-            g_pGame->pSound->Radio().Clear();
-            g_pGame->pSound->Bullhorn().Clear();
+            g_pGame->pSound->GetRadio().Clear();
+            g_pGame->pSound->GetBullhorn().Clear();
             DetachPlayerFromPursuit();
-            g_pGame->pSound->UpdatePlayerPoliceLights(g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle, false);
+            g_pGame->pSound->UpdatePlayerPoliceLights(g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle, false);
         }
-        g_pGame->pPlayer->Lifecycle().Suspend();
+        g_pGame->pPlayer->GetLifecycle().Suspend();
     }
-    const bool firstBinding = g_pGame->pPlayer->Lifecycle().BeginBinding(playerSimable, playerVehicle);
+    const bool firstBinding = g_pGame->pPlayer->GetLifecycle().BeginBinding(frame.m_vehicle);
     if (firstBinding)
     {
-        m_targeting.RacerHeat().Reset();
+        m_targeting.GetRacerHeat().Reset();
         // A results screen suspends the binding without replacing the world.
         // Preserve arrested vehicles only while their world references still resolve.
         // Loading clears the cache above, so recycled pointers cannot inherit
         // an arrest from the previous world.
         int retainedCount = 0;
-        for (int index = 0; index < m_pursuit.TargetCount(); ++index)
+        for (int index = 0; index < m_targeting.m_targets.GetTargetCount(); ++index)
         {
-            auto target = m_pursuit.GetTargets()[index];
+            auto target = m_targeting.m_targets.GetTargets()[index];
             if (target.arrestedInFreeRoam && m_targeting.IsTargetPresentInWorld(target))
             {
-                m_pursuit.GetTargets()[retainedCount++] = target;
+                m_targeting.m_targets.GetTargets()[retainedCount++] = target;
             }
         }
-        for (int index = retainedCount; index < m_pursuit.TargetCount(); ++index)
+        for (int index = retainedCount; index < m_targeting.m_targets.GetTargetCount(); ++index)
         {
-            m_pursuit.GetTargets()[index] = {};
+            m_targeting.m_targets.GetTargets()[index] = {};
         }
-        m_pursuit.TargetCount() = retainedCount;
-        m_pursuit.FocusTarget() = nullptr;
-        m_pursuit.NextRetargetTime() = 0;
-        m_pursuit.GetDetection().m_pSpeedingCandidate = nullptr;
-        m_pursuit.GetDetection().m_nCandidateWorldGeneration = 0;
-        m_pursuit.GetDetection().m_dwCandidateSince = 0;
-        m_pursuit.GetDetection().m_pAcceptedOffender = nullptr;
-        m_pursuit.GetDetection().m_nAcceptedWorldGeneration = 0;
+        m_targeting.m_targets.GetTargetCount() = retainedCount;
+        m_targeting.m_targets.GetFocusTarget() = nullptr;
+        m_targeting.m_targets.GetNextRetargetTime() = 0;
+        m_targeting.m_targets.GetDetection().ClearObservations();
         ClearStartPursuitRequest();
-        m_pursuit.GetDetection().m_dwNextRequest = 0;
-        m_pursuit.PendingVehicle().Exchange(nullptr);
+        m_targeting.m_targets.GetDetection().SetNextRequestTime(0);
+        m_pursuit.GetPendingVehicle().Exchange(nullptr);
         m_nextTelemetryAt = 0;
         g_pGame->pPlayer->NotifyPolicePlayerBindingStarted();
-        if (g_pGame->pRace->GetStatus().IsFreeroam() && m_pursuitContinuation.IsSuspended())
+        if (g_pGame->pRace->GetStatus().IsFreeroam() && m_pursuit.m_continuation.IsSuspended())
         {
-            m_pursuitContinuation.BeginResolve(g_pGame->pWorld->GetGeneration(), GetTickCount());
+            m_pursuit.m_continuation.BeginResolve(g_pGame->pWorld->GetGeneration(), GetTickCount());
         }
         g_pGame->pPlatform->LogMessage("police-player mode active");
     }
     // Collision filtering is a police-player capability in every race.
     // Rework's pursuit-race switch controls race features, not barriers.
-    if (g_pGame->pRace->RaceIsActive())
+    if (g_pGame->pRace->IsRaceActive())
     {
         ApplyPlayerBarrierFilter();
     }
@@ -540,8 +529,8 @@ void CPursuitSystem::UpdateController()
     {
         RestorePlayerBarrierFilter();
     }
-    g_pGame->pPlayer->Lifecycle().EnterPatrol();
-    g_pGame->pPlayer->Lifecycle().SetRaceActive(policeArrestRace);
+    g_pGame->pPlayer->GetLifecycle().EnterPatrol();
+    g_pGame->pPlayer->GetLifecycle().SetRaceActive(policeArrestRace);
     InterlockedExchange(&m_pursuitState.m_bTransitionCleanupComplete, 0L);
     InterlockedExchange(&m_pursuitState.m_bPoliceRuntimeActive, 1L);
 
@@ -549,10 +538,10 @@ void CPursuitSystem::UpdateController()
     const bool playerPrepared = PreparePolicePlayerRequest(playerVehicle, playerSimable);
     g_pGame->pSound->SynchronizePlayerSoundAiRegistration(playerVehicle, playerSimable, playerPrepared);
     SynchronizePolicePlayerPursuit(playerVehicle, now);
-    const bool refreshDue = static_cast<LONG>(m_pursuit.NextRetargetTime() - now) <= 0;
+    const bool refreshDue = static_cast<LONG>(m_targeting.m_targets.GetNextRetargetTime() - now) <= 0;
     if (refreshDue)
     {
-        m_pursuit.NextRetargetTime() = now + g_pGame->pPlatform->Configuration().m_dwRetargetInterval;
+        m_targeting.m_targets.GetNextRetargetTime() = now + g_pGame->pPlatform->GetConfiguration().m_dwRetargetInterval;
         if (raceFeatures)
         {
             m_targeting.RefreshPursuitTargets(playerVehicle, playerSimable);
@@ -575,11 +564,7 @@ void CPursuitSystem::UpdateController()
     {
         m_targeting.ObservePoliceRacePursuitContinuation();
         const bool raceFinalized = g_pGame->pRace->UpdatePoliceRaceObjective(playerVehicle, playerSimable, now);
-        m_pursuit.GetDetection().m_pSpeedingCandidate = nullptr;
-        m_pursuit.GetDetection().m_nCandidateWorldGeneration = 0;
-        m_pursuit.GetDetection().m_dwCandidateSince = 0;
-        m_pursuit.GetDetection().m_pAcceptedOffender = nullptr;
-        m_pursuit.GetDetection().m_nAcceptedWorldGeneration = 0;
+        m_targeting.m_targets.GetDetection().ClearObservations();
         if (raceFinalized)
         {
             InterlockedExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L);
@@ -588,7 +573,7 @@ void CPursuitSystem::UpdateController()
     }
     else
     {
-        if (g_pGame->pRace->Race().GetRules().IsActive())
+        if (g_pGame->pRace->GetRace().GetRules().IsActive())
         {
             g_pGame->pRace->ResetObjective();
         }
@@ -597,10 +582,11 @@ void CPursuitSystem::UpdateController()
             m_targeting.UpdateSpeedingRacerDetection(playerVehicle, playerSimable, now);
         }
     }
-    g_pGame->pSound->UpdatePlayerPoliceLights(playerVehicle, g_pGame->pSound->PolicePlayerEmergencyEquipmentActive());
+    g_pGame->pSound->UpdatePlayerPoliceLights(playerVehicle, g_pGame->pSound->IsPolicePlayerEmergencyEquipmentActive());
     if (refreshDue)
     {
-        native::ISimable* racer = raceFeatures ? m_targeting.SelectStableRacer(playerVehicle) : m_pursuit.FocusTarget();
+        native::ISimable* racer =
+            raceFeatures ? m_targeting.SelectStableRacer(playerVehicle) : m_targeting.m_targets.GetFocusTarget();
         m_targeting.RetargetAllCops(playerVehicle, playerSimable, racer);
         SynchronizePolicePlayerPursuit(playerVehicle, now);
         // AddVehicle changes the target's native contingent immediately.
@@ -615,14 +601,13 @@ void CPursuitSystem::UpdateController()
     g_pGame->pSound->SynchronizePolicePursuitMusic(playerVehicle, policeArrestRace);
     g_pGame->pSound->SynchronizePoliceBullhorn(playerVehicle, now);
     g_pGame->pSound->SynchronizeSuspectObservations(now);
-    if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining() || m_pursuitContinuation.
-        IsJoinPending())
+    if (ReadStatus().IsActive() || ReadStatus().IsJoining() || m_pursuit.m_continuation.IsJoinPending())
     {
-        g_pGame->pPlayer->Lifecycle().EnterPursuit();
+        g_pGame->pPlayer->GetLifecycle().EnterPursuit();
     }
     else
     {
-        g_pGame->pPlayer->Lifecycle().EnterPatrol();
+        g_pGame->pPlayer->GetLifecycle().EnterPatrol();
     }
 }
 
@@ -634,9 +619,9 @@ void CPursuitSystem::OnSetCopGoal(
 {
     native::IVehicle* playerVehicle = nullptr;
     native::ISimable* playerSimable = nullptr;
-    if (!PolicePlayerMode(&playerVehicle, &playerSimable))
+    if (!IsPolicePlayerMode(&playerVehicle, &playerSimable))
     {
-        g_pGame->pPlatform->Hooks().m_pSetCopGoal(self, requestedTarget, requestedSimable);
+        g_pGame->pPlatform->GetHooks().m_pSetCopGoal(self, requestedTarget, requestedSimable);
         return;
     }
     // Native StartPursuit gives AITarget precedence over the simable argument.
@@ -645,7 +630,7 @@ void CPursuitSystem::OnSetCopGoal(
                                       : requestedSimable;
     if (candidate != playerSimable)
     {
-        g_pGame->pPlatform->Hooks().m_pSetCopGoal(self, requestedTarget, requestedSimable);
+        g_pGame->pPlatform->GetHooks().m_pSetCopGoal(self, requestedTarget, requestedSimable);
         return;
     }
     const IVehicleAIView copAi = g_pGame->pAI->GetPursuitAI(self).GetVehicleAI();
@@ -662,8 +647,8 @@ void CPursuitSystem::OnSetCopGoal(
     native::ISimable* currentTarget = copAi.GetTarget().GetSimable();
     if (currentTarget && currentTarget != playerSimable && m_targeting.IsUsableRacer(currentTarget))
     {
-        const auto* tracked = m_targeting.FindPursuitTarget(currentTarget);
-        const auto targetPursuit = g_pGame->pAI->GetPursuit(tracked ? tracked->pursuit : nullptr);
+        const auto* tracked = m_targeting.FindMutableTarget(currentTarget);
+        const auto targetPursuit = GetPursuit(tracked ? tracked->pursuit : nullptr);
         const bool completed = tracked && (tracked->arrestedInFreeRoam || (
                                                targetPursuit.IsValid() && targetPursuit.GetTargetSimable() ==
                                                currentTarget && nfs::IsCompletedPursuit(
@@ -685,7 +670,7 @@ void CPursuitSystem::OnScriptSpawnCop(void* requestedElement, const char* vehicl
 {
     native::IVehicle* playerVehicle = nullptr;
     native::ISimable* playerSimable = nullptr;
-    if (PolicePlayerMode(&playerVehicle, &playerSimable) && requestedElement == playerSimable)
+    if (IsPolicePlayerMode(&playerVehicle, &playerSimable) && requestedElement == playerSimable)
     {
         native::ISimable* racer = m_targeting.SelectStableRacer(playerVehicle);
         if (racer)
@@ -693,11 +678,11 @@ void CPursuitSystem::OnScriptSpawnCop(void* requestedElement, const char* vehicl
             requestedElement = racer;
         }
     }
-    g_pGame->pPlatform->Hooks().m_pScriptSpawnCop(requestedElement, vehicleName, inPursuit, roadBlock);
-    if (roadBlock && g_pGame->pPlayer->Session().IsActive() && requestedElement == g_pGame->pPlayer->Session().
-        activeTarget && g_pGame->pAI->GetPursuit(g_pGame->pPlayer->Session().activePursuit).IsValid())
+    g_pGame->pPlatform->GetHooks().m_pScriptSpawnCop(requestedElement, vehicleName, inPursuit, roadBlock);
+    if (roadBlock && ReadStatus().IsActive() && requestedElement == ReadStatus().activeTarget
+        && GetActivePursuit().IsValid())
     {
-        g_pGame->pSound->Radio().QueueRoadblockReport(g_pGame->pPlayer->Session().activePursuit, GetTickCount());
+        g_pGame->pSound->GetRadio().QueueRoadblockReport(ReadStatus().activePursuit, GetTickCount());
         g_pGame->pPlatform->LogMessage("roadblock spawned; native RoadblockFlow report queued");
     }
 }
@@ -710,7 +695,8 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
     }
     m_nextTelemetryAt = now + kPursuitTelemetryRefreshMs;
 
-    native::IPursuit* pursuit = m_pursuit.NativePursuit();
+    native::IPursuit* pursuit = m_pursuit.GetNativePursuit();
+    const auto pursuitView = GetPursuit(pursuit);
     int vehicles = -1;
     int participants = -1;
     int sight = -1;
@@ -733,7 +719,7 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
     int soundPerpSpeedMph = -1;
     native::SoundAI* soundAi = nullptr;
     void* managerSupportPursuit = nullptr;
-    const auto manager = g_pGame->pAI->GetCopManager(g_pGame->pAI->GetCopManager().GetNativeObject());
+    const auto manager = g_pGame->pAI->GetCopManager();
     managerActiveCount = manager.GetActivePoliceCount();
     managerMaximumCount = manager.GetMaximumPoliceCount();
     managerSupportRequest = manager.GetSupportRequestCount();
@@ -741,66 +727,63 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
     g_pGame->pAI->ReadPoliceRoster(manager.GetNativeObject(), nullptr, nullptr, &managerRosterCount);
     const bool rosterContainsPlayer = IsVehicleInCopManagerPoliceRoster(
         manager.GetNativeObject(),
-        m_pursuit.RegisteredVehicle(),
+        m_pursuit.GetRegisteredVehicle(),
         nullptr
     );
-    const auto soundState = g_pGame->pSound->pSpeech->ReadRuntimeState(g_pGame->pSound->PlayerVoice().Activity());
-    if (soundState.readable && g_pGame->pPlatform->pMemory->IsReadable(
-            soundState.primary,
-            game::layout::SoundAiPursuitState + sizeof(int)
-        ))
+    const auto soundState = g_pGame->pSound->pSpeech->ReadRuntimeState(g_pGame->pSound->GetPlayerVoice().GetActivity());
+    if (soundState.readable)
     {
         soundAi = soundState.primary;
         soundPursuitState = soundState.pursuitState;
-        soundNearestCopDecimeters = static_cast<int>(game::Field<float>(
-                                                         soundAi,
-                                                         game::layout::SoundAiNearestCopDistance
-                                                     ) * kDiagnosticDecimetersPerMeter);
-        soundObservationCount = game::Field<std::uint16_t>(soundAi, game::layout::SoundAiCopObservationCount);
-        soundPerpSpeedMph = static_cast<int>(game::Field<float>(soundAi, game::layout::SoundAiPerpSpeedMph));
+        soundNearestCopDecimeters = static_cast<int>(soundState.nearestCopDistance * kDiagnosticDecimetersPerMeter);
+        soundObservationCount = soundState.copObservationCount;
+        soundPerpSpeedMph = static_cast<int>(soundState.speedMph);
     }
     native::ISimable* nativeTarget = nullptr;
-    if (g_pGame->pAI->GetPursuit(pursuit).IsValid())
+    if (pursuitView.IsValid())
     {
-        if (g_pGame->pPlatform->pMemory->IsReadable(pursuit, game::layout::PursuitNativePoliceCount + sizeof(int)))
+        const auto diagnostic = pursuitView.GetDiagnosticState();
+        if (diagnostic.participantsReadable)
         {
-            vehicles = g_pGame->pAI->GetPursuit(pursuit).GetNumCops();
-            participants = game::Field<int>(pursuit, game::layout::PursuitNativePoliceCount);
-            cooldownRemainingMs = static_cast<int>(game::Field<float>(
-                                                       pursuit,
-                                                       game::layout::PursuitCooldownSecondsRemaining
-                                                   ) * kDiagnosticFractionScale);
-            pursuitState = static_cast<int>(g_pGame->pAI->GetPursuit(pursuit).GetPursuitStatus());
+            vehicles = pursuitView.GetNumCops();
+            participants = diagnostic.participantCount;
+            cooldownRemainingMs = static_cast<int>(diagnostic.cooldownSecondsRemaining * kDiagnosticFractionScale);
+            pursuitState = static_cast<int>(pursuitView.GetPursuitStatus());
         }
-        if (g_pGame->pPlatform->pMemory->IsReadable(pursuit, game::layout::PursuitPerpInSight + sizeof(std::uint8_t)))
+        if (diagnostic.perpInSight >= 0)
         {
-            sight = game::Field<std::uint8_t>(pursuit, game::layout::PursuitPerpInSight) ? 1 : 0;
-            cooldown = g_pGame->pAI->GetPursuit(pursuit).IsInCooldown() ? 1 : 0;
-            perpBusted = g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() ? 1 : 0;
+            sight = diagnostic.perpInSight;
+            cooldown = pursuitView.IsInCooldown() ? 1 : 0;
+            perpBusted = pursuitView.IsPerpBusted() ? 1 : 0;
         }
-        nativeTarget = g_pGame->pAI->GetTarget(
-            g_pGame->pAI->GetPursuit(pursuit).GetTarget().GetNativeObject()
-        ).GetSimable();
-        canShowBusted = g_pGame->pAI->GetPursuit(pursuit).PursuitMeterCanShowBusted() ? 1 : 0;
-        arrestProgressPermille = static_cast<int>(
-            g_pGame->pAI->GetPursuit(pursuit).GetArrestProgress() * kDiagnosticFractionScale);
-        liveCopCount = g_pGame->pAI->GetPursuit(pursuit).GetNumCops();
-        dispatchedHudCount = g_pGame->pAI->GetPursuit(pursuit).GetNumCopsRemainingInWave();
-        backupCountdownMs = static_cast<int>(m_backup.BackupCountdownSeconds(pursuit) * kDiagnosticFractionScale);
+        nativeTarget = pursuitView.GetTargetSimable();
+        canShowBusted = pursuitView.CanPursuitMeterShowBusted() ? 1 : 0;
+        arrestProgressPermille = static_cast<int>(pursuitView.GetArrestProgress() * kDiagnosticFractionScale);
+        liveCopCount = pursuitView.GetNumCops();
+        dispatchedHudCount = pursuitView.GetNumCopsRemainingInWave();
+        backupCountdownMs = static_cast<int>(m_backup.GetBackupCountdownSeconds(pursuit) * kDiagnosticFractionScale);
     }
 
     static constexpr std::size_t kLineCapacity = 896;
     char line[kLineCapacity]{};
     wsprintfA(
         line,
-        "pursuit memory: pursuit=%p target=%p focus=%p " "vehicles=%ld participants=%ld sight=%ld cooldown=%ld "
-        "cooldownRemainingMs=%ld state=%ld perpBusted=%ld " "liveCops=%ld dispatchedHud=%ld backupCountdownMs=%ld "
-        "adapterPursuit=%ld " "canSee=%ld engaged=%ld bustAllowed=%ld " "arrestProgressPermille=%ld managerRoster=%ld "
-        "managerActive=%ld managerMaximum=%ld " "managerSupport=%ld/%p " "sound=%p soundState=%ld nearestCopDm=%ld "
-        "observations=%ld perpSpeedMph=%ld " "rosterContainsPlayer=%ld " "minimapPass=%ld",
+        "pursuit memory: pursuit=%p target=%p focus=%p "
+        "vehicles=%ld participants=%ld sight=%ld cooldown=%ld "
+        "cooldownRemainingMs=%ld state=%ld perpBusted=%ld "
+        "liveCops=%ld dispatchedHud=%ld backupCountdownMs=%ld "
+        "adapterPursuit=%ld "
+        "canSee=%ld engaged=%ld bustAllowed=%ld "
+        "arrestProgressPermille=%ld managerRoster=%ld "
+        "managerActive=%ld managerMaximum=%ld "
+        "managerSupport=%ld/%p "
+        "sound=%p soundState=%ld nearestCopDm=%ld "
+        "observations=%ld perpSpeedMph=%ld "
+        "rosterContainsPlayer=%ld "
+        "minimapPass=%ld",
         pursuit,
         nativeTarget,
-        m_pursuit.FocusTarget(),
+        m_targeting.m_targets.GetFocusTarget(),
         vehicles,
         participants,
         sight,
@@ -811,9 +794,9 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
         liveCopCount,
         dispatchedHudCount,
         backupCountdownMs,
-        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().inPursuit ? 1 : 0,
-        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().canSeeTarget ? 1 : 0,
-        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().withinEngagementRadius ? 1 : 0,
+        g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().inPursuit ? 1 : 0,
+        g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().canSeeTarget ? 1 : 0,
+        g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().withinEngagementRadius ? 1 : 0,
         canShowBusted,
         arrestProgressPermille,
         managerRosterCount,
@@ -827,14 +810,13 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
         soundObservationCount,
         soundPerpSpeedMph,
         rosterContainsPlayer ? 1 : 0,
-        g_pGame->pHUD->State().m_bInsideMinimapTick ? 1 : 0
-    );
+        g_pGame->pHUD->GetState().m_bInsideMinimapTick ? 1 : 0);
     g_pGame->pPlatform->LogMessage(line);
 }
 
 void CPursuitSystem::CancelOutgoingPolicePlayerPursuitRequest(native::AICopManager* manager)
 {
-    native::IVehicle* pending = m_pursuit.PendingVehicle().Exchange(nullptr);
+    native::IVehicle* pending = m_pursuit.GetPendingVehicle().Exchange(nullptr);
     native::IVehicle* inFlight = m_pursuit.RequestInFlightVehicle();
     m_pursuit.RequestInFlightVehicle() = nullptr;
 
@@ -847,8 +829,8 @@ void CPursuitSystem::CancelOutgoingPolicePlayerPursuitRequest(native::AICopManag
     native::IVehicle* request = copManager.GetPursuitRequestVehicle();
     const bool requestBelongsToPlayer =
     request && ((pending && request == pending) || (inFlight && request == inFlight) || (
-                    g_pGame->pPlayer->PolicePlayer().GetVehicle() && request == g_pGame->pPlayer->PolicePlayer().
-                    GetVehicle()) || (m_pursuit.RegisteredVehicle() && request == m_pursuit.RegisteredVehicle()));
+                    g_pGame->pPlayer->GetPolicePlayer().GetVehicle() && request == g_pGame->pPlayer->GetPolicePlayer().
+                    GetVehicle()) || (m_pursuit.GetRegisteredVehicle() && request == m_pursuit.GetRegisteredVehicle()));
     if (requestBelongsToPlayer)
     {
         copManager.ClearPursuitRequestVehicleIf(request);
@@ -863,8 +845,8 @@ void CPursuitSystem::CompletePoliceWorldTransitionCleanup()
         return;
     }
 
-    const bool hadSoundRegistration = g_pGame->pSound->PlayerVoice().IsRegistered();
-    const bool hadPursuitRegistration = m_pursuit.NativePursuit() || m_pursuit.RegisteredVehicle();
+    const bool hadSoundRegistration = g_pGame->pSound->GetPlayerVoice().IsRegistered();
+    const bool hadPursuitRegistration = m_pursuit.GetNativePursuit() || m_pursuit.GetRegisteredVehicle();
 
     // This method is called only after the stock AICopManager::Update has
     // returned. Mutating SoundAI's attachment/voice-actor containers while
@@ -875,8 +857,8 @@ void CPursuitSystem::CompletePoliceWorldTransitionCleanup()
         DetachPlayerFromPursuit();
     }
 
-    g_pGame->pSound->Radio().Clear();
-    g_pGame->pSound->Bullhorn().Clear();
+    g_pGame->pSound->GetRadio().Clear();
+    g_pGame->pSound->GetBullhorn().Clear();
     if (hadSoundRegistration || hadPursuitRegistration)
     {
         g_pGame->pPlatform->LogMessage(
@@ -887,7 +869,7 @@ void CPursuitSystem::CompletePoliceWorldTransitionCleanup()
 
 void CPursuitSystem::ApplyPlayerBarrierFilter()
 {
-    if (!g_pGame->pPlatform->Configuration().m_bIgnoreTrackBarriers)
+    if (!g_pGame->pPlatform->GetConfiguration().m_bIgnoreTrackBarriers)
     {
         RestorePlayerBarrierFilter();
         return;
@@ -898,21 +880,23 @@ void CPursuitSystem::ApplyPlayerBarrierFilter()
         return;
     }
     g_pGame->pPhysics->pPlayerBarriers->Apply(
-        g_pGame->pVehicles->GetSimable(g_pGame->pPlayer->GetSimable().GetNativeObject())
+        g_pGame->pPlayer->GetSimable()
     );
 }
 
 void CPursuitSystem::RestorePlayerBarrierFilter()
 {
     g_pGame->pPhysics->pPlayerBarriers->Restore(
-        g_pGame->pVehicles->GetSimable(g_pGame->pPlayer->GetSimable().GetNativeObject())
+        g_pGame->pPlayer->GetSimable()
     );
 }
 
 SPolicePlayerFrameContext CPursuitSystem::CapturePolicePlayerFrame()
 {
     SPolicePlayerFrameContext frame{};
-    frame.m_bPoliceRole = PolicePlayerMode(&frame.m_pVehicle, &frame.m_pSimable);
+    native::IVehicle* playerVehicle = nullptr;
+    frame.m_bPoliceRole = IsPolicePlayerMode(&playerVehicle, nullptr);
+    frame.m_vehicle = CVehicle(playerVehicle);
     const GRaceStatusView raceStatus = g_pGame->pRace->GetStatus();
     frame.m_bLoading = g_pGame->pWorld->IsLoading();
     frame.m_bFreeroam = raceStatus.IsFreeroam();

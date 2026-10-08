@@ -16,7 +16,7 @@ namespace
 namespace qr = mw05::quick_race_options;
 
 template <typename T>
-T Native(std::uintptr_t address)
+T ResolveNativeAddress(std::uintptr_t address)
 {
     return reinterpret_cast<T>(GameMemory::Rebase(address));
 }
@@ -33,13 +33,13 @@ bool CQuickRaceOptions::Install(void (*populate)(void* screen))
         return false;
     }
     if (!g_pGame->pHUD->InitializeMenuToggles() || !GameMemory::MatchesBytes(
-            Native<const void*>(qr::SelectOption),
+            ResolveNativeAddress<const void*>(qr::SelectOption),
             game::mw05::QuickRaceOptions::SelectOptionSignature))
     {
         return false;
     }
     m_populate = populate;
-    auto* call = Native<std::uint8_t*>(qr::SelectCall);
+    auto* call = ResolveNativeAddress<std::uint8_t*>(qr::SelectCall);
     std::uint8_t replacement[sizeof(qr::SelectCallBytes)] = {0xE8};
     const auto displacement = static_cast<std::int32_t>(
         reinterpret_cast<std::uintptr_t>(&Select) - reinterpret_cast<std::uintptr_t>(call + sizeof(replacement)));
@@ -60,7 +60,7 @@ void CPA_FASTCALL CQuickRaceOptions::Select(void* screen, void*, int index)
     {
         s_instance->m_populate(screen);
     }
-    Native<void(CPA_THISCALL*)(void*, int)>(qr::SelectOption)(screen, index);
+    ResolveNativeAddress<void(CPA_THISCALL*)(void*, int)>(qr::SelectOption)(screen, index);
 }
 
 CQuickRaceOptions* CQuickRaceOptions::s_instance = nullptr;

@@ -13,7 +13,7 @@ struct Vector3
     float z;
 };
 
-constexpr float DistanceSquared(const Vector3& a, const Vector3& b)
+constexpr float CalculateDistanceSquared(const Vector3& a, const Vector3& b)
 {
     const float dx = a.x - b.x;
     const float dy = a.y - b.y;

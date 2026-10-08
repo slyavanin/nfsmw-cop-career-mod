@@ -96,13 +96,13 @@ native::AICopManager* CAICopManager::GetNativeObject() const
 
 bool CAICopManager::AllowsNewPursuits() const
 {
-    return IsValid() && game::Field<const std::uint8_t>(
+    return IsValid() && game::GetField<const std::uint8_t>(
                m_pNativeManager,
                game::layout::CopManagerNoNewPursuitsOrCops
            ) == 0;
 }
 
-bool CAICopManager::VehicleSpawningEnabled() const
+bool CAICopManager::IsVehicleSpawningEnabled() const
 {
     if (!IsValid())
     {
@@ -112,7 +112,7 @@ bool CAICopManager::VehicleSpawningEnabled() const
     // creation rather than despawning; the native method is read-only.
     auto* service = reinterpret_cast<std::uint8_t*>(m_pNativeManager) + game::layout::CopManagerCopInterface;
     using Function = bool(CPA_THISCALL*)(void*, bool);
-    const auto function = GameMemory::ExecutableVirtualFunction<Function>(
+    const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         service,
         game::slot::CopManagerVehicleSpawningEnabled
     );
@@ -125,7 +125,7 @@ int CAICopManager::GetActivePoliceCount() const
     {
         return -1;
     }
-    const int count = game::Field<int>(m_pNativeManager, game::layout::CopManagerActivePoliceCount);
+    const int count = game::GetField<int>(m_pNativeManager, game::layout::CopManagerActivePoliceCount);
     return count >= 0 && count <= MAX_POLICE_VEHICLES ? count : -1;
 }
 
@@ -135,7 +135,7 @@ int CAICopManager::GetMaximumPoliceCount() const
     {
         return -1;
     }
-    const int count = game::Field<int>(m_pNativeManager, game::layout::CopManagerMaximumPoliceCount);
+    const int count = game::GetField<int>(m_pNativeManager, game::layout::CopManagerMaximumPoliceCount);
     return count >= 0 && count <= MAX_POLICE_VEHICLES ? count : -1;
 }
 
@@ -146,7 +146,7 @@ bool CAICopManager::SetMaximumPoliceCount(int nMaximum) const
     {
         return false;
     }
-    game::Field<int>(m_pNativeManager, game::layout::CopManagerMaximumPoliceCount) = nMaximum;
+    game::GetField<int>(m_pNativeManager, game::layout::CopManagerMaximumPoliceCount) = nMaximum;
     return true;
 }
 
@@ -156,14 +156,14 @@ int CAICopManager::GetSupportRequestCount() const
     {
         return -1;
     }
-    const int request = game::Field<int>(m_pNativeManager, game::layout::CopManagerSupportRequestCount);
+    const int request = game::GetField<int>(m_pNativeManager, game::layout::CopManagerSupportRequestCount);
     return request >= 0 && request <= MAX_POLICE_VEHICLES ? request : -1;
 }
 
 native::IPursuit* CAICopManager::GetSupportRequestPursuit() const
 {
     return IsValid()
-               ? game::Field<native::IPursuit*>(m_pNativeManager, game::layout::CopManagerSupportRequestPursuit)
+               ? game::GetField<native::IPursuit*>(m_pNativeManager, game::layout::CopManagerSupportRequestPursuit)
                : nullptr;
 }
 
@@ -174,7 +174,7 @@ bool CAICopManager::ClearSupportRequestIf(native::IPursuit* pPursuit) const
         return false;
     }
 
-    native::IPursuit*& pursuit = game::Field<native::IPursuit*>(
+    native::IPursuit*& pursuit = game::GetField<native::IPursuit*>(
         m_pNativeManager,
         game::layout::CopManagerSupportRequestPursuit
     );
@@ -187,14 +187,14 @@ bool CAICopManager::ClearSupportRequestIf(native::IPursuit* pPursuit) const
     // cancellation at a plugin-driven detach boundary, never publication of
     // new work into the queue.
     pursuit = nullptr;
-    game::Field<int>(m_pNativeManager, game::layout::CopManagerSupportRequestCount) = 0;
+    game::GetField<int>(m_pNativeManager, game::layout::CopManagerSupportRequestCount) = 0;
     return true;
 }
 
 native::IVehicle* CAICopManager::GetPursuitRequestVehicle() const
 {
     return IsValid()
-               ? game::Field<native::IVehicle*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle)
+               ? game::GetField<native::IVehicle*>(m_pNativeManager, game::layout::CopManagerPursuitRequestVehicle)
                : nullptr;
 }
 
@@ -204,7 +204,7 @@ bool CAICopManager::SetPursuitRequestVehicle(native::IVehicle* pVehicle) const
     {
         return false;
     }
-    native::IVehicle*& pRequest = game::Field<native::IVehicle*>(
+    native::IVehicle*& pRequest = game::GetField<native::IVehicle*>(
         m_pNativeManager,
         game::layout::CopManagerPursuitRequestVehicle
     );
@@ -222,7 +222,7 @@ bool CAICopManager::ClearPursuitRequestVehicleIf(native::IVehicle* pVehicle) con
     {
         return false;
     }
-    native::IVehicle*& pRequest = game::Field<native::IVehicle*>(
+    native::IVehicle*& pRequest = game::GetField<native::IVehicle*>(
         m_pNativeManager,
         game::layout::CopManagerPursuitRequestVehicle
     );
@@ -241,16 +241,16 @@ CAICopManager::PoliceVehicleRoster CAICopManager::GetPoliceVehicleRoster() const
         return {};
     }
     return PoliceVehicleRoster(
-        game::Field<native::IVehicle**>(m_pNativeManager, game::layout::CopManagerPoliceRosterData),
-        game::Field<int>(m_pNativeManager, game::layout::CopManagerPoliceRosterCapacity),
-        game::Field<int>(m_pNativeManager, game::layout::CopManagerPoliceRosterCount)
+        game::GetField<native::IVehicle**>(m_pNativeManager, game::layout::CopManagerPoliceRosterData),
+        game::GetField<int>(m_pNativeManager, game::layout::CopManagerPoliceRosterCapacity),
+        game::GetField<int>(m_pNativeManager, game::layout::CopManagerPoliceRosterCount)
     );
 }
 
 native::IActivity* CAICopManager::GetSpeechActivity() const
 {
     return IsValid()
-               ? game::Field<native::IActivity*>(m_pNativeManager, game::layout::CopManagerSpeechActivity)
+               ? game::GetField<native::IActivity*>(m_pNativeManager, game::layout::CopManagerSpeechActivity)
                : nullptr;
 }
 } // namespace cpa::nfs

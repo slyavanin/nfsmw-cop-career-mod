@@ -49,9 +49,9 @@ const RegisteredAction* CActionSystem::FindAction(EAction id) const
     return nullptr;
 }
 
-std::string CActionSystem::KeyName(EAction id) const
+std::string CActionSystem::GetKeyName(EAction id) const
 {
-    return nfs::RegisteredActionKeyName(id);
+    return nfs::GetRegisteredActionKeyName(id);
 }
 
 bool CActionSystem::Invoke(EAction action, float value, std::int32_t slot)

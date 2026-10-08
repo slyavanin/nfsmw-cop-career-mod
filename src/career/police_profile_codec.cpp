@@ -14,7 +14,7 @@ using SState = CPoliceCareerProfile::SState;
 static_assert(PoliceProfileCodec::EncodedSize == sizeof(SFleetRegistrySidecarFile));
 // Versions before v7 did not store XP. Migrate using their historical five
 // rank thresholds, not the new configurable service-bin mapping.
-std::uint32_t LegacyRankExperience(std::uint8_t bin)
+std::uint32_t GetLegacyRankExperience(std::uint8_t bin)
 {
     if (bin < 1 || bin > 16)
     {
@@ -43,9 +43,9 @@ template <class Record>
 bool MatchesChecksum(Record& record, std::uint32_t expected)
 {
     std::array<std::uint8_t, sizeof(Record)> bytes{};
-    auto writer = Serializer::Writing(bytes.data(), bytes.size());
+    auto writer = Serializer::CreateWriter(bytes.data(), bytes.size());
     writer.Value("PoliceCareer", record);
-    return writer.Complete() && PoliceProfileCodec::Checksum(bytes.data(), bytes.size()) == expected;
+    return writer.IsComplete() && PoliceProfileCodec::CalculateChecksum(bytes.data(), bytes.size()) == expected;
 }
 
 bool DecodeState(
@@ -68,7 +68,7 @@ bool DecodeState(
     auto& vehicleRecord = experienceRecord.previous;
     auto& phoneRecord = vehicleRecord.previous;
     auto& currentRecord = phoneRecord.previous;
-    auto reader = Serializer::Reading(data, size);
+    auto reader = Serializer::CreateReader(data, size);
     if (size == sizeof(SLegacySidecarFile))
     {
         legacyRecord = {};
@@ -120,7 +120,7 @@ bool DecodeState(
     {
         reader.Value("PoliceCareer", registryRecord);
     }
-    if (!reader.Complete())
+    if (!reader.IsComplete())
     {
         return false;
     }
@@ -144,9 +144,9 @@ bool DecodeState(
         state.nServicePoints = legacy.nServicePoints;
         state.nSelectedServiceCar = legacy.nSelectedServiceCar;
         state.nSelectedRacerCar = game::car_record::InvalidKey;
-        state.nExperience = std::max(state.nServicePoints, LegacyRankExperience(state.nCurrentBin));
+        state.nExperience = std::max(state.nServicePoints, GetLegacyRankExperience(state.nCurrentBin));
         PoliceCampaignDirector::Normalize(state);
-        state.nShownFleetNotificationMask = PoliceFleetProgression::UnlockedVehicleMask(state.ServiceBin());
+        state.nShownFleetNotificationMask = PoliceFleetProgression::GetUnlockedVehicleMask(state.GetServiceBin());
         state.nPendingFleetNotificationMask = 0u;
         migration = "Police Career loaded a v1 sidecar; campaign migration is pending";
         return true;
@@ -169,9 +169,9 @@ bool DecodeState(
         state.nServicePoints = previous.nServicePoints;
         state.nSelectedServiceCar = previous.nSelectedServiceCar;
         state.nSelectedRacerCar = previous.nSelectedRacerCar;
-        state.nExperience = std::max(state.nServicePoints, LegacyRankExperience(state.nCurrentBin));
+        state.nExperience = std::max(state.nServicePoints, GetLegacyRankExperience(state.nCurrentBin));
         PoliceCampaignDirector::Normalize(state);
-        state.nShownFleetNotificationMask = PoliceFleetProgression::UnlockedVehicleMask(state.ServiceBin());
+        state.nShownFleetNotificationMask = PoliceFleetProgression::GetUnlockedVehicleMask(state.GetServiceBin());
         state.nPendingFleetNotificationMask = 0u;
         migration = "Police Career loaded a v2 sidecar; operation migration is pending";
         return true;
@@ -360,17 +360,17 @@ bool DecodeState(
     }
     state.nExperience = experienceVersion
                             ? experienceRecord.nExperience
-                            : std::max(state.nServicePoints, LegacyRankExperience(state.nCurrentBin));
+                            : std::max(state.nServicePoints, GetLegacyRankExperience(state.nCurrentBin));
     PoliceCampaignDirector::Normalize(state);
     if (current.nVersion == kCampaignSidecarVersion)
     {
-        state.nShownFleetNotificationMask = PoliceFleetProgression::UnlockedVehicleMask(state.ServiceBin());
+        state.nShownFleetNotificationMask = PoliceFleetProgression::GetUnlockedVehicleMask(state.GetServiceBin());
         state.nPendingFleetNotificationMask = 0u;
         migration = "Police Career loaded a v3 sidecar; fleet notification migration is pending";
     }
     else
     {
-        const std::uint16_t nKnownFleet = PoliceFleetProgression::UnlockedVehicleMask(state.ServiceBin());
+        const std::uint16_t nKnownFleet = PoliceFleetProgression::GetUnlockedVehicleMask(state.GetServiceBin());
         state.nShownFleetNotificationMask = static_cast<std::uint16_t>((modelFleetVersion
                                                                             ? modelFleetRecord.
                                                                             nShownFleetNotificationMask
@@ -388,13 +388,13 @@ bool DecodeState(
     {
         // Keep notifications which were pending in a v4 save, without
         // replaying promotions already acknowledged by the old garage dialog.
-        for (std::size_t i = 1u; i < PoliceFleetProgression::Vehicles().size(); ++i)
+        for (std::size_t i = 1u; i < PoliceFleetProgression::GetVehicles().size(); ++i)
         {
             if (!(state.nPendingFleetNotificationMask & (1u << i)))
             {
                 continue;
             }
-            const auto unlockBin = PoliceFleetProgression::Vehicles()[i].unlockAtBin;
+            const auto unlockBin = PoliceFleetProgression::GetVehicles()[i].unlockAtBin;
             if (unlockBin > kPromotionFirstBin)
             {
                 continue;
@@ -507,17 +507,17 @@ bool PoliceProfileCodec::Encode(
     );
     std::copy(state.knownFleetModels.begin(), state.knownFleetModels.end(), std::begin(registryRecord.models));
     Buffer encoded{};
-    auto writer = Serializer::Writing(encoded.data(), encoded.size());
+    auto writer = Serializer::CreateWriter(encoded.data(), encoded.size());
     writer.Value("PoliceCareer", registryRecord);
-    if (!writer.Complete())
+    if (!writer.IsComplete())
     {
         return false;
     }
 
-    registryRecord.nChecksum = Checksum(encoded.data(), encoded.size());
-    auto finalWriter = Serializer::Writing(encoded.data(), encoded.size());
+    registryRecord.nChecksum = CalculateChecksum(encoded.data(), encoded.size());
+    auto finalWriter = Serializer::CreateWriter(encoded.data(), encoded.size());
     finalWriter.Value("PoliceCareer", registryRecord);
-    if (!finalWriter.Complete())
+    if (!finalWriter.IsComplete())
     {
         return false;
     }
@@ -525,7 +525,7 @@ bool PoliceProfileCodec::Encode(
     return true;
 }
 
-std::uint32_t PoliceProfileCodec::Checksum(const void* pData, std::size_t nSize)
+std::uint32_t PoliceProfileCodec::CalculateChecksum(const void* pData, std::size_t nSize)
 {
     const auto* pBytes = static_cast<const std::uint8_t*>(pData);
     std::uint32_t nHash = kChecksumOffsetBasis;

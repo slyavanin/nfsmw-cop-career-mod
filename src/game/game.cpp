@@ -22,13 +22,13 @@ CGame::CGame()
     pPlayer->AddListener(pSound);
     pPursuit->AddListener(pHUD);
     pRace->AddListener(pHUD);
-    pCareer->PoliceCareerProfile().AddListener(pCareer);
+    pCareer->GetPoliceCareerProfile().AddListener(pCareer);
 }
 
 CGame::~CGame()
 {
     pActions->RemoveListener(pPursuit);
-    pCareer->PoliceCareerProfile().RemoveListener(pCareer);
+    pCareer->GetPoliceCareerProfile().RemoveListener(pCareer);
     pRace->RemoveListener(pHUD);
     pPursuit->RemoveListener(pHUD);
     pPlayer->RemoveListener(pSound);

@@ -3,7 +3,6 @@
 #include "pursuit/perpetrator.hpp"
 #include "vehicle/vehicle.hpp"
 #include "pursuit/pursuit_ai.hpp"
-#include "pursuit/pursuit.hpp"
 
 #include "pursuit/cop_manager.hpp"
 #include "pursuit/cop_spawn_service.hpp"
@@ -42,11 +41,6 @@ public:
     IPursuitAIView GetPursuitAI(native::IPursuitAI* object) const
     {
         return IPursuitAIView(object);
-    }
-
-    IPursuitView GetPursuit(native::IPursuit* object) const
-    {
-        return IPursuitView(object);
     }
 
     CAITarget GetTarget(native::AITarget* object) const

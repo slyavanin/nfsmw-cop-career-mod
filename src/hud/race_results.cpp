@@ -18,7 +18,7 @@ using Profile = game::mw05::RaceResults;
 // pop edi; pop esi; ret. Page 0 at +1E4 selects standings (5964A0).
 FunctionDetour refresh;
 
-Listeners<IRaceResultsListener>& Observers()
+Listeners<IRaceResultsListener>& GetObservers()
 {
     static Listeners<IRaceResultsListener> listeners;
     return listeners;
@@ -37,7 +37,7 @@ void CPA_FASTCALL Refresh(void* screen, void*)
     if (GameMemory::IsReadable(name, sizeof(package)) && !lstrcmpiA(name, package) && *reinterpret_cast<const int*>(
             bytes + Profile::ScreenPage) == Profile::StandingsPage)
     {
-        Observers().NotifyListeners(
+        GetObservers().NotifyListeners(
             [](IRaceResultsListener& listener)
             {
                 listener.OnRaceResultsRefreshed();
@@ -63,12 +63,12 @@ bool RaceResultsScreen::InstallObserver()
 
 void RaceResultsScreen::AddListener(IRaceResultsListener* listener)
 {
-    Observers().AddListener(listener);
+    GetObservers().AddListener(listener);
 }
 
 void RaceResultsScreen::RemoveListener(IRaceResultsListener* listener)
 {
-    Observers().RemoveListener(listener);
+    GetObservers().RemoveListener(listener);
 }
 
 bool RaceResultsScreen::IsLoaded() const

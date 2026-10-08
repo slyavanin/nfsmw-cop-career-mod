@@ -13,12 +13,12 @@ using Profile = game::mw05::VehicleFactory;
 // Installed PE32 SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 
 template <typename Function>
-Function Native(std::uintptr_t address)
+Function ResolveNativeAddress(std::uintptr_t address)
 {
-    return GameMemory::RebasedFunction<Function>(address);
+    return GameMemory::GetRebasedFunction<Function>(address);
 }
 
-bool Supported()
+bool IsSupported()
 {
     struct Signature
     {
@@ -71,7 +71,7 @@ bool RacerFactory::IsAvailable()
     // ConstructVehicle calls MatchPerformance at 689967 and checks AL. Verify
     // that entry too: a desired rating does not mean an exact installed level.
 
-    static const bool available = Supported() && GameMemory::MatchesCode(
+    static const bool available = IsSupported() && GameMemory::MatchesCode(
                                       Profile::MatchPerformance,
                                       Profile::MatchPerformanceSignature
                                   );
@@ -82,7 +82,7 @@ RacerCreationResult RacerFactory::Create(
     std::uint32_t key,
     const Vector3& position,
     const Vector3& heading,
-    VehicleCustomization& customization,
+    CarCustomization& customization,
     const VehiclePerformance& performance,
     bool useStockSetup
 )
@@ -101,7 +101,7 @@ RacerCreationResult RacerFactory::Create(
     {
         return std::isfinite(value) && value >= 0.0f && value <= 1.0f;
     };
-    if (!key || (!useStockSetup && (customization.ModelKey() != key || !customization.GetNativeObject())) || !
+    if (!key || (!useStockSetup && (customization.GetModelKey() != key || !customization.GetNativeObject())) || !
         finite(position) || !finite(heading) || heading.x * heading.x + heading.y * heading.y + heading.z * heading.z <
         0.001f || !validRating(performance.topSpeed) || !validRating(performance.handling) || !validRating(
             performance.acceleration
@@ -118,9 +118,9 @@ RacerCreationResult RacerFactory::Create(
     // customization is null; 68995D skips MatchPerformance when it is null.
     params.customization = useStockSetup ? nullptr : customization.GetNativeObject();
     params.performance = useStockSetup ? nullptr : &performance;
-    Native<void(CPA_CDECL*)(void*)>(Profile::InitVehicleParamType)(&params);
+    ResolveNativeAddress<void(CPA_CDECL*)(void*)>(Profile::InitVehicleParamType)(&params);
     result.simable = ISimableView(
-        Native<native::ISimable*(CPA_CDECL*)(SimParam)>(Profile::ConstructVehicle)(params.base)
+        ResolveNativeAddress<native::ISimable*(CPA_CDECL*)(SimParam)>(Profile::ConstructVehicle)(params.base)
     );
     result.status = result.simable.IsValid() && result.simable.GetVehicle().IsValid()
                         ? RacerCreationStatus::Created

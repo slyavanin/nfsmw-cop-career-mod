@@ -8,7 +8,7 @@ namespace cpa::nfs
 TextureInfoView TextureInfoView::FindLoaded(std::uint32_t hash)
 {
     using Find = native::TextureInfo*(CPA_CDECL*)(std::uint32_t, int, int);
-    const auto call = GameMemory::RebasedFunction<Find>(game::address::function::GetTextureInfo);
+    const auto call = GameMemory::GetRebasedFunction<Find>(game::address::function::GetTextureInfo);
     return TextureInfoView(
         GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)) ? call(hash, 0, 0) : nullptr
     );
@@ -16,7 +16,7 @@ TextureInfoView TextureInfoView::FindLoaded(std::uint32_t hash)
 
 bool TextureInfoView::Matches(std::uint32_t hash) const
 {
-    return GameMemory::IsReadable(m_object, game::layout::TextureInfoSize) && game::Field<std::uint32_t>(
+    return GameMemory::IsReadable(m_object, game::layout::TextureInfoSize) && game::GetField<std::uint32_t>(
                m_object,
                game::layout::TextureInfoNameHash
            ) == hash;

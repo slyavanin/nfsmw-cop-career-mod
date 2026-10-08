@@ -36,7 +36,7 @@ public:
     {
     }
 
-    static SoundAIView FromActivity(native::IActivity* activity);
+    static SoundAIView CreateFromActivity(native::IActivity* activity);
     static bool IsSupportedActivity(native::IActivity* activity);
     bool IsValid() const;
 
@@ -63,6 +63,9 @@ public:
     std::uint32_t GetFlags() const;
     int GetFocus() const;
     int GetPursuitState() const;
+    float GetNearestCopDistance() const;
+    int GetCopObservationCount() const;
+    float GetSpeedMph() const;
     void SetPursuit(native::IPursuit* pursuit) const;
     void SetPursuitState(int state) const;
     void SetFocus(int focus) const;

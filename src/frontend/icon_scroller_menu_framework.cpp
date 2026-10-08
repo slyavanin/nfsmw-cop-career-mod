@@ -3,6 +3,7 @@
 #include "frontend/frontend_screen.hpp"
 #include "resource/texture_info.hpp"
 #include "frontend/icon_scroller_menu_framework.hpp"
+#include "frontend/feng_screen_factory_table.hpp"
 #include "platform/x86.hpp"
 
 #include <windows.h>
@@ -20,9 +21,6 @@ namespace cpa::nfs
 {
 namespace
 {
-constexpr std::size_t kFactoryRecordSize = 8u;
-constexpr std::size_t kFactoryNameOffset = 0u;
-constexpr std::size_t kFactoryFunctionOffset = 4u;
 constexpr std::size_t kScreenVirtualCount = game::slot::FrontendScreenVirtualCount;
 constexpr std::size_t kNotifySlot = 1u;
 constexpr std::size_t kRefreshSlot = 3u;
@@ -107,28 +105,15 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     }
     m_pLog = pLog;
     const char* const szPackageName = m_menus[0].descriptor.szPackageName;
-    auto* const pBegin = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::global::FEngScreenFactoryTableBegin
-    ));
-    auto* const pEnd = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::global::FEngScreenFactoryTableEnd
-    ));
-    if (!GameMemory::IsReadable(pBegin, static_cast<std::size_t>(pEnd - pBegin)))
+    const FEngScreenFactoryTableView table;
+    if (!table.IsValid())
     {
         Log("IconScroller menu framework unavailable: factory table unreadable");
         return false;
     }
 
-    TScreenFactory* pFactoryField = nullptr;
-    for (auto* pRecord = pBegin; pRecord < pEnd; pRecord += kFactoryRecordSize)
-    {
-        const auto* const szRecordName = *reinterpret_cast<const char* const*>(pRecord + kFactoryNameOffset);
-        if (GameMemory::IsReadable(szRecordName, 1u) && lstrcmpiA(szRecordName, szPackageName) == 0)
-        {
-            pFactoryField = reinterpret_cast<TScreenFactory*>(pRecord + kFactoryFunctionOffset);
-            break;
-        }
-    }
+    auto* record = table.FindRecord(szPackageName);
+    auto* pFactoryField = record ? reinterpret_cast<TScreenFactory*>(&record->pFactory) : nullptr;
     if (!pFactoryField || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(*pFactoryField)))
     {
         Log("IconScroller menu framework unavailable: package factory missing");
@@ -136,7 +121,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     }
 
     m_pPreviousFactory = *pFactoryField;
-    m_pAddOption = GameMemory::RebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
+    m_pAddOption = GameMemory::GetRebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
     std::uint8_t replacementNewCall[x86::RelativeBranchSize]{};
     std::uint8_t replacementRapSheetCall[x86::RelativeBranchSize]{};
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(m_pAddOption)) || !BuildRelativeCall(
@@ -367,15 +352,16 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
     }
     // IconScroller::Notify starts the exit animation before the option's
     // React callback can consume the press. Decide at the screen boundary.
+    const auto screen = IconScrollerView(pScreen);
     bool consumed = false;
     bool dispatched = false;
-    if (pScreen == m_pActiveScreen && nMessage == game::feng_message::ButtonPressed && IconScrollerView(pScreen).
-        IsAcceptEnabled())
+    if (pScreen == m_pActiveScreen && nMessage == game::feng_message::ButtonPressed && screen.IsAcceptEnabled())
     {
-        native::IconOption* option = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
+        native::IconOption* option = screen.GetCurrentOption().GetNativeObject();
+        const auto optionView = IconOptionView(option);
         auto* item = FindActiveItem(option);
-        if (item && item->pDescriptor->pActivate && IconOptionView(option).CanActivate() && IconOptionView(option).
-            GetBoundObject().GetNativeObject() == pObject)
+        if (item && item->pDescriptor->pActivate && optionView.CanActivate()
+            && optionView.GetBoundObject().GetNativeObject() == pObject)
         {
             SAction action{};
             action.nItem = FindActiveItemIndex(option);
@@ -441,7 +427,7 @@ bool CIconScrollerMenuFramework::ShouldSuppressOption(native::IconOption* pOptio
     {
         return false;
     }
-    const std::uint32_t nIconHash = game::Field<const std::uint32_t>(pOption, game::layout::IconOptionIconHash);
+    const std::uint32_t nIconHash = game::GetField<const std::uint32_t>(pOption, game::layout::IconOptionIconHash);
     for (std::uint32_t nMenu = 0u; nMenu < m_nMenuCount; ++nMenu)
     {
         const auto& menu = m_menus[nMenu];
@@ -464,7 +450,7 @@ bool CIconScrollerMenuFramework::ShouldSuppressOption(native::IconOption* pOptio
 bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegisteredMenu& menu)
 {
     using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
-    const auto pSetTexture = GameMemory::RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
+    const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
 
     m_pActiveMenu = &menu;
     m_pActiveScreen = pScreen;
@@ -512,10 +498,11 @@ bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegis
         *reinterpret_cast<void***>(pOption) = m_itemVTables[m_nActiveItemCount].data();
         ++m_nActiveItemCount;
 
+        const auto optionView = IconOptionView(pOption);
         if (descriptor.nIconHash != 0u)
         {
-            IconOptionView(pOption).SetIconHash(descriptor.nIconHash);
-            void* const pObject = IconOptionView(pOption).GetBoundObject().GetNativeObject();
+            optionView.SetIconHash(descriptor.nIconHash);
+            void* const pObject = optionView.GetBoundObject().GetNativeObject();
             if (GameMemory::IsReadable(pObject, game::layout::FEObjectSize) && GameMemory::IsExecutableAddress(
                     reinterpret_cast<const void*>(pSetTexture)
                 ))
@@ -525,11 +512,11 @@ bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegis
         }
         if (descriptor.nLanguageHash != 0u)
         {
-            IconOptionView(pOption).SetLabelHash(descriptor.nLanguageHash);
+            optionView.SetLabelHash(descriptor.nLanguageHash);
         }
         if (descriptor.nAuxiliaryHash != 0u)
         {
-            IconOptionView(pOption).SetAuxiliaryHash(descriptor.nAuxiliaryHash);
+            optionView.SetAuxiliaryHash(descriptor.nAuxiliaryHash);
         }
     }
 
@@ -589,19 +576,20 @@ void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScre
         const char* szFormat,
         ...
     );
-    const auto pSetText = GameMemory::RebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
-    const auto pSetNamedText = GameMemory::RebasedFunction<TSetNamedText>(
+    const auto pSetText = GameMemory::GetRebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
+    const auto pSetNamedText = GameMemory::GetRebasedFunction<TSetNamedText>(
         game::address::function::FEngSetNamedFormattedText
     );
     const char* const szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).
     GetPackageName();
-    native::IconOption* const pCurrentOption = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
+    const auto screen = IconScrollerView(pScreen);
+    native::IconOption* const pCurrentOption = screen.GetCurrentOption().GetNativeObject();
     const std::uint32_t nSelectedItem = FindActiveItemIndex(pCurrentOption);
 
     if (nSelectedItem != InvalidItem && m_activeItems[nSelectedItem].pDescriptor->szSelectedLabel &&
         GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pSetText)))
     {
-        void* const pText = IconScrollerView(pScreen).GetPrimaryText().GetNativeObject();
+        void* const pText = screen.GetPrimaryText().GetNativeObject();
         if (GameMemory::IsReadable(pText, game::layout::FEObjectRenderState + sizeof(void*)))
         {
             CFEText(static_cast<native::FEText*>(pText)).SetText(

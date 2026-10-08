@@ -27,7 +27,7 @@ Notify originalNotify = nullptr;
 Refresh originalRefresh = nullptr;
 constexpr char Package[] = "Pause_Main.fng";
 
-bool Selected(Screen* screen)
+bool IsSelected(Screen* screen)
 {
     const auto option = IconScrollerView(screen).GetCurrentOption();
     return option.IsValid() && *reinterpret_cast<void***>(option.GetNativeObject()) == optionTable.data();
@@ -35,7 +35,7 @@ bool Selected(Screen* screen)
 
 void Present(Screen* screen)
 {
-    if (!Selected(screen))
+    if (!IsSelected(screen))
     {
         return;
     }
@@ -68,7 +68,7 @@ void CPA_FASTCALL NotifyPause(
     std::uint32_t param2
 )
 {
-    if (Selected(screen) && (message == game::feng_message::PadAccept || message == game::feng_message::ButtonPressed))
+    if (IsSelected(screen) && (message == game::feng_message::PadAccept || message == game::feng_message::ButtonPressed))
     {
         const IconScrollerView view(screen);
         if (view.IsAcceptEnabled() && view.GetCurrentOption().CanActivate() && g_pGame->pPursuit->RequestLeavePursuit())
@@ -122,13 +122,13 @@ void AddLeaveOption(Screen* screen)
     {
         return;
     }
-    const auto index = game::Field<unsigned>(screen, game::layout::IconScrollerNextOptionIndex);
+    const auto index = game::GetField<unsigned>(screen, game::layout::IconScrollerNextOptionIndex);
     if (index < 1u || index > 32u)
     {
         return;
     }
     using Hash = std::uint32_t(CPA_CDECL*)(const char*);
-    const auto hash = GameMemory::RebasedFunction<Hash>(game::address::function::FEHashUpper);
+    const auto hash = GameMemory::GetRebasedFunction<Hash>(game::address::function::FEHashUpper);
     char nameBuffer[32]{};
     std::snprintf(nameBuffer, sizeof(nameBuffer), "option_%u", index);
     const auto targetHash = hash(nameBuffer);

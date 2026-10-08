@@ -46,27 +46,27 @@ public:
     CPlatformSystem() = default;
     static void LogMessage(const char* message);
 
-    SPoliceConfiguration& Configuration()
+    SPoliceConfiguration& GetConfiguration()
     {
         return m_config;
     }
 
-    const SPoliceConfiguration& Configuration() const
+    const SPoliceConfiguration& GetConfiguration() const
     {
         return m_config;
     }
 
-    hooks::GameHookInstaller& HookInstaller()
+    hooks::GameHookInstaller& GetHookInstaller()
     {
         return m_hookInstaller;
     }
 
-    SPoliceHookState& Hooks()
+    SPoliceHookState& GetHooks()
     {
         return m_hooks;
     }
 
-    const SPoliceHookState& Hooks() const
+    const SPoliceHookState& GetHooks() const
     {
         return m_hooks;
     }
@@ -75,7 +75,7 @@ private:
     CPlatformSystem(const CPlatformSystem&) = delete;
     CPlatformSystem& operator=(const CPlatformSystem&) = delete;
 
-    void DebugWrite(const char* message);
+    void WriteDebug(const char* message);
     static bool EnsurePoliceCareerIconResource();
     static void OnPoliceCareerIconResourceCompleted(ResourceLoadResult result);
     static void CPA_CDECL HookSetSoundControlFlag(int enabled, int flagIndex, int source);
@@ -136,7 +136,7 @@ private:
         bool inPursuit,
         bool roadBlock
     );
-    static bool CameraBarrierFilterEnabled();
+    static bool IsCameraBarrierFilterEnabled();
     static void CPA_CDECL HookKnockoutRacer(native::ISimable* racerSimable);
     static int CPA_CDECL HookNotifyRaceFinished(native::ISimable* racerSimable);
     static void CPA_THISCALL HookRacerDriveTaskUpdate(void* task, float dt);

@@ -32,11 +32,11 @@ public:
 
     bool IsActive() const;
     bool IsRunning() const;
-    int Mode() const;
-    PoliceRaceOutcome Outcome() const;
-    int OpponentCount() const;
-    int ArrestedCount() const;
-    int RequiredArrestCount() const;
+    int GetMode() const;
+    PoliceRaceOutcome GetOutcome() const;
+    int GetOpponentCount() const;
+    int GetArrestedCount() const;
+    int GetRequiredArrestCount() const;
 
 private:
     native::GRaceParameters* m_eventIdentity = nullptr;

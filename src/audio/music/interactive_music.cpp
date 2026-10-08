@@ -97,6 +97,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     }
 
     native::SoundAI* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
+    const SoundAIView soundView(pSoundAi);
     // Rebind SoundAI below without restarting the score when cycling racers
     // in the same world. Only a race exit replaces the native score context.
     if (m_bPreviousRaceWorld && !update.m_bRaceWorld)
@@ -113,8 +114,8 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     result.m_pSoundAi = pSoundAi;
     result.m_pPursuit = update.m_pPursuit;
 
-    native::IPursuit* pAiPursuit = SoundAIView(pSoundAi).GetAiPursuit();
-    if (SoundAIView(pSoundAi).GetPursuit() != update.m_pPursuit && pAiPursuit != update.m_pPursuit)
+    native::IPursuit* pAiPursuit = soundView.GetAiPursuit();
+    if (soundView.GetPursuit() != update.m_pPursuit && pAiPursuit != update.m_pPursuit)
     {
         // SoundAI must first accept the AI-racer pursuit through its native
         // activity. Never manufacture a pointer that its SyncPursuit pass has
@@ -124,50 +125,49 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
 
     const bool bNewPursuit = update.m_bRebind || m_pPublishedPursuit != update.m_pPursuit;
 
-    result.m_nPreviousState = SoundAIView(pSoundAi).GetPursuitState();
-    result.m_nPreviousFocus = SoundAIView(pSoundAi).GetFocus();
+    result.m_nPreviousState = soundView.GetPursuitState();
+    result.m_nPreviousFocus = soundView.GetFocus();
 
-    SoundAIView(pSoundAi).SetPursuit(update.m_pPursuit);
+    soundView.SetPursuit(update.m_pPursuit);
     if (bNewPursuit)
     {
-        SoundAIView(pSoundAi).SetFlags(SoundAIView(pSoundAi).GetFlags() & (~game::layout::SoundAiFlagBusted));
+        soundView.SetFlags(soundView.GetFlags() & (~game::layout::SoundAiFlagBusted));
         // A rebind can select a racer already in cooldown. Keep the native
         // search phase; its producer owns both intensity and stem transitions.
         if (!update.m_bPursuitInCooldown)
         {
-            SoundAIView(pSoundAi).SetFocus(game::layout::SoundAiFocusPursuit);
+            soundView.SetFocus(game::layout::SoundAiFocusPursuit);
         }
-        if (!update.m_bPursuitInCooldown && SoundAIView(pSoundAi).GetPursuitState() ==
-            game::layout::SoundAiPursuitStateInactive)
+        if (!update.m_bPursuitInCooldown && soundView.GetPursuitState() == game::layout::SoundAiPursuitStateInactive)
         {
-            SoundAIView(pSoundAi).SetPursuitState(game::layout::SoundAiPursuitStateActive);
+            soundView.SetPursuitState(game::layout::SoundAiPursuitStateActive);
         }
     }
     else
     {
-        const bool bActiveChase = update.m_bTargetInSight && !update.m_bPursuitInCooldown && !update.m_bTargetBusted &&
-                                  (SoundAIView(pSoundAi).GetFlags() & game::layout::SoundAiFlagBusted) == 0;
-        if (bActiveChase && SoundAIView(pSoundAi).GetFocus() == game::layout::SoundAiFocusLost)
+        const bool bActiveChase = update.m_bTargetInSight && !update.m_bPursuitInCooldown && !update.m_bTargetBusted
+            && (soundView.GetFlags() & game::layout::SoundAiFlagBusted) == 0;
+        if (bActiveChase && soundView.GetFocus() == game::layout::SoundAiFocusLost)
         {
             // SyncPursuit may run after the radio controller's one-shot
             // cooldown recovery and put the same pursuit back into kLost.
             // Repair that stale context immediately before MusicFlow consumes
             // it.  Do not touch terminal/busted outcomes or restart the score.
-            SoundAIView(pSoundAi).SetFocus(game::layout::SoundAiFocusPursuit);
+            soundView.SetFocus(game::layout::SoundAiFocusPursuit);
             result.m_bPursuitContextRestored = true;
         }
-        if (bActiveChase && SoundAIView(pSoundAi).GetFocus() != game::layout::SoundAiFocusTerminal &&
-            SoundAIView(pSoundAi).GetPursuitState() == game::layout::SoundAiPursuitStateInactive)
+        if (bActiveChase && soundView.GetFocus() != game::layout::SoundAiFocusTerminal
+            && soundView.GetPursuitState() == game::layout::SoundAiPursuitStateInactive)
         {
-            SoundAIView(pSoundAi).SetPursuitState(game::layout::SoundAiPursuitStateActive);
+            soundView.SetPursuitState(game::layout::SoundAiPursuitStateActive);
             result.m_bPursuitContextRestored = true;
         }
     }
 
     m_pPublishedSoundAi = pSoundAi;
     m_pPublishedPursuit = update.m_pPursuit;
-    result.m_nState = SoundAIView(pSoundAi).GetPursuitState();
-    result.m_nFocus = SoundAIView(pSoundAi).GetFocus();
+    result.m_nState = soundView.GetPursuitState();
+    result.m_nFocus = soundView.GetFocus();
     result.m_bPublished = true;
     result.m_bRaceOperation = update.m_bRaceOperation;
     StartInteractiveScore(result);
@@ -179,6 +179,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(native::IActivity* pS
 {
     SInteractiveMusicFlowUpdate result{};
     native::SoundAI* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
+    const SoundAIView soundView(pSoundAi);
     if (!pSoundAi || pSoundAi != m_pPublishedSoundAi)
     {
         // SoundAI can detach before the music lease is released.
@@ -192,17 +193,17 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(native::IActivity* pS
     result.m_pSoundAi = pSoundAi;
     result.m_pPursuit = m_pPublishedPursuit;
 
-    result.m_nPreviousState = SoundAIView(pSoundAi).GetPursuitState();
+    result.m_nPreviousState = soundView.GetPursuitState();
 
-    const auto nFlags = SoundAIView(pSoundAi).GetFlags();
-    const auto nFocus = SoundAIView(pSoundAi).GetFocus();
-    if (SoundAIView(pSoundAi).GetPursuit() == m_pPublishedPursuit && (nFlags & game::layout::SoundAiFlagBusted) == 0 &&
-        nFocus != game::layout::SoundAiFocusTerminal)
+    const auto nFlags = soundView.GetFlags();
+    const auto nFocus = soundView.GetFocus();
+    if (soundView.GetPursuit() == m_pPublishedPursuit && (nFlags & game::layout::SoundAiFlagBusted) == 0
+        && nFocus != game::layout::SoundAiFocusTerminal)
     {
-        SoundAIView(pSoundAi).SetPursuitState(game::layout::SoundAiPursuitStateInactive);
+        soundView.SetPursuitState(game::layout::SoundAiPursuitStateInactive);
         result.m_bReleased = true;
     }
-    result.m_nState = SoundAIView(pSoundAi).GetPursuitState();
+    result.m_nState = soundView.GetPursuitState();
     // Permit this intentional stop through the MusicFlow mode guard.  Native
     // stop/start calls made before Release while switching targets remain
     // blocked, but teardown must return control to the stock race/free-roam
@@ -378,7 +379,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     update.m_nPreviousMusicMode = flow.GetMode();
     update.m_nMusicSlotState = GetCurrentSlotState(musicFlow);
     update.m_bMusicAudible = IsAudibleSlotState(update.m_nMusicSlotState);
-    const auto currentEvent = MusicFlowView(musicFlow).GetCurrentEvent();
+    const auto currentEvent = flow.GetCurrentEvent();
     update.m_nCurrentMusicEvent = currentEvent;
     const bool pursuitEventNamed = currentEvent == MusicFlow::DefaultPursuitMusicEvent;
     const bool pursuitEventStarting = update.m_bRaceOperation && m_pRaceFallbackPursuit == update.m_pPursuit &&
@@ -434,15 +435,15 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     {
         ResetRaceFallback();
         m_pRaceFallbackPursuit = update.m_pPursuit;
-        const auto currentEvent = MusicFlowView(musicFlow).GetCurrentEvent();
-        const auto previousEvent = MusicFlowView(musicFlow).GetPreviousEvent();
+        const auto currentEvent = flow.GetCurrentEvent();
+        const auto previousEvent = flow.GetPreviousEvent();
         m_nRaceMusicEvent = currentEvent != 0 && currentEvent != static_cast<std::uint32_t>(-1)
                                 ? currentEvent
                                 : previousEvent;
     }
 
     update.m_bMusicStartAttempted = true;
-    bool accepted = MusicFlowView(musicFlow).TryStartPursuitMusic();
+    bool accepted = flow.TryStartPursuitMusic();
 
     // The stock helper intentionally refuses while a closed race owns its
     // normal soundtrack. Police arrest races are the one supported exception:
@@ -455,8 +456,8 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
         ))
     {
         update.m_bRaceMusicFallback = true;
-        MusicFlowView(musicFlow).ClearCurrentEvent();
-        MusicFlowView(musicFlow).StartInteractive(MusicFlow::DefaultPursuitMusicEvent);
+        flow.ClearCurrentEvent();
+        flow.StartInteractive(MusicFlow::DefaultPursuitMusicEvent);
         m_dwRaceFallbackStartedAt = GetTickCount();
         accepted = flow.GetMode() == game::layout::MusicFlowModeInteractive;
     }
@@ -473,7 +474,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     update.m_nMusicMode = flow.GetMode();
     update.m_nMusicSlotState = GetCurrentSlotState(musicFlow);
     update.m_bMusicAudible = IsAudibleSlotState(update.m_nMusicSlotState);
-    update.m_nCurrentMusicEvent = MusicFlowView(musicFlow).GetCurrentEvent();
+    update.m_nCurrentMusicEvent = flow.GetCurrentEvent();
     update.m_bMusicStarted = accepted && flow.GetMode() == game::layout::MusicFlowModeInteractive;
 }
 
@@ -556,6 +557,7 @@ void CInteractiveMusicFlow::RestoreRaceScore(SInteractiveMusicFlowUpdate& update
         return;
     }
 
+    const auto flow = MusicFlowView(musicFlow);
     if (MatchesNativeCode(
         game::address::function::MusicFlowStopInteractive,
         profile::kExpectedMusicFlowStopInteractivePrologue
@@ -564,7 +566,7 @@ void CInteractiveMusicFlow::RestoreRaceScore(SInteractiveMusicFlowUpdate& update
         const auto stopInteractive = reinterpret_cast<StopInteractiveMusicFn>(GameMemory::Rebase(
             game::address::function::MusicFlowStopInteractive
         ));
-        MusicFlowView(musicFlow).StopInteractive(stopInteractive);
+        flow.StopInteractive(stopInteractive);
     }
 
     const bool hasRaceEvent = m_nRaceMusicEvent != 0 && m_nRaceMusicEvent != static_cast<std::uint32_t>(-1);
@@ -573,7 +575,7 @@ void CInteractiveMusicFlow::RestoreRaceScore(SInteractiveMusicFlowUpdate& update
             profile::kExpectedMusicFlowStartLicensedPrologue
         ))
     {
-        update.m_bRaceMusicRestored = MusicFlowView(musicFlow).StartLicensed(m_nRaceMusicEvent);
+        update.m_bRaceMusicRestored = flow.StartLicensed(m_nRaceMusicEvent);
         if (update.m_bRaceMusicRestored)
         {
             update.m_nRestoredRaceEvent = m_nRaceMusicEvent;
@@ -582,7 +584,7 @@ void CInteractiveMusicFlow::RestoreRaceScore(SInteractiveMusicFlowUpdate& update
 
     m_bRaceFallbackUnavailable = true;
     ReleasePursuitAudioGate(&update);
-    update.m_nMusicMode = MusicFlowView(musicFlow).GetMode();
+    update.m_nMusicMode = flow.GetMode();
     update.m_nMusicSlotState = GetCurrentSlotState(musicFlow);
     update.m_bMusicAudible = IsAudibleSlotState(update.m_nMusicSlotState);
     update.m_bMusicStarted = false;

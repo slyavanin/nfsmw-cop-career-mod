@@ -6,7 +6,7 @@ namespace cpa
 {
 void CWorldSystem::Refresh()
 {
-    const auto status = GameMemory::ImageBase() ? nfs::GRaceStatusView::Get() : nfs::GRaceStatusView{};
+    const auto status = GameMemory::GetImageBase() ? nfs::GRaceStatusView::Get() : nfs::GRaceStatusView{};
     Update(status.IsValid(), status.IsLoading(), status.IsDrivingSessionActive());
 }
 

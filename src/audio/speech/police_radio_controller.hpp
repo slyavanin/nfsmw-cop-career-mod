@@ -92,7 +92,7 @@ public:
         std::uint32_t now
     );
 
-    native::IPursuit* Pursuit() const;
+    native::IPursuit* GetContextPursuit() const;
     bool IsActive() const;
     nfs::SoundAiBustedOutcomeUpdate DispatchPendingOutcome(
         native::IActivity* activity,

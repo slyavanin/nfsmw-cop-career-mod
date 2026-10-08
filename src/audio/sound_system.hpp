@@ -11,6 +11,7 @@ class CARSFX_Siren;
 
 #include "audio/music/police_pursuit_music.hpp"
 #include "audio/speech/police_radio_controller.hpp"
+#include "audio/speech/police_suspect_observation_controller.hpp"
 #include "audio/speech/police_bullhorn_controller.hpp"
 #include "audio/speech/police_unit_sound_registration.hpp"
 #include "audio/vehicle_audio.hpp"
@@ -41,6 +42,8 @@ public IPolicePlayerListener
     nfs::SoundAiFacade m_soundAI;
     nfs::CInteractiveMusicFlow m_interactiveMusic;
     PoliceRadioController m_radio{m_soundAI};
+    CPoliceSuspectObservationController m_suspectObservations;
+    native::IPursuit* m_bullhornFailure = nullptr;
     PoliceBullhornController m_bullhorn{m_soundAI};
     CPolicePursuitMusic m_pursuitMusic;
     PoliceUnitSoundRegistration m_playerVoice{m_soundAI};
@@ -49,24 +52,33 @@ public:
     nfs::SoundAiFacade* const pSpeech = &m_soundAI;
     nfs::CInteractiveMusicFlow* const pMusic = &m_interactiveMusic;
 
-    PoliceRadioController& Radio()
+    PoliceRadioController& GetRadio()
     {
         return m_radio;
     }
 
-    PoliceBullhornController& Bullhorn()
+    PoliceBullhornController& GetBullhorn()
     {
         return m_bullhorn;
     }
 
-    CPolicePursuitMusic& PursuitMusic()
+    CPolicePursuitMusic& GetPursuitMusic()
     {
         return m_pursuitMusic;
     }
 
-    PoliceUnitSoundRegistration& PlayerVoice()
+    PoliceUnitSoundRegistration& GetPlayerVoice()
     {
         return m_playerVoice;
+    }
+
+    void ResetSuspectObservations()
+    {
+        m_suspectObservations.Reset();
+    }
+    void ClearBullhornDiagnostic()
+    {
+        m_bullhornFailure = nullptr;
     }
 
     nfs::ActiveVehicleAudioList GetVehicleAudio() const;
@@ -74,28 +86,28 @@ public:
 
     void SuppressLostVisualUntil(DWORD until)
     {
-        State().m_dwSuppressLostVisualUntil = until;
+        GetState().m_dwSuppressLostVisualUntil = until;
     }
 
     CSoundSystem(const CSoundSystem&) = delete;
     CSoundSystem& operator=(const CSoundSystem&) = delete;
 
-    CPoliceSiren& Siren()
+    CPoliceSiren& GetSiren()
     {
         return m_siren;
     }
 
-    const CPoliceSiren& Siren() const
+    const CPoliceSiren& GetSiren() const
     {
         return m_siren;
     }
 
-    AudioState& State()
+    AudioState& GetState()
     {
         return m_audioState;
     }
 
-    const AudioState& State() const
+    const AudioState& GetState() const
     {
         return m_audioState;
     }
@@ -124,7 +136,7 @@ public:
     void OnMusicFlowStartLicensed(native::MusicFlow* musicFlow, std::uint32_t eventId);
     void OnEaxCopLostVisual(native::EAXCop* eaxCop);
     void UpdatePlayerPoliceLights(native::IVehicle* playerVehicle, bool active);
-    bool PolicePlayerEmergencyEquipmentActive();
+    bool IsPolicePlayerEmergencyEquipmentActive();
     bool IsGameAudioPaused();
     void UpdatePlayerSirenMixer();
     void OnServiceFrontendOpening() override;
@@ -168,21 +180,21 @@ private:
     int CalculateDesiredSirenMode();
     void ApplySirenMode(int desiredMode);
     void BindPlayerSirenAudio(native::ISimable* playerSimable);
-    void DebugAudioState(const char* owner, const game::VehicleAudioState* state);
-    void DebugSirenController(
+    void LogDebugAudioState(const char* owner, const game::VehicleAudioState* state);
+    void LogDebugSirenController(
         const char* label,
         const game::CARSFX_Siren* controller,
         const game::CARSFX_Container* owner
     );
-    void DebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice);
+    void LogDebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice);
     void LogPlayerSoundAiRegistration(const SoundAiRegistrationUpdate& update, int rosterBefore, int rosterAfter);
-    bool PlayerHasPursuitSight(native::IPursuit* pursuit);
+    bool HasPlayerPursuitSight(native::IPursuit* pursuit);
     bool SynchronizePlayerSpeechContext(native::SoundAI* soundAi);
     bool EnsurePlayerSiren(game::CARSFX_Container* owner, game::VehicleAudioState* audioState);
     void SubmitPlayerSirenMixer();
     void SetPlayerSirenMixerMuted(bool shouldMute);
-    int PlayerSirenVolumePercent();
-    float PlayerSirenTimeScale();
+    int GetPlayerSirenVolumePercent();
+    float GetPlayerSirenTimeScale();
     bool UpdatePlayerSirenPitch();
 
     CPoliceSiren m_siren;

@@ -1,5 +1,5 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "vehicle/vehicle_instance.hpp"
 
 #include "player/police_player_types.hpp"
 
@@ -20,20 +20,18 @@ public:
     explicit CPolicePlayer(PlayerPursuitAiAdapter::LogSink pLogSink);
 
     void Bind(
-        NFSPluginSDK::MW05::ISimable* pSimable,
-        NFSPluginSDK::MW05::IVehicle* pVehicle,
+        const CVehicle& vehicle,
         native::SimObject* pAIObject
     );
     void UnbindWorldObjects();
     void Clear();
     bool IsBound() const;
-    bool IsBoundTo(NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle) const;
+    bool IsBoundTo(const CVehicle& vehicle) const;
 
     NFSPluginSDK::MW05::ISimable* GetSimable() const;
     NFSPluginSDK::MW05::IVehicle* GetVehicle() const;
     native::SimObject* GetAIObject() const;
-    nfs::ISimableView GetSimableObject() const;
-    nfs::IVehicleView GetVehicleObject() const;
+    const CVehicle& GetTransport() const { return m_vehicle; }
     nfs::IVehicleAIView GetVehicleAI() const;
     void SetAIObject(native::SimObject* pAIObject);
 
@@ -44,8 +42,7 @@ public:
     SPolicePlayerLights& GetLights();
 
 private:
-    NFSPluginSDK::MW05::ISimable* m_pSimable = nullptr;
-    NFSPluginSDK::MW05::IVehicle* m_pVehicle = nullptr;
+    CVehicle m_vehicle;
     native::SimObject* m_pAIObject = nullptr;
     PlayerPursuitAiAdapter m_pursuitAI;
     PlayerAttachableAdapter m_attachable;

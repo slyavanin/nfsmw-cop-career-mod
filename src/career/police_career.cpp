@@ -67,31 +67,31 @@ bool PoliceCareerProgression::Configure(const PoliceCareerBalance& balance)
             return false;
         }
     }
-    Instance().m_balance = balance;
-    Instance().m_ranks = Instance().MakeRanks();
+    GetInstance().m_balance = balance;
+    GetInstance().m_ranks = GetInstance().MakeRanks();
     return true;
 }
 
-std::uint32_t PoliceCareerProgression::RaceExperience(std::uint32_t cashReward)
+std::uint32_t PoliceCareerProgression::GetRaceExperience(std::uint32_t cashReward)
 {
-    const std::uint64_t reward = static_cast<std::uint64_t>(cashReward) * Instance().m_balance.raceExperiencePercent /
+    const std::uint64_t reward = static_cast<std::uint64_t>(cashReward) * GetInstance().m_balance.raceExperiencePercent /
                                  100u;
     constexpr auto maximum = std::numeric_limits<std::uint32_t>::max();
     return reward >= maximum ? maximum : static_cast<std::uint32_t>(reward);
 }
 
-const std::vector<PoliceCareerRankDefinition>& PoliceCareerProgression::Ranks()
+const std::vector<PoliceCareerRankDefinition>& PoliceCareerProgression::GetRanks()
 {
-    return Instance().m_ranks;
+    return GetInstance().m_ranks;
 }
 
-const PoliceCareerRankDefinition* PoliceCareerProgression::RankForBin(std::uint8_t currentBin)
+const PoliceCareerRankDefinition* PoliceCareerProgression::GetRankForBin(std::uint8_t currentBin)
 {
     if (currentBin < 1 || currentBin > PoliceCampaignFirstBin)
     {
         return nullptr;
     }
-    for (const auto& rank : Ranks())
+    for (const auto& rank : GetRanks())
     {
         if (currentBin <= rank.entryBin && currentBin >= rank.finalBin)
         {
@@ -101,21 +101,21 @@ const PoliceCareerRankDefinition* PoliceCareerProgression::RankForBin(std::uint8
     return nullptr;
 }
 
-const PoliceCareerRankDefinition& PoliceCareerProgression::RankForExperience(std::uint32_t experience)
+const PoliceCareerRankDefinition& PoliceCareerProgression::GetRankForExperience(std::uint32_t experience)
 {
-    for (auto it = Instance().m_ranks.rbegin(); it != Instance().m_ranks.rend(); ++it)
+    for (auto it = GetInstance().m_ranks.rbegin(); it != GetInstance().m_ranks.rend(); ++it)
     {
         if (experience >= it->experienceRequired)
         {
             return *it;
         }
     }
-    return Instance().m_ranks.front();
+    return GetInstance().m_ranks.front();
 }
 
-std::uint32_t PoliceCareerProgression::ExperienceToNextRank(std::uint32_t experience)
+std::uint32_t PoliceCareerProgression::GetExperienceToNextRank(std::uint32_t experience)
 {
-    for (const auto& rank : Instance().m_ranks)
+    for (const auto& rank : GetInstance().m_ranks)
     {
         if (experience < rank.experienceRequired)
         {
@@ -125,14 +125,14 @@ std::uint32_t PoliceCareerProgression::ExperienceToNextRank(std::uint32_t experi
     return 0u;
 }
 
-std::uint32_t PoliceCareerProgression::ArrestExperience(float heat)
+std::uint32_t PoliceCareerProgression::GetArrestExperience(float heat)
 {
     if (!std::isfinite(heat) || heat < 1.0f)
     {
         return 0u;
     }
     // Heat rises fractionally between pursuit levels. Only a reached level counts.
-    const double reward = std::floor(static_cast<double>(heat)) * Instance().m_balance.arrestExperiencePerHeat;
+    const double reward = std::floor(static_cast<double>(heat)) * GetInstance().m_balance.arrestExperiencePerHeat;
     constexpr auto maximum = std::numeric_limits<std::uint32_t>::max();
     return reward >= maximum ? maximum : static_cast<std::uint32_t>(reward);
 }
@@ -143,14 +143,14 @@ std::uint32_t PoliceCareerProgression::AddExperience(std::uint32_t experience, s
     return reward > maximum - experience ? maximum : experience + reward;
 }
 
-std::size_t PoliceCareerProgression::ClosedCaseCount(std::uint8_t currentBin)
+std::size_t PoliceCareerProgression::GetClosedCaseCount(std::uint8_t currentBin)
 {
     return currentBin >= 1 && currentBin <= PoliceCampaignFirstBin
                ? static_cast<std::size_t>(PoliceCampaignFirstBin - currentBin)
                : 0u;
 }
 
-PoliceCareerProgression& PoliceCareerProgression::Instance()
+PoliceCareerProgression& PoliceCareerProgression::GetInstance()
 {
     return *g_pGame->pCareer->pProgression;
 }

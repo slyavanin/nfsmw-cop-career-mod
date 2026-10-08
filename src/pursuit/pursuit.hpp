@@ -52,6 +52,21 @@ struct PursuitRuntimeState
     bool enterSafehouseOnDone = false;
 };
 
+struct PursuitTakedownDetails
+{
+    std::uint32_t vehicleType = 0;
+    int bonusMultiplier = 0;
+    int reputationPoints = 0;
+};
+
+struct PursuitDiagnosticState
+{
+    bool participantsReadable = false;
+    int participantCount = -1;
+    float cooldownSecondsRemaining = 0.0f;
+    int perpInSight = -1;
+};
+
 constexpr bool IsTerminalPursuitStatus(PursuitStatus status)
 {
     return status == PursuitStatus::Busted || status == PursuitStatus::Evaded;
@@ -82,6 +97,8 @@ public:
     int GetNumCops() const;
     native::IVehicle* GetCopVehicle(int index) const;
     int GetNumCopsDestroyed() const;
+    PursuitTakedownDetails GetTakedownDetails() const;
+    PursuitDiagnosticState GetDiagnosticState() const;
     int GetNumCopsRemainingInWave() const;
     float GetPursuitDuration() const;
     // Unknown telemetry must not look like a zero-duration, zero-loss pursuit.
@@ -92,7 +109,7 @@ public:
     float GetTimeToBackupSpawned() const;
     bool IsPerpInSight() const;
     float GetArrestProgress() const;
-    bool PursuitMeterCanShowBusted() const;
+    bool CanPursuitMeterShowBusted() const;
     bool IsPerpBusted() const;
     PursuitStatus GetPursuitStatus() const;
     bool IsInCooldown() const;

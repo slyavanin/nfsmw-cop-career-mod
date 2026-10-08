@@ -6,7 +6,7 @@ namespace cpa::nfs
 {
 std::uint32_t CareerRaceRecordView::GetEventKey() const
 {
-    return game::Field<std::uint32_t>(m_record, game::mw05::CareerRace::RecordKey);
+    return game::GetField<std::uint32_t>(m_record, game::mw05::CareerRace::RecordKey);
 }
 
 bool CareerRaceRecordView::IsEmpty() const
@@ -16,7 +16,7 @@ bool CareerRaceRecordView::IsEmpty() const
 
 bool CareerRaceRecordView::HasWon() const
 {
-    return (game::Field<std::uint32_t>(m_record, game::mw05::CareerRace::RecordFlags) & game::mw05::CareerRace::WonFlag)
+    return (game::GetField<std::uint32_t>(m_record, game::mw05::CareerRace::RecordFlags) & game::mw05::CareerRace::WonFlag)
            != 0;
 }
 } // namespace cpa::nfs

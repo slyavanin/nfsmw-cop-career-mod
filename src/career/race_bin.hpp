@@ -17,7 +17,7 @@ public:
     static GRaceBinView FindForEvent(native::GRaceParameters* parameters);
     bool IsValid() const;
     int GetNumber() const;
-    bool RaceWinsComplete() const;
+    bool AreRaceWinsComplete() const;
     bool ReadRaceWins(int& wins) const;
     bool ReadRequiredRaceWins(int& wins) const;
     // Only rival races, not the complete list of ordinary events in this bin.

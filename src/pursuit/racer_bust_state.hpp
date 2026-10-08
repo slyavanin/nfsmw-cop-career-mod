@@ -10,7 +10,7 @@ public:
     static IRacerBustStateView Find(const IVehicleView& vehicle);
     bool IsValid() const;
     bool CanCommit() const;
-    bool Ready() const;
+    bool IsReady() const;
     bool Commit() const;
     float GetProgress() const;
     bool SetProgress(float progress) const;

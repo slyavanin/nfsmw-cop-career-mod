@@ -20,7 +20,7 @@ bool GameHookInstaller::InstallMusicFlowSetControlDetour()
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::MusicFlowSetControl));
     if (!GameMemory::MatchesBytes(target, kExpectedMusicFlowSetControlPrologue))
     {
-        DebugWrite("MusicFlow Control signature mismatch; pursuit stem arbitration disabled");
+        WriteDebug("MusicFlow Control signature mismatch; pursuit stem arbitration disabled");
         return false;
     }
 
@@ -39,7 +39,7 @@ bool GameHookInstaller::InstallMusicFlowSetControlDetour()
     }
 
     m_hooks.m_bMusicFlowSetControlInstalled = true;
-    DebugWrite("MusicFlow Control arbitration hook installed");
+    WriteDebug("MusicFlow Control arbitration hook installed");
     return true;
 }
 
@@ -55,7 +55,7 @@ bool GameHookInstaller::InstallMusicFlowStopInteractiveDetour()
     constexpr std::size_t stolenSize = sizeof(kExpectedMusicFlowStopInteractivePrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedMusicFlowStopInteractivePrologue, stolenSize))
     {
-        DebugWrite("MusicFlow StopInteractive signature mismatch; pursuit score hold disabled");
+        WriteDebug("MusicFlow StopInteractive signature mismatch; pursuit score hold disabled");
         return false;
     }
 
@@ -75,7 +75,7 @@ bool GameHookInstaller::InstallMusicFlowStopInteractiveDetour()
 
     m_hooks.m_bMusicFlowStopInteractiveInstalled = true;
     m_callbacks.OnMusicStopOriginalReady();
-    DebugWrite("MusicFlow active-pursuit StopInteractive guard installed");
+    WriteDebug("MusicFlow active-pursuit StopInteractive guard installed");
     return true;
 }
 
@@ -89,7 +89,7 @@ bool GameHookInstaller::InstallMusicFlowStartLicensedDetour()
     constexpr std::size_t stolenSize = sizeof(kExpectedMusicFlowStartLicensedPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedMusicFlowStartLicensedPrologue, stolenSize))
     {
-        DebugWrite("MusicFlow StartLicensed signature mismatch; licensed takeover guard disabled");
+        WriteDebug("MusicFlow StartLicensed signature mismatch; licensed takeover guard disabled");
         return false;
     }
 
@@ -107,7 +107,7 @@ bool GameHookInstaller::InstallMusicFlowStartLicensedDetour()
     }
 
     m_hooks.m_bMusicFlowStartLicensedInstalled = true;
-    DebugWrite("MusicFlow active-pursuit StartLicensed guard installed");
+    WriteDebug("MusicFlow active-pursuit StartLicensed guard installed");
     return true;
 }
 
@@ -125,7 +125,7 @@ bool GameHookInstaller::InstallEaxCopLostVisualHook()
             sizeof(kExpectedEaxCopLostVisualPrologue)
         ) || std::memcmp(expected, kExpectedEaxCopLostVisualPrologue, sizeof(kExpectedEaxCopLostVisualPrologue)) != 0)
     {
-        DebugWrite("EAXCop LostVisual vtable mismatch; hand-off suppression disabled");
+        WriteDebug("EAXCop LostVisual vtable mismatch; hand-off suppression disabled");
         return false;
     }
 
@@ -141,7 +141,7 @@ bool GameHookInstaller::InstallEaxCopLostVisualHook()
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(*slot));
 
     m_hooks.m_bEaxCopLostVisualInstalled = true;
-    DebugWrite("EAXCop LostVisual hand-off guard installed");
+    WriteDebug("EAXCop LostVisual hand-off guard installed");
     return true;
 }
 
@@ -155,7 +155,7 @@ bool GameHookInstaller::InstallSoundAiSyncPursuitHook()
     constexpr std::size_t callSize = sizeof(kExpectedSoundAiSyncPursuitCall);
     if (!GameMemory::MatchesBytes(call, kExpectedSoundAiSyncPursuitCall, callSize))
     {
-        DebugWrite("SoundAI SyncPursuit call mismatch; " "native police radio disabled");
+        WriteDebug("SoundAI SyncPursuit call mismatch; " "native police radio disabled");
         return false;
     }
 
@@ -183,7 +183,7 @@ bool GameHookInstaller::InstallSoundAiSyncPursuitHook()
     FlushInstructionCache(GetCurrentProcess(), call, callSize);
 
     m_hooks.m_bSoundAiSyncPursuitInstalled = true;
-    DebugWrite("native SoundAI police-radio pursuit bridge installed");
+    WriteDebug("native SoundAI police-radio pursuit bridge installed");
     return true;
 }
 
@@ -197,7 +197,7 @@ bool GameHookInstaller::InstallSoundAiUpdateVoiceActorsHook()
     constexpr std::size_t callSize = sizeof(kExpectedSoundAiUpdateVoiceActorsCall);
     if (!GameMemory::MatchesBytes(call, kExpectedSoundAiUpdateVoiceActorsCall, callSize))
     {
-        DebugWrite("SoundAI UpdateVoiceActors call mismatch; " "selected-offender context bridge disabled");
+        WriteDebug("SoundAI UpdateVoiceActors call mismatch; " "selected-offender context bridge disabled");
         return false;
     }
 
@@ -225,7 +225,7 @@ bool GameHookInstaller::InstallSoundAiUpdateVoiceActorsHook()
     FlushInstructionCache(GetCurrentProcess(), call, callSize);
 
     m_hooks.m_bSoundAiUpdateVoiceActorsInstalled = true;
-    DebugWrite("native SoundAI selected-offender speech context bridge installed");
+    WriteDebug("native SoundAI selected-offender speech context bridge installed");
     return true;
 }
 
@@ -241,7 +241,7 @@ bool GameHookInstaller::InstallSoundAiUpdatePoliceVehiclesHook()
     constexpr std::size_t stolenSize = sizeof(kExpectedSoundAiUpdatePoliceVehiclesPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedSoundAiUpdatePoliceVehiclesPrologue, stolenSize))
     {
-        DebugWrite("SoundAI police-observation signature mismatch; " "PlayerCar pursuit-music input disabled");
+        WriteDebug("SoundAI police-observation signature mismatch; " "PlayerCar pursuit-music input disabled");
         return false;
     }
 
@@ -257,7 +257,7 @@ bool GameHookInstaller::InstallSoundAiUpdatePoliceVehiclesHook()
     }
 
     m_hooks.m_bSoundAiUpdatePoliceVehiclesInstalled = true;
-    DebugWrite("PlayerCar added to native SoundAI police-observation aggregate");
+    WriteDebug("PlayerCar added to native SoundAI police-observation aggregate");
     return true;
 }
 
@@ -273,7 +273,7 @@ bool GameHookInstaller::InstallFinalAudioSnapshotHook()
     ));
     if (!GameMemory::MatchesBytes(call, kExpectedBuildAudioSnapshotCall))
     {
-        DebugWrite("unsupported speed.exe: final audio snapshot call mismatch; " "player siren state hook disabled");
+        WriteDebug("unsupported speed.exe: final audio snapshot call mismatch; " "player siren state hook disabled");
         return false;
     }
 
@@ -284,7 +284,7 @@ bool GameHookInstaller::InstallFinalAudioSnapshotHook()
     DWORD oldProtect = 0;
     if (!VirtualProtect(call, sizeof(kExpectedBuildAudioSnapshotCall), PAGE_EXECUTE_READWRITE, &oldProtect))
     {
-        DebugWrite("failed to make final audio snapshot call writable");
+        WriteDebug("failed to make final audio snapshot call writable");
         return false;
     }
     const std::int32_t jumpToHook = reinterpret_cast<std::intptr_t>(m_callbacks.HookBuildVehicleAudioSnapshot) -
@@ -296,7 +296,7 @@ bool GameHookInstaller::InstallFinalAudioSnapshotHook()
     FlushInstructionCache(GetCurrentProcess(), call, sizeof(kExpectedBuildAudioSnapshotCall));
 
     m_hooks.m_bFinalAudioSnapshotInstalled = true;
-    DebugWrite("final player siren audio snapshot hook installed");
+    WriteDebug("final player siren audio snapshot hook installed");
     return true;
 }
 
@@ -311,7 +311,7 @@ bool GameHookInstaller::InstallSoundControlFlagHook()
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::SetSoundControlFlag));
     if (!GameMemory::MatchesBytes(target, kExpectedSetSoundControlFlagPrologue))
     {
-        DebugWrite(
+        WriteDebug(
             "unsupported speed.exe: sound-control flag signature mismatch; " "pause-transition HUD/siren hook disabled"
         );
         return false;
@@ -330,7 +330,7 @@ bool GameHookInstaller::InstallSoundControlFlagHook()
     }
 
     m_hooks.m_bSoundControlFlagInstalled = true;
-    DebugWrite("sound-control pause transition hook installed");
+    WriteDebug("sound-control pause transition hook installed");
     return true;
 }
 
@@ -350,7 +350,7 @@ bool GameHookInstaller::InstallCarSfxSirenBindHook()
             game::address::function::BindCarSfxSiren
         )))
     {
-        DebugWrite(
+        WriteDebug(
             "unsupported speed.exe: CARSFX_Siren bind vtable mismatch; " "player siren controller activation disabled"
         );
         return false;
@@ -364,7 +364,7 @@ bool GameHookInstaller::InstallCarSfxSirenBindHook()
             sizeof(kExpectedUpdateCarSfxSirenPrologue)
         ) != 0)
     {
-        DebugWrite(
+        WriteDebug(
             "unsupported speed.exe: CARSFX_Siren update ABI mismatch; " "player siren controller activation disabled"
         );
         return false;
@@ -372,7 +372,7 @@ bool GameHookInstaller::InstallCarSfxSirenBindHook()
     DWORD oldProtect = 0;
     if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &oldProtect))
     {
-        DebugWrite("failed to make CARSFX_Siren vtable writable");
+        WriteDebug("failed to make CARSFX_Siren vtable writable");
         return false;
     }
     m_hooks.m_pCarSfxSirenBind = reinterpret_cast<CarSfxBindFn>(*slot);
@@ -381,7 +381,7 @@ bool GameHookInstaller::InstallCarSfxSirenBindHook()
     VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
     m_hooks.m_bCarSfxBindInstalled = true;
-    DebugWrite("CARSFX_Siren player binding hook installed");
+    WriteDebug("CARSFX_Siren player binding hook installed");
     return true;
 }
 
@@ -396,7 +396,7 @@ bool GameHookInstaller::InstallCarSfxContainerRecorderHook()
     ));
     if (!GameMemory::MatchesBytes(target, kExpectedInitializeCarSfxPrologue))
     {
-        DebugWrite("unsupported speed.exe: CARSFX container initializer mismatch; " "late player siren disabled");
+        WriteDebug("unsupported speed.exe: CARSFX container initializer mismatch; " "late player siren disabled");
         return false;
     }
 
@@ -413,7 +413,7 @@ bool GameHookInstaller::InstallCarSfxContainerRecorderHook()
     }
 
     m_hooks.m_bCarSfxContainerInstalled = true;
-    DebugWrite("CARSFX completed-container recorder hook installed");
+    WriteDebug("CARSFX completed-container recorder hook installed");
     return true;
 }
 } // namespace cpa::hooks

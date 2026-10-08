@@ -20,7 +20,7 @@ public:
 
     Signature Get() const
     {
-        return GameMemory::RebasedFunction<Signature>(m_address);
+        return GameMemory::GetRebasedFunction<Signature>(m_address);
     }
 
     template<class... Args>

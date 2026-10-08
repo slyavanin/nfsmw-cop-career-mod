@@ -12,7 +12,7 @@ public:
     {
     }
 
-    static IconScrollerControllerView FromScreen(native::IconScroller* screen);
+    static IconScrollerControllerView CreateFromScreen(native::IconScroller* screen);
 
     native::IconScrollerController* GetNativeObject() const
     {

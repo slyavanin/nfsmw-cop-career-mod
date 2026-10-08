@@ -35,7 +35,7 @@ public:
 
     bool BindOwner(native::ISimable* playerSimable);
     void Reset();
-    native::ISimable* Owner() const;
+    native::ISimable* GetOwner() const;
     bool IsBoundTo(native::ISimable* playerSimable) const;
 
 private:

@@ -8,6 +8,13 @@
 #include <array>
 
 #include "race/police_race_controller.hpp"
+#include "race/race_state.hpp"
+#include "race/race_results_presentation.hpp"
+
+namespace cpa::runtime
+{
+class CRaceSystem;
+}
 
 namespace cpa
 {
@@ -28,6 +35,10 @@ public:
     CPoliceRace();
 
     void Reset();
+    std::uint64_t GetInterval() const
+    {
+        return m_interval;
+    }
     void ClearFinishedOpponents();
     bool AddArrestedOpponent(native::GRaceParameters* pEvent, native::ISimable* pRacer);
     bool IsArrestedOpponent(native::GRaceParameters* pEvent, native::ISimable* pRacer) const;
@@ -44,6 +55,14 @@ public:
     SPoliceRaceRuntime& GetRuntime();
 
 private:
+    friend class runtime::CRaceSystem;
+    runtime::RaceStartState m_start;
+    runtime::BossOperationState m_boss;
+    runtime::RaceResultsPresentation m_results;
+    std::uint64_t m_interval = 0;
+    void ResetInterval();
+    std::uint32_t m_profileIdentity = 0;
+    void BeginInterval(std::uint32_t profileIdentity);
     bool PublishEvent(native::GRaceParameters* pEvent);
 
     // Both outcomes retain unique racers in insertion order for this event.

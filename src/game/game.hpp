@@ -86,8 +86,8 @@ private:
     void InitializePoliceAI();
     void InitializePursuitMusic();
 
-    void BeforeNativeHudTick(nfs::CHudWidgetArray& hud);
-    void AfterNativeHudTick(nfs::CHudWidgetArray& hud);
+    void OnBeforeNativeHudTick(nfs::CHudWidgetArray& hud);
+    void OnAfterNativeHudTick(nfs::CHudWidgetArray& hud);
 };
 
 extern CGame* const g_pGame;

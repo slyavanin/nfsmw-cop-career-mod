@@ -2,6 +2,14 @@
 
 namespace cpa
 {
+void PlayerPursuitAiAdapter::PrepareJoin(
+    native::AITarget* target, const CVehicle& vehicle)
+{
+    StartPatrol();
+    pursuitTarget = target;
+    targetVehicle = vehicle;
+}
+
 void PlayerPursuitAiAdapter::StartPatrol()
 {
     retainNativePursuit = false;
@@ -60,7 +68,7 @@ bool PlayerPursuitAiAdapter::DeferNativePursuitEnd()
     return true;
 }
 
-bool PlayerPursuitAiAdapter::NativePursuitEndDeferred() const
+bool PlayerPursuitAiAdapter::IsNativePursuitEndDeferred() const
 {
     return nativePursuitEndDeferred;
 }

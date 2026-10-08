@@ -44,10 +44,10 @@ private:
     static bool OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price);
     static bool OverridePartPrice(nfs::CarCustomizeManagerView manager, nfs::SelectablePartView part, int& price);
     static void CPA_FASTCALL HookBuildDealerList(void* screen, void*);
-    bool Active();
-    bool Dealer();
+    bool IsActive();
+    bool IsDealer();
     void BuildDealerList(void* screen);
-    const char* Text(const char* english, const wchar_t* russian, char* buffer, int size);
+    const char* GetText(const char* english, const wchar_t* russian, char* buffer, int size);
     CPoliceCareerMenu* menu = nullptr;
     CPoliceCareerProfile* profile = nullptr;
     CFrontendCareer* career = nullptr;

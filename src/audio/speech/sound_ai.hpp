@@ -111,6 +111,9 @@ struct SoundAiRuntimeState
     int voiceActorCount = -1;
     int strategyStage = -1;
     std::uint32_t roadblockFlags = 0;
+    float nearestCopDistance = -1.0f;
+    int copObservationCount = -1;
+    float speedMph = -1.0f;
 };
 
 struct SoundAiBullhornUpdate
@@ -169,7 +172,7 @@ public:
     bool AttachObject(native::IActivity* activity, native::SimInterface* object) const;
     bool DetachObject(native::IActivity* activity, native::SimInterface* object) const;
 
-    int VoiceActorCount(native::IActivity* activity) const;
+    int GetVoiceActorCount(native::IActivity* activity) const;
     bool HasVoiceActor(
         native::IActivity* activity,
         std::uint32_t actorId,

@@ -5,7 +5,7 @@
 
 namespace cpa::nfs
 {
-IconScrollerControllerView IconScrollerControllerView::FromScreen(native::IconScroller* screen)
+IconScrollerControllerView IconScrollerControllerView::CreateFromScreen(native::IconScroller* screen)
 {
     return IconScrollerControllerView(
         screen
@@ -26,7 +26,7 @@ native::IconScroller* IconScrollerControllerView::GetScreen() const
 bool IconScrollerControllerView::ReadCurrentIndex(std::uint32_t& index) const
 {
     using Get = std::uint32_t(CPA_THISCALL*)(native::IconScrollerController*);
-    const auto get = GameMemory::RebasedFunction<Get>(game::address::function::IconScrollerGetCurrentOptionIndex);
+    const auto get = GameMemory::GetRebasedFunction<Get>(game::address::function::IconScrollerGetCurrentOptionIndex);
     if (!GameMemory::IsReadable(m_object) || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(get)))
     {
         return false;

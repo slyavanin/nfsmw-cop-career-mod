@@ -19,7 +19,7 @@ bool ContainsTarget(const PursuitTarget* pTargets, int nTargetCount, native::ISi
 {
     for (int index = 0; pTargets && index < nTargetCount; ++index)
     {
-        if (pTargets[index].simable == pSimable)
+        if (pTargets[index].vehicle.GetNativeSimable() == pSimable)
         {
             return true;
         }
@@ -82,21 +82,21 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
         {
             continue;
         }
-        if (!target.simable || !target.vehicle)
+        if (!target.vehicle.GetNativeSimable() || !target.vehicle.GetNativeVehicle())
         {
             ++update.m_nUnavailable;
             continue;
         }
 
-        const auto vehicle = g_pGame->pVehicles->GetVehicle(target.vehicle);
-        const nfs::IPerpetratorView perpetrator = g_pGame->pAI->FindPerpetrator(vehicle);
+        const auto& vehicle = target.vehicle;
+        const nfs::IPerpetratorView perpetrator = vehicle.GetPerpetrator();
         if (!perpetrator.IsValid())
         {
             ++update.m_nUnavailable;
             continue;
         }
 
-        SEntry* entry = AllocateEntry(target.simable);
+        SEntry* entry = AllocateEntry(target.vehicle.GetNativeSimable());
         if (!entry)
         {
             ++update.m_nFailed;
@@ -122,11 +122,11 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             vehicleMinimum += (maximum - minimum) * rating;
         }
         float targetMinimum = vehicleMinimum;
-        const auto pursuit = g_pGame->pAI->GetPursuit(target.pursuit);
+        const auto pursuit = g_pGame->pPursuit->GetPursuit(target.pursuit);
         if (pursuit.IsValid())
         {
             nfs::PursuitRuntimeState state{};
-            if (!pursuit.ReadRuntimeState(state) || state.targetSimable != target.simable || !std::isfinite(
+            if (!pursuit.ReadRuntimeState(state) || state.targetSimable != target.vehicle.GetNativeSimable() || !std::isfinite(
                     state.baseHeat
                 ) || !std::isfinite(state.maximumHeat) || state.maximumHeat < 1.0f)
             {

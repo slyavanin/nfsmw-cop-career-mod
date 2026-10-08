@@ -5,16 +5,26 @@
 
 namespace cpa::runtime
 {
+bool CPursuitSystem::SelectFocus(
+    native::ISimable* target)
+{
+    const auto* candidate = m_targeting.FindMutableTarget(target);
+    if (!candidate || !m_targeting.IsCurrentWorldTarget(*candidate))
+        return false;
+    m_targeting.m_targets.GetFocusTarget() = target;
+    return true;
+}
+
 bool CPursuitSystem::RefreshJoinRetry(DWORD now)
 {
     bool joinRetryBlocked = false;
-    if (g_pGame->pPlayer->Session().HasJoinFailed())
+    if (ReadStatus().HasJoinFailed())
     {
-        joinRetryBlocked = static_cast<LONG>(m_pursuit.JoinFailureUntil() - now) > 0;
+        joinRetryBlocked = static_cast<LONG>(m_pursuit.GetJoinFailureUntil() - now) > 0;
         if (!joinRetryBlocked)
         {
-            g_pGame->pPlayer->Session().Reset();
-            m_pursuit.JoinFailureUntil() = 0;
+            ResetParticipation();
+            m_pursuit.GetJoinFailureUntil() = 0;
         }
     }
 
@@ -25,13 +35,13 @@ void CPursuitSystem::ReleaseResolvedRaceTarget()
 {
     g_pGame->pSound->SynchronizePoliceRadioContext();
     g_pGame->pSound->StopPolicePursuitMusic();
-    m_pursuitContinuation.Reset();
-    m_pursuit.PendingVehicle().Exchange(nullptr);
+    m_pursuit.m_continuation.Reset();
+    m_pursuit.GetPendingVehicle().Exchange(nullptr);
     m_pursuit.RequestInFlightVehicle() = nullptr;
     DetachPlayerFromPursuit();
     ResetBustedAiStopState();
-    m_pursuit.FocusTarget() = nullptr;
-    m_pursuit.NextRetargetTime() = 0;
+    m_targeting.m_targets.GetFocusTarget() = nullptr;
+    m_targeting.m_targets.GetNextRetargetTime() = 0;
 }
 
 RacePursuitRequestResult CPursuitSystem::TryStartRacePursuit(
@@ -41,30 +51,30 @@ RacePursuitRequestResult CPursuitSystem::TryStartRacePursuit(
     bool automatic
 )
 {
-    PursuitTargetContext* target = m_targeting.FindPursuitTarget(m_pursuit.FocusTarget());
+    PursuitTargetContext* target = m_targeting.FindMutableTarget(m_targeting.m_targets.GetFocusTarget());
     const auto canRequestPursuit = [this, automatic](const PursuitTargetContext& candidate)
     {
         return m_targeting.IsSelectablePursuitTarget(candidate, true) && (
-                   automatic || m_targeting.IsRacerVisibleToPlayer(candidate.vehicle));
+                   automatic || m_targeting.IsRacerVisibleToPlayer(candidate.vehicle.GetNativeVehicle()));
     };
     if (target && !canRequestPursuit(*target))
     {
         target = nullptr;
-        m_pursuit.FocusTarget() = nullptr;
+        m_targeting.m_targets.GetFocusTarget() = nullptr;
     }
-    if (!target && m_pursuit.TargetCount() > 0)
+    if (!target && m_targeting.m_targets.GetTargetCount() > 0)
     {
         float nearest = std::numeric_limits<float>::max();
-        for (int index = 0; index < m_pursuit.TargetCount(); ++index)
+        for (int index = 0; index < m_targeting.m_targets.GetTargetCount(); ++index)
         {
-            if (!canRequestPursuit(m_pursuit.GetTargets()[index]))
+            if (!canRequestPursuit(m_targeting.m_targets.GetTargets()[index]))
             {
                 continue;
             }
-            if (m_pursuit.GetTargets()[index].distanceToPlayerSquared < nearest)
+            if (m_targeting.m_targets.GetTargets()[index].distanceToPlayerSquared < nearest)
             {
-                nearest = m_pursuit.GetTargets()[index].distanceToPlayerSquared;
-                target = &m_pursuit.GetTargets()[index];
+                nearest = m_targeting.m_targets.GetTargets()[index].distanceToPlayerSquared;
+                target = &m_targeting.m_targets.GetTargets()[index];
             }
         }
     }
@@ -73,12 +83,12 @@ RacePursuitRequestResult CPursuitSystem::TryStartRacePursuit(
         return RacePursuitRequestResult::NoRequest;
     }
 
-    m_pursuit.FocusTarget() = target->simable;
+    m_targeting.m_targets.GetFocusTarget() = target->vehicle.GetNativeSimable();
     if (!keyPressed && !automatic)
     {
         return RacePursuitRequestResult::NoRequest;
     }
-    if (!m_targeting.DispatchNativeCopToSpeedingRacer(playerVehicle, playerSimable, *target))
+    if (!RequestJoin(playerVehicle, playerSimable, *target))
     {
         return RacePursuitRequestResult::Deferred;
     }
@@ -88,7 +98,7 @@ RacePursuitRequestResult CPursuitSystem::TryStartRacePursuit(
         line,
         "police race pursuit dispatched: source=%s target=%p race=%ld unit=%p",
         automatic ? "warrant" : "pursuit key",
-        target->simable,
+        target->vehicle.GetNativeSimable(),
         target->raceIndex + 1,
         playerVehicle
     );
@@ -100,26 +110,24 @@ void CPursuitSystem::CompleteRacePursuit(bool victory)
 {
     if (victory)
     {
-        m_pursuitContinuation.Reset();
+        m_pursuit.m_continuation.Reset();
     }
     else
     {
         m_targeting.SuspendPoliceRacePursuit(EPolicePursuitTransitionReason::RaceCompleted, GetTickCount());
     }
-    g_pGame->pPlayer->Lifecycle().SetRaceActive(false);
-    g_pGame->pPlayer->Lifecycle().Suspend();
+    g_pGame->pPlayer->GetLifecycle().SetRaceActive(false);
+    g_pGame->pPlayer->GetLifecycle().Suspend();
     g_pGame->pSound->StopPolicePursuitMusic(true);
-    if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining() || g_pGame->pAI->GetPursuit(
-            m_pursuit.NativePursuit()
-        ).IsValid())
+    if (ReadStatus().IsActive() || ReadStatus().IsJoining() || GetRegisteredPursuit().IsValid())
     {
         DetachPlayerFromPursuit();
     }
     if (!victory)
     {
-        g_pGame->pSound->Radio().Clear();
+        g_pGame->pSound->GetRadio().Clear();
     }
-    g_pGame->pSound->Bullhorn().Clear();
-    g_pGame->pSound->UpdatePlayerPoliceLights(g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle, false);
+    g_pGame->pSound->GetBullhorn().Clear();
+    g_pGame->pSound->UpdatePlayerPoliceLights(g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle, false);
 }
 } // namespace cpa::runtime

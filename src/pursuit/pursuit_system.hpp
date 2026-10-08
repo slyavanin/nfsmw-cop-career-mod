@@ -13,6 +13,7 @@
 #include "player/police_player_context.hpp"
 #include "pursuit/police_pursuit.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
+#include "pursuit/pursuit.hpp"
 #include "pursuit/pursuit_state.hpp"
 #include "pursuit/pursuit_target.hpp"
 
@@ -63,7 +64,7 @@ public:
         // Native detach must remain in its safe post-AICopManager phase.
         if (previous)
         {
-            m_pursuit.ResetTargets();
+            m_targeting.m_targets.ResetTargets();
         }
     }
 
@@ -74,24 +75,39 @@ public:
     CPursuitSystem(const CPursuitSystem&) = delete;
     CPursuitSystem& operator=(const CPursuitSystem&) = delete;
 
-    CPolicePursuit& Pursuit()
+    nfs::IPursuitView GetPursuit(native::IPursuit* object) const
     {
-        return m_pursuit;
+        return nfs::IPursuitView(object);
     }
 
-    const CPolicePursuit& Pursuit() const
+    // Read-only observation; callers cannot mutate the participation state.
+    PolicePursuitStatus ReadStatus() const
     {
-        return m_pursuit;
+        auto status = m_pursuit.m_session.ReadStatus();
+        status.registeredPursuit = m_pursuit.GetNativePursuit();
+        status.registeredVehicle = m_pursuit.GetRegisteredVehicle();
+        return status;
+    }
+    bool IsSwitchingTarget() const
+    {
+        return m_pursuit.GetTargetSelector().IsInProgress();
+    }
+    nfs::IPursuitView GetActivePursuit() const
+    {
+        return GetPursuit(ReadStatus().activePursuit);
+    }
+    const PursuitTargetContext* GetActiveTarget() const
+    {
+        return m_targeting.FindPursuitTarget(ReadStatus().activeTarget);
+    }
+    nfs::IPursuitView GetRegisteredPursuit() const
+    {
+        return GetPursuit(m_pursuit.GetNativePursuit());
     }
 
-    CPolicePursuitContinuation& PursuitContinuation()
+    const CPolicePursuitContinuation& GetPursuitContinuation() const
     {
-        return m_pursuitContinuation;
-    }
-
-    const CPolicePursuitContinuation& PursuitContinuation() const
-    {
-        return m_pursuitContinuation;
+        return m_pursuit.m_continuation;
     }
 
     void ReleaseRaceArrests(const nfs::GRaceStatusView& race);
@@ -103,6 +119,9 @@ public:
     void ClearStartPursuitRequest() { m_startPursuitRequested = false; }
     bool RefreshJoinRetry(DWORD now);
     void ReleaseResolvedRaceTarget();
+    bool SelectFocus(native::ISimable* target);
+    bool RequestJoin(
+        native::IVehicle* playerVehicle, native::ISimable* playerSimable, const PursuitTargetContext& offender);
     RacePursuitRequestResult TryStartRacePursuit(
         native::IVehicle* playerVehicle,
         native::ISimable* playerSimable,
@@ -126,14 +145,14 @@ public:
     void DetachPlayerFromPursuit(bool preserveTargetSwitch = false);
     bool CanLeavePursuit();
     bool RequestLeavePursuit();
-    bool PoliceRuntimeHooksActive();
-    bool PolicePlayerMode(native::IVehicle** playerVehicleOut, native::ISimable** playerSimableOut);
+    bool ArePoliceRuntimeHooksActive();
+    bool IsPolicePlayerMode(native::IVehicle** playerVehicleOut, native::ISimable** playerSimableOut);
     bool ClearPlayerLocalOffenderPursuitLink(native::IVehicle* playerVehicle);
     bool PreparePolicePlayerRequest(native::IVehicle* playerVehicle, native::ISimable* playerSimable);
     void SynchronizePolicePlayerPursuit(native::IVehicle* playerVehicle, DWORD now);
     void ResetBustedAiStopState();
     void FormatPoliceTargetLabel(const PursuitTargetContext& target, char* text, std::size_t size);
-    bool PlayerPursuitPresentationActive();
+    bool IsPlayerPursuitPresentationActive();
     void UpdateController();
     void* OnFindInterface(void* interfaceList, void* handle);
     void AcceptNativePolicePlayerRegistration(
@@ -148,6 +167,36 @@ public:
     bool PreparePlayerInterfaceHandles();
 
 private:
+    friend class TargetingComponent;
+    void SelectCandidate(
+        native::ISimable* target, std::uint32_t generation = 0)
+    {
+        m_pursuit.m_session.SelectCandidate(target, generation);
+    }
+    void BeginJoin(
+        native::IVehicle* player, native::ISimable* target, std::uint32_t now, std::uint32_t generation = 0)
+    {
+        m_pursuit.m_session.BeginJoin(
+            player, target, now, generation, m_pursuit.m_continuation.IsPending() || IsSwitchingTarget());
+    }
+    void FailJoin()
+    {
+        m_pursuit.m_session.FailJoin();
+    }
+    bool JoinExistingPursuitTarget(
+        native::IVehicle* playerVehicle, native::ISimable* playerSimable, PursuitTargetContext& offender, DWORD now);
+    void ResetParticipation()
+    {
+        m_pursuit.m_session.Reset(m_pursuit.m_continuation.IsPending() || IsSwitchingTarget());
+    }
+    CPolicePursuit& GetMutablePursuit()
+    {
+        return m_pursuit;
+    }
+    CPolicePursuitContinuation& GetMutableContinuation()
+    {
+        return m_pursuit.m_continuation;
+    }
     void LogPlayerPursuitTelemetry(DWORD now);
     void CancelOutgoingPolicePlayerPursuitRequest(native::AICopManager* manager);
     void CompletePoliceWorldTransitionCleanup();
@@ -164,12 +213,11 @@ private:
     bool ShouldRetainPolicePlayerPursuitMembership(native::IVehicle* playerVehicle);
     void ReconcilePolicePlayerPursuitMembership(native::IVehicle* playerVehicle);
     void EnforceFreeRoamArrests(DWORD now);
-    float ArrestRewardHeat(const PursuitTargetContext& target);
+    float GetArrestRewardHeat(const PursuitTargetContext& target);
     void RecordPlayerArrest(const PursuitTargetContext& target, float heat);
     void UpdateBustedAiRacerControl(DWORD now, bool debugArrest = false);
 
     CPolicePursuit m_pursuit;
-    CPolicePursuitContinuation m_pursuitContinuation;
     PursuitState m_pursuitState;
     DWORD m_nextTelemetryAt = 0;
     bool m_leaveRequested = false;

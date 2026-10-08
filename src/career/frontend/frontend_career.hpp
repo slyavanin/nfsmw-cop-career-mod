@@ -74,8 +74,8 @@ public:
     );
     // Catalog records are stock model sources; ownership uses separate career records.
     std::array<std::uint32_t, kPoliceFleetVehicleCount> PreparePoliceDealerCatalog();
-    static std::size_t PoliceVehicleIndex(std::uint32_t carKey);
-    static std::size_t ActivePoliceVehicleIndex(std::uint32_t carKey);
+    static std::size_t GetPoliceVehicleIndex(std::uint32_t carKey);
+    static std::size_t GetActivePoliceVehicleIndex(std::uint32_t carKey);
     PoliceFleetHideResult HidePoliceFleetFromCareer(
         std::uint32_t nPreferredRacerCar,
         std::uint32_t nPreferredServiceCar

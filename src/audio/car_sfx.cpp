@@ -31,7 +31,7 @@ bool CARSFX_Siren::IsInstance(const CARSFX_Component* component)
 bool CARSFX_Siren::Initialize()
 {
     using InitializeFn = void(CPA_THISCALL*)(void*);
-    const auto initialize = cpa::GameMemory::VirtualFunction<InitializeFn>(this, game::slot::CarSfxInitialize);
+    const auto initialize = cpa::GameMemory::GetVirtualFunction<InitializeFn>(this, game::slot::CarSfxInitialize);
     if (!initialize)
     {
         return false;
@@ -43,7 +43,7 @@ bool CARSFX_Siren::Initialize()
 bool CARSFX_Siren::UpdateSound()
 {
     using UpdateSoundFn = void(CPA_THISCALL*)(void*);
-    const auto update = cpa::GameMemory::VirtualFunction<UpdateSoundFn>(this, game::slot::CarSfxUpdateSound);
+    const auto update = cpa::GameMemory::GetVirtualFunction<UpdateSoundFn>(this, game::slot::CarSfxUpdateSound);
     if (!update)
     {
         return false;
@@ -59,7 +59,7 @@ CARSFX_Container::SirenPreparationStatus CARSFX_Container::PrepareSiren(CARSFX_S
     {
         return SirenPreparationStatus::InvalidState;
     }
-    auto* cursor = this->ActiveComponents();
+    auto* cursor = this->GetActiveComponents();
     game::CARSFX_Component* tail = nullptr;
     constexpr std::size_t maximumComponents = 64;
     for (std::size_t i = 0; cursor && i < maximumComponents; ++i)
@@ -74,14 +74,14 @@ CARSFX_Container::SirenPreparationStatus CARSFX_Container::PrepareSiren(CARSFX_S
             return SirenPreparationStatus::Existing;
         }
         tail = cursor;
-        cursor = static_cast<game::CARSFX_Component*>(cursor->Next());
+        cursor = static_cast<game::CARSFX_Component*>(cursor->GetNext());
     }
     if (cursor)
     {
         return SirenPreparationStatus::InvalidState;
     }
 
-    auto* context = this->Context();
+    auto* context = this->GetContext();
     if (!cpa::GameMemory::IsReadable(context, game::CARSFX_Context::MinimumReadableSize))
     {
         return SirenPreparationStatus::InvalidState;
@@ -119,27 +119,27 @@ CARSFX_Container::SirenPreparationStatus CARSFX_Container::PrepareSiren(CARSFX_S
         return SirenPreparationStatus::InvalidState;
     }
 
-    siren->Key() = BuildCarSfxComponentKey(context->OwnerType(), this->Channel(), game::CARSFX_Siren::ComponentBit);
+    siren->GetKey() = BuildCarSfxComponentKey(context->GetOwnerType(), this->GetChannel(), game::CARSFX_Siren::ComponentBit);
     using BindFn = void(CPA_THISCALL*)(void*, void*);
-    const auto bind = cpa::GameMemory::VirtualFunction<BindFn>(siren, game::slot::CarSfxBind);
+    const auto bind = cpa::GameMemory::GetVirtualFunction<BindFn>(siren, game::slot::CarSfxBind);
     using InitializeFn = void(CPA_THISCALL*)(void*);
-    const auto initialize = cpa::GameMemory::VirtualFunction<InitializeFn>(siren, game::slot::CarSfxInitialize);
+    const auto initialize = cpa::GameMemory::GetVirtualFunction<InitializeFn>(siren, game::slot::CarSfxInitialize);
     if (!bind || !initialize)
     {
         return SirenPreparationStatus::InvalidState;
     }
     bind(siren, this);
 
-    siren->Next() = nullptr;
+    siren->GetNext() = nullptr;
     if (tail)
     {
-        tail->Next() = siren;
+        tail->GetNext() = siren;
     }
     else
     {
-        this->ActiveComponents() = siren;
+        this->GetActiveComponents() = siren;
     }
-    ++this->ActiveComponentCount();
+    ++this->GetActiveComponentCount();
 
     // The normal player mask has no siren route, but the game provides a
     // safe fallback pass for components without explicit mixers. It assigns
@@ -156,9 +156,9 @@ bool CARSFX_Container::IsPlayerAudio() const
     {
         return false;
     }
-    const auto* context = Context();
-    const auto* state = State();
-    return (cpa::GameMemory::IsReadable(context, CARSFX_Context::MinimumReadableSize) && context->OwnerType() == 0) || (
-               cpa::GameMemory::IsReadable(state, VehicleAudioState::MinimumReadableSize) && state->Type() == 0);
+    const auto* context = GetContext();
+    const auto* state = GetState();
+    return (cpa::GameMemory::IsReadable(context, CARSFX_Context::MinimumReadableSize) && context->GetOwnerType() == 0) || (
+               cpa::GameMemory::IsReadable(state, VehicleAudioState::MinimumReadableSize) && state->GetType() == 0);
 }
 } // namespace game

@@ -26,7 +26,7 @@
 #include "world/world_system.hpp"
 #include "player/player_attachable.hpp"
 #include "player/player_pursuit_ai.hpp"
-#include "player/police_player_session.hpp"
+#include "pursuit/pursuit_session.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/police_target_selector.hpp"
 #include "pursuit/racer_heat_controller.hpp"
@@ -35,6 +35,19 @@
 #include "player/police_player_lifecycle.hpp"
 
 namespace {
+// Minimal native interface fixture: CVehicle derives Simable through IVehicle.
+struct VehicleBindingFixture
+{
+    void** vtable;
+    void* simableStorage[3]{};
+};
+
+cpa::native::ISimable* CPA_THISCALL BindingFixtureGetSimable(cpa::native::IVehicle* vehicle)
+{
+    return reinterpret_cast<cpa::native::ISimable*>(
+        reinterpret_cast<VehicleBindingFixture*>(vehicle)->simableStorage);
+}
+
 
 std::uint32_t g_forceStopArgument = 0;
 cpa::native::IVehicle* g_forceStopVehicle = nullptr;
@@ -119,7 +132,7 @@ int main(int argc, char** argv) {
     alignas(4) std::uint8_t stateStorage[game::VehicleAudioState::MinimumReadableSize]{};
     auto* audioContainer = reinterpret_cast<game::CARSFX_Container*>(containerStorage);
     auto* audioState = reinterpret_cast<game::VehicleAudioState*>(stateStorage);
-    game::Field<game::VehicleAudioState*>(containerStorage, game::CARSFX_Container::StateOffset) = audioState;
+    game::GetField<game::VehicleAudioState*>(containerStorage, game::CARSFX_Container::StateOffset) = audioState;
     policeSiren.RecordContainer(audioContainer);
     Require(policeSiren.FindContainer(audioState) == audioContainer);
     policeSiren.GetState().m_pPlayerSimable =
@@ -171,7 +184,7 @@ int main(int argc, char** argv) {
             cpa::nfs::CMainMenuFramework::InvalidItem;
         Require(framework.RegisterItem(item, &handle));
         Require(handle == 0u);
-        Require(framework.ItemCount() == 1u);
+        Require(framework.GetItemCount() == 1u);
         Require(!framework.RegisterItem(item));
         item.szId = "invalid_item";
         item.nIconHash = 0u;
@@ -211,45 +224,45 @@ int main(int argc, char** argv) {
     Require(
         !cpa::PoliceFleetProgression::IsValidCareerBin(17));
     Require(
-        cpa::PoliceFleetProgression::UnlockedVehicleCount(16) == 1);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(13) == 1);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(12) == 2);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(8) == 4);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(4) == 4);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleCount(1) == 4);
+        cpa::PoliceFleetProgression::GetUnlockedVehicleCount(16) == 1);
+    Require(cpa::PoliceFleetProgression::GetUnlockedVehicleCount(13) == 1);
+    Require(cpa::PoliceFleetProgression::GetUnlockedVehicleCount(12) == 2);
+    Require(cpa::PoliceFleetProgression::GetUnlockedVehicleCount(8) == 4);
+    Require(cpa::PoliceFleetProgression::GetUnlockedVehicleCount(4) == 4);
+    Require(cpa::PoliceFleetProgression::GetUnlockedVehicleCount(1) == 4);
     Require(
-        cpa::PoliceFleetProgression::UnlockedVehicleMask(16) == 0x01u);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(12) == 0x003u);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(8) == 0x08Bu);
-    Require(cpa::PoliceFleetProgression::UnlockedVehicleMask(4) == 0x08Bu);
+        cpa::PoliceFleetProgression::GetUnlockedVehicleMask(16) == 0x01u);
+    Require(cpa::PoliceFleetProgression::GetUnlockedVehicleMask(12) == 0x003u);
+    Require(cpa::PoliceFleetProgression::GetUnlockedVehicleMask(8) == 0x08Bu);
+    Require(cpa::PoliceFleetProgression::GetUnlockedVehicleMask(4) == 0x08Bu);
     Require(
-        cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(13, 12) ==
+        cpa::PoliceFleetProgression::GetNewlyUnlockedVehicleMask(13, 12) ==
         0x02u);
-    Require(cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(9, 8) == 0u);
-    Require(cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(5, 4) == 0u);
-    Require(cpa::PoliceFleetProgression::NewlyUnlockedVehicleMask(12, 11) == 0x080u);
+    Require(cpa::PoliceFleetProgression::GetNewlyUnlockedVehicleMask(9, 8) == 0u);
+    Require(cpa::PoliceFleetProgression::GetNewlyUnlockedVehicleMask(5, 4) == 0u);
+    Require(cpa::PoliceFleetProgression::GetNewlyUnlockedVehicleMask(12, 11) == 0x080u);
     Require(
-        cpa::PoliceCareerProgression::ClosedCaseCount(16) == 0);
+        cpa::PoliceCareerProgression::GetClosedCaseCount(16) == 0);
     Require(
-        cpa::PoliceCareerProgression::ClosedCaseCount(12) == 4);
+        cpa::PoliceCareerProgression::GetClosedCaseCount(12) == 4);
     Require(
-        cpa::PoliceCareerProgression::ClosedCaseCount(1) == 15);
+        cpa::PoliceCareerProgression::GetClosedCaseCount(1) == 15);
     Require(
-        cpa::PoliceCareerProgression::RankForBin(0) == nullptr);
+        cpa::PoliceCareerProgression::GetRankForBin(0) == nullptr);
     Require(
-        cpa::PoliceCareerProgression::RankForBin(17) == nullptr);
-    Require(cpa::PoliceCareerProgression::RankForBin(16)->rank == 1u);
-    Require(cpa::PoliceCareerProgression::RankForBin(12)->rank == 5u);
-    Require(cpa::PoliceCareerProgression::RankForBin(8)->rank == 9u);
-    Require(cpa::PoliceCareerProgression::RankForBin(4)->rank == 10u);
-    Require(cpa::PoliceCareerProgression::RankForBin(1)->rank == 10u);
+        cpa::PoliceCareerProgression::GetRankForBin(17) == nullptr);
+    Require(cpa::PoliceCareerProgression::GetRankForBin(16)->rank == 1u);
+    Require(cpa::PoliceCareerProgression::GetRankForBin(12)->rank == 5u);
+    Require(cpa::PoliceCareerProgression::GetRankForBin(8)->rank == 9u);
+    Require(cpa::PoliceCareerProgression::GetRankForBin(4)->rank == 10u);
+    Require(cpa::PoliceCareerProgression::GetRankForBin(1)->rank == 10u);
     {
         using cpa::PoliceCampaignDirector;
         cpa::PoliceCampaignState state{};
-        Require(PoliceCampaignDirector::Cases().size() == 15u);
-        Require(PoliceCampaignDirector::ActiveCase(state) != nullptr);
+        Require(PoliceCampaignDirector::GetCases().size() == 15u);
+        Require(PoliceCampaignDirector::GetActiveCase(state) != nullptr);
         Require(lstrcmpA(
-            PoliceCampaignDirector::ActiveCase(state)->szSuspectId,
+            PoliceCampaignDirector::GetActiveCase(state)->szSuspectId,
             "SONNY") == 0);
         Require(!PoliceCampaignDirector::IsWarrantUnlocked(state));
 
@@ -280,7 +293,7 @@ int main(int argc, char** argv) {
         Require(!PoliceCampaignDirector::IsWarrantUnlocked(state));
         Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {60.0f, 3.0f, 0, 2u}) == 0x04u);
         Require(!PoliceCampaignDirector::IsWarrantUnlocked(state));
-        state.nCaseExperience[0] = PoliceCampaignDirector::RequiredCaseExperience(state.nCurrentBin);
+        state.nCaseExperience[0] = PoliceCampaignDirector::GetRequiredCaseExperience(state.nCurrentBin);
         Require(PoliceCampaignDirector::IsWarrantUnlocked(state));
         Require(state.nMilestoneArrests[0] == 0u);
         Require(PoliceCampaignDirector::RecordMilestoneArrest(state, {60.0f, 3.0f, 0, 3u}) == 0u);
@@ -305,7 +318,7 @@ int main(int argc, char** argv) {
 
         Require(!PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u, 15u).bCaseClosed);
         Require(state.nMilestoneMasks[0] == 0x1Fu);
-        Require(state.nCaseExperience[0] == PoliceCampaignDirector::RequiredCaseExperience(16u));
+        Require(state.nCaseExperience[0] == PoliceCampaignDirector::GetRequiredCaseExperience(16u));
         const auto warrant = PoliceCampaignDirector::RecordRaceResult(state, true, 1u, 0u, 15u, true);
         Require(warrant.bWarrantCompleted);
         Require(warrant.bCaseClosed);
@@ -320,7 +333,7 @@ int main(int argc, char** argv) {
         Require(!PoliceCampaignDirector::IsWarrantUnlocked(state));
         Require(state.nServicePoints == 0u);
         Require(lstrcmpA(
-            PoliceCampaignDirector::ActiveCase(state)->szSuspectId,
+            PoliceCampaignDirector::GetActiveCase(state)->szSuspectId,
             "TAZ") == 0);
     }
     {
@@ -343,7 +356,7 @@ int main(int argc, char** argv) {
         while (campaign.nCurrentBin > cpa::PoliceCampaignCompletedBin)
         {
             const auto* active =
-                cpa::PoliceCampaignDirector::ActiveCase(campaign);
+                cpa::PoliceCampaignDirector::GetActiveCase(campaign);
             Require(active != nullptr);
             for (std::uint8_t operation = 0u;
                  operation < active->nRequiredOperations;
@@ -365,39 +378,39 @@ int main(int argc, char** argv) {
         Require(campaign.nClosedCases == 15u);
         Require(campaign.nCampaignCompleted == 1u);
         Require(campaign.nCompletedOperations == 78u);
-        Require(cpa::PoliceCampaignDirector::ActiveCase(campaign) == nullptr);
+        Require(cpa::PoliceCampaignDirector::GetActiveCase(campaign) == nullptr);
     }
     {
         using cpa::PoliceCareerProgression;
-        Require(PoliceCareerProgression::ArrestExperience(1.0f) == 1000u);
-        Require(PoliceCareerProgression::ArrestExperience(5.9f) == 5000u);
-        Require(PoliceCareerProgression::ArrestExperience(0.0f) == 0u);
+        Require(PoliceCareerProgression::GetArrestExperience(1.0f) == 1000u);
+        Require(PoliceCareerProgression::GetArrestExperience(5.9f) == 5000u);
+        Require(PoliceCareerProgression::GetArrestExperience(0.0f) == 0u);
         Require(PoliceCareerProgression::AddExperience(0xFFFFFFFEu, 5000u) == 0xFFFFFFFFu);
-        for (const auto& rank : PoliceCareerProgression::Ranks()) {
-            Require(PoliceCareerProgression::RankForExperience(rank.experienceRequired).rank == rank.rank);
+        for (const auto& rank : PoliceCareerProgression::GetRanks()) {
+            Require(PoliceCareerProgression::GetRankForExperience(rank.experienceRequired).rank == rank.rank);
             if (rank.experienceRequired != 0u) {
-                Require(PoliceCareerProgression::RankForExperience(rank.experienceRequired - 1u).rank != rank.rank);
-                Require(PoliceCareerProgression::ExperienceToNextRank(rank.experienceRequired - 1u) == 1u);
+                Require(PoliceCareerProgression::GetRankForExperience(rank.experienceRequired - 1u).rank != rank.rank);
+                Require(PoliceCareerProgression::GetExperienceToNextRank(rank.experienceRequired - 1u) == 1u);
             }
         }
         cpa::career::CPoliceCareerProfile::SState state{};
         for (unsigned i = 0u; i < 25u; ++i)
             state.nExperience = PoliceCareerProgression::AddExperience(
-                state.nExperience, PoliceCareerProgression::ArrestExperience(1.0f));
-        Require(state.ServiceBin() == 15u);
+                state.nExperience, PoliceCareerProgression::GetArrestExperience(1.0f));
+        Require(state.GetServiceBin() == 15u);
         Require(state.nClosedCases == 0u && state.nCurrentBin == 16u);
-        Require(PoliceCareerProgression::ExperienceToNextRank(state.nExperience) == 15000u);
+        Require(PoliceCareerProgression::GetExperienceToNextRank(state.nExperience) == 15000u);
         state.nExperience = 810000u;
-        Require(state.ServiceBin() == 7u);
-        Require(PoliceCareerProgression::ExperienceToNextRank(state.nExperience) == 0u);
+        Require(state.GetServiceBin() == 7u);
+        Require(PoliceCareerProgression::GetExperienceToNextRank(state.nExperience) == 0u);
         // A completed story alone cannot promote a new XP career.
         state.nExperience = 0u;
         state.nCurrentBin = 1u;
         cpa::PoliceCampaignDirector::Normalize(state);
-        Require(state.ServiceBin() == 16u);
+        Require(state.GetServiceBin() == 16u);
     }
     const auto& fleet =
-        cpa::PoliceFleetProgression::Vehicles();
+        cpa::PoliceFleetProgression::GetVehicles();
     Require(lstrcmpiA(fleet[0].modelName, "cs_viper_copmidsize") == 0);
     Require(lstrcmpiA(fleet[1].modelName, "cs_gto_copgto") == 0);
     Require(lstrcmpiA(fleet[2].modelName, "") == 0);
@@ -579,19 +592,19 @@ int main(int argc, char** argv) {
     {
         alignas(void*) std::uint8_t textStorage[0x40]{};
         alignas(float) std::uint8_t renderStorage[0x40]{};
-        game::Field<int>(
+        game::GetField<int>(
             textStorage,
             game::layout::FEObjectType) =
             game::layout::FEObjectTypeText;
-        game::Field<void*>(
+        game::GetField<void*>(
             textStorage,
             game::layout::FEObjectRenderState) =
             renderStorage;
-        game::Field<float>(
+        game::GetField<float>(
             renderStorage,
             game::layout::FERenderStateCenterX) =
             123.0f;
-        game::Field<float>(
+        game::GetField<float>(
             renderStorage,
             game::layout::FERenderStateCenterY) =
             45.0f;
@@ -604,7 +617,7 @@ int main(int argc, char** argv) {
         Require(text.GetCenter(x, y));
         Require(x == 123.0f);
         Require(y == 45.0f);
-        game::Field<std::uint32_t>(
+        game::GetField<std::uint32_t>(
             textStorage,
             game::layout::FEObjectFlags) =
             game::layout::FEObjectHidden;
@@ -923,16 +936,16 @@ int main(int argc, char** argv) {
         game::layout::RaceActivelyRacing + 1]{};
     cpa::nfs::GRaceStatusView raceStatus(
         reinterpret_cast<cpa::native::GRaceStatus*>(raceStatusStorage));
-    game::Field<int>(
+    game::GetField<int>(
         raceStatusStorage,
         game::layout::RacePlayMode) =
         cpa::nfs::eRPM_Racing;
-    game::Field<std::uint8_t>(
+    game::GetField<std::uint8_t>(
         raceStatusStorage,
         game::layout::RaceActivelyRacing) = 1u;
     Require(raceStatus.IsRacing());
     Require(!raceStatus.IsRaceTimerRunning());
-    game::Field<std::uint8_t>(
+    game::GetField<std::uint8_t>(
         raceStatusStorage,
         game::layout::RaceTimerRunning) = 1u;
     Require(raceStatus.IsRaceTimerRunning());
@@ -1075,20 +1088,20 @@ int main(int argc, char** argv) {
     Require(game::vehicle_light::PoliceAll == 0x7000u);
 
     game::SirenMixerControls sirenMixer{};
-    sirenMixer.PackedVoiceControls() = 0xA5A55A5Au;
-    sirenMixer.PackedAuxiliaryControl() = 0x12347FFFu;
+    sirenMixer.GetPackedVoiceControls() = 0xA5A55A5Au;
+    sirenMixer.GetPackedAuxiliaryControl() = 0x12347FFFu;
     sirenMixer.SetSirenVolumePercent(100);
-    Require(sirenMixer.PackedVoiceControls() == 0x7FFF0000u);
-    Require(sirenMixer.PackedAuxiliaryControl() == 0x12340000u);
-    Require(sirenMixer.PrimaryVoiceControl() == 0x7FFFu);
-    Require(sirenMixer.SecondaryVoiceControl() == 0u);
-    Require(sirenMixer.AuxiliaryVoiceControl() == 0u);
+    Require(sirenMixer.GetPackedVoiceControls() == 0x7FFF0000u);
+    Require(sirenMixer.GetPackedAuxiliaryControl() == 0x12340000u);
+    Require(sirenMixer.GetPrimaryVoiceControl() == 0x7FFFu);
+    Require(sirenMixer.GetSecondaryVoiceControl() == 0u);
+    Require(sirenMixer.GetAuxiliaryVoiceControl() == 0u);
     sirenMixer.SetSirenVolumePercent(50);
-    Require(sirenMixer.PackedVoiceControls() == 0x40000000u);
-    Require(sirenMixer.PrimaryVoiceControl() == 0x4000u);
+    Require(sirenMixer.GetPackedVoiceControls() == 0x40000000u);
+    Require(sirenMixer.GetPrimaryVoiceControl() == 0x4000u);
     sirenMixer.SetMuted();
-    Require(sirenMixer.PackedVoiceControls() == 0u);
-    Require(sirenMixer.PackedAuxiliaryControl() == 0x12340000u);
+    Require(sirenMixer.GetPackedVoiceControls() == 0u);
+    Require(sirenMixer.GetPackedAuxiliaryControl() == 0x12340000u);
 
     cpa::PlayerAttachableAdapter attachable{};
     void* const owner = reinterpret_cast<void*>(0x500);
@@ -1112,14 +1125,14 @@ int main(int argc, char** argv) {
     Require(nativeAttach(&attachable, pursuitActivity));
     Require(attachable.AttachActivity(pursuitActivity));
     Require(attachable.AttachActivity(soundActivity));
-    Require(attachable.ActivityCount() == 2);
+    Require(attachable.GetActivityCount() == 2);
     Require(nativeContains(&attachable, pursuitActivity));
     Require(attachable.ContainsActivity(soundActivity));
     Require(nativeDetach(&attachable, pursuitActivity));
     Require(!attachable.ContainsActivity(pursuitActivity));
-    Require(attachable.ActivityCount() == 1);
+    Require(attachable.GetActivityCount() == 1);
     attachable.SetComObject(reinterpret_cast<void*>(0x800));
-    Require(attachable.ActivityCount() == 0);
+    Require(attachable.GetActivityCount() == 0);
     Require(!attachable.ContainsActivity(soundActivity));
 
     cpa::PoliceTargetSelector targetSelector{};
@@ -1191,26 +1204,24 @@ int main(int argc, char** argv) {
     pursuitAi.SetNativePursuitRetention(true);
     pursuitAiEnd(&pursuitAi);
     Require(pursuitAi.inPursuit);
-    Require(pursuitAi.NativePursuitEndDeferred());
+    Require(pursuitAi.IsNativePursuitEndDeferred());
     pursuitAiSetActive(&pursuitAi, false);
     Require(pursuitAi.inPursuit);
     pursuitAiPatrol(&pursuitAi);
     Require(pursuitAi.inPursuit);
     pursuitAi.ClearDeferredNativePursuitEnd();
-    Require(!pursuitAi.NativePursuitEndDeferred());
+    Require(!pursuitAi.IsNativePursuitEndDeferred());
     pursuitAi.SetNativePursuitRetention(false);
     pursuitAiEnd(&pursuitAi);
     Require(!pursuitAi.inPursuit);
 
-    cpa::PolicePlayerPursuitSession pursuit{};
+    cpa::PursuitSession pursuit{};
     cpa::native::IVehicle* const player = reinterpret_cast<cpa::native::IVehicle*>(0x1000);
     cpa::native::ISimable* const racer = reinterpret_cast<cpa::native::ISimable*>(0x2000);
     cpa::native::ISimable* const otherRacer = reinterpret_cast<cpa::native::ISimable*>(0x3000);
     cpa::native::IPursuit* const nativePursuit = reinterpret_cast<cpa::native::IPursuit*>(0x4000);
     pursuit.SelectCandidate(racer, 7u);
-    Require(
-        pursuit.phase ==
-        cpa::PolicePursuitPhase::Candidate);
+    Require(pursuit.ReadStatus().phase == cpa::PolicePursuitPhase::Candidate);
     pursuit.BeginJoin(player, racer, 1234, 7u);
     Require(pursuit.IsJoining());
     Require(!pursuit.Activate(nativePursuit, otherRacer));
@@ -1223,13 +1234,11 @@ int main(int argc, char** argv) {
         nativePursuit, racer, 8u));
     Require(pursuit.Activate(
         nativePursuit, racer, 7u));
-    Require(pursuit.activeWorldGeneration == 7u);
+    Require(pursuit.ReadStatus().activeWorldGeneration == 7u);
     Require(pursuit.IsActive());
     Require(pursuit.OwnsPursuit(nativePursuit));
     pursuit.SetCooldown(true);
-    Require(
-        pursuit.phase ==
-        cpa::PolicePursuitPhase::Cooldown);
+    Require(pursuit.ReadStatus().phase == cpa::PolicePursuitPhase::Cooldown);
     pursuit.Finish();
     Require(!pursuit.IsActive());
 
@@ -1306,9 +1315,9 @@ int main(int argc, char** argv) {
 
     cpa::CPolicePlayerLifecycle lifecycle{};
     cpa::SPolicePlayerFrameContext playerFrame{};
-    playerFrame.m_pSimable = reinterpret_cast<cpa::native::ISimable*>(0x1000);
-    playerFrame.m_pVehicle =
-        reinterpret_cast<cpa::native::IVehicle*>(0x1100);
+    void* bindingVtable[2]{nullptr, reinterpret_cast<void*>(&BindingFixtureGetSimable)};
+    VehicleBindingFixture bindingFixture{bindingVtable};
+    playerFrame.m_vehicle = cpa::CVehicle(reinterpret_cast<cpa::native::IVehicle*>(&bindingFixture));
     playerFrame.m_bPoliceRole = true;
     playerFrame.m_bDrivingSessionActive = true;
     Require(!lifecycle.ShouldRun(playerFrame));
@@ -1321,12 +1330,8 @@ int main(int argc, char** argv) {
     lifecycle.SetCoreCapabilities(capabilities);
     Require(lifecycle.IsCoreReady());
     Require(lifecycle.ShouldRun(playerFrame));
-    Require(lifecycle.BeginBinding(
-        playerFrame.m_pSimable,
-        playerFrame.m_pVehicle));
-    Require(!lifecycle.BeginBinding(
-        playerFrame.m_pSimable,
-        playerFrame.m_pVehicle));
+    Require(lifecycle.BeginBinding(playerFrame.m_vehicle));
+    Require(!lifecycle.BeginBinding(playerFrame.m_vehicle));
     lifecycle.EnterPatrol();
     Require(lifecycle.HoldsPoliceRole());
     Require(lifecycle.IsRuntimeActive());
@@ -1340,9 +1345,7 @@ int main(int argc, char** argv) {
     Require(lifecycle.HoldsPoliceRole());
     Require(!lifecycle.IsRuntimeActive());
     Require(!lifecycle.WasRaceActive());
-    Require(lifecycle.BeginBinding(
-        playerFrame.m_pSimable,
-        playerFrame.m_pVehicle));
+    Require(lifecycle.BeginBinding(playerFrame.m_vehicle));
     const auto boundWorld = world.GetGeneration();
     lifecycle.Detach();
     Require(world.GetGeneration() == boundWorld);
@@ -1367,7 +1370,7 @@ int main(int argc, char** argv) {
         100u);
     Require(raceUpdate.started);
     Require(policeRace.IsRunning());
-    Require(policeRace.OpponentCount() == 3);
+    Require(policeRace.GetOpponentCount() == 3);
 
     raceUpdate = policeRace.Synchronize(
         event,
@@ -1412,7 +1415,7 @@ int main(int argc, char** argv) {
     Require(raceUpdate.finalizeVictory);
     policeRace.MarkFinalized();
     Require(
-        policeRace.Outcome() ==
+        policeRace.GetOutcome() ==
         cpa::PoliceRaceOutcome::Finalized);
 
     policeRace.Reset();

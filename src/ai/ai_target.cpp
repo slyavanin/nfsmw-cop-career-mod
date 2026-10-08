@@ -34,12 +34,12 @@ NFSPluginSDK::MW05::ISimable* CAITarget::GetSimable() const
     {
         return nullptr;
     }
-    return game::Field<native::ISimable*>(m_pNativeTarget, game::layout::PursuitTargetSimable);
+    return game::GetField<native::ISimable*>(m_pNativeTarget, game::layout::PursuitTargetSimable);
 }
 
 bool CAITarget::IsActive() const
 {
-    return IsValid() && game::Field<std::uint8_t>(m_pNativeTarget, game::layout::PursuitTargetActive) != 0;
+    return IsValid() && game::GetField<std::uint8_t>(m_pNativeTarget, game::layout::PursuitTargetActive) != 0;
 }
 
 void CAITarget::Acquire(native::ISimable* pSimable) const
@@ -128,7 +128,7 @@ void CAITarget::Reset()
     constructed_ = false;
 }
 
-native::ISimable* CAITarget::Owner() const
+native::ISimable* CAITarget::GetOwner() const
 {
     return owner_;
 }

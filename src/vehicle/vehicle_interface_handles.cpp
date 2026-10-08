@@ -11,7 +11,7 @@ namespace
 native::InterfaceHandle* ResolveHandle(std::uintptr_t address)
 {
     using GetHandle = native::InterfaceHandle*(CPA_CDECL*)();
-    const auto get = GameMemory::RebasedFunction<GetHandle>(address);
+    const auto get = GameMemory::GetRebasedFunction<GetHandle>(address);
     return get ? get() : nullptr;
 }
 } // namespace

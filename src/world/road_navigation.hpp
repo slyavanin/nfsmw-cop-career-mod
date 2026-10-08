@@ -19,8 +19,8 @@ public:
     bool Initialize(const Vector3& position, const Vector3& heading);
     void Advance(float distance, const Vector3& heading);
     bool IsValid() const;
-    Vector3 Position() const;
-    Vector3 Heading() const;
+    Vector3 GetPosition() const;
+    Vector3 GetHeading() const;
 
 private:
     alignas(game::layout::NativeVectorAlignment) std::uint8_t m_storage[game::mw05::RoadNavigation::Size]{};

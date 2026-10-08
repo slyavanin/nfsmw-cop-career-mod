@@ -116,7 +116,7 @@ bool SimActivityView::Attach(native::SimInterface* object) const
     {
         return false;
     }
-    const auto call = GameMemory::ExecutableVirtualFunction<ActivityObjectFn>(m_activity, game::slot::ActivityAttach);
+    const auto call = GameMemory::GetExecutableVirtualFunction<ActivityObjectFn>(m_activity, game::slot::ActivityAttach);
     return call && call(m_activity, object);
 }
 
@@ -126,7 +126,7 @@ bool SimActivityView::Detach(native::SimInterface* object) const
     {
         return false;
     }
-    const auto call = GameMemory::ExecutableVirtualFunction<ActivityObjectFn>(m_activity, game::slot::ActivityDetach);
+    const auto call = GameMemory::GetExecutableVirtualFunction<ActivityObjectFn>(m_activity, game::slot::ActivityDetach);
     return call && call(m_activity, object);
 }
 } // namespace cpa::nfs

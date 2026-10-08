@@ -44,7 +44,7 @@ public:
 
 private:
     const nfs::SoundAiFacade& m_speech;
-    static bool DeadlineReached(std::uint32_t deadline, std::uint32_t now);
+    static bool HasDeadlineReached(std::uint32_t deadline, std::uint32_t now);
 
     native::IPursuit* pursuit_ = nullptr;
     native::EAXCop* voiceActor_ = nullptr;

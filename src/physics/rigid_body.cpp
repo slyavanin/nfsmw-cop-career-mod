@@ -13,8 +13,8 @@ bool IRigidBodyView::StopMotion() const
 {
     void* body = m_body;
     using SetVectorFn = void(CPA_THISCALL*)(void*, const Vector3*);
-    const auto setAngular = GameMemory::VirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetAngularVelocity);
-    const auto setLinear = GameMemory::VirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetLinearVelocity);
+    const auto setAngular = GameMemory::GetVirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetAngularVelocity);
+    const auto setLinear = GameMemory::GetVirtualFunction<SetVectorFn>(body, game::slot::RigidBodySetLinearVelocity);
     if (!setAngular || !setLinear || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setAngular)) || !
         GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setLinear)))
     {
@@ -51,32 +51,32 @@ bool WColliderView::IsWritable() const
 
 std::uint32_t WColliderView::GetExclusionMask() const
 {
-    return game::Field<std::uint32_t>(m_object, game::layout::WorldColliderExclusionMask);
+    return game::GetField<std::uint32_t>(m_object, game::layout::WorldColliderExclusionMask);
 }
 
 void WColliderView::SetExclusionMask(std::uint32_t mask) const
 {
-    game::Field<std::uint32_t>(m_object, game::layout::WorldColliderExclusionMask) = mask;
+    game::GetField<std::uint32_t>(m_object, game::layout::WorldColliderExclusionMask) = mask;
 }
 
 void WColliderView::ClearCache() const
 {
     using Clear = void(CPA_THISCALL*)(void*);
-    GameMemory::RebasedFunction<Clear>(game::address::function::ClearWorldColliderCache)(m_object);
+    GameMemory::GetRebasedFunction<Clear>(game::address::function::ClearWorldColliderCache)(m_object);
 }
 
 RigidBodyView RigidBodyView::Find(native::ISimable* player)
 {
     // ISimable::GetRigidBody returns the secondary IRigidBody at RigidBody+48h.
-    if (!GameMemory::IsReadable(player, game::layout::SimableRigidBody + sizeof(void*)) || GameMemory::VirtualFunction<
+    if (!GameMemory::IsReadable(player, game::layout::SimableRigidBody + sizeof(void*)) || GameMemory::GetVirtualFunction<
             void*>(player, game::slot::SimableGetRigidBody) != reinterpret_cast<void*>(GameMemory::Rebase(
             game::address::function::SimableGetRigidBody
         )))
     {
         return RigidBodyView{};
     }
-    auto* rigid = game::Field<std::uint8_t*>(player, game::layout::SimableRigidBody);
-    if (reinterpret_cast<std::uintptr_t>(rigid) < game::layout::RigidBodyInterface || GameMemory::VirtualFunction<void
+    auto* rigid = game::GetField<std::uint8_t*>(player, game::layout::SimableRigidBody);
+    if (reinterpret_cast<std::uintptr_t>(rigid) < game::layout::RigidBodyInterface || GameMemory::GetVirtualFunction<void
             *>(rigid, game::slot::RigidBodyGetSimable) != reinterpret_cast<void*>(GameMemory::Rebase(
             game::address::function::RigidBodyGetSimable
         )))
@@ -84,7 +84,7 @@ RigidBodyView RigidBodyView::Find(native::ISimable* player)
         return RigidBodyView{};
     }
     auto* body = reinterpret_cast<native::RigidBody*>(rigid - game::layout::RigidBodyInterface);
-    if (!IsWritableObject(body, game::layout::RigidBodyExclusionMask + sizeof(std::uint32_t)) || game::Field<void*>(
+    if (!IsWritableObject(body, game::layout::RigidBodyExclusionMask + sizeof(std::uint32_t)) || game::GetField<void*>(
             body,
             game::layout::RigidBodySimable
         ) != player)
@@ -97,17 +97,17 @@ RigidBodyView RigidBodyView::Find(native::ISimable* player)
 WColliderView RigidBodyView::GetWorldCollider() const
 {
     return WColliderView(
-        m_object ? game::Field<native::WCollider*>(m_object, game::layout::RigidBodyWorldCollider) : nullptr
+        m_object ? game::GetField<native::WCollider*>(m_object, game::layout::RigidBodyWorldCollider) : nullptr
     );
 }
 
 std::uint32_t RigidBodyView::GetExclusionMask() const
 {
-    return game::Field<std::uint32_t>(m_object, game::layout::RigidBodyExclusionMask);
+    return game::GetField<std::uint32_t>(m_object, game::layout::RigidBodyExclusionMask);
 }
 
 void RigidBodyView::SetExclusionMask(std::uint32_t mask) const
 {
-    game::Field<std::uint32_t>(m_object, game::layout::RigidBodyExclusionMask) = mask;
+    game::GetField<std::uint32_t>(m_object, game::layout::RigidBodyExclusionMask) = mask;
 }
 } // namespace cpa::nfs

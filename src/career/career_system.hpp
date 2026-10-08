@@ -28,6 +28,7 @@ class CCareerSystem final : public career::IPoliceCareerListener
     PoliceCampaignDirector m_campaign;
     PoliceCareerProgression m_progression;
     PoliceFleetProgression m_fleet;
+    bool m_policeCareerIntent = false;
 
 public:
     career::CPoliceGarage* const pGarage = &m_garage;
@@ -40,30 +41,46 @@ public:
     CCareerSystem(const CCareerSystem&) = delete;
     CCareerSystem& operator=(const CCareerSystem&) = delete;
 
-    career::CareerPromotionMessages& PromotionMessages()
+    career::CareerPromotionMessages& GetPromotionMessages()
     {
         return m_promotionMessages;
     }
 
-    CFrontendCareer& FrontendCareer()
+    CFrontendCareer& GetFrontendCareer()
     {
         return m_frontendCareer;
     }
 
-    const CFrontendCareer& FrontendCareer() const
+    const CFrontendCareer& GetFrontendCareer() const
     {
         return m_frontendCareer;
     }
 
-    CPoliceCareerProfile& PoliceCareerProfile()
+    CPoliceCareerProfile& GetPoliceCareerProfile()
     {
         return m_policeCareerProfile;
     }
 
-    const CPoliceCareerProfile& PoliceCareerProfile() const
+    const CPoliceCareerProfile& GetPoliceCareerProfile() const
     {
         return m_policeCareerProfile;
     }
+
+    bool HasPoliceCareerIntent() const
+    {
+        return m_policeCareerIntent;
+    }
+    bool HasActivePoliceCareer() const
+    {
+        return m_policeCareerIntent && m_policeCareerProfile.HasActivePoliceProfile();
+    }
+    void SetPoliceCareerIntent(
+        bool selected)
+    {
+        m_policeCareerIntent = selected;
+    }
+    bool PreparePoliceBranch();
+    void RestoreRacerBranch();
 
     void PrepareCarList(void* package);
     void OnCarSelectRefresh(void* self);

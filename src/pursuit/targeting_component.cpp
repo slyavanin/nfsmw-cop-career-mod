@@ -32,6 +32,12 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
+void TargetingComponent::ClearCopAssignments()
+{
+    for (int i = 0; i < m_targets.GetTargetCount(); ++i)
+        m_targets.GetTargets()[i].assignedCops = 0;
+}
+
 bool TargetingComponent::IsRacerDetected(native::IVehicle* vehicle)
 {
     const auto racer = g_pGame->pVehicles->GetVehicle(vehicle);
@@ -39,10 +45,10 @@ bool TargetingComponent::IsRacerDetected(native::IVehicle* vehicle)
     {
         return false;
     }
-    for (int i = 0; i < g_pGame->pPursuit->Pursuit().TargetCount(); ++i)
+    for (int i = 0; i < m_targets.GetTargetCount(); ++i)
     {
-        const auto& target = g_pGame->pPursuit->Pursuit().GetTargets()[i];
-        if (target.vehicle == vehicle && target.arrestedInFreeRoam && g_pGame->pWorld->ResolveVehicle(
+        const auto& target = m_targets.GetTargets()[i];
+        if (target.vehicle.GetNativeVehicle() == vehicle && target.arrestedInFreeRoam && g_pGame->pWorld->ResolveVehicle(
                 target.worldVehicle
             ).GetNativeObject() == vehicle)
         {
@@ -51,7 +57,7 @@ bool TargetingComponent::IsRacerDetected(native::IVehicle* vehicle)
     }
     // Passing the racer must not turn clear rearward contact into an escape.
     // Like the minimap, use unobstructed sight regardless of vehicle heading.
-    const auto player = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->PolicePlayer().GetVehicle());
+    const auto player = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->GetPolicePlayer().GetVehicle());
     if (player.IsValid() && player.IsActive() && !player.IsDestroyed() && g_pGame->pPhysics->HasDirectViewOf(
             player,
             racer
@@ -80,7 +86,7 @@ bool TargetingComponent::IsRacerDetected(native::IVehicle* vehicle)
 bool TargetingComponent::IsRacerVisibleToPlayer(native::IVehicle* vehicle)
 {
     const auto racer = g_pGame->pVehicles->GetVehicle(vehicle);
-    const auto player = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->PolicePlayer().GetVehicle());
+    const auto player = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->GetPolicePlayer().GetVehicle());
     if (!racer.IsValid() || !racer.IsActive() || racer.IsDestroyed() || !player.IsValid() || !player.IsActive() ||
         player.IsDestroyed())
     {
@@ -89,12 +95,12 @@ bool TargetingComponent::IsRacerVisibleToPlayer(native::IVehicle* vehicle)
 
     const auto* playerPosition = player.GetPosition();
     const auto* racerPosition = racer.GetPosition();
-    const float range = g_pGame->pPlatform->Configuration().m_fDetectionRange;
+    const float range = g_pGame->pPlatform->GetConfiguration().m_fDetectionRange;
     if (!playerPosition || !racerPosition || !std::isfinite(range) || range <= 0.0f)
     {
         return false;
     }
-    const float distanceSquared = DistanceSquared(*playerPosition, *racerPosition);
+    const float distanceSquared = CalculateDistanceSquared(*playerPosition, *racerPosition);
     // Invitations require nearby personal contact, including rearward sight.
     // Use the same world collision query as pursuit and minimap detection.
     return std::isfinite(distanceSquared) && distanceSquared <= range * range && g_pGame->pPhysics->HasDirectViewOf(
@@ -105,20 +111,19 @@ bool TargetingComponent::IsRacerVisibleToPlayer(native::IVehicle* vehicle)
 
 void TargetingComponent::UpdatePlayerPursuitObservation(DWORD now)
 {
-    auto& pursuitAi = g_pGame->pPlayer->PolicePlayer().GetPursuitAI();
-    native::ISimable* observedTarget = g_pGame->pPlayer->Session().IsActive()
-                                           ? g_pGame->pPlayer->Session().activeTarget
-                                           : g_pGame->pPursuit->Pursuit().FocusTarget();
-    auto* target = FindPursuitTarget(observedTarget);
+    auto& pursuitAi = g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI();
+    native::ISimable* observedTarget = g_pGame->pPursuit->ReadStatus().IsActive()
+        ? g_pGame->pPursuit->ReadStatus().activeTarget
+        : m_targets.GetFocusTarget();
+    auto* target = FindMutableTarget(observedTarget);
     PursuitTargetContext directTarget{};
     if (!target && observedTarget)
     {
-        directTarget.simable = observedTarget;
-        directTarget.vehicle = g_pGame->pVehicles->GetSimable(observedTarget).GetVehicle().GetNativeObject();
-        target = directTarget.vehicle ? &directTarget : nullptr;
+        directTarget.vehicle = CVehicle::CreateFromSimable(observedTarget);
+        target = directTarget.vehicle.GetNativeVehicle() ? &directTarget : nullptr;
     }
     // Other police units publish their own observations to the native pursuit.
-    pursuitAi.canSeeTarget = pursuitAi.inPursuit && target && IsRacerVisibleToPlayer(target->vehicle);
+    pursuitAi.canSeeTarget = pursuitAi.inPursuit && target && IsRacerVisibleToPlayer(target->vehicle.GetNativeVehicle());
     if (pursuitAi.canSeeTarget)
     {
         pursuitAi.targetSeenAt = now;
@@ -128,7 +133,7 @@ void TargetingComponent::UpdatePlayerPursuitObservation(DWORD now)
 
 bool TargetingComponent::IsUsableRacer(native::ISimable* wantedSimable)
 {
-    if (!wantedSimable || !g_pGame->pRace->RacerInfoAllowsTarget(wantedSimable))
+    if (!wantedSimable || !g_pGame->pRace->DoesRacerInfoAllowTarget(wantedSimable))
     {
         return false;
     }

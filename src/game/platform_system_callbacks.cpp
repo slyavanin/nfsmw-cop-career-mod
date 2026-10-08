@@ -11,7 +11,7 @@ using namespace cpa::hooks;
 
 void CPlatformSystem::LogMessage(const char* message)
 {
-    g_pGame->pPlatform->DebugWrite(message);
+    g_pGame->pPlatform->WriteDebug(message);
 }
 
 GameHookCallbacks CPlatformSystem::CreateHookCallbacks()

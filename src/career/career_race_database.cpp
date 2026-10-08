@@ -37,7 +37,7 @@ GRaceBinView CareerRaceDatabaseView::FindBin(unsigned number) const
         return GRaceBinView{};
     }
     using FindBin = native::GRaceBin*(CPA_THISCALL*)(native::CareerRaceDatabase*, unsigned);
-    return GRaceBinView(GameMemory::RebasedFunction<FindBin>(Menu::FindBin)(m_database, number));
+    return GRaceBinView(GameMemory::GetRebasedFunction<FindBin>(Menu::FindBin)(m_database, number));
 }
 
 GRaceBinView CareerRaceDatabaseView::FindBinForEvent(native::GRaceParameters* parameters) const
@@ -50,9 +50,9 @@ GRaceBinView CareerRaceDatabaseView::FindBinForEvent(native::GRaceParameters* pa
     {
         return GRaceBinView{};
     }
-    const auto count = game::Field<std::uint32_t>(m_database, Profile::BinCount);
-    auto* bins = game::Field<std::uint8_t*>(m_database, Profile::Bins);
-    const auto* parent = game::Field<void*>(parameters, Profile::ParametersParent);
+    const auto count = game::GetField<std::uint32_t>(m_database, Profile::BinCount);
+    auto* bins = game::GetField<std::uint8_t*>(m_database, Profile::Bins);
+    const auto* parent = game::GetField<void*>(parameters, Profile::ParametersParent);
     if (!parent || !count || count > Profile::MaximumBins || !GameMemory::IsReadable(bins, count * Profile::BinSize))
     {
         return GRaceBinView{};
@@ -60,7 +60,7 @@ GRaceBinView CareerRaceDatabaseView::FindBinForEvent(native::GRaceParameters* pa
     for (std::uint32_t i = 0; i < count; ++i)
     {
         auto* bin = bins + i * Profile::BinSize;
-        if (game::Field<void*>(bin, Profile::BinParent) == parent)
+        if (game::GetField<void*>(bin, Profile::BinParent) == parent)
         {
             return GRaceBinView(reinterpret_cast<native::GRaceBin*>(bin));
         }
@@ -165,8 +165,8 @@ bool CareerRaceDatabaseView::ReadRecords(const native::CareerRaceRecord*& record
     {
         return false;
     }
-    count = game::Field<std::uint32_t>(m_database, CareerRace::RecordCount);
-    records = game::Field<const native::CareerRaceRecord*>(m_database, CareerRace::Records);
+    count = game::GetField<std::uint32_t>(m_database, CareerRace::RecordCount);
+    records = game::GetField<const native::CareerRaceRecord*>(m_database, CareerRace::Records);
     return count && count <= CareerRace::MaximumRecords && GameMemory::IsReadable(
                records,
                count * CareerRace::RecordSize

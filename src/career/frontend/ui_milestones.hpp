@@ -14,7 +14,7 @@ public:
     {
     }
 
-    static UIMilestonesView FromGrid(native::GridMenu* grid);
+    static UIMilestonesView CreateFromGrid(native::GridMenu* grid);
 
     native::UIMilestones* GetNativeObject() const
     {

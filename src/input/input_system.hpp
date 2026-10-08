@@ -28,8 +28,8 @@ public:
     CInputSystem& operator=(const CInputSystem&) = delete;
 
     bool Install();
-    static EInputKey FromVirtualKey(std::uint32_t virtualKey);
-    static std::string KeyName(EInputKey key);
+    static EInputKey ConvertFromVirtualKey(std::uint32_t virtualKey);
+    static std::string GetKeyName(EInputKey key);
 
     void AddListener(IInputListener* listener)
     {

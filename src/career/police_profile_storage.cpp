@@ -124,7 +124,7 @@ bool PoliceProfileStorage::FingerprintNativeFile(const char* szNativePath, SNati
     // it would invalidate the sidecar after the very next stock save. The
     // stable identity is the adjacent native profile name plus its fixed
     // serializer size; the path is already constrained to NAME\\NAME.
-    const char* const szProfileName = NativeProfileFiles::FileName(szNativePath);
+    const char* const szProfileName = NativeProfileFiles::GetFileName(szNativePath);
     for (const char* p = szProfileName; p && *p; ++p)
     {
         const unsigned char nCharacter = static_cast<unsigned char>(*p);

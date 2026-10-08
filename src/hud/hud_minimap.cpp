@@ -50,13 +50,13 @@ native::FEObject* CHudMinimap::GetPlayerMarker(EPlayerMinimapMarker marker) cons
     const std::size_t offset = marker == ePMM_Overlay
                                    ? game::layout::HudMinimapPlayerMarkerOverlay
                                    : game::layout::HudMinimapPlayerMarker;
-    native::FEObject* pMarker = game::Field<native::FEObject*>(m_pNativeMinimap, offset);
+    native::FEObject* pMarker = game::GetField<native::FEObject*>(m_pNativeMinimap, offset);
     return GameMemory::IsReadable(pMarker) ? pMarker : nullptr;
 }
 
 std::uint32_t CHudMinimap::GetColorCycle() const
 {
-    return IsValid() ? game::Field<std::uint32_t>(m_pNativeMinimap, game::layout::HudMinimapColorCycle) : 0u;
+    return IsValid() ? game::GetField<std::uint32_t>(m_pNativeMinimap, game::layout::HudMinimapColorCycle) : 0u;
 }
 
 void CHudMinimap::UpdatePoliceVehicle(native::IVehicle* pVehicle, bool bypassPursuitVisibilityGate) const

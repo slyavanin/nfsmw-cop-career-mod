@@ -8,6 +8,23 @@ namespace cpa
 {
 CPoliceRace::CPoliceRace() = default;
 
+void CPoliceRace::ResetInterval()
+{
+    Reset();
+    m_start = {};
+    m_boss = {};
+    m_results.Reset();
+    m_profileIdentity = 0;
+}
+
+void CPoliceRace::BeginInterval(
+    std::uint32_t profileIdentity)
+{
+    ResetInterval();
+    ++m_interval;
+    m_profileIdentity = profileIdentity;
+}
+
 void CPoliceRace::Reset()
 {
     m_rules.Reset();
@@ -69,7 +86,7 @@ PoliceRacePursuitState CPoliceRace::ClassifyPursuit(native::IPursuit* pPursuit) 
     using nfs::IPursuitView;
     using nfs::PursuitStatus;
 
-    const auto pursuit = g_pGame->pAI->GetPursuit(pPursuit);
+    const auto pursuit = g_pGame->pPursuit->GetPursuit(pPursuit);
     if (!pursuit.IsValid())
     {
         return PoliceRacePursuitState::None;

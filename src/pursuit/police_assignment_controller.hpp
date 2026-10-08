@@ -48,8 +48,14 @@ public:
     );
     void ObserveRaceCopAssignments(const PoliceAssignmentContext& context);
     void ResetRaceCopAssignments();
+    void ResetDiagnostics()
+    {
+        m_lastCopCount = m_lastTargetCount = -1;
+    }
 
 private:
+    int m_lastCopCount = -1;
+    int m_lastTargetCount = -1;
     struct RaceCopAssignment
     {
         WorldVehicleRef cop;

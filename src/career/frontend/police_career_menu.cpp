@@ -53,7 +53,7 @@ bool HasCompletedRacerPrologue()
 // to the Police variant instead of altering Russian.bin globally.
 
 template <typename TFunction>
-TFunction RebasedFunction(std::uintptr_t nPreferredAddress)
+TFunction GetRebasedFunction(std::uintptr_t nPreferredAddress)
 {
     return reinterpret_cast<TFunction>(g_pGame->pPlatform->pMemory->Rebase(nPreferredAddress));
 }
@@ -177,7 +177,7 @@ void CPoliceCareerMenu::OnMainMenuPackageStartup()
     m_bSummaryOpen = false;
     m_nSummaryPage = 0u;
     RefreshActiveProfile();
-    if (!m_bPoliceCareerIntent && !m_bCareerSwitchPending)
+    if (!g_pGame->pCareer->HasPoliceCareerIntent() && !m_bCareerSwitchPending)
     {
         return;
     }
@@ -189,8 +189,8 @@ void CPoliceCareerMenu::OnMainMenuPackageStartup()
     // has returned. Finalize the branch and pending-transition state here so
     // selecting Police again invokes the stock Career handler instead of
     // consuming the input as a duplicate activation.
-    SwitchToRacerBranch();
-    m_bPoliceCareerIntent = false;
+    g_pGame->pCareer->RestoreRacerBranch();
+    g_pGame->pCareer->SetPoliceCareerIntent(false);
     m_bCareerSwitchPending = false;
     m_bSubMenuPresentationLogged = false;
     Log("Police menu return finalized at MainMenu package startup");
@@ -222,7 +222,7 @@ void CPoliceCareerMenu::Notify(void* pContext, const nfs::CMainMenuFramework::SN
 
 bool CPoliceCareerMenu::IsPoliceSubMenuActive(void* pContext)
 {
-    return pContext && static_cast<CPoliceCareerMenu*>(pContext)->m_bPoliceCareerIntent;
+    return pContext && g_pGame->pCareer->HasPoliceCareerIntent();
 }
 
 bool CPoliceCareerMenu::ActivateSubMenuItem(void* pContext, const nfs::CIconScrollerMenuFramework::SAction& action)
@@ -268,18 +268,18 @@ CPoliceCareerMenu::InputDisposition CPoliceCareerMenu::OnActivate(const nfs::CMa
         RequestPrologueWarning(action.szPackageName);
         return InputDisposition::Consumed;
     }
-    const auto pStockCareerReact = RebasedFunction<StockCareerTransition>(
+    const auto pStockCareerReact = GetRebasedFunction<StockCareerTransition>(
         game::address::function::UIMainCareerOptionReact
     );
     if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(pStockCareerReact)))
     {
-        m_bPoliceCareerIntent = false;
+        g_pGame->pCareer->SetPoliceCareerIntent(false);
         Log("Police Career transition failed: stock Career handler unavailable");
         return InputDisposition::Consumed;
     }
-    if (!SwitchToPoliceBranch())
+    if (!g_pGame->pCareer->PreparePoliceBranch())
     {
-        m_bPoliceCareerIntent = false;
+        g_pGame->pCareer->SetPoliceCareerIntent(false);
         m_bCareerSwitchPending = false;
         Log("Police Career transition failed: service car could not be selected");
         return InputDisposition::Consumed;
@@ -298,7 +298,7 @@ void CPoliceCareerMenu::RequestPrologueWarning(const char* packageName)
     dialog.onOk = [this](void*) { m_bPrologueWarningOpen = false; };
     dialog.onDismiss = dialog.onOk;
     dialog.onInvalidated = [this] { m_bPrologueWarningOpen = false; };
-    m_bPrologueWarningOpen = g_pGame->pFrontend->pDialog->ShowOk(dialog).Accepted();
+    m_bPrologueWarningOpen = g_pGame->pFrontend->pDialog->ShowOk(dialog).IsAccepted();
     Log(
         m_bPrologueWarningOpen
             ? "Police Career blocked: prologue warning queued (native context dialog, OK)"
@@ -319,7 +319,7 @@ void CPoliceCareerMenu::BeginCareerTransition(
     // mode 0x001/0x100. Intent must already be visible when the native
     // MainMenu_Sub factory runs; a second manual screen switch creates the
     // observed Career -> Police double transition.
-    m_bPoliceCareerIntent = true;
+    g_pGame->pCareer->SetPoliceCareerIntent(true);
     m_bCareerSwitchPending = true;
     transition(
         action.pOption,
@@ -341,8 +341,8 @@ void CPoliceCareerMenu::OnNotify(const nfs::CMainMenuFramework::SNotification& n
     {
         if ((bAccept && !notification.bThisItemSelected) || notification.nMessage == game::feng_message::PadBack)
         {
-            SwitchToRacerBranch();
-            m_bPoliceCareerIntent = false;
+            g_pGame->pCareer->RestoreRacerBranch();
+            g_pGame->pCareer->SetPoliceCareerIntent(false);
             m_bCareerSwitchPending = false;
         }
     }
@@ -350,7 +350,7 @@ void CPoliceCareerMenu::OnNotify(const nfs::CMainMenuFramework::SNotification& n
 
 bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramework::SAction& action)
 {
-    m_bPoliceCareerIntent = true;
+    g_pGame->pCareer->SetPoliceCareerIntent(true);
     if (!m_pProfile || !m_pProfile->IsInstalled())
     {
         Log("Police menu action blocked: native profile persistence is unavailable");
@@ -358,7 +358,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
     }
 
     const auto icon = g_pGame->pPlatform->pMemory->IsReadable(action.pOption, game::layout::IconOptionSize)
-                          ? game::Field<std::uint32_t>(action.pOption, game::layout::IconOptionIconHash)
+                          ? game::GetField<std::uint32_t>(action.pOption, game::layout::IconOptionIconHash)
                           : 0u;
     if (icon == CareerMenu::ContinueCareerIconHash)
     {
@@ -367,7 +367,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
             Log("Police Continue blocked: Police branch could not be initialized");
             return true;
         }
-        if (!SwitchToPoliceBranch())
+        if (!g_pGame->pCareer->PreparePoliceBranch())
         {
             Log("Police Continue blocked: service car could not be selected");
             return true;
@@ -386,7 +386,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
             Log("Police Motor Pool blocked: Police branch could not be initialized");
             return true;
         }
-        if (!SwitchToPoliceBranch())
+        if (!g_pGame->pCareer->PreparePoliceBranch())
         {
             Log("Police Motor Pool blocked: service car could not be selected");
             return true;
@@ -410,15 +410,15 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
     }
     RefreshLocalizedText();
     const bool bPoliceProfile = m_pProfile && m_pProfile->HasActivePoliceProfile();
-    const auto policeState = bPoliceProfile ? m_pProfile->State() : CPoliceCareerProfile::SState{};
-    const std::uint8_t nCurrentBin = policeState.ServiceBin();
-    const auto* const pRank = g_pGame->pCareer->pProgression->RankForBin(nCurrentBin);
+    const auto policeState = bPoliceProfile ? m_pProfile->GetState() : CPoliceCareerProfile::SState{};
+    const std::uint8_t nCurrentBin = policeState.GetServiceBin();
+    const auto* const pRank = g_pGame->pCareer->pProgression->GetRankForBin(nCurrentBin);
     if (bPoliceProfile && !pRank)
     {
         return;
     }
     std::size_t nRank = 0u;
-    const auto& ranks = g_pGame->pCareer->pProgression->Ranks();
+    const auto& ranks = g_pGame->pCareer->pProgression->GetRanks();
     for (std::size_t nIndex = 0u; nIndex < ranks.size(); ++nIndex)
     {
         if (&ranks[nIndex] == pRank)
@@ -438,7 +438,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
     {
         wsprintfA(szExperience, "%lu XP", static_cast<unsigned long>(policeState.nExperience));
         wsprintfA(szRank, "%u/%u", static_cast<unsigned>(nRank), static_cast<unsigned>(ranks.size()));
-        const auto remaining = g_pGame->pCareer->pProgression->ExperienceToNextRank(policeState.nExperience);
+        const auto remaining = g_pGame->pCareer->pProgression->GetExperienceToNextRank(policeState.nExperience);
         if (remaining != 0u)
         {
             wsprintfA(szRemaining, "%lu", static_cast<unsigned long>(remaining));
@@ -476,8 +476,8 @@ void CPoliceCareerMenu::OnNotifySubMenu(std::uint32_t nMessage)
     {
         m_bSummaryOpen = false;
         m_nSummaryPage = 0u;
-        SwitchToRacerBranch();
-        m_bPoliceCareerIntent = false;
+        g_pGame->pCareer->RestoreRacerBranch();
+        g_pGame->pCareer->SetPoliceCareerIntent(false);
         m_bCareerSwitchPending = false;
         m_bSubMenuPresentationLogged = false;
         Log("Police menu returned to MainMenu; Police Career intent cleared");
@@ -501,7 +501,7 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
         std::uint32_t nParam2,
         std::uint32_t nParam3
     );
-    const auto pSwitchScreen = RebasedFunction<TSwitchScreen>(game::address::function::FEngSwitchScreen);
+    const auto pSwitchScreen = GetRebasedFunction<TSwitchScreen>(game::address::function::FEngSwitchScreen);
     if (!g_pGame->pPlatform->pMemory->IsReadable(pManager) || !*pManager || !g_pGame->pPlatform->pMemory->
         IsExecutableAddress(reinterpret_cast<const void*>(pSwitchScreen)))
     {
@@ -529,7 +529,7 @@ bool CPoliceCareerMenu::OpenSummary()
 
 bool CPoliceCareerMenu::ShowSummaryPage()
 {
-    const auto& ranks = g_pGame->pCareer->pProgression->Ranks();
+    const auto& ranks = g_pGame->pCareer->pProgression->GetRanks();
     const std::size_t nPageCount = kSummaryOverviewPages + (ranks.size() + kSummaryRanksPerPage - 1u) /
                                    kSummaryRanksPerPage;
     if (m_nSummaryPage >= nPageCount)
@@ -544,7 +544,7 @@ bool CPoliceCareerMenu::ShowSummaryPage()
     dialog.onOk = [this](void*) { AdvanceSummaryPage(); };
     dialog.onDismiss = dialog.onOk; // Preserve the existing close-to-next-page behavior.
     dialog.onInvalidated = [this] { m_bSummaryOpen = false; m_nSummaryPage = 0u; };
-    return g_pGame->pFrontend->pDialog->ShowOk(dialog).Accepted();
+    return g_pGame->pFrontend->pDialog->ShowOk(dialog).IsAccepted();
 }
 
 void CPoliceCareerMenu::AdvanceSummaryPage()
@@ -563,9 +563,9 @@ void CPoliceCareerMenu::BuildSummaryPage()
     {
         return;
     }
-    const auto state = m_pProfile->State();
-    const auto& ranks = g_pGame->pCareer->pProgression->Ranks();
-    const auto& currentRank = g_pGame->pCareer->pProgression->RankForExperience(state.nExperience);
+    const auto state = m_pProfile->GetState();
+    const auto& ranks = g_pGame->pCareer->pProgression->GetRanks();
+    const auto& currentRank = g_pGame->pCareer->pProgression->GetRankForExperience(state.nExperience);
     const bool russian = g_pGame->pFrontend->pLanguage->IsLanguage(game::frontend_language::Russian);
     std::size_t currentIndex = 0u;
     for (; currentIndex < ranks.size() && &ranks[currentIndex] != &currentRank; ++currentIndex)
@@ -574,8 +574,8 @@ void CPoliceCareerMenu::BuildSummaryPage()
 
     if (m_nSummaryPage == 0u)
     {
-        const auto unlocked = g_pGame->pCareer->pFleet->UnlockedVehicleCount(state.ServiceBin());
-        const auto remaining = g_pGame->pCareer->pProgression->ExperienceToNextRank(state.nExperience);
+        const auto unlocked = g_pGame->pCareer->pFleet->GetUnlockedVehicleCount(state.GetServiceBin());
+        const auto remaining = g_pGame->pCareer->pProgression->GetExperienceToNextRank(state.nExperience);
         if (russian)
         {
             wchar_t text[kSummaryTextCapacity]{};
@@ -592,7 +592,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned long>(remaining),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->AvailableVehicleCount())
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->GetAvailableVehicleCount())
                 );
             }
             else
@@ -606,7 +606,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
                     static_cast<unsigned>(ranks.size()),
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->AvailableVehicleCount())
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->GetAvailableVehicleCount())
                 );
             }
             g_pGame->pFrontend->pLanguage->EncodeText(text, m_szSummaryText, sizeof(m_szSummaryText));
@@ -626,7 +626,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned long>(remaining),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->AvailableVehicleCount())
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->GetAvailableVehicleCount())
                 );
             }
             else
@@ -640,7 +640,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
                     static_cast<unsigned>(ranks.size()),
                     static_cast<unsigned long>(state.nExperience),
                     static_cast<unsigned>(unlocked),
-                    static_cast<unsigned>(g_pGame->pCareer->pFleet->AvailableVehicleCount())
+                    static_cast<unsigned>(g_pGame->pCareer->pFleet->GetAvailableVehicleCount())
                 );
             }
         }
@@ -755,60 +755,6 @@ bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
     return true;
 }
 
-bool CPoliceCareerMenu::SwitchToPoliceBranch()
-{
-    if (!g_pGame->pCareer->pGarage->IsReady())
-    {
-        Log("Police Career blocked: garage/dealer adapters are unavailable");
-        return false;
-    }
-    if (!m_pProfile || !m_pFrontendCareer || !m_pProfile->EnsureActivePoliceProfile())
-    {
-        return false;
-    }
-    const auto state = m_pProfile->State();
-    const auto result = m_pFrontendCareer->IssueUnlockedPoliceFleet(
-        state.ServiceBin(),
-        state.nSelectedServiceCar,
-        state.nSelectedRacerCar
-    );
-    if (!result.garageReady)
-    {
-        char message[192]{};
-        std::snprintf(
-            message,
-            sizeof(message),
-            "Police garage unavailable: profile=%u capacity=%u unsupported=%X failed=%X",
-            result.profileUnavailable ? 1u : 0u,
-            result.garageCapacityBlocked ? 1u : 0u,
-            result.unsupportedVehicleMask,
-            result.failedVehicleMask
-        );
-        Log(message);
-        return false;
-    }
-    m_pProfile->SynchronizeSelectedCars(result.racerCar, result.serviceCar);
-    return result.garageReady;
-}
-
-void CPoliceCareerMenu::SwitchToRacerBranch()
-{
-    if (!m_pFrontendCareer)
-    {
-        return;
-    }
-    const bool hasProfile = m_pProfile && m_pProfile->HasActivePoliceProfile();
-    const auto state = hasProfile ? m_pProfile->State() : CPoliceCareerProfile::SState{};
-    const auto result = m_pFrontendCareer->HidePoliceFleetFromCareer(
-        state.nSelectedRacerCar,
-        state.nSelectedServiceCar
-    );
-    if (!result.profileUnavailable && hasProfile)
-    {
-        m_pProfile->SynchronizeSelectedCars(result.racerCar, result.serviceCar);
-    }
-}
-
 void CPoliceCareerMenu::RefreshLocalizedText()
 {
     // Submenu descriptors borrow these buffers; the main-menu label provider
@@ -821,7 +767,7 @@ void CPoliceCareerMenu::RefreshLocalizedText()
         const wchar_t* russian;
     };
     const auto rank = m_pProfile && m_pProfile->HasActivePoliceProfile()
-                          ? &g_pGame->pCareer->pProgression->RankForExperience(m_pProfile->State().nExperience)
+                          ? &g_pGame->pCareer->pProgression->GetRankForExperience(m_pProfile->GetState().nExperience)
                           : nullptr;
     const SText texts[] = {
         {m_szEntryLabel, sizeof(m_szEntryLabel), "Police", L"Полиция"},

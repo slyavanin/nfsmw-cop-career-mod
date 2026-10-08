@@ -499,8 +499,8 @@ private:
             field.hEdit = AddEdit(id);
             m_fields.push_back(field);
         }
-        SendMessageW(Field(IdObjectId), EM_SETREADONLY, TRUE, 0);
-        SendMessageW(Field(IdType), EM_SETREADONLY, TRUE, 0);
+        SendMessageW(GetField(IdObjectId), EM_SETREADONLY, TRUE, 0);
+        SendMessageW(GetField(IdType), EM_SETREADONLY, TRUE, 0);
 
         m_textLabel = CreateWindowExW(
             0,
@@ -585,7 +585,7 @@ private:
         AutoLoadTextures();
     }
 
-    HWND Field(int id) const
+    HWND GetField(int id) const
     {
         for (const auto& field : m_fields)
         {
@@ -952,7 +952,7 @@ private:
 
     void SetField(int id, const std::wstring& text, bool enabled)
     {
-        HWND field = Field(id);
+        HWND field = GetField(id);
         SetWindowTextW(field, enabled ? text.c_str() : L"");
         EnableWindow(field, enabled);
     }
@@ -1012,12 +1012,12 @@ private:
 
     bool ApplyU32(int id, std::uint16_t tag, std::size_t element, std::string& error)
     {
-        if (!IsWindowEnabled(Field(id)))
+        if (!IsWindowEnabled(GetField(id)))
         {
             return true;
         }
         std::uint32_t value = 0;
-        if (!ParseU32(Field(id), value))
+        if (!ParseU32(GetField(id), value))
         {
             error = "invalid integer field";
             return false;
@@ -1027,12 +1027,12 @@ private:
 
     bool ApplyFloat(int id, std::size_t element, std::string& error)
     {
-        if (!IsWindowEnabled(Field(id)))
+        if (!IsWindowEnabled(GetField(id)))
         {
             return true;
         }
         float value = 0.0f;
-        if (!ParseFloat(Field(id), value))
+        if (!ParseFloat(GetField(id), value))
         {
             error = "invalid floating-point field";
             return false;
@@ -1055,7 +1055,7 @@ private:
         };
         std::string error;
         std::uint32_t hash = 0;
-        if (!ParseU32(Field(IdHash), hash) || !m_document.SetNameHash(m_selected, hash, error))
+        if (!ParseU32(GetField(IdHash), hash) || !m_document.SetNameHash(m_selected, hash, error))
         {
             rollback();
             if (error.empty())
@@ -1065,10 +1065,10 @@ private:
             ShowError(L"Не удалось применить hash", error);
             return;
         }
-        if (IsWindowEnabled(Field(IdParent)))
+        if (IsWindowEnabled(GetField(IdParent)))
         {
             std::uint32_t parent = 0;
-            if (!ParseU32(Field(IdParent), parent) || !m_document.SetParentId(m_selected, parent, error))
+            if (!ParseU32(GetField(IdParent), parent) || !m_document.SetParentId(m_selected, parent, error))
             {
                 rollback();
                 if (error.empty())
@@ -1228,7 +1228,7 @@ private:
             nullptr,
             nullptr
         );
-        SetWindowTextW(Field(IdHash), Hex(CDocument::HashName(utf8)).c_str());
+        SetWindowTextW(GetField(IdHash), Hex(CDocument::HashName(utf8)).c_str());
     }
 
     SPreviewTransform PreviewTransform(HWND window) const
@@ -1781,8 +1781,8 @@ private:
             return;
         }
         m_dirty = true;
-        SetWindowTextW(Field(IdX), FloatText(nextX).c_str());
-        SetWindowTextW(Field(IdZ), FloatText(nextY).c_str());
+        SetWindowTextW(GetField(IdX), FloatText(nextX).c_str());
+        SetWindowTextW(GetField(IdZ), FloatText(nextY).c_str());
         UpdateTitle();
         InvalidateRect(m_preview, nullptr, FALSE);
     }

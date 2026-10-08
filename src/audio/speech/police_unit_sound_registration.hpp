@@ -51,10 +51,10 @@ public:
 
     bool IsRegistered() const;
     bool IsRegisteredFor(native::IActivity* activity, native::IVehicle* vehicle, native::ISimable* simable) const;
-    native::IActivity* Activity() const;
-    native::IVehicle* Vehicle() const;
-    native::ISimable* Simable() const;
-    native::EAXCop* VoiceActor() const;
+    native::IActivity* GetActivity() const;
+    native::IVehicle* GetVehicle() const;
+    native::ISimable* GetSimable() const;
+    native::EAXCop* GetVoiceActor() const;
     native::IActivity* ResolveActivity(native::AICopManager* copManager) const;
 
 private:

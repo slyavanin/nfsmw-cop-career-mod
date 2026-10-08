@@ -25,8 +25,8 @@ unsigned GManagerView::GetMilestoneCount() const
     {
         return 0u;
     }
-    const auto count = game::Field<unsigned>(m_career, Profile::MilestoneCount);
-    const auto* records = game::Field<const void*>(m_career, Profile::MilestoneRecords);
+    const auto count = game::GetField<unsigned>(m_career, Profile::MilestoneCount);
+    const auto* records = game::GetField<const void*>(m_career, Profile::MilestoneRecords);
     return count && count <= 4096u && GameMemory::IsReadable(records, count * Profile::MilestoneSize) ? count : 0u;
 }
 
@@ -36,7 +36,7 @@ GMilestoneView GManagerView::GetMilestone(unsigned index) const
     {
         return GMilestoneView{};
     }
-    auto* records = game::Field<std::uint8_t*>(m_career, Profile::MilestoneRecords);
+    auto* records = game::GetField<std::uint8_t*>(m_career, Profile::MilestoneRecords);
     return GMilestoneView(reinterpret_cast<native::GMilestone*>(records + index * Profile::MilestoneSize));
 }
 
@@ -50,7 +50,7 @@ bool GManagerView::GetEventMapLocation(std::uint32_t event, float (&position)[2]
         return false;
     }
     using GetLocation = bool(CPA_THISCALL*)(void*, std::uint32_t, float*, std::uint32_t*);
-    return GameMemory::RebasedFunction<GetLocation>(Profile::EventMapLocation)(m_career, event, position, &district);
+    return GameMemory::GetRebasedFunction<GetLocation>(Profile::EventMapLocation)(m_career, event, position, &district);
 }
 
 std::uint32_t GManagerView::GetBountyEvent(unsigned index) const
@@ -63,7 +63,7 @@ std::uint32_t GManagerView::GetBountyEvent(unsigned index) const
         return 0u;
     }
     using GetEvent = std::uint32_t(CPA_THISCALL*)(native::GManager*, unsigned);
-    return GameMemory::RebasedFunction<GetEvent>(Profile::BountyEvent)(m_career, index);
+    return GameMemory::GetRebasedFunction<GetEvent>(Profile::BountyEvent)(m_career, index);
 }
 
 bool GManagerView::RelocateToEvent(std::uint32_t event, bool startPursuit) const
@@ -76,7 +76,7 @@ bool GManagerView::RelocateToEvent(std::uint32_t event, bool startPursuit) const
         return false;
     }
     using Relocate = bool(CPA_THISCALL*)(native::GManager*, std::uint32_t, bool);
-    return GameMemory::RebasedFunction<Relocate>(Profile::RelocateToEvent)(m_career, event, startPursuit);
+    return GameMemory::GetRebasedFunction<Relocate>(Profile::RelocateToEvent)(m_career, event, startPursuit);
 }
 
 bool GManagerView::PrepareFreeRoamFromSafehouse(std::uint32_t event) const
@@ -85,9 +85,9 @@ bool GManagerView::PrepareFreeRoamFromSafehouse(std::uint32_t event) const
     {
         return false;
     }
-    game::Field<std::uint32_t>(m_career, Profile::LaunchEvent) = event;
-    game::Field<std::uint8_t>(m_career, Profile::LaunchFromSafehouse) = 0u;
-    game::Field<std::uint32_t>(m_career, Profile::LaunchRace) = 0u;
+    game::GetField<std::uint32_t>(m_career, Profile::LaunchEvent) = event;
+    game::GetField<std::uint8_t>(m_career, Profile::LaunchFromSafehouse) = 0u;
+    game::GetField<std::uint32_t>(m_career, Profile::LaunchRace) = 0u;
     return true;
 }
 } // namespace cpa::nfs

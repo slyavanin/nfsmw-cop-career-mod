@@ -27,7 +27,7 @@ CameraAIView CameraAIView::GetPlayer()
     for (unsigned i = 0; i < count; ++i)
     {
         auto* camera = (*listSlot)[i];
-        if (GameMemory::IsReadable(camera, Profile::Extent) && game::Field<int>(camera, Profile::ViewId) ==
+        if (GameMemory::IsReadable(camera, Profile::Extent) && game::GetField<int>(camera, Profile::ViewId) ==
             Profile::PlayerViewId)
         {
             return CameraAIView(camera);
@@ -43,12 +43,12 @@ bool CameraAIView::IsValid() const
 
 bool CameraAIView::IsImpactActive() const
 {
-    return IsValid() && game::Field<float>(m_object, Profile::ImpactTime) > 0.0f;
+    return IsValid() && game::GetField<float>(m_object, Profile::ImpactTime) > 0.0f;
 }
 
 bool CameraAIView::IsTrackCopActive() const
 {
-    return IsValid() && game::Field<float>(m_object, Profile::TrackCopTime) > 0.0f;
+    return IsValid() && game::GetField<float>(m_object, Profile::TrackCopTime) > 0.0f;
 }
 
 bool CameraAIView::CanBeginImpact() const
@@ -73,7 +73,7 @@ bool CameraAIView::BeginImpact() const
     }
     // Native CameraAI owns the 2.5-second TrackCop action and slow motion.
     using Begin = void(CPA_THISCALL*)(game::CameraAI*);
-    GameMemory::RebasedFunction<Begin>(Profile::BeginImpact)(m_object);
+    GameMemory::GetRebasedFunction<Begin>(Profile::BeginImpact)(m_object);
     return true;
 }
 
@@ -81,10 +81,10 @@ bool TrackCopCameraMoverView::FindCopPosition(Vector3* position) const
 {
     // Original target of the verified call at 4754B5; thiscall, ret 4.
     using Find = bool(CPA_THISCALL*)(game::TrackCopCameraMover*, Vector3*);
-    return GameMemory::RebasedFunction<Find>(Profile::FindCopPosition)(m_object, position);
+    return GameMemory::GetRebasedFunction<Find>(Profile::FindCopPosition)(m_object, position);
 }
 
-Vector3 TrackCopCameraMoverView::WorldToCameraPosition(const Vector3& position)
+Vector3 TrackCopCameraMoverView::ConvertWorldToCameraPosition(const Vector3& position)
 {
     // 475273..4752F3: world -> mover coordinates (z, -x, y).
     return {position.z, -position.x, position.y};
@@ -96,7 +96,7 @@ ScreenEffectsView ScreenEffectsView::Get()
     if (GameMemory::MatchesCode(Profile::GetScreenEffects, Profile::GetScreenEffectsSignature))
     {
         using GetEffects = void*(CPA_CDECL*)();
-        effects.m_object = GameMemory::RebasedFunction<GetEffects>(Profile::GetScreenEffects)();
+        effects.m_object = GameMemory::GetRebasedFunction<GetEffects>(Profile::GetScreenEffects)();
     }
     return effects;
 }
@@ -112,7 +112,7 @@ bool ScreenEffectsView::Flash(float seconds) const
     }
     // ENISScreenFlash (623500) uses this singleton and thiscall(float).
     using FlashScreen = void(CPA_THISCALL*)(void*, float);
-    GameMemory::RebasedFunction<FlashScreen>(Profile::ScreenFlash)(m_object, seconds);
+    GameMemory::GetRebasedFunction<FlashScreen>(Profile::ScreenFlash)(m_object, seconds);
     return true;
 }
 } // namespace cpa::nfs

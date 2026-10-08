@@ -56,7 +56,7 @@ public:
     CRaceSystem(const CRaceSystem&) = delete;
     CRaceSystem& operator=(const CRaceSystem&) = delete;
 
-    const CPoliceRace& Race() const
+    const CPoliceRace& GetRace() const
     {
         return m_race;
     }
@@ -92,14 +92,14 @@ public:
         return nfs::GActivityView(key);
     }
 
-    bool RaceIsActive();
-    PoliceObjectiveSettings CurrentObjective() const;
+    bool IsRaceActive();
+    PoliceObjectiveSettings GetCurrentObjective() const;
     bool UsesStandardRacerRules() const;
-    native::GRaceParameters* RaceParameters();
-    bool PoliceArrestRaceActive();
-    bool PoliceRaceFeaturesEnabled();
+    native::GRaceParameters* GetRaceParameters();
+    bool IsPoliceArrestRaceActive();
+    bool ArePoliceRaceFeaturesEnabled();
     bool IsResolvedRaceOpponent(native::ISimable* racerSimable);
-    bool RacerInfoAllowsTarget(native::ISimable* simable);
+    bool DoesRacerInfoAllowTarget(native::ISimable* simable);
     void ShowPendingPostRaceResults(CHudWidgetArray& hud);
     bool UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now);
     void OnKnockoutRacer(native::ISimable* racerSimable);
@@ -149,7 +149,7 @@ private:
         DWORD now,
         int raceMode
     );
-    int CurrentRaceType();
+    int GetCurrentRaceType();
     bool IsRaceOpponent(native::ISimable* racerSimable, native::ISimable* playerSimable);
     PoliceRaceRoster ReadPoliceRaceRoster(native::ISimable* playerSimable);
 
@@ -171,8 +171,5 @@ private:
     bool m_observedRacing = false;
 
     CPoliceRace m_race;
-    RaceStartState m_start;
-    BossOperationState m_boss;
-    RaceResultsPresentation m_results;
 };
 } // namespace cpa::runtime

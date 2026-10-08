@@ -31,7 +31,7 @@ constexpr float kOneSecondMultiplier = 20.0f;
 // this getter returns. Every query resets it, including ordinary player races.
 float recoveryMultiplier = kStockMultiplier;
 
-int CPA_FASTCALL RecoveryForArrest(native::IRigidVehicle* rigidVehicle, void*)
+int CPA_FASTCALL GetRecoveryForArrest(native::IRigidVehicle* rigidVehicle, void*)
 {
     recoveryMultiplier = kStockMultiplier;
     int state = 0;
@@ -39,27 +39,27 @@ int CPA_FASTCALL RecoveryForArrest(native::IRigidVehicle* rigidVehicle, void*)
     {
         return 0;
     }
-    if ((state != kManualReset && state != kAutomaticReset) || !g_pGame->pPursuit->PoliceRuntimeHooksActive())
+    if ((state != kManualReset && state != kAutomaticReset) || !g_pGame->pPursuit->ArePoliceRuntimeHooksActive())
     {
         return state;
     }
 
     const auto player = g_pGame->pPlayer->GetSimable().GetNativeObject();
-    auto& pursuit = g_pGame->pPursuit->Pursuit();
-    for (int i = 0; i < pursuit.TargetCount(); ++i)
+    const auto& targets = g_pGame->pPursuit->pTargeting->GetTargets();
+    for (int i = 0; i < targets.GetTargetCount(); ++i)
     {
-        const auto& target = pursuit.GetTargets()[i];
-        if (!target.simable || target.simable == player || target.arrestedInFreeRoam || !g_pGame->pPursuit->pTargeting->
+        const auto& target = targets.GetTargets()[i];
+        if (!target.vehicle.GetNativeSimable() || target.vehicle.GetNativeSimable() == player || target.arrestedInFreeRoam || !g_pGame->pPursuit->pTargeting->
             IsCurrentWorldTarget(target))
         {
             continue;
         }
-        const auto vehicle = g_pGame->pVehicles->GetVehicle(target.vehicle);
+        const auto& vehicle = target.vehicle;
         if (!vehicle.IsActive() || vehicle.IsDestroyed() || vehicle.IsPoliceVehicle())
         {
             continue;
         }
-        if (IRigidVehicleView::Find(vehicle).GetNativeObject() != rigidVehicle)
+        if (IRigidVehicleView::Find(nfs::IVehicleView(vehicle.GetNativeVehicle())).GetNativeObject() != rigidVehicle)
         {
             continue;
         }
@@ -118,7 +118,7 @@ bool RacerRecovery::Install()
 
     std::array<std::uint8_t, sizeof(Profile::RecoveryQuerySignature)> call{0xE8};
     const auto displacement = static_cast<std::int32_t>(
-        reinterpret_cast<std::uintptr_t>(&RecoveryForArrest) - GameMemory::Rebase(Profile::RecoveryQuery) - call.
+        reinterpret_cast<std::uintptr_t>(&GetRecoveryForArrest) - GameMemory::Rebase(Profile::RecoveryQuery) - call.
         size());
     std::memcpy(call.data() + 1, &displacement, sizeof(displacement));
     if (!CodePatcher::Patch(Profile::RecoveryQuery, Profile::RecoveryQuerySignature, call.data(), call.size(), false))

@@ -13,8 +13,8 @@ public:
     {
     }
 
-    static SpeechEventView Pending();
-    static SpeechEventView Playing();
+    static SpeechEventView GetPending();
+    static SpeechEventView GetPlaying();
     bool Matches(native::EAXCop* actor, std::uintptr_t descriptor) const;
 
 private:

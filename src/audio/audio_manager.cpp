@@ -36,12 +36,12 @@ bool AudioManager::ReadCarVolume(float& volume) const
     {
         return false;
     }
-    const auto* settings = Field<void*>(this, layout::AudioManagerSettings);
+    const auto* settings = GetField<void*>(this, layout::AudioManagerSettings);
     if (!cpa::GameMemory::IsReadable(settings, layout::AudioSettingsCarVolumeExtent))
     {
         return false;
     }
-    const float value = Field<float>(settings, layout::AudioSettingsCarVolume);
+    const float value = GetField<float>(settings, layout::AudioSettingsCarVolume);
     if (!std::isfinite(value))
     {
         return false;
@@ -54,7 +54,7 @@ cpa::nfs::MusicContextView AudioManager::GetMusicContext() const
 {
     return cpa::nfs::MusicContextView(
         cpa::GameMemory::IsReadable(this, layout::AudioManagerMusicContext + sizeof(void*))
-            ? Field<cpa::native::MusicContext*>(this, layout::AudioManagerMusicContext)
+            ? GetField<cpa::native::MusicContext*>(this, layout::AudioManagerMusicContext)
             : nullptr
     );
 }

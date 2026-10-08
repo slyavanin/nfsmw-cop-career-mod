@@ -11,19 +11,19 @@ using Profile = game::mw05::MilestoneMenu;
 GridMenuOptionView GridMenuView::GetOption(unsigned index) const
 {
     using Get = native::GridMenuOption*(CPA_THISCALL*)(native::GridMenu*, int);
-    return GridMenuOptionView(GameMemory::RebasedFunction<Get>(Profile::GridOption)(m_object, static_cast<int>(index)));
+    return GridMenuOptionView(GameMemory::GetRebasedFunction<Get>(Profile::GridOption)(m_object, static_cast<int>(index)));
 }
 
 void GridMenuView::Clear() const
 {
     using ClearGrid = void(CPA_THISCALL*)(native::GridMenu*);
-    GameMemory::RebasedFunction<ClearGrid>(Profile::ClearGrid)(m_object);
+    GameMemory::GetRebasedFunction<ClearGrid>(Profile::ClearGrid)(m_object);
 }
 
 void GridMenuView::Refresh() const
 {
     using RefreshGrid = void(CPA_THISCALL*)(native::GridMenu*);
-    GameMemory::RebasedFunction<RefreshGrid>(Profile::RefreshGrid)(m_object);
+    GameMemory::GetRebasedFunction<RefreshGrid>(Profile::RefreshGrid)(m_object);
 }
 
 void GridMenuView::AddOption(GridMenuOptionView option) const
@@ -31,13 +31,13 @@ void GridMenuView::AddOption(GridMenuOptionView option) const
     using Add = void(CPA_THISCALL*)(native::GridMenu*, native::GridMenuOption*);
     if (option.GetNativeObject())
     {
-        GameMemory::RebasedFunction<Add>(Profile::AddOption)(m_object, option.GetNativeObject());
+        GameMemory::GetRebasedFunction<Add>(Profile::AddOption)(m_object, option.GetNativeObject());
     }
 }
 
 void GridMenuView::Select(int index) const
 {
     using SelectOption = void(CPA_THISCALL*)(native::GridMenu*, int);
-    GameMemory::RebasedFunction<SelectOption>(Profile::SelectOption)(m_object, index);
+    GameMemory::GetRebasedFunction<SelectOption>(Profile::SelectOption)(m_object, index);
 }
 } // namespace cpa::nfs

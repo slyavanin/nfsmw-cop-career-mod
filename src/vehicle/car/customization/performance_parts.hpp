@@ -19,7 +19,7 @@ enum class PerformancePartType : int
     Nitrous
 };
 
-inline int PerformancePackageCount(PerformancePartType type)
+inline int GetPerformancePackageCount(PerformancePartType type)
 {
     switch (type)
     {
@@ -32,7 +32,7 @@ inline int PerformancePackageCount(PerformancePartType type)
     }
 }
 
-inline bool PerformanceMenuType(int menu, PerformancePartType& type)
+inline bool GetPerformanceMenuType(int menu, PerformancePartType& type)
 {
     // CustomizePerformance::Setup, 0x7B91E6 / jump table 0x7B9700.
     constexpr PerformancePartType types[] = {

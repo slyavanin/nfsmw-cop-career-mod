@@ -8,13 +8,13 @@
 namespace game
 {
 template <typename T>
-T& Field(void* object, std::size_t offset)
+T& GetField(void* object, std::size_t offset)
 {
     return *reinterpret_cast<T*>(static_cast<std::uint8_t*>(object) + offset);
 }
 
 template <typename T>
-const T& Field(const void* object, std::size_t offset)
+const T& GetField(const void* object, std::size_t offset)
 {
     return *reinterpret_cast<const T*>(static_cast<const std::uint8_t*>(object) + offset);
 }
@@ -26,14 +26,14 @@ public:
 
     static constexpr std::size_t MinimumReadableSize = 0x38u;
 
-    NFSPluginSDK::MW05::ISimable*& Simable()
+    NFSPluginSDK::MW05::ISimable*& GetSimable()
     {
-        return Field<NFSPluginSDK::MW05::ISimable*>(this, SimableOffset);
+        return GetField<NFSPluginSDK::MW05::ISimable*>(this, SimableOffset);
     }
 
-    NFSPluginSDK::MW05::ISimable* Simable() const
+    NFSPluginSDK::MW05::ISimable* GetSimable() const
     {
-        return Field<NFSPluginSDK::MW05::ISimable*>(this, SimableOffset);
+        return GetField<NFSPluginSDK::MW05::ISimable*>(this, SimableOffset);
     }
 };
 
@@ -49,19 +49,19 @@ public:
 
     static constexpr std::size_t MinimumReadableSize = 0x28u;
 
-    float FrameSeconds() const
+    float GetFrameSeconds() const
     {
-        return Field<float>(this, FrameSecondsOffset);
+        return GetField<float>(this, FrameSecondsOffset);
     }
 
-    float ScaledFrameSeconds() const
+    float GetScaledFrameSeconds() const
     {
-        return Field<float>(this, ScaledFrameSecondsOffset);
+        return GetField<float>(this, ScaledFrameSecondsOffset);
     }
 
-    float TimeScale() const
+    float GetTimeScale() const
     {
-        return Field<float>(this, TimeScaleOffset);
+        return GetField<float>(this, TimeScaleOffset);
     }
 };
 
@@ -74,24 +74,24 @@ public:
 
     static constexpr std::size_t MinimumReadableSize = 0x22Eu;
 
-    int& SirenMode()
+    int& GetSirenMode()
     {
-        return Field<int>(this, SirenModeOffset);
+        return GetField<int>(this, SirenModeOffset);
     }
 
-    int SirenMode() const
+    int GetSirenMode() const
     {
-        return Field<int>(this, SirenModeOffset);
+        return GetField<int>(this, SirenModeOffset);
     }
 
-    int Type() const
+    int GetType() const
     {
-        return Field<int>(this, TypeOffset);
+        return GetField<int>(this, TypeOffset);
     }
 
-    std::uint8_t Enabled() const
+    std::uint8_t GetEnabled() const
     {
-        return Field<std::uint8_t>(this, EnabledOffset);
+        return GetField<std::uint8_t>(this, EnabledOffset);
     }
 };
 
@@ -104,14 +104,14 @@ public:
 
     // Written by the native vehicle update at 0x0069467F and later copied
     // into VehicleAudioState::SirenMode by the frame commit at 0x004B181F.
-    int& SirenMode()
+    int& GetSirenMode()
     {
-        return Field<int>(this, SirenModeOffset);
+        return GetField<int>(this, SirenModeOffset);
     }
 
-    int SirenMode() const
+    int GetSirenMode() const
     {
-        return Field<int>(this, SirenModeOffset);
+        return GetField<int>(this, SirenModeOffset);
     }
 };
 
@@ -123,14 +123,14 @@ public:
 
     static constexpr std::size_t MinimumReadableSize = 0x18u;
 
-    PhysicsVehicle* Vehicle() const
+    PhysicsVehicle* GetVehicle() const
     {
-        return Field<PhysicsVehicle*>(this, VehicleOffset);
+        return GetField<PhysicsVehicle*>(this, VehicleOffset);
     }
 
-    VehicleAudioState* State() const
+    VehicleAudioState* GetState() const
     {
-        return Field<VehicleAudioState*>(this, StateOffset);
+        return GetField<VehicleAudioState*>(this, StateOffset);
     }
 };
 
@@ -140,9 +140,9 @@ public:
     static constexpr std::size_t MinimumReadableSize = 0x10u;
     static constexpr std::size_t OwnerTypeOffset = 0x0Cu;
 
-    int OwnerType() const
+    int GetOwnerType() const
     {
-        return Field<int>(this, OwnerTypeOffset);
+        return GetField<int>(this, OwnerTypeOffset);
     }
 };
 
@@ -154,24 +154,24 @@ public:
     static constexpr std::size_t NextOffset = 0x04u;
     static constexpr std::size_t KeyOffset = 0x20u;
 
-    void*& Next()
+    void*& GetNext()
     {
-        return Field<void*>(this, NextOffset);
+        return GetField<void*>(this, NextOffset);
     }
 
-    void* Next() const
+    void* GetNext() const
     {
-        return Field<void*>(this, NextOffset);
+        return GetField<void*>(this, NextOffset);
     }
 
-    std::uint32_t& Key()
+    std::uint32_t& GetKey()
     {
-        return Field<std::uint32_t>(this, KeyOffset);
+        return GetField<std::uint32_t>(this, KeyOffset);
     }
 
-    std::uint32_t Key() const
+    std::uint32_t GetKey() const
     {
-        return Field<std::uint32_t>(this, KeyOffset);
+        return GetField<std::uint32_t>(this, KeyOffset);
     }
 };
 
@@ -195,54 +195,54 @@ public:
     static constexpr unsigned VolumeRoundingBias = 50u;
     static constexpr std::size_t Size = 0x40u;
 
-    std::uint32_t& PackedVoiceControls()
+    std::uint32_t& GetPackedVoiceControls()
     {
         return words_[0];
     }
 
-    std::uint32_t& PackedPitchControl()
+    std::uint32_t& GetPackedPitchControl()
     {
         return words_[1];
     }
 
-    std::uint32_t& PackedAuxiliaryControl()
+    std::uint32_t& GetPackedAuxiliaryControl()
     {
         return words_[2];
     }
 
-    const std::uint32_t& PackedVoiceControls() const
+    const std::uint32_t& GetPackedVoiceControls() const
     {
         return words_[0];
     }
 
-    const std::uint32_t& PackedPitchControl() const
+    const std::uint32_t& GetPackedPitchControl() const
     {
         return words_[1];
     }
 
-    const std::uint32_t& PackedAuxiliaryControl() const
+    const std::uint32_t& GetPackedAuxiliaryControl() const
     {
         return words_[2];
     }
 
-    std::uint16_t PrimaryVoiceControl() const
+    std::uint16_t GetPrimaryVoiceControl() const
     {
-        return static_cast<std::uint16_t>((PackedVoiceControls() >> PackedHalfShift) & VoiceControlMask);
+        return static_cast<std::uint16_t>((GetPackedVoiceControls() >> PackedHalfShift) & VoiceControlMask);
     }
 
-    std::uint16_t SecondaryVoiceControl() const
+    std::uint16_t GetSecondaryVoiceControl() const
     {
-        return static_cast<std::uint16_t>(PackedVoiceControls() & PackedHalfMask);
+        return static_cast<std::uint16_t>(GetPackedVoiceControls() & PackedHalfMask);
     }
 
-    std::uint16_t AuxiliaryVoiceControl() const
+    std::uint16_t GetAuxiliaryVoiceControl() const
     {
-        return static_cast<std::uint16_t>(PackedAuxiliaryControl() & VoiceControlMask);
+        return static_cast<std::uint16_t>(GetPackedAuxiliaryControl() & VoiceControlMask);
     }
 
-    int PitchCents() const
+    int GetPitchCents() const
     {
-        return static_cast<std::int16_t>(PackedPitchControl() >> PackedHalfShift);
+        return static_cast<std::int16_t>(GetPackedPitchControl() >> PackedHalfShift);
     }
 
     void SetPitchCents(int cents)
@@ -256,7 +256,7 @@ public:
             cents = INT16_MAX;
         }
         const auto encoded = static_cast<std::uint16_t>(static_cast<std::int16_t>(cents));
-        PackedPitchControl() = (PackedPitchControl() & PackedHalfMask) | (
+        GetPackedPitchControl() = (GetPackedPitchControl() & PackedHalfMask) | (
                                    static_cast<std::uint32_t>(encoded) << PackedHalfShift);
     }
 
@@ -279,14 +279,14 @@ public:
         // inferred from the SIREN/SIREN_BED input names.
         const auto control = (VoiceControlMask * static_cast<unsigned>(percent) + VolumeRoundingBias) /
                              MaximumVolumePercent;
-        PackedVoiceControls() = control << PackedHalfShift;
-        PackedAuxiliaryControl() &= PreserveAuxiliaryMask;
+        GetPackedVoiceControls() = control << PackedHalfShift;
+        GetPackedAuxiliaryControl() &= PreserveAuxiliaryMask;
     }
 
     void SetMuted()
     {
-        PackedVoiceControls() = 0;
-        PackedAuxiliaryControl() &= PreserveAuxiliaryMask;
+        GetPackedVoiceControls() = 0;
+        GetPackedAuxiliaryControl() &= PreserveAuxiliaryMask;
     }
 
 private:
@@ -312,47 +312,47 @@ public:
 
     void* Handle() const
     {
-        return Field<void*>(this, HandleOffset);
+        return GetField<void*>(this, HandleOffset);
     }
 
-    std::uint32_t PrimaryControl() const
+    std::uint32_t GetPrimaryControl() const
     {
-        return Field<std::uint32_t>(this, PrimaryControlOffset);
+        return GetField<std::uint32_t>(this, PrimaryControlOffset);
     }
 
-    std::int32_t Pitch() const
+    std::int32_t GetPitch() const
     {
-        return Field<std::int32_t>(this, PitchOffset);
+        return GetField<std::int32_t>(this, PitchOffset);
     }
 
-    std::uint32_t SecondaryControl() const
+    std::uint32_t GetSecondaryControl() const
     {
-        return Field<std::uint32_t>(this, SecondaryControlOffset);
+        return GetField<std::uint32_t>(this, SecondaryControlOffset);
     }
 
-    std::uint32_t DistanceAttenuation() const
+    std::uint32_t GetDistanceAttenuation() const
     {
-        return Field<std::uint32_t>(this, DistanceAttenuationOffset);
+        return GetField<std::uint32_t>(this, DistanceAttenuationOffset);
     }
 
-    int SirenMode() const
+    int GetSirenMode() const
     {
-        return Field<int>(this, SirenModeOffset);
+        return GetField<int>(this, SirenModeOffset);
     }
 
-    std::uint32_t EventId() const
+    std::uint32_t GetEventId() const
     {
-        return Field<std::uint32_t>(this, EventIdOffset);
+        return GetField<std::uint32_t>(this, EventIdOffset);
     }
 
-    std::uint32_t ReferenceLevel() const
+    std::uint32_t GetReferenceLevel() const
     {
-        return Field<std::uint32_t>(this, ReferenceLevelOffset);
+        return GetField<std::uint32_t>(this, ReferenceLevelOffset);
     }
 
-    std::uint32_t AuxiliaryControl() const
+    std::uint32_t GetAuxiliaryControl() const
     {
-        return Field<std::uint32_t>(this, AuxiliaryControlOffset);
+        return GetField<std::uint32_t>(this, AuxiliaryControlOffset);
     }
 };
 
@@ -379,84 +379,84 @@ public:
     static constexpr std::size_t Size = 0x40u;
     static constexpr int ComponentBit = 17;
 
-    std::uint8_t& Active()
+    std::uint8_t& GetActive()
     {
-        return Field<std::uint8_t>(this, ActiveOffset);
+        return GetField<std::uint8_t>(this, ActiveOffset);
     }
 
-    std::uint8_t Active() const
+    std::uint8_t GetActive() const
     {
-        return Field<std::uint8_t>(this, ActiveOffset);
+        return GetField<std::uint8_t>(this, ActiveOffset);
     }
 
-    SirenMixerControls*& PrimaryMixer()
+    SirenMixerControls*& GetPrimaryMixer()
     {
-        return Field<SirenMixerControls*>(this, PrimaryMixerOffset);
+        return GetField<SirenMixerControls*>(this, PrimaryMixerOffset);
     }
 
-    SirenMixerControls* PrimaryMixer() const
+    SirenMixerControls* GetPrimaryMixer() const
     {
-        return Field<SirenMixerControls*>(this, PrimaryMixerOffset);
+        return GetField<SirenMixerControls*>(this, PrimaryMixerOffset);
     }
 
-    SirenMixerControls*& ActiveMixer()
+    SirenMixerControls*& GetActiveMixer()
     {
-        return Field<SirenMixerControls*>(this, ActiveMixerOffset);
+        return GetField<SirenMixerControls*>(this, ActiveMixerOffset);
     }
 
-    SirenMixerControls* ActiveMixer() const
+    SirenMixerControls* GetActiveMixer() const
     {
-        return Field<SirenMixerControls*>(this, ActiveMixerOffset);
+        return GetField<SirenMixerControls*>(this, ActiveMixerOffset);
     }
 
-    CARSFX_Container*& Owner()
+    CARSFX_Container*& GetOwner()
     {
-        return Field<CARSFX_Container*>(this, OwnerOffset);
+        return GetField<CARSFX_Container*>(this, OwnerOffset);
     }
 
-    CARSFX_Container* Owner() const
+    CARSFX_Container* GetOwner() const
     {
-        return Field<CARSFX_Container*>(this, OwnerOffset);
+        return GetField<CARSFX_Container*>(this, OwnerOffset);
     }
 
-    CARSFX_Container*& ActiveOwner()
+    CARSFX_Container*& GetActiveOwner()
     {
-        return Field<CARSFX_Container*>(this, ActiveOwnerOffset);
+        return GetField<CARSFX_Container*>(this, ActiveOwnerOffset);
     }
 
-    CARSFX_Container* ActiveOwner() const
+    CARSFX_Container* GetActiveOwner() const
     {
-        return Field<CARSFX_Container*>(this, ActiveOwnerOffset);
+        return GetField<CARSFX_Container*>(this, ActiveOwnerOffset);
     }
 
-    AudioVoice*& Voice()
+    AudioVoice*& GetVoice()
     {
-        return Field<AudioVoice*>(this, VoiceOffset);
+        return GetField<AudioVoice*>(this, VoiceOffset);
     }
 
-    AudioVoice* Voice() const
+    AudioVoice* GetVoice() const
     {
-        return Field<AudioVoice*>(this, VoiceOffset);
+        return GetField<AudioVoice*>(this, VoiceOffset);
     }
 
-    float& ModeChangeTimer()
+    float& GetModeChangeTimer()
     {
-        return Field<float>(this, ModeChangeTimerOffset);
+        return GetField<float>(this, ModeChangeTimerOffset);
     }
 
-    int& CachedMode()
+    int& GetCachedMode()
     {
-        return Field<int>(this, CachedModeOffset);
+        return GetField<int>(this, CachedModeOffset);
     }
 
-    int CachedMode() const
+    int GetCachedMode() const
     {
-        return Field<int>(this, CachedModeOffset);
+        return GetField<int>(this, CachedModeOffset);
     }
 
-    int& PreviousMode()
+    int& GetPreviousMode()
     {
-        return Field<int>(this, PreviousModeOffset);
+        return GetField<int>(this, PreviousModeOffset);
     }
 };
 
@@ -490,74 +490,74 @@ public:
     static constexpr std::size_t AudioFrameSecondsOffset = 0x40u;
     static constexpr std::size_t MinimumReadableSize = 0x44u;
 
-    CARSFX_Context* Context() const
+    CARSFX_Context* GetContext() const
     {
-        return Field<CARSFX_Context*>(this, ContextOffset);
+        return GetField<CARSFX_Context*>(this, ContextOffset);
     }
 
-    int Channel() const
+    int GetChannel() const
     {
-        return Field<int>(this, ChannelOffset);
+        return GetField<int>(this, ChannelOffset);
     }
 
-    int OwnerType() const
+    int GetOwnerType() const
     {
-        return Field<int>(this, OwnerTypeOffset);
+        return GetField<int>(this, OwnerTypeOffset);
     }
 
-    CARSFX_Component*& PrimaryComponents()
+    CARSFX_Component*& GetPrimaryComponents()
     {
-        return Field<CARSFX_Component*>(this, PrimaryComponentsOffset);
+        return GetField<CARSFX_Component*>(this, PrimaryComponentsOffset);
     }
 
-    CARSFX_Component* PrimaryComponents() const
+    CARSFX_Component* GetPrimaryComponents() const
     {
-        return Field<CARSFX_Component*>(this, PrimaryComponentsOffset);
+        return GetField<CARSFX_Component*>(this, PrimaryComponentsOffset);
     }
 
-    CARSFX_Component*& ActiveComponents()
+    CARSFX_Component*& GetActiveComponents()
     {
-        return Field<CARSFX_Component*>(this, ActiveComponentsOffset);
+        return GetField<CARSFX_Component*>(this, ActiveComponentsOffset);
     }
 
-    CARSFX_Component* ActiveComponents() const
+    CARSFX_Component* GetActiveComponents() const
     {
-        return Field<CARSFX_Component*>(this, ActiveComponentsOffset);
+        return GetField<CARSFX_Component*>(this, ActiveComponentsOffset);
     }
 
-    int& ActiveComponentCount()
+    int& GetActiveComponentCount()
     {
-        return Field<int>(this, ActiveComponentCountOffset);
+        return GetField<int>(this, ActiveComponentCountOffset);
     }
 
-    int ActiveComponentCount() const
+    int GetActiveComponentCount() const
     {
-        return Field<int>(this, ActiveComponentCountOffset);
+        return GetField<int>(this, ActiveComponentCountOffset);
     }
 
-    int PrimaryComponentCount() const
+    int GetPrimaryComponentCount() const
     {
-        return Field<int>(this, PrimaryComponentCountOffset);
+        return GetField<int>(this, PrimaryComponentCountOffset);
     }
 
-    VehicleAudioState*& State()
+    VehicleAudioState*& GetState()
     {
-        return Field<VehicleAudioState*>(this, StateOffset);
+        return GetField<VehicleAudioState*>(this, StateOffset);
     }
 
-    VehicleAudioState* State() const
+    VehicleAudioState* GetState() const
     {
-        return Field<VehicleAudioState*>(this, StateOffset);
+        return GetField<VehicleAudioState*>(this, StateOffset);
     }
 
-    std::uint8_t Active() const
+    std::uint8_t GetActive() const
     {
-        return Field<std::uint8_t>(this, ActiveOffset);
+        return GetField<std::uint8_t>(this, ActiveOffset);
     }
 
-    float AudioFrameSeconds() const
+    float GetAudioFrameSeconds() const
     {
-        return Field<float>(this, AudioFrameSecondsOffset);
+        return GetField<float>(this, AudioFrameSecondsOffset);
     }
 };
 } // namespace game

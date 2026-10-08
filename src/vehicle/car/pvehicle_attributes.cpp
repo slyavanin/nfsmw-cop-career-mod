@@ -1,4 +1,4 @@
-#include "vehicle/customization/pvehicle_attributes.hpp"
+#include "vehicle/car/pvehicle_attributes.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/mw05/native.hpp"
@@ -22,7 +22,7 @@ PVehicleAttributes::PVehicleAttributes(std::uint32_t key)
         return;
     }
     using Construct = void(CPA_THISCALL*)(void*, std::uint32_t, void*, unsigned);
-    GameMemory::RebasedFunction<Construct>(game::address::function::ConstructPVehicleAttributes)(
+    GameMemory::GetRebasedFunction<Construct>(game::address::function::ConstructPVehicleAttributes)(
         m_storage.data(),
         key,
         nullptr,
@@ -38,22 +38,22 @@ PVehicleAttributes::~PVehicleAttributes()
         return;
     }
     using Destroy = void(CPA_THISCALL*)(void*);
-    GameMemory::RebasedFunction<Destroy>(game::address::function::DestroyAttributeInstance)(m_storage.data());
+    GameMemory::GetRebasedFunction<Destroy>(game::address::function::DestroyAttributeInstance)(m_storage.data());
 }
 
 bool PVehicleAttributes::ReadModelNameHash(std::uint32_t& hash) const
 {
     using Layout = game::mw05::VehicleCustomization;
-    if (!m_constructed || !game::Field<void*>(m_storage.data(), Layout::AttributeCollection))
+    if (!m_constructed || !game::GetField<void*>(m_storage.data(), Layout::AttributeCollection))
     {
         return false;
     }
-    auto* data = game::Field<void*>(m_storage.data(), Layout::AttributeData);
+    auto* data = game::GetField<void*>(m_storage.data(), Layout::AttributeData);
     if (!GameMemory::IsReadable(data, Layout::AttributeDataExtent))
     {
         return false;
     }
-    auto* model = game::Field<void*>(data, Layout::ModelName);
+    auto* model = game::GetField<void*>(data, Layout::ModelName);
     if (!GameMemory::IsReadable(model, 4) || !GameMemory::MatchesCode(
             Layout::ModelNameHash,
             Layout::ModelNameHashSignature
@@ -62,7 +62,7 @@ bool PVehicleAttributes::ReadModelNameHash(std::uint32_t& hash) const
         return false;
     }
     using Hash = std::uint32_t(CPA_CDECL*)(const void*);
-    hash = GameMemory::RebasedFunction<Hash>(Layout::ModelNameHash)(model);
+    hash = GameMemory::GetRebasedFunction<Hash>(Layout::ModelNameHash)(model);
     return true;
 }
 } // namespace cpa::nfs

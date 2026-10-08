@@ -7,116 +7,10 @@
 #include "platform/code_patch.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/mw05/executable_profile.hpp"
-#include "pursuit/perpetrator.hpp"
-#include "platform/calling_conventions.hpp"
-#include <array>
 
 namespace cpa::hooks
 {
 using namespace cpa::profile;
-
-namespace
-{
-native::Attrib::Gen::pursuitlevels* CPA_FASTCALL HelicopterTargetLevelProfile(
-    nfs::IPerpetratorView::NativeType* perpetrator,
-    void*
-)
-{
-    // A helicopter may observe a police/civilian object or a detached target.
-    // A live helicopter pursuit does not imply that this object has IPerpetrator.
-    return nfs::IPerpetratorView(perpetrator).GetLevelProfile();
-}
-}
-
-bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
-{
-    static bool installed = false;
-    if (installed)
-    {
-        return true;
-    }
-    constexpr auto address = game::address::callsite::HelicopterTargetLevelProfile;
-    // mov eax,[esi]; mov ecx,esi; call [eax+10h]. Replace all three whole
-    // instructions with mov ecx,esi; call fastcall(perp, unused). Both calls
-    // have no stack arguments and return the profile in EAX. The existing
-    // null-result branch at 41713E selects the native 250-unit default range.
-
-    if (!GameMemory::MatchesCode(
-        address + sizeof(game::mw05::PursuitHooks::HelicopterTargetLevelProfileSignature),
-        game::mw05::PursuitHooks::HelicopterTargetLevelContinuationSignature
-    ))
-    {
-        DebugWrite("helicopter visibility guard: unsupported native continuation");
-        return false;
-    }
-    std::array<std::uint8_t, sizeof(game::mw05::PursuitHooks::HelicopterTargetLevelProfileSignature)> replacement{
-        0x8B,
-        0xCE,
-        0xE8
-    };
-    const auto displacement = static_cast<std::int32_t>(
-        reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) - GameMemory::Rebase(address) - replacement.
-        size());
-    std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
-    installed = CodePatcher::Patch(
-        address,
-        game::mw05::PursuitHooks::HelicopterTargetLevelProfileSignature,
-        replacement.data(),
-        replacement.size(),
-        false
-    );
-    DebugWrite(
-        installed
-            ? "helicopter visibility guard installed: absent perpetrator uses native default range"
-            : "helicopter visibility guard installation failed"
-    );
-    return installed;
-}
-
-bool GameHookInstaller::InstallHelicopterPursuitProfileGuard()
-{
-    static bool installed = false;
-    if (installed)
-    {
-        return true;
-    }
-    constexpr auto address = game::address::callsite::HelicopterPursuitLevelProfile;
-    // 412F6A resolves IPerpetrator, but the native call dereferences even a
-    // null result (also explicitly produced at 412F71). The police player
-    // has no perpetrator. Preserve the existing null-profile exit at 412F7C.
-    // mov edx,[eax]; mov ecx,eax; call [edx+10h] -> mov ecx,eax; call guard.
-
-    if (!GameMemory::MatchesCode(
-        address + sizeof(game::mw05::PursuitHooks::HelicopterPursuitLevelProfileSignature),
-        game::mw05::PursuitHooks::HelicopterPursuitLevelContinuationSignature
-    ))
-    {
-        DebugWrite("helicopter pursuit profile guard: unsupported native continuation");
-        return false;
-    }
-    std::array<std::uint8_t, sizeof(game::mw05::PursuitHooks::HelicopterPursuitLevelProfileSignature)> replacement{
-        0x8B,
-        0xC8,
-        0xE8
-    };
-    const auto displacement = static_cast<std::int32_t>(
-        reinterpret_cast<std::uintptr_t>(&HelicopterTargetLevelProfile) - GameMemory::Rebase(address) - replacement.
-        size());
-    std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
-    installed = CodePatcher::Patch(
-        address,
-        game::mw05::PursuitHooks::HelicopterPursuitLevelProfileSignature,
-        replacement.data(),
-        replacement.size(),
-        false
-    );
-    DebugWrite(
-        installed
-            ? "helicopter pursuit profile guard installed: absent perpetrator uses native skip"
-            : "helicopter pursuit profile guard installation failed"
-    );
-    return installed;
-}
 
 bool GameHookInstaller::InstallScriptSpawnCopDetour()
 {
@@ -127,7 +21,7 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::ScriptSpawnCop));
     if (!GameMemory::MatchesBytes(target, kExpectedScriptSpawnCopPrologue))
     {
-        DebugWrite("script SpawnCop signature mismatch; spawn-origin redirect disabled");
+        WriteDebug("script SpawnCop signature mismatch; spawn-origin redirect disabled");
         return false;
     }
 
@@ -144,7 +38,7 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
     }
 
     m_hooks.m_bScriptSpawnCopInstalled = true;
-    DebugWrite("script SpawnCop origin redirected to focused AI racer");
+    WriteDebug("script SpawnCop origin redirected to focused AI racer");
     return true;
 }
 
@@ -153,7 +47,7 @@ bool GameHookInstaller::InstallSetCopGoalDetour()
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::SetAiCopPursuitGoal));
     if (!GameMemory::MatchesBytes(target, kExpectedSetCopGoalPrologue))
     {
-        DebugWrite("SetAICopPursuitGoal signature mismatch; fallback disabled");
+        WriteDebug("SetAICopPursuitGoal signature mismatch; fallback disabled");
         return false;
     }
     constexpr std::size_t stolenSize = sizeof(kExpectedSetCopGoalPrologue);
@@ -167,7 +61,7 @@ bool GameHookInstaller::InstallSetCopGoalDetour()
     {
         return false;
     }
-    DebugWrite("cop-goal fallback hook installed");
+    WriteDebug("cop-goal fallback hook installed");
     return true;
 }
 
@@ -181,7 +75,7 @@ bool GameHookInstaller::InstallFindInterfaceHook()
     constexpr std::size_t stolenSize = sizeof(kExpectedFindInterfacePrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedFindInterfacePrologue, stolenSize))
     {
-        DebugWrite("FindInterface signature mismatch; player IPursuitAI disabled");
+        WriteDebug("FindInterface signature mismatch; player IPursuitAI disabled");
         return false;
     }
     if (!m_callbacks.PrepareInterfaces())
@@ -200,7 +94,7 @@ bool GameHookInstaller::InstallFindInterfaceHook()
     }
 
     m_hooks.m_bFindInterfaceInstalled = true;
-    DebugWrite("player vehicle police-role interface adapters installed");
+    WriteDebug("player vehicle police-role interface adapters installed");
     return true;
 }
 
@@ -222,7 +116,7 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
             sizeof(kExpectedCopManagerTaskAddCall)
         ) != 0)
     {
-        DebugWrite("AICopManager pursuit creation mismatch; " "AICopManager AddVehicle synchronization disabled");
+        WriteDebug("AICopManager pursuit creation mismatch; " "AICopManager AddVehicle synchronization disabled");
         return false;
     }
 
@@ -264,13 +158,13 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
 
     m_hooks.m_pCopManagerAddVehicleStub = stub;
     m_hooks.m_bCopManagerAddVehicleInstalled = true;
-    DebugWrite("AICopManager AddVehicle callsite synchronization installed");
+    WriteDebug("AICopManager AddVehicle callsite synchronization installed");
     return true;
 }
 
 bool GameHookInstaller::InstallCopManagerUpdateHook()
 {
-    if (!InstallHelicopterPerpetratorGuard() || !InstallHelicopterPursuitProfileGuard())
+    if (!InstallHelicopterTargetGuards())
     {
         return false;
     }
@@ -288,7 +182,7 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
     constexpr std::size_t stolenSize = sizeof(kExpectedCopManagerUpdatePrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedCopManagerUpdatePrologue, stolenSize))
     {
-        DebugWrite("AICopManager update signature mismatch; " "late pursuit broker disabled");
+        WriteDebug("AICopManager update signature mismatch; " "late pursuit broker disabled");
         return false;
     }
 
@@ -304,7 +198,7 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
     }
 
     m_hooks.m_bCopManagerUpdateInstalled = true;
-    DebugWrite("late AICopManager pursuit-request broker installed");
+    WriteDebug("late AICopManager pursuit-request broker installed");
     return true;
 }
 
@@ -341,11 +235,11 @@ bool GameHookInstaller::InstallPursuitContingentPolicy()
         false
     ))
     {
-        DebugWrite("pursuit contingent signature mismatch; native reinforcement policy unavailable");
+        WriteDebug("pursuit contingent signature mismatch; native reinforcement policy unavailable");
         return false;
     }
     m_hooks.m_bPursuitContingentPolicyInstalled = true;
-    DebugWrite("native reinforcement contingent uses each AI target's Heat profile in police mode");
+    WriteDebug("native reinforcement contingent uses each AI target's Heat profile in police mode");
     return true;
 }
 
@@ -363,7 +257,7 @@ bool GameHookInstaller::InstallReinforcementObservation()
                                               m_hooks.m_pPursuitCopRequestTrampoline
                                           )))
     {
-        DebugWrite("native CopRequest observation unavailable");
+        WriteDebug("native CopRequest observation unavailable");
         return false;
     }
     if (!m_hooks.m_pPlacePursuitCop && (!m_callbacks.HookPlacePursuitCop || !
@@ -376,7 +270,7 @@ bool GameHookInstaller::InstallReinforcementObservation()
                                             m_hooks.m_pPlacePursuitCopTrampoline
                                         )))
     {
-        DebugWrite("native cop placement observation unavailable");
+        WriteDebug("native cop placement observation unavailable");
         return false;
     }
     return true;
@@ -400,7 +294,7 @@ bool GameHookInstaller::InstallPursuitSupportRequestHook()
             sizeof(kExpectedPursuitSupportRequestPrologue)
         ) != 0)
     {
-        DebugWrite("IPursuit support-request signature mismatch; " "native police reinforcement bridge disabled");
+        WriteDebug("IPursuit support-request signature mismatch; " "native police reinforcement bridge disabled");
         return false;
     }
 
@@ -415,7 +309,7 @@ bool GameHookInstaller::InstallPursuitSupportRequestHook()
     VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
     m_hooks.m_bPursuitSupportRequestInstalled = true;
-    DebugWrite("native IPursuit reinforcement-request bridge installed");
+    WriteDebug("native IPursuit reinforcement-request bridge installed");
     return true;
 }
 } // namespace cpa::hooks

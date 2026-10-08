@@ -36,16 +36,6 @@ public:
         return m_nItem != nfs::CMainMenuFramework::InvalidItem;
     }
 
-    bool HasPoliceCareerIntent() const
-    {
-        return m_bPoliceCareerIntent;
-    }
-
-    bool HasActivePoliceCareer() const
-    {
-        return m_bPoliceCareerIntent && m_pProfile && m_pProfile->HasActivePoliceProfile();
-    }
-
     void RefreshActiveProfile();
 
 private:
@@ -83,8 +73,6 @@ private:
     void AdvanceSummaryPage();
     void BuildSummaryPage();
     bool EnterNativeCareerFrontendMode();
-    bool SwitchToPoliceBranch();
-    void SwitchToRacerBranch();
     void RefreshLocalizedText();
     void Log(const char* szMessage) const;
 
@@ -94,7 +82,6 @@ private:
     CFrontendCareer* m_pFrontendCareer = nullptr;
     TLog m_pLog = nullptr;
     nfs::CMainMenuFramework::TItemHandle m_nItem = nfs::CMainMenuFramework::InvalidItem;
-    bool m_bPoliceCareerIntent = false;
     bool m_bCareerSwitchPending = false;
     bool m_bSubMenuPresentationLogged = false;
     bool m_bPrologueWarningOpen = false;

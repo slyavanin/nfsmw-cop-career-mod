@@ -28,12 +28,12 @@ native::Attrib::Gen::pursuitlevels* CPA_THISCALL CPlatformSystem::HookContingent
 
 bool CPA_THISCALL CPlatformSystem::HookContingentUsesHeatBudget(native::IPursuit* pursuit)
 {
-    return g_pGame->pPursuit->pBackup->ContingentUsesHeatBudget(pursuit);
+    return g_pGame->pPursuit->pBackup->UsesContingentHeatBudget(pursuit);
 }
 
 const char* CPA_THISCALL CPlatformSystem::HookPursuitCopRequest(native::IPursuit* pursuit)
 {
-    const char* model = g_pGame->pPlatform->Hooks().m_pPursuitCopRequest(pursuit);
+    const char* model = g_pGame->pPlatform->GetHooks().m_pPursuitCopRequest(pursuit);
     g_pGame->pPursuit->pBackup->ObserveCopRequest(pursuit, model);
     return model;
 }
@@ -44,7 +44,7 @@ bool CPA_THISCALL CPlatformSystem::HookPlacePursuitCop(
     native::IVehicle* vehicle
 )
 {
-    const bool placed = g_pGame->pPlatform->Hooks().m_pPlacePursuitCop(manager, pursuit, vehicle);
+    const bool placed = g_pGame->pPlatform->GetHooks().m_pPlacePursuitCop(manager, pursuit, vehicle);
     g_pGame->pPursuit->pBackup->ObserveCopPlacement(pursuit, placed);
     return placed;
 }

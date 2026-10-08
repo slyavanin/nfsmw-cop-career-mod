@@ -5,7 +5,7 @@
 
 #include "vehicle/vehicle.hpp"
 #include "world/world_vehicle_ref.hpp"
-#include "vehicle/customization/vehicle_customization.hpp"
+#include "vehicle/car/customization/car_customization.hpp"
 
 namespace cpa
 {
@@ -37,7 +37,7 @@ public:
         m_milestoneRacer = {};
     }
 
-    WorldVehicleRef MilestoneRacer() const;
+    WorldVehicleRef GetMilestoneRacer() const;
     void Update(const nfs::IVehicleView& player, bool enabled, bool paused, std::uint32_t now);
     bool KeepsVehicle(const nfs::IVehicleView& vehicle) const;
 
@@ -58,7 +58,7 @@ private:
         RacerState state = RacerState::Empty;
         std::uint32_t distantSince = 0;
         std::uint32_t nextPlacement = 0;
-        nfs::VehicleCustomization customization;
+        nfs::CarCustomization customization;
 
         void Reset()
         {

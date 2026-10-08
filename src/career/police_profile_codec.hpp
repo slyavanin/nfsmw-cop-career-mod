@@ -28,6 +28,6 @@ public:
         const CPoliceCareerProfile::SState& state,
         Buffer& output
     );
-    static std::uint32_t Checksum(const void* data, std::size_t size);
+    static std::uint32_t CalculateChecksum(const void* data, std::size_t size);
 };
 } // namespace cpa::career

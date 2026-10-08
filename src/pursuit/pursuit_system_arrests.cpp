@@ -29,7 +29,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstddef>
-#include <cstdio>
 #include <cstring>
 
 namespace cpa::runtime
@@ -59,7 +58,7 @@ bool CommitRacerBust(const IVehicleView& vehicle)
     {
         return false;
     }
-    return state.Ready() && state.Commit();
+    return state.IsReady() && state.Commit();
 }
 }
 
@@ -70,10 +69,10 @@ void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint3
     {
         flags &= ~game::vehicle_stop::ForceStop;
     }
-    for (int i = 0; i < Pursuit().TargetCount(); ++i)
+    for (int i = 0; i < m_targeting.m_targets.GetTargetCount(); ++i)
     {
-        const auto& target = Pursuit().GetTargets()[i];
-        if (target.vehicle == vehicle && target.arrestedInFreeRoam && m_targeting.IsCurrentWorldTarget(target, false))
+        const auto& target = m_targeting.m_targets.GetTargets()[i];
+        if (target.vehicle.GetNativeVehicle() == vehicle && target.arrestedInFreeRoam && m_targeting.IsCurrentWorldTarget(target, false))
         {
             // Native AI cleanup may release the stop on every update.
             // Preserve arrest bits, but allow other stop owners to release theirs.
@@ -81,7 +80,7 @@ void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint3
             break;
         }
     }
-    g_pGame->pPlatform->Hooks().m_pVehicleForceStopOff(vehicle, flags);
+    g_pGame->pPlatform->GetHooks().m_pVehicleForceStopOff(vehicle, flags);
 }
 
 void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
@@ -98,10 +97,10 @@ void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
             driveTask.GetRigidBody().StopMotion();
             return;
         }
-        for (int i = 0; i < Pursuit().TargetCount(); ++i)
+        for (int i = 0; i < m_targeting.m_targets.GetTargetCount(); ++i)
         {
-            auto& target = Pursuit().GetTargets()[i];
-            if (target.vehicle != vehicle || !target.arrestedInFreeRoam || !m_targeting.IsCurrentWorldTarget(
+            auto& target = m_targeting.m_targets.GetTargets()[i];
+            if (target.vehicle.GetNativeVehicle() != vehicle || !target.arrestedInFreeRoam || !m_targeting.IsCurrentWorldTarget(
                     target,
                     false
                 ))
@@ -152,27 +151,27 @@ void CPursuitSystem::ResetBustedAiStopState()
 
 void CPursuitSystem::FormatPoliceTargetLabel(const PursuitTargetContext& target, char* text, std::size_t size)
 {
-    const char* name = g_pGame->pVehicles->GetVehicle(target.vehicle).GetDisplayName();
+    const char* name = target.vehicle.GetDisplayName();
     if (!name || !*name)
     {
         name = "RACER";
     }
-    if (!g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
+    if (!g_pGame->pCareer->HasActivePoliceCareer())
     {
         lstrcpynA(text, name, static_cast<int>(size));
         return;
     }
-    const auto experience = g_pGame->pCareer->PoliceCareerProfile().State().nExperience;
-    const auto reward = g_pGame->pCareer->pProgression->ArrestExperience(ArrestRewardHeat(target));
+    const auto experience = g_pGame->pCareer->GetPoliceCareerProfile().GetState().nExperience;
+    const auto reward = g_pGame->pCareer->pProgression->GetArrestExperience(GetArrestRewardHeat(target));
     const auto available = g_pGame->pCareer->pProgression->AddExperience(experience, reward) - experience;
     std::snprintf(text, size, "%s  +%lu XP", name, static_cast<unsigned long>(available));
 }
 
 void CPursuitSystem::EnforceFreeRoamArrests(DWORD now)
 {
-    for (int index = 0; index < m_pursuit.TargetCount(); ++index)
+    for (int index = 0; index < m_targeting.m_targets.GetTargetCount(); ++index)
     {
-        auto& target = m_pursuit.GetTargets()[index];
+        auto& target = m_targeting.m_targets.GetTargets()[index];
         if (!target.arrestedInFreeRoam || target.despawnRequested || !m_targeting.IsCurrentWorldTarget(target, false) ||
             static_cast<LONG>(target.nextArrestStopEnforcement - now) > 0)
         {
@@ -183,14 +182,14 @@ void CPursuitSystem::EnforceFreeRoamArrests(DWORD now)
         if (now - target.arrestedAt >= kArrestedVehicleDespawnDelayMs && g_pGame->pRace->GetStatus().IsFreeroam())
         {
             target.despawnRequested = true;
-            if (g_pGame->pVehicles->GetSimable(target.simable).RequestDespawn())
+            if (target.vehicle.RequestDespawn())
             {
                 g_pGame->pPlatform->LogMessage("FREE ROAM arrested racer queued for native despawn after 60 seconds");
                 continue;
             }
             target.despawnRequested = false;
         }
-        if (!g_pGame->pVehicles->GetVehicle(target.vehicle).ForceStopOn(game::vehicle_stop::ArrestedFreeRoam))
+        if (!nfs::IVehicleView(target.vehicle.GetNativeVehicle()).ForceStopOn(game::vehicle_stop::ArrestedFreeRoam))
         {
             continue;
         }
@@ -202,8 +201,8 @@ void CPursuitSystem::EnforceFreeRoamArrests(DWORD now)
                 line,
                 "native IVehicle::ForceStopOn(ForceStop|InstantStop) " "latched for "
                 "FREE ROAM arrest: target=%p vehicle=%p " "world=%lu",
-                target.simable,
-                target.vehicle,
+                target.vehicle.GetNativeSimable(),
+                target.vehicle.GetNativeVehicle(),
                 static_cast<unsigned long>(target.worldGeneration)
             );
             g_pGame->pPlatform->LogMessage(line);
@@ -212,13 +211,12 @@ void CPursuitSystem::EnforceFreeRoamArrests(DWORD now)
     }
 }
 
-float CPursuitSystem::ArrestRewardHeat(const PursuitTargetContext& target)
+float CPursuitSystem::GetArrestRewardHeat(const PursuitTargetContext& target)
 {
-    const float heat = g_pGame->pAI->FindPerpetrator(g_pGame->pVehicles->GetVehicle(target.vehicle)).GetHeat();
-    if (cpa::nfs::IsCompletedPursuit(
-            g_pGame->pAI->GetPursuit(target.pursuit).GetPursuitStatus(),
-            g_pGame->pAI->GetPursuit(target.pursuit).IsPerpBusted()
-        ) && target.lastPursuitHeat >= 1.0f)
+    const auto pursuitView = GetPursuit(target.pursuit);
+    const float heat = target.vehicle.GetPerpetrator().GetHeat();
+    if (cpa::nfs::IsCompletedPursuit(pursuitView.GetPursuitStatus(), pursuitView.IsPerpBusted())
+        && target.lastPursuitHeat >= 1.0f)
     {
         return target.lastPursuitHeat;
     }
@@ -230,23 +228,23 @@ void CPursuitSystem::RecordPlayerArrest(const PursuitTargetContext& target, floa
     PoliceArrestEvent event{};
     event.target = target.worldVehicle;
     event.heat = heat;
-    const char* displayName = g_pGame->pVehicles->GetVehicle(target.vehicle).GetDisplayName();
+    const char* displayName = target.vehicle.GetDisplayName();
     lstrcpynA(event.displayName, displayName && *displayName ? displayName : "RACER", sizeof(event.displayName));
     event.awardedExperience = g_pGame->pCareer->pGarage->RecordCurrentVehicleArrest(heat);
-    if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() && g_pGame->pCareer->PoliceCareerProfile().
-        HasActivePoliceProfile() && (!g_pGame->pRace->GetStatus().IsRacing() || g_pGame->pRace->GetStatus().GetContext()
-                                     == nfs::RaceContext::Career))
+    const auto race = g_pGame->pRace->GetStatus();
+    if (g_pGame->pCareer->HasActivePoliceCareer() && g_pGame->pCareer->GetPoliceCareerProfile().HasActivePoliceProfile()
+        && (!race.IsRacing() || race.GetContext() == nfs::RaceContext::Career))
     {
-        auto& profile = g_pGame->pCareer->PoliceCareerProfile();
-        const auto before = profile.State();
+        auto& profile = g_pGame->pCareer->GetPoliceCareerProfile();
+        const auto before = profile.GetState();
         const auto completed = profile.RecordMilestoneArrest(
             target.milestoneProfile,
             target.milestoneBin,
             target.milestoneArrest
         );
         event.completedMilestones = completed;
-        const auto after = profile.State();
-        const auto index = PoliceCampaignDirector::CaseIndexForBin(target.milestoneBin);
+        const auto after = profile.GetState();
+        const auto index = PoliceCampaignDirector::GetCaseIndexForBin(target.milestoneBin);
         char diagnostic[320]{};
         std::snprintf(
             diagnostic,
@@ -256,7 +254,7 @@ void CPursuitSystem::RecordPlayerArrest(const PursuitTargetContext& target, floa
             static_cast<unsigned>(target.milestoneArrest.assignment),
             static_cast<unsigned>(target.milestoneBin),
             static_cast<unsigned>(after.nCurrentBin),
-            target.milestoneProfile == profile.ActiveIdentity() ? 1u : 0u,
+            target.milestoneProfile == profile.GetActiveIdentity() ? 1u : 0u,
             static_cast<double>(target.milestoneArrest.seconds),
             index < PoliceCampaignCaseCount ? static_cast<unsigned>(before.nQuickMilestoneArrests[index]) : 0u,
             index < PoliceCampaignCaseCount ? static_cast<unsigned>(after.nQuickMilestoneArrests[index]) : 0u,
@@ -277,14 +275,14 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     // Retain physical arrests independently of the active pursuit. Native
     // GRacerInfo may already be busted when target selection detaches it.
     const auto race = g_pGame->pRace->GetStatus();
-    for (int index = 0; index < m_pursuit.TargetCount(); ++index)
+    for (int index = 0; index < m_targeting.m_targets.GetTargetCount(); ++index)
     {
-        auto& target = m_pursuit.GetTargets()[index];
+        auto& target = m_targeting.m_targets.GetTargets()[index];
         if (target.source == EPursuitTargetSource::Race && !target.arrestedInFreeRoam && m_targeting.
             IsCurrentWorldTarget(target, false) && (
-                race.FindRacer(target.simable).IsBusted() || g_pGame->pRace->Race().IsArrestedOpponent(
+                race.FindRacer(target.vehicle.GetNativeSimable()).IsBusted() || g_pGame->pRace->GetRace().IsArrestedOpponent(
                     race.GetParameters(),
-                    target.simable
+                    target.vehicle.GetNativeSimable()
                 )))
         {
             target.arrestedInFreeRoam = true;
@@ -294,11 +292,10 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         }
     }
     EnforceFreeRoamArrests(now);
-    native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
-    const bool busted = g_pGame->pPlayer->Session().IsActive() && g_pGame->pAI->GetPursuit(pursuit).IsValid() && (
-                            debugArrest || g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->GetPursuit(
-                                pursuit
-                            ).GetPursuitStatus() == PursuitStatus::Busted);
+    native::IPursuit* pursuit = ReadStatus().activePursuit;
+    const auto pursuitView = GetPursuit(pursuit);
+    const bool busted = ReadStatus().IsActive() && pursuitView.IsValid()
+        && (debugArrest || pursuitView.IsPerpBusted() || pursuitView.GetPursuitStatus() == PursuitStatus::Busted);
     if (!busted)
     {
         ResetBustedAiStopState();
@@ -308,25 +305,25 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
 
     g_pGame->pSound->SuppressLostVisualUntil(now + kLostVisualHandoffSuppressionMs);
 
-    auto* target = m_targeting.FindPursuitTarget(g_pGame->pPlayer->Session().activeTarget);
-    if (!target || target->worldGeneration != g_pGame->pPlayer->Session().activeWorldGeneration || !m_targeting.
-        IsCurrentWorldTarget(*target))
+    auto* target = m_targeting.FindMutableTarget(ReadStatus().activeTarget);
+    if (!target || target->worldGeneration != ReadStatus().activeWorldGeneration
+        || !m_targeting.IsCurrentWorldTarget(*target))
     {
         g_pGame->pPlatform->LogMessage("busted target ignored: no longer belongs to current world");
         ResetBustedAiStopState();
         EnforceFreeRoamArrests(now);
         return;
     }
-    if (m_pursuit.GetArrest().m_pTarget != target->simable || m_pursuit.GetArrest().m_nTargetWorldGeneration != target->
+    if (m_pursuit.GetArrest().m_pTarget != target->vehicle.GetNativeSimable() || m_pursuit.GetArrest().m_nTargetWorldGeneration != target->
         worldGeneration)
     {
         ResetBustedAiStopState();
-        m_pursuit.GetArrest().m_pTarget = target->simable;
+        m_pursuit.GetArrest().m_pTarget = target->vehicle.GetNativeSimable();
         m_pursuit.GetArrest().m_nTargetWorldGeneration = target->worldGeneration;
     }
     if (debugArrest)
     {
-        if (target->arrestedInFreeRoam || g_pGame->pRace->IsResolvedRaceOpponent(target->simable))
+        if (target->arrestedInFreeRoam || g_pGame->pRace->IsResolvedRaceOpponent(target->vehicle.GetNativeSimable()))
         {
             return;
         }
@@ -335,13 +332,13 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         // reward accounting, stop enforcement and race resolution stay shared.
         m_pursuit.GetArrest().m_dwNextStopGoal = 0;
     }
-    const float arrestHeat = ArrestRewardHeat(*target);
+    const float arrestHeat = GetArrestRewardHeat(*target);
     // Refresh the terminal facts before CommitRacerBust/DetachPlayerFromPursuit
     // can release the task. Periodic targeting snapshots may be one tick old.
     float duration = -1.0f;
     int losses = -1;
-    if (target->milestonePursuit == pursuit && target->milestoneJoinedAt >= 0.0f && g_pGame->pAI->GetPursuit(pursuit).
-        ReadOutcomeStatistics(duration, losses))
+    if (target->milestonePursuit == pursuit && target->milestoneJoinedAt >= 0.0f
+        && pursuitView.ReadOutcomeStatistics(duration, losses))
     {
         if (std::isfinite(duration) && duration >= target->milestoneJoinedAt)
         {
@@ -358,13 +355,13 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         }
         target->milestoneArrest.heat = arrestHeat;
     }
-    const bool raceArrest = target->source == EPursuitTargetSource::Race && g_pGame->pRace->PoliceArrestRaceActive() &&
-                            g_pGame->pRace->RaceParameters() != nullptr;
+    const bool raceArrest = target->source == EPursuitTargetSource::Race && g_pGame->pRace->IsPoliceArrestRaceActive() &&
+                            g_pGame->pRace->GetRaceParameters() != nullptr;
     if (!raceArrest)
     {
         if (target->source != EPursuitTargetSource::FreeRoam)
         {
-            g_pGame->pVehicles->GetVehicle(target->vehicle).ForceStopOn();
+            nfs::IVehicleView(target->vehicle.GetNativeVehicle()).ForceStopOn();
             return;
         }
         const bool firstLatch = !target->arrestedInFreeRoam;
@@ -385,14 +382,14 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         // leaves detection blocked by an otherwise valid terminal task.
         g_pGame->pSound->SynchronizePoliceRadioContext();
         DetachPlayerFromPursuit();
-        m_pursuit.PendingVehicle().Exchange(nullptr);
-        m_pursuit.FocusTarget() = nullptr;
-        m_pursuit.GetDetection() = {};
+        m_pursuit.GetPendingVehicle().Exchange(nullptr);
+        m_targeting.m_targets.GetFocusTarget() = nullptr;
+        m_targeting.m_targets.GetDetection().Reset();
         ClearStartPursuitRequest();
-        m_pursuitContinuation.Reset();
+        m_pursuit.m_continuation.Reset();
         m_backup.ResetPoliceBackupObservation();
         ResetBustedAiStopState();
-        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().StartPatrol();
+        g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().StartPatrol();
         g_pGame->pPlatform->LogMessage("FREE ROAM arrest completed; player returned to patrol");
         return;
     }
@@ -416,13 +413,13 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         target->actionableViolation = false;
     }
     EnforceFreeRoamArrests(now);
-    const auto racerVehicle = g_pGame->pVehicles->GetVehicle(target->vehicle);
+    const nfs::IVehicleView racerVehicle(target->vehicle.GetNativeVehicle());
     // CommitRacerBust can detach the native offender synchronously. Retain
     // the terminal radio state before that transition, as in free roam.
     g_pGame->pSound->SynchronizePoliceRadioContext();
     if (CommitRacerBust(racerVehicle))
     {
-        const bool recorded = g_pGame->pRace->RecordArrestedOpponent(g_pGame->pRace->RaceParameters(), target->simable);
+        const bool recorded = g_pGame->pRace->RecordArrestedOpponent(g_pGame->pRace->GetRaceParameters(), target->vehicle.GetNativeSimable());
         if (recorded)
         {
             RecordPlayerArrest(*target, arrestHeat);
@@ -433,10 +430,10 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
             line,
             "native racer arrest committed through " "IRacerBustState: target=%p vehicle=%p "
             "raceRecorded=%ld arrested=%ld",
-            target->simable,
-            target->vehicle,
+            target->vehicle.GetNativeSimable(),
+            target->vehicle.GetNativeVehicle(),
             recorded ? 1L : 0L,
-            g_pGame->pRace->Race().GetArrestedOpponentCount()
+            g_pGame->pRace->GetRace().GetArrestedOpponentCount()
         );
         g_pGame->pPlatform->LogMessage(line);
         m_pursuit.GetArrest().m_bStopGoalAssigned = true;
@@ -452,7 +449,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     }
     if (!m_pursuit.GetArrest().m_bStopGoalAssigned)
     {
-        const bool recorded = g_pGame->pRace->RecordArrestedOpponent(g_pGame->pRace->RaceParameters(), target->simable);
+        const bool recorded = g_pGame->pRace->RecordArrestedOpponent(g_pGame->pRace->GetRaceParameters(), target->vehicle.GetNativeSimable());
         if (recorded)
         {
             RecordPlayerArrest(*target, arrestHeat);
@@ -462,8 +459,8 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         wsprintfA(
             line,
             "native IVehicle::ForceStopOn used for race arrest " "fallback: target=%p vehicle=%p raceRecorded=%ld",
-            target->simable,
-            target->vehicle,
+            target->vehicle.GetNativeSimable(),
+            target->vehicle.GetNativeVehicle(),
             recorded ? 1L : 0L
         );
         g_pGame->pPlatform->LogMessage(line);

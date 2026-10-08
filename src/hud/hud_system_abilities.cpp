@@ -18,8 +18,8 @@ using namespace cpa::hooks;
 void CHudSystem::InstallAbilityKeyPatches()
 {
     m_abilityKeyPatcher.Update(
-        g_pGame->pPlatform->Configuration().m_abilityKeys,
-        sizeof(g_pGame->pPlatform->Configuration().m_abilityKeys) / sizeof(g_pGame->pPlatform->Configuration().
+        g_pGame->pPlatform->GetConfiguration().m_abilityKeys,
+        sizeof(g_pGame->pPlatform->GetConfiguration().m_abilityKeys) / sizeof(g_pGame->pPlatform->GetConfiguration().
             m_abilityKeys[0]),
         CPlatformSystem::LogMessage
     );

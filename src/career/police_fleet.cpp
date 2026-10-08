@@ -32,7 +32,7 @@ PoliceFleetProgression::PoliceFleetProgression() :
 {
 }
 
-PoliceFleetConfiguration PoliceFleetProgression::DefaultConfiguration()
+PoliceFleetConfiguration PoliceFleetProgression::GetDefaultConfiguration()
 {
     PoliceFleetConfiguration result{};
     for (std::size_t i = 0; i < kDefaultPoliceFleet.size(); ++i)
@@ -65,7 +65,7 @@ PoliceFleetConfiguration PoliceFleetProgression::DefaultConfiguration()
 bool PoliceFleetProgression::Configure(const PoliceFleetConfiguration& input)
 {
     auto configuration = input;
-    Instance().m_configuration.valid = false;
+    GetInstance().m_configuration.valid = false;
     if (!configuration.presets.empty())
     {
         const auto selected = std::find_if(
@@ -91,13 +91,13 @@ bool PoliceFleetProgression::Configure(const PoliceFleetConfiguration& input)
     // and retain an immediately available starter vehicle in slot zero.
     if (!configuration.valid || configuration.vehicles[0].rankIndex != 0 || !configuration.vehicles[0].modelName[0])
     {
-        Instance().m_configuration.valid = false;
+        GetInstance().m_configuration.valid = false;
         return false;
     }
     for (std::size_t i = 0; i < configuration.vehicles.size(); ++i)
     {
         const auto& vehicle = configuration.vehicles[i];
-        if (vehicle.rankIndex >= PoliceCareerProgression::Ranks().size() || vehicle.modelName.back() || !vehicle.
+        if (vehicle.rankIndex >= PoliceCareerProgression::GetRanks().size() || vehicle.modelName.back() || !vehicle.
             displayName[0] || vehicle.displayName.back() || !vehicle.russianDisplayName[0] || vehicle.russianDisplayName
             .back())
         {
@@ -154,47 +154,47 @@ bool PoliceFleetProgression::Configure(const PoliceFleetConfiguration& input)
                         return false;
         }
     }
-    auto& storage = Instance().m_configuration;
+    auto& storage = GetInstance().m_configuration;
     storage = configuration;
-    for (std::size_t i = 0; i < Instance().m_vehicles.size(); ++i)
+    for (std::size_t i = 0; i < GetInstance().m_vehicles.size(); ++i)
     {
         const auto& vehicle = storage.vehicles[i];
-        Instance().m_vehicles[i].modelName = vehicle.modelName.data();
-        Instance().m_vehicles[i].displayName = vehicle.displayName.data();
-        Instance().m_vehicles[i].russianDisplayName = vehicle.russianDisplayName.data();
-        Instance().m_vehicles[i].unlockAtBin = PoliceCareerProgression::Ranks()[vehicle.rankIndex].entryBin;
+        GetInstance().m_vehicles[i].modelName = vehicle.modelName.data();
+        GetInstance().m_vehicles[i].displayName = vehicle.displayName.data();
+        GetInstance().m_vehicles[i].russianDisplayName = vehicle.russianDisplayName.data();
+        GetInstance().m_vehicles[i].unlockAtBin = PoliceCareerProgression::GetRanks()[vehicle.rankIndex].entryBin;
     }
     return true;
 }
 
-const std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount>& PoliceFleetProgression::Vehicles()
+const std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount>& PoliceFleetProgression::GetVehicles()
 {
-    return Instance().m_vehicles;
+    return GetInstance().m_vehicles;
 }
 
 bool PoliceFleetProgression::IsConfigured()
 {
-    return Instance().m_configuration.valid;
+    return GetInstance().m_configuration.valid;
 }
 
-const std::vector<PoliceFleetConfiguration::Preset>& PoliceFleetProgression::Presets()
+const std::vector<PoliceFleetConfiguration::Preset>& PoliceFleetProgression::GetPresets()
 {
-    return Instance().m_configuration.presets;
+    return GetInstance().m_configuration.presets;
 }
 
-std::uint16_t PoliceFleetProgression::AvailableVehicleMask()
+std::uint16_t PoliceFleetProgression::GetAvailableVehicleMask()
 {
     std::uint16_t mask = 0;
-    for (std::size_t i = 0; i < Vehicles().size(); ++i)
-        if (Vehicles()[i].modelName && Vehicles()[i].modelName[0])
+    for (std::size_t i = 0; i < GetVehicles().size(); ++i)
+        if (GetVehicles()[i].modelName && GetVehicles()[i].modelName[0])
             mask |= 1u << i;
     return mask;
 }
 
-std::size_t PoliceFleetProgression::AvailableVehicleCount()
+std::size_t PoliceFleetProgression::GetAvailableVehicleCount()
 {
     std::size_t count = 0;
-    for (const auto& vehicle : Vehicles())
+    for (const auto& vehicle : GetVehicles())
         if (vehicle.modelName && vehicle.modelName[0])
             ++count;
     return count;
@@ -211,10 +211,10 @@ bool PoliceFleetProgression::IsUnlocked(std::uint8_t currentBin, const PoliceFle
            unlockAtBin;
 }
 
-std::size_t PoliceFleetProgression::UnlockedVehicleCount(std::uint8_t currentBin)
+std::size_t PoliceFleetProgression::GetUnlockedVehicleCount(std::uint8_t currentBin)
 {
     std::size_t count = 0;
-    for (const auto& vehicle : Vehicles())
+    for (const auto& vehicle : GetVehicles())
     {
         if (IsUnlocked(currentBin, vehicle))
         {
@@ -224,12 +224,12 @@ std::size_t PoliceFleetProgression::UnlockedVehicleCount(std::uint8_t currentBin
     return count;
 }
 
-std::uint16_t PoliceFleetProgression::UnlockedVehicleMask(std::uint8_t currentBin)
+std::uint16_t PoliceFleetProgression::GetUnlockedVehicleMask(std::uint8_t currentBin)
 {
     std::uint16_t mask = 0u;
-    for (std::size_t index = 0u; index < Vehicles().size(); ++index)
+    for (std::size_t index = 0u; index < GetVehicles().size(); ++index)
     {
-        if (IsUnlocked(currentBin, Vehicles()[index]))
+        if (IsUnlocked(currentBin, GetVehicles()[index]))
         {
             mask |= static_cast<std::uint16_t>(1u << index);
         }
@@ -237,12 +237,12 @@ std::uint16_t PoliceFleetProgression::UnlockedVehicleMask(std::uint8_t currentBi
     return mask;
 }
 
-std::uint16_t PoliceFleetProgression::NewlyUnlockedVehicleMask(std::uint8_t previousBin, std::uint8_t currentBin)
+std::uint16_t PoliceFleetProgression::GetNewlyUnlockedVehicleMask(std::uint8_t previousBin, std::uint8_t currentBin)
 {
-    return static_cast<std::uint16_t>(UnlockedVehicleMask(currentBin) & ~UnlockedVehicleMask(previousBin));
+    return static_cast<std::uint16_t>(GetUnlockedVehicleMask(currentBin) & ~GetUnlockedVehicleMask(previousBin));
 }
 
-PoliceFleetProgression& PoliceFleetProgression::Instance()
+PoliceFleetProgression& PoliceFleetProgression::GetInstance()
 {
     return *g_pGame->pCareer->pFleet;
 }

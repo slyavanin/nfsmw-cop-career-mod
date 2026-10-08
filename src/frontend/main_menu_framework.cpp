@@ -87,7 +87,7 @@ CMainMenuFramework::SItemSnapshot::SItemSnapshot(const SItemDescriptor& descript
 {
 }
 
-CMainMenuFramework::SItemDescriptor CMainMenuFramework::SItemSnapshot::Descriptor() const
+CMainMenuFramework::SItemDescriptor CMainMenuFramework::SItemSnapshot::GetDescriptor() const
 {
     SItemDescriptor descriptor{};
     descriptor.szId = id.c_str();
@@ -286,7 +286,7 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
     if (m_nPendingInitialButton != 0u)
     {
         using TSetLastButton = void(CPA_CDECL*)(const char* szPackageName, std::uint32_t nButton);
-        const auto pSetLastButton = GameMemory::RebasedFunction<TSetLastButton>(
+        const auto pSetLastButton = GameMemory::GetRebasedFunction<TSetLastButton>(
             game::address::function::SetFEngPackageLastButton
         );
         const auto* const szPackageName = GameMemory::IsReadable(
@@ -330,7 +330,7 @@ bool CMainMenuFramework::RememberItemFocusForNextStartup(TItemHandle nItem)
         return false;
     }
     std::uint32_t nButton = 0;
-    if (!IconScrollerControllerView::FromScreen(m_pActiveMainMenuScreen).ReadCurrentIndex(nButton))
+    if (!IconScrollerControllerView::CreateFromScreen(m_pActiveMainMenuScreen).ReadCurrentIndex(nButton))
     {
         return false;
     }
@@ -367,7 +367,7 @@ bool CMainMenuFramework::IsItemOption(TItemHandle nItem, native::IconOption* pOp
     return index != InvalidItem && pOption && m_items[index].pOption == pOption;
 }
 
-native::IconOption* CMainMenuFramework::ItemOption(TItemHandle nItem) const
+native::IconOption* CMainMenuFramework::GetItemOption(TItemHandle nItem) const
 {
     const auto index = FindActiveIndex(nItem);
     return index != InvalidItem ? m_items[index].pOption : nullptr;
@@ -585,7 +585,7 @@ bool CMainMenuFramework::InstallNativeBuildHooks()
 bool CMainMenuFramework::PrepareNextPackageSlot(void* pPackage)
 {
     using THash = std::uint32_t(CPA_CDECL*)(const char* szText);
-    const auto pHash = GameMemory::RebasedFunction<THash>(game::address::function::FEHashUpper);
+    const auto pHash = GameMemory::GetRebasedFunction<THash>(game::address::function::FEHashUpper);
 
     if (!GameMemory::IsReadable(pPackage, game::layout::FEPackageObjectTail + sizeof(void*)) || !
         GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)))
@@ -619,7 +619,7 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     }
 
     using THash = std::uint32_t(CPA_CDECL*)(const char* szText);
-    const auto pHash = GameMemory::RebasedFunction<THash>(game::address::function::FEHashUpper);
+    const auto pHash = GameMemory::GetRebasedFunction<THash>(game::address::function::FEHashUpper);
 
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)))
     {
@@ -690,10 +690,10 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
     );
     using TAddOption = void*(CPA_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
     using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
-    const auto pAllocate = GameMemory::RebasedFunction<TAllocate>(game::address::function::GameAllocate);
-    const auto pConstruct = GameMemory::RebasedFunction<TConstruct>(game::address::function::ConstructIconOption);
-    const auto pAddOption = GameMemory::RebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
-    const auto pSetTexture = GameMemory::RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
+    const auto pAllocate = GameMemory::GetRebasedFunction<TAllocate>(game::address::function::GameAllocate);
+    const auto pConstruct = GameMemory::GetRebasedFunction<TConstruct>(game::address::function::ConstructIconOption);
+    const auto pAddOption = GameMemory::GetRebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
+    const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pAllocate)) || !GameMemory::IsExecutableAddress(
             reinterpret_cast<const void*>(pConstruct)
         ) || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pAddOption)) || !
@@ -701,7 +701,7 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
     {
         return false;
     }
-    const auto& descriptor = m_items[nItem].snapshot.Descriptor();
+    const auto& descriptor = m_items[nItem].snapshot.GetDescriptor();
     native::IconOption* pOption = g_pGame->pHUD->CreateMenuIconOption(
         descriptor.nIconHash,
         descriptor.nLanguageHash,
@@ -825,7 +825,7 @@ bool CMainMenuFramework::ReplaceMainMenuVTable(native::IconScroller* pScreen)
     m_mainMenuVTable[kRefreshSlot] = reinterpret_cast<void*>(&RefreshMainMenu);
     *reinterpret_cast<void***>(pScreen) = m_mainMenuVTable.data();
 
-    auto* const pController = IconScrollerControllerView::FromScreen(pScreen).GetNativeObject();
+    auto* const pController = IconScrollerControllerView::CreateFromScreen(pScreen).GetNativeObject();
     auto** const pCurrentControllerVTable = *reinterpret_cast<void***>(pController);
     if (!GameMemory::IsReadable(pCurrentControllerVTable, kControllerVirtualCount * sizeof(void*)))
     {
@@ -911,7 +911,7 @@ void CMainMenuFramework::OnBeforeMainMenuFinalize(native::IconScroller* pScreen,
     }
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {
-        const std::uint32_t nOptionIndex = game::Field<std::uint32_t>(
+        const std::uint32_t nOptionIndex = game::GetField<std::uint32_t>(
             pScreen,
             game::layout::IconScrollerNextOptionIndex
         );
@@ -1032,16 +1032,17 @@ void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
         int nIncludeUnloadedTextures
     );
     using TSetText = int(CPA_CDECL*)(const char* szPackageName, void* pText, const char* szFormat, ...);
-    const auto pSetTexture = GameMemory::RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
-    const auto pGetTextureInfo = GameMemory::RebasedFunction<TGetTextureInfo>(game::address::function::GetTextureInfo);
-    const auto pSetText = GameMemory::RebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
+    const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
+    const auto pGetTextureInfo = GameMemory::GetRebasedFunction<TGetTextureInfo>(game::address::function::GetTextureInfo);
+    const auto pSetText = GameMemory::GetRebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
     native::IconOption* pCurrentOption = nullptr;
     void* pText = nullptr;
     const char* szPackageName = nullptr;
     if (GameMemory::IsReadable(pScreen, game::layout::UIMainSize))
     {
-        pCurrentOption = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
-        pText = IconScrollerView(pScreen).GetPrimaryText().GetNativeObject();
+        const auto screen = IconScrollerView(pScreen);
+        pCurrentOption = screen.GetCurrentOption().GetNativeObject();
+        pText = screen.GetPrimaryText().GetNativeObject();
         szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName();
     }
 
@@ -1125,7 +1126,7 @@ void CMainMenuFramework::DispatchNotifications(
 {
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {
-        const auto& descriptor = m_items[nItem].snapshot.Descriptor();
+        const auto& descriptor = m_items[nItem].snapshot.GetDescriptor();
         if (!descriptor.pNotify)
         {
             continue;
@@ -1166,7 +1167,7 @@ CMainMenuFramework::InputDisposition CMainMenuFramework::ActivateItem(
     action.pObject = pObject;
     action.nParam1 = nParam1;
     action.nParam2 = nParam2;
-    const auto& descriptor = m_items[nItem].snapshot.Descriptor();
+    const auto& descriptor = m_items[nItem].snapshot.GetDescriptor();
     return descriptor.pActivate(descriptor.pContext, action);
 }
 

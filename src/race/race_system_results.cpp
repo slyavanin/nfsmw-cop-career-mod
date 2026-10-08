@@ -9,14 +9,14 @@ namespace cpa::runtime
 {
 bool CRaceSystem::HasPendingResults() const
 {
-    return m_results.HasPendingResults();
+    return m_race.m_results.HasPendingResults();
 }
 
 void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
 {
-    if (m_boss.briefingPending && !HasPendingResults())
+    if (m_race.m_boss.briefingPending && !HasPendingResults())
     {
-        m_boss.briefingPending = !g_pGame->pHUD->ShowBossOperationBriefing(hud);
+        m_race.m_boss.briefingPending = !g_pGame->pHUD->ShowBossOperationBriefing(hud);
     }
     const RacePresentationContext context{
         *g_pGame->pPlatform,
@@ -25,9 +25,9 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         *g_pGame->pFrontend,
         *g_pGame->pSound,
         *g_pGame->pHUD,
-        CurrentObjective()
+        GetCurrentObjective()
     };
-    m_results.Update(hud, m_boss, context);
+    m_race.m_results.Update(hud, m_race.m_boss, context);
 }
 
 CRaceSystem::RaceResultPublication CRaceSystem::PublishResolvedOpponents(
@@ -51,7 +51,7 @@ CRaceSystem::RaceResultPublication CRaceSystem::PublishResolvedOpponents(
             m_race.AddArrestedOpponent(raceStatus.GetParameters(), simable);
             if (racer.PublishBustedDidNotFinish())
             {
-                if (m_boss.opponentBin)
+                if (m_race.m_boss.opponentBin)
                 {
                     // The native comparator prioritizes Finished before
                     // busted/DNF. An arrested boss must remain unfinished.
@@ -76,19 +76,19 @@ CRaceSystem::RaceResultPublication CRaceSystem::PublishResolvedOpponents(
 void CRaceSystem::CommitCareerResult(const nfs::GRaceStatusView& raceStatus, bool victory)
 {
     PoliceCampaignResult campaignResult{};
-    if (raceStatus.GetContext() == nfs::RaceContext::Career && g_pGame->pFrontend->PoliceCareerMenu().
-                                                                        HasActivePoliceCareer())
+    if (raceStatus.GetContext() == nfs::RaceContext::Career && g_pGame->pCareer->HasActivePoliceCareer())
     {
-        const int arrestedCount = m_race.GetRules().ArrestedCount();
+        const int arrestedCount = m_race.GetRules().GetArrestedCount();
         const int escapedCount = m_race.GetFinishedOpponentCount();
-        campaignResult = g_pGame->pCareer->PoliceCareerProfile().RecordRaceResult(
+        campaignResult = g_pGame->pCareer->GetPoliceCareerProfile().RecordRaceResult(
+            m_race.m_profileIdentity,
+            m_race.GetInterval(),
             victory,
             static_cast<std::uint8_t>(std::min(std::max(arrestedCount, 0), kMaximumCampaignResultCount)),
             static_cast<std::uint8_t>(std::min(std::max(escapedCount, 0), kMaximumCampaignResultCount)),
             victory ? raceStatus.GetCareerCashReward() : 0u,
-            static_cast<std::uint8_t>(m_boss.opponentBin),
-            victory && raceStatus.IsFinalBossRace()
-        );
+            static_cast<std::uint8_t>(m_race.m_boss.opponentBin),
+            victory && raceStatus.IsFinalBossRace());
         if (campaignResult.bChanged)
         {
             static constexpr std::size_t kCampaignLineCapacity = 320;
@@ -116,19 +116,19 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
 {
     // A successful arrest uses the ordinary native rival-series victory.
     // Only failures retain the police notice and return-to-patrol path.
-    const bool bossOperation = m_boss.opponentBin != 0 && !victory;
+    const bool bossOperation = m_race.m_boss.opponentBin != 0 && !victory;
     if (bossOperation && !GetStatus().CanNotifyRaceAbandoned())
     {
-        if (!m_boss.exitFailureLogged)
+        if (!m_race.m_boss.exitFailureLogged)
         {
-            m_boss.exitFailureLogged = true;
+            m_race.m_boss.exitFailureLogged = true;
             g_pGame->pPlatform->LogMessage("police boss operation finalization deferred: unsupported native exit");
         }
         return;
     }
     if (!g_pGame->pPlatform->pMemory->IsReadable(playerSimable) || !GetStatus().FindRacer(playerSimable).IsValid() ||
         m_race.GetRuntime().m_bResolutionInProgress || !m_race.GetRules().IsRunning() || (
-            victory && !bossOperation && !g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished))
+            victory && !bossOperation && !g_pGame->pPlatform->GetHooks().m_pNotifyRaceFinished))
     {
         return;
     }
@@ -164,23 +164,23 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
         return;
     }
     // Protect the committed event before career callbacks can re-enter native flow.
-    m_results.RecordCompletion(raceStatus.GetParameters(), victory && !bossOperation ? playerSimable : nullptr);
+    m_race.m_results.RecordCompletion(raceStatus.GetParameters(), victory && !bossOperation ? playerSimable : nullptr);
 
-    if (bossOperation && m_boss.result == BossOperationResult::None)
+    if (bossOperation && m_race.m_boss.result == BossOperationResult::None)
     {
-        m_boss.result = victory ? BossOperationResult::Arrested : BossOperationResult::Escaped;
+        m_race.m_boss.result = victory ? BossOperationResult::Arrested : BossOperationResult::Escaped;
     }
-    m_boss.briefingPending = false;
+    m_race.m_boss.briefingPending = false;
     CommitCareerResult(raceStatus, victory);
-    m_results.BeginPresentation(victory, bossOperation);
+    m_race.m_results.BeginPresentation(victory, bossOperation);
     m_race.GetRuntime().m_bResolutionInProgress = false;
     m_race.GetRules().MarkFinalized();
     const PoliceRaceResultEvent result{
         victory,
-        m_race.GetRules().ArrestedCount(),
+        m_race.GetRules().GetArrestedCount(),
         m_race.GetFinishedOpponentCount(),
-        m_race.GetRules().OpponentCount(),
-        g_pGame->pCareer->PoliceCareerProfile().State().nExperience
+        m_race.GetRules().GetOpponentCount(),
+        g_pGame->pCareer->GetPoliceCareerProfile().GetState().nExperience
     };
     m_listeners.NotifyListeners(
         [&result](IRaceListener& listener)
@@ -206,8 +206,8 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
         raceClosed ? 1L : 0L,
         publication.arrested,
         publication.finished,
-        m_race.GetRules().ArrestedCount(),
-        m_race.GetRules().OpponentCount()
+        m_race.GetRules().GetArrestedCount(),
+        m_race.GetRules().GetOpponentCount()
     );
     g_pGame->pPlatform->LogMessage(line);
 }

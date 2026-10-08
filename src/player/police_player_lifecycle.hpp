@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "vehicle/vehicle_instance.hpp"
 
 #include "player/police_player_context.hpp"
 
@@ -20,7 +20,7 @@ public:
     bool IsCoreReady() const;
     bool ShouldRun(const SPolicePlayerFrameContext& frame) const;
 
-    bool BeginBinding(native::ISimable* pSimable, native::IVehicle* pVehicle);
+    bool BeginBinding(const CVehicle& vehicle);
     void EnterPatrol();
     void EnterPursuit();
     void Suspend();
@@ -30,15 +30,14 @@ public:
     bool IsRuntimeActive() const;
     bool WasRaceActive() const;
     void SetRaceActive(bool bActive);
-    bool IsBoundTo(native::ISimable* pSimable, native::IVehicle* pVehicle) const;
+    bool IsBoundTo(const CVehicle& vehicle) const;
 
     EPolicePlayerLifecyclePhase GetPhase() const;
 
 private:
     SPolicePlayerCoreCapabilities m_capabilities;
     EPolicePlayerLifecyclePhase m_phase = EPolicePlayerLifecyclePhase::Detached;
-    native::ISimable* m_pSimable = nullptr;
-    native::IVehicle* m_pVehicle = nullptr;
+    CVehicle m_vehicle;
     bool m_bRaceActive = false;
 };
 } // namespace cpa

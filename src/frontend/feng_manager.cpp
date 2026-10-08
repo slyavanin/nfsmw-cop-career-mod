@@ -12,13 +12,13 @@ FEngManagerView FEngManagerView::Get()
     {
         return FEngManagerView(nullptr);
     }
-    return FEngManagerView(GameMemory::IsReadable(game::Field<void*>(*slot, 0u)) ? *slot : nullptr);
+    return FEngManagerView(GameMemory::IsReadable(game::GetField<void*>(*slot, 0u)) ? *slot : nullptr);
 }
 
 FEPackageView FEngManagerView::FindPackage(const char* name) const
 {
     using Find = native::FEPackage*(CPA_THISCALL*)(native::FEngManager*, const char*);
-    const auto find = GameMemory::RebasedFunction<Find>(game::address::function::FEngFindPackage);
+    const auto find = GameMemory::GetRebasedFunction<Find>(game::address::function::FEngFindPackage);
     return FEPackageView(
         m_manager && name && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(find))
             ? find(m_manager, name)

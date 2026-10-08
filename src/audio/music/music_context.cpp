@@ -10,7 +10,7 @@ bool MusicContextView::ReadPursuitReferences(int& count) const
     {
         return false;
     }
-    count = game::Field<int>(m_object, game::layout::AudioManagerPursuitScoreReferences);
+    count = game::GetField<int>(m_object, game::layout::AudioManagerPursuitScoreReferences);
     return true;
 }
 
@@ -21,7 +21,7 @@ bool MusicContextView::SetPursuitReferences(int count) const
     {
         return false;
     }
-    game::Field<int>(m_object, game::layout::AudioManagerPursuitScoreReferences) = count;
+    game::GetField<int>(m_object, game::layout::AudioManagerPursuitScoreReferences) = count;
     return true;
 }
 } // namespace cpa::nfs

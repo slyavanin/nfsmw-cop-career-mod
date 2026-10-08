@@ -17,7 +17,7 @@ AttributeCollectionView AttributeCollectionView::Find(std::uint32_t type, std::u
     }
     using FindCollection = native::AttributeCollection*(CPA_CDECL*)(std::uint32_t, std::uint32_t);
     return AttributeCollectionView(
-        reinterpret_cast<native::AttributeCollection*>(GameMemory::RebasedFunction<FindCollection>(
+        reinterpret_cast<native::AttributeCollection*>(GameMemory::GetRebasedFunction<FindCollection>(
             game::address::function::AttribFindCollection
         )(type, key))
     );
@@ -30,7 +30,7 @@ bool AttributeCollectionView::IsValid() const
 
 std::uint32_t AttributeCollectionView::GetKey() const
 {
-    return IsValid() ? game::Field<std::uint32_t>(m_object, game::layout::AttributeCollectionKey) : 0u;
+    return IsValid() ? game::GetField<std::uint32_t>(m_object, game::layout::AttributeCollectionKey) : 0u;
 }
 
 AttributeCollectionView AttributeInstanceView::GetCollection() const
@@ -40,7 +40,7 @@ AttributeCollectionView AttributeInstanceView::GetCollection() const
                                                            m_object,
                                                            game::layout::AttributeInstanceCollectionExtent
                                                        )
-                                                           ? game::Field<native::AttributeCollection*>(
+                                                           ? game::GetField<native::AttributeCollection*>(
                                                                m_object,
                                                                game::layout::AttributeInstanceCollection
                                                            )
@@ -59,7 +59,7 @@ bool AttributeInstanceView::AssignCollection(AttributeCollectionView collection)
         return false;
     }
     using Assign = void(CPA_THISCALL*)(native::AttributeInstance*, native::AttributeCollection*);
-    GameMemory::RebasedFunction<Assign>(game::address::function::AttribAssignCollection)(
+    GameMemory::GetRebasedFunction<Assign>(game::address::function::AttribAssignCollection)(
         m_object,
         collection.GetNativeObject()
     );
@@ -76,6 +76,6 @@ const std::uint32_t* AttributeInstanceView::Get(std::uint32_t key, unsigned inde
         return nullptr;
     }
     using GetAttribute = const std::uint32_t*(CPA_THISCALL*)(native::AttributeInstance*, std::uint32_t, unsigned);
-    return GameMemory::RebasedFunction<GetAttribute>(game::address::function::AttributeGet)(m_object, key, index);
+    return GameMemory::GetRebasedFunction<GetAttribute>(game::address::function::AttributeGet)(m_object, key, index);
 }
 } // namespace cpa::nfs

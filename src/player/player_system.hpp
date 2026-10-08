@@ -4,7 +4,6 @@
 #include "player/player_listener.hpp"
 
 #include "player/police_player.hpp"
-#include "player/police_player_session.hpp"
 #include "player/police_player_lifecycle.hpp"
 #include "player/player_role.hpp"
 
@@ -50,41 +49,32 @@ public:
     CPlayerSystem& operator=(const CPlayerSystem&) = delete;
 
     nfs::ISimableView GetSimable() const;
+    CVehicle GetVehicle() const;
 
     // Career branch or explicit offline Quick Race choice, never the car model.
     bool HasPoliceRole() const;
-    PlayerRole QuickRaceRole() const;
+    PlayerRole GetQuickRaceRole() const;
     void SetQuickRaceRole(PlayerRole role);
     void ResetQuickRaceRole();
 
-    CPolicePlayer& PolicePlayer()
+    CPolicePlayer& GetPolicePlayer()
     {
         return m_player;
     }
 
-    const CPolicePlayer& PolicePlayer() const
+    const CPolicePlayer& GetPolicePlayer() const
     {
         return m_player;
     }
 
-    CPolicePlayerLifecycle& Lifecycle()
+    CPolicePlayerLifecycle& GetLifecycle()
     {
         return m_lifecycle;
     }
 
-    const CPolicePlayerLifecycle& Lifecycle() const
+    const CPolicePlayerLifecycle& GetLifecycle() const
     {
         return m_lifecycle;
-    }
-
-    PolicePlayerPursuitSession& Session()
-    {
-        return m_session;
-    }
-
-    const PolicePlayerPursuitSession& Session() const
-    {
-        return m_session;
     }
 
 private:
@@ -93,6 +83,5 @@ private:
     void* m_quickRaceProfile = nullptr;
     CPolicePlayer m_player;
     CPolicePlayerLifecycle m_lifecycle;
-    PolicePlayerPursuitSession m_session;
 };
 } // namespace cpa

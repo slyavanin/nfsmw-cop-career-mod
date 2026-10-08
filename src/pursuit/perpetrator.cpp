@@ -34,10 +34,10 @@ IPerpetratorView IPerpetratorView::Find(const IVehicleView& vehicle)
 
 bool IPerpetratorView::IsValid() const
 {
-    return GameMemory::IsReadable(m_pNativePerpetrator) && GameMemory::ExecutableVirtualFunction<TGetHeat>(
+    return GameMemory::IsReadable(m_pNativePerpetrator) && GameMemory::GetExecutableVirtualFunction<TGetHeat>(
                m_pNativePerpetrator,
                game::slot::PerpetratorGetHeat
-           ) && GameMemory::ExecutableVirtualFunction<TSetHeat>(m_pNativePerpetrator, game::slot::PerpetratorSetHeat);
+           ) && GameMemory::GetExecutableVirtualFunction<TSetHeat>(m_pNativePerpetrator, game::slot::PerpetratorSetHeat);
 }
 
 IPerpetratorView::NativeType* IPerpetratorView::GetNativeObject() const
@@ -47,7 +47,7 @@ IPerpetratorView::NativeType* IPerpetratorView::GetNativeObject() const
 
 float IPerpetratorView::GetHeat() const
 {
-    const auto getHeat = GameMemory::ExecutableVirtualFunction<TGetHeat>(
+    const auto getHeat = GameMemory::GetExecutableVirtualFunction<TGetHeat>(
         m_pNativePerpetrator,
         game::slot::PerpetratorGetHeat
     );
@@ -65,7 +65,7 @@ bool IPerpetratorView::SetHeat(float fHeat) const
     {
         return false;
     }
-    const auto setHeat = GameMemory::ExecutableVirtualFunction<TSetHeat>(
+    const auto setHeat = GameMemory::GetExecutableVirtualFunction<TSetHeat>(
         m_pNativePerpetrator,
         game::slot::PerpetratorSetHeat
     );
@@ -81,7 +81,7 @@ bool IPerpetratorView::SetHeat(float fHeat) const
 
 native::Attrib::Gen::pursuitescalation* IPerpetratorView::GetEscalationProfile() const
 {
-    const auto getProfile = GameMemory::ExecutableVirtualFunction<TGetProfile<native::Attrib::Gen::pursuitescalation>>(
+    const auto getProfile = GameMemory::GetExecutableVirtualFunction<TGetProfile<native::Attrib::Gen::pursuitescalation>>(
         m_pNativePerpetrator,
         game::slot::PerpetratorEscalationProfile
     );
@@ -90,7 +90,7 @@ native::Attrib::Gen::pursuitescalation* IPerpetratorView::GetEscalationProfile()
 
 native::Attrib::Gen::pursuitlevels* IPerpetratorView::GetLevelProfile() const
 {
-    const auto getProfile = GameMemory::ExecutableVirtualFunction<TGetProfile<native::Attrib::Gen::pursuitlevels>>(
+    const auto getProfile = GameMemory::GetExecutableVirtualFunction<TGetProfile<native::Attrib::Gen::pursuitlevels>>(
         m_pNativePerpetrator,
         game::slot::PerpetratorLevelProfile
     );
@@ -99,7 +99,7 @@ native::Attrib::Gen::pursuitlevels* IPerpetratorView::GetLevelProfile() const
 
 native::Attrib::Gen::pursuitsupport* IPerpetratorView::GetSupportProfile() const
 {
-    const auto getProfile = GameMemory::ExecutableVirtualFunction<TGetProfile<native::Attrib::Gen::pursuitsupport>>(
+    const auto getProfile = GameMemory::GetExecutableVirtualFunction<TGetProfile<native::Attrib::Gen::pursuitsupport>>(
         m_pNativePerpetrator,
         game::slot::PerpetratorSupportProfile
     );

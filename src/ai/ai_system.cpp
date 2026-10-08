@@ -6,7 +6,7 @@ namespace cpa::nfs
 {
 CAICopManager CAISystem::GetCopManager() const
 {
-    return GameMemory::ImageBase() ? CAICopManager::Get() : CAICopManager{};
+    return GameMemory::GetImageBase() ? CAICopManager::Get() : CAICopManager{};
 }
 
 bool CAISystem::ReadPoliceRoster(

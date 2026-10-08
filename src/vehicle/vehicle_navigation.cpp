@@ -17,7 +17,7 @@ VehicleNavigationView VehicleNavigationView::Find(const IVehicleView& vehicle)
 RoadNavigationView VehicleNavigationView::GetRoadNavigation() const
 {
     using Get = native::RoadNavigation*(CPA_THISCALL*)(native::VehicleNavigation*);
-    const auto get = GameMemory::ExecutableVirtualFunction<Get>(m_object, game::mw05::SoundAI::NavigationRoadNavSlot);
+    const auto get = GameMemory::GetExecutableVirtualFunction<Get>(m_object, game::mw05::SoundAI::NavigationRoadNavSlot);
     return RoadNavigationView(
         get && reinterpret_cast<std::uintptr_t>(get) != GameMemory::Rebase(game::address::function::PureCall)
             ? get(m_object)

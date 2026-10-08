@@ -78,22 +78,22 @@ public:
     void UpdateActionSettingsRows(void* screen, std::size_t count);
     void RedrawActionSettings(void* screen);
 
-    CPoliceHUD& Hud()
+    CPoliceHUD& GetHud()
     {
         return m_hud;
     }
 
-    const CPoliceHUD& Hud() const
+    const CPoliceHUD& GetHud() const
     {
         return m_hud;
     }
 
-    HudState& State()
+    HudState& GetState()
     {
         return m_hudState;
     }
 
-    const HudState& State() const
+    const HudState& GetState() const
     {
         return m_hudState;
     }
@@ -170,7 +170,7 @@ private:
     void InstallAbilityKeyPatches();
     void ApplyPolicePlayerMinimapStyle(CHudMinimap& minimap);
     void LogFocusedTarget(const PursuitTargetContext* target);
-    bool BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTargetContext** displayedTarget);
+    bool BuildPoliceHudPanelText(char* text, int textCapacity, const PursuitTargetContext** displayedTarget);
     void UpdatePoliceHudPanel(CHudWidgetArray& hud);
     void UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud);
     void ApplyPursuitHud(CHudWidgetArray& hud);

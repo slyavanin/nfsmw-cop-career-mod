@@ -21,7 +21,7 @@ namespace cpa::runtime
 using namespace cpa::hooks;
 using namespace cpa::profile;
 
-void CPlatformSystem::DebugWrite(const char* message)
+void CPlatformSystem::WriteDebug(const char* message)
 {
     g_pGame->pPlatform->pLogger->Write(message, m_config.m_bDebugLog);
 }
@@ -30,7 +30,7 @@ bool CPlatformSystem::InstallFinalAudioSnapshotHook()
 {
     if (!m_config.m_bSirenEnabled)
     {
-        DebugWrite("player police siren disabled in INI");
+        WriteDebug("player police siren disabled in INI");
         return true;
     }
     return m_hookInstaller.InstallFinalAudioSnapshotHook();
@@ -64,7 +64,7 @@ void CPlatformSystem::ApplyConfiguration(const Settings& settings)
 {
     for (std::size_t index = 0; index < settings.cases.size(); ++index)
     {
-        PoliceCampaignDirector::ConfigureCase(PoliceCampaignDirector::Cases()[index].nActiveBin, settings.cases[index]);
+        PoliceCampaignDirector::ConfigureCase(PoliceCampaignDirector::GetCases()[index].nActiveBin, settings.cases[index]);
     }
     m_config.m_objectives = settings.objectives;
     m_config.m_bEnabled = settings.general.enabled;
@@ -87,7 +87,7 @@ void CPlatformSystem::ApplyConfiguration(const Settings& settings)
     heatConfiguration.m_fFreeroamMinimum = static_cast<float>(m_config.m_nFreeroamMinimumHeat);
     heatConfiguration.m_fRaceMinimum = static_cast<float>(m_config.m_nRaceMinimumHeat);
     heatConfiguration.m_fFallbackMaximum = static_cast<float>(m_config.m_nFallbackMaximumHeat);
-    g_pGame->pPursuit->pTargeting->RacerHeat().Configure(heatConfiguration);
+    g_pGame->pPursuit->pTargeting->GetRacerHeat().Configure(heatConfiguration);
 
     m_config.m_bSirenEnabled = settings.siren.enabled;
     m_config.m_nSirenOnState = settings.siren.activeState;
@@ -95,13 +95,13 @@ void CPlatformSystem::ApplyConfiguration(const Settings& settings)
     // CARSFX_Siren uses -1 as its only inactive mode. Starting at the
     // configured on-state creates a hidden voice before the first pursuit
     // and lets its layered event survive across later activations.
-    g_pGame->pSound->Siren().GetState().m_nLiveState = kNativeSirenOff;
+    g_pGame->pSound->GetSiren().GetState().m_nLiveState = kNativeSirenOff;
     m_config.m_nSirenVolumePercent = settings.siren.volumePercent;
     m_config.m_bBullhornEnabled = settings.bullhorn.enabled;
     m_config.m_fBullhornRange = settings.bullhorn.rangeMeters;
     m_config.m_dwBullhornInitialDelay = settings.bullhorn.initialDelayMs;
     m_config.m_dwBullhornRepeatInterval = settings.bullhorn.repeatIntervalMs;
-    g_pGame->pSound->Bullhorn().Configure(m_config.m_dwBullhornInitialDelay, m_config.m_dwBullhornRepeatInterval);
+    g_pGame->pSound->GetBullhorn().Configure(m_config.m_dwBullhornInitialDelay, m_config.m_dwBullhornRepeatInterval);
     m_config.m_bReworkPursuitRacesEnabled = settings.reworkPursuitRacesEnabled;
     for (std::size_t index = 0; index < settings.abilityKeys.size(); ++index)
     {
@@ -122,8 +122,8 @@ bool CPlatformSystem::ValidateRacerHeatCapability()
     {
         SRacerHeatConfiguration configuration{};
         configuration.m_bEnabled = false;
-        g_pGame->pPursuit->pTargeting->RacerHeat().Configure(configuration);
-        DebugWrite("unsupported speed.exe: IPerpetrator::SetHeat " "signature mismatch; AI racer Heat disabled");
+        g_pGame->pPursuit->pTargeting->GetRacerHeat().Configure(configuration);
+        WriteDebug("unsupported speed.exe: IPerpetrator::SetHeat " "signature mismatch; AI racer Heat disabled");
         return false;
     }
     return true;

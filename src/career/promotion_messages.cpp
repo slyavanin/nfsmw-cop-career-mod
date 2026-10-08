@@ -1,6 +1,6 @@
 #include "career/promotion_messages.hpp"
 
-#include "career/frontend/police_career_menu.hpp"
+#include "career/career_system.hpp"
 #include "career/police_fleet.hpp"
 #include "platform/mw05/constants.hpp"
 
@@ -28,20 +28,16 @@ void CareerPromotionMessages::Unbind()
     }
     m_phone = nullptr;
     m_language = nullptr;
-    m_menu = nullptr;
+    m_career = nullptr;
     m_profile = nullptr;
 }
 
 bool CareerPromotionMessages::Bind(
-    CPoliceCareerProfile& profile,
-    CPoliceCareerMenu& menu,
-    nfs::Phone& phone,
-    nfs::CGameLanguage& language
-)
+    CPoliceCareerProfile& profile, runtime::CCareerSystem& career, nfs::Phone& phone, nfs::CGameLanguage& language)
 {
     Unbind();
     m_profile = &profile;
-    m_menu = &menu;
+    m_career = &career;
     m_phone = &phone;
     m_language = &language;
     const bool messageRegistered = phone.AddApplication(
@@ -54,11 +50,11 @@ bool CareerPromotionMessages::Bind(
         [](void* owner, std::uint32_t& identity)
         {
             auto& app = *static_cast<CareerPromotionMessages*>(owner);
-            if (!app.m_profile || !app.m_menu || !app.m_menu->HasActivePoliceCareer())
+            if (!app.m_profile || !app.m_career || !app.m_career->HasActivePoliceCareer())
             {
                 return false;
             }
-            identity = app.m_profile->ActiveIdentity();
+            identity = app.m_profile->GetActiveIdentity();
             return true;
         },
         [](void* owner)
@@ -88,7 +84,7 @@ bool CareerPromotionMessages::ResolveMessage(unsigned id, nfs::PhoneMessage*& me
     {
         return false;
     }
-    message = m_profile->PromotionMessage(id - kFirstPromotionMessageId);
+    message = m_profile->GetPromotionMessage(id - kFirstPromotionMessageId);
     return true;
 }
 
@@ -129,16 +125,16 @@ bool CareerPromotionMessages::ResolveText(std::uint32_t key, const char*& text)
                 }
                 if (part == kPhoneSenderPart)
                 {
-                    text = Text("Police Department", L"Управление полиции", m_text[i][part], kPhoneTextCapacity);
+                    text = GetText("Police Department", L"Управление полиции", m_text[i][part], kPhoneTextCapacity);
                     return true;
                 }
                 if (part == kPhoneSubjectPart)
                 {
-                    text = Text("Service promotion", L"Повышение по службе", m_text[i][part], kPhoneTextCapacity);
+                    text = GetText("Service promotion", L"Повышение по службе", m_text[i][part], kPhoneTextCapacity);
                     return true;
                 }
                 const auto bin = static_cast<std::uint8_t>(kPromotionFirstBin - i);
-                const auto* definition = PoliceCareerProgression::RankForBin(bin);
+                const auto* definition = PoliceCareerProgression::GetRankForBin(bin);
                 if (!definition)
                 {
                     text = nullptr;
@@ -150,17 +146,17 @@ bool CareerPromotionMessages::ResolveText(std::uint32_t key, const char*& text)
                 char vehicles[kVehiclesCapacity]{};
                 static constexpr std::size_t kVehiclesRuCapacity = 512;
                 wchar_t vehiclesRu[kVehiclesRuCapacity]{};
-                const auto unlocked = PoliceFleetProgression::NewlyUnlockedVehicleMask(
+                const auto unlocked = PoliceFleetProgression::GetNewlyUnlockedVehicleMask(
                     static_cast<std::uint8_t>(bin + 1u),
                     bin
                 );
-                for (std::size_t j = 0; j < PoliceFleetProgression::Vehicles().size(); ++j)
+                for (std::size_t j = 0; j < PoliceFleetProgression::GetVehicles().size(); ++j)
                 {
                     if (!(unlocked & (1u << j)))
                     {
                         continue;
                     }
-                    const auto& vehicle = PoliceFleetProgression::Vehicles()[j];
+                    const auto& vehicle = PoliceFleetProgression::GetVehicles()[j];
                     const auto used = std::strlen(vehicles);
                     const auto usedRu = std::wcslen(vehiclesRu);
                     std::snprintf(
@@ -198,7 +194,7 @@ bool CareerPromotionMessages::ResolveText(std::uint32_t key, const char*& text)
                     rankRu,
                     vehicleRu
                 );
-                text = Text(english, russian, m_text[i][part], kPhoneTextCapacity);
+                text = GetText(english, russian, m_text[i][part], kPhoneTextCapacity);
                 return true;
             }
         }
@@ -206,7 +202,7 @@ bool CareerPromotionMessages::ResolveText(std::uint32_t key, const char*& text)
     return false;
 }
 
-const char* CareerPromotionMessages::Text(const char* english, const wchar_t* russian, char* buffer, int capacity) const
+const char* CareerPromotionMessages::GetText(const char* english, const wchar_t* russian, char* buffer, int capacity) const
 {
     lstrcpynA(buffer, english, capacity);
     if (m_language->IsLanguage(game::frontend_language::Russian))

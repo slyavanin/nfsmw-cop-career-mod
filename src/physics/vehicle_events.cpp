@@ -13,8 +13,8 @@ bool CollisionEventView::ReadParticipants(std::uint32_t& first, std::uint32_t& s
     {
         return false;
     }
-    first = game::Field<std::uint32_t>(m_event, Profile::CollisionFirstSimable);
-    second = game::Field<std::uint32_t>(m_event, Profile::CollisionSecondSimable);
+    first = game::GetField<std::uint32_t>(m_event, Profile::CollisionFirstSimable);
+    second = game::GetField<std::uint32_t>(m_event, Profile::CollisionSecondSimable);
     return true;
 }
 
@@ -24,7 +24,7 @@ bool TireDamageEventView::ReadSimableHandle(std::uint32_t& handle) const
     {
         return false;
     }
-    handle = game::Field<std::uint32_t>(m_event, Profile::TireEventSimable);
+    handle = game::GetField<std::uint32_t>(m_event, Profile::TireEventSimable);
     return true;
 }
 } // namespace cpa::nfs

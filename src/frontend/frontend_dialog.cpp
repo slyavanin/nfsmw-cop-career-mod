@@ -57,7 +57,7 @@ bool CFrontendDialog::IsSupported()
     return ResolveFactory() != nullptr;
 }
 
-bool CFrontendDialog::OwnerIsCurrent() const
+bool CFrontendDialog::IsOwnerCurrent() const
 {
     return m_pending.owner && FEngManagerView::Get().FindPackage(
         m_pending.description.ownerPackage.c_str()).GetNativeObject() == m_pending.owner;
@@ -77,13 +77,13 @@ void CFrontendDialog::OnFrontendPackageStarting(const char* name)
 
 void CFrontendDialog::OnFrontendStartupCompleted()
 {
-    if (m_pending.owner && !OwnerIsCurrent()) Invalidate();
+    if (m_pending.owner && !IsOwnerCurrent()) Invalidate();
 }
 
 void CFrontendDialog::OnFrontendPackageReady(const char* name)
 {
     if (!m_pending.request || !name || (lstrcmpiA(name, "Dialog.fng") && lstrcmpiA(name, "InGameDialog.fng"))) return;
-    if (!OwnerIsCurrent()) { Invalidate(); return; }
+    if (!IsOwnerCurrent()) { Invalidate(); return; }
     const auto* current = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(kCurrentDialogRequest));
     if (GameMemory::IsReadable(current) && *current == m_pending.request)
         CFEngPackage(name).SetLiteralTextNode(kDialogBody, m_pending.description.text.c_str());
@@ -91,7 +91,7 @@ void CFrontendDialog::OnFrontendPackageReady(const char* name)
 
 bool CFrontendDialog::Prepare(const DialogDescription& dialog, DialogCallback yes, DialogCallback no)
 {
-    if (m_pending.owner && !OwnerIsCurrent()) Invalidate();
+    if (m_pending.owner && !IsOwnerCurrent()) Invalidate();
     if (m_pending.owner || dialog.id.empty() || dialog.ownerPackage.empty() || dialog.text.empty() ||
         m_responseSerial > ResponseLimit - 3) return false;
     const auto owner = FEngManagerView::Get().FindPackage(dialog.ownerPackage.c_str());
@@ -141,7 +141,7 @@ bool CFrontendDialog::HandleResponse(const char* ownerPackage, void* sender, std
     if (!m_pending.request || !sender || !ownerPackage ||
         !GameMemory::IsReadable(ownerPackage, m_pending.description.ownerPackage.size() + 1) ||
         lstrcmpiA(ownerPackage, m_pending.description.ownerPackage.c_str())) return true;
-    if (!OwnerIsCurrent()) { Invalidate(); return true; }
+    if (!IsOwnerCurrent()) { Invalidate(); return true; }
     DialogCallback callback;
     if (message == m_pending.yesResponse) callback = std::move(m_pending.yes);
     else if (message == m_pending.noResponse) callback = std::move(m_pending.no);

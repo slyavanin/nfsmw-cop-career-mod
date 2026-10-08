@@ -21,6 +21,7 @@ public:
     bool IsValid() const;
     const char* GetName() const;
     FEObjectView FindObject(std::uint32_t hash) const;
+    bool CloneObjectAfter(FEObjectView source, std::uint32_t name) const;
 
 private:
     native::FEPackage* m_package;

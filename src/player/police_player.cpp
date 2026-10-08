@@ -1,5 +1,4 @@
 #include "player/police_player.hpp"
-#include "game/game.hpp"
 
 namespace cpa
 {
@@ -9,28 +8,24 @@ CPolicePlayer::CPolicePlayer(PlayerPursuitAiAdapter::LogSink pLogSink) :
 }
 
 void CPolicePlayer::Bind(
-    NFSPluginSDK::MW05::ISimable* pSimable,
-    NFSPluginSDK::MW05::IVehicle* pVehicle,
+    const CVehicle& vehicle,
     native::SimObject* pAIObject
 )
 {
-    m_pSimable = pSimable;
-    m_pVehicle = pVehicle;
+    m_vehicle = vehicle;
     SetAIObject(pAIObject);
 }
 
 void CPolicePlayer::UnbindWorldObjects()
 {
-    m_pVehicle = nullptr;
-    m_pSimable = nullptr;
+    m_vehicle = {};
 }
 
 void CPolicePlayer::Clear()
 {
     m_pursuitAI.EndPursuit();
     m_pursuitAI.pursuitTarget = nullptr;
-    m_pursuitAI.targetSimable = nullptr;
-    m_pursuitAI.targetVehicle = nullptr;
+    m_pursuitAI.targetVehicle = {};
     m_pursuitAI.comObject = nullptr;
     m_attachable.Reset();
     m_attachable.SetComObject(nullptr);
@@ -38,28 +33,27 @@ void CPolicePlayer::Clear()
     m_diagnostics = {};
     m_lights = {};
     m_pAIObject = nullptr;
-    m_pVehicle = nullptr;
-    m_pSimable = nullptr;
+    m_vehicle = {};
 }
 
 bool CPolicePlayer::IsBound() const
 {
-    return m_pSimable != nullptr && m_pVehicle != nullptr;
+    return m_vehicle.IsValid();
 }
 
-bool CPolicePlayer::IsBoundTo(NFSPluginSDK::MW05::ISimable* pSimable, NFSPluginSDK::MW05::IVehicle* pVehicle) const
+bool CPolicePlayer::IsBoundTo(const CVehicle& vehicle) const
 {
-    return m_pSimable == pSimable && m_pVehicle == pVehicle;
+    return m_vehicle.IsSame(vehicle);
 }
 
 NFSPluginSDK::MW05::ISimable* CPolicePlayer::GetSimable() const
 {
-    return m_pSimable;
+    return m_vehicle.GetNativeSimable();
 }
 
 NFSPluginSDK::MW05::IVehicle* CPolicePlayer::GetVehicle() const
 {
-    return m_pVehicle;
+    return m_vehicle.GetNativeVehicle();
 }
 
 native::SimObject* CPolicePlayer::GetAIObject() const
@@ -67,19 +61,9 @@ native::SimObject* CPolicePlayer::GetAIObject() const
     return m_pAIObject;
 }
 
-nfs::ISimableView CPolicePlayer::GetSimableObject() const
-{
-    return g_pGame->pVehicles->GetSimable(m_pSimable);
-}
-
-nfs::IVehicleView CPolicePlayer::GetVehicleObject() const
-{
-    return g_pGame->pVehicles->GetVehicle(m_pVehicle);
-}
-
 nfs::IVehicleAIView CPolicePlayer::GetVehicleAI() const
 {
-    return GetVehicleObject().GetAIVehiclePtr();
+    return m_vehicle.GetAI();
 }
 
 void CPolicePlayer::SetAIObject(native::SimObject* pAIObject)

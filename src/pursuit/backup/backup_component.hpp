@@ -22,12 +22,12 @@ public:
     BackupComponent& operator=(const BackupComponent&) = delete;
 
     void ResetPoliceBackupObservation();
-    float BackupCountdownSeconds(native::IPursuit* pursuit) const;
+    float GetBackupCountdownSeconds(native::IPursuit* pursuit) const;
     void BeginManagerObservation();
     void CompleteManagerObservation(native::AICopManager* nativeManager);
     int OnPursuitSupportRequest(native::IPursuit* pursuit);
     native::Attrib::Gen::pursuitlevels* GetContingentProfile(native::IPursuit* pursuit) const;
-    bool ContingentUsesHeatBudget(native::IPursuit* pursuit) const;
+    bool UsesContingentHeatBudget(native::IPursuit* pursuit) const;
     void ObserveCopRequest(native::IPursuit* pursuit, const char* model);
     void ObserveCopPlacement(native::IPursuit* pursuit, bool placed);
 

@@ -53,7 +53,7 @@ PoliceBullhornUpdate PoliceBullhornController::Synchronize(
             nextRequestAt_ = now + kUnavailableVoiceRetryMs;
         }
     }
-    if (!commandEligible || !DeadlineReached(nextRequestAt_, now))
+    if (!commandEligible || !HasDeadlineReached(nextRequestAt_, now))
     {
         return update;
     }
@@ -74,7 +74,7 @@ PoliceBullhornUpdate PoliceBullhornController::Synchronize(
     return update;
 }
 
-bool PoliceBullhornController::DeadlineReached(std::uint32_t deadline, std::uint32_t now)
+bool PoliceBullhornController::HasDeadlineReached(std::uint32_t deadline, std::uint32_t now)
 {
     return static_cast<std::int32_t>(now - deadline) >= 0;
 }

@@ -24,7 +24,7 @@ public:
 
     NativeProfileFiles(const NativeProfileFiles&) = delete;
     NativeProfileFiles& operator=(const NativeProfileFiles&) = delete;
-    static const char* FileName(const char* path);
+    static const char* GetFileName(const char* path);
     static bool IsNativeProfilePath(const char* path);
     void TrackFile(HANDLE hFile, const char* szPath, DWORD nDesiredAccess);
     bool TakeTrackedFile(HANDLE hFile, STrackedFile& tracked);

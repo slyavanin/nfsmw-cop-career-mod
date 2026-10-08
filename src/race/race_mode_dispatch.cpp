@@ -4,10 +4,10 @@
 
 namespace cpa::runtime
 {
-PoliceObjectiveSettings CRaceSystem::CurrentObjective() const
+PoliceObjectiveSettings CRaceSystem::GetCurrentObjective() const
 {
     const auto race = GetStatus();
-    return g_pGame->pPlatform->Configuration().m_objectives.ForRace(
+    return g_pGame->pPlatform->GetConfiguration().m_objectives.GetForRace(
         race.GetRaceType(),
         race.GetBlacklistOpponentBin() != 0
     );
@@ -15,7 +15,7 @@ PoliceObjectiveSettings CRaceSystem::CurrentObjective() const
 
 bool CRaceSystem::UsesStandardRacerRules() const
 {
-    return !GetStatus().IsFreeroam() && CurrentObjective().nativeRules;
+    return !GetStatus().IsFreeroam() && GetCurrentObjective().nativeRules;
 }
 
 bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, native::ISimable* playerSimable, DWORD now)
@@ -25,12 +25,12 @@ bool CRaceSystem::UpdatePoliceRaceObjective(native::IVehicle* playerVehicle, nat
         m_race.Reset();
         return false;
     }
-    if (!PoliceArrestRaceActive())
+    if (!IsPoliceArrestRaceActive())
     {
         // Keep key-edge observation and controller reset active outside races.
         return UpdateRaceArrestObjective(playerVehicle, playerSimable, now, -1);
     }
-    const int nativeMode = CurrentRaceType();
+    const int nativeMode = GetCurrentRaceType();
     const int mode = nativeMode >= 0 ? nativeMode : static_cast<int>(PoliceRaceMode::NativeOther);
     switch (static_cast<nfs::RaceType>(mode))
     {

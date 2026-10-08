@@ -37,12 +37,11 @@ public:
         native::IPursuit* pPursuit,
         native::IVehicle* pTargetVehicle,
         bool bPursuitActive,
-        DWORD dwNow
-    );
+        DWORD dwNow);
 
 private:
-    static bool DeadlineReached(DWORD dwDeadline, DWORD dwNow);
-    static float HeadingDot(const Vector3& lhs, const Vector3& rhs);
+    static bool HasDeadlineReached(DWORD dwDeadline, DWORD dwNow);
+    static float CalculateHeadingDot(const Vector3& lhs, const Vector3& rhs);
 
     native::IVehicle* m_pTargetVehicle = nullptr;
     DWORD m_dwLastSample = 0;

@@ -84,8 +84,8 @@ public:
         return id;
     }
     const RegisteredAction* FindAction(EAction id) const;
-    std::string KeyName(EAction id) const;
-    const std::vector<RegisteredAction>& RegisteredActions() const { return m_actions; }
+    std::string GetKeyName(EAction id) const;
+    const std::vector<RegisteredAction>& GetRegisteredActions() const { return m_actions; }
     std::uint64_t UpdateSerial() const { return m_updateSerial; }
     // Gameplay thread only. True means accepted by a matching native queue,
     // not that its gameplay operation succeeded. Uses logical port 0 by default.

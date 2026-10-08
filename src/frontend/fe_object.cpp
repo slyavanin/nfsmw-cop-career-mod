@@ -15,7 +15,7 @@ FEObjectView FEObjectView::Clone(bool copyChildren) const
 {
     using Clone = native::FEObject*(CPA_THISCALL*)(native::FEObject*, bool);
     const auto clone = IsValid()
-                           ? GameMemory::ExecutableVirtualFunction<Clone>(m_object, game::slot::FEObjectClone)
+                           ? GameMemory::GetExecutableVirtualFunction<Clone>(m_object, game::slot::FEObjectClone)
                            : nullptr;
     return FEObjectView(clone ? clone(m_object, copyChildren) : nullptr);
 }
@@ -24,7 +24,7 @@ void FEObjectView::SetNameHash(std::uint32_t hash) const
 {
     if (IsValid())
     {
-        game::Field<std::uint32_t>(m_object, game::layout::FEObjectNameHash) = hash;
+        game::GetField<std::uint32_t>(m_object, game::layout::FEObjectNameHash) = hash;
     }
 }
 
@@ -32,14 +32,14 @@ void FEObjectView::ClearCachedObject() const
 {
     if (IsValid())
     {
-        game::Field<void*>(m_object, game::layout::FEObjectCached) = nullptr;
+        game::GetField<void*>(m_object, game::layout::FEObjectCached) = nullptr;
     }
 }
 
 bool FEObjectView::SetVisible(bool visible) const
 {
     using Set = void(CPA_CDECL*)(void*);
-    const auto set = GameMemory::RebasedFunction<Set>(
+    const auto set = GameMemory::GetRebasedFunction<Set>(
         visible ? game::address::function::FEngShowObject : game::address::function::FEngHideObject
     );
     if (!GameMemory::IsReadable(m_object) || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(set)))
@@ -53,7 +53,7 @@ bool FEObjectView::SetVisible(bool visible) const
 bool FEObjectView::SetTexture(std::uint32_t hash) const
 {
     using Set = void(CPA_CDECL*)(void*, std::uint32_t);
-    const auto call = GameMemory::RebasedFunction<Set>(game::address::function::FEngSetObjectTexture);
+    const auto call = GameMemory::GetRebasedFunction<Set>(game::address::function::FEngSetObjectTexture);
     if (!IsValid() || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)))
     {
         return false;
@@ -84,15 +84,15 @@ bool FEObjectView::GetTransform(float& x, float& y, float& scaleX, float& scaleY
     {
         return false;
     }
-    void* state = game::Field<void*>(object, game::layout::FEObjectRenderState);
+    void* state = game::GetField<void*>(object, game::layout::FEObjectRenderState);
     if (!GameMemory::IsReadable(state, game::layout::FERenderStateScaleY + sizeof(float)))
     {
         return false;
     }
-    x = game::Field<float>(state, game::layout::FERenderStateCenterX);
-    y = game::Field<float>(state, game::layout::FERenderStateCenterY);
-    scaleX = game::Field<float>(state, game::layout::FERenderStateScaleX);
-    scaleY = game::Field<float>(state, game::layout::FERenderStateScaleY);
+    x = game::GetField<float>(state, game::layout::FERenderStateCenterX);
+    y = game::GetField<float>(state, game::layout::FERenderStateCenterY);
+    scaleX = game::GetField<float>(state, game::layout::FERenderStateScaleX);
+    scaleY = game::GetField<float>(state, game::layout::FERenderStateScaleY);
     return std::isfinite(x) && std::isfinite(y) && std::isfinite(scaleX) && std::isfinite(scaleY) && scaleX > 0.0f &&
            scaleY > 0.0f;
 }
@@ -105,7 +105,7 @@ bool FEObjectView::SetTransform(float x, float y, float scaleX, float scaleY) co
     {
         return false;
     }
-    void* state = game::Field<void*>(object, game::layout::FEObjectRenderState);
+    void* state = game::GetField<void*>(object, game::layout::FEObjectRenderState);
     if (!GameMemory::IsReadable(state, game::layout::FERenderStateScaleY + sizeof(float)))
     {
         return false;

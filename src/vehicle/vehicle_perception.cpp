@@ -22,7 +22,7 @@ bool VehiclePerception::CanObserve(
     // Target contexts are refreshed on the retarget interval, but pursuit
     // perception is sampled every frame.  Never reject a newly selected
     // visible target using the previous refresh's cached distance.
-    const float distanceSquared = DistanceSquared(*playerPosition, *targetPosition);
+    const float distanceSquared = CalculateDistanceSquared(*playerPosition, *targetPosition);
     const float maximumDistanceSquared = range * range;
     if (distanceSquared > maximumDistanceSquared)
     {

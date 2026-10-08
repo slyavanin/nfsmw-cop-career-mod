@@ -36,6 +36,7 @@ inline constexpr std::uintptr_t kFrontendDatabase = 0x0091CF90;
 inline constexpr std::size_t kProfileSnapshot = 0x128;
 inline constexpr std::size_t kMenuDevice = 0xE4;
 inline constexpr std::size_t kMenuList = 0x2C;
+inline constexpr std::size_t kMenuRedrawSlot = 2;
 inline constexpr std::size_t kMenuColumns = 0x4C;
 inline constexpr std::size_t kRowText = 0x18;
 inline constexpr std::size_t kRowSize = 0x120;

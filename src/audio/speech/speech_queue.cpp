@@ -9,13 +9,13 @@ namespace cpa::nfs
 {
 using Profile = game::mw05::SoundAI;
 
-SpeechEventView SpeechEventView::Pending()
+SpeechEventView SpeechEventView::GetPending()
 {
     auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(Profile::PendingEvent));
     return SpeechEventView(reinterpret_cast<native::SpeechEvent*>(GameMemory::IsReadable(slot) ? *slot : nullptr));
 }
 
-SpeechEventView SpeechEventView::Playing()
+SpeechEventView SpeechEventView::GetPlaying()
 {
     auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(Profile::SpeechRuntime));
     return SpeechEventView(
@@ -23,7 +23,7 @@ SpeechEventView SpeechEventView::Playing()
                                                    *slot,
                                                    Profile::RuntimeExtent
                                                )
-                                                   ? game::Field<void*>(*slot, Profile::RuntimePlayingEvent)
+                                                   ? game::GetField<void*>(*slot, Profile::RuntimePlayingEvent)
                                                    : nullptr)
     );
 }
@@ -31,8 +31,8 @@ SpeechEventView SpeechEventView::Playing()
 bool SpeechEventView::Matches(native::EAXCop* actor, std::uintptr_t descriptor) const
 {
     // 713CEE: descriptor at +0; 713CFA: actor at +0C.
-    return GameMemory::IsReadable(m_object, Profile::SpeechEventExtent) && game::Field<void
-               *>(m_object, Profile::SpeechEventActor) == actor && (!descriptor || game::Field<std::uintptr_t>(
+    return GameMemory::IsReadable(m_object, Profile::SpeechEventExtent) && game::GetField<void
+               *>(m_object, Profile::SpeechEventActor) == actor && (!descriptor || game::GetField<std::uintptr_t>(
                                                                         m_object,
                                                                         Profile::EventDescriptor
                                                                     ) == GameMemory::Rebase(descriptor));
@@ -64,7 +64,7 @@ bool SpeechQueueView::CanClearPoliceQueues()
 
 void SpeechQueueView::ClearPoliceQueues()
 {
-    GameMemory::RebasedFunction<void(CPA_CDECL*)()>(game::address::function::ClearPoliceSpeechQueue)();
+    GameMemory::GetRebasedFunction<void(CPA_CDECL*)()>(game::address::function::ClearPoliceSpeechQueue)();
 }
 
 SpeechSearchResult SpeechQueueView::Find(native::EAXCop* actor, std::uintptr_t descriptor) const
@@ -73,8 +73,8 @@ SpeechSearchResult SpeechQueueView::Find(native::EAXCop* actor, std::uintptr_t d
     {
         return SpeechSearchResult::Unreadable;
     }
-    auto* first = game::Field<void**>(m_object, Profile::QueueBegin);
-    auto* last = game::Field<void**>(m_object, Profile::QueueEnd);
+    auto* first = game::GetField<void**>(m_object, Profile::QueueBegin);
+    auto* last = game::GetField<void**>(m_object, Profile::QueueEnd);
     const auto bytes = reinterpret_cast<std::uintptr_t>(last) - reinterpret_cast<std::uintptr_t>(first);
     if (!bytes)
     {
