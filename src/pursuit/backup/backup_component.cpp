@@ -48,7 +48,7 @@ BackupComponent::ObservationContext BackupComponent::RefreshObservationContext()
         ResetPoliceBackupObservation();
         return {};
     }
-    const IPursuitView pursuit(g_pGame->pPursuit->Pursuit().NativePursuit());
+    const IPursuitView pursuit(g_pGame->pPursuit->ReadStatus().registeredPursuit);
     if (!pursuit.IsValid())
     {
         ResetPoliceBackupObservation();

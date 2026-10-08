@@ -29,8 +29,8 @@ struct PendingPursuit
 
 bool Active()
 {
-    return g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() && g_pGame->pCareer->PoliceCareerProfile().
-           HasActivePoliceProfile();
+    return g_pGame->pCareer->HasActivePoliceCareer()
+        && g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile();
 }
 
 std::string Text(const char* english, const wchar_t* russian)
@@ -263,7 +263,7 @@ bool Select(unsigned index, const char* package)
     {
         pending = {};
     }
-    if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining())
+    if (g_pGame->pPursuit->ReadStatus().IsActive() || g_pGame->pPursuit->ReadStatus().IsJoining())
     {
         nfs::OkDialog dialog;
         dialog.id = "finish_current_pursuit";
@@ -340,7 +340,7 @@ bool Warrant(unsigned opponentBin, bool raceWinsComplete)
 void StartBountyPursuit(const char* package, std::uint32_t event)
 {
     auto& profile = g_pGame->pCareer->PoliceCareerProfile();
-    if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining())
+    if (g_pGame->pPursuit->ReadStatus().IsActive() || g_pGame->pPursuit->ReadStatus().IsJoining())
     {
         nfs::OkDialog dialog;
         dialog.id = "finish_current_pursuit";
@@ -452,11 +452,11 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
     }
     const auto reserved = population.MilestoneRacer();
     const auto racer = g_pGame->pWorld->ResolveVehicle(reserved);
-    if (g_pGame->pPlayer->Session().IsActive())
+    if (g_pGame->pPursuit->ReadStatus().IsActive())
     {
         // Success means this exact prepared racer, not any concurrent pursuit.
-        if (racer.IsValid() && g_pGame->pPlayer->Session().activeTarget == racer.GetSimable().GetNativeObject() &&
-            g_pGame->pPlayer->Session().activeWorldGeneration == reserved.generation)
+        if (racer.IsValid() && g_pGame->pPursuit->ReadStatus().activeTarget == racer.GetSimable().GetNativeObject()
+            && g_pGame->pPursuit->ReadStatus().activeWorldGeneration == reserved.generation)
         {
             pending = {};
             population.ReleaseMilestoneRacer();
@@ -464,20 +464,15 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
         }
         return true;
     }
-    if (g_pGame->pPlayer->Session().IsJoining())
+    if (g_pGame->pPursuit->ReadStatus().IsJoining())
     {
         return true;
     }
-    if (g_pGame->pPlayer->Session().HasJoinFailed())
+    if (g_pGame->pPursuit->ReadStatus().HasJoinFailed())
     {
         // Membership has already rolled back the native request. Consume its
         // cooldown here so ordinary detection cannot select a different racer.
-        if (static_cast<std::int32_t>(g_pGame->pPursuit->Pursuit().JoinFailureUntil() - now) > 0)
-        {
-            return true;
-        }
-        g_pGame->pPlayer->Session().Reset();
-        g_pGame->pPursuit->Pursuit().JoinFailureUntil() = 0u;
+        g_pGame->pPursuit->RefreshJoinRetry(now);
         return true;
     }
     population.RequestMilestoneRacer(); // Idempotent until confirmed or cancelled.
@@ -497,9 +492,9 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
         population.RequestMilestoneRacer();
         return true;
     }
-    if (targeting.DispatchNativeCopToSpeedingRacer(vehicle, simable, *target))
+    if (g_pGame->pPursuit->RequestJoin(vehicle, simable, *target))
     {
-        g_pGame->pPursuit->Pursuit().FocusTarget() = target->simable;
+        g_pGame->pPursuit->SelectFocus(target->simable);
     }
     return true;
 }
@@ -521,7 +516,7 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
     const auto& profile = g_pGame->pCareer->PoliceCareerProfile();
     const auto state = profile.State();
     const auto caseIndex = PoliceCampaignDirector::CaseIndexForBin(state.nCurrentBin);
-    const auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(g_pGame->pPlayer->Session().activeTarget);
+    const auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(g_pGame->pPursuit->ReadStatus().activeTarget);
     if (!target || caseIndex >= PoliceCampaignCaseCount || target->milestoneProfile != profile.ActiveIdentity() ||
         target->milestoneBin != state.nCurrentBin || target->milestoneArrest.assignment >= PoliceMilestoneCount)
     {

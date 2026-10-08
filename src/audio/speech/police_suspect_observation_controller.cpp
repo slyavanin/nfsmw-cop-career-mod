@@ -1,5 +1,5 @@
 #include "platform/mw05/types.hpp"
-#include "pursuit/police_suspect_observation_controller.hpp"
+#include "audio/speech/police_suspect_observation_controller.hpp"
 #include "game/game.hpp"
 #include "core/numeric_constants.hpp"
 
@@ -54,8 +54,7 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
     native::IPursuit* pPursuit,
     native::IVehicle* pTargetVehicle,
     bool bPursuitActive,
-    DWORD dwNow
-)
+    DWORD dwNow)
 {
     const auto target = g_pGame->pVehicles->GetVehicle(pTargetVehicle);
     SPoliceSuspectObservationUpdate update{};
@@ -139,22 +138,22 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
     }
 
     const bool canSpeak = DeadlineReached(m_dwObservationReadyAt, dwNow) && DeadlineReached(m_dwNextObservation, dwNow);
-    if (canSpeak && speed >= kMinimumMovingSpeed && anchorHeadingDot <= kUTurnHeadingDot && DeadlineReached(
-            m_dwNextUTurn,
-            dwNow
-        ))
+    if (canSpeak && speed >= kMinimumMovingSpeed && anchorHeadingDot <= kUTurnHeadingDot
+        && DeadlineReached(m_dwNextUTurn, dwNow))
     {
         update.m_bManeuverDetected = true;
         update.m_maneuver = nfs::EPoliceSuspectManeuver::UTurn;
     }
-    else if (canSpeak && m_fLastSpeed >= kMinimumBrakeStartSpeed && update.m_fDeceleration >= kHardDeceleration &&
-             DeadlineReached(m_dwNextBrake, dwNow))
+    else if (
+        canSpeak && m_fLastSpeed >= kMinimumBrakeStartSpeed && update.m_fDeceleration >= kHardDeceleration
+        && DeadlineReached(m_dwNextBrake, dwNow))
     {
         update.m_bManeuverDetected = true;
         update.m_maneuver = nfs::EPoliceSuspectManeuver::Brake;
     }
-    else if (canSpeak && speed >= kMinimumMovingSpeed && m_nSharpTurnSamples >= kMinimumSharpTurnSamples &&
-             DeadlineReached(m_dwNextBehaviour, dwNow))
+    else if (
+        canSpeak && speed >= kMinimumMovingSpeed && m_nSharpTurnSamples >= kMinimumSharpTurnSamples
+        && DeadlineReached(m_dwNextBehaviour, dwNow))
     {
         update.m_bManeuverDetected = true;
         update.m_maneuver = nfs::EPoliceSuspectManeuver::Behaviour;
@@ -163,11 +162,7 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
     if (update.m_bManeuverDetected)
     {
         update.m_speech = g_pGame->pSound->pSpeech->DispatchSuspectManeuver(
-            pSoundAiActivity,
-            pVoiceActor,
-            pPursuit,
-            update.m_maneuver
-        );
+            pSoundAiActivity, pVoiceActor, pPursuit, update.m_maneuver);
         if (update.m_speech.invoked)
         {
             m_dwNextObservation = dwNow + kSpeechSeparationMs;
@@ -201,12 +196,14 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
     return update;
 }
 
-bool CPoliceSuspectObservationController::DeadlineReached(DWORD dwDeadline, DWORD dwNow)
+bool CPoliceSuspectObservationController::DeadlineReached(
+    DWORD dwDeadline, DWORD dwNow)
 {
     return static_cast<std::int32_t>(dwNow - dwDeadline) >= 0;
 }
 
-float CPoliceSuspectObservationController::HeadingDot(const Vector3& lhs, const Vector3& rhs)
+float CPoliceSuspectObservationController::HeadingDot(
+    const Vector3& lhs, const Vector3& rhs)
 {
     return lhs.x * rhs.x + lhs.z * rhs.z;
 }

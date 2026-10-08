@@ -24,7 +24,7 @@ void PoliceAssignmentController::RetargetAllCops(
 )
 {
     (void)playerVehicle;
-    const auto pursuit = context.pursuit.GetPursuit(context.pursuit.Pursuit().NativePursuit());
+    const auto pursuit = context.pursuit.RegisteredPursuit();
     const auto globalTarget = context.ai.GetTarget(pursuit.IsValid() ? pursuit.GetTarget().GetNativeObject() : nullptr);
     if (racer)
     {
@@ -105,7 +105,7 @@ void PoliceAssignmentController::ObserveRaceCopAssignments(const PoliceAssignmen
             entry->target = context.world.TrackVehicle(context.vehicles.GetSimable(offender).GetVehicle());
         }
         const auto previous = context.world.ResolveVehicle(entry->target).GetSimable().GetNativeObject();
-        const auto* tracked = context.targeting.FindPursuitTarget(previous);
+        const auto* tracked = context.targeting.FindMutableTarget(previous);
         const bool arrested = previous && (race.FindRacer(previous).IsBusted() || context.race.Race().
                                            IsArrestedOpponent(race.GetParameters(), previous) || (
                                                tracked && tracked->arrestedInFreeRoam) || (
@@ -196,10 +196,7 @@ void PoliceAssignmentController::RepairCopTargets(
 )
 {
     ObserveRaceCopAssignments(context);
-    for (int i = 0; i < context.pursuit.Pursuit().TargetCount(); ++i)
-    {
-        context.pursuit.Pursuit().GetTargets()[i].assignedCops = 0;
-    }
+    context.targeting.ClearCopAssignments();
 
     const auto vehicles = context.world.GetVehicles();
     // Count valid native assignments first. This makes new/incorrect cops
@@ -223,7 +220,7 @@ void PoliceAssignmentController::RepairCopTargets(
         const auto pursuit = context.ai.GetVehicleAI(ai).GetPursuit();
         // A personal AITarget (and flashing lights) does not prove membership.
         native::ISimable* assignedSimable = pursuit.IsValid() ? pursuit.GetTargetSimable() : nullptr;
-        auto* assigned = context.targeting.FindPursuitTarget(assignedSimable);
+        auto* assigned = context.targeting.FindMutableTarget(assignedSimable);
         if (assigned)
         {
             ++assigned->assignedCops;
@@ -357,7 +354,7 @@ void PoliceAssignmentController::RepairCopTargets(
             }
             continue;
         }
-        auto* assignedTarget = context.targeting.FindPursuitTarget(assignedSimable);
+        auto* assignedTarget = context.targeting.FindMutableTarget(assignedSimable);
         if (assignedTarget && !assignedTarget->arrestedInFreeRoam)
         {
             const auto pursuit = copAi.GetPursuit();
@@ -389,21 +386,16 @@ void PoliceAssignmentController::RepairCopTargets(
         }
     }
 
-    if (context.platform.Configuration().m_bDebugLog && (
-            policeCount != context.pursuit.Pursuit().GetDiagnostics().m_nLastCopCount || context.pursuit.Pursuit().
-            TargetCount() != context.pursuit.Pursuit().GetDiagnostics().m_nLastTargetCount))
+    if (context.platform.Configuration().m_bDebugLog
+        && (policeCount != m_lastCopCount || context.targeting.Targets().GetTargetCount() != m_lastTargetCount))
     {
         static constexpr std::size_t kLineCapacity = 160;
         char line[kLineCapacity]{};
         wsprintfA(
-            line,
-            "pursuit registry: racers=%ld police=%ld",
-            context.pursuit.Pursuit().TargetCount(),
-            policeCount
-        );
+            line, "pursuit registry: racers=%ld police=%ld", context.targeting.Targets().TargetCount(), policeCount);
         context.platform.LogMessage(line);
-        context.pursuit.Pursuit().GetDiagnostics().m_nLastCopCount = policeCount;
-        context.pursuit.Pursuit().GetDiagnostics().m_nLastTargetCount = context.pursuit.Pursuit().TargetCount();
+        m_lastCopCount = policeCount;
+        m_lastTargetCount = context.targeting.Targets().TargetCount();
     }
     context.targeting.RefreshNativePursuitState();
 }

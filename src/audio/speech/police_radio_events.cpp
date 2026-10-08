@@ -21,7 +21,7 @@ void PoliceRadioController::QueueVehicleReport(native::IActivity* activity, std:
     {
         return;
     }
-    QueueReport(PoliceSpeechEvent::VehicleDescription, Pursuit(), now);
+    QueueReport(PoliceSpeechEvent::VehicleDescription, ContextPursuit(), now);
 }
 
 void PoliceRadioController::QueueReport(
@@ -32,7 +32,7 @@ void PoliceRadioController::QueueReport(
     std::uint32_t secondArgument
 )
 {
-    if (event >= PoliceSpeechEvent::Count || pursuit != Pursuit() || !IsActive())
+    if (event >= PoliceSpeechEvent::Count || pursuit != ContextPursuit() || !IsActive())
     {
         return;
     }
@@ -69,7 +69,7 @@ void PoliceRadioController::ObserveNativeReport(
         return;
     }
     const auto context = m_speech.ReadRuntimeState(reportActivity_);
-    if (!context.readable || context.pursuit != Pursuit() || context.aiPursuit != Pursuit())
+    if (!context.readable || context.pursuit != ContextPursuit() || context.aiPursuit != ContextPursuit())
     {
         return;
     }
@@ -88,7 +88,7 @@ void PoliceRadioController::ObserveNativeReport(
         Logger::Write(line, true);
         return;
     }
-    QueueReport(event, Pursuit(), GetTickCount(), argument, secondArgument);
+    QueueReport(event, ContextPursuit(), GetTickCount(), argument, secondArgument);
 }
 
 void PoliceRadioController::SynchronizeReports(
@@ -102,14 +102,14 @@ void PoliceRadioController::SynchronizeReports(
     {
         return;
     }
-    const nfs::IPursuitView pursuit(Pursuit());
+    const nfs::IPursuitView pursuit(ContextPursuit());
     const auto player = nfs::IVehicleView(g_pGame->pPlayer->PolicePlayer().GetVehicle());
     if (player.IsValid())
     {
         const bool destroyed = player.IsDestroyed();
         if (destroyed && !playerWasDestroyed_)
         {
-            QueueReport(PoliceSpeechEvent::UnitDisabled, Pursuit(), now, 1);
+            QueueReport(PoliceSpeechEvent::UnitDisabled, ContextPursuit(), now, 1);
         }
         playerWasDestroyed_ = destroyed;
     }
@@ -135,7 +135,7 @@ void PoliceRadioController::SynchronizeReports(
         if (direction != reportDirection_ && now - directionChangedAt_ >= 1500u && (
                 !nextDirectionAt_ || PoliceReportQueue::Due(now, nextDirectionAt_)))
         {
-            QueueReport(PoliceSpeechEvent::Direction, Pursuit(), now);
+            QueueReport(PoliceSpeechEvent::Direction, ContextPursuit(), now);
             reportDirection_ = direction;
             nextDirectionAt_ = now + 15000u;
         }
@@ -157,13 +157,7 @@ void PoliceRadioController::SynchronizeReports(
         return;
     }
     const auto result = m_speech.DispatchPoliceReport(
-        activity,
-        actor,
-        Pursuit(),
-        entry->event,
-        entry->argument,
-        entry->secondArgument
-    );
+        activity, actor, ContextPursuit(), entry->event, entry->argument, entry->secondArgument);
     if (!entry->reported || entry->lastResult != result)
     {
         char line[256]{};
@@ -218,7 +212,7 @@ void PoliceRadioController::ResetReports()
 
 bool PoliceRadioController::BindReportIdentity(native::IActivity* activity)
 {
-    const nfs::IPursuitView pursuit(Pursuit());
+    const nfs::IPursuitView pursuit(ContextPursuit());
     if (!IsActive() || targetSwitchPending_ || !g_pGame->pWorld->IsAvailable() || !pursuit.IsValid() || pursuit.
         IsPerpBusted())
     {
@@ -231,11 +225,11 @@ bool PoliceRadioController::BindReportIdentity(native::IActivity* activity)
         ResetReports();
         return false;
     }
-    if (reportPursuit_ != Pursuit() || reportTarget_.handle != target.handle || reportTarget_.generation != target.
-        generation || reportActivity_ != activity)
+    if (reportPursuit_ != ContextPursuit() || reportTarget_.handle != target.handle
+        || reportTarget_.generation != target.generation || reportActivity_ != activity)
     {
         ResetReports();
-        reportPursuit_ = Pursuit();
+        reportPursuit_ = ContextPursuit();
         reportTarget_ = target;
         reportActivity_ = activity;
         describedVehicleHandle_ = 0;

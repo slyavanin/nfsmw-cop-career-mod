@@ -48,7 +48,7 @@ void CPA_FASTCALL UpdateRollover(void* flow, void*)
         return;
     }
     auto& sound = *g_pGame->pSound;
-    const nfs::IPursuitView pursuit(sound.Radio().Pursuit());
+    const nfs::IPursuitView pursuit(sound.Radio().ContextPursuit());
     const auto context = sound.pSpeech->ReadRuntimeState(sound.PlayerVoice().Activity());
     const auto target = pursuit.IsValid()
                             ? nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle()

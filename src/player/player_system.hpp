@@ -4,7 +4,6 @@
 #include "player/player_listener.hpp"
 
 #include "player/police_player.hpp"
-#include "player/police_player_session.hpp"
 #include "player/police_player_lifecycle.hpp"
 #include "player/player_role.hpp"
 
@@ -77,22 +76,11 @@ public:
         return m_lifecycle;
     }
 
-    PolicePlayerPursuitSession& Session()
-    {
-        return m_session;
-    }
-
-    const PolicePlayerPursuitSession& Session() const
-    {
-        return m_session;
-    }
-
 private:
     Listeners<IPolicePlayerListener> m_listeners;
     PlayerRole m_quickRaceRole = PlayerRole::Racer;
     void* m_quickRaceProfile = nullptr;
     CPolicePlayer m_player;
     CPolicePlayerLifecycle m_lifecycle;
-    PolicePlayerPursuitSession m_session;
 };
 } // namespace cpa

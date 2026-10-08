@@ -46,6 +46,8 @@ set(CPA_GAME_SOURCES
         src/ai/ai_target.hpp
 
         # audio
+        src/audio/speech/police_suspect_observation_controller.cpp
+        src/audio/speech/police_suspect_observation_controller.hpp
         src/audio/music/music_context.cpp
         src/audio/music/music_context.hpp
         src/audio/speech/roadblock_flow.cpp
@@ -383,12 +385,12 @@ set(CPA_GAME_SOURCES
         src/player/police_player_lifecycle.cpp
         src/player/police_player_lifecycle.hpp
         src/player/police_player_lifecycle_enums.hpp
-        src/player/police_player_session.cpp
-        src/player/police_player_session.hpp
-        src/player/police_player_session_enums.hpp
         src/player/police_player_types.hpp
 
         # pursuit
+        src/pursuit/pursuit_session.cpp
+        src/pursuit/pursuit_session.hpp
+        src/pursuit/pursuit_session_enums.hpp
         src/pursuit/backup/backup_component.cpp
         src/pursuit/backup/backup_component.hpp
         src/pursuit/backup/backup_state.hpp
@@ -401,6 +403,8 @@ set(CPA_GAME_SOURCES
         src/pursuit/native_callbacks.cpp
         src/pursuit/perpetrator.cpp
         src/pursuit/perpetrator.hpp
+        src/pursuit/pursuit_targets.cpp
+        src/pursuit/pursuit_targets.hpp
         src/pursuit/police_pursuit.cpp
         src/pursuit/police_pursuit.hpp
         src/pursuit/police_pursuit_continuation.cpp
@@ -408,8 +412,6 @@ set(CPA_GAME_SOURCES
         src/pursuit/police_pursuit_continuation_enums.hpp
         src/pursuit/police_pursuit_intro.cpp
         src/pursuit/police_pursuit_intro.hpp
-        src/pursuit/police_suspect_observation_controller.cpp
-        src/pursuit/police_suspect_observation_controller.hpp
         src/pursuit/police_suspect_snapshot.hpp
         src/pursuit/police_target_selector.cpp
         src/pursuit/police_target_selector.hpp
@@ -422,6 +424,7 @@ set(CPA_GAME_SOURCES
         src/pursuit/pursuit_state.hpp
         src/pursuit/pursuit_system_race.cpp
         src/pursuit/pursuit_actions.cpp
+        src/pursuit/pursuit_system_join.cpp
         src/pursuit/pursuit_system.cpp
         src/pursuit/pursuit_system.hpp
         src/pursuit/arrest_listener.hpp

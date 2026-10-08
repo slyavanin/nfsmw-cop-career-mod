@@ -170,7 +170,7 @@ private:
     void InstallAbilityKeyPatches();
     void ApplyPolicePlayerMinimapStyle(CHudMinimap& minimap);
     void LogFocusedTarget(const PursuitTargetContext* target);
-    bool BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTargetContext** displayedTarget);
+    bool BuildPoliceHudPanelText(char* text, int textCapacity, const PursuitTargetContext** displayedTarget);
     void UpdatePoliceHudPanel(CHudWidgetArray& hud);
     void UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud);
     void ApplyPursuitHud(CHudWidgetArray& hud);

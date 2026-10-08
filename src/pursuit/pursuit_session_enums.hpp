@@ -12,5 +12,6 @@ enum class PolicePursuitPhase : std::uint8_t
     JoinFailed,
     Active,
     Cooldown,
-    Finished, };
+    Finished,
+};
 } // namespace cpa

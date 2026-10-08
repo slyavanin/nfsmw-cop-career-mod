@@ -171,8 +171,5 @@ private:
     bool m_observedRacing = false;
 
     CPoliceRace m_race;
-    RaceStartState m_start;
-    BossOperationState m_boss;
-    RaceResultsPresentation m_results;
 };
 } // namespace cpa::runtime

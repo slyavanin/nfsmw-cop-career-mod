@@ -281,13 +281,14 @@ void CPoliceCareerProfile::SynchronizeSelectedCars(std::uint32_t nSelectedRacerC
 }
 
 PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
+    std::uint32_t expectedProfile,
+    std::uint64_t raceInterval,
     bool bVictory,
     std::uint8_t nArrests,
     std::uint8_t nEscapedSuspects,
     std::uint32_t nCashReward,
     std::uint8_t nBlacklistOpponentBin,
-    bool bBossSeriesCompleted
-)
+    bool bBossSeriesCompleted)
 {
     PoliceCampaignResult result{};
     PoliceCareerProgressEvent progress{};
@@ -296,8 +297,11 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
         return result;
     }
     EnterCriticalSection(&m_lock);
-    if (m_bActivePoliceProfile)
+    if (m_bActivePoliceProfile && expectedProfile != 0 && raceInterval > m_lastRecordedRaceInterval
+        && expectedProfile == StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath)))
     {
+        // Reserve before publication/listeners; reentrant or late callbacks cannot award twice.
+        m_lastRecordedRaceInterval = raceInterval;
         const auto rewardCaseBin = m_state.nCurrentBin;
         result = g_pGame->pCareer->pCampaign->RecordRaceResult(
             m_state,

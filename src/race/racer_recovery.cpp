@@ -45,10 +45,10 @@ int CPA_FASTCALL RecoveryForArrest(native::IRigidVehicle* rigidVehicle, void*)
     }
 
     const auto player = g_pGame->pPlayer->GetSimable().GetNativeObject();
-    auto& pursuit = g_pGame->pPursuit->Pursuit();
-    for (int i = 0; i < pursuit.TargetCount(); ++i)
+    const auto& targets = g_pGame->pPursuit->pTargeting->Targets();
+    for (int i = 0; i < targets.GetTargetCount(); ++i)
     {
-        const auto& target = pursuit.GetTargets()[i];
+        const auto& target = targets.GetTargets()[i];
         if (!target.simable || target.simable == player || target.arrestedInFreeRoam || !g_pGame->pPursuit->pTargeting->
             IsCurrentWorldTarget(target))
         {

@@ -11,6 +11,7 @@ class CARSFX_Siren;
 
 #include "audio/music/police_pursuit_music.hpp"
 #include "audio/speech/police_radio_controller.hpp"
+#include "audio/speech/police_suspect_observation_controller.hpp"
 #include "audio/speech/police_bullhorn_controller.hpp"
 #include "audio/speech/police_unit_sound_registration.hpp"
 #include "audio/vehicle_audio.hpp"
@@ -41,6 +42,8 @@ public IPolicePlayerListener
     nfs::SoundAiFacade m_soundAI;
     nfs::CInteractiveMusicFlow m_interactiveMusic;
     PoliceRadioController m_radio{m_soundAI};
+    CPoliceSuspectObservationController m_suspectObservations;
+    native::IPursuit* m_bullhornFailure = nullptr;
     PoliceBullhornController m_bullhorn{m_soundAI};
     CPolicePursuitMusic m_pursuitMusic;
     PoliceUnitSoundRegistration m_playerVoice{m_soundAI};
@@ -67,6 +70,15 @@ public:
     PoliceUnitSoundRegistration& PlayerVoice()
     {
         return m_playerVoice;
+    }
+
+    void ResetSuspectObservations()
+    {
+        m_suspectObservations.Reset();
+    }
+    void ClearBullhornDiagnostic()
+    {
+        m_bullhornFailure = nullptr;
     }
 
     nfs::ActiveVehicleAudioList GetVehicleAudio() const;

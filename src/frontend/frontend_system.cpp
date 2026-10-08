@@ -63,7 +63,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
                     listener.OnServiceFrontendOpening();
                 }
             );
-            if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
+            if (g_pGame->pCareer->HasActivePoliceCareer())
             {
                 nfs::RaceHud().SetMilestonesVisible(false);
             }

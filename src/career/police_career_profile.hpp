@@ -116,14 +116,16 @@ public:
     bool EnsureActivePoliceProfile();
 
     void SynchronizeSelectedCars(std::uint32_t nSelectedRacerCar, std::uint32_t nSelectedServiceCar);
+    // Native race parameters may be reused; interval identifies this race run.
     PoliceCampaignResult RecordRaceResult(
+        std::uint32_t expectedProfile,
+        std::uint64_t raceInterval,
         bool bVictory,
         std::uint8_t nArrests,
         std::uint8_t nEscapedSuspects,
         std::uint32_t nCashReward,
         std::uint8_t nBlacklistOpponentBin = 0u,
-        bool bBossSeriesCompleted = false
-    );
+        bool bBossSeriesCompleted = false);
     bool PendingFleetNotification(std::size_t& nFleetIndex) const;
     bool MarkFleetNotificationShown(std::size_t nFleetIndex);
     bool FlushActive();
@@ -144,6 +146,7 @@ public:
 
 private:
     friend class PoliceProfileStorage;
+    std::uint64_t m_lastRecordedRaceInterval = 0;
 
     struct SaveSnapshot
     {

@@ -32,6 +32,12 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
+void TargetingComponent::ClearCopAssignments()
+{
+    for (int i = 0; i < m_targets.GetTargetCount(); ++i)
+        m_targets.GetTargets()[i].assignedCops = 0;
+}
+
 bool TargetingComponent::IsRacerDetected(native::IVehicle* vehicle)
 {
     const auto racer = g_pGame->pVehicles->GetVehicle(vehicle);
@@ -39,9 +45,9 @@ bool TargetingComponent::IsRacerDetected(native::IVehicle* vehicle)
     {
         return false;
     }
-    for (int i = 0; i < g_pGame->pPursuit->Pursuit().TargetCount(); ++i)
+    for (int i = 0; i < m_targets.TargetCount(); ++i)
     {
-        const auto& target = g_pGame->pPursuit->Pursuit().GetTargets()[i];
+        const auto& target = m_targets.GetTargets()[i];
         if (target.vehicle == vehicle && target.arrestedInFreeRoam && g_pGame->pWorld->ResolveVehicle(
                 target.worldVehicle
             ).GetNativeObject() == vehicle)
@@ -106,10 +112,10 @@ bool TargetingComponent::IsRacerVisibleToPlayer(native::IVehicle* vehicle)
 void TargetingComponent::UpdatePlayerPursuitObservation(DWORD now)
 {
     auto& pursuitAi = g_pGame->pPlayer->PolicePlayer().GetPursuitAI();
-    native::ISimable* observedTarget = g_pGame->pPlayer->Session().IsActive()
-                                           ? g_pGame->pPlayer->Session().activeTarget
-                                           : g_pGame->pPursuit->Pursuit().FocusTarget();
-    auto* target = FindPursuitTarget(observedTarget);
+    native::ISimable* observedTarget = g_pGame->pPursuit->ReadStatus().IsActive()
+        ? g_pGame->pPursuit->ReadStatus().activeTarget
+        : m_targets.FocusTarget();
+    auto* target = FindMutableTarget(observedTarget);
     PursuitTargetContext directTarget{};
     if (!target && observedTarget)
     {

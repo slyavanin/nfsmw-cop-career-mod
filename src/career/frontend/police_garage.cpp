@@ -44,7 +44,7 @@ static void* NativeProfile()
 
 bool CPoliceGarage::Active()
 {
-    return menu && menu->HasActivePoliceCareer();
+    return menu && g_pGame->pCareer->HasActivePoliceCareer();
 }
 
 bool CPoliceGarage::Dealer()
@@ -212,7 +212,7 @@ bool CPoliceGarage::Install(
     logMessage = logger;
     auto& messages = g_pGame->pCareer->PromotionMessages();
     // Register both providers before making any native entry point reachable.
-    if (!messages.Bind(*profile, *menu, *g_pGame->pPhone, *g_pGame->pFrontend->pLanguage))
+    if (!messages.Bind(*profile, *g_pGame->pCareer, *g_pGame->pPhone, *g_pGame->pFrontend->pLanguage))
     {
         if (logger)
         {

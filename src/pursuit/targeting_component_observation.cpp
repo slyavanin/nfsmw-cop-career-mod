@@ -16,11 +16,7 @@ void TargetingComponent::SynchronizeRacerHeat()
     const GRaceStatusView race = g_pGame->pRace->GetStatus();
     const bool raceContext = race.IsRacing();
     const auto update = m_racerHeat.Synchronize(
-        g_pGame->pPursuit->Pursuit().GetTargets(),
-        g_pGame->pPursuit->Pursuit().TargetCount(),
-        raceContext,
-        raceContext ? race.GetMaximumHeatLevel() : 0.0f
-    );
+        m_targets.GetTargets(), m_targets.TargetCount(), raceContext, raceContext ? race.GetMaximumHeatLevel() : 0.0f);
     if (update.m_nAssigned > 0 || update.m_nRangesUpdated > 0)
     {
         static constexpr std::size_t kLineCapacity = 224;
@@ -42,9 +38,9 @@ void TargetingComponent::SynchronizeRacerHeat()
 
 void TargetingComponent::RefreshNativePursuitState()
 {
-    for (int i = 0; i < g_pGame->pPursuit->Pursuit().TargetCount(); ++i)
+    for (int i = 0; i < m_targets.TargetCount(); ++i)
     {
-        auto& target = g_pGame->pPursuit->Pursuit().GetTargets()[i];
+        auto& target = m_targets.GetTargets()[i];
         if (target.milestonePursuit != target.pursuit)
         {
             target.milestonePursuit = target.pursuit;
@@ -86,9 +82,9 @@ void TargetingComponent::RefreshNativePursuitState()
                               nativePursuit.IsPerpBusted()
                           );
         const auto race = g_pGame->pRace->GetStatus();
-        const bool playerParticipating = g_pGame->pPlayer->Session().IsActive()
-            && g_pGame->pPlayer->Session().activeTarget == target.simable
-            && g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer()
+        const bool playerParticipating = g_pGame->pPursuit->ReadStatus().IsActive()
+            && g_pGame->pPursuit->ReadStatus().activeTarget == target.simable
+            && g_pGame->pCareer->HasActivePoliceCareer()
             && g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile() &&
             // Free-roam pursuit starts do not establish a GRaceStatus career
             // context. Restrict that context check to actual races.

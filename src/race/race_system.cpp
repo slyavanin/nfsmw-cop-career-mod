@@ -105,7 +105,7 @@ int CRaceSystem::OnNotifyRaceFinished(native::ISimable* racerSimable)
     // car necessarily leaves the finish trigger. Keep the published result
     // authoritative even after the objective/controller has been reset.
     // Approved victory uses the original trampoline directly at HUD handoff.
-    if (m_results.IsCompletedEvent(RaceParameters()))
+    if (m_race.m_results.IsCompletedEvent(RaceParameters()))
     {
         g_pGame->pPlatform->LogMessage("ignored late finish notification for completed police race");
         return 0;
@@ -155,10 +155,7 @@ void CRaceSystem::ClearFinishedVehicles()
 void CRaceSystem::OnWorldUnloading()
 {
     ClearFinishedVehicles();
-    m_race.Reset();
-    m_start = {};
-    m_boss = {};
-    m_results.Reset();
+    m_race.ResetInterval();
     m_observedRaceEvent = nullptr;
     m_observedRacing = false;
 }
@@ -169,15 +166,15 @@ void CRaceSystem::SynchronizeGameplayReadiness()
     if (raceStatus.IsRacing())
     {
         native::GRaceParameters* const event = raceStatus.GetParameters();
-        if (m_start.event != event)
+        if (m_race.m_start.event != event)
         {
-            m_start.event = event;
-            m_start.gameplayReady = false;
-            m_start.deferredLogged = false;
+            m_race.m_start.event = event;
+            m_race.m_start.gameplayReady = false;
+            m_race.m_start.deferredLogged = false;
         }
-        if (!m_start.gameplayReady && raceStatus.IsRaceTimerRunning())
+        if (!m_race.m_start.gameplayReady && raceStatus.IsRaceTimerRunning())
         {
-            m_start.gameplayReady = true;
+            m_race.m_start.gameplayReady = true;
             static constexpr std::size_t kLineCapacity = 224;
             char line[kLineCapacity]{};
             wsprintfA(
@@ -188,23 +185,23 @@ void CRaceSystem::SynchronizeGameplayReadiness()
             );
             g_pGame->pPlatform->LogMessage(line);
         }
-        if (!m_start.gameplayReady && !m_start.deferredLogged)
+        if (!m_race.m_start.gameplayReady && !m_race.m_start.deferredLogged)
         {
             g_pGame->pPlatform->LogMessage("police runtime deferred until pre-race NIS and countdown complete");
-            m_start.deferredLogged = true;
+            m_race.m_start.deferredLogged = true;
         }
     }
     else
     {
-        m_start.event = nullptr;
-        m_start.gameplayReady = false;
-        m_start.deferredLogged = false;
+        m_race.m_start.event = nullptr;
+        m_race.m_start.gameplayReady = false;
+        m_race.m_start.deferredLogged = false;
     }
 }
 
 bool CRaceSystem::IsGameplayReady() const
 {
-    return !GetStatus().IsRacing() || m_start.gameplayReady;
+    return !GetStatus().IsRacing() || m_race.m_start.gameplayReady;
 }
 
 void CRaceSystem::SynchronizeRaceLifecycle()
@@ -229,10 +226,7 @@ void CRaceSystem::SynchronizeRaceLifecycle()
     // Release only our retained stops on vehicles in the new native roster.
     m_finishedVehicles.ReleaseForRace(race, *g_pGame->pWorld, g_pGame->pPlatform->Hooks().m_pVehicleForceStopOff);
     g_pGame->pPursuit->ReleaseRaceArrests(race);
-    m_race.Reset();
-    m_start = {};
-    m_boss = {};
-    m_results.Reset();
+    m_race.BeginInterval(g_pGame->pCareer->PoliceCareerProfile().ActiveIdentity());
     g_pGame->pPlatform->LogMessage("new race interval: cleared previous police results and retained racer stops");
     m_listeners.NotifyListeners(
         [](IRaceListener& listener)
@@ -271,9 +265,9 @@ bool CRaceSystem::UpdateRaceArrestObjective(
 
     // Native EndPursuit may finish the session before this HUD tick. Finish()
     // retains candidateTarget, so the recorded arrest must still be consumed.
-    native::ISimable* pursuitTarget = g_pGame->pPlayer->Session().activeTarget
-                                          ? g_pGame->pPlayer->Session().activeTarget
-                                          : g_pGame->pPlayer->Session().candidateTarget;
+    native::ISimable* pursuitTarget = g_pGame->pPursuit->ReadStatus().activeTarget
+        ? g_pGame->pPursuit->ReadStatus().activeTarget
+        : g_pGame->pPursuit->ReadStatus().candidateTarget;
     if (IsResolvedRaceOpponent(pursuitTarget))
     {
         // A finish notification is authoritative even when
@@ -286,9 +280,9 @@ bool CRaceSystem::UpdateRaceArrestObjective(
         g_pGame->pPlatform->LogMessage("resolved racer detached; music stopped; selecting next race pursuit candidate");
     }
 
-    native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
+    native::IPursuit* pursuit = g_pGame->pPursuit->ReadStatus().activePursuit;
     PoliceRacePursuitState pursuitState = PoliceRacePursuitState::None;
-    if (g_pGame->pPlayer->Session().IsActive() && g_pGame->pPursuit->GetPursuit(pursuit).IsValid())
+    if (g_pGame->pPursuit->ReadStatus().IsActive() && g_pGame->pPursuit->GetPursuit(pursuit).IsValid())
     {
         pursuitState = m_race.ClassifyPursuit(pursuit);
     }
@@ -303,11 +297,11 @@ bool CRaceSystem::UpdateRaceArrestObjective(
     );
     if (update.started)
     {
-        m_results.BeginObjective();
-        m_boss.opponentBin = GetStatus().GetBlacklistOpponentBin();
-        m_boss.result = BossOperationResult::None;
-        m_boss.exitFailureLogged = false;
-        m_boss.briefingPending = m_boss.opponentBin != 0;
+        m_race.m_results.BeginObjective();
+        m_race.m_boss.opponentBin = GetStatus().GetBlacklistOpponentBin();
+        m_race.m_boss.result = BossOperationResult::None;
+        m_race.m_boss.exitFailureLogged = false;
+        m_race.m_boss.briefingPending = m_race.m_boss.opponentBin != 0;
         m_race.GetRuntime().m_bFinishSuppressionLogged = false;
         m_race.GetRuntime().m_dwNextPursuit = now;
         static constexpr std::size_t kLineCapacity = 160;
@@ -335,12 +329,12 @@ bool CRaceSystem::UpdateRaceArrestObjective(
         );
         g_pGame->pPlatform->LogMessage(line);
     }
-    if (m_boss.opponentBin && (m_boss.result != BossOperationResult::None || GetStatus().FindRacer(playerSimable).
-                               IsDisabled()))
+    if (m_race.m_boss.opponentBin
+        && (m_race.m_boss.result != BossOperationResult::None || GetStatus().FindRacer(playerSimable).IsDisabled()))
     {
-        if (m_boss.result == BossOperationResult::None)
+        if (m_race.m_boss.result == BossOperationResult::None)
         {
-            m_boss.result = BossOperationResult::UnitDisabled;
+            m_race.m_boss.result = BossOperationResult::UnitDisabled;
         }
         FinalizePoliceRace(playerSimable, false);
         return true;
@@ -350,20 +344,16 @@ bool CRaceSystem::UpdateRaceArrestObjective(
         FinalizePoliceRace(playerSimable, update.finalizeVictory);
         return true;
     }
-    if (g_pGame->pSound->IsGameAudioPaused() || joinRetryBlocked || !m_race.GetRules().IsRunning() || g_pGame->pPlayer->
-        Session().IsJoining() || g_pGame->pPlayer->Session().IsActive() || g_pGame->pPursuit->GetPursuit(
-            g_pGame->pPursuit->Pursuit().NativePursuit()
-        ).IsValid() || static_cast<LONG>(m_race.GetRuntime().m_dwNextPursuit - now) > 0)
+    if (g_pGame->pSound->IsGameAudioPaused() || joinRetryBlocked || !m_race.GetRules().IsRunning()
+        || g_pGame->pPursuit->ReadStatus().IsJoining() || g_pGame->pPursuit->ReadStatus().IsActive()
+        || g_pGame->pPursuit->RegisteredPursuit().IsValid()
+        || static_cast<LONG>(m_race.GetRuntime().m_dwNextPursuit - now) > 0)
     {
         return false;
     }
 
     const auto request = g_pGame->pPursuit->TryStartRacePursuit(
-        playerVehicle,
-        playerSimable,
-        keyPressed,
-        m_boss.opponentBin != 0
-    );
+        playerVehicle, playerSimable, keyPressed, m_race.m_boss.opponentBin != 0);
     if (request == RacePursuitRequestResult::Deferred)
     {
         m_race.GetRuntime().m_dwNextPursuit = now + kRacePursuitRetryMs;

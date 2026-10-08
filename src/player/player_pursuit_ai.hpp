@@ -21,6 +21,7 @@ public:
     explicit PlayerPursuitAiAdapter(LogSink logSink);
 
     void StartPatrol();
+    void PrepareJoin(native::AITarget* target, native::ISimable* simable, native::IVehicle* vehicle);
     void StartPursuit(native::AITarget* target);
     void EndPursuit();
     void SetNativePursuitRetention(bool enabled);

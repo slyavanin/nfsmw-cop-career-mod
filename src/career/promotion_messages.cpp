@@ -1,6 +1,6 @@
 #include "career/promotion_messages.hpp"
 
-#include "career/frontend/police_career_menu.hpp"
+#include "career/career_system.hpp"
 #include "career/police_fleet.hpp"
 #include "platform/mw05/constants.hpp"
 
@@ -28,20 +28,16 @@ void CareerPromotionMessages::Unbind()
     }
     m_phone = nullptr;
     m_language = nullptr;
-    m_menu = nullptr;
+    m_career = nullptr;
     m_profile = nullptr;
 }
 
 bool CareerPromotionMessages::Bind(
-    CPoliceCareerProfile& profile,
-    CPoliceCareerMenu& menu,
-    nfs::Phone& phone,
-    nfs::CGameLanguage& language
-)
+    CPoliceCareerProfile& profile, runtime::CCareerSystem& career, nfs::Phone& phone, nfs::CGameLanguage& language)
 {
     Unbind();
     m_profile = &profile;
-    m_menu = &menu;
+    m_career = &career;
     m_phone = &phone;
     m_language = &language;
     const bool messageRegistered = phone.AddApplication(
@@ -54,7 +50,7 @@ bool CareerPromotionMessages::Bind(
         [](void* owner, std::uint32_t& identity)
         {
             auto& app = *static_cast<CareerPromotionMessages*>(owner);
-            if (!app.m_profile || !app.m_menu || !app.m_menu->HasActivePoliceCareer())
+            if (!app.m_profile || !app.m_career || !app.m_career->HasActivePoliceCareer())
             {
                 return false;
             }

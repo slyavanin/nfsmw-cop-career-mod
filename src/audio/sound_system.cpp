@@ -83,9 +83,8 @@ void CSoundSystem::UpdatePlayerPoliceLights(native::IVehicle* playerVehicle, boo
 
 bool CSoundSystem::PolicePlayerEmergencyEquipmentActive()
 {
-    return g_pGame->pPursuit->PlayerPursuitPresentationActive() || g_pGame->pPursuit->PursuitContinuation().
-                                                                            IsJoinPending() || (
-               g_pGame->pPursuit->Pursuit().GetTargetSelector().IsInProgress() && g_pGame->pPlayer->Session().
-               IsJoining());
+    return g_pGame->pPursuit->PlayerPursuitPresentationActive()
+        || g_pGame->pPursuit->PursuitContinuation().IsJoinPending()
+        || (g_pGame->pPursuit->IsSwitchingTarget() && g_pGame->pPursuit->ReadStatus().IsJoining());
 }
 } // namespace cpa::runtime

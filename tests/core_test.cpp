@@ -26,7 +26,7 @@
 #include "world/world_system.hpp"
 #include "player/player_attachable.hpp"
 #include "player/player_pursuit_ai.hpp"
-#include "player/police_player_session.hpp"
+#include "pursuit/pursuit_session.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/police_target_selector.hpp"
 #include "pursuit/racer_heat_controller.hpp"
@@ -1202,15 +1202,13 @@ int main(int argc, char** argv) {
     pursuitAiEnd(&pursuitAi);
     Require(!pursuitAi.inPursuit);
 
-    cpa::PolicePlayerPursuitSession pursuit{};
+    cpa::PursuitSession pursuit{};
     cpa::native::IVehicle* const player = reinterpret_cast<cpa::native::IVehicle*>(0x1000);
     cpa::native::ISimable* const racer = reinterpret_cast<cpa::native::ISimable*>(0x2000);
     cpa::native::ISimable* const otherRacer = reinterpret_cast<cpa::native::ISimable*>(0x3000);
     cpa::native::IPursuit* const nativePursuit = reinterpret_cast<cpa::native::IPursuit*>(0x4000);
     pursuit.SelectCandidate(racer, 7u);
-    Require(
-        pursuit.phase ==
-        cpa::PolicePursuitPhase::Candidate);
+    Require(pursuit.ReadStatus().phase == cpa::PolicePursuitPhase::Candidate);
     pursuit.BeginJoin(player, racer, 1234, 7u);
     Require(pursuit.IsJoining());
     Require(!pursuit.Activate(nativePursuit, otherRacer));
@@ -1223,13 +1221,11 @@ int main(int argc, char** argv) {
         nativePursuit, racer, 8u));
     Require(pursuit.Activate(
         nativePursuit, racer, 7u));
-    Require(pursuit.activeWorldGeneration == 7u);
+    Require(pursuit.ReadStatus().activeWorldGeneration == 7u);
     Require(pursuit.IsActive());
     Require(pursuit.OwnsPursuit(nativePursuit));
     pursuit.SetCooldown(true);
-    Require(
-        pursuit.phase ==
-        cpa::PolicePursuitPhase::Cooldown);
+    Require(pursuit.ReadStatus().phase == cpa::PolicePursuitPhase::Cooldown);
     pursuit.Finish();
     Require(!pursuit.IsActive());
 

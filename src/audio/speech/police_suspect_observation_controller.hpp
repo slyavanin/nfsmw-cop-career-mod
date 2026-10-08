@@ -37,8 +37,7 @@ public:
         native::IPursuit* pPursuit,
         native::IVehicle* pTargetVehicle,
         bool bPursuitActive,
-        DWORD dwNow
-    );
+        DWORD dwNow);
 
 private:
     static bool DeadlineReached(DWORD dwDeadline, DWORD dwNow);

@@ -72,7 +72,7 @@ void PoliceRadioController::QueueRoadblockReport(native::IPursuit* pursuit, std:
 
 bool PoliceRadioController::DispatchPoliceTactic(native::IActivity* activity, native::EAXCop* actor, std::uint32_t now)
 {
-    const nfs::IPursuitView pursuit(Pursuit());
+    const nfs::IPursuitView pursuit(ContextPursuit());
     if (!IsActive() || !pursuit.IsValid() || pursuit.IsPerpBusted() || pursuit.IsInCooldown() || targetSwitchPending_)
     {
         tacticPursuit_ = nullptr;
@@ -80,9 +80,9 @@ bool PoliceRadioController::DispatchPoliceTactic(native::IActivity* activity, na
     }
     const int formation = static_cast<int>(pursuit.GetFormationType());
     const bool executing = pursuit.IsCollapseActive();
-    if (tacticPursuit_ != Pursuit() || tacticFormation_ != formation)
+    if (tacticPursuit_ != ContextPursuit() || tacticFormation_ != formation)
     {
-        tacticPursuit_ = Pursuit();
+        tacticPursuit_ = ContextPursuit();
         tacticFormation_ = formation;
         tacticAnnounced_ = false;
         tacticExecutionAnnounced_ = false;
@@ -103,7 +103,7 @@ bool PoliceRadioController::DispatchPoliceTactic(native::IActivity* activity, na
     // Only the current native state is reported. Never replay a queued
     // preparation line after the formation has already begun its collapse.
     nextTacticAttempt_ = now + 1000u;
-    if (!m_speech.DispatchPoliceTactic(activity, actor, Pursuit(), executing))
+    if (!m_speech.DispatchPoliceTactic(activity, actor, ContextPursuit(), executing))
     {
         return false;
     }
@@ -144,7 +144,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
         {
             ForgetOutcomeState();
         }
-        const bool pursuitChanged = replacingOutcome || !IsActive() || Pursuit() != pursuit;
+        const bool pursuitChanged = replacingOutcome || !IsActive() || ContextPursuit() != pursuit;
         if (targetSwitchPending_)
         {
             // Whether the requested target succeeded or the caller restored
@@ -227,7 +227,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
 
     if (targetSwitchPending_)
     {
-        if (IsActive() && nfs::IPursuitView(Pursuit()).IsValid() && DeadlinePending(targetSwitchDeadline_, now))
+        if (IsActive() && nfs::IPursuitView(ContextPursuit()).IsValid() && DeadlinePending(targetSwitchDeadline_, now))
         {
             // The old AIPursuit remains alive during the short native request
             // hand-off. Keep it selected until the replacement is attached so
@@ -318,7 +318,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
     return update;
 }
 
-native::IPursuit* PoliceRadioController::Pursuit() const
+native::IPursuit* PoliceRadioController::ContextPursuit() const
 {
     return pursuit_.Load();
 }
@@ -405,7 +405,7 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(native::Sound
         return result;
     }
 
-    native::IPursuit* selectedPursuit = Pursuit();
+    native::IPursuit* selectedPursuit = ContextPursuit();
     const nfs::IPursuitView pursuitView(selectedPursuit);
     if (!pursuitView.IsValid())
     {

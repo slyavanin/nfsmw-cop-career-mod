@@ -8,6 +8,23 @@ namespace cpa
 {
 CPoliceRace::CPoliceRace() = default;
 
+void CPoliceRace::ResetInterval()
+{
+    Reset();
+    m_start = {};
+    m_boss = {};
+    m_results.Reset();
+    m_profileIdentity = 0;
+}
+
+void CPoliceRace::BeginInterval(
+    std::uint32_t profileIdentity)
+{
+    ResetInterval();
+    ++m_interval;
+    m_profileIdentity = profileIdentity;
+}
+
 void CPoliceRace::Reset()
 {
     m_rules.Reset();

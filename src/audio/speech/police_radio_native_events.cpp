@@ -71,7 +71,7 @@ void CPA_FASTCALL ProcessTireEvent(native::TireDamageEvent* event, void*)
         return;
     }
     auto& sound = *g_pGame->pSound;
-    const nfs::IPursuitView pursuit(sound.Radio().Pursuit());
+    const nfs::IPursuitView pursuit(sound.Radio().ContextPursuit());
     if (!sound.Radio().IsActive() || !pursuit.IsValid() || pursuit.IsInCooldown() || nfs::IsCompletedPursuit(
             pursuit.GetPursuitStatus(),
             pursuit.IsPerpBusted()
@@ -166,7 +166,7 @@ void CPA_FASTCALL ProcessCollision(native::SoundAI* sound, void*, const native::
     if (collisionParticipants.policeRole)
     {
         const auto& radio = g_pGame->pSound->Radio();
-        const nfs::IPursuitView pursuit(radio.Pursuit());
+        const nfs::IPursuitView pursuit(radio.ContextPursuit());
         if (radio.IsActive() && pursuit.IsValid() && !pursuit.IsPerpBusted() && !pursuit.IsInCooldown())
         {
             const auto target = nfs::ISimableView(pursuit.GetTargetSimable());
@@ -192,7 +192,7 @@ bool AllowImpactReport(native::EAXCop* actor)
         return true;
     }
     auto& sound = *g_pGame->pSound;
-    const nfs::IPursuitView pursuit(sound.Radio().Pursuit());
+    const nfs::IPursuitView pursuit(sound.Radio().ContextPursuit());
     if (!sound.Radio().IsActive() || !g_pGame->pWorld->IsAvailable() || !pursuit.IsValid() || pursuit.IsPerpBusted() ||
         pursuit.IsInCooldown())
     {
@@ -215,7 +215,7 @@ bool IsSelectedOffender(native::ISimable* simable)
     {
         return false;
     }
-    const nfs::IPursuitView pursuit(g_pGame->pSound->Radio().Pursuit());
+    const nfs::IPursuitView pursuit(g_pGame->pSound->Radio().ContextPursuit());
     return pursuit.IsValid() && pursuit.GetTargetSimable() == simable;
 }
 

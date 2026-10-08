@@ -8,17 +8,14 @@ CPolicePursuit::CPolicePursuit() = default;
 void CPolicePursuit::Reset()
 {
     ResetNativeRegistration();
-    ResetTargets();
-    m_detection = {};
     m_diagnostics = {};
-    m_diagnostics.m_nLastCopCount = -1;
-    m_diagnostics.m_nLastTargetCount = -1;
     m_arrest = {};
     m_targetSelector.Reset();
 }
 
 void CPolicePursuit::ResetNativeRegistration()
 {
+    m_session.Reset(m_continuation.IsPending() || m_targetSelector.IsInProgress());
     m_requestTarget.Reset();
     m_pPlayerTarget = nullptr;
     m_pNativePursuit = nullptr;
@@ -31,31 +28,9 @@ void CPolicePursuit::ResetNativeRegistration()
     m_targetSelector.Reset();
 }
 
-void CPolicePursuit::ResetTargets()
-{
-    ReplaceTargets(nullptr, 0);
-    m_pFocusTarget = nullptr;
-    m_dwNextRetargetTime = 0;
-}
-
-void CPolicePursuit::ReplaceTargets(const PursuitTarget* targets, int count)
-{
-    const int targetCount = !targets || count < 0 ? 0 : (count > MAX_TARGETS ? MAX_TARGETS : count);
-    for (int i = 0; i < MAX_TARGETS; ++i)
-    {
-        m_targets[i] = i < targetCount ? targets[i] : PursuitTarget{};
-    }
-    m_nTargetCount = targetCount;
-}
-
 nfs::CAITarget& CPolicePursuit::GetRequestTarget()
 {
     return m_requestTarget;
-}
-
-CPoliceSuspectObservationController& CPolicePursuit::GetSuspectObservations()
-{
-    return m_suspectObservations;
 }
 
 PoliceTargetSelector& CPolicePursuit::GetTargetSelector()
@@ -63,53 +38,24 @@ PoliceTargetSelector& CPolicePursuit::GetTargetSelector()
     return m_targetSelector;
 }
 
-PursuitTarget* CPolicePursuit::GetTargets()
-{
-    return m_targets;
-}
-
-int CPolicePursuit::GetTargetCount() const
-{
-    return m_nTargetCount;
-}
-
-int& CPolicePursuit::TargetCount()
-{
-    return m_nTargetCount;
-}
-
-PursuitTarget* CPolicePursuit::FindTarget(native::ISimable* pSimable)
-{
-    if (!pSimable)
-    {
-        return nullptr;
-    }
-    for (int i = 0; i < m_nTargetCount; ++i)
-    {
-        if (m_targets[i].simable == pSimable)
-        {
-            return &m_targets[i];
-        }
-    }
-    return nullptr;
-}
-
-native::ISimable*& CPolicePursuit::FocusTarget()
-{
-    return m_pFocusTarget;
-}
-
 native::AITarget*& CPolicePursuit::PlayerTarget()
 {
     return m_pPlayerTarget;
 }
 
-native::IPursuit*& CPolicePursuit::NativePursuit()
+void CPolicePursuit::SetRegistration(
+    native::IPursuit* pursuit, native::IVehicle* vehicle)
+{
+    m_pNativePursuit = pursuit;
+    m_pRegisteredVehicle = vehicle;
+}
+
+native::IPursuit* CPolicePursuit::NativePursuit() const
 {
     return m_pNativePursuit;
 }
 
-native::IVehicle*& CPolicePursuit::RegisteredVehicle()
+native::IVehicle* CPolicePursuit::RegisteredVehicle() const
 {
     return m_pRegisteredVehicle;
 }
@@ -129,11 +75,6 @@ native::IVehicle*& CPolicePursuit::RequestInFlightVehicle()
     return m_pRequestInFlightVehicle;
 }
 
-DWORD& CPolicePursuit::NextRetargetTime()
-{
-    return m_dwNextRetargetTime;
-}
-
 bool& CPolicePursuit::NativeJoinFailed()
 {
     return m_bNativeJoinFailed;
@@ -142,11 +83,6 @@ bool& CPolicePursuit::NativeJoinFailed()
 DWORD& CPolicePursuit::JoinFailureUntil()
 {
     return m_dwJoinFailureUntil;
-}
-
-SPolicePursuitDetection& CPolicePursuit::GetDetection()
-{
-    return m_detection;
 }
 
 SPolicePursuitDiagnostics& CPolicePursuit::GetDiagnostics()

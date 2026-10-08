@@ -29,7 +29,7 @@ bool CPlayerSystem::HasPoliceRole() const
     const auto context = race.GetContext();
     if (context == nfs::RaceContext::Career)
     {
-        return g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer();
+        return g_pGame->pCareer->HasActivePoliceCareer();
     }
     return context == nfs::RaceContext::QuickRace && nfs::FrontendDatabaseView::Get().IsOfflineQuickRace() &&
            QuickRaceRole() == PlayerRole::Police;

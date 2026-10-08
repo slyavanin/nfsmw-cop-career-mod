@@ -14,8 +14,8 @@ constexpr std::uint32_t rankTextBase = 0xC9F12000u;
 
 bool Active()
 {
-    return g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer() && nfs::FrontendDatabaseView::Get().
-           HasMenuMode(game::frontend_mode::MainMenuSubA);
+    return g_pGame->pCareer->HasActivePoliceCareer()
+        && nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::MainMenuSubA);
 }
 } // namespace
 

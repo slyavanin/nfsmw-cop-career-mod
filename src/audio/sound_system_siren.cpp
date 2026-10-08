@@ -93,7 +93,7 @@ void CSoundSystem::PrepareAudioPauseTransition(int enabled, int flagIndex)
         // No further HUD tick is guaranteed until resume. Re-resolve the
         // overlay here instead of keeping a HudWidgetArray pointer alive.
         g_pGame->pHUD->Hud().HideCustomTargetPanel();
-        if (g_pGame->pFrontend->PoliceCareerMenu().HasActivePoliceCareer())
+        if (g_pGame->pCareer->HasActivePoliceCareer())
         {
             nfs::RaceHud().SetMilestonesVisible(false);
         }
@@ -160,7 +160,7 @@ int CSoundSystem::CalculateDesiredSirenMode()
         desiredMode = g_pGame->pPlatform->Configuration().m_nSirenOnState == kNativeSirenAlternate
                           ? kNativeSirenAlternate
                           : kNativeSirenNormal;
-        const auto pursuit = g_pGame->pPursuit->GetPursuit(g_pGame->pPlayer->Session().activePursuit);
+        const auto pursuit = g_pGame->pPursuit->ActivePursuit();
         const auto player = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->PolicePlayer().GetVehicle());
         const nfs::IVehicleView target = g_pGame->pVehicles->GetSimable(pursuit.GetTargetSimable()).GetVehicle();
         const Vector3* playerPosition = player.GetPosition();

@@ -38,8 +38,9 @@ bool CPA_FASTCALL IntroLookAt(game::TrackCopCameraMover* mover, void*, Vector3* 
         // the vehicle to look AT in 475170; replacing GetSimable changes the
         // camera's frame of reference but still leaves it searching for cops.
         const auto vehicle = g_pGame->pWorld->ResolveVehicle(introTarget);
-        if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed() || !g_pGame->pPlayer->Session().
-            IsActive() || g_pGame->pPlayer->Session().activeTarget != vehicle.GetSimable().GetNativeObject())
+        if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed()
+            || !g_pGame->pPursuit->ReadStatus().IsActive()
+            || g_pGame->pPursuit->ReadStatus().activeTarget != vehicle.GetSimable().GetNativeObject())
         {
             return false;
         }
