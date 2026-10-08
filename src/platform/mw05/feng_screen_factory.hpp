@@ -2,6 +2,7 @@
 
 #include "platform/mw05/types.hpp"
 #include "platform/calling_conventions.hpp"
+#include <cstddef>
 
 namespace cpa::nfs
 {
@@ -20,5 +21,9 @@ struct FEngScreenFactoryRecord final
     const char* szPackageName = nullptr;
     FEngScreenFactory pFactory = nullptr;
 };
+
+static_assert(sizeof(FEngScreenFactoryRecord) == 8u);
+static_assert(offsetof(FEngScreenFactoryRecord, szPackageName) == 0u);
+static_assert(offsetof(FEngScreenFactoryRecord, pFactory) == 4u);
 
 } // namespace cpa::nfs

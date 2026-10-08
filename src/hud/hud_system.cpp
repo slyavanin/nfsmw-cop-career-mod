@@ -310,6 +310,7 @@ bool CHudSystem::BuildPoliceHudPanelText(
         return false;
     }
 
+    const auto& detection = g_pGame->pPursuit->pTargeting->Targets().GetDetection();
     native::ISimable* targetSimable = nullptr;
     if (pursuitStatus.IsActive())
     {
@@ -323,13 +324,13 @@ bool CHudSystem::BuildPoliceHudPanelText(
     {
         targetSimable = pursuitStatus.candidateTarget;
     }
-    else if (g_pGame->pPursuit->pTargeting->Targets().GetDetection().m_pAcceptedOffender)
+    else if (detection.GetAcceptedOffender())
     {
-        targetSimable = g_pGame->pPursuit->pTargeting->Targets().GetDetection().m_pAcceptedOffender;
+        targetSimable = detection.GetAcceptedOffender();
     }
-    else if (g_pGame->pPursuit->pTargeting->Targets().GetDetection().m_pSpeedingCandidate)
+    else if (detection.GetCandidate())
     {
-        targetSimable = g_pGame->pPursuit->pTargeting->Targets().GetDetection().m_pSpeedingCandidate;
+        targetSimable = detection.GetCandidate();
     }
     else
     {
@@ -520,13 +521,13 @@ bool CHudSystem::BuildPoliceHudPanelText(
     }
 
     const DWORD now = GetTickCount();
-    const bool promptConfirmed = g_pGame->pPursuit->pTargeting->Targets().GetDetection().m_pAcceptedOffender
-        || (g_pGame->pPursuit->pTargeting->Targets().GetDetection().m_pSpeedingCandidate == target->vehicle.NativeSimable()
-            && now - g_pGame->pPursuit->pTargeting->Targets().GetDetection().m_dwCandidateSince
+    const bool promptConfirmed = detection.GetAcceptedOffender()
+        || (detection.GetCandidate() == target->vehicle.NativeSimable()
+            && now - detection.GetCandidateSince()
                 >= g_pGame->pPlatform->Configuration().m_dwDetectionConfirmation);
     if (promptConfirmed && g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(target->vehicle.NativeVehicle()))
     {
-        if (g_pGame->pPursuit->pTargeting->Targets().GetDetection().m_pAcceptedOffender)
+        if (detection.GetAcceptedOffender())
         {
             lstrcpynA(text, "PURSUIT REQUEST ACCEPTED", textCapacity);
         }
@@ -931,20 +932,19 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
     }
     m_hud.HideRacePanel();
     const bool candidateReady = raceRequest ? g_pGame->pPursuit->pTargeting->Targets().FocusTarget() != nullptr
-                                            : detection.m_pSpeedingCandidate
-            && GetTickCount() - detection.m_dwCandidateSince
+                                            : detection.GetCandidate()
+            && GetTickCount() - detection.GetCandidateSince()
                 >= g_pGame->pPlatform->Configuration().m_dwDetectionConfirmation;
     if (!g_pGame->pPursuit->RegisteredPursuit().IsValid() && !g_pGame->pPursuit->ReadStatus().IsActive()
         && !g_pGame->pPursuit->ReadStatus().IsJoining() && !g_pGame->pPursuit->ReadStatus().HasJoinFailed()
-        && !detection.m_pAcceptedOffender && candidateReady)
+        && !detection.GetAcceptedOffender() && candidateReady)
     {
         auto* candidate = g_pGame->pPursuit->pTargeting->FindPursuitTarget(
-            raceRequest ? g_pGame->pPursuit->pTargeting->Targets().FocusTarget() : detection.m_pSpeedingCandidate);
+            raceRequest ? g_pGame->pPursuit->pTargeting->Targets().FocusTarget() : detection.GetCandidate());
         if (candidate && !candidate->arrestedInFreeRoam && (raceRequest
                                                                 ? g_pGame->pPursuit->pTargeting->
                                                                            IsSelectablePursuitTarget(*candidate, true)
-                                                                : candidate->worldGeneration == detection.
-                                                                  m_nCandidateWorldGeneration) && g_pGame->pPursuit->
+                                                                : candidate->worldGeneration == detection.GetCandidateWorldGeneration()) && g_pGame->pPursuit->
             pTargeting->IsCurrentWorldTarget(*candidate) && g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(
                 candidate->vehicle.NativeVehicle()
             ))
@@ -980,13 +980,12 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
         return;
     }
     auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(g_pGame->pPursuit->ReadStatus().activeTarget);
-    const auto vehicle = g_pGame->pVehicles->GetVehicle(target ? target->vehicle.NativeVehicle() : nullptr);
-    if (!target || !target->vehicle.NativeVehicle() || !vehicle.IsActive() || vehicle.IsDestroyed())
+    if (!target || !target->vehicle.NativeVehicle() || !target->vehicle.IsActive() || target->vehicle.IsDestroyed())
     {
         m_hud.HideTargetPanel(hud);
         return;
     }
-    const char* name = vehicle.GetDisplayName();
+    const char* name = target->vehicle.GetDisplayName();
     if (!name || !*name)
     {
         m_hud.HideTargetPanel(hud);

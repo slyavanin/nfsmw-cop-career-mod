@@ -1,7 +1,6 @@
 #include "vehicle/customization/ride.hpp"
 #include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/vehicle_customization.hpp"
+#include "platform/mw05/vehicle_customization_functions.hpp"
 #include "platform/mw05/native.hpp"
 
 namespace cpa::nfs
@@ -10,20 +9,17 @@ using Profile = game::mw05::VehicleCustomization;
 
 void RideView::Initialize(int type) const
 {
-    using Init = void(CPA_THISCALL*)(native::Ride*, int, int, int, int);
-    GameMemory::RebasedFunction<Init>(Profile::InitRide)(m_object, type, 2, 0, 0);
+    vehicle_customization::functions::InitializeRide(m_object, type, 2, 0, 0);
 }
 
 void RideView::RandomizeParts() const
 {
-    using Call = void(CPA_THISCALL*)(native::Ride*);
-    GameMemory::RebasedFunction<Call>(Profile::RandomParts)(m_object);
+    vehicle_customization::functions::RandomizeParts(m_object);
 }
 
 void RideView::RandomizePaint() const
 {
-    using Call = void(CPA_THISCALL*)(native::Ride*);
-    GameMemory::RebasedFunction<Call>(Profile::RandomPaint)(m_object);
+    vehicle_customization::functions::RandomizePaint(m_object);
 }
 
 bool RideView::ReadCarType(int& type) const
@@ -45,15 +41,13 @@ bool RideView::ReadPart(std::size_t slot, const native::CarPart*& part) const
     {
         return false;
     }
-    using Get = const native::CarPart*(CPA_THISCALL*)(const native::Ride*, unsigned);
-    part = GameMemory::RebasedFunction<Get>(Profile::GetRidePart)(m_object, static_cast<unsigned>(slot));
+    part = vehicle_customization::functions::GetRidePart(m_object, static_cast<unsigned>(slot));
     return true;
 }
 
 void FECustomizationRecordView::Initialize() const
 {
-    using Call = void(CPA_THISCALL*)(native::FECustomizationRecord*);
-    GameMemory::RebasedFunction<Call>(Profile::ConstructCustomization)(m_object);
+    vehicle_customization::functions::ConstructCustomization(m_object);
 }
 
 bool FECustomizationRecordView::IsFree() const
@@ -64,8 +58,7 @@ bool FECustomizationRecordView::IsFree() const
 
 void FECustomizationRecordView::WriteRide(RideView ride) const
 {
-    using Call = void(CPA_THISCALL*)(native::FECustomizationRecord*, const native::Ride*);
-    GameMemory::RebasedFunction<Call>(Profile::WriteRide)(m_object, ride.GetNativeObject());
+    vehicle_customization::functions::WriteRide(m_object, ride.GetNativeObject());
 }
 
 bool FECustomizationRecordView::ReadInstalledPart(std::size_t slot, std::int16_t& partIndex) const

@@ -384,7 +384,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         DetachPlayerFromPursuit();
         m_pursuit.PendingVehicle().Exchange(nullptr);
         m_targeting.m_targets.FocusTarget() = nullptr;
-        m_targeting.m_targets.GetDetection() = {};
+        m_targeting.m_targets.GetDetection().Reset();
         ClearStartPursuitRequest();
         m_pursuit.m_continuation.Reset();
         m_backup.ResetPoliceBackupObservation();

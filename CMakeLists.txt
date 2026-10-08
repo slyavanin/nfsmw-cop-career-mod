@@ -204,6 +204,8 @@ set(CPA_GAME_SOURCES
         src/frontend/feng_package.hpp
         src/frontend/feng_screen_factory_registry.cpp
         src/frontend/feng_screen_factory_registry.hpp
+        src/frontend/feng_screen_factory_table.cpp
+        src/frontend/feng_screen_factory_table.hpp
         src/frontend/frontend_database.cpp
         src/frontend/frontend_database.hpp
         src/frontend/frontend_dialog.cpp

@@ -3,6 +3,7 @@
 #include "frontend/frontend_screen.hpp"
 #include "resource/texture_info.hpp"
 #include "frontend/icon_scroller_menu_framework.hpp"
+#include "frontend/feng_screen_factory_table.hpp"
 #include "platform/x86.hpp"
 
 #include <windows.h>
@@ -20,9 +21,6 @@ namespace cpa::nfs
 {
 namespace
 {
-constexpr std::size_t kFactoryRecordSize = 8u;
-constexpr std::size_t kFactoryNameOffset = 0u;
-constexpr std::size_t kFactoryFunctionOffset = 4u;
 constexpr std::size_t kScreenVirtualCount = game::slot::FrontendScreenVirtualCount;
 constexpr std::size_t kNotifySlot = 1u;
 constexpr std::size_t kRefreshSlot = 3u;
@@ -107,28 +105,15 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     }
     m_pLog = pLog;
     const char* const szPackageName = m_menus[0].descriptor.szPackageName;
-    auto* const pBegin = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::global::FEngScreenFactoryTableBegin
-    ));
-    auto* const pEnd = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::global::FEngScreenFactoryTableEnd
-    ));
-    if (!GameMemory::IsReadable(pBegin, static_cast<std::size_t>(pEnd - pBegin)))
+    const FEngScreenFactoryTableView table;
+    if (!table.IsValid())
     {
         Log("IconScroller menu framework unavailable: factory table unreadable");
         return false;
     }
 
-    TScreenFactory* pFactoryField = nullptr;
-    for (auto* pRecord = pBegin; pRecord < pEnd; pRecord += kFactoryRecordSize)
-    {
-        const auto* const szRecordName = *reinterpret_cast<const char* const*>(pRecord + kFactoryNameOffset);
-        if (GameMemory::IsReadable(szRecordName, 1u) && lstrcmpiA(szRecordName, szPackageName) == 0)
-        {
-            pFactoryField = reinterpret_cast<TScreenFactory*>(pRecord + kFactoryFunctionOffset);
-            break;
-        }
-    }
+    auto* record = table.FindRecord(szPackageName);
+    auto* pFactoryField = record ? reinterpret_cast<TScreenFactory*>(&record->pFactory) : nullptr;
     if (!pFactoryField || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(*pFactoryField)))
     {
         Log("IconScroller menu framework unavailable: package factory missing");

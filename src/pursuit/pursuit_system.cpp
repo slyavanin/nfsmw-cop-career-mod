@@ -87,7 +87,7 @@ void CPursuitSystem::Reset()
     m_targeting.ResetRaceCopAssignments();
     m_pursuit.Reset();
     m_targeting.m_targets.ResetTargets();
-    m_targeting.m_targets.GetDetection() = {};
+    m_targeting.m_targets.GetDetection().Reset();
     m_targeting.m_assignments.ResetDiagnostics();
     g_pGame->pSound->Radio().Clear();
     g_pGame->pSound->Bullhorn().Clear();
@@ -324,10 +324,10 @@ void CPursuitSystem::UpdateController()
                 CancelOutgoingPolicePlayerPursuitRequest(g_pGame->pAI->GetCopManager().GetNativeObject());
                 DetachPlayerFromPursuit();
                 m_targeting.m_targets.FocusTarget() = nullptr;
-                m_targeting.m_targets.GetDetection() = {};
+                m_targeting.m_targets.GetDetection().Reset();
                 ClearStartPursuitRequest();
-                m_targeting.m_targets.GetDetection().m_dwNextRequest =
-                    GetTickCount() + g_pGame->pPlatform->Configuration().m_dwPursuitRequestCooldown;
+                m_targeting.m_targets.GetDetection().SetNextRequestTime(
+                    GetTickCount() + g_pGame->pPlatform->Configuration().m_dwPursuitRequestCooldown);
                 m_pursuit.GetRequestTarget().Reset();
                 g_pGame->pPlayer->PolicePlayer().GetPursuitAI().pursuitTarget = nullptr;
                 g_pGame->pPlatform->LogMessage("player voluntarily left the freeroam pursuit");
@@ -407,13 +407,9 @@ void CPursuitSystem::UpdateController()
             ReleasePolicePlayerRequestState();
             RestorePlayerBarrierFilter();
             m_targeting.m_targets.FocusTarget() = nullptr;
-            m_targeting.m_targets.GetDetection().m_pSpeedingCandidate = nullptr;
-            m_targeting.m_targets.GetDetection().m_nCandidateWorldGeneration = 0;
-            m_targeting.m_targets.GetDetection().m_dwCandidateSince = 0;
-            m_targeting.m_targets.GetDetection().m_pAcceptedOffender = nullptr;
-            m_targeting.m_targets.GetDetection().m_nAcceptedWorldGeneration = 0;
+            m_targeting.m_targets.GetDetection().ClearObservations();
             ClearStartPursuitRequest();
-            m_targeting.m_targets.GetDetection().m_dwNextRequest = 0;
+            m_targeting.m_targets.GetDetection().SetNextRequestTime(0);
             ResetBustedAiStopState();
             m_pursuit.PendingVehicle().Exchange(nullptr);
             g_pGame->pPlayer->PolicePlayer().GetPursuitAI().StartPatrol();
@@ -511,13 +507,9 @@ void CPursuitSystem::UpdateController()
         m_targeting.m_targets.TargetCount() = retainedCount;
         m_targeting.m_targets.FocusTarget() = nullptr;
         m_targeting.m_targets.NextRetargetTime() = 0;
-        m_targeting.m_targets.GetDetection().m_pSpeedingCandidate = nullptr;
-        m_targeting.m_targets.GetDetection().m_nCandidateWorldGeneration = 0;
-        m_targeting.m_targets.GetDetection().m_dwCandidateSince = 0;
-        m_targeting.m_targets.GetDetection().m_pAcceptedOffender = nullptr;
-        m_targeting.m_targets.GetDetection().m_nAcceptedWorldGeneration = 0;
+        m_targeting.m_targets.GetDetection().ClearObservations();
         ClearStartPursuitRequest();
-        m_targeting.m_targets.GetDetection().m_dwNextRequest = 0;
+        m_targeting.m_targets.GetDetection().SetNextRequestTime(0);
         m_pursuit.PendingVehicle().Exchange(nullptr);
         m_nextTelemetryAt = 0;
         g_pGame->pPlayer->NotifyPolicePlayerBindingStarted();
@@ -572,11 +564,7 @@ void CPursuitSystem::UpdateController()
     {
         m_targeting.ObservePoliceRacePursuitContinuation();
         const bool raceFinalized = g_pGame->pRace->UpdatePoliceRaceObjective(playerVehicle, playerSimable, now);
-        m_targeting.m_targets.GetDetection().m_pSpeedingCandidate = nullptr;
-        m_targeting.m_targets.GetDetection().m_nCandidateWorldGeneration = 0;
-        m_targeting.m_targets.GetDetection().m_dwCandidateSince = 0;
-        m_targeting.m_targets.GetDetection().m_pAcceptedOffender = nullptr;
-        m_targeting.m_targets.GetDetection().m_nAcceptedWorldGeneration = 0;
+        m_targeting.m_targets.GetDetection().ClearObservations();
         if (raceFinalized)
         {
             InterlockedExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L);

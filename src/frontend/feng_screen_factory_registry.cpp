@@ -1,4 +1,5 @@
 #include "frontend/feng_screen_factory_registry.hpp"
+#include "frontend/feng_screen_factory_table.hpp"
 #include "platform/x86.hpp"
 
 #include <windows.h>
@@ -14,13 +15,6 @@
 
 namespace cpa::nfs
 {
-namespace
-{
-constexpr std::size_t kNativeFactoryRecordSize = 8u;
-constexpr std::size_t kNativeFactoryNameOffset = 0u;
-constexpr std::size_t kNativeFactoryFunctionOffset = 4u;
-} // namespace
-
 bool CFEngScreenFactoryRegistry::RegisterAlias(const SControllerAlias& descriptor)
 {
     if (m_bInstalled || m_nAliasCount >= MaximumAliases || !descriptor.szPackageName || descriptor.szPackageName[0] ==
@@ -274,13 +268,8 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(
 
 bool CFEngScreenFactoryRegistry::ResolveNativeFactories()
 {
-    auto* const pBegin = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::global::FEngScreenFactoryTableBegin
-    ));
-    auto* const pEnd = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::global::FEngScreenFactoryTableEnd
-    ));
-    if (!GameMemory::IsReadable(pBegin, static_cast<std::size_t>(pEnd - pBegin)))
+    const FEngScreenFactoryTableView table;
+    if (!table.IsValid())
     {
         return false;
     }
@@ -288,24 +277,15 @@ bool CFEngScreenFactoryRegistry::ResolveNativeFactories()
     for (std::uint32_t nAlias = 0u; nAlias < m_nAliasCount; ++nAlias)
     {
         auto& alias = m_aliases[nAlias];
-        for (auto* pRecord = pBegin; pRecord < pEnd; pRecord += kNativeFactoryRecordSize)
+        if (const auto* record = table.FindRecord(alias.descriptor.szNativeControllerPackage))
         {
-            const auto* const szName = *reinterpret_cast<const char* const*>(pRecord + kNativeFactoryNameOffset);
-            if (!GameMemory::IsReadable(szName, 1u) || lstrcmpiA(
-                    szName,
-                    alias.descriptor.szNativeControllerPackage
-                ) != 0)
-            {
-                continue;
-            }
-            const auto pFactory = *reinterpret_cast<const TScreenFactory*>(pRecord + kNativeFactoryFunctionOffset);
-            if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pFactory)))
+            const auto factory = record->pFactory;
+            if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(factory)))
             {
                 return false;
             }
-            alias.pNativeFactory = pFactory;
-            alias.record.pFactory = pFactory;
-            break;
+            alias.pNativeFactory = factory;
+            alias.record.pFactory = factory;
         }
         if (!alias.pNativeFactory)
         {

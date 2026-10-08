@@ -2,6 +2,44 @@
 
 namespace cpa
 {
+void SPolicePursuitDetection::ClearCandidate()
+{
+    m_pSpeedingCandidate = nullptr;
+    m_nCandidateWorldGeneration = 0;
+    m_dwCandidateSince = 0;
+}
+
+void SPolicePursuitDetection::ClearAcceptedOffender()
+{
+    m_pAcceptedOffender = nullptr;
+    m_nAcceptedWorldGeneration = 0;
+}
+
+void SPolicePursuitDetection::ClearObservations()
+{
+    ClearCandidate();
+    ClearAcceptedOffender();
+}
+
+void SPolicePursuitDetection::Reset()
+{
+    ClearObservations();
+    m_dwNextRequest = 0;
+}
+
+void SPolicePursuitDetection::SelectCandidate(native::ISimable* simable, std::uint32_t generation, DWORD now)
+{
+    m_pSpeedingCandidate = simable;
+    m_nCandidateWorldGeneration = generation;
+    m_dwCandidateSince = now;
+}
+
+void SPolicePursuitDetection::AcceptOffender(native::ISimable* simable, std::uint32_t generation)
+{
+    m_pAcceptedOffender = simable;
+    m_nAcceptedWorldGeneration = generation;
+}
+
 void PursuitTargets::ResetTargets()
 {
     ReplaceTargets(nullptr, 0);

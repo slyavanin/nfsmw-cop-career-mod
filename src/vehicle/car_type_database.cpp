@@ -1,8 +1,7 @@
 #include "vehicle/car_type_database.hpp"
 #include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
 #include "platform/mw05/native.hpp"
-#include "platform/mw05/vehicle_customization.hpp"
+#include "platform/mw05/vehicle_customization_functions.hpp"
 
 namespace cpa::nfs
 {
@@ -13,8 +12,7 @@ bool CarTypeDatabaseView::Find(std::uint32_t modelHash, int& carType)
     {
         return false;
     }
-    using Find = int(CPA_THISCALL*)(void*, std::uint32_t);
-    const auto type = GameMemory::RebasedFunction<Find>(Profile::FindCarType)(
+    const auto type = vehicle_customization::functions::FindCarType(
         reinterpret_cast<void*>(GameMemory::Rebase(game::address::global::CarTypeDatabase)),
         modelHash
     );

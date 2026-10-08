@@ -134,8 +134,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
     }
 
     m_targets.FocusTarget() = target->vehicle.NativeSimable();
-    m_targets.GetDetection().m_pAcceptedOffender = nullptr;
-    m_targets.GetDetection().m_nAcceptedWorldGeneration = 0;
+    m_targets.GetDetection().ClearAcceptedOffender();
     if (!g_pGame->pPursuit->RequestJoin(playerVehicle, playerSimable, *target))
     {
         return true;
