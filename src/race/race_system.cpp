@@ -288,7 +288,7 @@ bool CRaceSystem::UpdateRaceArrestObjective(
 
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
     PoliceRacePursuitState pursuitState = PoliceRacePursuitState::None;
-    if (g_pGame->pPlayer->Session().IsActive() && g_pGame->pAI->GetPursuit(pursuit).IsValid())
+    if (g_pGame->pPlayer->Session().IsActive() && g_pGame->pPursuit->GetPursuit(pursuit).IsValid())
     {
         pursuitState = m_race.ClassifyPursuit(pursuit);
     }
@@ -351,7 +351,7 @@ bool CRaceSystem::UpdateRaceArrestObjective(
         return true;
     }
     if (g_pGame->pSound->IsGameAudioPaused() || joinRetryBlocked || !m_race.GetRules().IsRunning() || g_pGame->pPlayer->
-        Session().IsJoining() || g_pGame->pPlayer->Session().IsActive() || g_pGame->pAI->GetPursuit(
+        Session().IsJoining() || g_pGame->pPlayer->Session().IsActive() || g_pGame->pPursuit->GetPursuit(
             g_pGame->pPursuit->Pursuit().NativePursuit()
         ).IsValid() || static_cast<LONG>(m_race.GetRuntime().m_dwNextPursuit - now) > 0)
     {

@@ -530,7 +530,7 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
     // Use the assignment captured on joining, not a later menu/profile selection.
     const auto assignment = target->milestoneArrest.assignment;
     const auto requirements = PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin);
-    const auto pursuit = g_pGame->pAI->GetPursuit(target->pursuit);
+    const auto pursuit = g_pGame->pPursuit->GetPursuit(target->pursuit);
     if (!pursuit.IsValid())
     {
         return display;

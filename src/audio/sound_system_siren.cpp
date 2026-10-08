@@ -160,7 +160,7 @@ int CSoundSystem::CalculateDesiredSirenMode()
         desiredMode = g_pGame->pPlatform->Configuration().m_nSirenOnState == kNativeSirenAlternate
                           ? kNativeSirenAlternate
                           : kNativeSirenNormal;
-        const auto pursuit = g_pGame->pAI->GetPursuit(g_pGame->pPlayer->Session().activePursuit);
+        const auto pursuit = g_pGame->pPursuit->GetPursuit(g_pGame->pPlayer->Session().activePursuit);
         const auto player = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->PolicePlayer().GetVehicle());
         const nfs::IVehicleView target = g_pGame->pVehicles->GetSimable(pursuit.GetTargetSimable()).GetVehicle();
         const Vector3* playerPosition = player.GetPosition();

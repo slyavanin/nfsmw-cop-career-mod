@@ -169,13 +169,13 @@ CSoundSystem::RadioContext CSoundSystem::CaptureRadioContext()
 {
     native::IActivity* soundActivity = PlayerVoice().Activity();
     native::EAXCop* voiceActor = PlayerVoice().VoiceActor();
-    native::IPursuit* pursuit = g_pGame->pAI->GetPursuit(g_pGame->pPursuit->Pursuit().NativePursuit()).IsValid()
+    native::IPursuit* pursuit = g_pGame->pPursuit->GetPursuit(g_pGame->pPursuit->Pursuit().NativePursuit()).IsValid()
                                     ? g_pGame->pPursuit->Pursuit().NativePursuit()
                                     : nullptr;
     const bool active = g_pGame->pPursuit->PlayerPursuitPresentationActive();
     const bool playerHasSight = active && PlayerHasPursuitSight(pursuit);
-    const bool cooldown = active && pursuit && g_pGame->pAI->GetPursuit(pursuit).IsInCooldown();
-    const bool offenderBusted = pursuit && (g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->
+    const bool cooldown = active && pursuit && g_pGame->pPursuit->GetPursuit(pursuit).IsInCooldown();
+    const bool offenderBusted = pursuit && (g_pGame->pPursuit->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pPursuit->
                                             GetPursuit(pursuit).GetPursuitStatus() == PursuitStatus::Busted);
     return {soundActivity, voiceActor, pursuit, active, playerHasSight, cooldown, offenderBusted};
 }
@@ -186,7 +186,7 @@ PoliceRadioStateUpdate CSoundSystem::PrepareRadioContext(const RadioContext& con
     if (context.offenderBusted)
     {
         const auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(
-            g_pGame->pAI->GetPursuit(context.pursuit).GetTargetSimable()
+            g_pGame->pPursuit->GetPursuit(context.pursuit).GetTargetSimable()
         );
         native::SoundAI* soundAi = pSpeech->ResolvePrimary(context.soundActivity);
         if (soundAi && target && target->lastPursuitHeat >= 1.0f)
@@ -538,7 +538,7 @@ void CSoundSystem::SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle
         return;
     }
     const bool pursuitActive = g_pGame->pPursuit->PlayerPursuitPresentationActive();
-    native::IPursuit* pursuit = pursuitActive && g_pGame->pAI->GetPursuit(g_pGame->pPlayer->Session().activePursuit).
+    native::IPursuit* pursuit = pursuitActive && g_pGame->pPursuit->GetPursuit(g_pGame->pPlayer->Session().activePursuit).
                                                           IsValid()
                                     ? g_pGame->pPlayer->Session().activePursuit
                                     : nullptr;
@@ -567,7 +567,7 @@ void CSoundSystem::SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle
     context.m_bRaceWorld = !g_pGame->pRace->GetStatus().IsFreeroam();
     if (pursuit && target)
     {
-        const auto nativePursuit = g_pGame->pAI->GetPursuit(pursuit);
+        const auto nativePursuit = g_pGame->pPursuit->GetPursuit(pursuit);
         PursuitTargetContext* targetContext = g_pGame->pPursuit->pTargeting->FindPursuitTarget(target);
         // Consume the same per-frame observation exposed by the player's
         // IPursuitAI bridge.  Recomputing against the periodically cached
@@ -642,7 +642,7 @@ void CSoundSystem::SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle
 
 void CSoundSystem::SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DWORD now)
 {
-    native::IPursuit* pursuit = g_pGame->pAI->GetPursuit(g_pGame->pPlayer->Session().activePursuit).IsValid()
+    native::IPursuit* pursuit = g_pGame->pPursuit->GetPursuit(g_pGame->pPlayer->Session().activePursuit).IsValid()
                                     ? g_pGame->pPlayer->Session().activePursuit
                                     : nullptr;
     const bool pursuitActive = g_pGame->pPlatform->Configuration().m_bBullhornEnabled && g_pGame->pPursuit->
@@ -656,7 +656,7 @@ void CSoundSystem::SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DW
                                  g_pGame->pPlayer->Session().activeTarget
                              )
                              : nullptr;
-    if (activeTarget && !g_pGame->pAI->GetPursuit(pursuit).IsInCooldown() && g_pGame->pPursuit->pTargeting->
+    if (activeTarget && !g_pGame->pPursuit->GetPursuit(pursuit).IsInCooldown() && g_pGame->pPursuit->pTargeting->
         IsRacerDetected(activeTarget->vehicle))
     {
         targetVehicle = activeTarget->vehicle;
@@ -736,11 +736,11 @@ void CSoundSystem::SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DW
 
 void CSoundSystem::SynchronizeSuspectObservations(DWORD now)
 {
-    native::IPursuit* pursuit = g_pGame->pAI->GetPursuit(g_pGame->pPlayer->Session().activePursuit).IsValid()
+    native::IPursuit* pursuit = g_pGame->pPursuit->GetPursuit(g_pGame->pPlayer->Session().activePursuit).IsValid()
                                     ? g_pGame->pPlayer->Session().activePursuit
                                     : nullptr;
-    const bool pursuitActive = g_pGame->pPursuit->PlayerPursuitPresentationActive() && pursuit && !g_pGame->pAI->
-                               GetPursuit(pursuit).IsInCooldown() && !g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted()
+    const bool pursuitActive = g_pGame->pPursuit->PlayerPursuitPresentationActive() && pursuit && !g_pGame->pPursuit->
+                               GetPursuit(pursuit).IsInCooldown() && !g_pGame->pPursuit->GetPursuit(pursuit).IsPerpBusted()
                                && Radio().AllowsObservationSpeech(now);
     auto* target = pursuitActive
                        ? g_pGame->pPursuit->pTargeting->FindPursuitTarget(g_pGame->pPlayer->Session().activeTarget)
@@ -930,14 +930,14 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
     const auto* soundPursuit = nfs::SoundAIView(soundAi).GetPursuit();
     const auto* soundAiPursuit = nfs::SoundAIView(soundAi).GetAiPursuit();
-    if ((pursuit != soundPursuit && pursuit != soundAiPursuit) || !g_pGame->pAI->GetPursuit(pursuit).IsValid())
+    if ((pursuit != soundPursuit && pursuit != soundAiPursuit) || !g_pGame->pPursuit->GetPursuit(pursuit).IsValid())
     {
         return;
     }
 
     const auto playerVehicle = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->PolicePlayer().GetVehicle());
     const IVehicleView targetVehicle = g_pGame->pVehicles->GetSimable(
-        g_pGame->pAI->GetPursuit(pursuit).GetTargetSimable()
+        g_pGame->pPursuit->GetPursuit(pursuit).GetTargetSimable()
     ).GetVehicle();
     const Vector3* playerPosition = playerVehicle.GetPosition();
     const Vector3* targetPosition = targetVehicle.GetPosition();
@@ -1031,11 +1031,11 @@ void CSoundSystem::OnEaxCopLostVisual(native::EAXCop* eaxCop)
     const bool explicitHold = m_audioState.m_dwSuppressLostVisualUntil != 0 && static_cast<LONG>(
                                   m_audioState.m_dwSuppressLostVisualUntil - now) > 0;
     native::IPursuit* pursuit = g_pGame->pPursuit->Pursuit().NativePursuit();
-    const bool busted = g_pGame->pAI->GetPursuit(pursuit).IsValid() && (
-                            g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->GetPursuit(pursuit).
+    const bool busted = g_pGame->pPursuit->GetPursuit(pursuit).IsValid() && (
+                            g_pGame->pPursuit->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pPursuit->GetPursuit(pursuit).
                             GetPursuitStatus() == PursuitStatus::Busted);
-    const bool positivePlayerObservation = g_pGame->pPursuit->PlayerPursuitPresentationActive() && g_pGame->pAI->
-                                           GetPursuit(pursuit).IsValid() && !g_pGame->pAI->GetPursuit(pursuit).
+    const bool positivePlayerObservation = g_pGame->pPursuit->PlayerPursuitPresentationActive() && g_pGame->pPursuit->
+                                           GetPursuit(pursuit).IsValid() && !g_pGame->pPursuit->GetPursuit(pursuit).
                                            IsPerpBusted() && PlayerHasPursuitSight(pursuit);
     if (g_pGame->pPursuit->PoliceRuntimeHooksActive() && (
             busted || explicitHold || positivePlayerObservation || g_pGame->pPursuit->Pursuit().GetTargetSelector().
@@ -1050,9 +1050,9 @@ void CSoundSystem::OnEaxCopLostVisual(native::EAXCop* eaxCop)
         return;
     }
     const bool playerSearchReport = g_pGame->pPursuit->PoliceRuntimeHooksActive() && eaxCop == PlayerVoice().
-                                    VoiceActor() && State().m_pLostVisualPursuit == pursuit && g_pGame->pAI->GetPursuit(
+                                    VoiceActor() && State().m_pLostVisualPursuit == pursuit && g_pGame->pPursuit->GetPursuit(
                                         pursuit
-                                    ).IsValid() && g_pGame->pAI->GetPursuit(pursuit).IsInCooldown();
+                                    ).IsValid() && g_pGame->pPursuit->GetPursuit(pursuit).IsInCooldown();
     if (playerSearchReport && State().m_bLostVisualQueued)
     {
         return;
@@ -1143,11 +1143,11 @@ void CSoundSystem::LogPlayerSoundAiRegistration(
 
 bool CSoundSystem::PlayerHasPursuitSight(native::IPursuit* pursuit)
 {
-    if (!g_pGame->pAI->GetPursuit(pursuit).IsValid())
+    if (!g_pGame->pPursuit->GetPursuit(pursuit).IsValid())
     {
         return false;
     }
-    const auto nativePursuit = g_pGame->pAI->GetPursuit(pursuit);
+    const auto nativePursuit = g_pGame->pPursuit->GetPursuit(pursuit);
     // The stock pursuit board already consumes these two native fields.
     // Use the same observation for radio and music, while retaining the
     // shared minimap visibility as an early positive signal between native

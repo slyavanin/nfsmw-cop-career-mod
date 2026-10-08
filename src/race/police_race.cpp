@@ -69,7 +69,7 @@ PoliceRacePursuitState CPoliceRace::ClassifyPursuit(native::IPursuit* pPursuit) 
     using nfs::IPursuitView;
     using nfs::PursuitStatus;
 
-    const auto pursuit = g_pGame->pAI->GetPursuit(pPursuit);
+    const auto pursuit = g_pGame->pPursuit->GetPursuit(pPursuit);
     if (!pursuit.IsValid())
     {
         return PoliceRacePursuitState::None;

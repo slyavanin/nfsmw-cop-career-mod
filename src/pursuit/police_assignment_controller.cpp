@@ -24,10 +24,10 @@ void PoliceAssignmentController::RetargetAllCops(
 )
 {
     (void)playerVehicle;
-    native::IPursuit* pursuit = context.ai.GetPursuit(context.pursuit.Pursuit().NativePursuit()).IsValid()
+    native::IPursuit* pursuit = context.pursuit.GetPursuit(context.pursuit.Pursuit().NativePursuit()).IsValid()
                                     ? context.pursuit.Pursuit().NativePursuit()
                                     : nullptr;
-    native::AITarget* globalTarget = pursuit ? context.ai.GetPursuit(pursuit).GetTarget().GetNativeObject() : nullptr;
+    native::AITarget* globalTarget = pursuit ? context.pursuit.GetPursuit(pursuit).GetTarget().GetNativeObject() : nullptr;
     if (racer)
     {
         context.ai.GetTarget(globalTarget).Acquire(racer);
@@ -150,7 +150,7 @@ bool PoliceAssignmentController::DispatchCopToTarget(
     {
         return false;
     }
-    const auto next = context.ai.GetPursuit(context.targeting.ResolveExistingPursuitForTarget(target));
+    const auto next = context.pursuit.GetPursuit(context.targeting.ResolveExistingPursuitForTarget(target));
     // Leave another unit's one-frame request intact, including PlayerCar's.
     if (!next.IsValid() && (!manager.AllowsNewPursuits() || (
                                 manager.GetPursuitRequestVehicle() && manager.GetPursuitRequestVehicle() != vehicle)))

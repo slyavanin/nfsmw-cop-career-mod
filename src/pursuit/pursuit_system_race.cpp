@@ -109,7 +109,7 @@ void CPursuitSystem::CompleteRacePursuit(bool victory)
     g_pGame->pPlayer->Lifecycle().SetRaceActive(false);
     g_pGame->pPlayer->Lifecycle().Suspend();
     g_pGame->pSound->StopPolicePursuitMusic(true);
-    if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining() || g_pGame->pAI->GetPursuit(
+    if (g_pGame->pPlayer->Session().IsActive() || g_pGame->pPlayer->Session().IsJoining() || g_pGame->pPursuit->GetPursuit(
             m_pursuit.NativePursuit()
         ).IsValid())
     {

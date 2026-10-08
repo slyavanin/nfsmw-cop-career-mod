@@ -122,7 +122,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             vehicleMinimum += (maximum - minimum) * rating;
         }
         float targetMinimum = vehicleMinimum;
-        const auto pursuit = g_pGame->pAI->GetPursuit(target.pursuit);
+        const auto pursuit = g_pGame->pPursuit->GetPursuit(target.pursuit);
         if (pursuit.IsValid())
         {
             nfs::PursuitRuntimeState state{};

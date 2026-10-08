@@ -280,7 +280,7 @@ void CHudSystem::LogFocusedTarget(const PursuitTargetContext* target)
             g_pGame->pPlatform->pMemory->IsReadable(target->pursuit)
                 ? *reinterpret_cast<void**>(target->pursuit)
                 : nullptr,
-            g_pGame->pAI->GetTarget(g_pGame->pAI->GetPursuit(target->pursuit).GetTarget().GetNativeObject()).
+            g_pGame->pAI->GetTarget(g_pGame->pPursuit->GetPursuit(target->pursuit).GetTarget().GetNativeObject()).
                      GetSimable(),
             target->assignedCops,
             target->nativeCopCount,
@@ -395,23 +395,14 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
 
     if (g_pGame->pPlayer->Session().IsActive())
     {
-        native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
-        const int unitCount = g_pGame->pAI->GetPursuit(pursuit).IsValid()
-                                  ? g_pGame->pAI->GetPursuit(pursuit).GetNumCops()
-                                  : target->nativeCopCount;
-        const bool cooldown = g_pGame->pAI->GetPursuit(pursuit).IsValid() && g_pGame->pAI->GetPursuit(pursuit).
-                              IsInCooldown();
-        const bool inSight = g_pGame->pAI->GetPursuit(pursuit).IsValid()
-                                 ? g_pGame->pAI->GetPursuit(pursuit).IsPerpInSight()
-                                 : target->inSight;
-        const bool canBust = g_pGame->pAI->GetPursuit(pursuit).IsValid() && g_pGame->pAI->GetPursuit(pursuit).
-                             PursuitMeterCanShowBusted();
-        const bool busted = g_pGame->pAI->GetPursuit(pursuit).IsValid() && (
-                                g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->GetPursuit(pursuit).
-                                GetPursuitStatus() == PursuitStatus::Busted);
-        float arrestProgress = g_pGame->pAI->GetPursuit(pursuit).IsValid()
-                                   ? g_pGame->pAI->GetPursuit(pursuit).GetArrestProgress()
-                                   : target->arrestProgress;
+        const auto pursuit = g_pGame->pPursuit->GetPursuit(g_pGame->pPlayer->Session().activePursuit);
+        const int unitCount = pursuit.IsValid() ? pursuit.GetNumCops() : target->nativeCopCount;
+        const bool cooldown = pursuit.IsValid() && pursuit.IsInCooldown();
+        const bool inSight = pursuit.IsValid() ? pursuit.IsPerpInSight() : target->inSight;
+        const bool canBust = pursuit.IsValid() && pursuit.PursuitMeterCanShowBusted();
+        const bool busted = pursuit.IsValid() && (
+                                pursuit.IsPerpBusted() || pursuit.GetPursuitStatus() == PursuitStatus::Busted);
+        float arrestProgress = pursuit.IsValid() ? pursuit.GetArrestProgress() : target->arrestProgress;
         if (!std::isfinite(arrestProgress) || arrestProgress < 0.0f)
         {
             arrestProgress = 0.0f;
@@ -447,7 +438,7 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
             {
                 wsprintfA(text, "POLICE %ld/%ld - PURSUE %.16s", objectiveArrests, requiredArrests, vehicleName);
             }
-            AppendBackupCountdownToHudText(text, textCapacity, pursuit);
+            AppendBackupCountdownToHudText(text, textCapacity, pursuit.GetNativeObject());
             return true;
         }
         if (busted)
@@ -470,7 +461,7 @@ bool CHudSystem::BuildPoliceHudPanelText(char* text, int textCapacity, PursuitTa
         {
             wsprintfA(text, "TARGET %.16s - %s U%ld", vehicleName, inSight ? "PURSUED" : "EVADING", unitCount);
         }
-        AppendBackupCountdownToHudText(text, textCapacity, pursuit);
+        AppendBackupCountdownToHudText(text, textCapacity, pursuit.GetNativeObject());
         return true;
     }
 
@@ -789,7 +780,7 @@ bool CHudSystem::UpdateRacePanel()
     }
     if (g_pGame->pPursuit->PlayerPursuitPresentationActive())
     {
-        const auto pursuit = g_pGame->pAI->GetPursuit(g_pGame->pPlayer->Session().activePursuit);
+        const auto pursuit = g_pGame->pPursuit->GetPursuit(g_pGame->pPlayer->Session().activePursuit);
         const float progress = pursuit.GetArrestProgress();
         if (pursuit.GetPursuitStatus() == PursuitStatus::Cooldown)
         {
@@ -893,7 +884,7 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
                                     ? g_pGame->pPursuit->Pursuit().FocusTarget() != nullptr
                                     : detection.m_pSpeedingCandidate && GetTickCount() - detection.m_dwCandidateSince >=
                                       g_pGame->pPlatform->Configuration().m_dwDetectionConfirmation;
-    if (!g_pGame->pAI->GetPursuit(g_pGame->pPursuit->Pursuit().NativePursuit()).IsValid() && !g_pGame->pPlayer->
+    if (!g_pGame->pPursuit->GetPursuit(g_pGame->pPursuit->Pursuit().NativePursuit()).IsValid() && !g_pGame->pPlayer->
         Session().IsActive() && !g_pGame->pPlayer->Session().IsJoining() && !g_pGame->pPlayer->Session().HasJoinFailed()
         && !detection.m_pAcceptedOffender && candidateReady)
     {
@@ -969,16 +960,16 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
     const bool active = g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) && g_pGame->pPursuit->
                         PlayerPursuitPresentationActive();
-    int unitCount = active ? g_pGame->pAI->GetPursuit(pursuit).GetNumCops() : 0;
+    int unitCount = active ? g_pGame->pPursuit->GetPursuit(pursuit).GetNumCops() : 0;
     if (active && unitCount < 1)
     {
         unitCount = 1;
     }
 
-    float arrestProgress = active ? g_pGame->pAI->GetPursuit(pursuit).GetArrestProgress() : 0.0f;
-    const bool busted = active && (g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->GetPursuit(pursuit)
+    float arrestProgress = active ? g_pGame->pPursuit->GetPursuit(pursuit).GetArrestProgress() : 0.0f;
+    const bool busted = active && (g_pGame->pPursuit->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pPursuit->GetPursuit(pursuit)
                                    .GetPursuitStatus() == PursuitStatus::Busted);
-    const auto nativePursuit = g_pGame->pAI->GetPursuit(active ? pursuit : nullptr);
+    const auto nativePursuit = g_pGame->pPursuit->GetPursuit(active ? pursuit : nullptr);
     // Use the same source for the native board, text overlay and diagnostics.
     const float backupSeconds = active ? g_pGame->pPursuit->pBackup->BackupCountdownSeconds(pursuit) : 0.0f;
 

@@ -59,8 +59,8 @@ void TargetingComponent::RefreshNativePursuitState()
         }
         // Preserve the last live level before native arrest cleanup changes Heat.
         if (!cpa::nfs::IsCompletedPursuit(
-            g_pGame->pAI->GetPursuit(target.pursuit).GetPursuitStatus(),
-            g_pGame->pAI->GetPursuit(target.pursuit).IsPerpBusted()
+            g_pGame->pPursuit->GetPursuit(target.pursuit).GetPursuitStatus(),
+            g_pGame->pPursuit->GetPursuit(target.pursuit).IsPerpBusted()
         ))
         {
             const float heat = g_pGame->pAI->FindPerpetrator(g_pGame->pVehicles->GetVehicle(target.vehicle)).GetHeat();
@@ -69,16 +69,16 @@ void TargetingComponent::RefreshNativePursuitState()
                 target.lastPursuitHeat = heat;
             }
         }
-        const int nativeCopCount = g_pGame->pAI->GetPursuit(target.pursuit).GetNumCops();
+        const int nativeCopCount = g_pGame->pPursuit->GetPursuit(target.pursuit).GetNumCops();
         target.nativeCopCount = nativeCopCount >= 0 && nativeCopCount <= kMaxActiveVehicleComponents
                                     ? nativeCopCount
                                     : 0;
-        const float cooldownSeconds = g_pGame->pAI->GetPursuit(target.pursuit).GetCoolDownTimeRemaining();
+        const float cooldownSeconds = g_pGame->pPursuit->GetPursuit(target.pursuit).GetCoolDownTimeRemaining();
         target.cooldownSecondsRemaining = std::isfinite(cooldownSeconds) && cooldownSeconds >= 0.0f
                                               ? cooldownSeconds
                                               : 0.0f;
-        const float elapsedSeconds = g_pGame->pAI->GetPursuit(target.pursuit).GetPursuitDuration();
-        const auto nativePursuit = g_pGame->pAI->GetPursuit(target.pursuit);
+        const float elapsedSeconds = g_pGame->pPursuit->GetPursuit(target.pursuit).GetPursuitDuration();
+        const auto nativePursuit = g_pGame->pPursuit->GetPursuit(target.pursuit);
         float observedSeconds = -1.0f;
         int observedLosses = -1;
         const bool statistics = nativePursuit.ReadOutcomeStatistics(observedSeconds, observedLosses) && std::isfinite(
@@ -131,10 +131,10 @@ void TargetingComponent::RefreshNativePursuitState()
             }
         }
         target.pursuitElapsedSeconds = std::isfinite(elapsedSeconds) && elapsedSeconds >= 0.0f ? elapsedSeconds : 0.0f;
-        const float arrestProgress = g_pGame->pAI->GetPursuit(target.pursuit).GetArrestProgress();
+        const float arrestProgress = g_pGame->pPursuit->GetPursuit(target.pursuit).GetArrestProgress();
         target.arrestProgress = std::isfinite(arrestProgress) && arrestProgress >= 0.0f ? arrestProgress : 0.0f;
-        target.inSight = g_pGame->pAI->GetPursuit(target.pursuit).IsPerpInSight();
-        target.canShowBusted = g_pGame->pAI->GetPursuit(target.pursuit).PursuitMeterCanShowBusted();
+        target.inSight = g_pGame->pPursuit->GetPursuit(target.pursuit).IsPerpInSight();
+        target.canShowBusted = g_pGame->pPursuit->GetPursuit(target.pursuit).PursuitMeterCanShowBusted();
     }
 }
 } // namespace cpa::runtime

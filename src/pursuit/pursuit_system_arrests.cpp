@@ -216,8 +216,8 @@ float CPursuitSystem::ArrestRewardHeat(const PursuitTargetContext& target)
 {
     const float heat = g_pGame->pAI->FindPerpetrator(g_pGame->pVehicles->GetVehicle(target.vehicle)).GetHeat();
     if (cpa::nfs::IsCompletedPursuit(
-            g_pGame->pAI->GetPursuit(target.pursuit).GetPursuitStatus(),
-            g_pGame->pAI->GetPursuit(target.pursuit).IsPerpBusted()
+            g_pGame->pPursuit->GetPursuit(target.pursuit).GetPursuitStatus(),
+            g_pGame->pPursuit->GetPursuit(target.pursuit).IsPerpBusted()
         ) && target.lastPursuitHeat >= 1.0f)
     {
         return target.lastPursuitHeat;
@@ -295,8 +295,8 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     }
     EnforceFreeRoamArrests(now);
     native::IPursuit* pursuit = g_pGame->pPlayer->Session().activePursuit;
-    const bool busted = g_pGame->pPlayer->Session().IsActive() && g_pGame->pAI->GetPursuit(pursuit).IsValid() && (
-                            debugArrest || g_pGame->pAI->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pAI->GetPursuit(
+    const bool busted = g_pGame->pPlayer->Session().IsActive() && g_pGame->pPursuit->GetPursuit(pursuit).IsValid() && (
+                            debugArrest || g_pGame->pPursuit->GetPursuit(pursuit).IsPerpBusted() || g_pGame->pPursuit->GetPursuit(
                                 pursuit
                             ).GetPursuitStatus() == PursuitStatus::Busted);
     if (!busted)
@@ -340,7 +340,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     // can release the task. Periodic targeting snapshots may be one tick old.
     float duration = -1.0f;
     int losses = -1;
-    if (target->milestonePursuit == pursuit && target->milestoneJoinedAt >= 0.0f && g_pGame->pAI->GetPursuit(pursuit).
+    if (target->milestonePursuit == pursuit && target->milestoneJoinedAt >= 0.0f && g_pGame->pPursuit->GetPursuit(pursuit).
         ReadOutcomeStatistics(duration, losses))
     {
         if (std::isfinite(duration) && duration >= target->milestoneJoinedAt)

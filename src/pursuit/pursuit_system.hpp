@@ -13,6 +13,7 @@
 #include "player/police_player_context.hpp"
 #include "pursuit/police_pursuit.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
+#include "pursuit/pursuit.hpp"
 #include "pursuit/pursuit_state.hpp"
 #include "pursuit/pursuit_target.hpp"
 
@@ -73,6 +74,11 @@ public:
     void OnRacerDriveTaskUpdate(void* task, float dt);
     CPursuitSystem(const CPursuitSystem&) = delete;
     CPursuitSystem& operator=(const CPursuitSystem&) = delete;
+
+    nfs::IPursuitView GetPursuit(native::IPursuit* object) const
+    {
+        return nfs::IPursuitView(object);
+    }
 
     CPolicePursuit& Pursuit()
     {
