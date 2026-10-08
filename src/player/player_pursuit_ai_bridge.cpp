@@ -105,7 +105,7 @@ private:
         return self->pursuitTarget;
     }
 
-    static native::AITarget* CPA_THISCALL PursuitRequest(PlayerPursuitAiAdapter* self)
+    static native::AITarget* CPA_THISCALL OnPursuitRequest(PlayerPursuitAiAdapter* self)
     {
         return GetPursuitTarget(self);
     }
@@ -259,7 +259,7 @@ private:
             entries[static_cast<std::size_t>(Slot::EndPursuit)] = reinterpret_cast<void*>(&EndPursuit);
             entries[static_cast<std::size_t>(Slot::GetPursuitTarget)] = reinterpret_cast<void*>(&GetPursuitTarget);
             entries[static_cast<std::size_t>(Slot::StartSupportGoal)] = reinterpret_cast<void*>(&StartSupportGoal);
-            entries[static_cast<std::size_t>(Slot::PursuitRequest)] = reinterpret_cast<void*>(&PursuitRequest);
+            entries[static_cast<std::size_t>(Slot::PursuitRequest)] = reinterpret_cast<void*>(&OnPursuitRequest);
             entries[static_cast<std::size_t>(Slot::SetInFormation)] = reinterpret_cast<void*>(&SetInFormation);
             entries[static_cast<std::size_t>(Slot::GetInFormation)] = reinterpret_cast<void*>(&GetInFormation);
             entries[static_cast<std::size_t>(Slot::SetInPosition)] = reinterpret_cast<void*>(&SetInPosition);

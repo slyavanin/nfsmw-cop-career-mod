@@ -40,12 +40,12 @@ MilestoneMenuCallbacks callbacks;
 bool installed = false;
 
 template <class T>
-T Native(std::uintptr_t address)
+T ResolveNativeAddress(std::uintptr_t address)
 {
     return reinterpret_cast<T>(GameMemory::Rebase(address));
 }
 
-void CPA_FASTCALL MilestoneHudTick(void* widget, void*, unsigned argument)
+void CPA_FASTCALL OnMilestoneHudTick(void* widget, void*, unsigned argument)
 {
     // Native HudMilestones::Update has one stack argument (ret 4). Its
     // no-local-offender branch at 59FC0F starts the OUT animation every time
@@ -57,7 +57,7 @@ void CPA_FASTCALL MilestoneHudTick(void* widget, void*, unsigned argument)
     reinterpret_cast<void(CPA_THISCALL*)(void*, unsigned)>(milestoneHudHook.trampoline)(widget, argument);
 }
 
-bool Active(void* screen)
+bool IsActive(void* screen)
 {
     if (!installed || !callbacks.active() || !GameMemory::IsReadable(screen, Profile::ScreenExtent))
     {
@@ -71,7 +71,7 @@ bool Active(void* screen)
             ));
 }
 
-bool PoliceScreen(void* screen, const char* inGame, const char* safehouse, std::size_t size)
+bool IsPoliceScreen(void* screen, const char* inGame, const char* safehouse, std::size_t size)
 {
     if (!installed || !callbacks.active() || !GameMemory::IsReadable(screen, size))
     {
@@ -82,7 +82,7 @@ bool PoliceScreen(void* screen, const char* inGame, const char* safehouse, std::
                GameMemory::IsReadable(name, std::strlen(safehouse) + 1u) && !lstrcmpiA(name, safehouse));
 }
 
-void CPA_FASTCALL BountyNotify(
+void CPA_FASTCALL OnBountyNotify(
     void* screen,
     void*,
     std::uint32_t message,
@@ -95,7 +95,7 @@ void CPA_FASTCALL BountyNotify(
             FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName(),
             screen, message)) return;
 
-    if (PoliceScreen(screen, "InGameBounty.fng", "SafehouseBounty.fng", Profile::BountyScreenExtent) && (
+    if (IsPoliceScreen(screen, "InGameBounty.fng", "SafehouseBounty.fng", Profile::BountyScreenExtent) && (
             message == Profile::Accept || message == Profile::Confirm || message == Profile::Launch))
     {
         // Same selected event lookup as native RefreshMap 548386..548393.
@@ -116,16 +116,16 @@ void CPA_FASTCALL BountyNotify(
     reinterpret_cast<NotifyFn>(bountyNotifyHook.trampoline)(screen, message, object, param1, param2);
 }
 
-unsigned OpponentBin()
+unsigned GetOpponentBin()
 {
-    const auto* value = Native<const unsigned*>(Profile::OpponentBin);
+    const auto* value = ResolveNativeAddress<const unsigned*>(Profile::OpponentBin);
     return GameMemory::IsReadable(value, sizeof(*value)) ? *value : 0u;
 }
 
-void CPA_FASTCALL Overview(void* screen, void*)
+void CPA_FASTCALL ShowOverview(void* screen, void*)
 {
     reinterpret_cast<void(CPA_THISCALL*)(void*)>(overviewHook.trampoline)(screen);
-    if (!PoliceScreen(
+    if (!IsPoliceScreen(
         screen,
         "InGameReputationOverview.fng",
         "SafehouseReputationOverview.fng",
@@ -134,35 +134,35 @@ void CPA_FASTCALL Overview(void* screen, void*)
     {
         return;
     }
-    const auto bin = OpponentBin();
-    const bool ready = callbacks.warrant(bin, GRaceBinView::Find(bin).RaceWinsComplete());
+    const auto bin = GetOpponentBin();
+    const bool ready = callbacks.warrant(bin, GRaceBinView::Find(bin).AreRaceWinsComplete());
     // 52F197 writes the native eligible flag; 55A5E6 consumes it before
     // opening RivalChallenge. Override only frontend eligibility, never save flags.
     const ReputationOverviewView view(static_cast<native::ReputationOverview*>(screen));
     view.SetChallengeEligibility(ready);
     const auto name = view.GetPackageName();
     const CFEngPackage package(name);
-    auto** managerSlot = Native<void**>(game::address::global::FEngManager);
+    auto** managerSlot = ResolveNativeAddress<void**>(game::address::global::FEngManager);
     if (GameMemory::IsReadable(managerSlot, sizeof(*managerSlot)) &&
         GameMemory::IsReadable(*managerSlot, sizeof(void*)))
     {
         // Same synchronous package event and arguments as 52F3AD/52F441.
-        Native<void(CPA_THISCALL*)(void*, std::uint32_t, const char*, int, unsigned)>(Profile::SendPackageMessage)(
+        ResolveNativeAddress<void(CPA_THISCALL*)(void*, std::uint32_t, const char*, int, unsigned)>(Profile::SendPackageMessage)(
             *managerSlot,
-            StringHash::From(ready ? "RIVAL_CHALLENGE_ACTIVATED" : "RIVAL_CHALLENGE_DEACTIVATED"),
+            StringHash::Calculate(ready ? "RIVAL_CHALLENGE_ACTIVATED" : "RIVAL_CHALLENGE_DEACTIVATED"),
             name,
             -4,
             255u
         );
     }
     package.SetObjectVisible(Profile::ChallengeGroup, ready);
-    callbacks.overview(name, OpponentBin());
+    callbacks.overview(name, GetOpponentBin());
 }
 
 // Eligibility is established on the overview. Once RivalChallenge is open,
 // its native Accept/Back and post-race continuation must run without another gate.
 
-unsigned Selected(void* screen)
+unsigned GetSelected(void* screen)
 {
     return UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetSelectedIndex(callbacks.count);
 }
@@ -188,7 +188,7 @@ std::uint32_t ResolveMilestoneIcon(void* screen, MilestoneIcon icon)
 void PresentLocation(void* screen)
 {
     MilestoneMenuPresentation model;
-    const auto index = Selected(screen);
+    const auto index = GetSelected(screen);
     if (index >= callbacks.count)
     {
         return;
@@ -219,20 +219,20 @@ void PresentLocation(void* screen)
         map.GetZoom().SetDestination(close);
     }
     const auto name = UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetPackageName();
-    auto* label = Native<void*(CPA_CDECL*)(const char*, std::uint32_t)>(game::address::function::FEngFindObject)(
+    auto* label = ResolveNativeAddress<void*(CPA_CDECL*)(const char*, std::uint32_t)>(game::address::function::FEngFindObject)(
         name,
         Profile::DistrictLabel
     );
     if (label)
     {
-        Native<void(CPA_CDECL*)(void*, std::uint32_t)>(Profile::SetDistrictText)(label, district);
+        ResolveNativeAddress<void(CPA_CDECL*)(void*, std::uint32_t)>(Profile::SetDistrictText)(label, district);
     }
 }
 
 void Present(void* screen)
 {
     MilestoneMenuPresentation model;
-    const auto index = Selected(screen);
+    const auto index = GetSelected(screen);
     callbacks.present(index, model);
     const CFEngPackage package(UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetPackageName());
     // Stock grid renderer owns icons, focus, scrolling and mouse hit testing.
@@ -256,7 +256,7 @@ void Present(void* screen)
     {
         char name[32]{};
         std::snprintf(name, sizeof(name), "MEDAL_THUMB_%u", i + 1u);
-        const auto hash = StringHash::From(name);
+        const auto hash = StringHash::Calculate(name);
         // 52FF51 selects CHECK for completion; 52FEEC selects LOCK.
         package.SetTextureNode(hash, Profile::CompletedIcon);
         package.SetObjectVisible(hash, i < callbacks.count && model.completed[i]);
@@ -269,7 +269,7 @@ void Present(void* screen)
 
 void CPA_FASTCALL Build(void* screen, void*)
 {
-    if (!Active(screen))
+    if (!IsActive(screen))
     {
         reinterpret_cast<void(CPA_THISCALL*)(void*)>(buildHook.trampoline)(screen);
         return;
@@ -296,7 +296,7 @@ void CPA_FASTCALL Build(void* screen, void*)
 
 void CPA_FASTCALL RefreshMap(void* screen, void*)
 {
-    if (Active(screen))
+    if (IsActive(screen))
     {
         Present(screen);
         PresentLocation(screen);
@@ -307,8 +307,8 @@ void CPA_FASTCALL RefreshMap(void* screen, void*)
 
 void CPA_FASTCALL RefreshGrid(void* grid, void*)
 {
-    auto* screen = UIMilestonesView::FromGrid(static_cast<native::GridMenu*>(grid)).GetNativeObject();
-    if (Active(screen))
+    auto* screen = UIMilestonesView::CreateFromGrid(static_cast<native::GridMenu*>(grid)).GetNativeObject();
+    if (IsActive(screen))
     {
         Present(screen);
         return;
@@ -330,7 +330,7 @@ void CPA_FASTCALL Notify(
             screen, message)) return;
 
     using NotifyFn = void(CPA_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
-    if (!Active(screen) || message == game::feng_message::PadBack)
+    if (!IsActive(screen) || message == game::feng_message::PadBack)
     {
         reinterpret_cast<NotifyFn>(notifyHook.trampoline)(screen, message, object, param1, param2);
         return; // Back can destroy the screen synchronously.
@@ -338,7 +338,7 @@ void CPA_FASTCALL Notify(
     if (message == game::feng_message::ButtonPressed || message == game::feng_message::PadAccept || message ==
         Profile::Confirm || message == Profile::Launch)
     {
-        const auto index = Selected(screen);
+        const auto index = GetSelected(screen);
         if (index < callbacks.count && callbacks.select(
                 index,
                 UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetPackageName()
@@ -351,10 +351,10 @@ void CPA_FASTCALL Notify(
     }
     // Stock UIMilestones::Notify also dereferences racer-specific options.
     // Only its GridMenu base receives navigation/mouse/animation messages.
-    const auto previous = Selected(screen);
+    const auto previous = GetSelected(screen);
     UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).NotifyGrid(message, object, param1, param2);
     Present(screen);
-    if (Selected(screen) != previous)
+    if (GetSelected(screen) != previous)
     {
         PresentLocation(screen);
     }
@@ -366,7 +366,7 @@ void CPA_FASTCALL Notify(
 }
 } // namespace
 
-std::uint32_t InGameMilestoneIcon(MilestoneIcon icon)
+std::uint32_t GetInGameMilestoneIcon(MilestoneIcon icon)
 {
     switch (icon)
     {
@@ -459,10 +459,10 @@ bool LaunchPursuitLocation(const char* package, std::uint32_t event)
             return false;
         }
         // Native resume event: allocator queues storage, ctor writes type 10.
-        auto* resume = Native<void*(CPA_CDECL*)(unsigned)>(Profile::AllocateEvent)(8u);
+        auto* resume = ResolveNativeAddress<void*(CPA_CDECL*)(unsigned)>(Profile::AllocateEvent)(8u);
         if (resume)
         {
-            Native<void*(CPA_THISCALL*)(void*)>(Profile::ConstructResumeEvent)(resume);
+            ResolveNativeAddress<void*(CPA_THISCALL*)(void*)>(Profile::ConstructResumeEvent)(resume);
         }
     }
     else
@@ -472,7 +472,7 @@ bool LaunchPursuitLocation(const char* package, std::uint32_t event)
         {
             return false;
         }
-        Native<void(CPA_CDECL*)()>(Profile::LeaveSafehouse)();
+        ResolveNativeAddress<void(CPA_CDECL*)()>(Profile::LeaveSafehouse)();
     }
     return true;
 }
@@ -601,7 +601,7 @@ bool InstallMilestoneMenu(const MilestoneMenuCallbacks& value)
     if (bountyNotifyHook.
         Attach(
             Profile::BountyNotify,
-            reinterpret_cast<const void*>(&BountyNotify),
+            reinterpret_cast<const void*>(&OnBountyNotify),
             Profile::NotifySignature,
             sizeof(Profile::NotifySignature)
         ) && notifyHook.
@@ -630,12 +630,12 @@ bool InstallMilestoneMenu(const MilestoneMenuCallbacks& value)
             sizeof(Profile::BuildSignature)
         ) && overviewHook.Attach(
             Profile::Overview,
-            reinterpret_cast<const void*>(&Overview),
+            reinterpret_cast<const void*>(&ShowOverview),
             Profile::OverviewSignature,
             sizeof(Profile::OverviewSignature)
         ) && milestoneHudHook.Attach(
             Profile::MilestoneHudTick,
-            reinterpret_cast<const void*>(&MilestoneHudTick),
+            reinterpret_cast<const void*>(&OnMilestoneHudTick),
             Profile::MilestoneHudTickSignature,
             sizeof(Profile::MilestoneHudTickSignature)
         ))

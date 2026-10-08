@@ -17,7 +17,7 @@ namespace
 {
 nfs::GRaceStatusView ReadStatus(const RacePresentationContext& context)
 {
-    return context.platform.pMemory->ImageBase() ? nfs::GRaceStatusView::Get() : nfs::GRaceStatusView{};
+    return context.platform.pMemory->GetImageBase() ? nfs::GRaceStatusView::Get() : nfs::GRaceStatusView{};
 }
 } // namespace
 
@@ -149,7 +149,7 @@ void RaceResultsPresentation::DispatchVictory(BossOperationState& boss, const Ra
     m_stage = RacePresentationStage::Idle;
     const auto race = ReadStatus(context);
     if (race.GetParameters() == event && player == context.player.GetSimable().GetNativeObject() && race.
-        FindRacer(player).IsValid() && context.platform.Hooks().m_pNotifyRaceFinished)
+        FindRacer(player).IsValid() && context.platform.GetHooks().m_pNotifyRaceFinished)
     {
         const bool arrestQuota = context.objective.requiredArrests > 0 && !race.GetBlacklistOpponentBin();
         if ((boss.opponentBin || arrestQuota) && !PoliceRaceResults::Publish(race, player, true))
@@ -163,7 +163,7 @@ void RaceResultsPresentation::DispatchVictory(BossOperationState& boss, const Ra
         {
             m_finishNotified = true;
             context.platform.LogMessage("police victory dispatched through native player finish");
-            context.platform.Hooks().m_pNotifyRaceFinished(player);
+            context.platform.GetHooks().m_pNotifyRaceFinished(player);
         }
         const auto currentRace = ReadStatus(context);
         // Native finish processing may rank escaped racers ahead of us.

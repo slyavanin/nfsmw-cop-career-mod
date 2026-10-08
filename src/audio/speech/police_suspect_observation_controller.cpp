@@ -72,7 +72,7 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
         update.m_bTargetChanged = true;
     }
 
-    if (m_bHasSample && !DeadlineReached(m_dwLastSample + kMinimumSampleIntervalMs, dwNow))
+    if (m_bHasSample && !HasDeadlineReached(m_dwLastSample + kMinimumSampleIntervalMs, dwNow))
     {
         return update;
     }
@@ -106,8 +106,8 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
 
     const DWORD elapsedMs = dwNow - m_dwLastSample;
     const float elapsedSeconds = static_cast<float>(elapsedMs) * numeric::SecondsPerMillisecond;
-    const float sampleHeadingDot = HeadingDot(m_lastHeading, heading);
-    float anchorHeadingDot = HeadingDot(m_headingAnchor, heading);
+    const float sampleHeadingDot = CalculateHeadingDot(m_lastHeading, heading);
+    float anchorHeadingDot = CalculateHeadingDot(m_headingAnchor, heading);
     update.m_fHeadingDot = anchorHeadingDot;
     if (elapsedSeconds > 0.0f)
     {
@@ -137,23 +137,23 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
         m_nSharpTurnSamples = 0;
     }
 
-    const bool canSpeak = DeadlineReached(m_dwObservationReadyAt, dwNow) && DeadlineReached(m_dwNextObservation, dwNow);
+    const bool canSpeak = HasDeadlineReached(m_dwObservationReadyAt, dwNow) && HasDeadlineReached(m_dwNextObservation, dwNow);
     if (canSpeak && speed >= kMinimumMovingSpeed && anchorHeadingDot <= kUTurnHeadingDot
-        && DeadlineReached(m_dwNextUTurn, dwNow))
+        && HasDeadlineReached(m_dwNextUTurn, dwNow))
     {
         update.m_bManeuverDetected = true;
         update.m_maneuver = nfs::EPoliceSuspectManeuver::UTurn;
     }
     else if (
         canSpeak && m_fLastSpeed >= kMinimumBrakeStartSpeed && update.m_fDeceleration >= kHardDeceleration
-        && DeadlineReached(m_dwNextBrake, dwNow))
+        && HasDeadlineReached(m_dwNextBrake, dwNow))
     {
         update.m_bManeuverDetected = true;
         update.m_maneuver = nfs::EPoliceSuspectManeuver::Brake;
     }
     else if (
         canSpeak && speed >= kMinimumMovingSpeed && m_nSharpTurnSamples >= kMinimumSharpTurnSamples
-        && DeadlineReached(m_dwNextBehaviour, dwNow))
+        && HasDeadlineReached(m_dwNextBehaviour, dwNow))
     {
         update.m_bManeuverDetected = true;
         update.m_maneuver = nfs::EPoliceSuspectManeuver::Behaviour;
@@ -196,13 +196,13 @@ SPoliceSuspectObservationUpdate CPoliceSuspectObservationController::Synchronize
     return update;
 }
 
-bool CPoliceSuspectObservationController::DeadlineReached(
+bool CPoliceSuspectObservationController::HasDeadlineReached(
     DWORD dwDeadline, DWORD dwNow)
 {
     return static_cast<std::int32_t>(dwNow - dwDeadline) >= 0;
 }
 
-float CPoliceSuspectObservationController::HeadingDot(
+float CPoliceSuspectObservationController::CalculateHeadingDot(
     const Vector3& lhs, const Vector3& rhs)
 {
     return lhs.x * rhs.x + lhs.z * rhs.z;

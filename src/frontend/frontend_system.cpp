@@ -10,7 +10,7 @@ namespace
 {
 bool GetQuickRacePoliceMode()
 {
-    return g_pGame->pPlayer->QuickRaceRole() == PlayerRole::Police;
+    return g_pGame->pPlayer->GetQuickRaceRole() == PlayerRole::Police;
 }
 
 bool CanChangeQuickRacePoliceMode()
@@ -23,7 +23,7 @@ void SetQuickRacePoliceMode(bool enabled)
     auto& player = *g_pGame->pPlayer;
     player.SetQuickRaceRole(enabled ? PlayerRole::Police : PlayerRole::Racer);
     g_pGame->pPlatform->LogMessage(
-        player.QuickRaceRole() == PlayerRole::Police
+        player.GetQuickRaceRole() == PlayerRole::Police
             ? "Quick Race role selected: police"
             : "Quick Race role selected: racer"
     );
@@ -53,7 +53,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
 {
     if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
     {
-        const char* name = game::Field<const char*>(package, game::layout::FEPackageName);
+        const char* name = game::GetField<const char*>(package, game::layout::FEPackageName);
         if (g_pGame->pPlatform->pMemory->IsReadable(name, 32) && CPoliceHUD::IsServicePackage(name))
         {
             // The service frontend may stop HUD ticks immediately on entry.
@@ -71,7 +71,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
     }
     if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
     {
-        const char* packageName = game::Field<const char*>(package, game::layout::FEPackageName);
+        const char* packageName = game::GetField<const char*>(package, game::layout::FEPackageName);
         if (g_pGame->pPlatform->pMemory->IsReadable(packageName, sizeof("MainMenu.fng")) && lstrcmpiA(
                 packageName,
                 "MainMenu.fng"
@@ -99,7 +99,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
     g_pGame->pCareer->PrepareCarList(package);
     if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
     {
-        const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
+        const auto* name = game::GetField<const char*>(package, game::layout::FEPackageName);
         if (g_pGame->pPlatform->pMemory->IsReadable(name, sizeof("Car_Select.fng")))
         {
             m_listeners.NotifyListeners(
@@ -110,12 +110,12 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
             );
         }
     }
-    const bool started = g_pGame->pPlatform->Hooks().m_pFEPackageStartup
-                             ? g_pGame->pPlatform->Hooks().m_pFEPackageStartup(package, gameInterface)
+    const bool started = g_pGame->pPlatform->GetHooks().m_pFEPackageStartup
+                             ? g_pGame->pPlatform->GetHooks().m_pFEPackageStartup(package, gameInterface)
                              : false;
     if (started && g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
     {
-        const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
+        const auto* name = game::GetField<const char*>(package, game::layout::FEPackageName);
         if (g_pGame->pPlatform->pMemory->IsReadable(name, sizeof("Car_Select.fng")))
         {
             m_listeners.NotifyListeners(

@@ -11,7 +11,7 @@ using namespace cpa::hooks;
 
 void CPlatformSystem::OnPoliceCareerIconResourceCompleted(ResourceLoadResult result)
 {
-    g_pGame->pFrontend->PoliceCareerMenu().OnIconResourceLoadCompleted(result);
+    g_pGame->pFrontend->GetPoliceCareerMenu().OnIconResourceLoadCompleted(result);
 }
 
 bool CPA_FASTCALL CPlatformSystem::HookFEPackageStartup(void* package, void*, void* gameInterface)

@@ -30,13 +30,13 @@ bool RoadblockFlowView::CanUpdate() const
 
 std::uint32_t RoadblockFlowView::GetFlags() const
 {
-    return game::Field<std::uint32_t>(m_object, game::layout::RoadblockFlowFlags);
+    return game::GetField<std::uint32_t>(m_object, game::layout::RoadblockFlowFlags);
 }
 
 void RoadblockFlowView::Update() const
 {
     using Call = void(CPA_THISCALL*)(native::RoadblockFlow*);
-    GameMemory::VirtualFunction<Call>(m_object, game::slot::RoadblockFlowUpdate)(m_object);
+    GameMemory::GetVirtualFunction<Call>(m_object, game::slot::RoadblockFlowUpdate)(m_object);
 }
 
 bool StrategyFlowView::ReadStage(int& stage) const
@@ -45,7 +45,7 @@ bool StrategyFlowView::ReadStage(int& stage) const
     {
         return false;
     }
-    stage = game::Field<int>(m_object, game::layout::StrategyFlowStage);
+    stage = game::GetField<int>(m_object, game::layout::StrategyFlowStage);
     return true;
 }
 } // namespace cpa::nfs

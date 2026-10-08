@@ -42,7 +42,7 @@ native::IActivity* SoundAiFacade::ResolveActivityFromPrimary(native::SoundAI* so
 
 native::SoundAI* SoundAiFacade::ResolvePrimary(native::IActivity* activity) const
 {
-    return SoundAIView::FromActivity(activity).GetNativeObject();
+    return SoundAIView::CreateFromActivity(activity).GetNativeObject();
 }
 
 bool SoundAiFacade::IsSupportedActivity(native::IActivity* activity) const
@@ -118,7 +118,7 @@ bool SoundAiFacade::SynchronizePlayerContext(
     // as 0x71D1A9..0x71D1EE; never memcpy a reference-counted Attrib instance.
     using GetAttributesFn = void*(CPA_THISCALL*)(void*);
     native::ISimable* simable = target.GetSimable().GetNativeObject();
-    auto getAttributes = GameMemory::VirtualFunction<GetAttributesFn>(simable, game::slot::SimableGetAttributes);
+    auto getAttributes = GameMemory::GetVirtualFunction<GetAttributesFn>(simable, game::slot::SimableGetAttributes);
     if (!getAttributes || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getAttributes)) || !
         GameMemory::MatchesCode(game::address::function::AttribFindCollection, profile::kExpectedAttribFindCollection)
         || !GameMemory::MatchesCode(
@@ -184,7 +184,7 @@ bool SoundAiFacade::SynchronizePlayerContext(
     }
 
 
-    const float distance = std::sqrt(DistanceSquared(*targetPosition, *playerPosition));
+    const float distance = std::sqrt(CalculateDistanceSquared(*targetPosition, *playerPosition));
     if (!std::isfinite(distance))
     {
         return false;
@@ -225,7 +225,7 @@ SoundAiRuntimeState SoundAiFacade::ReadRuntimeState(native::IActivity* activity)
     state.nearestCopDistance = soundView.GetNearestCopDistance();
     state.copObservationCount = soundView.GetCopObservationCount();
     state.speedMph = soundView.GetSpeedMph();
-    state.voiceActorCount = VoiceActorCount(activity);
+    state.voiceActorCount = GetVoiceActorCount(activity);
 
     StrategyFlowView(state.strategyFlow).ReadStage(state.strategyStage);
     const RoadblockFlowView roadblock(state.roadblockFlow);
@@ -252,7 +252,7 @@ bool SoundAiFacade::DetachObject(native::IActivity* activity, native::SimInterfa
     return IsSupportedActivity(activity) && SimActivityView(activity).Detach(object);
 }
 
-int SoundAiFacade::VoiceActorCount(native::IActivity* activity) const
+int SoundAiFacade::GetVoiceActorCount(native::IActivity* activity) const
 {
     VoiceActorPair* begin = nullptr;
     VoiceActorPair* end = nullptr;
@@ -313,7 +313,7 @@ SoundAiVoiceActorUpdate SoundAiFacade::AddPoliceVoiceActor(native::IActivity* ac
     // return without creating an actor and leave mLatestCop unchanged.
     const auto simable = IVehicleView(vehicle).GetSimable().GetNativeObject();
     using GetOwnerHandleFn = std::uint32_t(CPA_THISCALL*)(native::ISimable*);
-    const auto getOwnerHandle = GameMemory::VirtualFunction<GetOwnerHandleFn>(simable, game::slot::SimableOwnerHandle);
+    const auto getOwnerHandle = GameMemory::GetVirtualFunction<GetOwnerHandleFn>(simable, game::slot::SimableOwnerHandle);
     if (!getOwnerHandle || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getOwnerHandle)))
     {
         return update;
@@ -395,7 +395,7 @@ bool SoundAiFacade::HasPendingSpeech(native::EAXCop* actor, std::uintptr_t event
     {
         return eventDescriptor == 0;
     }
-    return SpeechEventView::Pending().Matches(actor, eventDescriptor) || SpeechEventView::Playing().Matches(
+    return SpeechEventView::GetPending().Matches(actor, eventDescriptor) || SpeechEventView::GetPlaying().Matches(
                actor,
                eventDescriptor
            );
@@ -438,7 +438,7 @@ SoundAiPursuitStartReportUpdate SoundAiFacade::DispatchPursuitStartReport(
 
     update.pursuitState = soundView.GetPursuitState();
     update.focus = soundView.GetFocus();
-    update.voiceActorCount = VoiceActorCount(activity);
+    update.voiceActorCount = GetVoiceActorCount(activity);
     if (update.voiceActorCount <= 0 || !IsSupportedVoiceActor(actor) || !pursuit || soundView.GetPursuit() != pursuit)
     {
         return update;
@@ -633,7 +633,7 @@ SpeechDelivery SoundAiFacade::DispatchPoliceReport(
         }
         // The same native model predicate used at 71818E. Do not substitute
         // an unrelated car name when this vehicle has no speech attributes.
-        if (!game::Field<std::uint32_t>(description, SoundAI::DescriptionColor) || !GameMemory::RebasedFunction<bool(
+        if (!game::GetField<std::uint32_t>(description, SoundAI::DescriptionColor) || !GameMemory::GetRebasedFunction<bool(
                 CPA_CDECL*)()>(SoundAI::CanDescribeModel)())
         {
             return SpeechDelivery::MissingSpeechData;
@@ -697,7 +697,7 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
         return update;
     }
 
-    update.voiceActorCount = VoiceActorCount(activity);
+    update.voiceActorCount = GetVoiceActorCount(activity);
     update.actorState = actorView.GetVoiceId();
     if (update.voiceActorCount <= 0)
     {
@@ -788,7 +788,7 @@ SoundAiSuspectManeuverUpdate SoundAiFacade::DispatchSuspectManeuver(
         return update;
     }
 
-    update.voiceActorCount = VoiceActorCount(activity);
+    update.voiceActorCount = GetVoiceActorCount(activity);
     if (update.voiceActorCount <= 0)
     {
         return update;
@@ -908,7 +908,7 @@ SoundAiVisualContactUpdate SoundAiFacade::DispatchRegainVisual(
         return update;
     }
 
-    update.voiceActorCount = VoiceActorCount(activity);
+    update.voiceActorCount = GetVoiceActorCount(activity);
     update.focus = SoundAIView(soundAi).GetFocus();
     if (update.voiceActorCount <= 0)
     {
@@ -951,7 +951,7 @@ SoundAiBustedOutcomeUpdate SoundAiFacade::DispatchAiPerpBustedOutcome(
 
     update.previousState = soundView.GetPursuitState();
     update.previousFocus = soundView.GetFocus();
-    update.voiceActorCount = VoiceActorCount(activity);
+    update.voiceActorCount = GetVoiceActorCount(activity);
     // Preserve the result even if the actor is not ready to speak this frame.
     // Otherwise the native lost-target machine can run before our retry.
     soundView.SetFlags(soundView.GetFlags() | game::layout::SoundAiFlagBusted);
@@ -1053,7 +1053,7 @@ bool SoundAiFacade::IsUsableInterface(native::IVehicle* object)
 
 bool SoundAiFacade::ReadVoiceActors(native::IActivity* activity, VoiceActorPair** begin, VoiceActorPair** end) const
 {
-    return SoundAIView::FromActivity(activity).ReadVoiceActors(begin, end);
+    return SoundAIView::CreateFromActivity(activity).ReadVoiceActors(begin, end);
 }
 
 bool SoundAiFacade::IsCurrentPrimary(const native::SoundAI* soundAi)
@@ -1086,7 +1086,7 @@ bool SoundAiFacade::HasActivePursuitContext(native::SoundAI* soundAi, native::IP
     // Callers have validated the primary object and the requested pursuit.
     // Both native references must agree before speech can address the offender.
     return soundView.GetPursuit() == pursuit
-        && game::Field<native::IPursuit*>(soundAi, game::layout::SoundAiAiPursuit) == pursuit
+        && game::GetField<native::IPursuit*>(soundAi, game::layout::SoundAiAiPursuit) == pursuit
         && soundView.GetPursuitState() != game::layout::SoundAiPursuitStateInactive && IsActivePursuitFocus(focus);
 }
 

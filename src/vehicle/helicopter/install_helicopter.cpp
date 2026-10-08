@@ -41,7 +41,7 @@ bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
         game::mw05::HelicopterHooks::HelicopterTargetLevelContinuationSignature
     ))
     {
-        DebugWrite("helicopter visibility guard: unsupported native continuation");
+        WriteDebug("helicopter visibility guard: unsupported native continuation");
         return false;
     }
     std::array<std::uint8_t, sizeof(game::mw05::HelicopterHooks::HelicopterTargetLevelProfileSignature)> replacement{
@@ -60,7 +60,7 @@ bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
         replacement.size(),
         false
     );
-    DebugWrite(
+    WriteDebug(
         installed
             ? "helicopter visibility guard installed: absent perpetrator uses native default range"
             : "helicopter visibility guard installation failed"
@@ -86,7 +86,7 @@ bool GameHookInstaller::InstallHelicopterPursuitProfileGuard()
         game::mw05::HelicopterHooks::HelicopterPursuitLevelContinuationSignature
     ))
     {
-        DebugWrite("helicopter pursuit profile guard: unsupported native continuation");
+        WriteDebug("helicopter pursuit profile guard: unsupported native continuation");
         return false;
     }
     std::array<std::uint8_t, sizeof(game::mw05::HelicopterHooks::HelicopterPursuitLevelProfileSignature)> replacement{
@@ -105,7 +105,7 @@ bool GameHookInstaller::InstallHelicopterPursuitProfileGuard()
         replacement.size(),
         false
     );
-    DebugWrite(
+    WriteDebug(
         installed
             ? "helicopter pursuit profile guard installed: absent perpetrator uses native skip"
             : "helicopter pursuit profile guard installation failed"

@@ -14,7 +14,7 @@ using nfs::IVehicleView;
 
 void TargetingComponent::ObservePoliceRacePursuitContinuation()
 {
-    if (!g_pGame->pRace->PoliceArrestRaceActive()
+    if (!g_pGame->pRace->IsPoliceArrestRaceActive()
         || (!g_pGame->pPursuit->ReadStatus().IsActive() && !g_pGame->pPursuit->ReadStatus().IsJoining()))
     {
         return;
@@ -34,19 +34,19 @@ void TargetingComponent::ObservePoliceRacePursuitContinuation()
     }
     const PursuitTargetContext* target = FindMutableTarget(targetSimable);
     const Vector3* position = vehicle.GetPosition();
-    g_pGame->pPursuit->MutableContinuation().Observe(
+    g_pGame->pPursuit->GetMutableContinuation().Observe(
         targetSimable,
         vehicle.GetVehicleName(),
         target ? target->raceIndex : -1,
         position ? &position->x : nullptr,
-        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().canSeeTarget,
-        g_pGame->pPlayer->PolicePlayer().GetPursuitAI().withinEngagementRadius);
+        g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().canSeeTarget,
+        g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().withinEngagementRadius);
 }
 
 bool TargetingComponent::SuspendPoliceRacePursuit(EPolicePursuitTransitionReason reason, DWORD now)
 {
     ObservePoliceRacePursuitContinuation();
-    if (!g_pGame->pPursuit->MutableContinuation().Suspend(reason, g_pGame->pWorld->GetGeneration(), now))
+    if (!g_pGame->pPursuit->GetMutableContinuation().Suspend(reason, g_pGame->pWorld->GetGeneration(), now))
     {
         return false;
     }
@@ -67,17 +67,17 @@ bool TargetingComponent::UpdateContinuedPursuit(
 {
     const GRaceStatusView raceStatus = g_pGame->pRace->GetStatus();
     if (!g_pGame->pWorld->IsAvailable() || !raceStatus.IsFreeroam()
-        || !g_pGame->pPursuit->MutableContinuation().IsPending())
+        || !g_pGame->pPursuit->GetMutableContinuation().IsPending())
     {
         return false;
     }
 
-    if (g_pGame->pPursuit->MutableContinuation().IsSuspended())
+    if (g_pGame->pPursuit->GetMutableContinuation().IsSuspended())
     {
         // A post-race frontend can replace the gameplay HUD without
         // exposing an intermediate loading tick. Resume once Free Roam is
         // driving again, without manufacturing a new world generation.
-        if (!g_pGame->pPursuit->MutableContinuation().BeginResolve(g_pGame->pWorld->GetGeneration(), now, true))
+        if (!g_pGame->pPursuit->GetMutableContinuation().BeginResolve(g_pGame->pWorld->GetGeneration(), now, true))
         {
             return true;
         }
@@ -85,26 +85,26 @@ bool TargetingComponent::UpdateContinuedPursuit(
         g_pGame->pPlatform->LogMessage("resolving suspended police pursuit in Free Roam");
     }
 
-    if (g_pGame->pPursuit->MutableContinuation().IsJoinPending())
+    if (g_pGame->pPursuit->GetMutableContinuation().IsJoinPending())
     {
-        void* continuedTarget = g_pGame->pPursuit->MutableContinuation().GetSnapshot().m_pResolvedSimable;
+        void* continuedTarget = g_pGame->pPursuit->GetMutableContinuation().GetSnapshot().m_pResolvedSimable;
         if (g_pGame->pPursuit->ReadStatus().IsActive()
-            && g_pGame->pPursuit->MutableContinuation().IsJoinedTarget(g_pGame->pPursuit->ReadStatus().activeTarget))
+            && g_pGame->pPursuit->GetMutableContinuation().IsJoinedTarget(g_pGame->pPursuit->ReadStatus().activeTarget))
         {
-            g_pGame->pPursuit->MutableContinuation().Complete();
+            g_pGame->pPursuit->GetMutableContinuation().Complete();
             g_pGame->pPlatform->LogMessage("police pursuit continued after race transition");
             return false;
         }
-        if (g_pGame->pPursuit->ReadStatus().HasJoinFailed() || g_pGame->pPursuit->MutablePursuit().NativeJoinFailed())
+        if (g_pGame->pPursuit->ReadStatus().HasJoinFailed() || g_pGame->pPursuit->GetMutablePursuit().HasNativeJoinFailed())
         {
-            if (static_cast<LONG>(g_pGame->pPursuit->MutablePursuit().JoinFailureUntil() - now) > 0)
+            if (static_cast<LONG>(g_pGame->pPursuit->GetMutablePursuit().GetJoinFailureUntil() - now) > 0)
             {
                 return true;
             }
             g_pGame->pPursuit->ResetParticipation();
-            g_pGame->pPursuit->MutablePursuit().NativeJoinFailed() = false;
-            g_pGame->pPursuit->MutablePursuit().JoinFailureUntil() = 0;
-            g_pGame->pPursuit->MutableContinuation().ReturnToResolve();
+            g_pGame->pPursuit->GetMutablePursuit().HasNativeJoinFailed() = false;
+            g_pGame->pPursuit->GetMutablePursuit().GetJoinFailureUntil() = 0;
+            g_pGame->pPursuit->GetMutableContinuation().ReturnToResolve();
             g_pGame->pPlatform->LogMessage("retrying continued police pursuit join");
         }
         else if (
@@ -112,7 +112,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
             && (!g_pGame->pPursuit->ReadStatus().IsActive()
                 || g_pGame->pPursuit->ReadStatus().activeTarget != continuedTarget))
         {
-            g_pGame->pPursuit->MutableContinuation().ReturnToResolve();
+            g_pGame->pPursuit->GetMutableContinuation().ReturnToResolve();
         }
         else
         {
@@ -120,9 +120,9 @@ bool TargetingComponent::UpdateContinuedPursuit(
         }
     }
 
-    if (g_pGame->pPursuit->MutableContinuation().HasResolveTimedOut(now, kPursuitContinuationResolveTimeoutMs))
+    if (g_pGame->pPursuit->GetMutableContinuation().HasResolveTimedOut(now, kPursuitContinuationResolveTimeoutMs))
     {
-        g_pGame->pPursuit->MutableContinuation().Reset();
+        g_pGame->pPursuit->GetMutableContinuation().Reset();
         g_pGame->pPlatform->LogMessage("continued police pursuit cancelled: " "suspect did not enter Free Roam world");
         return false;
     }
@@ -133,13 +133,13 @@ bool TargetingComponent::UpdateContinuedPursuit(
         return true;
     }
 
-    m_targets.FocusTarget() = target->vehicle.NativeSimable();
+    m_targets.GetFocusTarget() = target->vehicle.GetNativeSimable();
     m_targets.GetDetection().ClearAcceptedOffender();
     if (!g_pGame->pPursuit->RequestJoin(playerVehicle, playerSimable, *target))
     {
         return true;
     }
-    g_pGame->pPursuit->MutableContinuation().MarkJoinPending(target->vehicle.NativeSimable());
+    g_pGame->pPursuit->GetMutableContinuation().MarkJoinPending(target->vehicle.GetNativeSimable());
     g_pGame->pHUD->ClearTargetStatus();
     g_pGame->pPlatform->LogMessage("continued suspect dispatched to PlayerCar " "without a new manual request");
     return true;
@@ -147,16 +147,16 @@ bool TargetingComponent::UpdateContinuedPursuit(
 
 PursuitTargetContext* TargetingComponent::ResolveContinuedPursuitTarget()
 {
-    if (!g_pGame->pPursuit->MutableContinuation().IsResolving())
+    if (!g_pGame->pPursuit->GetMutableContinuation().IsResolving())
     {
         return nullptr;
     }
 
-    const auto& snapshot = g_pGame->pPursuit->MutableContinuation().GetSnapshot();
+    const auto& snapshot = g_pGame->pPursuit->GetMutableContinuation().GetSnapshot();
     PursuitTargetContext* best = nullptr;
     float bestDistanceSquared = std::numeric_limits<float>::max();
     const Vector3 previousPosition{snapshot.m_fPositionX, snapshot.m_fPositionY, snapshot.m_fPositionZ};
-    for (int index = 0; index < m_targets.TargetCount(); ++index)
+    for (int index = 0; index < m_targets.GetTargetCount(); ++index)
     {
         auto& target = m_targets.GetTargets()[index];
         if (!IsCurrentWorldTarget(target))
@@ -166,20 +166,20 @@ PursuitTargetContext* TargetingComponent::ResolveContinuedPursuitTarget()
         const auto& vehicle = target.vehicle;
         Vector3 positionValue{};
         const Vector3* position = vehicle.TryGetPosition(positionValue) ? &positionValue : nullptr;
-        if (!g_pGame->pPursuit->MutableContinuation().Matches(
-                target.vehicle.NativeSimable(),
+        if (!g_pGame->pPursuit->GetMutableContinuation().Matches(
+                target.vehicle.GetNativeSimable(),
                 vehicle.GetVehicleName(),
                 position ? &position->x : nullptr,
                 kPursuitContinuationResolveRangeMeters * kPursuitContinuationResolveRangeMeters))
         {
             continue;
         }
-        if (target.vehicle.NativeSimable() == snapshot.m_pTransientSimable)
+        if (target.vehicle.GetNativeSimable() == snapshot.m_pTransientSimable)
         {
             return &target;
         }
         const float distanceSquared = snapshot.m_bHasPosition && position
-                                          ? DistanceSquared(previousPosition, *position)
+                                          ? CalculateDistanceSquared(previousPosition, *position)
                                           : target.distanceToPlayerSquared;
         if (!best || distanceSquared < bestDistanceSquared)
         {

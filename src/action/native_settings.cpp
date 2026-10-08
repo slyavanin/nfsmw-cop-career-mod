@@ -40,8 +40,8 @@ struct Archive
 static_assert(sizeof(Archive) == kArchiveSize);
 std::array<std::string, action_registry::kMaxAddedActions> labels;
 
-const auto& Actions() { return g_pGame->pActions->RegisteredActions(); }
-template<class T> T& Field(void* p, std::size_t offset)
+const auto& GetActions() { return g_pGame->pActions->GetRegisteredActions(); }
+template<class T> T& GetField(void* p, std::size_t offset)
 {
     return *reinterpret_cast<T*>(static_cast<std::uint8_t*>(p) + offset);
 }
@@ -55,28 +55,28 @@ void Write(std::size_t i, const Bindings& value)
 {
     std::copy(value.begin(), value.end(), channels[action_registry::kStockChannels + i].bindings);
 }
-void Defaults()
+void SetDefaults()
 {
-    for (std::size_t i = 0; i < Actions().size(); ++i)
-        Write(i, {{{1, static_cast<std::uint32_t>(Actions()[i].definition.key), 0}, {}, {}, {}}});
+    for (std::size_t i = 0; i < GetActions().size(); ++i)
+        Write(i, {{{1, static_cast<std::uint32_t>(GetActions()[i].definition.key), 0}, {}, {}, {}}});
 }
-int ChannelIndex(int device, int row)
+int GetChannelIndex(int device, int row)
 {
     if (device == 1 && row >= static_cast<int>(kStockKeyboardRows) &&
-        row < static_cast<int>(kStockKeyboardRows + Actions().size()))
+        row < static_cast<int>(kStockKeyboardRows + GetActions().size()))
         return static_cast<int>(action_registry::kStockChannels) + row - kStockKeyboardRows;
     return row;
 }
-std::uint32_t LabelHash(std::size_t i)
+std::uint32_t GetLabelHash(std::size_t i)
 {
-    return settings::HashName(Actions()[i].definition.name.c_str());
+    return settings::HashName(GetActions()[i].definition.name.c_str());
 }
-bool TextSource(void*, std::uint32_t key, const char*& text)
+bool ResolveText(void*, std::uint32_t key, const char*& text)
 {
-    for (std::size_t i = 0; i < Actions().size(); ++i)
+    for (std::size_t i = 0; i < GetActions().size(); ++i)
     {
-        if (key != LabelHash(i)) continue;
-        const auto& definition = Actions()[i].definition;
+        if (key != GetLabelHash(i)) continue;
+        const auto& definition = GetActions()[i].definition;
         auto& label = labels[i];
         char encoded[256]{};
         auto* language = g_pGame->pFrontend->pLanguage;
@@ -98,11 +98,11 @@ void CPA_FASTCALL OnBuild(void* screen, void*)
     reinterpret_cast<void(CPA_THISCALL*)(void*)>(build.trampoline)(screen);
     menu = {};
     menu.screen = screen;
-    menu.device = Field<int>(screen, kMenuDevice);
+    menu.device = GetField<int>(screen, kMenuDevice);
     if (menu.device != 1) return;
-    for (std::size_t i = 0; i < Actions().size(); ++i)
+    for (std::size_t i = 0; i < GetActions().size(); ++i)
     {
-        if (!g_pGame->pHUD->AppendActionSettingsRow(screen, LabelHash(i), action_registry::kStockChannels + i)) return;
+        if (!g_pGame->pHUD->AppendActionSettingsRow(screen, GetLabelHash(i), action_registry::kStockChannels + i)) return;
         menu.saved.push_back(Read(i));
     }
     g_pGame->pHUD->RedrawActionSettings(screen);
@@ -137,25 +137,25 @@ void CPA_FASTCALL OnCancel(void* screen, void*)
 void CPA_FASTCALL OnDefaults(void* keyboard, void*)
 {
     settings::Defaults(keyboard);
-    Defaults();
+    SetDefaults();
 }
 void CPA_FASTCALL OnCapture(void* keyboard, void*, int device, int row, bool primary)
 {
-    settings::BeginCapture(keyboard, device, ChannelIndex(device, row), primary);
+    settings::BeginCapture(keyboard, device, GetChannelIndex(device, row), primary);
 }
 void CPA_FASTCALL OnClear(void* keyboard, void*, int device, int row, bool primary)
 {
-    settings::ClearBinding(keyboard, device, ChannelIndex(device, row), primary);
+    settings::ClearBinding(keyboard, device, GetChannelIndex(device, row), primary);
 }
 std::uint32_t CPA_CDECL OnLabel(int row)
 {
-    return settings::ActionLabelHash(ChannelIndex(menu.device, row));
+    return settings::ActionLabelHash(GetChannelIndex(menu.device, row));
 }
 void CPA_FASTCALL OnCommit(void* keyboard, void*, void* event, const Binding* binding)
 {
     const Binding value = *binding;
-    const auto selected = Field<int>(keyboard, kCaptureChannel);
-    const auto slot = Field<int>(keyboard, kCaptureSlot);
+    const auto selected = GetField<int>(keyboard, kCaptureChannel);
+    const auto slot = GetField<int>(keyboard, kCaptureSlot);
     if (selected >= static_cast<int>(action_registry::kStockChannels) &&
         (value.type != 1 || value.code == 0 || value.code >= 256 || value.extra != 0)) return;
     reinterpret_cast<void(CPA_THISCALL*)(void*, void*, const Binding*)>(commit.trampoline)(keyboard, event, binding);
@@ -163,7 +163,7 @@ void CPA_FASTCALL OnCommit(void* keyboard, void*, void* event, const Binding* bi
     // without allowing a gameplay rebind to clear reserved frontend channels.
     if (slot < 0 || slot > 3) return;
     const int first = slot < 2 ? 0 : 2;
-    for (std::size_t i = 0; i < Actions().size(); ++i)
+    for (std::size_t i = 0; i < GetActions().size(); ++i)
     {
         const int channel = action_registry::kStockChannels + i;
         if (channel == selected) continue;
@@ -185,10 +185,10 @@ std::uint8_t* CPA_CDECL OnWrite(std::uint8_t* begin, std::uint8_t* end)
     archive.magic = kArchiveMagic;
     archive.version = kArchiveVersion;
     archive.size = sizeof(archive);
-    archive.count = static_cast<std::uint32_t>(Actions().size());
-    for (std::size_t i = 0; i < Actions().size(); ++i)
+    archive.count = static_cast<std::uint32_t>(GetActions().size());
+    for (std::size_t i = 0; i < GetActions().size(); ++i)
     {
-        std::memcpy(archive.entries[i].name, Actions()[i].definition.name.c_str(), Actions()[i].definition.name.size() + 1);
+        std::memcpy(archive.entries[i].name, GetActions()[i].definition.name.c_str(), GetActions()[i].definition.name.size() + 1);
         archive.entries[i].bindings = Read(i);
     }
     std::memcpy(next, &archive, sizeof(archive));
@@ -197,7 +197,7 @@ std::uint8_t* CPA_CDECL OnWrite(std::uint8_t* begin, std::uint8_t* end)
 std::uint8_t* CPA_CDECL OnRead(std::uint8_t* begin, std::uint8_t* end)
 {
     auto* next = settings::ReadBindings(begin, end);
-    Defaults();
+    SetDefaults();
     if (next > end || static_cast<std::size_t>(end - next) < sizeof(Archive) + 16) return next;
     Archive archive;
     std::memcpy(&archive, next, sizeof(archive));
@@ -217,15 +217,15 @@ std::uint8_t* CPA_CDECL OnRead(std::uint8_t* begin, std::uint8_t* end)
             else valid &= b.type == 0;
         }
         if (!valid) continue;
-        for (std::size_t j = 0; j < Actions().size(); ++j)
-            if (Actions()[j].definition.name == entry.name) { Write(j, entry.bindings); break; }
+        for (std::size_t j = 0; j < GetActions().size(); ++j)
+            if (GetActions()[j].definition.name == entry.name) { Write(j, entry.bindings); break; }
     }
     return next + sizeof(archive);
 }
 bool CPA_FASTCALL OnLoad(void* profile, void*, void* buffer, std::uint32_t bytes, int skipCareer, int player)
 {
     std::vector<Bindings> previous;
-    for (std::size_t i = 0; i < Actions().size(); ++i) previous.push_back(Read(i));
+    for (std::size_t i = 0; i < GetActions().size(); ++i) previous.push_back(Read(i));
     const bool accepted = reinterpret_cast<bool(CPA_THISCALL*)(void*, void*, std::uint32_t, int, int)>(load.trampoline)(
         profile, buffer, bytes, skipCareer, player);
     if (!accepted)
@@ -242,7 +242,7 @@ std::uint32_t CPA_CDECL OnReadSize(std::uint32_t value, int bits, int stream)
     auto* operation = *reinterpret_cast<void**>(GameMemory::Rebase(kSaveOperation));
     if (GameMemory::IsReadable(operation, 0xC4))
     {
-        auto& expected = Field<std::uint32_t>(operation, 0xC0);
+        auto& expected = GetField<std::uint32_t>(operation, 0xC0);
         // 519347 rejects a different size BEFORE handing the allocated buffer
         // to the reader. Keep the larger allocation, but use the stock payload
         // length for this read and its later native checksum verification.
@@ -283,7 +283,7 @@ bool CanInstallActionSettings()
     const auto* database = reinterpret_cast<void* const*>(GameMemory::Rebase(action_settings::kFrontendDatabase));
     return GameMemory::IsReadable(database) &&
            GameMemory::IsReadable(*database, action_settings::kProfileSnapshot + sizeof(void*)) &&
-           Field<void*>(*database, action_settings::kProfileSnapshot) == nullptr;
+           GetField<void*>(*database, action_settings::kProfileSnapshot) == nullptr;
 }
 
 bool InstallActionSettings(Channel* table)
@@ -320,16 +320,16 @@ bool InstallActionSettings(Channel* table)
     CALL(ClearCall, OnClear);
     CALL(LabelCall, OnLabel);
 #undef CALL
-    if (ok) ok = g_pGame->pFrontend->pLanguage->AddTextSource(&TextSource, table);
+    if (ok) ok = g_pGame->pFrontend->pLanguage->AddTextSource(&ResolveText, table);
     if (!ok) { Rollback(); channels = nullptr; }
     return ok;
 }
-std::string RegisteredActionKeyName(EAction id)
+std::string GetRegisteredActionKeyName(EAction id)
 {
     if (!channels) return "-";
-    for (std::size_t i = 0; i < Actions().size(); ++i)
+    for (std::size_t i = 0; i < GetActions().size(); ++i)
     {
-        if (Actions()[i].id != id) continue;
+        if (GetActions()[i].id != id) continue;
         const auto current = Read(i);
         char text[260]{};
         const bool primary = current[0].type != 0 || current[1].type == 0;

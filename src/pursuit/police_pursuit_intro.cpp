@@ -29,7 +29,7 @@ constexpr std::uintptr_t kBeginImpact = PursuitCamera::BeginImpact;
 WorldVehicleRef introTarget{};
 bool installed = false;
 
-bool CPA_FASTCALL IntroLookAt(game::TrackCopCameraMover* mover, void*, Vector3* position)
+bool CPA_FASTCALL GetIntroLookAt(game::TrackCopCameraMover* mover, void*, Vector3* position)
 {
     const auto camera = CameraAIView::GetPlayer();
     if (camera.IsImpactActive() && g_pGame->pPlayer->HasPoliceRole() && introTarget.handle)
@@ -51,7 +51,7 @@ bool CPA_FASTCALL IntroLookAt(game::TrackCopCameraMover* mover, void*, Vector3* 
             return false;
         }
         // Same world -> camera conversion as 475273..4752F3: (z, -x, y).
-        *position = TrackCopCameraMoverView::WorldToCameraPosition(*worldPosition);
+        *position = TrackCopCameraMoverView::ConvertWorldToCameraPosition(*worldPosition);
         return true;
     }
     return TrackCopCameraMoverView(mover).FindCopPosition(position);
@@ -77,7 +77,7 @@ bool PolicePursuitIntro::Install()
     }
     std::array<std::uint8_t, sizeof(PursuitCamera::TrackCopLookAtCallSignature)> patch{0xE8};
     const auto displacement = static_cast<std::int32_t>(
-        reinterpret_cast<std::uintptr_t>(&IntroLookAt) - GameMemory::Rebase(PursuitCamera::TrackCopLookAtCall) - patch.
+        reinterpret_cast<std::uintptr_t>(&GetIntroLookAt) - GameMemory::Rebase(PursuitCamera::TrackCopLookAtCall) - patch.
         size());
     std::memcpy(patch.data() + 1, &displacement, sizeof(displacement));
     if (!CodePatcher::Patch(

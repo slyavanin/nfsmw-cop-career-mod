@@ -52,21 +52,21 @@ public:
     PoliceFleetProgression(const PoliceFleetProgression&) = delete;
     PoliceFleetProgression& operator=(const PoliceFleetProgression&) = delete;
 
-    static PoliceFleetConfiguration DefaultConfiguration();
+    static PoliceFleetConfiguration GetDefaultConfiguration();
     static bool Configure(const PoliceFleetConfiguration& configuration);
-    static const std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount>& Vehicles();
+    static const std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount>& GetVehicles();
     static bool IsConfigured();
-    static const std::vector<PoliceFleetConfiguration::Preset>& Presets();
-    static std::uint16_t AvailableVehicleMask();
-    static std::size_t AvailableVehicleCount();
+    static const std::vector<PoliceFleetConfiguration::Preset>& GetPresets();
+    static std::uint16_t GetAvailableVehicleMask();
+    static std::size_t GetAvailableVehicleCount();
     static bool IsValidCareerBin(std::uint8_t currentBin);
     static bool IsUnlocked(std::uint8_t currentBin, const PoliceFleetVehicle& vehicle);
-    static std::size_t UnlockedVehicleCount(std::uint8_t currentBin);
-    static std::uint16_t UnlockedVehicleMask(std::uint8_t currentBin);
-    static std::uint16_t NewlyUnlockedVehicleMask(std::uint8_t previousBin, std::uint8_t currentBin);
+    static std::size_t GetUnlockedVehicleCount(std::uint8_t currentBin);
+    static std::uint16_t GetUnlockedVehicleMask(std::uint8_t currentBin);
+    static std::uint16_t GetNewlyUnlockedVehicleMask(std::uint8_t previousBin, std::uint8_t currentBin);
 
 private:
-    static PoliceFleetProgression& Instance();
+    static PoliceFleetProgression& GetInstance();
     PoliceFleetConfiguration m_configuration{};
     std::array<PoliceFleetVehicle, kPoliceFleetVehicleCount> m_vehicles;
 };

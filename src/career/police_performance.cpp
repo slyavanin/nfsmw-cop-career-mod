@@ -12,20 +12,20 @@ namespace
 {
 constexpr std::uint32_t rankTextBase = 0xC9F12000u;
 
-bool Active()
+bool IsActive()
 {
     return g_pGame->pCareer->HasActivePoliceCareer()
         && nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::MainMenuSubA);
 }
 } // namespace
 
-CPolicePerformance::Configuration CPolicePerformance::DefaultConfiguration()
+CPolicePerformance::Configuration CPolicePerformance::GetDefaultConfiguration()
 {
     Configuration configuration{};
-    const auto count = PoliceCareerProgression::Ranks().size();
+    const auto count = PoliceCareerProgression::GetRanks().size();
     for (std::size_t type = 0; type < configuration.rankIndices.size(); ++type)
     {
-        const auto packages = static_cast<std::size_t>(nfs::PerformancePackageCount(
+        const auto packages = static_cast<std::size_t>(nfs::GetPerformancePackageCount(
             static_cast<nfs::PerformancePartType>(type)
         ));
         for (std::size_t level = 1; level <= packages; ++level)
@@ -41,13 +41,13 @@ bool CPolicePerformance::Configure(const Configuration& configuration)
 {
     for (std::size_t type = 0; type < configuration.rankIndices.size(); ++type)
     {
-        const auto packages = static_cast<std::size_t>(nfs::PerformancePackageCount(
+        const auto packages = static_cast<std::size_t>(nfs::GetPerformancePackageCount(
             static_cast<nfs::PerformancePartType>(type)
         ));
         const auto& ranks = configuration.rankIndices[type];
         for (std::size_t level = 0; level < packages; ++level)
         {
-            if (ranks[level] >= PoliceCareerProgression::Ranks().size() || (level && ranks[level] < ranks[level - 1]))
+            if (ranks[level] >= PoliceCareerProgression::GetRanks().size() || (level && ranks[level] < ranks[level - 1]))
             {
                 return false;
             }
@@ -107,7 +107,7 @@ bool CPolicePerformance::Install(void (*logger)(const char*))
     return true;
 }
 
-std::size_t CPolicePerformance::RequiredRank(nfs::PerformancePartType type, int level) const
+std::size_t CPolicePerformance::GetRequiredRank(nfs::PerformancePartType type, int level) const
 {
     return m_configuration.rankIndices[static_cast<std::size_t>(type)][level - 1];
 }
@@ -122,7 +122,7 @@ bool CPA_FASTCALL CPolicePerformance::IsPartLocked(
     auto& self = *g_pGame->pCareer->pPerformance;
     nfs::PerformancePartType type{};
     int level = 0;
-    if (Active() && nfs::CarCustomizeManagerView(manager).ReadPerformancePackage(
+    if (IsActive() && nfs::CarCustomizeManagerView(manager).ReadPerformancePackage(
             nfs::SelectablePartView(part),
             type,
             level
@@ -132,8 +132,8 @@ bool CPA_FASTCALL CPolicePerformance::IsPartLocked(
         {
             return false;
         }
-        const auto& rank = PoliceCareerProgression::Ranks()[self.RequiredRank(type, level)];
-        return g_pGame->pCareer->PoliceCareerProfile().State().nExperience < rank.experienceRequired;
+        const auto& rank = PoliceCareerProgression::GetRanks()[self.GetRequiredRank(type, level)];
+        return g_pGame->pCareer->GetPoliceCareerProfile().GetState().nExperience < rank.experienceRequired;
     }
     using Original = bool(CPA_THISCALL*)(void*, void*, int);
     return reinterpret_cast<Original>(self.m_locked.trampoline)(manager, part, nativeLevel);
@@ -148,9 +148,9 @@ std::uint32_t CPA_FASTCALL CPolicePerformance::UnlockHash(
 {
     auto& self = *g_pGame->pCareer->pPerformance;
     nfs::PerformancePartType type{};
-    if (Active() && nfs::PerformanceMenuType(menu, type) && level > 0 && level <= nfs::PerformancePackageCount(type))
+    if (IsActive() && nfs::GetPerformanceMenuType(menu, type) && level > 0 && level <= nfs::GetPerformancePackageCount(type))
     {
-        return rankTextBase + static_cast<std::uint32_t>(self.RequiredRank(type, level));
+        return rankTextBase + static_cast<std::uint32_t>(self.GetRequiredRank(type, level));
     }
     using Original = std::uint32_t(CPA_THISCALL*)(void*, int, int);
     return reinterpret_cast<Original>(self.m_unlockHash.trampoline)(manager, menu, level);
@@ -159,7 +159,7 @@ std::uint32_t CPA_FASTCALL CPolicePerformance::UnlockHash(
 bool CPolicePerformance::ResolveText(void* owner, std::uint32_t hash, const char*& text)
 {
     const auto index = hash - rankTextBase;
-    const auto& ranks = PoliceCareerProgression::Ranks();
+    const auto& ranks = PoliceCareerProgression::GetRanks();
     if (index >= ranks.size())
     {
         return false;

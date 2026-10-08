@@ -34,7 +34,7 @@ class FrontendDatabaseView final
 {
 public:
     static FrontendDatabaseView Get();
-    static FrontendDatabaseView FromNative(native::FrontendDatabase* database);
+    static FrontendDatabaseView CreateFromNative(native::FrontendDatabase* database);
     bool SelectCurrentCar(UserProfileView profile, std::uint32_t key) const;
     UserProfileView GetUserProfile() const;
     bool HasMenuMode(std::uint32_t mask) const;

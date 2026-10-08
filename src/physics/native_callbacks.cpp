@@ -9,7 +9,7 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-bool CPlatformSystem::CameraBarrierFilterEnabled()
+bool CPlatformSystem::IsCameraBarrierFilterEnabled()
 {
     auto& self = *g_pGame->pPlatform;
     return self.m_config.m_bIgnoreTrackBarriers && g_pGame->pPhysics->pPlayerBarriers->IsAppliedTo(

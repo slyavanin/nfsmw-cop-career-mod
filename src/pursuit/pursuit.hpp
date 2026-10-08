@@ -109,7 +109,7 @@ public:
     float GetTimeToBackupSpawned() const;
     bool IsPerpInSight() const;
     float GetArrestProgress() const;
-    bool PursuitMeterCanShowBusted() const;
+    bool CanPursuitMeterShowBusted() const;
     bool IsPerpBusted() const;
     PursuitStatus GetPursuitStatus() const;
     bool IsInCooldown() const;

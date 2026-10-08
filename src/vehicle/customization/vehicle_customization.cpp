@@ -14,7 +14,7 @@ namespace
 using Profile = game::mw05::VehicleCustomization;
 // Installed PE32 SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 
-bool Supported()
+bool IsSupported()
 {
     struct Signature
     {
@@ -45,7 +45,7 @@ bool Supported()
 
 bool VehicleCustomization::IsAvailable()
 {
-    static const bool available = Supported();
+    static const bool available = IsSupported();
     return available;
 }
 

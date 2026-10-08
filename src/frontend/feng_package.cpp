@@ -23,7 +23,7 @@ void* CFEngPackage::Load(void* manager, std::uint32_t category) const
         return nullptr;
     }
     using LoadPackage = void*(CPA_THISCALL*)(void*, const char*, std::uint32_t);
-    const auto load = GameMemory::RebasedFunction<LoadPackage>(game::address::function::FEngLoadPackage);
+    const auto load = GameMemory::GetRebasedFunction<LoadPackage>(game::address::function::FEngLoadPackage);
     return load ? load(manager, m_szPackageName, category) : nullptr;
 }
 
@@ -57,7 +57,7 @@ bool CFEngPackage::MatchesNativePackage(const void* package) const
     {
         return false;
     }
-    const auto* name = game::Field<const char*>(package, game::layout::FEPackageName);
+    const auto* name = game::GetField<const char*>(package, game::layout::FEPackageName);
     return GameMemory::IsReadable(name, std::strlen(m_szPackageName) + 1u) && lstrcmpiA(name, m_szPackageName) == 0;
 }
 
@@ -128,7 +128,7 @@ bool CFEngPackage::SetObjectVisible(std::uint32_t hash, bool visible) const
 void CFEngPackage::AnimateObject(std::uint32_t hash, std::uint32_t animation, bool restart) const
 {
     using Animate = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t, bool);
-    GameMemory::RebasedFunction<Animate>(game::address::function::FEngAnimateObject)(
+    GameMemory::GetRebasedFunction<Animate>(game::address::function::FEngAnimateObject)(
         m_szPackageName,
         hash,
         animation,
@@ -139,7 +139,7 @@ void CFEngPackage::AnimateObject(std::uint32_t hash, std::uint32_t animation, bo
 void CFEngPackage::SetTextureNode(std::uint32_t hash, std::uint32_t texture) const
 {
     using SetTexture = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t);
-    GameMemory::RebasedFunction<SetTexture>(game::address::function::FEngSetNamedTexture)(
+    GameMemory::GetRebasedFunction<SetTexture>(game::address::function::FEngSetNamedTexture)(
         m_szPackageName,
         hash,
         texture

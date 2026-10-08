@@ -21,7 +21,7 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::ScriptSpawnCop));
     if (!GameMemory::MatchesBytes(target, kExpectedScriptSpawnCopPrologue))
     {
-        DebugWrite("script SpawnCop signature mismatch; spawn-origin redirect disabled");
+        WriteDebug("script SpawnCop signature mismatch; spawn-origin redirect disabled");
         return false;
     }
 
@@ -38,7 +38,7 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
     }
 
     m_hooks.m_bScriptSpawnCopInstalled = true;
-    DebugWrite("script SpawnCop origin redirected to focused AI racer");
+    WriteDebug("script SpawnCop origin redirected to focused AI racer");
     return true;
 }
 
@@ -47,7 +47,7 @@ bool GameHookInstaller::InstallSetCopGoalDetour()
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::SetAiCopPursuitGoal));
     if (!GameMemory::MatchesBytes(target, kExpectedSetCopGoalPrologue))
     {
-        DebugWrite("SetAICopPursuitGoal signature mismatch; fallback disabled");
+        WriteDebug("SetAICopPursuitGoal signature mismatch; fallback disabled");
         return false;
     }
     constexpr std::size_t stolenSize = sizeof(kExpectedSetCopGoalPrologue);
@@ -61,7 +61,7 @@ bool GameHookInstaller::InstallSetCopGoalDetour()
     {
         return false;
     }
-    DebugWrite("cop-goal fallback hook installed");
+    WriteDebug("cop-goal fallback hook installed");
     return true;
 }
 
@@ -75,7 +75,7 @@ bool GameHookInstaller::InstallFindInterfaceHook()
     constexpr std::size_t stolenSize = sizeof(kExpectedFindInterfacePrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedFindInterfacePrologue, stolenSize))
     {
-        DebugWrite("FindInterface signature mismatch; player IPursuitAI disabled");
+        WriteDebug("FindInterface signature mismatch; player IPursuitAI disabled");
         return false;
     }
     if (!m_callbacks.PrepareInterfaces())
@@ -94,7 +94,7 @@ bool GameHookInstaller::InstallFindInterfaceHook()
     }
 
     m_hooks.m_bFindInterfaceInstalled = true;
-    DebugWrite("player vehicle police-role interface adapters installed");
+    WriteDebug("player vehicle police-role interface adapters installed");
     return true;
 }
 
@@ -116,7 +116,7 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
             sizeof(kExpectedCopManagerTaskAddCall)
         ) != 0)
     {
-        DebugWrite("AICopManager pursuit creation mismatch; " "AICopManager AddVehicle synchronization disabled");
+        WriteDebug("AICopManager pursuit creation mismatch; " "AICopManager AddVehicle synchronization disabled");
         return false;
     }
 
@@ -158,7 +158,7 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
 
     m_hooks.m_pCopManagerAddVehicleStub = stub;
     m_hooks.m_bCopManagerAddVehicleInstalled = true;
-    DebugWrite("AICopManager AddVehicle callsite synchronization installed");
+    WriteDebug("AICopManager AddVehicle callsite synchronization installed");
     return true;
 }
 
@@ -182,7 +182,7 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
     constexpr std::size_t stolenSize = sizeof(kExpectedCopManagerUpdatePrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedCopManagerUpdatePrologue, stolenSize))
     {
-        DebugWrite("AICopManager update signature mismatch; " "late pursuit broker disabled");
+        WriteDebug("AICopManager update signature mismatch; " "late pursuit broker disabled");
         return false;
     }
 
@@ -198,7 +198,7 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
     }
 
     m_hooks.m_bCopManagerUpdateInstalled = true;
-    DebugWrite("late AICopManager pursuit-request broker installed");
+    WriteDebug("late AICopManager pursuit-request broker installed");
     return true;
 }
 
@@ -235,11 +235,11 @@ bool GameHookInstaller::InstallPursuitContingentPolicy()
         false
     ))
     {
-        DebugWrite("pursuit contingent signature mismatch; native reinforcement policy unavailable");
+        WriteDebug("pursuit contingent signature mismatch; native reinforcement policy unavailable");
         return false;
     }
     m_hooks.m_bPursuitContingentPolicyInstalled = true;
-    DebugWrite("native reinforcement contingent uses each AI target's Heat profile in police mode");
+    WriteDebug("native reinforcement contingent uses each AI target's Heat profile in police mode");
     return true;
 }
 
@@ -257,7 +257,7 @@ bool GameHookInstaller::InstallReinforcementObservation()
                                               m_hooks.m_pPursuitCopRequestTrampoline
                                           )))
     {
-        DebugWrite("native CopRequest observation unavailable");
+        WriteDebug("native CopRequest observation unavailable");
         return false;
     }
     if (!m_hooks.m_pPlacePursuitCop && (!m_callbacks.HookPlacePursuitCop || !
@@ -270,7 +270,7 @@ bool GameHookInstaller::InstallReinforcementObservation()
                                             m_hooks.m_pPlacePursuitCopTrampoline
                                         )))
     {
-        DebugWrite("native cop placement observation unavailable");
+        WriteDebug("native cop placement observation unavailable");
         return false;
     }
     return true;
@@ -294,7 +294,7 @@ bool GameHookInstaller::InstallPursuitSupportRequestHook()
             sizeof(kExpectedPursuitSupportRequestPrologue)
         ) != 0)
     {
-        DebugWrite("IPursuit support-request signature mismatch; " "native police reinforcement bridge disabled");
+        WriteDebug("IPursuit support-request signature mismatch; " "native police reinforcement bridge disabled");
         return false;
     }
 
@@ -309,7 +309,7 @@ bool GameHookInstaller::InstallPursuitSupportRequestHook()
     VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
     m_hooks.m_bPursuitSupportRequestInstalled = true;
-    DebugWrite("native IPursuit reinforcement-request bridge installed");
+    WriteDebug("native IPursuit reinforcement-request bridge installed");
     return true;
 }
 } // namespace cpa::hooks

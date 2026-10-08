@@ -68,7 +68,7 @@ int PursuitTargets::GetTargetCount() const
     return m_nTargetCount;
 }
 
-int& PursuitTargets::TargetCount()
+int& PursuitTargets::GetTargetCount()
 {
     return m_nTargetCount;
 }
@@ -82,7 +82,7 @@ PursuitTarget* PursuitTargets::FindTarget(
     }
     for (int i = 0; i < m_nTargetCount; ++i)
     {
-        if (m_targets[i].vehicle.NativeSimable() == pSimable)
+        if (m_targets[i].vehicle.GetNativeSimable() == pSimable)
         {
             return &m_targets[i];
         }
@@ -96,17 +96,17 @@ const PursuitTarget* PursuitTargets::FindTarget(
     if (!simable)
         return nullptr;
     for (int i = 0; i < m_nTargetCount; ++i)
-        if (m_targets[i].vehicle.NativeSimable() == simable)
+        if (m_targets[i].vehicle.GetNativeSimable() == simable)
             return &m_targets[i];
     return nullptr;
 }
 
-native::ISimable*& PursuitTargets::FocusTarget()
+native::ISimable*& PursuitTargets::GetFocusTarget()
 {
     return m_pFocusTarget;
 }
 
-DWORD& PursuitTargets::NextRetargetTime()
+DWORD& PursuitTargets::GetNextRetargetTime()
 {
     return m_dwNextRetargetTime;
 }

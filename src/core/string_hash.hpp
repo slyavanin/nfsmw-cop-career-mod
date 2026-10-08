@@ -7,7 +7,7 @@ class StringHash final
 {
 public:
     // Native bStringHash, case-sensitive and wrapping at 32 bits.
-    static constexpr std::uint32_t From(const char* text)
+    static constexpr std::uint32_t Calculate(const char* text)
     {
         std::uint32_t value = InitialValue;
         while (*text)

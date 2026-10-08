@@ -90,7 +90,7 @@ std::uint32_t GRaceParametersView::GetEventKey() const
     {
         return 0u;
     }
-    const auto* record = game::Field<const void*>(m_object, CareerRace::ParametersIndex);
+    const auto* record = game::GetField<const void*>(m_object, CareerRace::ParametersIndex);
     if (record && !GameMemory::IsReadable(record, CareerRace::EventRecordExtent))
     {
         return 0u;
@@ -108,7 +108,7 @@ std::uint32_t GRaceParametersView::GetActivityKey() const
     }
     // SetRaceActivity (6031F0 -> 600A20) uses compact record+0 for the
     // activity key. Record+14 is a different key used for career results.
-    const auto* record = game::Field<const std::uint32_t*>(m_object, CareerRace::ParametersIndex);
+    const auto* record = game::GetField<const std::uint32_t*>(m_object, CareerRace::ParametersIndex);
     return GameMemory::IsReadable(record) ? record[0] : 0u;
 }
 } // namespace cpa::nfs

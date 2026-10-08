@@ -114,15 +114,15 @@ struct PoliceCampaignResult final
 class PoliceCampaignDirector final
 {
 public:
-    static const std::array<PoliceCaseDefinition, PoliceCampaignCaseCount>& Cases();
-    static const PoliceCaseDefinition* ActiveCase(const PoliceCampaignState& state);
-    static std::size_t CaseIndexForBin(std::uint8_t nCurrentBin);
-    static std::size_t CompletedRegularOperations(const PoliceCampaignState& state, std::size_t nCaseIndex);
+    static const std::array<PoliceCaseDefinition, PoliceCampaignCaseCount>& GetCases();
+    static const PoliceCaseDefinition* GetActiveCase(const PoliceCampaignState& state);
+    static std::size_t GetCaseIndexForBin(std::uint8_t nCurrentBin);
+    static std::size_t GetCompletedRegularOperations(const PoliceCampaignState& state, std::size_t nCaseIndex);
     static bool IsWarrantUnlocked(const PoliceCampaignState& state);
-    static std::uint32_t RequiredCaseExperience(std::uint8_t bin);
+    static std::uint32_t GetRequiredCaseExperience(std::uint8_t bin);
     static void ConfigureCase(std::uint8_t bin, const PoliceMilestoneRequirements& requirements);
-    static PoliceMilestoneRequirements MilestoneRequirements(std::uint8_t bin);
-    static std::size_t CompletedMilestones(const PoliceCampaignState& state, std::size_t caseIndex);
+    static PoliceMilestoneRequirements GetMilestoneRequirements(std::uint8_t bin);
+    static std::size_t GetCompletedMilestones(const PoliceCampaignState& state, std::size_t caseIndex);
     static std::uint8_t RecordMilestoneArrest(PoliceCampaignState& state, const PoliceMilestoneArrest& arrest);
     static PoliceCampaignResult RecordRaceResult(
         PoliceCampaignState& state,

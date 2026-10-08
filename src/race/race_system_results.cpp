@@ -25,7 +25,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
         *g_pGame->pFrontend,
         *g_pGame->pSound,
         *g_pGame->pHUD,
-        CurrentObjective()
+        GetCurrentObjective()
     };
     m_race.m_results.Update(hud, m_race.m_boss, context);
 }
@@ -78,11 +78,11 @@ void CRaceSystem::CommitCareerResult(const nfs::GRaceStatusView& raceStatus, boo
     PoliceCampaignResult campaignResult{};
     if (raceStatus.GetContext() == nfs::RaceContext::Career && g_pGame->pCareer->HasActivePoliceCareer())
     {
-        const int arrestedCount = m_race.GetRules().ArrestedCount();
+        const int arrestedCount = m_race.GetRules().GetArrestedCount();
         const int escapedCount = m_race.GetFinishedOpponentCount();
-        campaignResult = g_pGame->pCareer->PoliceCareerProfile().RecordRaceResult(
+        campaignResult = g_pGame->pCareer->GetPoliceCareerProfile().RecordRaceResult(
             m_race.m_profileIdentity,
-            m_race.Interval(),
+            m_race.GetInterval(),
             victory,
             static_cast<std::uint8_t>(std::min(std::max(arrestedCount, 0), kMaximumCampaignResultCount)),
             static_cast<std::uint8_t>(std::min(std::max(escapedCount, 0), kMaximumCampaignResultCount)),
@@ -128,7 +128,7 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     }
     if (!g_pGame->pPlatform->pMemory->IsReadable(playerSimable) || !GetStatus().FindRacer(playerSimable).IsValid() ||
         m_race.GetRuntime().m_bResolutionInProgress || !m_race.GetRules().IsRunning() || (
-            victory && !bossOperation && !g_pGame->pPlatform->Hooks().m_pNotifyRaceFinished))
+            victory && !bossOperation && !g_pGame->pPlatform->GetHooks().m_pNotifyRaceFinished))
     {
         return;
     }
@@ -177,10 +177,10 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     m_race.GetRules().MarkFinalized();
     const PoliceRaceResultEvent result{
         victory,
-        m_race.GetRules().ArrestedCount(),
+        m_race.GetRules().GetArrestedCount(),
         m_race.GetFinishedOpponentCount(),
-        m_race.GetRules().OpponentCount(),
-        g_pGame->pCareer->PoliceCareerProfile().State().nExperience
+        m_race.GetRules().GetOpponentCount(),
+        g_pGame->pCareer->GetPoliceCareerProfile().GetState().nExperience
     };
     m_listeners.NotifyListeners(
         [&result](IRaceListener& listener)
@@ -206,8 +206,8 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
         raceClosed ? 1L : 0L,
         publication.arrested,
         publication.finished,
-        m_race.GetRules().ArrestedCount(),
-        m_race.GetRules().OpponentCount()
+        m_race.GetRules().GetArrestedCount(),
+        m_race.GetRules().GetOpponentCount()
     );
     g_pGame->pPlatform->LogMessage(line);
 }

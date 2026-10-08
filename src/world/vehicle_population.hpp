@@ -37,7 +37,7 @@ public:
         m_milestoneRacer = {};
     }
 
-    WorldVehicleRef MilestoneRacer() const;
+    WorldVehicleRef GetMilestoneRacer() const;
     void Update(const nfs::IVehicleView& player, bool enabled, bool paused, std::uint32_t now);
     bool KeepsVehicle(const nfs::IVehicleView& vehicle) const;
 

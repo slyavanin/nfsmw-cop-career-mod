@@ -29,27 +29,27 @@ bool FEngScreenMetadataView::IsValid() const
 
 FEngScreenFactoryRecord* FEngScreenMetadataView::GetFactory() const
 {
-    return IsValid() ? game::Field<FEngScreenFactoryRecord*>(m_object, kMetadataFactoryRecordOffset) : nullptr;
+    return IsValid() ? game::GetField<FEngScreenFactoryRecord*>(m_object, kMetadataFactoryRecordOffset) : nullptr;
 }
 
 void FEngScreenMetadataView::SetFactory(FEngScreenFactoryRecord* factory) const
 {
     if (IsValid())
     {
-        game::Field<FEngScreenFactoryRecord*>(m_object, kMetadataFactoryRecordOffset) = factory;
+        game::GetField<FEngScreenFactoryRecord*>(m_object, kMetadataFactoryRecordOffset) = factory;
     }
 }
 
 native::FrontendScreen* FEngScreenMetadataView::GetScreen() const
 {
-    return IsValid() ? game::Field<native::FrontendScreen*>(m_object, kMetadataScreenOffset) : nullptr;
+    return IsValid() ? game::GetField<native::FrontendScreen*>(m_object, kMetadataScreenOffset) : nullptr;
 }
 
 void FEngScreenMetadataView::SetScreen(native::FrontendScreen* screen) const
 {
     if (IsValid())
     {
-        game::Field<native::FrontendScreen*>(m_object, kMetadataScreenOffset) = screen;
+        game::GetField<native::FrontendScreen*>(m_object, kMetadataScreenOffset) = screen;
     }
 }
 

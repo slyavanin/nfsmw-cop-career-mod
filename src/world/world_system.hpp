@@ -52,7 +52,7 @@ public:
     WorldVehicleRef TrackVehicle(const nfs::IVehicleView& vehicle) const;
     nfs::IVehicleView ResolveVehicle(WorldVehicleRef reference) const;
 
-    VehiclePopulation& Population()
+    VehiclePopulation& GetPopulation()
     {
         return m_population;
     }

@@ -50,7 +50,7 @@ bool CallInterfaceSlot(void* pInterface, std::size_t nSlot, TArgs... args)
         return false;
     }
     using TFunction = void(CPA_THISCALL*)(void*, TArgs...);
-    const auto function = GameMemory::VirtualFunction<TFunction>(pInterface, nSlot);
+    const auto function = GameMemory::GetVirtualFunction<TFunction>(pInterface, nSlot);
     if (!function || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
     {
         return false;
@@ -150,7 +150,7 @@ CFEText CHudGenericMessage::GetPersistentTextAnchor() const
     {
         return CFEText();
     }
-    return CFEText(game::Field<native::FEText*>(m_pNativeWidget, game::layout::GenericMessageSecondLine));
+    return CFEText(game::GetField<native::FEText*>(m_pNativeWidget, game::layout::GenericMessageSecondLine));
 }
 
 void CHudGenericMessage::HideText() const
@@ -159,7 +159,7 @@ void CHudGenericMessage::HideText() const
     {
         return;
     }
-    CFEText(game::Field<native::FEText*>(m_pNativeWidget, game::layout::GenericMessageFirstLine)).SetVisible(false);
+    CFEText(game::GetField<native::FEText*>(m_pNativeWidget, game::layout::GenericMessageFirstLine)).SetVisible(false);
     GetPersistentTextAnchor().SetVisible(false);
 }
 
@@ -373,13 +373,13 @@ bool CHudPursuitBoard::SetModel(
     using TSetArrestProgress = void(CPA_THISCALL*)(void*, float, bool);
     using TSetUnitCount = void(CPA_THISCALL*)(void*, int);
     using TSetBackupSeconds = void(CPA_THISCALL*)(void*, float);
-    const auto setVisible = GameMemory::VirtualFunction<TSetVisible>(pInterface, game::slot::PursuitBoardVisible);
-    const auto setArrestProgress = GameMemory::VirtualFunction<TSetArrestProgress>(
+    const auto setVisible = GameMemory::GetVirtualFunction<TSetVisible>(pInterface, game::slot::PursuitBoardVisible);
+    const auto setArrestProgress = GameMemory::GetVirtualFunction<TSetArrestProgress>(
         pInterface,
         game::slot::PursuitBoardArrestProgress
     );
-    const auto setUnitCount = GameMemory::VirtualFunction<TSetUnitCount>(pInterface, game::slot::PursuitBoardUnitCount);
-    const auto setBackupSeconds = GameMemory::VirtualFunction<TSetBackupSeconds>(
+    const auto setUnitCount = GameMemory::GetVirtualFunction<TSetUnitCount>(pInterface, game::slot::PursuitBoardUnitCount);
+    const auto setBackupSeconds = GameMemory::GetVirtualFunction<TSetBackupSeconds>(
         pInterface,
         game::slot::PursuitBoardBackupSeconds
     );
@@ -466,11 +466,11 @@ void CHudBustedMeter::HideAndReset() const
     {
         return;
     }
-    game::Field<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterVisible) = 0;
-    game::Field<std::uint32_t>(m_pNativeWidget, game::layout::HudBustedMeterProgress) = 0;
-    game::Field<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterReady) = 0;
-    game::Field<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterBusted) = 0;
-    game::Field<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterPreviousBusted) = 0;
+    game::GetField<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterVisible) = 0;
+    game::GetField<std::uint32_t>(m_pNativeWidget, game::layout::HudBustedMeterProgress) = 0;
+    game::GetField<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterReady) = 0;
+    game::GetField<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterBusted) = 0;
+    game::GetField<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterPreviousBusted) = 0;
 }
 
 void* CHudBustedMeter::GetInterface() const
@@ -502,7 +502,7 @@ void CHudGetAwayMeter::Hide() const
 {
     if (IsValid())
     {
-        game::Field<std::uint8_t>(m_pNativeWidget, game::layout::HudGetAwayMeterVisible) = 0;
+        game::GetField<std::uint8_t>(m_pNativeWidget, game::layout::HudGetAwayMeterVisible) = 0;
     }
 }
 
@@ -531,9 +531,9 @@ bool CHudHeatMeter::SetPursuitHeat(float fHeat) const
         game::layout::HudHeatMeterSize
     );
     using TSetHeat = void(CPA_THISCALL*)(void*, float);
-    if (!pInterface || GameMemory::VirtualFunction<TSetHeat>(pInterface, game::slot::HudHeatMeterSetHeat) !=
+    if (!pInterface || GameMemory::GetVirtualFunction<TSetHeat>(pInterface, game::slot::HudHeatMeterSetHeat) !=
         reinterpret_cast<TSetHeat>(GameMemory::Rebase(game::address::function::HudHeatMeterSetHeat)) ||
-        GameMemory::VirtualFunction<TSetHeat>(pInterface, game::slot::HudHeatMeterSetOverride) != reinterpret_cast<
+        GameMemory::GetVirtualFunction<TSetHeat>(pInterface, game::slot::HudHeatMeterSetOverride) != reinterpret_cast<
             TSetHeat>(GameMemory::Rebase(game::address::function::HudHeatMeterSetOverride)))
     {
         return false;
@@ -563,7 +563,7 @@ bool CHudWidgetArray::IsPresentationEnabled() const
     // HUD::Update 58CA50..58CA67 stores the native camera/context mask here.
     // A zero mask suppresses the stock HUD, including during rear view.
     return IsValid() && GameMemory::IsReadable(m_pNativeHud, game::layout::HudPresentationExtent) && (
-               game::Field<std::uint32_t>(m_pNativeHud, game::layout::HudCameraMask) | game::Field<std::uint32_t>(
+               game::GetField<std::uint32_t>(m_pNativeHud, game::layout::HudCameraMask) | game::GetField<std::uint32_t>(
                    m_pNativeHud,
                    game::layout::HudContextMask
                )) != 0u;
@@ -606,7 +606,7 @@ void* CHudWidgetArray::GetWidget(std::size_t nOffset) const
     {
         return nullptr;
     }
-    void* pWidget = game::Field<void*>(m_pNativeHud, nOffset);
+    void* pWidget = game::GetField<void*>(m_pNativeHud, nOffset);
     return GameMemory::IsReadable(pWidget) ? pWidget : nullptr;
 }
 } // namespace cpa::nfs

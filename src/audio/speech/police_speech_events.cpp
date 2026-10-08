@@ -8,7 +8,7 @@ const PoliceSpeechSpec& GetPoliceSpeechSpec(PoliceSpeechEvent event)
     return game::mw05::PoliceSpeech::Reports[static_cast<unsigned>(event)];
 }
 
-const char* SpeechDeliveryName(SpeechDelivery result)
+const char* GetSpeechDeliveryName(SpeechDelivery result)
 {
     switch (result)
     {

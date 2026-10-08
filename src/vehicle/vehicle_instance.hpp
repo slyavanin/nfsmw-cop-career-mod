@@ -13,32 +13,32 @@ class CVehicle final
 public:
     CVehicle() = default;
     explicit CVehicle(native::IVehicle* vehicle);
-    static CVehicle FromSimable(native::ISimable* simable);
+    static CVehicle CreateFromSimable(native::ISimable* simable);
 
     // A captured binding, not a guarantee that a retired native object is alive.
     bool IsValid() const;
     bool IsSame(const CVehicle& other) const;
-    native::IVehicle* NativeVehicle() const { return m_pVehicle; }
-    native::ISimable* NativeSimable() const { return m_pSimable; }
-    nfs::IVehicleAIView GetAI() const { return Vehicle().GetAIVehiclePtr(); }
+    native::IVehicle* GetNativeVehicle() const { return m_pVehicle; }
+    native::ISimable* GetNativeSimable() const { return m_pSimable; }
+    nfs::IVehicleAIView GetAI() const { return GetVehicle().GetAIVehiclePtr(); }
     CHelicopter GetHelicopter() const;
     // Names are borrowed from the native vehicle and retain its lifetime.
-    const char* GetVehicleName() const { return Vehicle().GetVehicleName(); }
-    const char* GetDisplayName() const { return Vehicle().GetDisplayName(); }
+    const char* GetVehicleName() const { return GetVehicle().GetVehicleName(); }
+    const char* GetDisplayName() const { return GetVehicle().GetDisplayName(); }
     bool TryGetPosition(Vector3& position) const;
-    bool ComputeHeading(Vector3& heading) const { return Vehicle().ComputeHeading(heading); }
-    bool GetPerformance(nfs::VehiclePerformance& performance) const { return Vehicle().GetPerformance(performance); }
-    bool IsPoliceVehicle() const { return Vehicle().IsPoliceVehicle(); }
+    bool ComputeHeading(Vector3& heading) const { return GetVehicle().ComputeHeading(heading); }
+    bool GetPerformance(nfs::VehiclePerformance& performance) const { return GetVehicle().GetPerformance(performance); }
+    bool IsPoliceVehicle() const { return GetVehicle().IsPoliceVehicle(); }
     nfs::IPerpetratorView GetPerpetrator() const;
 
-    bool IsActive() const { return Vehicle().IsActive(); }
-    bool IsDestroyed() const { return Vehicle().IsDestroyed(); }
-    float GetAbsoluteSpeed() const { return Vehicle().GetAbsoluteSpeed(); }
-    bool RequestDespawn() const { return Simable().RequestDespawn(); }
+    bool IsActive() const { return GetVehicle().IsActive(); }
+    bool IsDestroyed() const { return GetVehicle().IsDestroyed(); }
+    float GetAbsoluteSpeed() const { return GetVehicle().GetAbsoluteSpeed(); }
+    bool RequestDespawn() const { return GetSimable().RequestDespawn(); }
 
 private:
-    nfs::IVehicleView Vehicle() const { return nfs::IVehicleView(m_pVehicle); }
-    nfs::ISimableView Simable() const { return nfs::ISimableView(m_pSimable); }
+    nfs::IVehicleView GetVehicle() const { return nfs::IVehicleView(m_pVehicle); }
+    nfs::ISimableView GetSimable() const { return nfs::ISimableView(m_pSimable); }
     native::ISimable* m_pSimable = nullptr;
     native::IVehicle* m_pVehicle = nullptr;
 };

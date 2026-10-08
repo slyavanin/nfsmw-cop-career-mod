@@ -15,12 +15,12 @@ CPlayerSystem::CPlayerSystem() :
 
 nfs::ISimableView CPlayerSystem::GetSimable() const
 {
-    return g_pGame->pPlatform->pMemory->ImageBase() ? nfs::ISimableView::GetPlayer() : nfs::ISimableView{};
+    return g_pGame->pPlatform->pMemory->GetImageBase() ? nfs::ISimableView::GetPlayer() : nfs::ISimableView{};
 }
 
 CVehicle CPlayerSystem::GetVehicle() const
 {
-    return CVehicle::FromSimable(GetSimable().GetNativeObject());
+    return CVehicle::CreateFromSimable(GetSimable().GetNativeObject());
 }
 
 bool CPlayerSystem::HasPoliceRole() const
@@ -37,10 +37,10 @@ bool CPlayerSystem::HasPoliceRole() const
         return g_pGame->pCareer->HasActivePoliceCareer();
     }
     return context == nfs::RaceContext::QuickRace && nfs::FrontendDatabaseView::Get().IsOfflineQuickRace() &&
-           QuickRaceRole() == PlayerRole::Police;
+           GetQuickRaceRole() == PlayerRole::Police;
 }
 
-PlayerRole CPlayerSystem::QuickRaceRole() const
+PlayerRole CPlayerSystem::GetQuickRaceRole() const
 {
     const auto profile = nfs::FrontendDatabaseView::Get().GetUserProfile().GetNativeObject();
     return profile && profile == m_quickRaceProfile ? m_quickRaceRole : PlayerRole::Racer;

@@ -11,7 +11,7 @@ namespace cpa::hooks
 class GameHookInstaller final
 {
 public:
-    GarageHooks& Garage()
+    GarageHooks& GetGarage()
     {
         return m_garage;
     }
@@ -66,7 +66,7 @@ public:
 private:
     GarageHooks m_garage;
 
-    void DebugWrite(const char* message) const
+    void WriteDebug(const char* message) const
     {
         if (m_log)
         {

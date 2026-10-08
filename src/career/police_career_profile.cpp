@@ -22,7 +22,7 @@ namespace cpa::career
 {
 namespace
 {
-bool EqualPath(const char* pLeft, const char* pRight)
+bool IsSamePath(const char* pLeft, const char* pRight)
 {
     return pLeft && pRight && lstrcmpiA(pLeft, pRight) == 0;
 }
@@ -104,7 +104,7 @@ bool CPoliceCareerProfile::HasActivePoliceProfile() const
     return bActive;
 }
 
-CPoliceCareerProfile::SState CPoliceCareerProfile::State() const
+CPoliceCareerProfile::SState CPoliceCareerProfile::GetState() const
 {
     SState state{};
     if (!m_bInstalled)
@@ -131,7 +131,7 @@ bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
     {
         return false;
     }
-    auto* const pUserProfile = game::Field<std::uint8_t*>(
+    auto* const pUserProfile = game::GetField<std::uint8_t*>(
         *ppFrontendDatabase,
         game::layout::FrontendDatabaseUserProfile
     );
@@ -298,7 +298,7 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
     }
     EnterCriticalSection(&m_lock);
     if (m_bActivePoliceProfile && expectedProfile != 0 && raceInterval > m_lastRecordedRaceInterval
-        && expectedProfile == StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath)))
+        && expectedProfile == CalculateStateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath)))
     {
         // Reserve before publication/listeners; reentrant or late callbacks cannot award twice.
         m_lastRecordedRaceInterval = raceInterval;
@@ -312,7 +312,7 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
             bBossSeriesCompleted
         );
         // Completion XP also applies after the last story case, and on replays.
-        const auto experienceReward = bVictory ? g_pGame->pCareer->pProgression->RaceExperience(nCashReward) : 0u;
+        const auto experienceReward = bVictory ? g_pGame->pCareer->pProgression->GetRaceExperience(nCashReward) : 0u;
         if (experienceReward != 0u)
         {
             AwardExperienceLocked(experienceReward, rewardCaseBin);
@@ -333,7 +333,7 @@ PoliceCampaignResult CPoliceCareerProfile::RecordRaceResult(
     return result;
 }
 
-bool CPoliceCareerProfile::PendingFleetNotification(std::size_t& nFleetIndex) const
+bool CPoliceCareerProfile::GetPendingFleetNotification(std::size_t& nFleetIndex) const
 {
     if (!m_bInstalled)
     {
@@ -344,11 +344,11 @@ bool CPoliceCareerProfile::PendingFleetNotification(std::size_t& nFleetIndex) co
     if (m_bActivePoliceProfile)
     {
         nPending = static_cast<std::uint16_t>(m_state.nPendingFleetNotificationMask &
-                                              PoliceFleetProgression::AvailableVehicleMask() & ~m_state.
+                                              PoliceFleetProgression::GetAvailableVehicleMask() & ~m_state.
                                               nShownFleetNotificationMask);
     }
     LeaveCriticalSection(&m_lock);
-    for (std::size_t index = 1u; index < g_pGame->pCareer->pFleet->Vehicles().size(); ++index)
+    for (std::size_t index = 1u; index < g_pGame->pCareer->pFleet->GetVehicles().size(); ++index)
     {
         if ((nPending & (1u << index)) != 0u)
         {
@@ -361,7 +361,7 @@ bool CPoliceCareerProfile::PendingFleetNotification(std::size_t& nFleetIndex) co
 
 bool CPoliceCareerProfile::MarkFleetNotificationShown(std::size_t nFleetIndex)
 {
-    if (!m_bInstalled || nFleetIndex >= g_pGame->pCareer->pFleet->Vehicles().size())
+    if (!m_bInstalled || nFleetIndex >= g_pGame->pCareer->pFleet->GetVehicles().size())
     {
         return false;
     }
@@ -413,7 +413,7 @@ bool CPoliceCareerProfile::CaptureSaveSnapshot(SaveSnapshot& snapshot) const
     return bActive && snapshot.nativePath[0] != '\0';
 }
 
-std::uint32_t CPoliceCareerProfile::VehicleArrests(std::uint32_t key) const
+std::uint32_t CPoliceCareerProfile::GetVehicleArrests(std::uint32_t key) const
 {
     if (!m_bInstalled || key == game::car_record::InvalidKey)
     {
@@ -449,7 +449,7 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
     if (m_bActivePoliceProfile)
     {
         m_state.nTotalArrests = g_pGame->pCareer->pProgression->AddExperience(m_state.nTotalArrests, 1u);
-        const auto reward = g_pGame->pCareer->pProgression->ArrestExperience(heat);
+        const auto reward = g_pGame->pCareer->pProgression->GetArrestExperience(heat);
         const auto previousExperience = m_state.nExperience;
         AwardExperienceLocked(reward);
         awarded = m_state.nExperience - previousExperience;
@@ -460,7 +460,7 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
             "Police arrest XP: awarded=%lu total=%lu serviceBin=%u",
             static_cast<unsigned long>(awarded),
             static_cast<unsigned long>(m_state.nExperience),
-            static_cast<unsigned>(m_state.ServiceBin())
+            static_cast<unsigned>(m_state.GetServiceBin())
         );
         Log(line);
         ++m_state.nProgressGeneration;
@@ -524,7 +524,7 @@ void CPoliceCareerProfile::ClearVehicleArrests(std::uint32_t key)
     }
 }
 
-CPoliceCareerProfile::SPhoneMessage* CPoliceCareerProfile::PromotionMessage(std::size_t index)
+CPoliceCareerProfile::SPhoneMessage* CPoliceCareerProfile::GetPromotionMessage(std::size_t index)
 {
     if (!HasActivePoliceProfile() || index >= m_state.promotionMessages.size())
     {
@@ -535,7 +535,7 @@ CPoliceCareerProfile::SPhoneMessage* CPoliceCareerProfile::PromotionMessage(std:
     return &message;
 }
 
-std::uint32_t CPoliceCareerProfile::ActiveIdentity() const
+std::uint32_t CPoliceCareerProfile::GetActiveIdentity() const
 {
     if (!m_bInstalled)
     {
@@ -543,7 +543,7 @@ std::uint32_t CPoliceCareerProfile::ActiveIdentity() const
     }
     EnterCriticalSection(&m_lock);
     const auto identity = m_bActivePoliceProfile
-                              ? StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath))
+                              ? CalculateStateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath))
                               : 0u;
     LeaveCriticalSection(&m_lock);
     return identity;
@@ -581,7 +581,7 @@ std::uint8_t CPoliceCareerProfile::RecordMilestoneArrest(
     }
     EnterCriticalSection(&m_lock);
     const bool active = m_bActivePoliceProfile && m_state.nCurrentBin == bin && !m_state.nCampaignCompleted && identity
-                        == StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath));
+                        == CalculateStateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath));
     const auto previousGeneration = m_state.nProgressGeneration;
     const auto completed = active ? PoliceCampaignDirector::RecordMilestoneArrest(m_state, arrest) : 0u;
     PoliceCareerProgressEvent progress{};
@@ -614,10 +614,10 @@ bool CPoliceCareerProfile::BuildSidecarPath(const char* szNativePath, char* szSi
 PoliceCareerProgressEvent CPoliceCareerProfile::CaptureProgressLocked(std::uint8_t completedMilestones) const
 {
     return {
-        StateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath)),
+        CalculateStateChecksum(m_szActiveNativePath, lstrlenA(m_szActiveNativePath)),
         m_state.nProgressGeneration,
         m_state.nExperience,
-        m_state.ServiceBin(),
+        m_state.GetServiceBin(),
         completedMilestones,
         false
     };
@@ -723,7 +723,7 @@ void CPoliceCareerProfile::ObserveClosedNativeFile(const STrackedFile& tracked, 
     m_profileFiles.RememberNativeProfilePath(tracked.szPath);
     bool bActivePath = false;
     EnterCriticalSection(&m_lock);
-    bActivePath = m_bActivePoliceProfile && EqualPath(tracked.szPath, m_szActiveNativePath);
+    bActivePath = m_bActivePoliceProfile && IsSamePath(tracked.szPath, m_szActiveNativePath);
     LeaveCriticalSection(&m_lock);
     if ((tracked.nDesiredAccess & GENERIC_WRITE) != 0u && bActivePath)
     {
@@ -739,7 +739,7 @@ bool CPoliceCareerProfile::ActivateNativeProfile(const char* szNativePath)
 {
     const ScopedCriticalSection saveGuard(m_saveLock);
     EnterCriticalSection(&m_lock);
-    const bool bAlreadyActive = m_bActivePoliceProfile && EqualPath(m_szActiveNativePath, szNativePath);
+    const bool bAlreadyActive = m_bActivePoliceProfile && IsSamePath(m_szActiveNativePath, szNativePath);
     LeaveCriticalSection(&m_lock);
     if (bAlreadyActive)
     {
@@ -792,9 +792,9 @@ bool CPoliceCareerProfile::CreatePoliceProfile(const char* szNativePath)
     return true;
 }
 
-std::uint32_t CPoliceCareerProfile::StateChecksum(const void* pData, std::size_t nSize)
+std::uint32_t CPoliceCareerProfile::CalculateStateChecksum(const void* pData, std::size_t nSize)
 {
-    return PoliceProfileCodec::Checksum(pData, nSize);
+    return PoliceProfileCodec::CalculateChecksum(pData, nSize);
 }
 
 void CPoliceCareerProfile::Log(const char* szMessage) const
@@ -807,9 +807,9 @@ void CPoliceCareerProfile::Log(const char* szMessage) const
 
 void CPoliceCareerProfile::AwardExperienceLocked(std::uint32_t reward, std::uint8_t caseBin)
 {
-    const auto caseIndex = PoliceCampaignDirector::CaseIndexForBin(caseBin ? caseBin : m_state.nCurrentBin);
+    const auto caseIndex = PoliceCampaignDirector::GetCaseIndexForBin(caseBin ? caseBin : m_state.nCurrentBin);
     const auto oldExperience = m_state.nExperience;
-    const auto previousBin = m_state.ServiceBin();
+    const auto previousBin = m_state.GetServiceBin();
     m_state.nExperience = g_pGame->pCareer->pProgression->AddExperience(m_state.nExperience, reward);
     if (caseIndex < PoliceCampaignCaseCount)
     {
@@ -818,8 +818,8 @@ void CPoliceCareerProfile::AwardExperienceLocked(std::uint32_t reward, std::uint
             m_state.nExperience - oldExperience
         );
     }
-    const auto currentBin = m_state.ServiceBin();
-    for (const auto& rank : g_pGame->pCareer->pProgression->Ranks())
+    const auto currentBin = m_state.GetServiceBin();
+    for (const auto& rank : g_pGame->pCareer->pProgression->GetRanks())
     {
         if (rank.entryBin >= previousBin || rank.entryBin < currentBin)
         {
@@ -833,7 +833,7 @@ void CPoliceCareerProfile::AwardExperienceLocked(std::uint32_t reward, std::uint
         }
     }
     m_state.nPendingFleetNotificationMask |= static_cast<std::uint16_t>(
-        g_pGame->pCareer->pFleet->NewlyUnlockedVehicleMask(previousBin, currentBin) & ~m_state.
+        g_pGame->pCareer->pFleet->GetNewlyUnlockedVehicleMask(previousBin, currentBin) & ~m_state.
         nShownFleetNotificationMask);
 }
 

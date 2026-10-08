@@ -139,22 +139,22 @@ bool PoliceUnitSoundRegistration::IsRegisteredFor(
            && m_speech.HasVoiceActor(activity_, voiceActorId_, voiceActor_);
 }
 
-native::IActivity* PoliceUnitSoundRegistration::Activity() const
+native::IActivity* PoliceUnitSoundRegistration::GetActivity() const
 {
     return activity_;
 }
 
-native::IVehicle* PoliceUnitSoundRegistration::Vehicle() const
+native::IVehicle* PoliceUnitSoundRegistration::GetVehicle() const
 {
     return vehicle_;
 }
 
-native::ISimable* PoliceUnitSoundRegistration::Simable() const
+native::ISimable* PoliceUnitSoundRegistration::GetSimable() const
 {
     return simable_;
 }
 
-native::EAXCop* PoliceUnitSoundRegistration::VoiceActor() const
+native::EAXCop* PoliceUnitSoundRegistration::GetVoiceActor() const
 {
     return voiceActor_;
 }

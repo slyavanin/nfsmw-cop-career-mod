@@ -46,17 +46,17 @@ public:
     nfs::CGameLanguage* const pLanguage = &m_language;
     nfs::CFEngScreenFactoryRegistry* const pScreenFactories = &m_screenFactories;
 
-    nfs::CMainMenuFramework& MainMenuFramework()
+    nfs::CMainMenuFramework& GetMainMenuFramework()
     {
         return m_mainMenu;
     }
 
-    career::CPoliceCareerMenu& PoliceCareerMenu()
+    career::CPoliceCareerMenu& GetPoliceCareerMenu()
     {
         return m_careerMenu;
     }
 
-    nfs::CIconScrollerMenuFramework& IconScrollerMenuFramework()
+    nfs::CIconScrollerMenuFramework& GetIconScrollerMenuFramework()
     {
         return m_iconScroller;
     }

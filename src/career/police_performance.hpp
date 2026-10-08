@@ -18,12 +18,12 @@ public:
         std::array<std::array<std::uint8_t, 4>, 7> rankIndices{};
     };
 
-    static Configuration DefaultConfiguration();
+    static Configuration GetDefaultConfiguration();
     bool Configure(const Configuration& configuration);
     bool Install(void (*logger)(const char*));
 
 private:
-    std::size_t RequiredRank(nfs::PerformancePartType type, int level) const;
+    std::size_t GetRequiredRank(nfs::PerformancePartType type, int level) const;
     static bool CPA_FASTCALL IsPartLocked(
         native::CarCustomizeManager* manager,
         void*,

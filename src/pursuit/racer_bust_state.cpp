@@ -29,14 +29,14 @@ bool IRacerBustStateView::IsValid() const
 
 bool IRacerBustStateView::CanCommit() const
 {
-    return IsValid() && GameMemory::ExecutableVirtualFunction<ReadyFn>(m_object, game::slot::RacerBustStateReady) &&
-           GameMemory::ExecutableVirtualFunction<CommitFn>(m_object, game::slot::RacerBustStateCommit);
+    return IsValid() && GameMemory::GetExecutableVirtualFunction<ReadyFn>(m_object, game::slot::RacerBustStateReady) &&
+           GameMemory::GetExecutableVirtualFunction<CommitFn>(m_object, game::slot::RacerBustStateCommit);
 }
 
-bool IRacerBustStateView::Ready() const
+bool IRacerBustStateView::IsReady() const
 {
     const auto ready = IsValid()
-                           ? GameMemory::ExecutableVirtualFunction<ReadyFn>(m_object, game::slot::RacerBustStateReady)
+                           ? GameMemory::GetExecutableVirtualFunction<ReadyFn>(m_object, game::slot::RacerBustStateReady)
                            : nullptr;
     return ready && ready(m_object);
 }
@@ -44,7 +44,7 @@ bool IRacerBustStateView::Ready() const
 bool IRacerBustStateView::Commit() const
 {
     const auto commit = IsValid()
-                            ? GameMemory::ExecutableVirtualFunction<CommitFn>(
+                            ? GameMemory::GetExecutableVirtualFunction<CommitFn>(
                                 m_object,
                                 game::slot::RacerBustStateCommit
                             )
@@ -60,7 +60,7 @@ bool IRacerBustStateView::Commit() const
 float IRacerBustStateView::GetProgress() const
 {
     return IsValid()
-               ? game::Field<float>(m_object, game::layout::RacerBustStateProgress)
+               ? game::GetField<float>(m_object, game::layout::RacerBustStateProgress)
                : std::numeric_limits<float>::quiet_NaN();
 }
 
@@ -70,7 +70,7 @@ bool IRacerBustStateView::SetProgress(float progress) const
     {
         return false;
     }
-    game::Field<float>(m_object, game::layout::RacerBustStateProgress) = progress;
+    game::GetField<float>(m_object, game::layout::RacerBustStateProgress) = progress;
     return true;
 }
 } // namespace cpa::nfs

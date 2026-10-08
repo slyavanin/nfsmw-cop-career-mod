@@ -15,17 +15,17 @@ bool BountyOptionView::IsValid() const
 
 bool BountyOptionView::IsLocked() const
 {
-    return !IsValid() || game::Field<std::uint8_t>(m_object, Profile::OptionLocked);
+    return !IsValid() || game::GetField<std::uint8_t>(m_object, Profile::OptionLocked);
 }
 
 unsigned BountyOptionView::GetEventIndex() const
 {
-    return game::Field<unsigned>(m_object, Profile::OptionEventIndex);
+    return game::GetField<unsigned>(m_object, Profile::OptionEventIndex);
 }
 
 BountyOptionView BountyScreenView::GetSelectedOption() const
 {
-    return BountyOptionView(game::Field<native::BountyOption*>(m_object, Profile::Selected));
+    return BountyOptionView(game::GetField<native::BountyOption*>(m_object, Profile::Selected));
 }
 
 const char* BountyScreenView::GetPackageName() const
@@ -35,8 +35,8 @@ const char* BountyScreenView::GetPackageName() const
 
 void ReputationOverviewView::SetChallengeEligibility(bool eligible) const
 {
-    game::Field<std::uint8_t>(m_object, Profile::OverviewEligible) = eligible ? 1u : 0u;
-    game::Field<std::uint8_t>(m_object, Profile::OverviewPending) = 0u;
+    game::GetField<std::uint8_t>(m_object, Profile::OverviewEligible) = eligible ? 1u : 0u;
+    game::GetField<std::uint8_t>(m_object, Profile::OverviewPending) = 0u;
 }
 
 const char* ReputationOverviewView::GetPackageName() const

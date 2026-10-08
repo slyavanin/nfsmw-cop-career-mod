@@ -149,7 +149,7 @@ bool GRacerInfoView::PublishDidNotFinish() const
 int GRacerInfoView::GetRanking() const
 {
     const auto* record = GetNativeObject();
-    return record ? game::Field<int>(record, game::layout::RacerRanking) : 0;
+    return record ? game::GetField<int>(record, game::layout::RacerRanking) : 0;
 }
 
 bool GRacerInfoView::SetRanking(int ranking) const
@@ -159,9 +159,9 @@ bool GRacerInfoView::SetRanking(int ranking) const
     {
         return false;
     }
-    game::Field<int>(record, game::layout::RacerRanking) = ranking;
+    game::GetField<int>(record, game::layout::RacerRanking) = ranking;
     // UpdateRanks writes +0x14 only for a ranked participant (+0x04).
-    game::Field<int>(record, game::layout::RacerPublishedRanking) = game::Field<int>(
+    game::GetField<int>(record, game::layout::RacerPublishedRanking) = game::GetField<int>(
                                                                         record,
                                                                         game::layout::RacerRankParticipant
                                                                     )
@@ -173,7 +173,7 @@ bool GRacerInfoView::SetRanking(int ranking) const
 bool GRacerInfoView::ReadFlag(std::size_t nOffset) const
 {
     const auto* record = GetNativeObject();
-    return record && nOffset < game::layout::RaceInfoStride && game::Field<std::uint8_t>(record, nOffset) != 0;
+    return record && nOffset < game::layout::RaceInfoStride && game::GetField<std::uint8_t>(record, nOffset) != 0;
 }
 
 bool GRacerInfoView::WriteFlag(std::size_t nOffset, bool bValue) const
@@ -183,7 +183,7 @@ bool GRacerInfoView::WriteFlag(std::size_t nOffset, bool bValue) const
     {
         return false;
     }
-    game::Field<std::uint8_t>(record, nOffset) = bValue ? 1u : 0u;
+    game::GetField<std::uint8_t>(record, nOffset) = bValue ? 1u : 0u;
     return true;
 }
 
@@ -212,7 +212,7 @@ GRaceStatusView::NativeType* GRaceStatusView::GetNativeObject() const
 
 bool GRaceStatusView::IsLoading() const
 {
-    return IsValid() && game::Field<const std::uint8_t>(m_pNativeStatus, game::layout::RaceIsLoading) != 0;
+    return IsValid() && game::GetField<const std::uint8_t>(m_pNativeStatus, game::layout::RaceIsLoading) != 0;
 }
 
 ERacePlayMode GRaceStatusView::GetPlayMode() const
@@ -221,7 +221,7 @@ ERacePlayMode GRaceStatusView::GetPlayMode() const
     {
         return eRPM_Unknown;
     }
-    const int mode = game::Field<const int>(m_pNativeStatus, game::layout::RacePlayMode);
+    const int mode = game::GetField<const int>(m_pNativeStatus, game::layout::RacePlayMode);
     if (mode == eRPM_Freeroam || mode == eRPM_Racing)
     {
         return static_cast<ERacePlayMode>(mode);
@@ -237,13 +237,13 @@ RaceContext GRaceStatusView::GetContext() const
     {
         return RaceContext::Unknown;
     }
-    const auto context = game::Field<int>(m_pNativeStatus, game::layout::RaceContext);
+    const auto context = game::GetField<int>(m_pNativeStatus, game::layout::RaceContext);
     return context >= 0 && context <= 2 ? static_cast<RaceContext>(context) : RaceContext::Unknown;
 }
 
 bool GRaceStatusView::IsActivelyRacing() const
 {
-    return IsValid() && game::Field<const std::uint8_t>(m_pNativeStatus, game::layout::RaceActivelyRacing) != 0;
+    return IsValid() && game::GetField<const std::uint8_t>(m_pNativeStatus, game::layout::RaceActivelyRacing) != 0;
 }
 
 bool GRaceStatusView::IsFreeroam() const
@@ -258,7 +258,7 @@ bool GRaceStatusView::IsRacing() const
 
 bool GRaceStatusView::IsRaceTimerRunning() const
 {
-    return IsRacing() && game::Field<const std::uint8_t>(m_pNativeStatus, game::layout::RaceTimerRunning) != 0;
+    return IsRacing() && game::GetField<const std::uint8_t>(m_pNativeStatus, game::layout::RaceTimerRunning) != 0;
 }
 
 bool GRaceStatusView::IsDrivingSessionActive() const
@@ -303,7 +303,7 @@ native::GRaceParameters* GRaceStatusView::GetParameters() const
     {
         return nullptr;
     }
-    native::GRaceParameters* pParameters = game::Field<native::GRaceParameters*>(
+    native::GRaceParameters* pParameters = game::GetField<native::GRaceParameters*>(
         m_pNativeStatus,
         game::layout::RaceParameters
     );
@@ -318,7 +318,7 @@ int GRaceStatusView::GetRaceType() const
 int GRaceStatusView::GetBlacklistOpponentBin() const
 {
     native::GRaceParameters* parameters = GetParameters();
-    if (!IsValid() || game::Field<int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career || !
+    if (!IsValid() || game::GetField<int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career || !
         GameMemory::IsReadable(parameters, game::layout::RaceParametersReadableSize))
     {
         return 0;
@@ -331,9 +331,9 @@ int GRaceStatusView::GetBlacklistOpponentBin() const
     // would accidentally send precisely those duels to ordinary standings.
 
     const auto* rivalCode = reinterpret_cast<const void*>(GameMemory::Rebase(CareerRace::IsRivalRace));
-    void* index = game::Field<void*>(parameters, CareerRace::ParametersIndex);
+    void* index = game::GetField<void*>(parameters, CareerRace::ParametersIndex);
     if ((index && !GameMemory::IsReadable(index, CareerRace::IndexExtent)) || (!index && !GameMemory::IsReadable(
-                                                                                   game::Field<void
+                                                                                   game::GetField<void
                                                                                        *>(
                                                                                        parameters,
                                                                                        CareerRace::ParametersAttributes
@@ -448,7 +448,7 @@ std::uint32_t GRaceStatusView::GetCareerCashReward() const
     // Native winner path 0x611B84 requires context 2 (Career), calls
     // 0x5FB920 at 0x611BA5, truncates ST(0) through _ftol at 0x611BAA,
     // then credits UserProfile+0xB4. Quick Race and Challenge give no XP.
-    if (!IsValid() || game::Field<const int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career)
+    if (!IsValid() || game::GetField<const int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career)
     {
         return 0u;
     }
@@ -461,7 +461,7 @@ int GRaceStatusView::GetRacerCount() const
     {
         return 0;
     }
-    int count = game::Field<const int>(m_pNativeStatus, game::layout::RaceCount);
+    int count = game::GetField<const int>(m_pNativeStatus, game::layout::RaceCount);
     if (count < 0)
     {
         return 0;

@@ -172,7 +172,7 @@ public:
     bool AttachObject(native::IActivity* activity, native::SimInterface* object) const;
     bool DetachObject(native::IActivity* activity, native::SimInterface* object) const;
 
-    int VoiceActorCount(native::IActivity* activity) const;
+    int GetVoiceActorCount(native::IActivity* activity) const;
     bool HasVoiceActor(
         native::IActivity* activity,
         std::uint32_t actorId,

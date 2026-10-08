@@ -31,7 +31,7 @@ namespace
 // instances have C0h; traffic uses 40h, while PlayerCar and racers use zero.
 constexpr std::uint32_t kBarrierExclusion = 0x40;
 
-bool PlayerCollisionObjects(native::ISimable* player, native::RigidBody*& body, native::WCollider*& collider)
+bool GetPlayerCollisionObjects(native::ISimable* player, native::RigidBody*& body, native::WCollider*& collider)
 {
     const auto rigid = RigidBodyView::Find(static_cast<native::ISimable*>(player));
     body = rigid.GetNativeObject();
@@ -88,7 +88,7 @@ bool CPA_FASTCALL CorrectCamera(
     return result;
 }
 
-int CPA_FASTCALL CameraWorldQuery(
+int CPA_FASTCALL QueryCameraWorld(
     WorldCollisionQuery* query,
     void*,
     CollisionSegment* segment,
@@ -153,7 +153,7 @@ bool CPlayerBarrierFilter::Apply(const ISimableView& currentPlayer)
     auto* player = currentPlayer.GetNativeObject();
     native::RigidBody* body = nullptr;
     native::WCollider* collider = nullptr;
-    if (!PlayerCollisionObjects(player, body, collider))
+    if (!GetPlayerCollisionObjects(player, body, collider))
     {
         return false;
     }
@@ -197,7 +197,7 @@ void CPlayerBarrierFilter::Restore(const ISimableView& currentPlayer)
     native::RigidBody* body = nullptr;
     native::WCollider* collider = nullptr;
     // Reacquire through the live player: the old world may already be destroyed.
-    if (m_lease.player && m_lease.player == player && IsSupported() && PlayerCollisionObjects(player, body, collider) &&
+    if (m_lease.player && m_lease.player == player && IsSupported() && GetPlayerCollisionObjects(player, body, collider) &&
         m_lease.body == body)
     {
         const RigidBodyView bodyView(body);
@@ -221,7 +221,7 @@ bool CPlayerBarrierFilter::IsAppliedTo(const ISimableView& currentPlayer) const
     auto* player = currentPlayer.GetNativeObject();
     native::RigidBody* body = nullptr;
     native::WCollider* collider = nullptr;
-    return m_lease.player && m_lease.player == player && PlayerCollisionObjects(player, body, collider) && m_lease.body
+    return m_lease.player && m_lease.player == player && GetPlayerCollisionObjects(player, body, collider) && m_lease.body
            == body && m_lease.collider == collider && (RigidBodyView(body).GetExclusionMask() & kBarrierExclusion) && (
                WColliderView(collider).GetExclusionMask() & kBarrierExclusion);
 }
@@ -284,7 +284,7 @@ bool CCameraBarrierFilter::Install(bool (*enabled)())
         if (!prepare(
             address,
             game::address::function::QueryWorldCollision,
-            reinterpret_cast<const void*>(&CameraWorldQuery)
+            reinterpret_cast<const void*>(&QueryCameraWorld)
         ))
         {
             return false;

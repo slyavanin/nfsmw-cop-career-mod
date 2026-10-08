@@ -38,7 +38,7 @@ PoliceTargetSelector& CPolicePursuit::GetTargetSelector()
     return m_targetSelector;
 }
 
-native::AITarget*& CPolicePursuit::PlayerTarget()
+native::AITarget*& CPolicePursuit::GetPlayerTarget()
 {
     return m_pPlayerTarget;
 }
@@ -50,22 +50,22 @@ void CPolicePursuit::SetRegistration(
     m_pRegisteredVehicle = vehicle;
 }
 
-native::IPursuit* CPolicePursuit::NativePursuit() const
+native::IPursuit* CPolicePursuit::GetNativePursuit() const
 {
     return m_pNativePursuit;
 }
 
-native::IVehicle* CPolicePursuit::RegisteredVehicle() const
+native::IVehicle* CPolicePursuit::GetRegisteredVehicle() const
 {
     return m_pRegisteredVehicle;
 }
 
-native::IPursuit*& CPolicePursuit::LastRegisteredTask()
+native::IPursuit*& CPolicePursuit::GetLastRegisteredTask()
 {
     return m_pLastRegisteredTask;
 }
 
-AtomicPointer<native::IVehicle>& CPolicePursuit::PendingVehicle()
+AtomicPointer<native::IVehicle>& CPolicePursuit::GetPendingVehicle()
 {
     return m_pPendingVehicle;
 }
@@ -75,12 +75,12 @@ native::IVehicle*& CPolicePursuit::RequestInFlightVehicle()
     return m_pRequestInFlightVehicle;
 }
 
-bool& CPolicePursuit::NativeJoinFailed()
+bool& CPolicePursuit::HasNativeJoinFailed()
 {
     return m_bNativeJoinFailed;
 }
 
-DWORD& CPolicePursuit::JoinFailureUntil()
+DWORD& CPolicePursuit::GetJoinFailureUntil()
 {
     return m_dwJoinFailureUntil;
 }

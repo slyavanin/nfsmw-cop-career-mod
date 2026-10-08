@@ -6,7 +6,7 @@
 namespace cpa
 {
 PlayerAttachableAdapter::PlayerAttachableAdapter() :
-    vtable(NativeVtable().data())
+    vtable(GetNativeVtable().data())
 {
 }
 
@@ -69,7 +69,7 @@ bool PlayerAttachableAdapter::ContainsActivity(native::IActivity* activity) cons
     return activity && std::find(activities_.begin(), end, activity) != end;
 }
 
-std::size_t PlayerAttachableAdapter::ActivityCount() const
+std::size_t PlayerAttachableAdapter::GetActivityCount() const
 {
     return activityCount_;
 }
@@ -94,7 +94,7 @@ bool CPA_THISCALL PlayerAttachableAdapter::ContainsNative(PlayerAttachableAdapte
     return self->ContainsActivity(activity);
 }
 
-std::array<void*, game::slot::AttachableVirtualCount>& PlayerAttachableAdapter::NativeVtable()
+std::array<void*, game::slot::AttachableVirtualCount>& PlayerAttachableAdapter::GetNativeVtable()
 {
     static std::array<void*, game::slot::AttachableVirtualCount> table = {
         reinterpret_cast<void*>(&DestroyNative),

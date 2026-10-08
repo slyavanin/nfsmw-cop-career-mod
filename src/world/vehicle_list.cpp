@@ -10,7 +10,7 @@ namespace cpa::nfs
 VehicleList VehicleList::Capture()
 {
     VehicleList result;
-    if (!GameMemory::ImageBase())
+    if (!GameMemory::GetImageBase())
     {
         return result;
     }
@@ -25,8 +25,8 @@ VehicleList VehicleList::Capture()
     {
         return result;
     }
-    const int count = game::Field<const int>(list, game::layout::ActiveVehicleListCount);
-    auto** items = game::Field<native::IVehicle** const>(list, game::layout::ActiveVehicleListData);
+    const int count = game::GetField<const int>(list, game::layout::ActiveVehicleListCount);
+    auto** items = game::GetField<native::IVehicle** const>(list, game::layout::ActiveVehicleListData);
     if (count < 0 || count > static_cast<int>(Capacity) || (count && !GameMemory::IsReadable(
                                                                 items,
                                                                 count * sizeof(*items)

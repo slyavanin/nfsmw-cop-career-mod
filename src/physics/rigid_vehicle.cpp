@@ -17,7 +17,7 @@ IRigidVehicleView IRigidVehicleView::Find(const IVehicleView& vehicle)
 bool IRigidVehicleView::ReadInvulnerability(int& state) const
 {
     using Get = int(CPA_THISCALL*)(native::IRigidVehicle*);
-    const auto get = GameMemory::ExecutableVirtualFunction<Get>(
+    const auto get = GameMemory::GetExecutableVirtualFunction<Get>(
         m_object,
         game::mw05::RacerRecovery::GetInvulnerabilitySlot
     );

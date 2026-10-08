@@ -101,7 +101,7 @@ public:
         SItemSnapshot() = default;
         explicit SItemSnapshot(const SItemDescriptor& descriptor);
         // String pointers borrow this snapshot until it is modified/destroyed.
-        SItemDescriptor Descriptor() const;
+        SItemDescriptor GetDescriptor() const;
     };
 
     // Frontend thread only. Changes apply at the next screen creation. Callback
@@ -121,15 +121,15 @@ public:
         return m_bInstalled;
     }
 
-    std::uint32_t ItemCount() const
+    std::uint32_t GetItemCount() const
     {
         return m_nRegisteredCount;
     }
 
     bool IsItemOption(TItemHandle nItem, native::IconOption* pOption) const;
-    native::IconOption* ItemOption(TItemHandle nItem) const;
+    native::IconOption* GetItemOption(TItemHandle nItem) const;
 
-    native::IconScroller* ActiveScreen() const
+    native::IconScroller* GetActiveScreen() const
     {
         return m_pActiveMainMenuScreen;
     }

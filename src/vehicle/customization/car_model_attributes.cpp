@@ -14,7 +14,7 @@ namespace cpa::nfs
 namespace
 {
 template <std::size_t N>
-bool ModelSignature(std::uintptr_t address, const std::uint8_t (&expected)[N])
+bool MatchesModelSignature(std::uintptr_t address, const std::uint8_t (&expected)[N])
 {
     const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(address));
     return GameMemory::IsExecutableAddress(code) && GameMemory::IsReadable(code, N) && !std::memcmp(code, expected, N);
@@ -25,18 +25,18 @@ bool CarModelAttributes::IsAvailable()
 {
     // Verify once for this loaded executable; none of these entrypoints is patched by this mod.
     static const bool available =
-    ModelSignature(game::address::function::BuildStringHash, game::mw05::CarModelAttributes::ModelNameHashSignature) &&
-    ModelSignature(
+    MatchesModelSignature(game::address::function::BuildStringHash, game::mw05::CarModelAttributes::ModelNameHashSignature) &&
+    MatchesModelSignature(
         game::address::function::AttribFindCollection,
         game::mw05::CarModelAttributes::FindCollectionSignature
-    ) && ModelSignature(
+    ) && MatchesModelSignature(
         game::address::function::ConstructPVehicleAttributes,
         game::mw05::CarModelAttributes::ConstructPvehicleSignature
-    ) && ModelSignature(game::address::function::AttributeGet, game::mw05::CarModelAttributes::GetAttributeSignature) &&
-    ModelSignature(
+    ) && MatchesModelSignature(game::address::function::AttributeGet, game::mw05::CarModelAttributes::GetAttributeSignature) &&
+    MatchesModelSignature(
         game::address::function::DestroyAttributeInstance,
         game::mw05::CarModelAttributes::DestroyAttributeSignature
-    ) && ModelSignature(
+    ) && MatchesModelSignature(
         game::address::function::InitializeFECarRecord,
         game::mw05::CarModelAttributes::InitializeCarTypeSignature
     );
@@ -84,6 +84,6 @@ bool CarModelAttributes::CanLoad(std::uint32_t frontendKey, std::uint32_t pvehic
 std::uint32_t CarModelAttributes::HashName(const char* name)
 {
     using Hash = std::uint32_t(CPA_CDECL*)(const char*);
-    return GameMemory::RebasedFunction<Hash>(game::address::function::BuildStringHash)(name);
+    return GameMemory::GetRebasedFunction<Hash>(game::address::function::BuildStringHash)(name);
 }
 } // namespace cpa::nfs

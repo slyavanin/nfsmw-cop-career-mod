@@ -14,8 +14,8 @@ class GameMemory final
 {
 public:
     static void Initialize(HMODULE executable);
-    static std::uintptr_t ImageBase();
-    static std::size_t ImageSize();
+    static std::uintptr_t GetImageBase();
+    static std::size_t GetImageSize();
     static std::uintptr_t Rebase(std::uintptr_t preferredAddress);
     static bool IsReadable(const void* address, std::size_t size = sizeof(void*));
     static bool IsExecutableProtection(DWORD protection);
@@ -40,7 +40,7 @@ public:
     }
 
     template <typename Function>
-    static Function RebasedFunction(std::uintptr_t preferredAddress)
+    static Function GetRebasedFunction(std::uintptr_t preferredAddress)
     {
         return reinterpret_cast<Function>(Rebase(preferredAddress));
     }
@@ -48,14 +48,14 @@ public:
     // Use where the caller requires executable code as well as a readable
     // vtable. Object-specific checks (e.g. _purecall) still belong to its view.
     template <typename Function>
-    static Function ExecutableVirtualFunction(void* object, std::size_t slot)
+    static Function GetExecutableVirtualFunction(void* object, std::size_t slot)
     {
-        const auto function = VirtualFunction<Function>(object, slot);
+        const auto function = GetVirtualFunction<Function>(object, slot);
         return function && IsExecutableAddress(reinterpret_cast<const void*>(function)) ? function : nullptr;
     }
 
     template <typename Function>
-    static Function VirtualFunction(void* object, std::size_t slot)
+    static Function GetVirtualFunction(void* object, std::size_t slot)
     {
         if (!IsReadable(object))
         {
@@ -70,7 +70,7 @@ public:
     }
 
 private:
-    static GameMemory& Instance();
+    static GameMemory& GetInstance();
 
     std::uintptr_t imageBase_ = 0;
 };

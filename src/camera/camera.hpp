@@ -42,7 +42,7 @@ public:
 
     bool FindCopPosition(Vector3* position) const;
     // Conversion used by this mover, not by physics/world collision queries.
-    static Vector3 WorldToCameraPosition(const Vector3& position);
+    static Vector3 ConvertWorldToCameraPosition(const Vector3& position);
 
 private:
     game::TrackCopCameraMover* m_object;

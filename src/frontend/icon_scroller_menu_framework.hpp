@@ -100,12 +100,12 @@ public:
         return m_bInstalled;
     }
 
-    std::uint32_t MenuCount() const
+    std::uint32_t GetMenuCount() const
     {
         return m_nMenuCount;
     }
 
-    void* ActiveScreen() const
+    void* GetActiveScreen() const
     {
         return m_pActiveScreen;
     }

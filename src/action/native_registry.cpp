@@ -54,12 +54,12 @@ TablePatch patches[] = {
     {kLookupTable, kLookupTableBytes, sizeof(kLookupTableBytes), 1}
 };
 
-template<class T> T& Field(void* object, std::size_t offset)
+template<class T> T& GetField(void* object, std::size_t offset)
 {
     return *reinterpret_cast<T*>(static_cast<std::uint8_t*>(object) + offset);
 }
 
-bool Focused()
+bool IsFocused()
 {
     const auto* active = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(kApplicationActive));
     return GameMemory::IsReadable(active) && *active != 0;
@@ -71,26 +71,26 @@ bool MatchesName(const char* nativeName, const std::string& name)
            std::memcmp(nativeName, name.c_str(), name.size() + 1) == 0;
 }
 
-void* KeyboardFor(Queue* queue)
+void* GetKeyboardFor(Queue* queue)
 {
     if (queue->port != 0) return nullptr;
     using GetManager = void* (CPA_CDECL*)();
-    auto* manager = GameMemory::RebasedFunction<GetManager>(kManager)();
+    auto* manager = GameMemory::GetRebasedFunction<GetManager>(kManager)();
     if (!GameMemory::IsReadable(manager, 12)) return nullptr;
-    auto* keyboard = Field<void*>(manager, 8); // manager's logical port 0
+    auto* keyboard = GetField<void*>(manager, 8); // manager's logical port 0
     if (!GameMemory::IsReadable(keyboard, kKeyboardCount + 4) ||
-        Field<std::uintptr_t>(keyboard, 0) != GameMemory::Rebase(kKeyboardVtable)) return nullptr;
+        GetField<std::uintptr_t>(keyboard, 0) != GameMemory::Rebase(kKeyboardVtable)) return nullptr;
     return keyboard;
 }
 
 void AddMappings(Queue* queue)
 {
     if (!initialized || !GameMemory::IsReadable(queue, sizeof(*queue)) || !queue->enabled) return;
-    auto* keyboard = KeyboardFor(queue);
+    auto* keyboard = GetKeyboardFor(queue);
     auto* list = static_cast<MappingList*>(queue->mappings);
     if (!keyboard || !GameMemory::IsReadable(list, sizeof(*list)) ||
         !GameMemory::IsReadable(list->head, sizeof(MappingNode))) return;
-    const auto& declarations = g_pGame->pActions->RegisteredActions();
+    const auto& declarations = g_pGame->pActions->GetRegisteredActions();
     for (std::size_t i = 0; i < declarations.size(); ++i)
     {
         const auto& action = declarations[i];
@@ -105,17 +105,17 @@ void AddMappings(Queue* queue)
             node = node->next;
         }
         if (found) continue;
-        if (Field<std::uint32_t>(keyboard, kKeyboardCount) <= kStockChannels + i) continue;
+        if (GetField<std::uint32_t>(keyboard, kKeyboardCount) <= kStockChannels + i) continue;
         MappingData data{static_cast<std::uint32_t>(action.definition.trigger), 0.0f, 0.0f,
                          id, static_cast<std::int32_t>(kStockChannels + i), -1.0f, -1.0f};
         // 647B36..647B70: this=list, stack=(head, tail, &data), ret 12.
         // The game's allocator owns the resulting node; native list teardown
         // frees it together with the stock mappings (635210/6466B0).
         using CreateNode = MappingNode* (CPA_THISCALL*)(MappingList*, MappingNode*, MappingNode*, const MappingData*);
-        auto* added = GameMemory::RebasedFunction<CreateNode>(kMappingNode)(list, list->head, list->head->previous, &data);
+        auto* added = GameMemory::GetRebasedFunction<CreateNode>(kMappingNode)(list, list->head, list->head->previous, &data);
         if (!added) return;
         using Grow = void (CPA_THISCALL*)(MappingList*, std::uint32_t);
-        GameMemory::RebasedFunction<Grow>(kMappingGrow)(list, 1);
+        GameMemory::GetRebasedFunction<Grow>(kMappingGrow)(list, 1);
         list->head->previous->next = added;
         list->head->previous = added;
     }
@@ -126,7 +126,7 @@ void CPA_FASTCALL OnMappingUpdate(Queue* queue, void*)
     AddMappings(queue);
     using Update = void (CPA_THISCALL*)(Queue*);
     reinterpret_cast<Update>(mappingUpdateDetour.trampoline)(queue);
-    if (initialized && !Focused() && GameMemory::IsReadable(queue, sizeof(*queue)))
+    if (initialized && !IsFocused() && GameMemory::IsReadable(queue, sizeof(*queue)))
     {
         auto* list = static_cast<MappingList*>(queue->mappings);
         if (!GameMemory::IsReadable(list, sizeof(*list)) || !GameMemory::IsReadable(list->head, sizeof(MappingNode))) return;
@@ -166,7 +166,7 @@ void RestoreActionRegistryHooks()
 void InitializeActionRegistry()
 {
     if (!installed || initialized || failed) return;
-    const auto& declarations = g_pGame->pActions->RegisteredActions();
+    const auto& declarations = g_pGame->pActions->GetRegisteredActions();
     if (declarations.empty() || !CanInstallActionSettings()) return;
     // An existing native settings snapshot has the old allocation size. Wait
     // until its transaction completes before increasing snapshot/save sizes.
@@ -196,7 +196,7 @@ void InitializeActionRegistry()
     Dictionary replacement{};
     using Construct = Dictionary* (CPA_THISCALL*)(Dictionary*, NameEntry*);
     using Destroy = void (CPA_THISCALL*)(Dictionary*);
-    GameMemory::RebasedFunction<Construct>(kDictionaryConstruct)(&replacement, names.data());
+    GameMemory::GetRebasedFunction<Construct>(kDictionaryConstruct)(&replacement, names.data());
     const void* targets[] = {&channels[0].bindings[0],
         reinterpret_cast<const std::uint8_t*>(channels.data() + kStockChannels + declarations.size()) + 4,
         channels.data(), &names[0].name, names.data()};
@@ -205,7 +205,7 @@ void InitializeActionRegistry()
         if (!patches[i].Apply(targets[i]))
         {
             for (auto& patch : patches) patch.Restore();
-            GameMemory::RebasedFunction<Destroy>(kDictionaryDestroy)(&replacement);
+            GameMemory::GetRebasedFunction<Destroy>(kDictionaryDestroy)(&replacement);
             failed = true;
             runtime::CPlatformSystem::LogMessage("action registration failed: table patch conflict");
             return;
@@ -214,14 +214,14 @@ void InitializeActionRegistry()
     if (!InstallActionSettings(channels.data()))
     {
         for (auto& patch : patches) patch.Restore();
-        GameMemory::RebasedFunction<Destroy>(kDictionaryDestroy)(&replacement);
+        GameMemory::GetRebasedFunction<Destroy>(kDictionaryDestroy)(&replacement);
         failed = true;
         runtime::CPlatformSystem::LogMessage("action registration failed: native settings hooks unavailable");
         return;
     }
     auto previous = *dictionary;
     *dictionary = replacement;
-    GameMemory::RebasedFunction<Destroy>(kDictionaryDestroy)(&previous);
+    GameMemory::GetRebasedFunction<Destroy>(kDictionaryDestroy)(&previous);
     initialized = true;
     runtime::CPlatformSystem::LogMessage("native action declarations and keyboard channels registered");
 }
@@ -229,12 +229,12 @@ void InitializeActionRegistry()
 void PrepareActionKeyboard(void* keyboard)
 {
     if (!initialized || !GameMemory::IsReadable(keyboard, kKeyboardCount + 4) ||
-        Field<std::uintptr_t>(keyboard, 0) != GameMemory::Rebase(kKeyboardVtable) ||
-        Field<std::int32_t>(keyboard, kDevicePort) != 0) return;
-    auto* deviceChannels = Field<DeviceChannel*>(keyboard, kDeviceChannels);
-    auto* previous = Field<float*>(keyboard, kDevicePrevious);
-    auto* current = Field<float*>(keyboard, kDeviceCurrent);
-    const auto count = kStockChannels + g_pGame->pActions->RegisteredActions().size();
+        GetField<std::uintptr_t>(keyboard, 0) != GameMemory::Rebase(kKeyboardVtable) ||
+        GetField<std::int32_t>(keyboard, kDevicePort) != 0) return;
+    auto* deviceChannels = GetField<DeviceChannel*>(keyboard, kDeviceChannels);
+    auto* previous = GetField<float*>(keyboard, kDevicePrevious);
+    auto* current = GetField<float*>(keyboard, kDeviceCurrent);
+    const auto count = kStockChannels + g_pGame->pActions->GetRegisteredActions().size();
     if (!GameMemory::IsReadable(deviceChannels, 256 * sizeof(DeviceChannel)) ||
         !GameMemory::IsReadable(previous, 256 * sizeof(float)) ||
         !GameMemory::IsReadable(current, 256 * sizeof(float))) return;
@@ -242,9 +242,9 @@ void PrepareActionKeyboard(void* keyboard)
     for (std::size_t i = kStockChannels; i < count; ++i)
     {
         // Native initialization 63F8CE..63F8EB uses the same channel layout.
-        deviceChannels[i] = {1, GameMemory::RebasedFunction<Hash>(kChannelHash)(channels[i].name), previous + i, current + i};
+        deviceChannels[i] = {1, GameMemory::GetRebasedFunction<Hash>(kChannelHash)(channels[i].name), previous + i, current + i};
     }
-    Field<std::uint32_t>(keyboard, kKeyboardCount) = static_cast<std::uint32_t>(count);
+    GetField<std::uint32_t>(keyboard, kKeyboardCount) = static_cast<std::uint32_t>(count);
 }
 
 bool InvokeRegisteredAction(EAction action, float value, std::int32_t slot)
@@ -262,7 +262,7 @@ bool InvokeRegisteredAction(EAction action, float value, std::int32_t slot)
             !MatchesName(queue->name, declaration->definition.context)) continue;
         const native::ActionData data{static_cast<std::uint32_t>(action), slot, value};
         using Enqueue = bool (CPA_THISCALL*)(Queue*, const native::ActionData*);
-        return GameMemory::RebasedFunction<Enqueue>(action_native::kEnqueue)(queue, &data);
+        return GameMemory::GetRebasedFunction<Enqueue>(action_native::kEnqueue)(queue, &data);
     }
     return false;
 }

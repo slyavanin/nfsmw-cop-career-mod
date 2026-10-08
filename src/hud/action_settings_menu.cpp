@@ -13,7 +13,7 @@ namespace settings = action_settings::functions;
 using namespace action_settings;
 
 template <class T>
-T& Field(
+T& GetField(
     void* p, std::size_t offset)
 {
     return *reinterpret_cast<T*>(static_cast<std::uint8_t*>(p) + offset);
@@ -41,7 +41,7 @@ void ActionSettingsMenuView::UpdateRows(
     std::size_t count) const
 {
     auto* list = static_cast<std::uint8_t*>(m_screen) + kMenuList;
-    const auto columns = Field<int>(m_screen, kMenuColumns);
+    const auto columns = GetField<int>(m_screen, kMenuColumns);
     for (std::size_t i = 0; i < count; ++i)
         for (int column = 0; column < 2; ++column)
         {
@@ -57,7 +57,7 @@ void ActionSettingsMenuView::UpdateRows(
 void ActionSettingsMenuView::Redraw() const
 {
     auto* list = static_cast<std::uint8_t*>(m_screen) + kMenuList;
-    auto** vtable = Field<void**>(list, 0);
+    auto** vtable = GetField<void**>(list, 0);
     reinterpret_cast<void(CPA_THISCALL*)(void*)>(vtable[kMenuRedrawSlot])(list);
 }
 } // namespace cpa::nfs

@@ -8,7 +8,7 @@ namespace cpa::nfs
 native::SimInterface* SimObjectView::FindInterface(native::InterfaceHandle* handle) const
 {
     using Find = native::SimInterface*(CPA_THISCALL*)(native::SimObject*, native::InterfaceHandle*);
-    const auto find = GameMemory::RebasedFunction<Find>(game::address::function::FindInterface);
+    const auto find = GameMemory::GetRebasedFunction<Find>(game::address::function::FindInterface);
     if (!GameMemory::IsReadable(m_object) || !handle || !GameMemory::IsExecutableAddress(
             reinterpret_cast<const void*>(find)
         ))

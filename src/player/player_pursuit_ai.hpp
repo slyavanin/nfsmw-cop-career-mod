@@ -26,7 +26,7 @@ public:
     void EndPursuit();
     void SetNativePursuitRetention(bool enabled);
     bool DeferNativePursuitEnd();
-    bool NativePursuitEndDeferred() const;
+    bool IsNativePursuitEndDeferred() const;
     void ClearDeferredNativePursuitEnd();
     void Log(const char* message) const;
 

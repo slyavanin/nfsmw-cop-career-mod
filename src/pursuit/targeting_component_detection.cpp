@@ -64,16 +64,16 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
 
     if (g_pGame->pPursuit->ReadStatus().HasJoinFailed())
     {
-        if (static_cast<LONG>(g_pGame->pPursuit->MutablePursuit().JoinFailureUntil() - now) > 0)
+        if (static_cast<LONG>(g_pGame->pPursuit->GetMutablePursuit().GetJoinFailureUntil() - now) > 0)
         {
             return;
         }
         g_pGame->pPursuit->ResetParticipation();
-        g_pGame->pPursuit->MutablePursuit().JoinFailureUntil() = 0;
+        g_pGame->pPursuit->GetMutablePursuit().GetJoinFailureUntil() = 0;
     }
 
     if (g_pGame->pPursuit->ReadStatus().IsJoining() || g_pGame->pPursuit->ReadStatus().IsActive()
-        || g_pGame->pPursuit->RegisteredPursuit().IsValid())
+        || g_pGame->pPursuit->GetRegisteredPursuit().IsValid())
     {
         detection.ClearObservations();
         return;
@@ -85,8 +85,8 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
         if (!accepted || accepted->worldGeneration != detection.GetAcceptedWorldGeneration()
             || accepted->arrestedInFreeRoam || !IsCurrentWorldTarget(*accepted)
             || accepted->vehicle.GetAbsoluteSpeed()
-                < g_pGame->pPlatform->Configuration().m_fSpeedLimit
-            || !IsRacerVisibleToPlayer(accepted->vehicle.NativeVehicle()))
+                < g_pGame->pPlatform->GetConfiguration().m_fSpeedLimit
+            || !IsRacerVisibleToPlayer(accepted->vehicle.GetNativeVehicle()))
         {
             g_pGame->pPlatform->LogMessage("accepted speeding offender is no longer eligible");
             detection.ClearObservations();
@@ -96,10 +96,10 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
             static_cast<LONG>(detection.GetNextRequestTime() - now) <= 0
             && g_pGame->pPursuit->RequestJoin(playerVehicle, playerSimable, *accepted))
         {
-            m_targets.FocusTarget() = accepted->vehicle.NativeSimable();
-            g_pGame->pPlayer->PolicePlayer().GetPursuitAI().canSeeTarget = true;
-            g_pGame->pPlayer->PolicePlayer().GetPursuitAI().targetSeenAt = now;
-            detection.SetNextRequestTime(now + g_pGame->pPlatform->Configuration().m_dwPursuitRequestCooldown);
+            m_targets.GetFocusTarget() = accepted->vehicle.GetNativeSimable();
+            g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().canSeeTarget = true;
+            g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().targetSeenAt = now;
+            detection.SetNextRequestTime(now + g_pGame->pPlatform->GetConfiguration().m_dwPursuitRequestCooldown);
             detection.ClearObservations();
 
             const int speedKph = static_cast<int>(
@@ -113,7 +113,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
                 line,
                 "H accepted; native police pursuit dispatched: " "target=%p race=%ld speed=%ld km/h distance=%ld m "
                 "unit=%p",
-                accepted->vehicle.NativeSimable(),
+                accepted->vehicle.GetNativeSimable(),
                 accepted->raceIndex + 1,
                 speedKph,
                 distanceMeters,
@@ -129,8 +129,8 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
     if (tracked && tracked->worldGeneration == detection.GetCandidateWorldGeneration()
         && !tracked->arrestedInFreeRoam && IsCurrentWorldTarget(*tracked)
         && tracked->vehicle.GetAbsoluteSpeed()
-            >= g_pGame->pPlatform->Configuration().m_fSpeedLimit
-        && IsRacerVisibleToPlayer(tracked->vehicle.NativeVehicle()))
+            >= g_pGame->pPlatform->GetConfiguration().m_fSpeedLimit
+        && IsRacerVisibleToPlayer(tracked->vehicle.GetNativeVehicle()))
     {
         // Do not switch between two nearby racers every refresh. Once a
         // violation is confirmed, retain that offender while it remains
@@ -140,18 +140,18 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
     else
     {
         float bestDistanceSquared = std::numeric_limits<float>::max();
-        for (int i = 0; i < m_targets.TargetCount(); ++i)
+        for (int i = 0; i < m_targets.GetTargetCount(); ++i)
         {
             auto& target = m_targets.GetTargets()[i];
             // The player may join an already active native pursuit. Only
             // reject the exact target already owned by this PlayerCar
             // session.
-            const auto pursuit = g_pGame->pPursuit->RegisteredPursuit();
+            const auto pursuit = g_pGame->pPursuit->GetRegisteredPursuit();
             const bool alreadyRegisteredTarget = pursuit.IsValid()
-                && pursuit.GetTargetSimable() == target.vehicle.NativeSimable();
+                && pursuit.GetTargetSimable() == target.vehicle.GetNativeSimable();
             if (alreadyRegisteredTarget || target.arrestedInFreeRoam || !IsCurrentWorldTarget(target)
-                || target.vehicle.GetAbsoluteSpeed() < g_pGame->pPlatform->Configuration().m_fSpeedLimit
-                || !IsRacerVisibleToPlayer(target.vehicle.NativeVehicle()))
+                || target.vehicle.GetAbsoluteSpeed() < g_pGame->pPlatform->GetConfiguration().m_fSpeedLimit
+                || !IsRacerVisibleToPlayer(target.vehicle.GetNativeVehicle()))
             {
                 continue;
             }
@@ -170,14 +170,14 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
         g_pGame->pPursuit->SelectCandidate(nullptr);
         return;
     }
-    if (detection.GetCandidate() != best->vehicle.NativeSimable())
+    if (detection.GetCandidate() != best->vehicle.GetNativeSimable())
     {
-        detection.SelectCandidate(best->vehicle.NativeSimable(), best->worldGeneration, now);
-        g_pGame->pPursuit->SelectCandidate(best->vehicle.NativeSimable(), best->worldGeneration);
+        detection.SelectCandidate(best->vehicle.GetNativeSimable(), best->worldGeneration, now);
+        g_pGame->pPursuit->SelectCandidate(best->vehicle.GetNativeSimable(), best->worldGeneration);
         return;
     }
     if (now - detection.GetCandidateSince()
-        < g_pGame->pPlatform->Configuration().m_dwDetectionConfirmation)
+        < g_pGame->pPlatform->GetConfiguration().m_dwDetectionConfirmation)
     {
         return;
     }
@@ -185,10 +185,10 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
     // Keep the action target stable while the prompt is visible. This also
     // makes multiple racers deterministic: H always selects the nearest
     // confirmed violation currently visible to the police.
-    m_targets.FocusTarget() = best->vehicle.NativeSimable();
+    m_targets.GetFocusTarget() = best->vehicle.GetNativeSimable();
     if (pursuitKeyPressed && static_cast<LONG>(detection.GetNextRequestTime() - now) <= 0)
     {
-        detection.AcceptOffender(best->vehicle.NativeSimable(), best->worldGeneration);
+        detection.AcceptOffender(best->vehicle.GetNativeSimable(), best->worldGeneration);
         g_pGame->pPlatform->LogMessage("H pressed for speeding offender");
     }
 }
@@ -215,7 +215,7 @@ native::IPursuit* TargetingComponent::ResolveExistingPursuitForTarget(PursuitTar
     {
         const auto pursuitView = g_pGame->pPursuit->GetPursuit(pursuit);
         if (!pursuitView.IsValid()
-            || pursuitView.GetTargetSimable() != offender.vehicle.NativeSimable()
+            || pursuitView.GetTargetSimable() != offender.vehicle.GetNativeSimable()
             || cpa::nfs::IsCompletedPursuit(pursuitView.GetPursuitStatus(), pursuitView.IsPerpBusted()))
         {
             continue;

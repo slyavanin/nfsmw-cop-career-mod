@@ -31,36 +31,36 @@ using namespace cpa::hooks;
 
 nfs::ActiveVehicleAudioList CSoundSystem::GetVehicleAudio() const
 {
-    return g_pGame->pPlatform->pMemory->ImageBase()
+    return g_pGame->pPlatform->pMemory->GetImageBase()
                ? nfs::ActiveVehicleAudioList::Get()
                : nfs::ActiveVehicleAudioList{};
 }
 
 void CSoundSystem::UpdatePlayerPoliceLights(native::IVehicle* playerVehicle, bool active)
 {
-    if (g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle != playerVehicle)
+    if (g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle != playerVehicle)
     {
-        if (g_pGame->pPlatform->pMemory->IsReadable(g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle))
+        if (g_pGame->pPlatform->pMemory->IsReadable(g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle))
         {
-            g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle).SetPoliceLights(
+            g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle).SetPoliceLights(
                 false
             );
         }
-        g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle = g_pGame->pPlatform->pMemory->IsReadable(playerVehicle)
+        g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle = g_pGame->pPlatform->pMemory->IsReadable(playerVehicle)
                                                                       ? playerVehicle
                                                                       : nullptr;
-        g_pGame->pPlayer->PolicePlayer().GetLights().m_nActiveChannels = 0u;
+        g_pGame->pPlayer->GetPolicePlayer().GetLights().m_nActiveChannels = 0u;
     }
     const std::uint32_t desiredChannels = active ? game::vehicle_light::PoliceAll : 0u;
-    if (!g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle || g_pGame->pPlayer->PolicePlayer().GetLights().
+    if (!g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle || g_pGame->pPlayer->GetPolicePlayer().GetLights().
                                                                              m_nActiveChannels == desiredChannels)
     {
         return;
     }
-    auto vehicle = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->PolicePlayer().GetLights().m_pVehicle);
-    const std::uint32_t disabledChannels = g_pGame->pPlayer->PolicePlayer().GetLights().m_nActiveChannels & ~
+    auto vehicle = g_pGame->pVehicles->GetVehicle(g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle);
+    const std::uint32_t disabledChannels = g_pGame->pPlayer->GetPolicePlayer().GetLights().m_nActiveChannels & ~
                                            desiredChannels;
-    const std::uint32_t enabledChannels = desiredChannels & ~g_pGame->pPlayer->PolicePlayer().GetLights().
+    const std::uint32_t enabledChannels = desiredChannels & ~g_pGame->pPlayer->GetPolicePlayer().GetLights().
                                                                       m_nActiveChannels;
     bool updated = true;
     if (disabledChannels != 0u)
@@ -75,16 +75,16 @@ void CSoundSystem::UpdatePlayerPoliceLights(native::IVehicle* playerVehicle, boo
     {
         return;
     }
-    g_pGame->pPlayer->PolicePlayer().GetLights().m_nActiveChannels = desiredChannels;
+    g_pGame->pPlayer->GetPolicePlayer().GetLights().m_nActiveChannels = desiredChannels;
     g_pGame->pPlatform->LogMessage(
         active ? "native PlayerCar police-light channels enabled" : "native PlayerCar police-light channels disabled"
     );
 }
 
-bool CSoundSystem::PolicePlayerEmergencyEquipmentActive()
+bool CSoundSystem::IsPolicePlayerEmergencyEquipmentActive()
 {
-    return g_pGame->pPursuit->PlayerPursuitPresentationActive()
-        || g_pGame->pPursuit->PursuitContinuation().IsJoinPending()
+    return g_pGame->pPursuit->IsPlayerPursuitPresentationActive()
+        || g_pGame->pPursuit->GetPursuitContinuation().IsJoinPending()
         || (g_pGame->pPursuit->IsSwitchingTarget() && g_pGame->pPursuit->ReadStatus().IsJoining());
 }
 } // namespace cpa::runtime

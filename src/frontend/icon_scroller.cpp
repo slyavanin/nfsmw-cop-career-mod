@@ -9,7 +9,7 @@ IconOptionView IconScrollerView::GetCurrentOption() const
 {
     return IconOptionView(
         GameMemory::IsReadable(m_object, game::layout::IconScrollerCurrentOption + sizeof(void*))
-            ? game::Field<native::IconOption*>(m_object, game::layout::IconScrollerCurrentOption)
+            ? game::GetField<native::IconOption*>(m_object, game::layout::IconScrollerCurrentOption)
             : nullptr
     );
 }
@@ -18,14 +18,14 @@ CFEText IconScrollerView::GetPrimaryText() const
 {
     return CFEText(
         GameMemory::IsReadable(m_object, game::layout::IconScrollerPrimaryText + sizeof(void*))
-            ? game::Field<native::FEText*>(m_object, game::layout::IconScrollerPrimaryText)
+            ? game::GetField<native::FEText*>(m_object, game::layout::IconScrollerPrimaryText)
             : nullptr
     );
 }
 
 bool IconScrollerView::IsAcceptEnabled() const
 {
-    return GameMemory::IsReadable(m_object, game::layout::IconScrollerAcceptEnabled + 1u) && game::Field<std::uint8_t>(
+    return GameMemory::IsReadable(m_object, game::layout::IconScrollerAcceptEnabled + 1u) && game::GetField<std::uint8_t>(
                m_object,
                game::layout::IconScrollerAcceptEnabled
            );
@@ -43,7 +43,7 @@ IconOptionView IconScrollerView::FindFrom(IconOptionView start, std::uint32_t nI
     {
         return IconOptionView();
     }
-    if (game::Field<std::uint32_t>(pCurrent, game::layout::IconOptionIconHash) == nIconHash)
+    if (game::GetField<std::uint32_t>(pCurrent, game::layout::IconOptionIconHash) == nIconHash)
     {
         return IconOptionView(pCurrent);
     }
@@ -58,7 +58,7 @@ IconOptionView IconScrollerView::FindFrom(IconOptionView start, std::uint32_t nI
             {
                 break;
             }
-            pLink = game::Field<void*>(pLink, nDirection * sizeof(void*));
+            pLink = game::GetField<void*>(pLink, nDirection * sizeof(void*));
             if (pLink == pCurrentLink)
             {
                 break;
@@ -68,7 +68,7 @@ IconOptionView IconScrollerView::FindFrom(IconOptionView start, std::uint32_t nI
                 break;
             }
             auto* const pCandidate = static_cast<std::uint8_t*>(pLink) - game::layout::IconOptionNextLink;
-            if (GameMemory::IsReadable(pCandidate, game::layout::IconOptionSize) && game::Field<std::uint32_t>(
+            if (GameMemory::IsReadable(pCandidate, game::layout::IconOptionSize) && game::GetField<std::uint32_t>(
                     pCandidate,
                     game::layout::IconOptionIconHash
                 ) == nIconHash)
@@ -83,7 +83,7 @@ IconOptionView IconScrollerView::FindFrom(IconOptionView start, std::uint32_t nI
 FEObjectView IconScrollerView::AddOption(IconOptionView option) const
 {
     using Add = native::FEObject*(CPA_THISCALL*)(native::IconScroller*, native::IconOption*);
-    const auto call = GameMemory::RebasedFunction<Add>(game::address::function::IconScrollerAddOption);
+    const auto call = GameMemory::GetRebasedFunction<Add>(game::address::function::IconScrollerAddOption);
     return FEObjectView(
         m_object && option.IsValid() && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call))
             ? call(m_object, option.GetNativeObject())
@@ -100,7 +100,7 @@ bool IconScrollerView::PlaceAfter(IconOptionView item, IconOptionView anchor, st
     auto* const pItemLink = reinterpret_cast<std::uint8_t*>(item.GetNativeObject()) + game::layout::IconOptionNextLink;
     auto* const pAnchorLink = reinterpret_cast<std::uint8_t*>(anchor.GetNativeObject()) +
                               game::layout::IconOptionNextLink;
-    void* const pFirstAfterAnchor = game::Field<void*>(pAnchorLink, game::layout::IntrusiveListNext);
+    void* const pFirstAfterAnchor = game::GetField<void*>(pAnchorLink, game::layout::IntrusiveListNext);
     if (pFirstAfterAnchor == pItemLink)
     {
         return true;
@@ -110,8 +110,8 @@ bool IconScrollerView::PlaceAfter(IconOptionView item, IconOptionView anchor, st
         return false;
     }
 
-    void* const pItemPrevious = game::Field<void*>(pItemLink, sizeof(void*));
-    void* const pItemNext = game::Field<void*>(pItemLink, game::layout::IntrusiveListNext);
+    void* const pItemPrevious = game::GetField<void*>(pItemLink, sizeof(void*));
+    void* const pItemNext = game::GetField<void*>(pItemLink, game::layout::IntrusiveListNext);
     if (!GameMemory::IsReadable(pItemPrevious, game::layout::IntrusiveListLinkSize) || !GameMemory::IsReadable(
             pItemNext,
             game::layout::IntrusiveListLinkSize
@@ -140,7 +140,7 @@ bool IconScrollerView::PlaceAfter(IconOptionView item, IconOptionView anchor, st
         {
             break;
         }
-        pProbeLink = game::Field<void*>(pProbeLink, game::layout::IntrusiveListNext);
+        pProbeLink = game::GetField<void*>(pProbeLink, game::layout::IntrusiveListNext);
     }
     if (!bItemReachable)
     {
@@ -152,11 +152,11 @@ bool IconScrollerView::PlaceAfter(IconOptionView item, IconOptionView anchor, st
     {
         return false;
     }
-    const float fItemPosition = game::Field<float>(pFirstOption, game::layout::IconOptionCarouselPosition);
+    const float fItemPosition = game::GetField<float>(pFirstOption, game::layout::IconOptionCarouselPosition);
     pProbeLink = pFirstAfterAnchor;
     while (pProbeLink != pItemLink)
     {
-        void* const pNextLink = game::Field<void*>(pProbeLink, game::layout::IntrusiveListNext);
+        void* const pNextLink = game::GetField<void*>(pProbeLink, game::layout::IntrusiveListNext);
         auto* const pProbeOption = static_cast<std::uint8_t*>(pProbeLink) - game::layout::IconOptionNextLink;
         auto* const pNextOption = static_cast<std::uint8_t*>(pNextLink) - game::layout::IconOptionNextLink;
         if (!GameMemory::IsReadable(pProbeOption, game::layout::IconOptionSize) || !GameMemory::IsReadable(
@@ -166,20 +166,20 @@ bool IconScrollerView::PlaceAfter(IconOptionView item, IconOptionView anchor, st
         {
             return false;
         }
-        game::Field<float>(pProbeOption, game::layout::IconOptionCarouselPosition) = game::Field<float>(
+        game::GetField<float>(pProbeOption, game::layout::IconOptionCarouselPosition) = game::GetField<float>(
             pNextOption,
             game::layout::IconOptionCarouselPosition
         );
         pProbeLink = pNextLink;
     }
-    game::Field<float>(item.GetNativeObject(), game::layout::IconOptionCarouselPosition) = fItemPosition;
+    game::GetField<float>(item.GetNativeObject(), game::layout::IconOptionCarouselPosition) = fItemPosition;
 
-    game::Field<void*>(pItemPrevious, game::layout::IntrusiveListNext) = pItemNext;
-    game::Field<void*>(pItemNext, sizeof(void*)) = pItemPrevious;
-    game::Field<void*>(pAnchorLink, game::layout::IntrusiveListNext) = pItemLink;
-    game::Field<void*>(pItemLink, sizeof(void*)) = pAnchorLink;
-    game::Field<void*>(pItemLink, game::layout::IntrusiveListNext) = pFirstAfterAnchor;
-    game::Field<void*>(pFirstAfterAnchor, sizeof(void*)) = pItemLink;
+    game::GetField<void*>(pItemPrevious, game::layout::IntrusiveListNext) = pItemNext;
+    game::GetField<void*>(pItemNext, sizeof(void*)) = pItemPrevious;
+    game::GetField<void*>(pAnchorLink, game::layout::IntrusiveListNext) = pItemLink;
+    game::GetField<void*>(pItemLink, sizeof(void*)) = pAnchorLink;
+    game::GetField<void*>(pItemLink, game::layout::IntrusiveListNext) = pFirstAfterAnchor;
+    game::GetField<void*>(pFirstAfterAnchor, sizeof(void*)) = pItemLink;
 
     return true;
 }

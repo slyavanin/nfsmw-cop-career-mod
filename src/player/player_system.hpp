@@ -53,26 +53,26 @@ public:
 
     // Career branch or explicit offline Quick Race choice, never the car model.
     bool HasPoliceRole() const;
-    PlayerRole QuickRaceRole() const;
+    PlayerRole GetQuickRaceRole() const;
     void SetQuickRaceRole(PlayerRole role);
     void ResetQuickRaceRole();
 
-    CPolicePlayer& PolicePlayer()
+    CPolicePlayer& GetPolicePlayer()
     {
         return m_player;
     }
 
-    const CPolicePlayer& PolicePlayer() const
+    const CPolicePlayer& GetPolicePlayer() const
     {
         return m_player;
     }
 
-    CPolicePlayerLifecycle& Lifecycle()
+    CPolicePlayerLifecycle& GetLifecycle()
     {
         return m_lifecycle;
     }
 
-    const CPolicePlayerLifecycle& Lifecycle() const
+    const CPolicePlayerLifecycle& GetLifecycle() const
     {
         return m_lifecycle;
     }

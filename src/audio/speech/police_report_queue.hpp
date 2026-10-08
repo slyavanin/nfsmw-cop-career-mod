@@ -45,7 +45,7 @@ public:
         Entry* free = nullptr;
         for (auto& entry : m_entries)
         {
-            if (entry.pending && entry.finiteLifetime && Due(now, entry.expires))
+            if (entry.pending && entry.finiteLifetime && IsDue(now, entry.expires))
             {
                 entry.pending = false;
             }
@@ -79,7 +79,7 @@ public:
         return true;
     }
 
-    Entry* Next(std::uint32_t now, bool cooldown)
+    Entry* GetNext(std::uint32_t now, bool cooldown)
     {
         Entry* best = nullptr;
         for (auto& entry : m_entries)
@@ -88,7 +88,7 @@ public:
             {
                 continue;
             }
-            if (entry.finiteLifetime && Due(now, entry.expires))
+            if (entry.finiteLifetime && IsDue(now, entry.expires))
             {
                 entry.pending = false;
                 continue;
@@ -104,7 +104,7 @@ public:
             {
                 continue;
             }
-            if (!Due(now, entry.retryAt))
+            if (!IsDue(now, entry.retryAt))
             {
                 continue;
             }
@@ -118,7 +118,7 @@ public:
         return best;
     }
 
-    static bool Due(std::uint32_t now, std::uint32_t deadline)
+    static bool IsDue(std::uint32_t now, std::uint32_t deadline)
     {
         return static_cast<std::int32_t>(now - deadline) >= 0;
     }

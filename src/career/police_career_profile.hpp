@@ -70,9 +70,9 @@ public:
         std::array<SKnownFleetModel, kKnownFleetModelCount> knownFleetModels{};
         std::uint32_t nExperience = 0u;
 
-        std::uint8_t ServiceBin() const
+        std::uint8_t GetServiceBin() const
         {
-            return PoliceCareerProgression::RankForExperience(nExperience).entryBin;
+            return PoliceCareerProgression::GetRankForExperience(nExperience).entryBin;
         }
 
         std::uint32_t nSelectedServiceCar = game::car_record::InvalidKey;
@@ -107,7 +107,7 @@ public:
     }
 
     bool HasActivePoliceProfile() const;
-    SState State() const;
+    SState GetState() const;
     bool RefreshFromActiveUserProfile();
 
     // Continue/Autopark initialize the Police branch beside the current save
@@ -126,17 +126,17 @@ public:
         std::uint32_t nCashReward,
         std::uint8_t nBlacklistOpponentBin = 0u,
         bool bBossSeriesCompleted = false);
-    bool PendingFleetNotification(std::size_t& nFleetIndex) const;
+    bool GetPendingFleetNotification(std::size_t& nFleetIndex) const;
     bool MarkFleetNotificationShown(std::size_t nFleetIndex);
     bool FlushActive();
     bool RememberFleetModels(const std::vector<SKnownFleetModel>& models);
-    std::uint32_t VehicleArrests(std::uint32_t key) const;
+    std::uint32_t GetVehicleArrests(std::uint32_t key) const;
     std::uint32_t RecordVehicleArrest(std::uint32_t key, float heat);
     void ClearVehicleArrests(std::uint32_t key);
     // Frontend-thread only; the native phone updates read/deleted flags in
     // place, exactly as for native SMSDatum records. Pointer remains stable.
-    SPhoneMessage* PromotionMessage(std::size_t index);
-    std::uint32_t ActiveIdentity() const;
+    SPhoneMessage* GetPromotionMessage(std::size_t index);
+    std::uint32_t GetActiveIdentity() const;
     bool TrackMilestone(std::uint8_t index);
     std::uint8_t RecordMilestoneArrest(std::uint32_t identity, std::uint8_t bin, const PoliceMilestoneArrest& arrest);
 
@@ -196,7 +196,7 @@ private:
     void ObserveClosedNativeFile(const STrackedFile& tracked, bool bCloseSucceeded);
     bool ActivateNativeProfile(const char* szNativePath);
     bool CreatePoliceProfile(const char* szNativePath);
-    static std::uint32_t StateChecksum(const void* pData, std::size_t nSize);
+    static std::uint32_t CalculateStateChecksum(const void* pData, std::size_t nSize);
     void Log(const char* szMessage) const;
     void AwardExperienceLocked(std::uint32_t reward, std::uint8_t caseBin = 0u);
 

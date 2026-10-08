@@ -33,11 +33,11 @@ int GRaceBinView::GetNumber() const
         return 0;
     }
     using Get = int(CPA_THISCALL*)(native::GRaceBin*);
-    const int number = GameMemory::RebasedFunction<Get>(Profile::BinNumber)(m_object);
+    const int number = GameMemory::GetRebasedFunction<Get>(Profile::BinNumber)(m_object);
     return number >= 1 && number <= 15 ? number : 0;
 }
 
-bool GRaceBinView::RaceWinsComplete() const
+bool GRaceBinView::AreRaceWinsComplete() const
 {
     int current = 0;
     int required = 0;
@@ -52,7 +52,7 @@ bool GRaceBinView::ReadRaceWins(int& wins) const
         return false;
     }
     using Get = int(CPA_THISCALL*)(native::GRaceBin*);
-    const int value = GameMemory::RebasedFunction<Get>(Menu::RaceWins)(m_object);
+    const int value = GameMemory::GetRebasedFunction<Get>(Menu::RaceWins)(m_object);
     if (value < 0)
     {
         return false;
@@ -69,7 +69,7 @@ bool GRaceBinView::ReadRequiredRaceWins(int& wins) const
         return false;
     }
     using Get = int(CPA_THISCALL*)(native::GRaceBin*);
-    const int value = GameMemory::RebasedFunction<Get>(Menu::RequiredRaceWins)(m_object);
+    const int value = GameMemory::GetRebasedFunction<Get>(Menu::RequiredRaceWins)(m_object);
     if (value < 0)
     {
         return false;
@@ -87,7 +87,7 @@ bool GRaceBinView::ReadRivalRaceKeys(std::vector<std::uint32_t>& keys) const
         return false;
     }
     using Count = unsigned(CPA_THISCALL*)(native::GRaceBin*);
-    const auto count = GameMemory::RebasedFunction<Count>(Profile::RivalRaceCount)(m_object);
+    const auto count = GameMemory::GetRebasedFunction<Count>(Profile::RivalRaceCount)(m_object);
     if (count > Profile::MaximumRivalRaces)
     {
         return false;
@@ -112,7 +112,7 @@ unsigned GRaceBinView::GetRivalRaceCount() const
         return 0u;
     }
     using Get = unsigned(CPA_THISCALL*)(native::GRaceBin*);
-    const auto count = GameMemory::RebasedFunction<Get>(Profile::RivalRaceCount)(m_object);
+    const auto count = GameMemory::GetRebasedFunction<Get>(Profile::RivalRaceCount)(m_object);
     return count <= Profile::MaximumRivalRaces ? count : 0u;
 }
 
@@ -123,6 +123,6 @@ std::uint32_t GRaceBinView::GetRivalRaceKey(unsigned index) const
         return 0u;
     }
     using Get = std::uint32_t(CPA_THISCALL*)(native::GRaceBin*, unsigned);
-    return GameMemory::RebasedFunction<Get>(Profile::RivalRaceKey)(m_object, index);
+    return GameMemory::GetRebasedFunction<Get>(Profile::RivalRaceKey)(m_object, index);
 }
 } // namespace cpa::nfs

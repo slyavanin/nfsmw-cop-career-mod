@@ -22,7 +22,7 @@ using PursuitTargetContext = PursuitTarget;
 class TargetingComponent final
 {
 public:
-    const PursuitTargets& Targets() const
+    const PursuitTargets& GetTargets() const
     {
         return m_targets;
     }
@@ -31,12 +31,12 @@ public:
     TargetingComponent(const TargetingComponent&) = delete;
     TargetingComponent& operator=(const TargetingComponent&) = delete;
 
-    CRacerHeatController& RacerHeat()
+    CRacerHeatController& GetRacerHeat()
     {
         return m_racerHeat;
     }
 
-    const CRacerHeatController& RacerHeat() const
+    const CRacerHeatController& GetRacerHeat() const
     {
         return m_racerHeat;
     }
@@ -85,17 +85,17 @@ private:
     PursuitTargetContext* FindMutableTarget(native::ISimable* simable);
     PursuitTargets m_targets;
     friend class PoliceAssignmentController;
-    PoliceAssignmentContext AssignmentContext();
+    PoliceAssignmentContext GetAssignmentContext();
     PoliceAssignmentController m_assignments;
     native::IPursuit* ResolveExistingPursuitForTarget(PursuitTargetContext& offender);
     PursuitTargetContext* ResolveContinuedPursuitTarget();
     PursuitTargetContext* SelectNextPursuitTarget(bool policeRace);
-    const PursuitTargetContext* PreviousTarget(
+    const PursuitTargetContext* GetPreviousTarget(
         native::ISimable* simable,
         native::IVehicle* vehicle,
         std::uint32_t worldGeneration
     );
-    bool VehicleCanBePursued(native::IVehicle* vehicle);
+    bool CanPursueVehicle(native::IVehicle* vehicle);
     bool IsPoliceVehicle(native::IVehicle* vehicle, native::IVehicleAI* ai);
 
     CRacerHeatController m_racerHeat;

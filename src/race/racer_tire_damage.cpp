@@ -23,7 +23,7 @@ bool installed = false;
 
 bool ShouldUseFullPhysics(const IVehicleView& vehicle)
 {
-    return g_pGame->pWorld->IsAvailable() && g_pGame->pPursuit->PoliceRuntimeHooksActive() && vehicle.IsActive() && !
+    return g_pGame->pWorld->IsAvailable() && g_pGame->pPursuit->ArePoliceRuntimeHooksActive() && vehicle.IsActive() && !
            vehicle.IsDestroyed() && !vehicle.IsPoliceVehicle() && ISpikeableView::Find(vehicle).HasDamagedTires();
 }
 

@@ -29,7 +29,7 @@ bool RideView::ReadCarType(int& type) const
     {
         return false;
     }
-    type = game::Field<int>(m_object, Profile::RideCarType);
+    type = game::GetField<int>(m_object, Profile::RideCarType);
     return type >= 0 && type < Profile::InvalidCarType;
 }
 
@@ -52,7 +52,7 @@ void FECustomizationRecordView::Initialize() const
 
 bool FECustomizationRecordView::IsFree() const
 {
-    return GameMemory::IsReadable(m_object, game::layout::FECustomizationRecordAllocation + 1) && game::Field<
+    return GameMemory::IsReadable(m_object, game::layout::FECustomizationRecordAllocation + 1) && game::GetField<
                std::uint8_t>(m_object, game::layout::FECustomizationRecordAllocation) == game::car_record::InvalidIndex;
 }
 
@@ -68,7 +68,7 @@ bool FECustomizationRecordView::ReadInstalledPart(std::size_t slot, std::int16_t
     {
         return false;
     }
-    partIndex = game::Field<std::int16_t>(m_object, Profile::InstalledParts + slot * sizeof(std::int16_t));
+    partIndex = game::GetField<std::int16_t>(m_object, Profile::InstalledParts + slot * sizeof(std::int16_t));
     return true;
 }
 

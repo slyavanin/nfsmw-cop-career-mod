@@ -36,7 +36,7 @@ public:
     {
     }
 
-    static SoundAIView FromActivity(native::IActivity* activity);
+    static SoundAIView CreateFromActivity(native::IActivity* activity);
     static bool IsSupportedActivity(native::IActivity* activity);
     bool IsValid() const;
 

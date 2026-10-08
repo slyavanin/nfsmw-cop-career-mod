@@ -23,12 +23,12 @@ void CPA_FASTCALL SetPoliceTakedownCount(
     int points
 )
 {
-    if (g_pGame && g_pGame->pPursuit && g_pGame->pPursuit->PoliceRuntimeHooksActive())
+    if (g_pGame && g_pGame->pPursuit && g_pGame->pPursuit->ArePoliceRuntimeHooksActive())
     {
         // 595CB4: the setter's model update, relative to its secondary
         // interface. Keep it current without the racer's reward popup.
         // Do not touch IPursuit counters, Bounty, Heat or police radio.
-        game::Field<int>(board, game::layout::HudPursuitBoardTakedownCount - game::layout::HudInterface) = count;
+        game::GetField<int>(board, game::layout::HudPursuitBoardTakedownCount - game::layout::HudInterface) = count;
         return;
     }
     setTakedownCount(board, count, vehicleClass, multiplier, points);
@@ -59,10 +59,10 @@ bool GameHookInstaller::InstallPoliceTakedownNotificationHook()
             takedownTrampoline
         ))
     {
-        DebugWrite("police takedown notification hook unavailable");
+        WriteDebug("police takedown notification hook unavailable");
         return false;
     }
-    DebugWrite("racer takedown reward notifications suppressed for police player");
+    WriteDebug("racer takedown reward notifications suppressed for police player");
     return true;
 }
 }

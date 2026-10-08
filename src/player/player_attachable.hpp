@@ -28,14 +28,14 @@ public:
     bool AttachActivity(native::IActivity* activity);
     bool DetachActivity(native::IActivity* activity);
     bool ContainsActivity(native::IActivity* activity) const;
-    std::size_t ActivityCount() const;
+    std::size_t GetActivityCount() const;
 
 private:
     static void* CPA_THISCALL DestroyNative(PlayerAttachableAdapter* self, unsigned flags);
     static bool CPA_THISCALL AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
     static bool CPA_THISCALL DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
     static bool CPA_THISCALL ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity);
-    static std::array<void*, game::slot::AttachableVirtualCount>& NativeVtable();
+    static std::array<void*, game::slot::AttachableVirtualCount>& GetNativeVtable();
 
 public:
     // Native ABI: vtable and COM owner must be the first two fields.

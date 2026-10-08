@@ -30,7 +30,7 @@ void BackupComponent::ResetPoliceBackupObservation()
     m_backupState = {};
 }
 
-float BackupComponent::BackupCountdownSeconds(native::IPursuit* pursuit) const
+float BackupComponent::GetBackupCountdownSeconds(native::IPursuit* pursuit) const
 {
     const IPursuitView view(pursuit);
     if (!view.IsValid() || view.IsPerpBusted() || view.GetPursuitStatus() != PursuitStatus::BackupRequested)
@@ -43,7 +43,7 @@ float BackupComponent::BackupCountdownSeconds(native::IPursuit* pursuit) const
 
 BackupComponent::ObservationContext BackupComponent::RefreshObservationContext()
 {
-    if (!g_pGame->pPursuit->PoliceRuntimeHooksActive())
+    if (!g_pGame->pPursuit->ArePoliceRuntimeHooksActive())
     {
         ResetPoliceBackupObservation();
         return {};
@@ -106,7 +106,7 @@ void BackupComponent::CompleteManagerObservation(native::AICopManager* nativeMan
     if (!baseline && status == PursuitStatus::BackupRequested && m_backupState.speechStatus !=
         PursuitStatus::BackupRequested)
     {
-        g_pGame->pSound->Radio().QueueReport(
+        g_pGame->pSound->GetRadio().QueueReport(
             nfs::PoliceSpeechEvent::InitialBackup,
             pursuit.GetNativeObject(),
             GetTickCount()
@@ -124,12 +124,12 @@ int BackupComponent::OnPursuitSupportRequest(native::IPursuit* pursuit)
 {
     // This hook is IPursuit::RequestRoadBlock, not the mobile support queue.
     // Never synthesize a roadblock to seed the first reinforcement.
-    const int result = g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest
-                           ? g_pGame->pPlatform->Hooks().m_pPursuitSupportRequest(pursuit)
+    const int result = g_pGame->pPlatform->GetHooks().m_pPursuitSupportRequest
+                           ? g_pGame->pPlatform->GetHooks().m_pPursuitSupportRequest(pursuit)
                            : 0;
     if (result)
     {
-        g_pGame->pSound->Radio().QueueReport(nfs::PoliceSpeechEvent::RoadblockRequest, pursuit, GetTickCount());
+        g_pGame->pSound->GetRadio().QueueReport(nfs::PoliceSpeechEvent::RoadblockRequest, pursuit, GetTickCount());
     }
     return result;
 }
@@ -137,7 +137,7 @@ int BackupComponent::OnPursuitSupportRequest(native::IPursuit* pursuit)
 native::Attrib::Gen::pursuitlevels* BackupComponent::GetContingentProfile(native::IPursuit* pursuit) const
 {
     const IPursuitView view(pursuit);
-    if (g_pGame->pPursuit->PoliceRuntimeHooksActive() && view.IsValid() && !view.IsPlayerPursuit())
+    if (g_pGame->pPursuit->ArePoliceRuntimeHooksActive() && view.IsValid() && !view.IsPlayerPursuit())
     {
         // A missing target profile must not borrow another racer's Heat.
         return view.GetPursuitLevelAttrib();
@@ -146,12 +146,12 @@ native::Attrib::Gen::pursuitlevels* BackupComponent::GetContingentProfile(native
     return reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::SelectGlobalPursuitLevelAttrib))();
 }
 
-bool BackupComponent::ContingentUsesHeatBudget(native::IPursuit* pursuit) const
+bool BackupComponent::UsesContingentHeatBudget(native::IPursuit* pursuit) const
 {
     const IPursuitView view(pursuit);
     // Only this contingent callsite uses the extended budget. The native
     // IsPlayerPursuit vtable and all offender/control paths remain intact.
-    return view.IsPlayerPursuit() || (g_pGame->pPursuit->PoliceRuntimeHooksActive() && view.IsValid() && view.
+    return view.IsPlayerPursuit() || (g_pGame->pPursuit->ArePoliceRuntimeHooksActive() && view.IsValid() && view.
                                       GetPursuitLevelAttrib());
 }
 
@@ -188,7 +188,7 @@ void BackupComponent::ObserveParticipants(const IPursuitView& pursuit, bool base
     for (int i = 0; i < nativeCount; ++i)
     {
         const IVehicleView vehicle(pursuit.GetCopVehicle(i));
-        if (!vehicle.IsValid() || vehicle.GetNativeObject() == g_pGame->pPlayer->PolicePlayer().GetVehicle() || !vehicle
+        if (!vehicle.IsValid() || vehicle.GetNativeObject() == g_pGame->pPlayer->GetPolicePlayer().GetVehicle() || !vehicle
             .IsPoliceVehicle() || !vehicle.IsActive() || vehicle.IsDestroyed())
         {
             continue;
@@ -213,7 +213,7 @@ void BackupComponent::ObserveParticipants(const IPursuitView& pursuit, bool base
         {
             if (vehicle.GetAIVehiclePtr().IsPoliceCar())
             {
-                g_pGame->pSound->Radio().QueueReport(
+                g_pGame->pSound->GetRadio().QueueReport(
                     nfs::PoliceSpeechEvent::BackupArrived,
                     pursuit.GetNativeObject(),
                     GetTickCount()
@@ -243,7 +243,7 @@ void BackupComponent::LogNativeSpawnResult(const CAICopManager& manager, const I
     {
         return;
     }
-    const auto& hooks = g_pGame->pPlatform->Hooks();
+    const auto& hooks = g_pGame->pPlatform->GetHooks();
     const auto& request = m_backupState.requestState;
     const char* reason = "request-not-observed";
     if (!hooks.m_pPursuitCopRequest || !hooks.m_pPlacePursuitCop)
@@ -261,7 +261,7 @@ void BackupComponent::LogNativeSpawnResult(const CAICopManager& manager, const I
         reason = std::strcmp(m_backupState.requestedModel, "copheli") == 0
                      ? "helicopter-requested"
                      : "vehicle-unavailable";
-        if (std::strcmp(reason, "vehicle-unavailable") == 0 && !manager.VehicleSpawningEnabled())
+        if (std::strcmp(reason, "vehicle-unavailable") == 0 && !manager.IsVehicleSpawningEnabled())
         {
             reason = "spawning-disabled";
         }
@@ -327,7 +327,7 @@ void BackupComponent::LogNativeSpawnResult(const CAICopManager& manager, const I
             "%s spawnDelay=%.3f waveCountdown=%.3f",
             signature,
             state.spawnCopTimer,
-            BackupCountdownSeconds(pursuit.GetNativeObject())
+            GetBackupCountdownSeconds(pursuit.GetNativeObject())
         );
         g_pGame->pPlatform->LogMessage(line);
         lstrcpynA(m_backupState.lastDiagnostic, signature, sizeof(m_backupState.lastDiagnostic));

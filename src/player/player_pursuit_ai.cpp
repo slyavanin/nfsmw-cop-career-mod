@@ -68,7 +68,7 @@ bool PlayerPursuitAiAdapter::DeferNativePursuitEnd()
     return true;
 }
 
-bool PlayerPursuitAiAdapter::NativePursuitEndDeferred() const
+bool PlayerPursuitAiAdapter::IsNativePursuitEndDeferred() const
 {
     return nativePursuitEndDeferred;
 }

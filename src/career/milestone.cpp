@@ -17,7 +17,7 @@ bool GMilestoneView::IsValid() const
 unsigned GMilestoneView::GetOpponentBin() const
 {
     // 5DDA70 compares the record's WORD at +0A with the requested rival.
-    return IsValid() ? game::Field<std::uint16_t>(m_object, Profile::MilestoneBin) : 0u;
+    return IsValid() ? game::GetField<std::uint16_t>(m_object, Profile::MilestoneBin) : 0u;
 }
 
 std::uint32_t GMilestoneView::GetEventKey() const
@@ -28,6 +28,6 @@ std::uint32_t GMilestoneView::GetEventKey() const
     }
     // 5E5640: ECX=GMilestone, no stack arguments, result in EAX (ret).
     using GetEvent = std::uint32_t(CPA_THISCALL*)(NativeType*);
-    return GameMemory::RebasedFunction<GetEvent>(Profile::MilestoneEvent)(m_object);
+    return GameMemory::GetRebasedFunction<GetEvent>(Profile::MilestoneEvent)(m_object);
 }
 } // namespace cpa::nfs

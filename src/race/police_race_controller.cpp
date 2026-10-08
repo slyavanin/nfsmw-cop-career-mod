@@ -68,7 +68,7 @@ PoliceRaceUpdate PoliceRaceController::Synchronize(
         {
             // Keep remaining suspects available for additional arrests.
             // Escapes cannot revoke a fulfilled arrest quota.
-            m_outcome = m_arrestedCount >= RequiredArrestCount()
+            m_outcome = m_arrestedCount >= GetRequiredArrestCount()
                             ? PoliceRaceOutcome::VictoryPending
                             : PoliceRaceOutcome::FailurePending;
         }
@@ -116,27 +116,27 @@ bool PoliceRaceController::IsRunning() const
            PoliceRaceOutcome::FailurePending;
 }
 
-int PoliceRaceController::Mode() const
+int PoliceRaceController::GetMode() const
 {
     return m_mode;
 }
 
-PoliceRaceOutcome PoliceRaceController::Outcome() const
+PoliceRaceOutcome PoliceRaceController::GetOutcome() const
 {
     return m_outcome;
 }
 
-int PoliceRaceController::OpponentCount() const
+int PoliceRaceController::GetOpponentCount() const
 {
     return m_opponentCount;
 }
 
-int PoliceRaceController::ArrestedCount() const
+int PoliceRaceController::GetArrestedCount() const
 {
     return m_arrestedCount;
 }
 
-int PoliceRaceController::RequiredArrestCount() const
+int PoliceRaceController::GetRequiredArrestCount() const
 {
     return m_requiredArrests > 0 ? std::min(m_requiredArrests, m_opponentCount) : m_opponentCount;
 }

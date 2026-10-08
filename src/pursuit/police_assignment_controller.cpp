@@ -24,7 +24,7 @@ void PoliceAssignmentController::RetargetAllCops(
 )
 {
     (void)playerVehicle;
-    const auto pursuit = context.pursuit.RegisteredPursuit();
+    const auto pursuit = context.pursuit.GetRegisteredPursuit();
     const auto globalTarget = pursuit.IsValid() ? pursuit.GetTarget() : nfs::CAITarget{};
     if (racer)
     {
@@ -40,7 +40,7 @@ void PoliceAssignmentController::RetargetAllCops(
 void PoliceAssignmentController::ObserveRaceCopAssignments(const PoliceAssignmentContext& context)
 {
     const auto race = context.race.GetStatus();
-    if (!context.pursuit.PoliceRuntimeHooksActive() || !race.IsActivelyRacing() || !race.GetParameters())
+    if (!context.pursuit.ArePoliceRuntimeHooksActive() || !race.IsActivelyRacing() || !race.GetParameters())
     {
         ResetRaceCopAssignments();
         return;
@@ -72,7 +72,7 @@ void PoliceAssignmentController::ObserveRaceCopAssignments(const PoliceAssignmen
         const auto cop = context.vehicles.GetVehicle(roster.GetVehicle(i));
         const auto ai = cop.GetAIVehiclePtr();
         if (!cop.IsValid() || !cop.IsActive() || cop.IsDestroyed() || cop.GetNativeObject() == context.player.
-            PolicePlayer().GetVehicle() || !ai.IsPoliceCar())
+            GetPolicePlayer().GetVehicle() || !ai.IsPoliceCar())
         {
             continue;
         }
@@ -106,7 +106,7 @@ void PoliceAssignmentController::ObserveRaceCopAssignments(const PoliceAssignmen
         }
         const auto previous = context.world.ResolveVehicle(entry->target).GetSimable().GetNativeObject();
         const auto* tracked = context.targeting.FindMutableTarget(previous);
-        const bool arrested = previous && (race.FindRacer(previous).IsBusted() || context.race.Race().
+        const bool arrested = previous && (race.FindRacer(previous).IsBusted() || context.race.GetRace().
                                            IsArrestedOpponent(race.GetParameters(), previous) || (
                                                tracked && tracked->arrestedInFreeRoam) || (
                                                pursuit.IsValid() && offender == previous && (
@@ -115,7 +115,7 @@ void PoliceAssignmentController::ObserveRaceCopAssignments(const PoliceAssignmen
         entry->awaitingReplacement = entry->awaitingReplacement || arrested;
         // Only actual membership completes an asynchronous manager request.
         if (entry->awaitingReplacement && pursuit.IsValid() && offender != previous && race.ContainsRacer(offender) &&
-            context.race.RacerInfoAllowsTarget(offender) && !cpa::nfs::IsCompletedPursuit(
+            context.race.DoesRacerInfoAllowTarget(offender) && !cpa::nfs::IsCompletedPursuit(
                 pursuit.GetPursuitStatus(),
                 pursuit.IsPerpBusted()
             ))
@@ -144,7 +144,7 @@ bool PoliceAssignmentController::DispatchCopToTarget(
     const auto ai = cop.GetAIVehiclePtr();
     const auto manager = context.ai.GetCopManager();
     if (!ai.IsPoliceCar() || !context.targeting.IsCurrentWorldTarget(target) || target.arrestedInFreeRoam || (
-            target.source == EPursuitTargetSource::Race && !context.race.RacerInfoAllowsTarget(target.vehicle.NativeSimable())))
+            target.source == EPursuitTargetSource::Race && !context.race.DoesRacerInfoAllowTarget(target.vehicle.GetNativeSimable())))
     {
         return false;
     }
@@ -181,8 +181,8 @@ bool PoliceAssignmentController::DispatchCopToTarget(
         return false;
     }
     const auto personalTarget = ai.GetTarget();
-    personalTarget.Acquire(target.vehicle.NativeSimable());
-    if (personalTarget.IsActive() && personalTarget.GetSimable() == target.vehicle.NativeSimable()
+    personalTarget.Acquire(target.vehicle.GetNativeSimable());
+    if (personalTarget.IsActive() && personalTarget.GetSimable() == target.vehicle.GetNativeSimable()
         && manager.SetPursuitRequestVehicle(vehicle))
     {
         ++target.assignedCops;
@@ -268,8 +268,8 @@ void PoliceAssignmentController::RepairCopTargets(
             // Radio assignment within this race does not require the next
             // racer to pass through this cop's local detection radius again.
             auto* replacement = context.targeting.SelectBalancedTarget(vehicle, false, true);
-            if (replacement && replacement->source == EPursuitTargetSource::Race && context.race.RacerInfoAllowsTarget(
-                    replacement->vehicle.NativeSimable()
+            if (replacement && replacement->source == EPursuitTargetSource::Race && context.race.DoesRacerInfoAllowTarget(
+                    replacement->vehicle.GetNativeSimable()
                 ))
             {
                 if (DispatchCopToTarget(context, vehicle, *replacement))
@@ -383,16 +383,16 @@ void PoliceAssignmentController::RepairCopTargets(
         }
     }
 
-    if (context.platform.Configuration().m_bDebugLog
-        && (policeCount != m_lastCopCount || context.targeting.Targets().GetTargetCount() != m_lastTargetCount))
+    if (context.platform.GetConfiguration().m_bDebugLog
+        && (policeCount != m_lastCopCount || context.targeting.GetTargets().GetTargetCount() != m_lastTargetCount))
     {
         static constexpr std::size_t kLineCapacity = 160;
         char line[kLineCapacity]{};
         wsprintfA(
-            line, "pursuit registry: racers=%ld police=%ld", context.targeting.Targets().TargetCount(), policeCount);
+            line, "pursuit registry: racers=%ld police=%ld", context.targeting.GetTargets().GetTargetCount(), policeCount);
         context.platform.LogMessage(line);
         m_lastCopCount = policeCount;
-        m_lastTargetCount = context.targeting.Targets().TargetCount();
+        m_lastTargetCount = context.targeting.GetTargets().GetTargetCount();
     }
     context.targeting.RefreshNativePursuitState();
 }

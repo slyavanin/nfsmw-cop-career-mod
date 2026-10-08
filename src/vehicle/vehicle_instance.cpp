@@ -14,10 +14,10 @@ CVehicle::CVehicle(native::IVehicle* vehicle)
     }
 }
 
-CVehicle CVehicle::FromSimable(native::ISimable* simable)
+CVehicle CVehicle::CreateFromSimable(native::ISimable* simable)
 {
     const CVehicle vehicle(nfs::ISimableView(simable).GetVehicle().GetNativeObject());
-    return vehicle.NativeSimable() == simable ? vehicle : CVehicle{};
+    return vehicle.GetNativeSimable() == simable ? vehicle : CVehicle{};
 }
 
 bool CVehicle::IsValid() const
@@ -32,7 +32,7 @@ bool CVehicle::IsSame(const CVehicle& other) const
 
 bool CVehicle::TryGetPosition(Vector3& position) const
 {
-    const auto* nativePosition = Vehicle().GetPosition();
+    const auto* nativePosition = GetVehicle().GetPosition();
     if (!nativePosition)
     {
         return false;
@@ -43,12 +43,12 @@ bool CVehicle::TryGetPosition(Vector3& position) const
 
 nfs::IPerpetratorView CVehicle::GetPerpetrator() const
 {
-    return nfs::IPerpetratorView::Find(Vehicle());
+    return nfs::IPerpetratorView::Find(GetVehicle());
 }
 
 CHelicopter CVehicle::GetHelicopter() const
 {
     return CHelicopter(static_cast<native::IAIHelicopter*>(
-        Vehicle().FindInterface(game::mw05::HelicopterInterfaceHandle)));
+        GetVehicle().FindInterface(game::mw05::HelicopterInterfaceHandle)));
 }
 } // namespace cpa

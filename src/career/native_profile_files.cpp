@@ -5,7 +5,7 @@ namespace cpa::career
 {
 namespace
 {
-bool EqualPath(const char* pLeft, const char* pRight)
+bool IsSamePath(const char* pLeft, const char* pRight)
 {
     return pLeft && pRight && lstrcmpiA(pLeft, pRight) == 0;
 }
@@ -44,7 +44,7 @@ bool CopyParentPath(const char* szPath, char* szParent, std::size_t nParentSize)
 }
 } // namespace
 
-const char* NativeProfileFiles::FileName(const char* szPath)
+const char* NativeProfileFiles::GetFileName(const char* szPath)
 {
     if (!szPath)
     {
@@ -67,7 +67,7 @@ bool NativeProfileFiles::IsNativeProfilePath(const char* szPath)
     {
         return false;
     }
-    const char* const szFile = FileName(szPath);
+    const char* const szFile = GetFileName(szPath);
     if (!szFile || szFile[0] == '\0' || std::strchr(szFile, '.') != nullptr)
     {
         return false;
@@ -83,8 +83,8 @@ bool NativeProfileFiles::IsNativeProfilePath(const char* szPath)
     {
         return false;
     }
-    const char* const szProfileDirectory = FileName(szParent);
-    const char* const szSaveDirectory = FileName(szGrandParent);
+    const char* const szProfileDirectory = GetFileName(szParent);
+    const char* const szSaveDirectory = GetFileName(szGrandParent);
     return szProfileDirectory && szSaveDirectory && lstrcmpiA(szFile, szProfileDirectory) == 0 && lstrcmpiA(
                szSaveDirectory,
                "NFS Most Wanted"
@@ -145,7 +145,7 @@ void NativeProfileFiles::RememberNativeProfilePath(const char* szNativePath)
     std::array<char, MAX_PATH>* pEmpty = nullptr;
     for (auto& path : m_observedProfilePaths)
     {
-        if (path[0] != '\0' && EqualPath(path.data(), szNativePath))
+        if (path[0] != '\0' && IsSamePath(path.data(), szNativePath))
         {
             LeaveCriticalSection(&m_lock);
             return;
@@ -176,7 +176,7 @@ bool NativeProfileFiles::FindObservedProfilePath(
     EnterCriticalSection(&m_lock);
     for (const auto& path : m_observedProfilePaths)
     {
-        if (path[0] != '\0' && lstrcmpiA(FileName(path.data()), szProfileName) == 0)
+        if (path[0] != '\0' && lstrcmpiA(GetFileName(path.data()), szProfileName) == 0)
         {
             lstrcpynA(szNativePath, path.data(), static_cast<int>(nNativePathSize));
             bFound = true;

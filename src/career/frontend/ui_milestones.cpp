@@ -8,7 +8,7 @@ namespace cpa::nfs
 {
 using Profile = game::mw05::MilestoneMenu;
 
-UIMilestonesView UIMilestonesView::FromGrid(native::GridMenu* grid)
+UIMilestonesView UIMilestonesView::CreateFromGrid(native::GridMenu* grid)
 {
     return UIMilestonesView(
         reinterpret_cast<native::UIMilestones*>(reinterpret_cast<std::uint8_t*>(grid) - Profile::GridOffset)
@@ -29,17 +29,17 @@ GridMenuView UIMilestonesView::GetGrid() const
 
 FrontendMapView UIMilestonesView::GetMap() const
 {
-    return FrontendMapView(game::Field<native::FrontendMap*>(m_object, Profile::Map));
+    return FrontendMapView(game::GetField<native::FrontendMap*>(m_object, Profile::Map));
 }
 
 native::FrontendMapResource* UIMilestonesView::GetMapResource() const
 {
-    return game::Field<native::FrontendMapResource*>(m_object, Profile::MapResource);
+    return game::GetField<native::FrontendMapResource*>(m_object, Profile::MapResource);
 }
 
 unsigned UIMilestonesView::GetSelectedIndex(unsigned count) const
 {
-    const auto selected = game::Field<native::GridMenuOption*>(m_object, Profile::Selected);
+    const auto selected = game::GetField<native::GridMenuOption*>(m_object, Profile::Selected);
     for (unsigned i = 0; i < count; ++i)
     {
         if (selected && GetGrid().GetOption(i).GetNativeObject() == selected)
@@ -52,12 +52,12 @@ unsigned UIMilestonesView::GetSelectedIndex(unsigned count) const
 
 void UIMilestonesView::SetTitleObject(std::uint32_t hash) const
 {
-    game::Field<std::uint32_t>(m_object, Profile::TitleObject) = hash;
+    game::GetField<std::uint32_t>(m_object, Profile::TitleObject) = hash;
 }
 
 void UIMilestonesView::NotifyGrid(std::uint32_t message, void* object, std::uint32_t param1, std::uint32_t param2) const
 {
     using Notify = void(CPA_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
-    GameMemory::RebasedFunction<Notify>(Profile::BaseNotify)(m_object, message, object, param1, param2);
+    GameMemory::GetRebasedFunction<Notify>(Profile::BaseNotify)(m_object, message, object, param1, param2);
 }
 } // namespace cpa::nfs

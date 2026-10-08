@@ -57,7 +57,7 @@ bool RetainPopulationVehicle(const IVehicleView& vehicle)
            KeepsVehicle(vehicle);
 }
 
-bool Supported()
+bool IsSupported()
 {
     if (!GameRandom::IsAvailable() || !RoadNavigation::IsAvailable() || !RacerVehicle::IsAvailable() || !
         RaceVehicleCache::InstallRetentionPolicy(&RetainPopulationVehicle))
@@ -68,7 +68,7 @@ bool Supported()
     return true;
 }
 
-bool NoticeablePosition(const IVehicleView& player, const Vector3& position, float maximumDistance)
+bool IsNoticeablePosition(const IVehicleView& player, const Vector3& position, float maximumDistance)
 {
     const auto* origin = player.GetPosition();
     Vector3 forward{};
@@ -89,16 +89,16 @@ enum class SpawnPurpose
     Ambient, Assignment
 };
 
-bool AssignmentPosition(const Vector3& origin, const Vector3& position, float lead)
+bool IsAssignmentPosition(const Vector3& origin, const Vector3& position, float lead)
 {
     return std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z) &&
-           DistanceSquared(origin, position) >= kSpawnClearanceMeters * kSpawnClearanceMeters && DistanceSquared(
+           CalculateDistanceSquared(origin, position) >= kSpawnClearanceMeters * kSpawnClearanceMeters && CalculateDistanceSquared(
                origin,
                position
            ) <= lead * lead * kSpawnSearchRadiusFactor * kSpawnSearchRadiusFactor;
 }
 
-bool PlacementOccupied(const VehicleList& vehicles, const Vector3& position, native::IVehicle* pendingVehicle)
+bool IsPlacementOccupied(const VehicleList& vehicles, const Vector3& position, native::IVehicle* pendingVehicle)
 {
     for (int i = 0; i < vehicles.GetCount(); ++i)
     {
@@ -108,7 +108,7 @@ bool PlacementOccupied(const VehicleList& vehicles, const Vector3& position, nat
             continue;
         }
         const auto* other = otherVehicle.GetPosition();
-        if (other && DistanceSquared(position, *other) < kSpawnClearanceMeters * kSpawnClearanceMeters)
+        if (other && CalculateDistanceSquared(position, *other) < kSpawnClearanceMeters * kSpawnClearanceMeters)
         {
             return true;
         }
@@ -116,7 +116,7 @@ bool PlacementOccupied(const VehicleList& vehicles, const Vector3& position, nat
     return false;
 }
 
-bool SpawnPosition(
+bool FindSpawnPosition(
     const IVehicleView& player,
     Vector3& position,
     Vector3& heading,
@@ -148,20 +148,20 @@ bool SpawnPosition(
             continue;
         }
         nav.Advance(lead * factor, forward);
-        position = nav.Position();
-        heading = nav.Heading();
+        position = nav.GetPosition();
+        heading = nav.GetHeading();
         // A curved road may put every candidate outside the forward cone.
         // Foreground assignments need a safe road position, not ambient concealment.
         const bool noticeable = requested
-                                    ? AssignmentPosition(*origin, position, lead)
-                                    : NoticeablePosition(player, position, lead * kSpawnSearchRadiusFactor);
+                                    ? IsAssignmentPosition(*origin, position, lead)
+                                    : IsNoticeablePosition(player, position, lead * kSpawnSearchRadiusFactor);
         if (!nav.IsValid() || !noticeable || !std::isfinite(heading.x) || !std::isfinite(heading.y) || !std::isfinite(
                 heading.z
             ))
         {
             continue;
         }
-        if (!PlacementOccupied(vehicles, position, pendingVehicle))
+        if (!IsPlacementOccupied(vehicles, position, pendingVehicle))
         {
             if (requested)
             {
@@ -212,7 +212,7 @@ void VehiclePopulation::Reset()
     m_lastPerformanceBand = 0;
 }
 
-WorldVehicleRef VehiclePopulation::MilestoneRacer() const
+WorldVehicleRef VehiclePopulation::GetMilestoneRacer() const
 {
     for (const auto& racer : m_racers)
     {
@@ -302,7 +302,7 @@ bool VehiclePopulation::PrepareUpdate(const IVehicleView& player, bool enabled, 
 bool VehiclePopulation::EnsureNativeSupport()
 {
     Population = this;
-    static const bool supported = Supported();
+    static const bool supported = IsSupported();
     if (!supported)
     {
         return false;
@@ -452,7 +452,7 @@ void VehiclePopulation::TryPlaceRacer(Racer& entry, const IVehicleView& vehicle,
     }
     entry.nextPlacement = frame.now + (m_spawnRequested ? kUpdateIntervalMs : kSpawnRetryMs);
     Vector3 position{}, heading{};
-    if (!SpawnPosition(
+    if (!FindSpawnPosition(
         frame.player,
         position,
         heading,
@@ -482,7 +482,7 @@ void VehiclePopulation::UpdateActiveRacer(Racer& entry, const IVehicleView& vehi
         return;
     }
     const auto* position = vehicle.GetPosition();
-    const bool distant = position && DistanceSquared(*frame.origin, *position) > kDespawnDistanceMeters *
+    const bool distant = position && CalculateDistanceSquared(*frame.origin, *position) > kDespawnDistanceMeters *
                          kDespawnDistanceMeters;
     // Unknown stop state keeps the vehicle protected from retirement.
     const bool stopped = vehicle.IsStoppedOrUnavailable();
@@ -652,7 +652,7 @@ void VehiclePopulation::CreateRacer(Racer& entry, bool requested, const UpdateFr
     }
     // Freeroam variety is our policy. The game selects actual upgrade levels
     // via MatchPerformance; this rating is NOT the model-selection input.
-    const unsigned band = (m_lastPerformanceBand + 1u + GameRandom::Below(kPerformanceBandCount - 1u)) %
+    const unsigned band = (m_lastPerformanceBand + 1u + GameRandom::GenerateBelow(kPerformanceBandCount - 1u)) %
                           kPerformanceBandCount;
     const float rating = kBasePerformanceRating + kPerformanceRatingStep * static_cast<float>(band);
     const VehiclePerformance desiredPerformance{rating, rating, rating};

@@ -12,7 +12,7 @@ bool UserProfileView::ReadCurrentCar(std::uint32_t& key) const
     {
         return false;
     }
-    key = game::Field<std::uint32_t>(m_profile, game::layout::UserProfileCurrentCar);
+    key = game::GetField<std::uint32_t>(m_profile, game::layout::UserProfileCurrentCar);
     return true;
 }
 
@@ -25,20 +25,20 @@ bool UserProfileView::SetCurrentCar(std::uint32_t key) const
     {
         return false;
     }
-    game::Field<std::uint32_t>(m_profile, game::layout::UserProfileCurrentCar) = key;
+    game::GetField<std::uint32_t>(m_profile, game::layout::UserProfileCurrentCar) = key;
     return true;
 }
 
 bool UserProfileView::ReadCurrentBin(unsigned& bin) const
 {
-    if (!GameMemory::IsReadable(m_profile, game::layout::UserProfileCurrentBin + 1u) || !game::Field<std::uint8_t>(
+    if (!GameMemory::IsReadable(m_profile, game::layout::UserProfileCurrentBin + 1u) || !game::GetField<std::uint8_t>(
             m_profile,
             0u
         ))
     {
         return false;
     }
-    bin = game::Field<std::uint8_t>(m_profile, game::layout::UserProfileCurrentBin);
+    bin = game::GetField<std::uint8_t>(m_profile, game::layout::UserProfileCurrentBin);
     return true;
 }
 
@@ -69,7 +69,7 @@ FrontendDatabaseView FrontendDatabaseView::Get()
     return result;
 }
 
-FrontendDatabaseView FrontendDatabaseView::FromNative(native::FrontendDatabase* database)
+FrontendDatabaseView FrontendDatabaseView::CreateFromNative(native::FrontendDatabase* database)
 {
     FrontendDatabaseView result;
     if (GameMemory::IsReadable(database, game::layout::FrontendDatabaseModeExtent))
@@ -92,7 +92,7 @@ bool FrontendDatabaseView::SelectCurrentCar(UserProfileView profile, std::uint32
         return false;
     }
 
-    const std::uint32_t activePlayer = game::Field<const std::uint32_t>(
+    const std::uint32_t activePlayer = game::GetField<const std::uint32_t>(
         m_database,
         game::layout::FrontendDatabaseActivePlayer
     );
@@ -115,20 +115,20 @@ bool FrontendDatabaseView::SelectCurrentCar(UserProfileView profile, std::uint32
     {
         return false;
     }
-    game::Field<std::uint32_t>(m_database, activeCarOffset) = carKey;
+    game::GetField<std::uint32_t>(m_database, activeCarOffset) = carKey;
     return true;
 }
 
 UserProfileView FrontendDatabaseView::GetUserProfile() const
 {
     return UserProfileView(
-        m_database ? game::Field<native::UserProfile*>(m_database, game::layout::FrontendDatabaseUserProfile) : nullptr
+        m_database ? game::GetField<native::UserProfile*>(m_database, game::layout::FrontendDatabaseUserProfile) : nullptr
     );
 }
 
 bool FrontendDatabaseView::HasMenuMode(std::uint32_t mask) const
 {
-    return m_database && (game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & mask) ==
+    return m_database && (game::GetField<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & mask) ==
            mask;
 }
 
@@ -137,7 +137,7 @@ bool FrontendDatabaseView::IsOfflineQuickRace() const
     // UIQRTrackOptions checks bits 3/6 for online/LAN (7BA7D0..7BA7E4).
     // UIMain's quick-race option sets bit 2 at 51AD2F; return from a quick
     // race restores it at 624232. High navigation bits do not change the role.
-    return m_database && (game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & 0x7Fu) ==
+    return m_database && (game::GetField<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & 0x7Fu) ==
            0x04u;
 }
 
@@ -147,7 +147,7 @@ bool FrontendDatabaseView::ReadMenuMode(std::uint32_t& mode) const
     {
         return false;
     }
-    mode = game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode);
+    mode = game::GetField<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode);
     return true;
 }
 
@@ -157,7 +157,7 @@ bool FrontendDatabaseView::SetMenuMode(std::uint32_t mode) const
     {
         return false;
     }
-    game::Field<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) = mode;
+    game::GetField<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) = mode;
     return true;
 }
 } // namespace cpa::nfs

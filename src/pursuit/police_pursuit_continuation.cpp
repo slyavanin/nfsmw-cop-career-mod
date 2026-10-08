@@ -120,7 +120,7 @@ bool CPolicePursuitContinuation::Matches(
     {
         return true;
     }
-    return DistanceSquared(
+    return CalculateDistanceSquared(
                {m_snapshot.m_fPositionX, m_snapshot.m_fPositionY, m_snapshot.m_fPositionZ},
                {pPosition[0], pPosition[1], pPosition[2]}
            ) <= fMaximumDistanceSquared;

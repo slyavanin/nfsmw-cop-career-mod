@@ -17,7 +17,7 @@ struct CarSelectEntry final
 class CarSelectIterator final
 {
 public:
-    bool Next(CarSelectEntry& entry);
+    bool ReadNext(CarSelectEntry& entry);
 
 private:
     friend class CarSelectView;

@@ -13,7 +13,7 @@ enum class MilestoneIcon
     Completed
 };
 
-std::uint32_t InGameMilestoneIcon(MilestoneIcon icon);
+std::uint32_t GetInGameMilestoneIcon(MilestoneIcon icon);
 
 class MilestoneOverviewScreen final
 {

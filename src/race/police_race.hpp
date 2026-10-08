@@ -35,7 +35,7 @@ public:
     CPoliceRace();
 
     void Reset();
-    std::uint64_t Interval() const
+    std::uint64_t GetInterval() const
     {
         return m_interval;
     }

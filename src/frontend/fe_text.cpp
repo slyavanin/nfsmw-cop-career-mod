@@ -13,7 +13,7 @@ CFEText::CFEText(native::FEText* pNativeText) :
 
 bool CFEText::IsValid() const
 {
-    return GameMemory::IsReadable(m_pNativeText, game::layout::FEObjectRenderState + sizeof(void*)) && game::Field<int>(
+    return GameMemory::IsReadable(m_pNativeText, game::layout::FEObjectRenderState + sizeof(void*)) && game::GetField<int>(
                m_pNativeText,
                game::layout::FEObjectType
            ) == game::layout::FEObjectTypeText;
@@ -26,7 +26,7 @@ native::FEText* CFEText::GetNativeObject() const
 
 bool CFEText::IsVisible() const
 {
-    return IsValid() && (game::Field<std::uint32_t>(m_pNativeText, game::layout::FEObjectFlags) &
+    return IsValid() && (game::GetField<std::uint32_t>(m_pNativeText, game::layout::FEObjectFlags) &
                          game::layout::FEObjectHidden) == 0;
 }
 
@@ -36,13 +36,13 @@ bool CFEText::GetCenter(float& fX, float& fY) const
     {
         return false;
     }
-    void* pRenderState = game::Field<void*>(m_pNativeText, game::layout::FEObjectRenderState);
+    void* pRenderState = game::GetField<void*>(m_pNativeText, game::layout::FEObjectRenderState);
     if (!GameMemory::IsReadable(pRenderState, game::layout::FERenderStateCenterY + sizeof(float)))
     {
         return false;
     }
-    const float x = game::Field<float>(pRenderState, game::layout::FERenderStateCenterX);
-    const float y = game::Field<float>(pRenderState, game::layout::FERenderStateCenterY);
+    const float x = game::GetField<float>(pRenderState, game::layout::FERenderStateCenterX);
+    const float y = game::GetField<float>(pRenderState, game::layout::FERenderStateCenterY);
     if (!std::isfinite(x) || !std::isfinite(y))
     {
         return false;
@@ -73,7 +73,7 @@ bool CFEText::SetCenter(float fX, float fY) const
 bool CFEText::SetNamedText(const char* package, std::uint32_t hash, const char* text)
 {
     using Set = int(CPA_CDECL*)(const char*, std::uint32_t, const char*, ...);
-    const auto call = GameMemory::RebasedFunction<Set>(game::address::function::FEngSetNamedFormattedText);
+    const auto call = GameMemory::GetRebasedFunction<Set>(game::address::function::FEngSetNamedFormattedText);
     if (!package || !text || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)))
     {
         return false;

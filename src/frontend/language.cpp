@@ -107,7 +107,7 @@ bool CGameLanguage::EncodeText(const wchar_t* text, char* buffer, int capacity) 
         return false;
     }
     using Encode = bool(CPA_CDECL*)(char*, int, const wchar_t*);
-    const auto encode = GameMemory::RebasedFunction<Encode>(game::address::function::EncodeFrontendText);
+    const auto encode = GameMemory::GetRebasedFunction<Encode>(game::address::function::EncodeFrontendText);
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(encode)))
     {
         return false;

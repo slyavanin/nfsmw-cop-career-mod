@@ -16,7 +16,7 @@ ISpikeableView ISpikeableView::Find(const IVehicleView& vehicle)
 bool ISpikeableView::ReadTireDamage(unsigned wheel, unsigned char& state) const
 {
     using Get = unsigned char(CPA_THISCALL*)(native::ISpikeable*, unsigned);
-    const auto get = GameMemory::ExecutableVirtualFunction<Get>(m_object, Profile::DamageSlot);
+    const auto get = GameMemory::GetExecutableVirtualFunction<Get>(m_object, Profile::DamageSlot);
     if (wheel >= Profile::WheelCount || reinterpret_cast<std::uintptr_t>(get) !=
         GameMemory::Rebase(Profile::GetTireDamage) || !GameMemory::MatchesCode(
             Profile::GetTireDamage,

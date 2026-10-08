@@ -10,7 +10,7 @@ bool CRaceSystem::UpdateNativeOtherRace(
     int raceMode
 )
 {
-    if (PoliceArrestRaceActive() && !GetStatus().GetBlacklistOpponentBin())
+    if (IsPoliceArrestRaceActive() && !GetStatus().GetBlacklistOpponentBin())
     {
         ResolveLastKnockoutRacer(playerSimable);
     }

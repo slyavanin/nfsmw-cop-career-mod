@@ -41,27 +41,27 @@ public:
     CCareerSystem(const CCareerSystem&) = delete;
     CCareerSystem& operator=(const CCareerSystem&) = delete;
 
-    career::CareerPromotionMessages& PromotionMessages()
+    career::CareerPromotionMessages& GetPromotionMessages()
     {
         return m_promotionMessages;
     }
 
-    CFrontendCareer& FrontendCareer()
+    CFrontendCareer& GetFrontendCareer()
     {
         return m_frontendCareer;
     }
 
-    const CFrontendCareer& FrontendCareer() const
+    const CFrontendCareer& GetFrontendCareer() const
     {
         return m_frontendCareer;
     }
 
-    CPoliceCareerProfile& PoliceCareerProfile()
+    CPoliceCareerProfile& GetPoliceCareerProfile()
     {
         return m_policeCareerProfile;
     }
 
-    const CPoliceCareerProfile& PoliceCareerProfile() const
+    const CPoliceCareerProfile& GetPoliceCareerProfile() const
     {
         return m_policeCareerProfile;
     }

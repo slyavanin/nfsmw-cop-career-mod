@@ -38,44 +38,44 @@ bool SetupFlowView::CanReset() const
 void SetupFlowView::Reset() const
 {
     using Call = void(CPA_THISCALL*)(native::SetupFlow*);
-    GameMemory::VirtualFunction<Call>(m_object, game::slot::FlowReset)(m_object);
+    GameMemory::GetVirtualFunction<Call>(m_object, game::slot::FlowReset)(m_object);
 }
 
 void SetupFlowView::SetType(int type) const
 {
-    game::Field<int>(m_object, game::layout::SetupFlowType) = type;
+    game::GetField<int>(m_object, game::layout::SetupFlowType) = type;
 }
 
 void SetupFlowView::ClearExchangeFlags() const
 {
-    game::Field<std::uint8_t>(m_object, game::layout::SetupFlowFlag18) = 0;
-    game::Field<std::uint8_t>(m_object, game::layout::SetupFlowFlag19) = 0;
+    game::GetField<std::uint8_t>(m_object, game::layout::SetupFlowFlag18) = 0;
+    game::GetField<std::uint8_t>(m_object, game::layout::SetupFlowFlag19) = 0;
 }
 
 void SetupFlowView::SetState(int state) const
 {
     using Call = void(CPA_THISCALL*)(native::SetupFlow*, int);
-    GameMemory::VirtualFunction<Call>(m_object, game::slot::FlowSetState)(m_object, state);
+    GameMemory::GetVirtualFunction<Call>(m_object, game::slot::FlowSetState)(m_object, state);
 }
 
 int SetupFlowView::GetState() const
 {
-    return game::Field<int>(m_object, game::layout::SetupFlowState);
+    return game::GetField<int>(m_object, game::layout::SetupFlowState);
 }
 
 int SetupFlowView::GetStage() const
 {
-    return game::Field<int>(m_object, game::layout::SetupFlowStage);
+    return game::GetField<int>(m_object, game::layout::SetupFlowStage);
 }
 
 void SetupFlowView::SetReportingUnit(std::int16_t unit) const
 {
-    game::Field<std::int16_t>(m_object, game::layout::SetupFlowReportingUnit) = unit;
+    game::GetField<std::int16_t>(m_object, game::layout::SetupFlowReportingUnit) = unit;
 }
 
 void SetupFlowView::SetStage(int stage) const
 {
-    game::Field<int>(m_object, game::layout::SetupFlowStage) = stage;
+    game::GetField<int>(m_object, game::layout::SetupFlowStage) = stage;
 }
 
 bool EAXDispatchView::IsValid() const
@@ -87,6 +87,6 @@ bool EAXDispatchView::IsValid() const
 void EAXDispatchView::AcknowledgePursuit() const
 {
     using Call = void(CPA_THISCALL*)(native::SpeechDispatcher*);
-    GameMemory::RebasedFunction<Call>(game::address::function::EaxDispatchAcknowledgePursuit)(m_object);
+    GameMemory::GetRebasedFunction<Call>(game::address::function::EaxDispatchAcknowledgePursuit)(m_object);
 }
 } // namespace cpa::nfs

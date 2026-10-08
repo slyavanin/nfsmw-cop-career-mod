@@ -23,7 +23,7 @@ int CPA_FASTCALL Query(void* self, void*, native::IVehicle* vehicle, void* reque
         return static_cast<int>(CacheDecision::Want);
     }
     using QueryFn = int(CPA_THISCALL*)(void*, void*, void*);
-    return GameMemory::RebasedFunction<QueryFn>(game::address::function::QueryRaceVehicleCache)(
+    return GameMemory::GetRebasedFunction<QueryFn>(game::address::function::QueryRaceVehicleCache)(
         self,
         vehicle,
         requester
@@ -36,7 +36,7 @@ bool RaceVehicleCache::InstallRetentionPolicy(RetainVehicle policy)
     {
         return retainVehicle == policy;
     }
-    if (!policy || GameMemory::ImageBase() != game::address::PreferredImageBase)
+    if (!policy || GameMemory::GetImageBase() != game::address::PreferredImageBase)
     {
         return false;
     }

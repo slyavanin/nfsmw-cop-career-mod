@@ -10,8 +10,8 @@ bool GameRandom::IsAvailable()
     return GameMemory::MatchesCode(game::mw05::Random::Integer, game::mw05::Random::IntegerSignature);
 }
 
-unsigned GameRandom::Below(unsigned upperBound)
+unsigned GameRandom::GenerateBelow(unsigned upperBound)
 {
-    return GameMemory::RebasedFunction<unsigned(CPA_CDECL*)(unsigned)>(game::mw05::Random::Integer)(upperBound);
+    return GameMemory::GetRebasedFunction<unsigned(CPA_CDECL*)(unsigned)>(game::mw05::Random::Integer)(upperBound);
 }
 } // namespace cpa::nfs

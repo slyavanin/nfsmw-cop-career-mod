@@ -41,7 +41,7 @@ public:
     {
         std::uint32_t id = 0;
         // Acceptance is not proof that the native window became visible.
-        bool Accepted() const { return id != 0; }
+        bool IsAccepted() const { return id != 0; }
     };
     bool IsSupported();
     DialogRequest ShowOk(const OkDialog& dialog);
@@ -53,7 +53,7 @@ public:
 
 private:
     bool Prepare(const DialogDescription& dialog, DialogCallback yes, DialogCallback no);
-    bool OwnerIsCurrent() const;
+    bool IsOwnerCurrent() const;
     void Invalidate();
     DialogRequest CompleteRequest(std::uint32_t request);
     struct Pending

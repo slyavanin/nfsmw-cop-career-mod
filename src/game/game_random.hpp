@@ -5,6 +5,6 @@ class GameRandom final
 {
 public:
     static bool IsAvailable();
-    static unsigned Below(unsigned upperBound);
+    static unsigned GenerateBelow(unsigned upperBound);
 };
 } // namespace cpa::nfs

@@ -20,7 +20,7 @@ void WorldCollisionQueryView::SetExclusionMask(std::uint32_t mask) const
 int WorldCollisionQueryView::Execute(CollisionSegment* segment, WorldCollisionResult* result, int flags) const
 {
     using Query = int(CPA_THISCALL*)(WorldCollisionQuery*, CollisionSegment*, WorldCollisionResult*, int);
-    return GameMemory::RebasedFunction<Query>(game::address::function::QueryWorldCollision)(
+    return GameMemory::GetRebasedFunction<Query>(game::address::function::QueryWorldCollision)(
         m_query,
         segment,
         result,

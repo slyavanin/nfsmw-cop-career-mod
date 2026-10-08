@@ -19,7 +19,7 @@ bool ContainsTarget(const PursuitTarget* pTargets, int nTargetCount, native::ISi
 {
     for (int index = 0; pTargets && index < nTargetCount; ++index)
     {
-        if (pTargets[index].vehicle.NativeSimable() == pSimable)
+        if (pTargets[index].vehicle.GetNativeSimable() == pSimable)
         {
             return true;
         }
@@ -82,7 +82,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
         {
             continue;
         }
-        if (!target.vehicle.NativeSimable() || !target.vehicle.NativeVehicle())
+        if (!target.vehicle.GetNativeSimable() || !target.vehicle.GetNativeVehicle())
         {
             ++update.m_nUnavailable;
             continue;
@@ -96,7 +96,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
             continue;
         }
 
-        SEntry* entry = AllocateEntry(target.vehicle.NativeSimable());
+        SEntry* entry = AllocateEntry(target.vehicle.GetNativeSimable());
         if (!entry)
         {
             ++update.m_nFailed;
@@ -126,7 +126,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
         if (pursuit.IsValid())
         {
             nfs::PursuitRuntimeState state{};
-            if (!pursuit.ReadRuntimeState(state) || state.targetSimable != target.vehicle.NativeSimable() || !std::isfinite(
+            if (!pursuit.ReadRuntimeState(state) || state.targetSimable != target.vehicle.GetNativeSimable() || !std::isfinite(
                     state.baseHeat
                 ) || !std::isfinite(state.maximumHeat) || state.maximumHeat < 1.0f)
             {

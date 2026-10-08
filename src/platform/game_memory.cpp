@@ -10,17 +10,17 @@ namespace cpa
 {
 void GameMemory::Initialize(HMODULE executable)
 {
-    Instance().imageBase_ = reinterpret_cast<std::uintptr_t>(executable);
+    GetInstance().imageBase_ = reinterpret_cast<std::uintptr_t>(executable);
 }
 
-std::uintptr_t GameMemory::ImageBase()
+std::uintptr_t GameMemory::GetImageBase()
 {
-    return Instance().imageBase_;
+    return GetInstance().imageBase_;
 }
 
-std::size_t GameMemory::ImageSize()
+std::size_t GameMemory::GetImageSize()
 {
-    auto* image = reinterpret_cast<std::uint8_t*>(ImageBase());
+    auto* image = reinterpret_cast<std::uint8_t*>(GetImageBase());
     if (!IsReadable(image, sizeof(IMAGE_DOS_HEADER)))
     {
         return 0;
@@ -40,7 +40,7 @@ std::size_t GameMemory::ImageSize()
 
 std::uintptr_t GameMemory::Rebase(std::uintptr_t preferredAddress)
 {
-    return ImageBase() + (preferredAddress - game::address::PreferredImageBase);
+    return GetImageBase() + (preferredAddress - game::address::PreferredImageBase);
 }
 
 bool GameMemory::IsReadable(const void* address, std::size_t size)
@@ -89,9 +89,9 @@ bool GameMemory::IsExternalExecutableAddress(const void* address)
     {
         return false;
     }
-    const std::size_t imageSize = ImageSize();
+    const std::size_t imageSize = GetImageSize();
     const auto value = reinterpret_cast<std::uintptr_t>(address);
-    const auto imageBase = ImageBase();
+    const auto imageBase = GetImageBase();
     return imageSize && (value < imageBase || value >= imageBase + imageSize);
 }
 
@@ -106,7 +106,7 @@ bool GameMemory::MatchesCode(std::uintptr_t preferredAddress, const std::uint8_t
     return expected && size > 0 && IsExecutableAddress(address) && MatchesBytes(address, expected, size);
 }
 
-GameMemory& GameMemory::Instance()
+GameMemory& GameMemory::GetInstance()
 {
     return *g_pGame->pPlatform->pMemory;
 }

@@ -16,7 +16,7 @@ void TargetingComponent::SynchronizeRacerHeat()
     const GRaceStatusView race = g_pGame->pRace->GetStatus();
     const bool raceContext = race.IsRacing();
     const auto update = m_racerHeat.Synchronize(
-        m_targets.GetTargets(), m_targets.TargetCount(), raceContext, raceContext ? race.GetMaximumHeatLevel() : 0.0f);
+        m_targets.GetTargets(), m_targets.GetTargetCount(), raceContext, raceContext ? race.GetMaximumHeatLevel() : 0.0f);
     if (update.m_nAssigned > 0 || update.m_nRangesUpdated > 0)
     {
         static constexpr std::size_t kLineCapacity = 224;
@@ -38,7 +38,7 @@ void TargetingComponent::SynchronizeRacerHeat()
 
 void TargetingComponent::RefreshNativePursuitState()
 {
-    for (int i = 0; i < m_targets.TargetCount(); ++i)
+    for (int i = 0; i < m_targets.GetTargetCount(); ++i)
     {
         auto& target = m_targets.GetTargets()[i];
         if (target.milestonePursuit != target.pursuit)
@@ -83,18 +83,18 @@ void TargetingComponent::RefreshNativePursuitState()
                           );
         const auto race = g_pGame->pRace->GetStatus();
         const bool playerParticipating = g_pGame->pPursuit->ReadStatus().IsActive()
-            && g_pGame->pPursuit->ReadStatus().activeTarget == target.vehicle.NativeSimable()
+            && g_pGame->pPursuit->ReadStatus().activeTarget == target.vehicle.GetNativeSimable()
             && g_pGame->pCareer->HasActivePoliceCareer()
-            && g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile() &&
+            && g_pGame->pCareer->GetPoliceCareerProfile().HasActivePoliceProfile() &&
             // Free-roam pursuit starts do not establish a GRaceStatus career
             // context. Restrict that context check to actual races.
             (!race.IsRacing() || race.GetContext() == nfs::RaceContext::Career);
         if (live && playerParticipating && target.milestoneJoinedAt == -1.0f && statistics)
         {
-            auto& profile = g_pGame->pCareer->PoliceCareerProfile();
+            auto& profile = g_pGame->pCareer->GetPoliceCareerProfile();
             target.milestoneJoinedAt = observedSeconds;
-            target.milestoneProfile = profile.ActiveIdentity();
-            const auto state = profile.State();
+            target.milestoneProfile = profile.GetActiveIdentity();
+            const auto state = profile.GetState();
             target.milestoneBin = state.nCurrentBin;
             target.milestoneArrest.assignment = state.nTrackedMilestone;
         }
@@ -127,7 +127,7 @@ void TargetingComponent::RefreshNativePursuitState()
         const float arrestProgress = nativePursuit.GetArrestProgress();
         target.arrestProgress = std::isfinite(arrestProgress) && arrestProgress >= 0.0f ? arrestProgress : 0.0f;
         target.inSight = nativePursuit.IsPerpInSight();
-        target.canShowBusted = nativePursuit.PursuitMeterCanShowBusted();
+        target.canShowBusted = nativePursuit.CanPursuitMeterShowBusted();
     }
 }
 } // namespace cpa::runtime

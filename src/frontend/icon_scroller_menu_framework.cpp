@@ -121,7 +121,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     }
 
     m_pPreviousFactory = *pFactoryField;
-    m_pAddOption = GameMemory::RebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
+    m_pAddOption = GameMemory::GetRebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
     std::uint8_t replacementNewCall[x86::RelativeBranchSize]{};
     std::uint8_t replacementRapSheetCall[x86::RelativeBranchSize]{};
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(m_pAddOption)) || !BuildRelativeCall(
@@ -427,7 +427,7 @@ bool CIconScrollerMenuFramework::ShouldSuppressOption(native::IconOption* pOptio
     {
         return false;
     }
-    const std::uint32_t nIconHash = game::Field<const std::uint32_t>(pOption, game::layout::IconOptionIconHash);
+    const std::uint32_t nIconHash = game::GetField<const std::uint32_t>(pOption, game::layout::IconOptionIconHash);
     for (std::uint32_t nMenu = 0u; nMenu < m_nMenuCount; ++nMenu)
     {
         const auto& menu = m_menus[nMenu];
@@ -450,7 +450,7 @@ bool CIconScrollerMenuFramework::ShouldSuppressOption(native::IconOption* pOptio
 bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegisteredMenu& menu)
 {
     using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
-    const auto pSetTexture = GameMemory::RebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
+    const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
 
     m_pActiveMenu = &menu;
     m_pActiveScreen = pScreen;
@@ -576,8 +576,8 @@ void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScre
         const char* szFormat,
         ...
     );
-    const auto pSetText = GameMemory::RebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
-    const auto pSetNamedText = GameMemory::RebasedFunction<TSetNamedText>(
+    const auto pSetText = GameMemory::GetRebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
+    const auto pSetNamedText = GameMemory::GetRebasedFunction<TSetNamedText>(
         game::address::function::FEngSetNamedFormattedText
     );
     const char* const szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).

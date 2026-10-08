@@ -21,7 +21,7 @@ void PoliceRadioController::QueueVehicleReport(native::IActivity* activity, std:
     {
         return;
     }
-    QueueReport(PoliceSpeechEvent::VehicleDescription, ContextPursuit(), now);
+    QueueReport(PoliceSpeechEvent::VehicleDescription, GetContextPursuit(), now);
 }
 
 void PoliceRadioController::QueueReport(
@@ -32,11 +32,11 @@ void PoliceRadioController::QueueReport(
     std::uint32_t secondArgument
 )
 {
-    if (event >= PoliceSpeechEvent::Count || pursuit != ContextPursuit() || !IsActive())
+    if (event >= PoliceSpeechEvent::Count || pursuit != GetContextPursuit() || !IsActive())
     {
         return;
     }
-    auto* activity = g_pGame->pSound->PlayerVoice().Activity();
+    auto* activity = g_pGame->pSound->GetPlayerVoice().GetActivity();
     if (!BindReportIdentity(activity))
     {
         return;
@@ -62,14 +62,14 @@ void PoliceRadioController::ObserveNativeReport(
     std::uint32_t secondArgument
 )
 {
-    if (actor != g_pGame->pSound->PlayerVoice().VoiceActor() || !IsActive() || !BindReportIdentity(
-            g_pGame->pSound->PlayerVoice().Activity()
+    if (actor != g_pGame->pSound->GetPlayerVoice().GetVoiceActor() || !IsActive() || !BindReportIdentity(
+            g_pGame->pSound->GetPlayerVoice().GetActivity()
         ))
     {
         return;
     }
     const auto context = m_speech.ReadRuntimeState(reportActivity_);
-    if (!context.readable || context.pursuit != ContextPursuit() || context.aiPursuit != ContextPursuit())
+    if (!context.readable || context.pursuit != GetContextPursuit() || context.aiPursuit != GetContextPursuit())
     {
         return;
     }
@@ -88,7 +88,7 @@ void PoliceRadioController::ObserveNativeReport(
         Logger::Write(line, true);
         return;
     }
-    QueueReport(event, ContextPursuit(), GetTickCount(), argument, secondArgument);
+    QueueReport(event, GetContextPursuit(), GetTickCount(), argument, secondArgument);
 }
 
 void PoliceRadioController::SynchronizeReports(
@@ -102,14 +102,14 @@ void PoliceRadioController::SynchronizeReports(
     {
         return;
     }
-    const nfs::IPursuitView pursuit(ContextPursuit());
-    const auto player = nfs::IVehicleView(g_pGame->pPlayer->PolicePlayer().GetVehicle());
+    const nfs::IPursuitView pursuit(GetContextPursuit());
+    const auto player = nfs::IVehicleView(g_pGame->pPlayer->GetPolicePlayer().GetVehicle());
     if (player.IsValid())
     {
         const bool destroyed = player.IsDestroyed();
         if (destroyed && !playerWasDestroyed_)
         {
-            QueueReport(PoliceSpeechEvent::UnitDisabled, ContextPursuit(), now, 1);
+            QueueReport(PoliceSpeechEvent::UnitDisabled, GetContextPursuit(), now, 1);
         }
         playerWasDestroyed_ = destroyed;
     }
@@ -133,9 +133,9 @@ void PoliceRadioController::SynchronizeReports(
             directionChangedAt_ = now;
         }
         if (direction != reportDirection_ && now - directionChangedAt_ >= 1500u && (
-                !nextDirectionAt_ || PoliceReportQueue::Due(now, nextDirectionAt_)))
+                !nextDirectionAt_ || PoliceReportQueue::IsDue(now, nextDirectionAt_)))
         {
-            QueueReport(PoliceSpeechEvent::Direction, ContextPursuit(), now);
+            QueueReport(PoliceSpeechEvent::Direction, GetContextPursuit(), now);
             reportDirection_ = direction;
             nextDirectionAt_ = now + 15000u;
         }
@@ -145,19 +145,19 @@ void PoliceRadioController::SynchronizeReports(
         reportDirection_ = candidateDirection_ = 0;
         reports_.Cancel(PoliceSpeechEvent::Direction);
     }
-    auto* entry = reports_.Next(now, pursuit.IsInCooldown());
+    auto* entry = reports_.GetNext(now, pursuit.IsInCooldown());
     if (!entry || startReportPending_ || outcomePursuit_)
     {
         return;
     }
     const auto& spec = nfs::GetPoliceSpeechSpec(entry->event);
     if (spec.priority > 0 && entry->event != PoliceSpeechEvent::VehicleDescription && nextReportAt_ && !
-        PoliceReportQueue::Due(now, nextReportAt_))
+        PoliceReportQueue::IsDue(now, nextReportAt_))
     {
         return;
     }
     const auto result = m_speech.DispatchPoliceReport(
-        activity, actor, ContextPursuit(), entry->event, entry->argument, entry->secondArgument);
+        activity, actor, GetContextPursuit(), entry->event, entry->argument, entry->secondArgument);
     if (!entry->reported || entry->lastResult != result)
     {
         char line[256]{};
@@ -169,7 +169,7 @@ void PoliceRadioController::SynchronizeReports(
             static_cast<unsigned>(spec.descriptor),
             reportTarget_.handle,
             reportTarget_.generation,
-            nfs::SpeechDeliveryName(result)
+            nfs::GetSpeechDeliveryName(result)
         );
         Logger::Write(line, true);
         entry->reported = true;
@@ -212,7 +212,7 @@ void PoliceRadioController::ResetReports()
 
 bool PoliceRadioController::BindReportIdentity(native::IActivity* activity)
 {
-    const nfs::IPursuitView pursuit(ContextPursuit());
+    const nfs::IPursuitView pursuit(GetContextPursuit());
     if (!IsActive() || targetSwitchPending_ || !g_pGame->pWorld->IsAvailable() || !pursuit.IsValid() || pursuit.
         IsPerpBusted())
     {
@@ -225,11 +225,11 @@ bool PoliceRadioController::BindReportIdentity(native::IActivity* activity)
         ResetReports();
         return false;
     }
-    if (reportPursuit_ != ContextPursuit() || reportTarget_.handle != target.handle
+    if (reportPursuit_ != GetContextPursuit() || reportTarget_.handle != target.handle
         || reportTarget_.generation != target.generation || reportActivity_ != activity)
     {
         ResetReports();
-        reportPursuit_ = ContextPursuit();
+        reportPursuit_ = GetContextPursuit();
         reportTarget_ = target;
         reportActivity_ = activity;
         describedVehicleHandle_ = 0;

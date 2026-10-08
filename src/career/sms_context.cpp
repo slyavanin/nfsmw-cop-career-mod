@@ -18,7 +18,7 @@ SmsContextView SmsContextView::Get()
 
 bool SmsContextView::CanQueue() const
 {
-    const auto queue = GameMemory::RebasedFunction<QueueFn>(game::address::function::QueueSmsMessage);
+    const auto queue = GameMemory::GetRebasedFunction<QueueFn>(game::address::function::QueueSmsMessage);
     return m_object && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(queue));
 }
 
@@ -29,7 +29,7 @@ bool SmsContextView::Queue(unsigned id) const
         return false;
     }
     // Native context owns queued delivery and duplicate suppression.
-    GameMemory::RebasedFunction<QueueFn>(game::address::function::QueueSmsMessage)(m_object, id);
+    GameMemory::GetRebasedFunction<QueueFn>(game::address::function::QueueSmsMessage)(m_object, id);
     return true;
 }
 } // namespace cpa::nfs

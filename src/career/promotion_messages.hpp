@@ -26,7 +26,7 @@ public:
 private:
     bool ResolveMessage(unsigned id, nfs::PhoneMessage*& message);
     bool ResolveText(std::uint32_t key, const char*& text);
-    const char* Text(const char* english, const wchar_t* russian, char* buffer, int capacity) const;
+    const char* GetText(const char* english, const wchar_t* russian, char* buffer, int capacity) const;
 
     CPoliceCareerProfile* m_profile = nullptr;
     runtime::CCareerSystem* m_career = nullptr;

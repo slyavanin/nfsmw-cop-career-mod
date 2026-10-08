@@ -32,7 +32,7 @@ using namespace cpa::hooks;
 
 void CCareerSystem::OnPoliceCareerProgressChanged(const career::PoliceCareerProgressEvent& event)
 {
-    if (!event.completedMilestones || event.identity != m_policeCareerProfile.ActiveIdentity())
+    if (!event.completedMilestones || event.identity != m_policeCareerProfile.GetActiveIdentity())
     {
         return;
     }
@@ -46,12 +46,12 @@ void CCareerSystem::PrepareCarList(void* package)
     {
         static constexpr std::size_t kLineCapacity = 512;
         char line[kLineCapacity]{};
-        g_pGame->pFrontend->PoliceCareerMenu().RefreshActiveProfile();
+        g_pGame->pFrontend->GetPoliceCareerMenu().RefreshActiveProfile();
         if (HasActivePoliceCareer())
         {
-            const auto policeState = m_policeCareerProfile.State();
+            const auto policeState = m_policeCareerProfile.GetState();
             const auto result = m_frontendCareer.IssueUnlockedPoliceFleet(
-                policeState.ServiceBin(),
+                policeState.GetServiceBin(),
                 policeState.nSelectedServiceCar,
                 policeState.nSelectedRacerCar
             );
@@ -103,7 +103,7 @@ void CCareerSystem::PrepareCarList(void* package)
         else
         {
             const bool hasPoliceProfile = m_policeCareerProfile.HasActivePoliceProfile();
-            const auto policeState = hasPoliceProfile ? m_policeCareerProfile.State() : CPoliceCareerProfile::SState{};
+            const auto policeState = hasPoliceProfile ? m_policeCareerProfile.GetState() : CPoliceCareerProfile::SState{};
             const auto result = m_frontendCareer.HidePoliceFleetFromCareer(
                 policeState.nSelectedRacerCar,
                 policeState.nSelectedServiceCar
@@ -147,9 +147,9 @@ void CCareerSystem::PrepareCarList(void* package)
 void CCareerSystem::OnCarSelectRefresh(void* self)
 {
     pGarage->PrepareRefresh(self);
-    if (g_pGame->pPlatform->Hooks().m_pCarSelectRefresh)
+    if (g_pGame->pPlatform->GetHooks().m_pCarSelectRefresh)
     {
-        g_pGame->pPlatform->Hooks().m_pCarSelectRefresh(self);
+        g_pGame->pPlatform->GetHooks().m_pCarSelectRefresh(self);
     }
     pGarage->OnRefresh(self);
 }
@@ -170,15 +170,15 @@ void CCareerSystem::OnCarSelectNotify(
     if (message == game::feng_message::SellCar && HasActivePoliceCareer()
         && g_pGame->pPlatform->pMemory->IsReadable(self, game::layout::CarSelectSelectedNodeExtent))
     {
-        auto* selected = game::Field<void*>(self, game::layout::CarSelectSelectedNode);
+        auto* selected = game::GetField<void*>(self, game::layout::CarSelectSelectedNode);
         if (g_pGame->pPlatform->pMemory->IsReadable(selected, game::layout::CarSelectNodeSize))
         {
-            soldKey = game::Field<std::uint32_t>(selected, game::layout::CarSelectNodeKey);
+            soldKey = game::GetField<std::uint32_t>(selected, game::layout::CarSelectNodeKey);
         }
     }
-    if (g_pGame->pPlatform->Hooks().m_pCarSelectNotify)
+    if (g_pGame->pPlatform->GetHooks().m_pCarSelectNotify)
     {
-        g_pGame->pPlatform->Hooks().m_pCarSelectNotify(self, message, object, param1, param2);
+        g_pGame->pPlatform->GetHooks().m_pCarSelectNotify(self, message, object, param1, param2);
     }
     // Native keys can be reused after a sale. Only clear statistics when
     // the confirmed sale actually removed the service-car record.
@@ -202,9 +202,9 @@ bool CCareerSystem::PreparePoliceBranch()
     {
         return false;
     }
-    const auto state = m_policeCareerProfile.State();
+    const auto state = m_policeCareerProfile.GetState();
     const auto result = m_frontendCareer.IssueUnlockedPoliceFleet(
-        state.ServiceBin(), state.nSelectedServiceCar, state.nSelectedRacerCar);
+        state.GetServiceBin(), state.nSelectedServiceCar, state.nSelectedRacerCar);
     if (!result.garageReady)
     {
         char message[192]{};
@@ -226,7 +226,7 @@ bool CCareerSystem::PreparePoliceBranch()
 void CCareerSystem::RestoreRacerBranch()
 {
     const bool hasProfile = m_policeCareerProfile.HasActivePoliceProfile();
-    const auto state = hasProfile ? m_policeCareerProfile.State() : CPoliceCareerProfile::SState{};
+    const auto state = hasProfile ? m_policeCareerProfile.GetState() : CPoliceCareerProfile::SState{};
     const auto result = m_frontendCareer.HidePoliceFleetFromCareer(state.nSelectedRacerCar, state.nSelectedServiceCar);
     if (!result.profileUnavailable && hasProfile)
     {

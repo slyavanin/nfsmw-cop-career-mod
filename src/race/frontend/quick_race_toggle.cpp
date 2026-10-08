@@ -12,7 +12,7 @@ namespace qr = mw05::quick_race_options;
 namespace
 {
 template <class T>
-T Native(std::uintptr_t address)
+T ResolveNativeAddress(std::uintptr_t address)
 {
     return reinterpret_cast<T>(GameMemory::Rebase(address));
 }
@@ -22,7 +22,7 @@ void SetLiteral(void* node, const char* text)
     const CFEText label(static_cast<native::FEText*>(node));
     if (label.IsValid() && text)
     {
-        Native<void(CPA_CDECL*)(void*, std::uint32_t)>(qr::SetTextLanguageHash)(node, 0u);
+        ResolveNativeAddress<void(CPA_CDECL*)(void*, std::uint32_t)>(qr::SetTextLanguageHash)(node, 0u);
         label.SetText(text);
     }
 }
@@ -35,12 +35,12 @@ bool QuickRaceToggleView::IsValid() const
 
 void QuickRaceToggleView::MarkChanged() const
 {
-    game::Field<std::uint8_t>(m_object, qr::Changed) = 1u;
+    game::GetField<std::uint8_t>(m_object, qr::Changed) = 1u;
 }
 
 void QuickRaceToggleView::SetText(const char* label, const char* value) const
 {
-    SetLiteral(game::Field<void*>(m_object, qr::Label), label);
-    SetLiteral(game::Field<void*>(m_object, qr::Value), value);
+    SetLiteral(game::GetField<void*>(m_object, qr::Label), label);
+    SetLiteral(game::GetField<void*>(m_object, qr::Value), value);
 }
 } // namespace cpa::nfs

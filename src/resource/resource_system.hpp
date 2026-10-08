@@ -11,12 +11,12 @@ public:
     CResourceSystem(const CResourceSystem&) = delete;
     CResourceSystem& operator=(const CResourceSystem&) = delete;
 
-    CLzcResourceLoader& Loader()
+    CLzcResourceLoader& GetLoader()
     {
         return m_loader;
     }
 
-    const CLzcResourceLoader& Loader() const
+    const CLzcResourceLoader& GetLoader() const
     {
         return m_loader;
     }

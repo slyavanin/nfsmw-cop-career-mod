@@ -37,34 +37,34 @@ namespace cpa::career
 {
 constexpr std::uint32_t invalidKey = game::car_record::InvalidKey;
 
-static void* NativeProfile()
+static void* GetNativeProfile()
 {
     return nfs::FrontendDatabaseView::Get().GetUserProfile().GetNativeObject();
 }
 
-bool CPoliceGarage::Active()
+bool CPoliceGarage::IsActive()
 {
     return menu && g_pGame->pCareer->HasActivePoliceCareer();
 }
 
-bool CPoliceGarage::Dealer()
+bool CPoliceGarage::IsDealer()
 {
-    return Active() && nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::PoliceDealer);
+    return IsActive() && nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::PoliceDealer);
 }
 
-static const char* Package(void* screen)
+static const char* GetPackage(void* screen)
 {
     return nfs::CarSelectView(screen).GetPackageName();
 }
 
-static std::uint32_t SelectedKey(void* screen)
+static std::uint32_t GetSelectedKey(void* screen)
 {
     return nfs::CarSelectView(screen).GetSelectedKey();
 }
 
 static bool HasReplacementServiceCar(void* screen)
 {
-    const auto selected = SelectedKey(screen);
+    const auto selected = GetSelectedKey(screen);
     if (selected == invalidKey)
     {
         return false;
@@ -72,7 +72,7 @@ static bool HasReplacementServiceCar(void* screen)
     // The owned selector includes undercover cars as well as fleet models.
     auto entries = nfs::CarSelectView(screen).GetEntries();
     nfs::CarSelectEntry entry{};
-    while (entries.Next(entry))
+    while (entries.ReadNext(entry))
     {
         if (entry.key != selected && entry.key != invalidKey && !entry.locked)
         {
@@ -87,7 +87,7 @@ using BuildList = void(CPA_THISCALL*)(void*);
 bool CPoliceGarage::OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price)
 {
     auto& garage = *g_pGame->pCareer->pGarage;
-    if (!garage.installed || !garage.Dealer() || !record.CanReadKey() || CFrontendCareer::ActivePoliceVehicleIndex(
+    if (!garage.installed || !garage.IsDealer() || !record.CanReadKey() || CFrontendCareer::GetActivePoliceVehicleIndex(
             record.GetKey()
         ) >= kPoliceFleetVehicleCount)
     {
@@ -100,7 +100,7 @@ bool CPoliceGarage::OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& p
 bool CPoliceGarage::OverridePartPrice(nfs::CarCustomizeManagerView, nfs::SelectablePartView, int& price)
 {
     auto& garage = *g_pGame->pCareer->pGarage;
-    if (!garage.installed || !garage.Active() || !nfs::FrontendDatabaseView::Get().HasMenuMode(
+    if (!garage.installed || !garage.IsActive() || !nfs::FrontendDatabaseView::Get().HasMenuMode(
             game::frontend_mode::MainMenuSubA
         ))
     {
@@ -112,14 +112,14 @@ bool CPoliceGarage::OverridePartPrice(nfs::CarCustomizeManagerView, nfs::Selecta
 
 void CPoliceGarage::BuildDealerList(void* screen)
 {
-    if (!installed || !Dealer() || !Package(screen))
+    if (!installed || !IsDealer() || !GetPackage(screen))
     {
-        reinterpret_cast<BuildList>(g_pGame->pPlatform->HookInstaller().Garage().listHook.trampoline)(screen);
+        reinterpret_cast<BuildList>(g_pGame->pPlatform->GetHookInstaller().GetGarage().listHook.trampoline)(screen);
         return;
     }
     const nfs::CarSelectView selector(screen);
     const auto keys = career->PreparePoliceDealerCatalog();
-    const auto bin = profile->State().ServiceBin();
+    const auto bin = profile->GetState().GetServiceBin();
     std::array<nfs::CarSelectEntry, kPoliceFleetVehicleCount> entries{};
     std::size_t availableCount = 0;
     std::uint32_t missingMask = 0;
@@ -130,7 +130,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
     {
         order[i] = i;
     }
-    const auto& vehicles = g_pGame->pCareer->pFleet->Vehicles();
+    const auto& vehicles = g_pGame->pCareer->pFleet->GetVehicles();
     std::stable_sort(
         order.begin(),
         order.end(),
@@ -174,7 +174,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
     selector.RestoreSelection(availableCount);
 }
 
-const char* CPoliceGarage::Text(const char* english, const wchar_t* russian, char* buffer, int size)
+const char* CPoliceGarage::GetText(const char* english, const wchar_t* russian, char* buffer, int size)
 {
     lstrcpynA(buffer, english, size);
     const auto& language = *g_pGame->pFrontend->pLanguage;
@@ -185,12 +185,12 @@ const char* CPoliceGarage::Text(const char* english, const wchar_t* russian, cha
     return buffer;
 }
 
-static void* CPA_FASTCALL Sms(void* nativeCareer, void*, unsigned id)
+static void* CPA_FASTCALL GetSms(void* nativeCareer, void*, unsigned id)
 {
     return g_pGame->pPhone->FindMessage(nativeCareer, id);
 }
 
-static const char* CPA_FASTCALL Localized(void* nativeContext, std::uint32_t key)
+static const char* CPA_FASTCALL GetLocalized(void* nativeContext, std::uint32_t key)
 {
     return g_pGame->pFrontend->pLanguage->FindText(key, nativeContext);
 }
@@ -210,7 +210,7 @@ bool CPoliceGarage::Install(
     profile = &p;
     career = &c;
     logMessage = logger;
-    auto& messages = g_pGame->pCareer->PromotionMessages();
+    auto& messages = g_pGame->pCareer->GetPromotionMessages();
     // Register both providers before making any native entry point reachable.
     if (!messages.Bind(*profile, *g_pGame->pCareer, *g_pGame->pPhone, *g_pGame->pFrontend->pLanguage))
     {
@@ -233,12 +233,12 @@ bool CPoliceGarage::Install(
         }
         return false;
     }
-    auto& hooks = g_pGame->pPlatform->HookInstaller().Garage();
+    auto& hooks = g_pGame->pPlatform->GetHookInstaller().GetGarage();
     if (!hooks.Install(
         logger,
         reinterpret_cast<const void*>(&HookBuildDealerList),
-        reinterpret_cast<const void*>(&Sms),
-        reinterpret_cast<const void*>(&Localized),
+        reinterpret_cast<const void*>(&GetSms),
+        reinterpret_cast<const void*>(&GetLocalized),
         kPromotionMessageEnd - 1u
     ))
     {
@@ -269,12 +269,12 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
     {
         return false;
     }
-    if (g_pGame->pFrontend->pDialog->HandleResponse(Package(screen), screen, message)) return true;
+    if (g_pGame->pFrontend->pDialog->HandleResponse(GetPackage(screen), screen, message)) return true;
     if (GuardServiceVehicleSale(screen, message) || HandleNotice(screen, message))
     {
         return true;
     }
-    if (!Dealer() || !Package(screen))
+    if (!IsDealer() || !GetPackage(screen))
     {
         return false;
     }
@@ -297,7 +297,7 @@ bool CPoliceGarage::GuardServiceVehicleSale(void* screen, std::uint32_t message)
     // Showcase, so neither that input nor its queued request is a sale guard.
     // Native 0x007C1F45 credits cash and deletes the record before selecting
     // the next car; validate the current list immediately before that branch.
-    if (Active() && !Dealer() && Package(screen) && message == game::feng_message::SellCar && !HasReplacementServiceCar(
+    if (IsActive() && !IsDealer() && GetPackage(screen) && message == game::feng_message::SellCar && !HasReplacementServiceCar(
             screen
         ))
     {
@@ -312,8 +312,8 @@ bool CPoliceGarage::GuardServiceVehicleSale(void* screen, std::uint32_t message)
             noticeScreen = screen;
             nfs::OkDialog dialog;
             dialog.id = "last_service_vehicle";
-            dialog.ownerPackage = Package(screen);
-            dialog.text = Text(
+            dialog.ownerPackage = GetPackage(screen);
+            dialog.text = GetText(
                     "You cannot sell your last available service vehicle.",
                     L"Нельзя продать последний доступный автомобиль для службы.",
                     text,
@@ -323,7 +323,7 @@ bool CPoliceGarage::GuardServiceVehicleSale(void* screen, std::uint32_t message)
             dialog.onDismiss = dialog.onOk;
             dialog.onInvalidated = [this] { noticeOpen = false; };
             const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowOk(dialog);
-            noticeOpen = dialogRequest.Accepted();
+            noticeOpen = dialogRequest.IsAccepted();
         }
         return true;
     }
@@ -342,8 +342,8 @@ bool CPoliceGarage::HandleNotice(void* screen, std::uint32_t message)
 
 bool CPoliceGarage::MatchesAcquisition(void* screen, const PendingVehicleAcquisition& request)
 {
-    return request.key != invalidKey && Dealer() && screen == request.screen && NativeProfile() == request.nativeProfile
-           && profile->ActiveIdentity() == request.identity && SelectedKey(screen) == request.key;
+    return request.key != invalidKey && IsDealer() && screen == request.screen && GetNativeProfile() == request.nativeProfile
+           && profile->GetActiveIdentity() == request.identity && GetSelectedKey(screen) == request.key;
 }
 
 bool CPoliceGarage::ConfirmVehicleAcquisition(void* screen)
@@ -360,17 +360,17 @@ bool CPoliceGarage::ConfirmVehicleAcquisition(void* screen)
     {
         return true;
     }
-    const auto index = CFrontendCareer::ActivePoliceVehicleIndex(key);
-    const auto state = profile->State();
+    const auto index = CFrontendCareer::GetActivePoliceVehicleIndex(key);
+    const auto state = profile->GetState();
     if (index >= kPoliceFleetVehicleCount || !g_pGame->pCareer->pFleet->IsUnlocked(
-            state.ServiceBin(),
-            g_pGame->pCareer->pFleet->Vehicles()[index]
+            state.GetServiceBin(),
+            g_pGame->pCareer->pFleet->GetVehicles()[index]
         ))
     {
         return true;
     }
     const auto result = career->IssueUnlockedPoliceFleet(
-        state.ServiceBin(),
+        state.GetServiceBin(),
         state.nSelectedServiceCar,
         state.nSelectedRacerCar,
         index
@@ -384,15 +384,15 @@ bool CPoliceGarage::ConfirmVehicleAcquisition(void* screen)
     noticeScreen = screen;
     nfs::OkDialog dialog;
     dialog.id = "vehicle_acquisition_result";
-    dialog.ownerPackage = Package(screen);
+    dialog.ownerPackage = GetPackage(screen);
     dialog.text = acquired
-            ? Text(
+            ? GetText(
                 "Vehicle added to your garage. Price: $0.",
                 L"Автомобиль доступен в вашем гараже. Стоимость: 0.",
                 text,
                 sizeof(text)
             )
-            : Text(
+            : GetText(
                 "The vehicle could not be acquired. Check garage capacity.",
                 L"Не удалось получить автомобиль. Проверьте наличие места в гараже.",
                 text,
@@ -402,7 +402,7 @@ bool CPoliceGarage::ConfirmVehicleAcquisition(void* screen)
     dialog.onDismiss = dialog.onOk;
     dialog.onInvalidated = [this] { noticeOpen = false; };
     const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowOk(dialog);
-    noticeOpen = dialogRequest.Accepted();
+    noticeOpen = dialogRequest.IsAccepted();
     OnRefresh(screen);
     return true;
 }
@@ -413,20 +413,20 @@ bool CPoliceGarage::RequestVehicleAcquisition(void* screen)
     {
         return true;
     }
-    const auto key = SelectedKey(screen);
-    const auto index = CFrontendCareer::ActivePoliceVehicleIndex(key);
+    const auto key = GetSelectedKey(screen);
+    const auto index = CFrontendCareer::GetActivePoliceVehicleIndex(key);
     static constexpr std::size_t kTextCapacity = 256;
     char text[kTextCapacity]{};
     if (index >= kPoliceFleetVehicleCount || !g_pGame->pCareer->pFleet->IsUnlocked(
-            profile->State().ServiceBin(),
-            g_pGame->pCareer->pFleet->Vehicles()[index]
+            profile->GetState().GetServiceBin(),
+            g_pGame->pCareer->pFleet->GetVehicles()[index]
         ))
     {
         noticeScreen = screen;
         nfs::OkDialog dialog;
         dialog.id = "service_promotion_required";
-        dialog.ownerPackage = Package(screen);
-        dialog.text = Text(
+        dialog.ownerPackage = GetPackage(screen);
+        dialog.text = GetText(
                 "This vehicle requires a service promotion.",
                 L"Для получения этого автомобиля необходимо повышение по службе.",
                 text,
@@ -436,23 +436,23 @@ bool CPoliceGarage::RequestVehicleAcquisition(void* screen)
         dialog.onDismiss = dialog.onOk;
         dialog.onInvalidated = [this] { noticeOpen = false; };
         const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowOk(dialog);
-        noticeOpen = dialogRequest.Accepted();
+        noticeOpen = dialogRequest.IsAccepted();
         return true;
     }
     pendingAcquisition.screen = screen;
-    pendingAcquisition.nativeProfile = NativeProfile();
-    pendingAcquisition.identity = profile->ActiveIdentity();
+    pendingAcquisition.nativeProfile = GetNativeProfile();
+    pendingAcquisition.identity = profile->GetActiveIdentity();
     pendingAcquisition.key = key;
     nfs::YesNoDialog dialog;
     dialog.id = "acquire_service_vehicle";
-    dialog.ownerPackage = Package(screen);
-    dialog.text = Text("Acquire this service vehicle for $0?", L"Получить этот служебный автомобиль за 0?", text, sizeof(text));
+    dialog.ownerPackage = GetPackage(screen);
+    dialog.text = GetText("Acquire this service vehicle for $0?", L"Получить этот служебный автомобиль за 0?", text, sizeof(text));
     dialog.onYes = [this](void* owner) { ConfirmVehicleAcquisition(owner); };
     dialog.onNo = [this](void*) { pendingAcquisition = {}; };
     dialog.onDismiss = dialog.onNo;
     dialog.onInvalidated = [this] { pendingAcquisition = {}; };
     const auto dialogRequest = g_pGame->pFrontend->pDialog->ShowYesNo(dialog);
-    if (!dialogRequest.Accepted())
+    if (!dialogRequest.IsAccepted())
     {
         pendingAcquisition = {};
     }
@@ -461,22 +461,22 @@ bool CPoliceGarage::RequestVehicleAcquisition(void* screen)
 
 void CPoliceGarage::PrepareRefresh(void* screen)
 {
-    if (!installed || !Active() || !Package(screen) || !g_pGame->pPlatform->pMemory->IsReadable(
+    if (!installed || !IsActive() || !GetPackage(screen) || !g_pGame->pPlatform->pMemory->IsReadable(
             screen,
             game::layout::CarSelectSelectedNodeExtent
         ))
     {
         return;
     }
-    const auto index = CFrontendCareer::ActivePoliceVehicleIndex(SelectedKey(screen));
+    const auto index = CFrontendCareer::GetActivePoliceVehicleIndex(GetSelectedKey(screen));
     if (index >= kPoliceFleetVehicleCount)
     {
         return;
     }
     nfs::CarSelectView(screen).SetSelectedLocked(
-        Dealer() && !g_pGame->pCareer->pFleet->IsUnlocked(
-            profile->State().ServiceBin(),
-            g_pGame->pCareer->pFleet->Vehicles()[index]
+        IsDealer() && !g_pGame->pCareer->pFleet->IsUnlocked(
+            profile->GetState().GetServiceBin(),
+            g_pGame->pCareer->pFleet->GetVehicles()[index]
         )
     );
 }
@@ -487,18 +487,18 @@ void CPoliceGarage::OnRefresh(void* screen)
     {
         return;
     }
-    const char* packageName = Package(screen);
+    const char* packageName = GetPackage(screen);
     if (!packageName)
     {
         return;
     }
-    if (!Active())
+    if (!IsActive())
     {
         return;
     }
     if (lstrcmpiA(packageName, "Car_Select.fng") == 0)
     {
-        displayedCarKey = SelectedKey(screen);
+        displayedCarKey = GetSelectedKey(screen);
         PresentVehicleArrests(displayedCarKey);
     }
     if (noticeScreen != screen)
@@ -506,27 +506,27 @@ void CPoliceGarage::OnRefresh(void* screen)
         noticeOpen = false;
     }
     if (pendingAcquisition.key != invalidKey && (
-            pendingAcquisition.screen != screen || NativeProfile() != pendingAcquisition.nativeProfile))
+            pendingAcquisition.screen != screen || GetNativeProfile() != pendingAcquisition.nativeProfile))
     {
         pendingAcquisition = {};
     }
     auto package = g_pGame->pFrontend->GetPackage(packageName);
-    if (Dealer())
+    if (IsDealer())
     {
         package.SetLiteralTextNode(game::garage_widget::DealerPrice, "0");
     }
-    const auto index = CFrontendCareer::ActivePoliceVehicleIndex(SelectedKey(screen));
+    const auto index = CFrontendCareer::GetActivePoliceVehicleIndex(GetSelectedKey(screen));
     if (index < kPoliceFleetVehicleCount)
     {
-        const bool locked = Dealer() && !g_pGame->pCareer->pFleet->IsUnlocked(
-                                profile->State().ServiceBin(),
-                                g_pGame->pCareer->pFleet->Vehicles()[index]
+        const bool locked = IsDealer() && !g_pGame->pCareer->pFleet->IsUnlocked(
+                                profile->GetState().GetServiceBin(),
+                                g_pGame->pCareer->pFleet->GetVehicles()[index]
                             );
         char text[256]{};
         package.SetLiteralTextNode(
             game::garage_widget::DealerUnlockText,
             locked
-                ? Text(
+                ? GetText(
                     "Unlocks after a service promotion",
                     L"Открывается после повышения по службе",
                     text,
@@ -539,7 +539,7 @@ void CPoliceGarage::OnRefresh(void* screen)
 
 std::uint32_t CPoliceGarage::RecordCurrentVehicleArrest(float heat)
 {
-    if (!installed || !Active() || g_pGame->pRace->GetStatus().GetContext() != nfs::RaceContext::Career)
+    if (!installed || !IsActive() || g_pGame->pRace->GetStatus().GetContext() != nfs::RaceContext::Career)
     {
         return 0u;
     }
@@ -579,7 +579,7 @@ void CPA_FASTCALL CPoliceGarage::HookBuildDealerList(void* screen, void*)
 
 void CPoliceGarage::PresentVehicleArrests(std::uint32_t key)
 {
-    if (!installed || !Active() || Dealer())
+    if (!installed || !IsActive() || IsDealer())
     {
         return;
     }
@@ -598,9 +598,9 @@ void CPoliceGarage::PresentVehicleArrests(std::uint32_t key)
     char label[kLabelCapacity]{};
     static constexpr std::size_t kCountCapacity = 24;
     char count[kCountCapacity]{};
-    const auto arrests = key != invalidKey ? profile->VehicleArrests(key) : 0u;
+    const auto arrests = key != invalidKey ? profile->GetVehicleArrests(key) : 0u;
     std::snprintf(count, sizeof(count), "%lu", static_cast<unsigned long>(arrests));
-    package.SetLiteralTextNode(game::garage_widget::BountyLabel, Text("Arrests:", L"Аресты:", label, sizeof(label)));
+    package.SetLiteralTextNode(game::garage_widget::BountyLabel, GetText("Arrests:", L"Аресты:", label, sizeof(label)));
     package.SetLiteralTextNode(game::garage_widget::BountyValue, count);
 }
 } // namespace cpa::career

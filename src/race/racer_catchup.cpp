@@ -23,10 +23,10 @@ using Profile = game::mw05::RacerCatchup;
 // take only ECX and end with RET (409379/409381, 433429/433431, 4093DC/4093F8).
 using GetRating = float(CPA_THISCALL*)(void*);
 
-float WithoutCatchup(void* nativeInterface, std::uintptr_t address, std::size_t correctionOffset)
+float CalculateWithoutCatchup(void* nativeInterface, std::uintptr_t address, std::size_t correctionOffset)
 {
     const auto original = reinterpret_cast<GetRating>(GameMemory::Rebase(address));
-    if (!g_pGame->pPursuit->PoliceRuntimeHooksActive() || !g_pGame->pRace->PoliceArrestRaceActive() || !
+    if (!g_pGame->pPursuit->ArePoliceRuntimeHooksActive() || !g_pGame->pRace->IsPoliceArrestRaceActive() || !
         GameMemory::IsReadable(nativeInterface, correctionOffset + sizeof(float)))
     {
         return original(nativeInterface);
@@ -47,17 +47,17 @@ float WithoutCatchup(void* nativeInterface, std::uintptr_t address, std::size_t 
 
 float CPA_THISCALL GetSkill(void* ai)
 {
-    return WithoutCatchup(ai, Profile::GetSkill, Profile::AiGlueSkill);
+    return CalculateWithoutCatchup(ai, Profile::GetSkill, Profile::AiGlueSkill);
 }
 
 float CPA_THISCALL GetShortcutSkill(void* ai)
 {
-    return WithoutCatchup(ai, Profile::GetShortcutSkill, Profile::AiGlueOutput);
+    return CalculateWithoutCatchup(ai, Profile::GetShortcutSkill, Profile::AiGlueOutput);
 }
 
 float CPA_THISCALL GetCatchupCheat(void* cheater)
 {
-    return WithoutCatchup(cheater, Profile::GetCatchupCheat, Profile::CheaterGlueSkill);
+    return CalculateWithoutCatchup(cheater, Profile::GetCatchupCheat, Profile::CheaterGlueSkill);
 }
 }
 

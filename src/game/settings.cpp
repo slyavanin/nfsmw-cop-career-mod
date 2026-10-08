@@ -147,8 +147,8 @@ Settings SettingsLoader::Read()
     Settings settings{};
     for (std::size_t index = 0; index < settings.cases.size(); ++index)
     {
-        settings.cases[index] = PoliceCampaignDirector::MilestoneRequirements(
-            PoliceCampaignDirector::Cases()[index].nActiveBin
+        settings.cases[index] = PoliceCampaignDirector::GetMilestoneRequirements(
+            PoliceCampaignDirector::GetCases()[index].nActiveBin
         );
     }
     char casesFile[MAX_PATH]{};
@@ -162,7 +162,7 @@ Settings SettingsLoader::Read()
     {
         for (std::size_t index = 0; index < settings.cases.size(); ++index)
         {
-            const auto& definition = PoliceCampaignDirector::Cases()[index];
+            const auto& definition = PoliceCampaignDirector::GetCases()[index];
             auto& value = settings.cases[index];
             const auto read = [&](const char* key, unsigned fallback, unsigned low, unsigned high)
             {
@@ -603,12 +603,12 @@ FleetSettings ReadFleetSettings()
 {
     constexpr const char* fleetFile = "SCRIPTS\\CopPlayerAlly\\Config\\PoliceCareer\\Fleet.ini";
     FleetSettings result;
-    result.defaults = g_pGame->pCareer->pFleet->DefaultConfiguration();
+    result.defaults = g_pGame->pCareer->pFleet->GetDefaultConfiguration();
     for (auto& vehicle : result.defaults.vehicles)
     {
         vehicle.rankIndex = static_cast<std::uint8_t>(std::min<std::size_t>(
             vehicle.rankIndex,
-            g_pGame->pCareer->pProgression->Ranks().size() - 1
+            g_pGame->pCareer->pProgression->GetRanks().size() - 1
         ));
     }
     result.configuration = result.defaults;
@@ -648,7 +648,7 @@ FleetSettings ReadFleetSettings()
         if (rank[0])
         {
             bool found = false;
-            for (std::size_t j = 0; j < g_pGame->pCareer->pProgression->Ranks().size(); ++j)
+            for (std::size_t j = 0; j < g_pGame->pCareer->pProgression->GetRanks().size(); ++j)
             {
                 char name[32]{};
                 std::snprintf(name, sizeof(name), "Rank%u", static_cast<unsigned>(j + 1));
@@ -777,12 +777,12 @@ PerformanceSettings ReadPerformanceSettings()
         "Nitrous"
     };
     PerformanceSettings result;
-    result.defaults = career::CPolicePerformance::DefaultConfiguration();
+    result.defaults = career::CPolicePerformance::GetDefaultConfiguration();
     result.configuration = result.defaults;
 
     for (std::size_t type = 0; type < result.configuration.rankIndices.size(); ++type)
     {
-        const int packages = nfs::PerformancePackageCount(static_cast<nfs::PerformancePartType>(type));
+        const int packages = nfs::GetPerformancePackageCount(static_cast<nfs::PerformancePartType>(type));
         for (int level = 1; level <= packages; ++level)
         {
             char key[32]{};
@@ -800,7 +800,7 @@ PerformanceSettings ReadPerformanceSettings()
                 continue;
             }
             bool found = false;
-            for (std::size_t j = 0; j < PoliceCareerProgression::Ranks().size(); ++j)
+            for (std::size_t j = 0; j < PoliceCareerProgression::GetRanks().size(); ++j)
             {
                 char name[32]{};
                 std::snprintf(name, sizeof(name), "Rank%u", static_cast<unsigned>(j + 1));

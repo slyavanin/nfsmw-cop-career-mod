@@ -41,21 +41,17 @@ public:
     void ReplaceTargets(const PursuitTarget* targets, int count);
     PursuitTarget* GetTargets();
     int GetTargetCount() const;
-    int& TargetCount();
+    int& GetTargetCount();
     PursuitTarget* FindTarget(native::ISimable* pSimable);
     const PursuitTarget* FindTarget(native::ISimable* simable) const;
-    native::ISimable*& FocusTarget();
-    DWORD& NextRetargetTime();
+    native::ISimable*& GetFocusTarget();
+    DWORD& GetNextRetargetTime();
     SPolicePursuitDetection& GetDetection();
     const PursuitTarget* GetTargets() const
     {
         return m_targets;
     }
-    int TargetCount() const
-    {
-        return m_nTargetCount;
-    }
-    native::ISimable* FocusTarget() const
+    native::ISimable* GetFocusTarget() const
     {
         return m_pFocusTarget;
     }

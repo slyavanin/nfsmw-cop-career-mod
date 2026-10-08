@@ -19,9 +19,9 @@ bool SoundAIView::ReadVoiceActors(VoiceActorPair** begin, VoiceActorPair** end) 
         return false;
     }
 
-    auto* first = game::Field<VoiceActorPair*>(soundAi, game::layout::SoundAiActorMapBegin);
-    auto* last = game::Field<VoiceActorPair*>(soundAi, game::layout::SoundAiActorMapEnd);
-    auto* capacity = game::Field<VoiceActorPair*>(soundAi, game::layout::SoundAiActorMapCapacity);
+    auto* first = game::GetField<VoiceActorPair*>(soundAi, game::layout::SoundAiActorMapBegin);
+    auto* last = game::GetField<VoiceActorPair*>(soundAi, game::layout::SoundAiActorMapEnd);
+    auto* capacity = game::GetField<VoiceActorPair*>(soundAi, game::layout::SoundAiActorMapCapacity);
     if (!first && !last && !capacity)
     {
         if (begin)
@@ -62,20 +62,20 @@ bool SoundAIView::ReadVoiceActors(VoiceActorPair** begin, VoiceActorPair** end) 
 
 float SoundAIView::GetNearestCopDistance() const
 {
-    return game::Field<float>(m_object, game::layout::SoundAiNearestCopDistance);
+    return game::GetField<float>(m_object, game::layout::SoundAiNearestCopDistance);
 }
 
 int SoundAIView::GetCopObservationCount() const
 {
-    return game::Field<std::uint16_t>(m_object, game::layout::SoundAiCopObservationCount);
+    return game::GetField<std::uint16_t>(m_object, game::layout::SoundAiCopObservationCount);
 }
 
 float SoundAIView::GetSpeedMph() const
 {
-    return game::Field<float>(m_object, game::layout::SoundAiPerpSpeedMph);
+    return game::GetField<float>(m_object, game::layout::SoundAiPerpSpeedMph);
 }
 
-SoundAIView SoundAIView::FromActivity(native::IActivity* activity)
+SoundAIView SoundAIView::CreateFromActivity(native::IActivity* activity)
 {
     if (!IsSupportedActivity(activity))
     {
@@ -136,19 +136,19 @@ native::IActivity* SoundAIView::GetActivity() const
 void SoundAIView::AddCop(native::IVehicle* vehicle) const
 {
     using Call = void(CPA_THISCALL*)(void*, void*);
-    GameMemory::RebasedFunction<Call>(game::address::function::SoundAiAddNewCop)(m_object, vehicle);
+    GameMemory::GetRebasedFunction<Call>(game::address::function::SoundAiAddNewCop)(m_object, vehicle);
 }
 
 void SoundAIView::RemoveCop(std::uint32_t actorId) const
 {
     using Call = void(CPA_THISCALL*)(void*, std::uint32_t);
-    GameMemory::RebasedFunction<Call>(game::address::function::SoundAiRemoveCop)(m_object, actorId);
+    GameMemory::GetRebasedFunction<Call>(game::address::function::SoundAiRemoveCop)(m_object, actorId);
 }
 
 bool SoundAIView::MakeLeader(native::EAXCop* actor) const
 {
     using Call = bool(CPA_THISCALL*)(void*, void*);
-    return GameMemory::RebasedFunction<Call>(game::address::function::SoundAiMakeLeader)(m_object, actor);
+    return GameMemory::GetRebasedFunction<Call>(game::address::function::SoundAiMakeLeader)(m_object, actor);
 }
 
 bool SoundAIView::ExchangeFreeVoice(EAXCopView actor, int wantedId) const
@@ -157,8 +157,8 @@ bool SoundAIView::ExchangeFreeVoice(EAXCopView actor, int wantedId) const
     {
         return false;
     }
-    auto* first = game::Field<int*>(m_object, game::mw05::SoundAI::VoiceBegin);
-    auto* last = game::Field<int*>(m_object, game::mw05::SoundAI::VoiceEnd);
+    auto* first = game::GetField<int*>(m_object, game::mw05::SoundAI::VoiceBegin);
+    auto* last = game::GetField<int*>(m_object, game::mw05::SoundAI::VoiceEnd);
     const auto bytes = reinterpret_cast<std::uintptr_t>(last) - reinterpret_cast<std::uintptr_t>(first);
     if (actor.GetVoiceId() <= 0 || !first || bytes > 64u || bytes % sizeof(int) || !
         GameMemory::IsReadable(first, bytes))
@@ -189,83 +189,83 @@ bool SoundAIView::ExchangeFreeVoice(EAXCopView actor, int wantedId) const
 
 native::SpeechDispatcher* SoundAIView::GetDispatcher() const
 {
-    return game::Field<native::SpeechDispatcher*>(m_object, game::layout::SoundAiDispatch);
+    return game::GetField<native::SpeechDispatcher*>(m_object, game::layout::SoundAiDispatch);
 }
 
 native::EAXCop* SoundAIView::GetLeader() const
 {
-    return game::Field<native::EAXCop*>(m_object, game::layout::SoundAiLeader);
+    return game::GetField<native::EAXCop*>(m_object, game::layout::SoundAiLeader);
 }
 
 native::EAXCop* SoundAIView::GetLatestCop() const
 {
-    return game::Field<native::EAXCop*>(m_object, game::layout::SoundAiLatestCop);
+    return game::GetField<native::EAXCop*>(m_object, game::layout::SoundAiLatestCop);
 }
 
 native::IPursuit* SoundAIView::GetPursuit() const
 {
-    return game::Field<native::IPursuit*>(m_object, game::layout::SoundAiPursuit);
+    return game::GetField<native::IPursuit*>(m_object, game::layout::SoundAiPursuit);
 }
 
 native::IPursuit* SoundAIView::GetAiPursuit() const
 {
-    return game::Field<native::IPursuit*>(m_object, game::layout::SoundAiAiPursuit);
+    return game::GetField<native::IPursuit*>(m_object, game::layout::SoundAiAiPursuit);
 }
 
 native::StrategyFlow* SoundAIView::GetStrategyFlow() const
 {
-    return game::Field<native::StrategyFlow*>(m_object, game::layout::SoundAiStrategyFlow);
+    return game::GetField<native::StrategyFlow*>(m_object, game::layout::SoundAiStrategyFlow);
 }
 
 native::RoadblockFlow* SoundAIView::GetRoadblockFlow() const
 {
-    return game::Field<native::RoadblockFlow*>(m_object, game::layout::SoundAiRoadblockFlow);
+    return game::GetField<native::RoadblockFlow*>(m_object, game::layout::SoundAiRoadblockFlow);
 }
 
 native::SetupFlow* SoundAIView::GetSetupFlow() const
 {
-    return game::Field<native::SetupFlow*>(m_object, game::layout::SoundAiSetupFlow);
+    return game::GetField<native::SetupFlow*>(m_object, game::layout::SoundAiSetupFlow);
 }
 
 std::uint32_t SoundAIView::GetFlags() const
 {
-    return game::Field<std::uint32_t>(m_object, game::layout::SoundAiFlags);
+    return game::GetField<std::uint32_t>(m_object, game::layout::SoundAiFlags);
 }
 
 int SoundAIView::GetFocus() const
 {
-    return game::Field<int>(m_object, game::layout::SoundAiFocus);
+    return game::GetField<int>(m_object, game::layout::SoundAiFocus);
 }
 
 int SoundAIView::GetPursuitState() const
 {
-    return game::Field<int>(m_object, game::layout::SoundAiPursuitState);
+    return game::GetField<int>(m_object, game::layout::SoundAiPursuitState);
 }
 
 void SoundAIView::SetPursuit(native::IPursuit* value) const
 {
-    game::Field<native::IPursuit*>(m_object, game::layout::SoundAiPursuit) = value;
+    game::GetField<native::IPursuit*>(m_object, game::layout::SoundAiPursuit) = value;
 }
 
 void SoundAIView::SetPursuitState(int value) const
 {
-    game::Field<int>(m_object, game::layout::SoundAiPursuitState) = value;
+    game::GetField<int>(m_object, game::layout::SoundAiPursuitState) = value;
 }
 
 void SoundAIView::SetFocus(int value) const
 {
-    game::Field<int>(m_object, game::layout::SoundAiFocus) = value;
+    game::GetField<int>(m_object, game::layout::SoundAiFocus) = value;
 }
 
 void SoundAIView::SetFlags(std::uint32_t value) const
 {
-    game::Field<std::uint32_t>(m_object, game::layout::SoundAiFlags) = value;
+    game::GetField<std::uint32_t>(m_object, game::layout::SoundAiFlags) = value;
 }
 
 bool SoundAIView::DescribeVehiclePaint(native::IVehicle* vehicle) const
 {
     using SoundAI = game::mw05::SoundAI;
-    auto*& description = game::Field<VehiclePaintDescription*>(m_object, SoundAI::PaintDescription);
+    auto*& description = game::GetField<VehiclePaintDescription*>(m_object, SoundAI::PaintDescription);
     if (!GameMemory::MatchesCode(SoundAI::DescribeVehiclePaint, SoundAI::DescribeVehiclePaintSignature) || !
         GameMemory::MatchesCode(SoundAI::Allocate, SoundAI::AllocateSignature))
     {
@@ -274,7 +274,7 @@ bool SoundAIView::DescribeVehiclePaint(native::IVehicle* vehicle) const
     if (!description)
     {
         // Use the allocator paired with SoundAI's native cleanup (652B00).
-        description = static_cast<VehiclePaintDescription*>(GameMemory::RebasedFunction<void*(CPA_CDECL*)(unsigned)>(
+        description = static_cast<VehiclePaintDescription*>(GameMemory::GetRebasedFunction<void*(CPA_CDECL*)(unsigned)>(
             SoundAI::Allocate
         )(sizeof(VehiclePaintDescription)));
     }
@@ -284,7 +284,7 @@ bool SoundAIView::DescribeVehiclePaint(native::IVehicle* vehicle) const
     }
     description->color = 0;
     description->flags = 0;
-    GameMemory::RebasedFunction<bool(CPA_THISCALL*)(void*, native::IVehicle*, VehiclePaintDescription*)>(
+    GameMemory::GetRebasedFunction<bool(CPA_THISCALL*)(void*, native::IVehicle*, VehiclePaintDescription*)>(
         SoundAI::DescribeVehiclePaint
     )(m_object, vehicle, description);
 
@@ -293,52 +293,52 @@ bool SoundAIView::DescribeVehiclePaint(native::IVehicle* vehicle) const
 
 void SoundAIView::SetHeat(int value) const
 {
-    game::Field<int>(m_object, game::layout::SoundAiHeat) = value;
+    game::GetField<int>(m_object, game::layout::SoundAiHeat) = value;
 }
 
 void SoundAIView::SetSpeedMph(float value) const
 {
-    game::Field<float>(m_object, game::layout::SoundAiPerpSpeedMph) = value;
+    game::GetField<float>(m_object, game::layout::SoundAiPerpSpeedMph) = value;
 }
 
 void SoundAIView::SetPosition(const Vector3& value) const
 {
-    game::Field<Vector3>(m_object, game::mw05::SoundAI::Position) = value;
+    game::GetField<Vector3>(m_object, game::mw05::SoundAI::Position) = value;
 }
 
 void SoundAIView::SetHeading(const Vector3& value) const
 {
-    game::Field<Vector3>(m_object, game::mw05::SoundAI::Heading) = value;
+    game::GetField<Vector3>(m_object, game::mw05::SoundAI::Heading) = value;
 }
 
 void SoundAIView::SetDirection(int value) const
 {
-    game::Field<int>(m_object, game::mw05::SoundAI::Direction) = value;
+    game::GetField<int>(m_object, game::mw05::SoundAI::Direction) = value;
 }
 
 void SoundAIView::SetStreet(int value) const
 {
-    game::Field<int>(m_object, game::mw05::SoundAI::Street) = value;
+    game::GetField<int>(m_object, game::mw05::SoundAI::Street) = value;
 }
 
 int SoundAIView::GetDirection() const
 {
-    return game::Field<int>(m_object, game::mw05::SoundAI::Direction);
+    return game::GetField<int>(m_object, game::mw05::SoundAI::Direction);
 }
 
 int SoundAIView::GetStreet() const
 {
-    return game::Field<int>(m_object, game::mw05::SoundAI::Street);
+    return game::GetField<int>(m_object, game::mw05::SoundAI::Street);
 }
 
 VehiclePaintDescription* SoundAIView::GetPaintDescription() const
 {
-    return game::Field<VehiclePaintDescription*>(m_object, game::mw05::SoundAI::PaintDescription);
+    return game::GetField<VehiclePaintDescription*>(m_object, game::mw05::SoundAI::PaintDescription);
 }
 
 void* SoundAIView::GetModelAttributes() const
 {
-    return game::Field<void*>(m_object, game::mw05::SoundAI::ModelAttributes);
+    return game::GetField<void*>(m_object, game::mw05::SoundAI::ModelAttributes);
 }
 
 bool EAXCopView::IsValid() const
@@ -394,15 +394,15 @@ bool EAXCopView::Report(const PoliceSpeechSpec& report, std::uint32_t argument, 
     }
     if (report.arguments == 0)
     {
-        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(report.method)(m_object);
+        GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*)>(report.method)(m_object);
     }
     else if (report.arguments == 1)
     {
-        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t)>(report.method)(m_object, argument);
+        GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t)>(report.method)(m_object, argument);
     }
     else
     {
-        GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t)>(report.method)(
+        GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t)>(report.method)(
             m_object,
             argument,
             secondArgument
@@ -419,7 +419,7 @@ bool EAXCopView::ReportLocation() const
     {
         return false;
     }
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(Profile::ReportLocation)(m_object);
+    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*)>(Profile::ReportLocation)(m_object);
     return true;
 }
 
@@ -459,7 +459,7 @@ bool EAXCopView::ReportManeuver(EPoliceSuspectManeuver maneuver) const
     {
         return false;
     }
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(preferredAddress)(m_object);
+    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*)>(preferredAddress)(m_object);
     return true;
 }
 
@@ -473,7 +473,7 @@ bool EAXCopView::RegainVisual() const
     {
         return false;
     }
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(game::address::function::EaxCopRegainVisual)(m_object);
+    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*)>(game::address::function::EaxCopRegainVisual)(m_object);
     return true;
 }
 
@@ -489,7 +489,7 @@ bool EAXCopView::CanReportArrest() const
 
 void EAXCopView::ReportArrest() const
 {
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(game::address::function::EaxCopReportArrest)(m_object);
+    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*)>(game::address::function::EaxCopReportArrest)(m_object);
 }
 
 bool EAXCopView::ExecuteStrategy() const
@@ -500,7 +500,7 @@ bool EAXCopView::ExecuteStrategy() const
     {
         return false;
     }
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*)>(Profile::ExecuteStrategy)(m_object);
+    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*)>(Profile::ExecuteStrategy)(m_object);
     return true;
 }
 
@@ -512,45 +512,45 @@ bool EAXCopView::AnnounceStrategy(int formation) const
     {
         return false;
     }
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, int)>(Profile::AnnounceStrategy)(m_object, formation);
+    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*, int)>(Profile::AnnounceStrategy)(m_object, formation);
     return true;
 }
 
 void EAXCopView::AttemptVehicleStop() const
 {
     using Call = void(CPA_THISCALL*)(void*);
-    GameMemory::RebasedFunction<Call>(game::address::function::EaxCopAttemptVehicleStop)(m_object);
+    GameMemory::GetRebasedFunction<Call>(game::address::function::EaxCopAttemptVehicleStop)(m_object);
 }
 
 int EAXCopView::GetVoiceId() const
 {
-    return game::Field<int>(m_object, game::layout::EaxCopState);
+    return game::GetField<int>(m_object, game::layout::EaxCopState);
 }
 
 void EAXCopView::SetVoiceId(int state) const
 {
-    game::Field<int>(m_object, game::layout::EaxCopState) = state;
+    game::GetField<int>(m_object, game::layout::EaxCopState) = state;
 }
 
 void EAXCopView::SetObservation(float distance, bool hasSight) const
 {
-    game::Field<float>(m_object, game::layout::EaxCopDistance) = distance;
-    game::Field<bool>(m_object, game::layout::EaxCopActive) = true;
-    game::Field<bool>(m_object, game::layout::EaxCopHasSight) = hasSight;
+    game::GetField<float>(m_object, game::layout::EaxCopDistance) = distance;
+    game::GetField<bool>(m_object, game::layout::EaxCopActive) = true;
+    game::GetField<bool>(m_object, game::layout::EaxCopHasSight) = hasSight;
 }
 
 bool EAXCopView::HasSight() const
 {
-    return game::Field<bool>(m_object, game::layout::EaxCopHasSight);
+    return game::GetField<bool>(m_object, game::layout::EaxCopHasSight);
 }
 
 void EAXCopView::SetSight(bool visible) const
 {
-    game::Field<bool>(m_object, game::layout::EaxCopHasSight) = visible;
+    game::GetField<bool>(m_object, game::layout::EaxCopHasSight) = visible;
 }
 
 void EAXCopView::SetActive(bool active) const
 {
-    game::Field<bool>(m_object, game::layout::EaxCopActive) = active;
+    game::GetField<bool>(m_object, game::layout::EaxCopActive) = active;
 }
 } // namespace cpa::nfs

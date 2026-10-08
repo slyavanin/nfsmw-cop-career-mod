@@ -71,5 +71,5 @@ struct PoliceSpeechSpec
 };
 
 const PoliceSpeechSpec& GetPoliceSpeechSpec(PoliceSpeechEvent event);
-const char* SpeechDeliveryName(SpeechDelivery result);
+const char* GetSpeechDeliveryName(SpeechDelivery result);
 }

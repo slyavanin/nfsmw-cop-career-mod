@@ -17,7 +17,7 @@ VoiceRegistryView VoiceRegistryView::Get()
 
 bool VoiceRegistryView::CanExchange() const
 {
-    return GameMemory::IsReadable(m_object, 8) && game::Field<void*>(m_object, Profile::VoiceRegistryEntries) &&
+    return GameMemory::IsReadable(m_object, 8) && game::GetField<void*>(m_object, Profile::VoiceRegistryEntries) &&
            GameMemory::MatchesCode(Profile::RegisterVoice, Profile::RegisterVoiceSignature) && GameMemory::MatchesCode(
                Profile::UnregisterVoice,
                Profile::UnregisterVoiceSignature
@@ -26,11 +26,11 @@ bool VoiceRegistryView::CanExchange() const
 
 void VoiceRegistryView::Register(int id) const
 {
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, int)>(Profile::RegisterVoice)(m_object, id);
+    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*, int)>(Profile::RegisterVoice)(m_object, id);
 }
 
 void VoiceRegistryView::Unregister(int id) const
 {
-    GameMemory::RebasedFunction<void(CPA_THISCALL*)(void*, int)>(Profile::UnregisterVoice)(m_object, id);
+    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*, int)>(Profile::UnregisterVoice)(m_object, id);
 }
 } // namespace cpa::nfs

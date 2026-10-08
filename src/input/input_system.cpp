@@ -5,13 +5,13 @@
 
 namespace cpa
 {
-EInputKey CInputSystem::FromVirtualKey(std::uint32_t virtualKey)
+EInputKey CInputSystem::ConvertFromVirtualKey(std::uint32_t virtualKey)
 {
     const UINT scan = MapVirtualKeyA(virtualKey, MAPVK_VK_TO_VSC_EX);
     return static_cast<EInputKey>((scan & 0x7F) | ((scan & 0xFF00) ? 0x80 : 0));
 }
 
-std::string CInputSystem::KeyName(EInputKey key)
+std::string CInputSystem::GetKeyName(EInputKey key)
 {
     const auto scan = static_cast<std::uint32_t>(key);
     if (!scan || scan > 255) return "-";

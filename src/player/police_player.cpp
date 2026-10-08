@@ -48,12 +48,12 @@ bool CPolicePlayer::IsBoundTo(const CVehicle& vehicle) const
 
 NFSPluginSDK::MW05::ISimable* CPolicePlayer::GetSimable() const
 {
-    return m_vehicle.NativeSimable();
+    return m_vehicle.GetNativeSimable();
 }
 
 NFSPluginSDK::MW05::IVehicle* CPolicePlayer::GetVehicle() const
 {
-    return m_vehicle.NativeVehicle();
+    return m_vehicle.GetNativeVehicle();
 }
 
 native::SimObject* CPolicePlayer::GetAIObject() const

@@ -14,20 +14,20 @@ bool RacerDriveTaskView::IsValid() const
 native::IVehicle* RacerDriveTaskView::GetVehicle() const
 {
     // 0x418DF0 stores the vehicle interface at task +0x3C.
-    return IsValid() ? game::Field<native::IVehicle*>(m_task, game::layout::RacerDriveTaskVehicle) : nullptr;
+    return IsValid() ? game::GetField<native::IVehicle*>(m_task, game::layout::RacerDriveTaskVehicle) : nullptr;
 }
 
 IRigidBodyView RacerDriveTaskView::GetRigidBody() const
 {
     // 0x42EEAC stores the result of Simable::GetRigidBody at task +0x48.
     return IRigidBodyView(
-        IsValid() ? game::Field<native::IRigidBody*>(m_task, game::layout::RacerDriveTaskRigidBody) : nullptr
+        IsValid() ? game::GetField<native::IRigidBody*>(m_task, game::layout::RacerDriveTaskRigidBody) : nullptr
     );
 }
 
 void RacerDriveTaskView::Update(float dt) const
 {
     using UpdateFn = void(CPA_THISCALL*)(void*, float);
-    GameMemory::RebasedFunction<UpdateFn>(game::address::function::RacerDriveTaskUpdate)(m_task, dt);
+    GameMemory::GetRebasedFunction<UpdateFn>(game::address::function::RacerDriveTaskUpdate)(m_task, dt);
 }
 } // namespace cpa::nfs

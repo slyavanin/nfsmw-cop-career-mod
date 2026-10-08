@@ -27,13 +27,13 @@ struct PendingPursuit
     std::uint32_t requestedAt = 0;
 } pending;
 
-bool Active()
+bool IsActive()
 {
     return g_pGame->pCareer->HasActivePoliceCareer()
-        && g_pGame->pCareer->PoliceCareerProfile().HasActivePoliceProfile();
+        && g_pGame->pCareer->GetPoliceCareerProfile().HasActivePoliceProfile();
 }
 
-std::string Text(const char* english, const wchar_t* russian)
+std::string GetText(const char* english, const wchar_t* russian)
 {
     char buffer[1024]{};
     const auto& language = *g_pGame->pFrontend->pLanguage;
@@ -44,22 +44,22 @@ std::string Text(const char* english, const wchar_t* russian)
     return english;
 }
 
-std::string Title(unsigned index)
+std::string GetTitle(unsigned index)
 {
     switch (static_cast<PoliceMilestone>(index))
     {
     case PoliceMilestone::Arrest:
-        return Text("Arrest", L"Задержание");
+        return GetText("Arrest", L"Задержание");
     case PoliceMilestone::QuickArrest:
-        return Text("Rapid interception", L"Быстрый перехват");
+        return GetText("Rapid interception", L"Быстрый перехват");
     case PoliceMilestone::Heat:
-        return Text("Dangerous suspect", L"Опасный нарушитель");
+        return GetText("Dangerous suspect", L"Опасный нарушитель");
     case PoliceMilestone::RepeatArrests:
-        return Text("Patrol duty", L"Патрульная служба");
+        return GetText("Patrol duty", L"Патрульная служба");
     case PoliceMilestone::CleanArrest:
-        return Text("No units lost", L"Без потерь");
+        return GetText("No units lost", L"Без потерь");
     }
-    return Text("Service milestones", L"Служебные задания");
+    return GetText("Service milestones", L"Служебные задания");
 }
 
 void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
@@ -69,23 +69,23 @@ void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
                      : index == static_cast<unsigned>(PoliceMilestone::Heat)
                      ? nfs::MilestoneIcon::Heat
                      : nfs::MilestoneIcon::Arrest;
-    const auto state = g_pGame->pCareer->PoliceCareerProfile().State();
-    const auto caseIndex = PoliceCampaignDirector::CaseIndexForBin(state.nCurrentBin);
-    const auto requirements = PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin);
-    const auto count = PoliceCampaignDirector::CompletedMilestones(state, caseIndex);
+    const auto state = g_pGame->pCareer->GetPoliceCareerProfile().GetState();
+    const auto caseIndex = PoliceCampaignDirector::GetCaseIndexForBin(state.nCurrentBin);
+    const auto requirements = PoliceCampaignDirector::GetMilestoneRequirements(state.nCurrentBin);
+    const auto count = PoliceCampaignDirector::GetCompletedMilestones(state, caseIndex);
     model.locationBin = caseIndex < PoliceCampaignCaseCount ? state.nCurrentBin - 1u : 0u;
     for (unsigned i = 0; i < PoliceMilestoneCount; ++i)
     {
         model.completed[i] = caseIndex < PoliceCampaignCaseCount && (state.nMilestoneMasks[caseIndex] & (1u << i));
     }
-    std::snprintf(model.title, sizeof(model.title), "%s", Title(index).c_str());
+    std::snprintf(model.title, sizeof(model.title), "%s", GetTitle(index).c_str());
     std::snprintf(
         model.progress,
         sizeof(model.progress),
         "%s: %u/%u",
-        Text("Milestones", L"Задания").c_str(),
+        GetText("Milestones", L"Задания").c_str(),
         static_cast<unsigned>(count),
-        static_cast<unsigned>(PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin).requiredMilestones)
+        static_cast<unsigned>(PoliceCampaignDirector::GetMilestoneRequirements(state.nCurrentBin).requiredMilestones)
     );
     if (caseIndex >= PoliceCampaignCaseCount)
     {
@@ -93,7 +93,7 @@ void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
             model.description,
             sizeof(model.description),
             "%s",
-            Text("All cases closed.", L"Все дела закрыты.").c_str()
+            GetText("All cases closed.", L"Все дела закрыты.").c_str()
         );
         return;
     }
@@ -103,7 +103,7 @@ void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
     switch (static_cast<PoliceMilestone>(index))
     {
     case PoliceMilestone::Arrest:
-        description = Text(
+        description = GetText(
             "Arrest a suspect while taking part in the pursuit.",
             L"Задержите нарушителя, участвуя в его преследовании."
         );
@@ -127,7 +127,7 @@ void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
             static_cast<unsigned>(state.nQuickMilestoneArrests[caseIndex]),
             static_cast<unsigned>(requirements.quickArrests)
         );
-        description = Text(english, russian);
+        description = GetText(english, russian);
         break;
     case PoliceMilestone::Heat:
         std::snprintf(
@@ -142,7 +142,7 @@ void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
             L"Задержите нарушителя с уровнем розыска %u или выше.",
             static_cast<unsigned>(requirements.minimumHeat)
         );
-        description = Text(english, russian);
+        description = GetText(english, russian);
         break;
     case PoliceMilestone::RepeatArrests:
         std::snprintf(
@@ -161,7 +161,7 @@ void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
             static_cast<unsigned>(state.nMilestoneArrests[caseIndex]),
             static_cast<unsigned>(requirements.arrests)
         );
-        description = Text(english, russian);
+        description = GetText(english, russian);
         break;
     case PoliceMilestone::CleanArrest:
         std::snprintf(
@@ -176,7 +176,7 @@ void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
             L"Задержите нарушителя после как минимум %u секунд без потерь полиции.",
             static_cast<unsigned>(requirements.cleanSeconds)
         );
-        description = Text(english, russian);
+        description = GetText(english, russian);
         break;
     default:
         break;
@@ -193,7 +193,7 @@ void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
         L" Выполните любые %u. Засчитывается задание, выбранное до погони.",
         static_cast<unsigned>(requirements.requiredMilestones)
     );
-    description += Text(english, russian);
+    description += GetText(english, russian);
     std::snprintf(model.description, sizeof(model.description), "%s", description.c_str());
     const bool complete = index < PoliceMilestoneCount && model.completed[index];
     std::snprintf(
@@ -201,8 +201,8 @@ void Present(unsigned index, nfs::MilestoneMenuPresentation& model)
         sizeof(model.status),
         "%s",
         complete
-            ? Text("Completed", L"Выполнено").c_str()
-            : Text("Enter to start pursuit", L"Enter — начать погоню").c_str()
+            ? GetText("Completed", L"Выполнено").c_str()
+            : GetText("Enter to start pursuit", L"Enter — начать погоню").c_str()
     );
 }
 
@@ -250,15 +250,15 @@ std::uint32_t ResolveMilestoneLocation(unsigned opponentBin)
 
 bool Select(unsigned index, const char* package)
 {
-    auto& profile = g_pGame->pCareer->PoliceCareerProfile();
-    const auto state = profile.State();
-    const auto caseIndex = PoliceCampaignDirector::CaseIndexForBin(state.nCurrentBin);
+    auto& profile = g_pGame->pCareer->GetPoliceCareerProfile();
+    const auto state = profile.GetState();
+    const auto caseIndex = PoliceCampaignDirector::GetCaseIndexForBin(state.nCurrentBin);
     if (index >= PoliceMilestoneCount || caseIndex >= PoliceCampaignCaseCount || (
             state.nMilestoneMasks[caseIndex] & (1u << index)))
     {
         return false;
     }
-    if (pending.profile && (pending.profile != profile.ActiveIdentity() || pending.bin != state.nCurrentBin ||
+    if (pending.profile && (pending.profile != profile.GetActiveIdentity() || pending.bin != state.nCurrentBin ||
                             GetTickCount() - pending.requestedAt > 120000u))
     {
         pending = {};
@@ -268,7 +268,7 @@ bool Select(unsigned index, const char* package)
         nfs::OkDialog dialog;
         dialog.id = "finish_current_pursuit";
         dialog.ownerPackage = package;
-        dialog.text = Text("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str();
+        dialog.text = GetText("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str();
         dialog.onOk = [](void*) {}; // Informational: close without a gameplay action.
         dialog.onDismiss = dialog.onOk;
         g_pGame->pFrontend->pDialog->ShowOk(dialog);
@@ -277,8 +277,8 @@ bool Select(unsigned index, const char* package)
     // Reopening the menu cancels an attempt still waiting for a racer. Never
     // swallow Enter while its gameplay-only timeout is stopped by this menu.
     pending = {};
-    g_pGame->pWorld->Population().ReleaseMilestoneRacer();
-    const auto identity = profile.ActiveIdentity();
+    g_pGame->pWorld->GetPopulation().ReleaseMilestoneRacer();
+    const auto identity = profile.GetActiveIdentity();
     if (!identity)
     {
         return false;
@@ -288,7 +288,7 @@ bool Select(unsigned index, const char* package)
         nfs::OkDialog dialog;
         dialog.id = "milestone_launch_unavailable";
         dialog.ownerPackage = package;
-        dialog.text = Text("Unable to start this pursuit right now.", L"Сейчас не удалось начать погоню.").c_str();
+        dialog.text = GetText("Unable to start this pursuit right now.", L"Сейчас не удалось начать погоню.").c_str();
         dialog.onOk = [](void*) {}; // Informational: close without a gameplay action.
         dialog.onDismiss = dialog.onOk;
         g_pGame->pFrontend->pDialog->ShowOk(dialog);
@@ -300,9 +300,9 @@ bool Select(unsigned index, const char* package)
     return true; // The native transition can destroy the menu.
 }
 
-bool Warrant(unsigned opponentBin, bool raceWinsComplete)
+bool CanChallengeWarrant(unsigned opponentBin, bool raceWinsComplete)
 {
-    const auto state = g_pGame->pCareer->PoliceCareerProfile().State();
+    const auto state = g_pGame->pCareer->GetPoliceCareerProfile().GetState();
     if (opponentBin < 1u || opponentBin > 15u)
     {
         return false;
@@ -331,28 +331,28 @@ bool Warrant(unsigned opponentBin, bool raceWinsComplete)
         }
     }
     const auto caseBin = static_cast<std::uint8_t>(opponentBin + 1u);
-    const auto index = PoliceCampaignDirector::CaseIndexForBin(caseBin);
-    return index < PoliceCampaignCaseCount && PoliceCampaignDirector::CompletedMilestones(state, index) >=
-           PoliceCampaignDirector::MilestoneRequirements(caseBin).requiredMilestones && state.nCaseExperience[index] >=
-           PoliceCampaignDirector::RequiredCaseExperience(caseBin);
+    const auto index = PoliceCampaignDirector::GetCaseIndexForBin(caseBin);
+    return index < PoliceCampaignCaseCount && PoliceCampaignDirector::GetCompletedMilestones(state, index) >=
+           PoliceCampaignDirector::GetMilestoneRequirements(caseBin).requiredMilestones && state.nCaseExperience[index] >=
+           PoliceCampaignDirector::GetRequiredCaseExperience(caseBin);
 }
 
 void StartBountyPursuit(const char* package, std::uint32_t event)
 {
-    auto& profile = g_pGame->pCareer->PoliceCareerProfile();
+    auto& profile = g_pGame->pCareer->GetPoliceCareerProfile();
     if (g_pGame->pPursuit->ReadStatus().IsActive() || g_pGame->pPursuit->ReadStatus().IsJoining())
     {
         nfs::OkDialog dialog;
         dialog.id = "finish_current_pursuit";
         dialog.ownerPackage = package;
-        dialog.text = Text("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str();
+        dialog.text = GetText("Finish the current pursuit first.", L"Сначала завершите текущую погоню.").c_str();
         dialog.onOk = [](void*) {}; // Informational: close without a gameplay action.
         dialog.onDismiss = dialog.onOk;
         g_pGame->pFrontend->pDialog->ShowOk(dialog);
         return;
     }
-    const auto identity = profile.ActiveIdentity();
-    const auto bin = profile.State().nCurrentBin;
+    const auto identity = profile.GetActiveIdentity();
+    const auto bin = profile.GetState().nCurrentBin;
     if (!identity)
     {
         return;
@@ -361,33 +361,33 @@ void StartBountyPursuit(const char* package, std::uint32_t event)
     {
         return;
     }
-    g_pGame->pWorld->Population().ReleaseMilestoneRacer();
+    g_pGame->pWorld->GetPopulation().ReleaseMilestoneRacer();
     profile.TrackMilestone(0xFFu); // Bounty earns case XP, not a stale assignment.
     pending = {identity, bin, GetTickCount()};
 }
 
-void Overview(const char* name, unsigned opponentBin)
+void ShowOverview(const char* name, unsigned opponentBin)
 {
     if (opponentBin < 1u || opponentBin > 15u)
     {
         return;
     }
-    const auto state = g_pGame->pCareer->PoliceCareerProfile().State();
+    const auto state = g_pGame->pCareer->GetPoliceCareerProfile().GetState();
     // The blacklist overview belongs to the selected rival, including when
     // browsing ahead or returning to a previous, completed case.
     const auto caseBin = static_cast<std::uint8_t>(opponentBin + 1u);
-    const auto index = PoliceCampaignDirector::CaseIndexForBin(caseBin);
+    const auto index = PoliceCampaignDirector::GetCaseIndexForBin(caseBin);
     if (index >= PoliceCampaignCaseCount)
     {
         return;
     }
-    const auto completed = static_cast<unsigned>(PoliceCampaignDirector::CompletedMilestones(state, index));
-    const auto required = PoliceCampaignDirector::MilestoneRequirements(caseBin).requiredMilestones;
-    const auto requiredXP = PoliceCampaignDirector::RequiredCaseExperience(caseBin);
+    const auto completed = static_cast<unsigned>(PoliceCampaignDirector::GetCompletedMilestones(state, index));
+    const auto required = PoliceCampaignDirector::GetMilestoneRequirements(caseBin).requiredMilestones;
+    const auto requiredXP = PoliceCampaignDirector::GetRequiredCaseExperience(caseBin);
     const nfs::MilestoneOverviewScreen screen(name);
-    screen.SetMilestones(Text("Service milestones", L"Служебные задания").c_str(), completed, required);
+    screen.SetMilestones(GetText("Service milestones", L"Служебные задания").c_str(), completed, required);
     screen.SetChecks(completed >= required, state.nCaseExperience[index] >= requiredXP);
-    screen.SetExperience(Text("Case XP", L"Опыт по делу").c_str(), state.nCaseExperience[index], requiredXP);
+    screen.SetExperience(GetText("Case XP", L"Опыт по делу").c_str(), state.nCaseExperience[index], requiredXP);
 }
 } // namespace
 
@@ -398,8 +398,8 @@ bool InstallPoliceMilestones()
             &Active,
             &Present,
             &Select,
-            &Warrant,
-            &Overview,
+            &CanChallengeWarrant,
+            &ShowOverview,
             &StartBountyPursuit,
             static_cast<unsigned>(PoliceMilestoneCount),
             &ResolveMilestoneLocation
@@ -410,14 +410,14 @@ bool InstallPoliceMilestones()
 void CancelMilestonePursuit()
 {
     pending = {};
-    g_pGame->pWorld->Population().ReleaseMilestoneRacer();
-    g_pGame->pCareer->PoliceCareerProfile().TrackMilestone(0xFFu);
+    g_pGame->pWorld->GetPopulation().ReleaseMilestoneRacer();
+    g_pGame->pCareer->GetPoliceCareerProfile().TrackMilestone(0xFFu);
 }
 
 bool HasPendingMilestonePursuit()
 {
-    const auto& profile = g_pGame->pCareer->PoliceCareerProfile();
-    return pending.profile && profile.ActiveIdentity() == pending.profile && profile.State().nCurrentBin == pending.bin;
+    const auto& profile = g_pGame->pCareer->GetPoliceCareerProfile();
+    return pending.profile && profile.GetActiveIdentity() == pending.profile && profile.GetState().nCurrentBin == pending.bin;
 }
 
 bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable, std::uint32_t now)
@@ -426,9 +426,9 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
     {
         return false;
     }
-    auto& profile = g_pGame->pCareer->PoliceCareerProfile();
-    auto& population = g_pGame->pWorld->Population();
-    if (!Active() || profile.ActiveIdentity() != pending.profile || profile.State().nCurrentBin != pending.bin)
+    auto& profile = g_pGame->pCareer->GetPoliceCareerProfile();
+    auto& population = g_pGame->pWorld->GetPopulation();
+    if (!IsActive() || profile.GetActiveIdentity() != pending.profile || profile.GetState().nCurrentBin != pending.bin)
     {
         pending = {};
         population.ReleaseMilestoneRacer();
@@ -450,7 +450,7 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
         population.ReleaseMilestoneRacer();
         return false;
     }
-    const auto reserved = population.MilestoneRacer();
+    const auto reserved = population.GetMilestoneRacer();
     const auto racer = g_pGame->pWorld->ResolveVehicle(reserved);
     if (g_pGame->pPursuit->ReadStatus().IsActive())
     {
@@ -494,7 +494,7 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
     }
     if (g_pGame->pPursuit->RequestJoin(vehicle, simable, *target))
     {
-        g_pGame->pPursuit->SelectFocus(target->vehicle.NativeSimable());
+        g_pGame->pPursuit->SelectFocus(target->vehicle.GetNativeSimable());
     }
     return true;
 }
@@ -504,42 +504,42 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
     nfs::PursuitMilestoneDisplay display;
     // Race interceptions own the same HUD area. Returning an invisible model
     // also clears a milestone panel left over from the preceding free roam.
-    if (g_pGame->pRace->GetStatus().IsRacing() || g_pGame->pRace->PoliceArrestRaceActive())
+    if (g_pGame->pRace->GetStatus().IsRacing() || g_pGame->pRace->IsPoliceArrestRaceActive())
     {
         return display;
     }
-    if (!Active() || !g_pGame->pPursuit->PlayerPursuitPresentationActive() || CPoliceHUD::IsServiceScreenActive() ||
+    if (!IsActive() || !g_pGame->pPursuit->IsPlayerPursuitPresentationActive() || CPoliceHUD::IsServiceScreenActive() ||
         g_pGame->pSound->IsGameAudioPaused())
     {
         return display;
     }
-    const auto& profile = g_pGame->pCareer->PoliceCareerProfile();
-    const auto state = profile.State();
-    const auto caseIndex = PoliceCampaignDirector::CaseIndexForBin(state.nCurrentBin);
-    const auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(g_pGame->pPursuit->ReadStatus().activeTarget);
-    if (!target || caseIndex >= PoliceCampaignCaseCount || target->milestoneProfile != profile.ActiveIdentity() ||
+    const auto& profile = g_pGame->pCareer->GetPoliceCareerProfile();
+    const auto state = profile.GetState();
+    const auto caseIndex = PoliceCampaignDirector::GetCaseIndexForBin(state.nCurrentBin);
+    const auto* target = g_pGame->pPursuit->GetActiveTarget();
+    if (!target || caseIndex >= PoliceCampaignCaseCount || target->milestoneProfile != profile.GetActiveIdentity() ||
         target->milestoneBin != state.nCurrentBin || target->milestoneArrest.assignment >= PoliceMilestoneCount)
     {
         return display;
     }
     // Use the assignment captured on joining, not a later menu/profile selection.
     const auto assignment = target->milestoneArrest.assignment;
-    const auto requirements = PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin);
+    const auto requirements = PoliceCampaignDirector::GetMilestoneRequirements(state.nCurrentBin);
     const auto pursuit = g_pGame->pPursuit->GetPursuit(target->pursuit);
     if (!pursuit.IsValid())
     {
         return display;
     }
-    const auto completed = PoliceCampaignDirector::CompletedMilestones(state, caseIndex);
+    const auto completed = PoliceCampaignDirector::GetCompletedMilestones(state, caseIndex);
     display.visible = true;
     display.icons[0] = assignment == static_cast<unsigned>(PoliceMilestone::QuickArrest)
-                           ? nfs::InGameMilestoneIcon(nfs::MilestoneIcon::QuickArrest)
+                           ? nfs::GetInGameMilestoneIcon(nfs::MilestoneIcon::QuickArrest)
                            : assignment == static_cast<unsigned>(PoliceMilestone::Heat)
-                           ? nfs::InGameMilestoneIcon(nfs::MilestoneIcon::Heat)
-                           : nfs::InGameMilestoneIcon(nfs::MilestoneIcon::Arrest);
+                           ? nfs::GetInGameMilestoneIcon(nfs::MilestoneIcon::Heat)
+                           : nfs::GetInGameMilestoneIcon(nfs::MilestoneIcon::Arrest);
     for (std::size_t i = 1; i < display.icons.size() && i <= completed; ++i)
     {
-        display.icons[i] = nfs::InGameMilestoneIcon(nfs::MilestoneIcon::Completed);
+        display.icons[i] = nfs::GetInGameMilestoneIcon(nfs::MilestoneIcon::Completed);
         display.iconCompleted[i] = true;
     }
     std::snprintf(
@@ -547,7 +547,7 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
         sizeof(display.completed),
         "%u/%u",
         static_cast<unsigned>(completed),
-        static_cast<unsigned>(PoliceCampaignDirector::MilestoneRequirements(state.nCurrentBin).requiredMilestones)
+        static_cast<unsigned>(PoliceCampaignDirector::GetMilestoneRequirements(state.nCurrentBin).requiredMilestones)
     );
     const bool done = (state.nMilestoneMasks[caseIndex] & (1u << assignment)) != 0;
     // Replaying an assignment does not clear its persistent completion state.
@@ -561,7 +561,7 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
                                  : 0u;
     auto text = [&](const char* english, const wchar_t* russian)
     {
-        std::snprintf(display.progress, sizeof(display.progress), "%s", Text(english, russian).c_str());
+        std::snprintf(display.progress, sizeof(display.progress), "%s", GetText(english, russian).c_str());
     };
     if (done)
     {
@@ -571,7 +571,7 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
     switch (static_cast<PoliceMilestone>(assignment))
     {
     case PoliceMilestone::Arrest:
-        std::snprintf(display.progress, sizeof(display.progress), "%s %u%%", Text("Arrest", L"Арест").c_str(), percent);
+        std::snprintf(display.progress, sizeof(display.progress), "%s %u%%", GetText("Arrest", L"Арест").c_str(), percent);
         break;
     case PoliceMilestone::QuickArrest:
         if (!timed || seconds > requirements.maximumSeconds)
@@ -582,7 +582,7 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
                 "%u/%u | %s",
                 static_cast<unsigned>(state.nQuickMilestoneArrests[caseIndex]),
                 static_cast<unsigned>(requirements.quickArrests),
-                (timed ? Text("Time expired", L"Время истекло") : Text("Time unavailable", L"Время недоступно")).c_str()
+                (timed ? GetText("Time expired", L"Время истекло") : GetText("Time unavailable", L"Время недоступно")).c_str()
             );
         }
         else
@@ -612,7 +612,7 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
                     display.progress,
                     sizeof(display.progress),
                     "%s %.0f/%.0f | %u%%",
-                    Text("Heat", L"Розыск").c_str(),
+                    GetText("Heat", L"Розыск").c_str(),
                     heat,
                     requirements.minimumHeat,
                     percent
@@ -627,7 +627,7 @@ nfs::PursuitMilestoneDisplay MilestoneHud()
             "%u/%u | %s %u%%",
             static_cast<unsigned>(state.nMilestoneArrests[caseIndex]),
             static_cast<unsigned>(requirements.arrests),
-            Text("Arrest", L"Арест").c_str(),
+            GetText("Arrest", L"Арест").c_str(),
             percent
         );
         break;
@@ -665,8 +665,8 @@ void NotifyMilestonesCompleted(std::uint8_t mask)
     {
         if (mask & (1u << i))
         {
-            g_pGame->pHUD->Hud().QueueServiceNotice(
-                (Title(i) + "\n" + Text("Milestone completed", L"Задание выполнено")).c_str()
+            g_pGame->pHUD->GetHud().QueueServiceNotice(
+                (GetTitle(i) + "\n" + GetText("Milestone completed", L"Задание выполнено")).c_str()
             );
         }
     }

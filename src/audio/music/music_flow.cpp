@@ -19,8 +19,8 @@ bool MusicFlowView::IsValid() const
         return false;
     }
 
-    const int mode = game::Field<int>(m_object, game::layout::MusicFlowMode);
-    const int track = game::Field<int>(m_object, game::layout::MusicFlowTrack);
+    const int mode = game::GetField<int>(m_object, game::layout::MusicFlowMode);
+    const int track = game::GetField<int>(m_object, game::layout::MusicFlowTrack);
     return mode >= game::layout::MusicFlowModeStopped && mode <= game::layout::MusicFlowModeLicensed && track >= 0 &&
            track < game::music_flow::TrackCount && table[game::slot::MusicFlowStartInteractive] == reinterpret_cast<void
                *>(GameMemory::Rebase(game::address::function::MusicFlowStartInteractive));
@@ -28,33 +28,33 @@ bool MusicFlowView::IsValid() const
 
 int MusicFlowView::GetMode() const
 {
-    return IsValid() ? game::Field<int>(m_object, game::layout::MusicFlowMode) : -1;
+    return IsValid() ? game::GetField<int>(m_object, game::layout::MusicFlowMode) : -1;
 }
 
 
 std::uint32_t MusicFlowView::GetCurrentEvent() const
 {
-    return game::Field<std::uint32_t>(m_object, game::layout::MusicFlowCurrentEvent);
+    return game::GetField<std::uint32_t>(m_object, game::layout::MusicFlowCurrentEvent);
 }
 
 std::uint32_t MusicFlowView::GetPreviousEvent() const
 {
-    return game::Field<std::uint32_t>(m_object, game::layout::MusicFlowPreviousEvent);
+    return game::GetField<std::uint32_t>(m_object, game::layout::MusicFlowPreviousEvent);
 }
 
 void MusicFlowView::ClearCurrentEvent() const
 {
-    game::Field<std::uint32_t>(m_object, game::layout::MusicFlowCurrentEvent) = 0;
+    game::GetField<std::uint32_t>(m_object, game::layout::MusicFlowCurrentEvent) = 0;
 }
 
 std::int8_t MusicFlowView::GetControl() const
 {
-    return game::Field<std::int8_t>(m_object, game::layout::MusicFlowControl);
+    return game::GetField<std::int8_t>(m_object, game::layout::MusicFlowControl);
 }
 
 std::int8_t MusicFlowView::GetPreviousControl() const
 {
-    return game::Field<std::int8_t>(m_object, game::layout::MusicFlowPreviousControl);
+    return game::GetField<std::int8_t>(m_object, game::layout::MusicFlowPreviousControl);
 }
 
 int MusicFlowView::GetCurrentSlotState() const
@@ -64,12 +64,12 @@ int MusicFlowView::GetCurrentSlotState() const
         return -1;
     }
 
-    const int slot = game::Field<int>(m_object, game::layout::MusicFlowCurrentSlot);
+    const int slot = game::GetField<int>(m_object, game::layout::MusicFlowCurrentSlot);
     if (slot < 0 || slot >= game::music_flow::SlotCount)
     {
         return -1;
     }
-    return game::Field<int>(
+    return game::GetField<int>(
         m_object,
         static_cast<std::size_t>(slot) * game::layout::MusicFlowSlotStride + game::layout::MusicFlowSlotState
     );
@@ -85,7 +85,7 @@ bool MusicFlowView::TryStartPursuitMusic() const
         return false;
     }
     using Start = bool(CPA_THISCALL*)(native::MusicFlow*);
-    return GameMemory::RebasedFunction<Start>(game::address::function::MusicFlowTryStartPursuitMusic)(m_object);
+    return GameMemory::GetRebasedFunction<Start>(game::address::function::MusicFlowTryStartPursuitMusic)(m_object);
 }
 
 bool MusicFlowView::StartInteractive(std::uint32_t event) const
@@ -98,7 +98,7 @@ bool MusicFlowView::StartInteractive(std::uint32_t event) const
         return false;
     }
     using Start = void(CPA_THISCALL*)(native::MusicFlow*, std::uint32_t);
-    GameMemory::RebasedFunction<Start>(game::address::function::MusicFlowStartInteractive)(m_object, event);
+    GameMemory::GetRebasedFunction<Start>(game::address::function::MusicFlowStartInteractive)(m_object, event);
     return true;
 }
 
@@ -112,7 +112,7 @@ bool MusicFlowView::StartLicensed(std::uint32_t event) const
         return false;
     }
     using Start = void(CPA_THISCALL*)(native::MusicFlow*, std::uint32_t);
-    GameMemory::RebasedFunction<Start>(game::address::function::MusicFlowStartLicensed)(m_object, event);
+    GameMemory::GetRebasedFunction<Start>(game::address::function::MusicFlowStartLicensed)(m_object, event);
     return true;
 }
 
@@ -131,7 +131,7 @@ bool MusicFlowView::StopInteractive(StopFunction original) const
         {
             return false;
         }
-        original = GameMemory::RebasedFunction<StopFunction>(game::address::function::MusicFlowStopInteractive);
+        original = GameMemory::GetRebasedFunction<StopFunction>(game::address::function::MusicFlowStopInteractive);
     }
     original(m_object);
     return true;

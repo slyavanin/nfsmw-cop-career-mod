@@ -23,7 +23,7 @@ constexpr std::uint8_t kMaximumOperationRating = 3u;
 constexpr std::uint8_t kIntermediateOperationRating = 2u;
 constexpr std::uint8_t kLastActiveCaseBin = 2u;
 
-constexpr PoliceOperationDefinition Operation(const char* szId, PoliceOperationType eType)
+constexpr PoliceOperationDefinition CreateOperation(const char* szId, PoliceOperationType eType)
 {
     return {szId, eType, 0u};
 }
@@ -36,9 +36,9 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_SONNY",
             3u,
             {
-                Operation("SONNY_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("SONNY_SWEEP", PoliceOperationType::Sweep),
-                Operation("SONNY_CONTAIN", PoliceOperationType::TimedContainment)
+                CreateOperation("SONNY_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("SONNY_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("SONNY_CONTAIN", PoliceOperationType::TimedContainment)
             }
         },
         {
@@ -47,9 +47,9 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_TAZ",
             3u,
             {
-                Operation("TAZ_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("TAZ_SWEEP", PoliceOperationType::Sweep),
-                Operation("TAZ_CONTAIN", PoliceOperationType::TimedContainment)
+                CreateOperation("TAZ_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("TAZ_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("TAZ_CONTAIN", PoliceOperationType::TimedContainment)
             }
         },
         {
@@ -58,9 +58,9 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_VIC",
             3u,
             {
-                Operation("VIC_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("VIC_SWEEP", PoliceOperationType::Sweep),
-                Operation("VIC_HIGH_RISK", PoliceOperationType::HighRisk)
+                CreateOperation("VIC_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("VIC_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("VIC_HIGH_RISK", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -69,9 +69,9 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_IZZY",
             3u,
             {
-                Operation("IZZY_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("IZZY_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("IZZY_HIGH_RISK", PoliceOperationType::HighRisk)
+                CreateOperation("IZZY_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("IZZY_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("IZZY_HIGH_RISK", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -80,10 +80,10 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_BIG_LOU",
             4u,
             {
-                Operation("BIG_LOU_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("BIG_LOU_SWEEP", PoliceOperationType::Sweep),
-                Operation("BIG_LOU_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("BIG_LOU_HIGH_RISK", PoliceOperationType::HighRisk)
+                CreateOperation("BIG_LOU_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("BIG_LOU_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("BIG_LOU_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("BIG_LOU_HIGH_RISK", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -92,10 +92,10 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_BARON",
             4u,
             {
-                Operation("BARON_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("BARON_SWEEP", PoliceOperationType::Sweep),
-                Operation("BARON_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("BARON_HIGH_RISK", PoliceOperationType::HighRisk)
+                CreateOperation("BARON_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("BARON_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("BARON_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("BARON_HIGH_RISK", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -104,10 +104,10 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_EARL",
             4u,
             {
-                Operation("EARL_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("EARL_SWEEP", PoliceOperationType::Sweep),
-                Operation("EARL_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("EARL_HIGH_RISK", PoliceOperationType::HighRisk)
+                CreateOperation("EARL_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("EARL_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("EARL_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("EARL_HIGH_RISK", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -116,10 +116,10 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_JEWELS",
             4u,
             {
-                Operation("JEWELS_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("JEWELS_SWEEP", PoliceOperationType::Sweep),
-                Operation("JEWELS_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("JEWELS_HIGH_RISK", PoliceOperationType::HighRisk)
+                CreateOperation("JEWELS_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("JEWELS_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("JEWELS_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("JEWELS_HIGH_RISK", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -128,11 +128,11 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_KAZE",
             5u,
             {
-                Operation("KAZE_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("KAZE_SWEEP", PoliceOperationType::Sweep),
-                Operation("KAZE_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("KAZE_HIGH_RISK_A", PoliceOperationType::HighRisk),
-                Operation("KAZE_HIGH_RISK_B", PoliceOperationType::HighRisk)
+                CreateOperation("KAZE_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("KAZE_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("KAZE_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("KAZE_HIGH_RISK_A", PoliceOperationType::HighRisk),
+                CreateOperation("KAZE_HIGH_RISK_B", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -141,11 +141,11 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_MING",
             5u,
             {
-                Operation("MING_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("MING_SWEEP", PoliceOperationType::Sweep),
-                Operation("MING_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("MING_HIGH_RISK_A", PoliceOperationType::HighRisk),
-                Operation("MING_HIGH_RISK_B", PoliceOperationType::HighRisk)
+                CreateOperation("MING_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("MING_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("MING_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("MING_HIGH_RISK_A", PoliceOperationType::HighRisk),
+                CreateOperation("MING_HIGH_RISK_B", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -154,11 +154,11 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_WEBSTER",
             5u,
             {
-                Operation("WEBSTER_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("WEBSTER_SWEEP", PoliceOperationType::Sweep),
-                Operation("WEBSTER_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("WEBSTER_HIGH_RISK_A", PoliceOperationType::HighRisk),
-                Operation("WEBSTER_HIGH_RISK_B", PoliceOperationType::HighRisk)
+                CreateOperation("WEBSTER_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("WEBSTER_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("WEBSTER_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("WEBSTER_HIGH_RISK_A", PoliceOperationType::HighRisk),
+                CreateOperation("WEBSTER_HIGH_RISK_B", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -167,11 +167,11 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_JV",
             5u,
             {
-                Operation("JV_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("JV_SWEEP", PoliceOperationType::Sweep),
-                Operation("JV_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("JV_HIGH_RISK_A", PoliceOperationType::HighRisk),
-                Operation("JV_HIGH_RISK_B", PoliceOperationType::HighRisk)
+                CreateOperation("JV_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("JV_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("JV_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("JV_HIGH_RISK_A", PoliceOperationType::HighRisk),
+                CreateOperation("JV_HIGH_RISK_B", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -180,11 +180,11 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_RONNIE",
             5u,
             {
-                Operation("RONNIE_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("RONNIE_SWEEP", PoliceOperationType::Sweep),
-                Operation("RONNIE_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("RONNIE_HIGH_RISK_A", PoliceOperationType::HighRisk),
-                Operation("RONNIE_HIGH_RISK_B", PoliceOperationType::HighRisk)
+                CreateOperation("RONNIE_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("RONNIE_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("RONNIE_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("RONNIE_HIGH_RISK_A", PoliceOperationType::HighRisk),
+                CreateOperation("RONNIE_HIGH_RISK_B", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -193,11 +193,11 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_BULL",
             5u,
             {
-                Operation("BULL_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("BULL_SWEEP", PoliceOperationType::Sweep),
-                Operation("BULL_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("BULL_HIGH_RISK_A", PoliceOperationType::HighRisk),
-                Operation("BULL_HIGH_RISK_B", PoliceOperationType::HighRisk)
+                CreateOperation("BULL_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("BULL_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("BULL_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("BULL_HIGH_RISK_A", PoliceOperationType::HighRisk),
+                CreateOperation("BULL_HIGH_RISK_B", PoliceOperationType::HighRisk)
             }
         },
         {
@@ -206,17 +206,17 @@ constexpr std::array<PoliceCaseDefinition, PoliceCampaignCaseCount> kCases{
             "POLICE_CASE_RAZOR",
             5u,
             {
-                Operation("RAZOR_INTERCEPT", PoliceOperationType::Intercept),
-                Operation("RAZOR_SWEEP", PoliceOperationType::Sweep),
-                Operation("RAZOR_CONTAIN", PoliceOperationType::TimedContainment),
-                Operation("RAZOR_HIGH_RISK_A", PoliceOperationType::HighRisk),
-                Operation("RAZOR_HIGH_RISK_B", PoliceOperationType::HighRisk)
+                CreateOperation("RAZOR_INTERCEPT", PoliceOperationType::Intercept),
+                CreateOperation("RAZOR_SWEEP", PoliceOperationType::Sweep),
+                CreateOperation("RAZOR_CONTAIN", PoliceOperationType::TimedContainment),
+                CreateOperation("RAZOR_HIGH_RISK_A", PoliceOperationType::HighRisk),
+                CreateOperation("RAZOR_HIGH_RISK_B", PoliceOperationType::HighRisk)
             }
         },
     }
 };
 
-std::uint32_t SaturatingAdd(std::uint32_t nLeft, std::uint32_t nRight)
+std::uint32_t AddSaturating(std::uint32_t nLeft, std::uint32_t nRight)
 {
     constexpr std::uint32_t nMaximum = std::numeric_limits<std::uint32_t>::max();
     return nLeft > nMaximum - nRight ? nMaximum : nLeft + nRight;
@@ -233,7 +233,7 @@ std::uint8_t CountBits(std::uint8_t nValue)
     return nCount;
 }
 
-std::uint8_t RatingForResult(std::uint8_t nArrests, std::uint8_t nEscapedSuspects)
+std::uint8_t CalculateRatingForResult(std::uint8_t nArrests, std::uint8_t nEscapedSuspects)
 {
     if (nEscapedSuspects != 0u)
     {
@@ -251,18 +251,18 @@ std::uint8_t RatingForResult(std::uint8_t nArrests, std::uint8_t nEscapedSuspect
 }
 } // namespace
 
-const std::array<PoliceCaseDefinition, PoliceCampaignCaseCount>& PoliceCampaignDirector::Cases()
+const std::array<PoliceCaseDefinition, PoliceCampaignCaseCount>& PoliceCampaignDirector::GetCases()
 {
     return kCases;
 }
 
-const PoliceCaseDefinition* PoliceCampaignDirector::ActiveCase(const PoliceCampaignState& state)
+const PoliceCaseDefinition* PoliceCampaignDirector::GetActiveCase(const PoliceCampaignState& state)
 {
-    const std::size_t nIndex = CaseIndexForBin(state.nCurrentBin);
-    return nIndex < Cases().size() ? &Cases()[nIndex] : nullptr;
+    const std::size_t nIndex = GetCaseIndexForBin(state.nCurrentBin);
+    return nIndex < GetCases().size() ? &GetCases()[nIndex] : nullptr;
 }
 
-std::size_t PoliceCampaignDirector::CaseIndexForBin(std::uint8_t nCurrentBin)
+std::size_t PoliceCampaignDirector::GetCaseIndexForBin(std::uint8_t nCurrentBin)
 {
     if (nCurrentBin < kLastActiveCaseBin || nCurrentBin > PoliceCampaignFirstBin)
     {
@@ -271,7 +271,7 @@ std::size_t PoliceCampaignDirector::CaseIndexForBin(std::uint8_t nCurrentBin)
     return static_cast<std::size_t>(PoliceCampaignFirstBin - nCurrentBin);
 }
 
-std::size_t PoliceCampaignDirector::CompletedRegularOperations(const PoliceCampaignState& state, std::size_t nCaseIndex)
+std::size_t PoliceCampaignDirector::GetCompletedRegularOperations(const PoliceCampaignState& state, std::size_t nCaseIndex)
 {
     if (nCaseIndex >= PoliceCampaignCaseCount)
     {
@@ -282,35 +282,35 @@ std::size_t PoliceCampaignDirector::CompletedRegularOperations(const PoliceCampa
 
 bool PoliceCampaignDirector::IsWarrantUnlocked(const PoliceCampaignState& state)
 {
-    const std::size_t nIndex = CaseIndexForBin(state.nCurrentBin);
-    const PoliceCaseDefinition* const pCase = ActiveCase(state);
-    return pCase && CompletedRegularOperations(state, nIndex) >= pCase->nRequiredOperations &&
-           CompletedMilestones(state, nIndex) >= MilestoneRequirements(state.nCurrentBin).requiredMilestones && state.
-           nCaseExperience[nIndex] >= RequiredCaseExperience(state.nCurrentBin);
+    const std::size_t nIndex = GetCaseIndexForBin(state.nCurrentBin);
+    const PoliceCaseDefinition* const pCase = GetActiveCase(state);
+    return pCase && GetCompletedRegularOperations(state, nIndex) >= pCase->nRequiredOperations &&
+           GetCompletedMilestones(state, nIndex) >= GetMilestoneRequirements(state.nCurrentBin).requiredMilestones && state.
+           nCaseExperience[nIndex] >= GetRequiredCaseExperience(state.nCurrentBin);
 }
 
-std::uint32_t PoliceCampaignDirector::RequiredCaseExperience(std::uint8_t bin)
+std::uint32_t PoliceCampaignDirector::GetRequiredCaseExperience(std::uint8_t bin)
 {
-    const auto index = CaseIndexForBin(bin);
+    const auto index = GetCaseIndexForBin(bin);
     return index < PoliceCampaignCaseCount ? caseRequirements[index].caseExperience : 0u;
 }
 
 void PoliceCampaignDirector::ConfigureCase(std::uint8_t bin, const PoliceMilestoneRequirements& requirements)
 {
-    const auto index = CaseIndexForBin(bin);
+    const auto index = GetCaseIndexForBin(bin);
     if (index < PoliceCampaignCaseCount)
     {
         caseRequirements[index] = requirements;
     }
 }
 
-PoliceMilestoneRequirements PoliceCampaignDirector::MilestoneRequirements(std::uint8_t bin)
+PoliceMilestoneRequirements PoliceCampaignDirector::GetMilestoneRequirements(std::uint8_t bin)
 {
-    const auto index = CaseIndexForBin(bin);
+    const auto index = GetCaseIndexForBin(bin);
     return index < PoliceCampaignCaseCount ? caseRequirements[index] : PoliceMilestoneRequirements{};
 }
 
-std::size_t PoliceCampaignDirector::CompletedMilestones(const PoliceCampaignState& state, std::size_t index)
+std::size_t PoliceCampaignDirector::GetCompletedMilestones(const PoliceCampaignState& state, std::size_t index)
 {
     return index < PoliceCampaignCaseCount ? CountBits(state.nMilestoneMasks[index] & 0x1Fu) : 0u;
 }
@@ -320,7 +320,7 @@ std::uint8_t PoliceCampaignDirector::RecordMilestoneArrest(
     const PoliceMilestoneArrest& arrest
 )
 {
-    const auto index = CaseIndexForBin(state.nCurrentBin);
+    const auto index = GetCaseIndexForBin(state.nCurrentBin);
     if (index >= PoliceCampaignCaseCount)
     {
         return 0u;
@@ -335,7 +335,7 @@ std::uint8_t PoliceCampaignDirector::RecordMilestoneArrest(
     {
         return 0u;
     }
-    const auto requirements = MilestoneRequirements(state.nCurrentBin);
+    const auto requirements = GetMilestoneRequirements(state.nCurrentBin);
     const bool timed = std::isfinite(arrest.seconds) && arrest.seconds > 0.0f;
     bool complete = false;
     switch (static_cast<PoliceMilestone>(arrest.assignment))
@@ -392,11 +392,11 @@ PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
     result.nNewCurrentBin = state.nCurrentBin;
 
     const std::uint32_t nOldEscapes = state.nEscapedSuspects;
-    state.nEscapedSuspects = SaturatingAdd(state.nEscapedSuspects, nEscapedSuspects);
+    state.nEscapedSuspects = AddSaturating(state.nEscapedSuspects, nEscapedSuspects);
     result.bChanged = state.nEscapedSuspects != nOldEscapes;
 
-    const std::size_t nCaseIndex = CaseIndexForBin(state.nCurrentBin);
-    const PoliceCaseDefinition* const pCase = ActiveCase(state);
+    const std::size_t nCaseIndex = GetCaseIndexForBin(state.nCurrentBin);
+    const PoliceCaseDefinition* const pCase = GetActiveCase(state);
     if (!bVictory || !pCase || nCaseIndex >= PoliceCampaignCaseCount)
     {
         if (result.bChanged)
@@ -408,7 +408,7 @@ PoliceCampaignResult PoliceCampaignDirector::RecordRaceResult(
     }
 
     result.nCaseIndex = static_cast<std::uint8_t>(nCaseIndex);
-    result.nRating = RatingForResult(nArrests, nEscapedSuspects);
+    result.nRating = CalculateRatingForResult(nArrests, nEscapedSuspects);
     const std::uint8_t nRequiredMask = static_cast<std::uint8_t>((1u << pCase->nRequiredOperations) - 1u);
     std::uint8_t& nCompletedMask = state.nCompletedOperationMasks[nCaseIndex];
 
@@ -487,25 +487,25 @@ void PoliceCampaignDirector::Normalize(PoliceCampaignState& state)
     }
 
     const std::uint16_t nLegacyCompletedOperations = state.nCompletedOperations;
-    const std::size_t nActiveCaseIndex = CaseIndexForBin(state.nCurrentBin);
+    const std::size_t nActiveCaseIndex = GetCaseIndexForBin(state.nCurrentBin);
     std::uint16_t nClosedWarrantMask = 0u;
     std::uint16_t nKnownCompletedOperations = 0u;
 
     for (std::size_t nCaseIndex = 0u; nCaseIndex < PoliceCampaignCaseCount; ++nCaseIndex)
     {
-        const auto& definition = Cases()[nCaseIndex];
+        const auto& definition = GetCases()[nCaseIndex];
         state.nMilestoneMasks[nCaseIndex] &= 0x1Fu;
         // Preserve completed rapid interceptions from older profiles.
         state.nQuickMilestoneArrests[nCaseIndex] = (state.nMilestoneMasks[nCaseIndex] & (
                                                         1u << static_cast<unsigned>(PoliceMilestone::QuickArrest)))
-                                                       ? MilestoneRequirements(definition.nActiveBin).quickArrests
+                                                       ? GetMilestoneRequirements(definition.nActiveBin).quickArrests
                                                        : std::min(
                                                            state.nQuickMilestoneArrests[nCaseIndex],
-                                                           MilestoneRequirements(definition.nActiveBin).quickArrests
+                                                           GetMilestoneRequirements(definition.nActiveBin).quickArrests
                                                        );
         state.nMilestoneArrests[nCaseIndex] = std::min(
             state.nMilestoneArrests[nCaseIndex],
-            MilestoneRequirements(definition.nActiveBin).arrests
+            GetMilestoneRequirements(definition.nActiveBin).arrests
         );
         // Normalize values within their own case without clearing inactive
         // records or manufacturing milestone completions from story position.
@@ -529,7 +529,7 @@ void PoliceCampaignDirector::Normalize(PoliceCampaignState& state)
     // much of that active-case progress as the declaration can represent.
     if (nActiveCaseIndex < PoliceCampaignCaseCount && nLegacyCompletedOperations > nKnownCompletedOperations)
     {
-        const auto& active = Cases()[nActiveCaseIndex];
+        const auto& active = GetCases()[nActiveCaseIndex];
         std::uint16_t nRemaining = static_cast<std::uint16_t>(nLegacyCompletedOperations - nKnownCompletedOperations);
         for (std::uint8_t nOperation = 0u; nOperation < active.nRequiredOperations && nRemaining != 0u; ++nOperation)
         {

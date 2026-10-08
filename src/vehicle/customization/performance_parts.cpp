@@ -11,7 +11,7 @@ bool SelectablePartView::ReadPrice(int& price) const
     {
         return false;
     }
-    price = game::Field<int>(m_part, offset);
+    price = game::GetField<int>(m_part, offset);
     return true;
 }
 
@@ -22,7 +22,7 @@ bool SelectablePartView::SetPrice(int price) const
     {
         return false;
     }
-    game::Field<int>(m_writable, offset) = price;
+    game::GetField<int>(m_writable, offset) = price;
     return true;
 }
 
@@ -32,13 +32,13 @@ bool SelectablePartView::ReadPerformanceUpgrade(PerformancePartType& type, int& 
     {
         return false;
     }
-    const int nativeType = game::Field<int>(m_part, 0x18);
-    if (!game::Field<std::uint8_t>(m_part, 0x1C) || game::Field<std::uint8_t>(m_part, 0x28) || nativeType < 0 ||
+    const int nativeType = game::GetField<int>(m_part, 0x18);
+    if (!game::GetField<std::uint8_t>(m_part, 0x1C) || game::GetField<std::uint8_t>(m_part, 0x28) || nativeType < 0 ||
         nativeType > 6)
     {
         return false;
     }
-    const int value = game::Field<int>(m_part, 0x14);
+    const int value = game::GetField<int>(m_part, 0x14);
     if (value < 0 || value >= 7)
     {
         return false;
@@ -69,14 +69,14 @@ bool CarCustomizeManagerView::ReadPerformancePackage(
         return true;
     }
     using GetMaxLevel = int(CPA_CDECL*)(void*, PerformancePartType);
-    const auto get = GameMemory::RebasedFunction<GetMaxLevel>(game::address::function::GetPhysicsUpgradeMaxLevel);
+    const auto get = GameMemory::GetRebasedFunction<GetMaxLevel>(game::address::function::GetPhysicsUpgradeMaxLevel);
     const int maximum = get(reinterpret_cast<std::uint8_t*>(m_manager) + 8, type);
-    if (maximum <= 0 || maximum > PerformancePackageCount(type) || upgradeLevel > maximum)
+    if (maximum <= 0 || maximum > GetPerformancePackageCount(type) || upgradeLevel > maximum)
     {
         return false;
     }
     // Native GetPerformancePartsList/Setup normalize against the vehicle's maximum.
-    level = upgradeLevel + PerformancePackageCount(type) - maximum;
+    level = upgradeLevel + GetPerformancePackageCount(type) - maximum;
     return true;
 }
 } // namespace cpa::nfs

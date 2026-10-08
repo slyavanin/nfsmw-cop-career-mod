@@ -50,7 +50,7 @@ using namespace cpa::hooks;
 
 void CHudSystem::OnMinimapUpdatePolice(native::HudMinimap* minimap, native::IVehicle* vehicle)
 {
-    GetMinimap(minimap).UpdatePoliceVehicle(vehicle, Hud().GetState().m_bPoliceMinimapEnabled);
+    GetMinimap(minimap).UpdatePoliceVehicle(vehicle, GetHud().GetState().m_bPoliceMinimapEnabled);
 }
 
 bool CHudSystem::OnMinimapRacerIsActive(native::IVehicle* vehicle)
@@ -60,7 +60,7 @@ bool CHudSystem::OnMinimapRacerIsActive(native::IVehicle* vehicle)
     {
         return false;
     }
-    if (!Hud().GetState().m_bPoliceMinimapEnabled)
+    if (!GetHud().GetState().m_bPoliceMinimapEnabled)
     {
         return true;
     }
@@ -103,7 +103,7 @@ void CHudSystem::AppendBackupCountdownToHudText(char* text, int textCapacity, na
     {
         return;
     }
-    const float remaining = g_pGame->pPursuit->pBackup->BackupCountdownSeconds(pursuit);
+    const float remaining = g_pGame->pPursuit->pBackup->GetBackupCountdownSeconds(pursuit);
     if (!std::isfinite(remaining) || remaining <= 0.0f)
     {
         return;
@@ -134,7 +134,7 @@ void CHudSystem::SynchronizePursuitBoard(CHudWidgetArray& hud)
 bool CHudSystem::UpdatePresentation(CHudWidgetArray& hud)
 {
     const DWORD panelNow = GetTickCount();
-    if (m_racePanelTick && g_pGame->pRace->PoliceArrestRaceActive() && !g_pGame->pSound->IsGameAudioPaused())
+    if (m_racePanelTick && g_pGame->pRace->IsPoliceArrestRaceActive() && !g_pGame->pSound->IsGameAudioPaused())
     {
         m_racePanelElapsed += panelNow - m_racePanelTick;
     }
@@ -183,7 +183,7 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
         g_pGame->pPlatform->LogMessage("stock HUD_SingleRace.fng load returned null; " "custom panel skipped");
         return nullptr;
     }
-    if (g_pGame->pPlatform->Configuration().m_bEnabled && g_pGame->pPlayer->HasPoliceRole() && g_pGame->pRace->
+    if (g_pGame->pPlatform->GetConfiguration().m_bEnabled && g_pGame->pPlayer->HasPoliceRole() && g_pGame->pRace->
         GetStatus().GetPlayMode() == nfs::eRPM_Racing && !g_pGame->pRace->UsesStandardRacerRules())
     {
         m_hud.SuppressStockRaceBoard();
@@ -227,7 +227,7 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
 void CHudSystem::OnMinimapTick(native::HudMinimap* self, void* player)
 {
     m_hudState.m_bInsideMinimapTick = true;
-    g_pGame->pPlatform->Hooks().m_pMinimapTick(self, player);
+    g_pGame->pPlatform->GetHooks().m_pMinimapTick(self, player);
 
     // Keep the native local-player route intact. HudMinimap owns dedicated
     // PLAYERCARINDICATOR objects at +0x90/+0x94; they are not part of the
@@ -242,7 +242,7 @@ void CHudSystem::ApplyPolicePlayerMinimapStyle(CHudMinimap& minimap)
 {
     const bool styledMarker = m_hud.ApplyPoliceMinimapStyle(
         minimap,
-        g_pGame->pSound->PolicePlayerEmergencyEquipmentActive()
+        g_pGame->pSound->IsPolicePlayerEmergencyEquipmentActive()
     );
     if (styledMarker && !m_hud.GetState().m_bMinimapStyleLogged)
     {
@@ -264,7 +264,7 @@ void CHudSystem::LogFocusedTarget(const PursuitTargetContext* target)
         vehicleName = "RACER";
     }
 
-    if (target->vehicle.NativeSimable() != m_hud.GetState().m_pLastDebugTarget)
+    if (target->vehicle.GetNativeSimable() != m_hud.GetState().m_pLastDebugTarget)
     {
         static constexpr std::size_t kLineCapacity = 224;
         char line[kLineCapacity]{};
@@ -274,7 +274,7 @@ void CHudSystem::LogFocusedTarget(const PursuitTargetContext* target)
             "assignedCops=%ld nativeCops=%ld cooldownSeconds=%ld " "sight=%ld",
             target->raceIndex + 1,
             vehicleName,
-            target->vehicle.NativeSimable(),
+            target->vehicle.GetNativeSimable(),
             target->vehicleAi,
             target->pursuit,
             g_pGame->pPlatform->pMemory->IsReadable(target->pursuit)
@@ -287,7 +287,7 @@ void CHudSystem::LogFocusedTarget(const PursuitTargetContext* target)
             target->inSight ? 1 : 0
         );
         g_pGame->pPlatform->LogMessage(line);
-        m_hud.GetState().m_pLastDebugTarget = target->vehicle.NativeSimable();
+        m_hud.GetState().m_pLastDebugTarget = target->vehicle.GetNativeSimable();
     }
 }
 
@@ -300,8 +300,8 @@ bool CHudSystem::BuildPoliceHudPanelText(
     }
     const auto pursuitStatus = g_pGame->pPursuit->ReadStatus();
     text[0] = '\0';
-    const bool policeRaceActive = g_pGame->pRace->Race().GetRules().IsActive();
-    if (pursuitStatus.IsActive() && !g_pGame->pPursuit->PlayerPursuitPresentationActive() && !policeRaceActive)
+    const bool policeRaceActive = g_pGame->pRace->GetRace().GetRules().IsActive();
+    if (pursuitStatus.IsActive() && !g_pGame->pPursuit->IsPlayerPursuitPresentationActive() && !policeRaceActive)
     {
         if (displayedTarget)
         {
@@ -310,7 +310,7 @@ bool CHudSystem::BuildPoliceHudPanelText(
         return false;
     }
 
-    const auto& detection = g_pGame->pPursuit->pTargeting->Targets().GetDetection();
+    const auto& detection = g_pGame->pPursuit->pTargeting->GetTargets().GetDetection();
     native::ISimable* targetSimable = nullptr;
     if (pursuitStatus.IsActive())
     {
@@ -334,12 +334,12 @@ bool CHudSystem::BuildPoliceHudPanelText(
     }
     else
     {
-        targetSimable = g_pGame->pPursuit->pTargeting->Targets().FocusTarget();
+        targetSimable = g_pGame->pPursuit->pTargeting->GetTargets().GetFocusTarget();
     }
 
-    const auto& raceRules = g_pGame->pRace->Race().GetRules();
-    const int requiredArrests = raceRules.RequiredArrestCount();
-    const int objectiveArrests = std::min(raceRules.ArrestedCount(), requiredArrests);
+    const auto& raceRules = g_pGame->pRace->GetRace().GetRules();
+    const int requiredArrests = raceRules.GetRequiredArrestCount();
+    const int objectiveArrests = std::min(raceRules.GetArrestedCount(), requiredArrests);
     auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(targetSimable);
     if (displayedTarget)
     {
@@ -351,9 +351,9 @@ bool CHudSystem::BuildPoliceHudPanelText(
         {
             return false;
         }
-        const char* state = g_pGame->pRace->Race().GetRules().Outcome() == PoliceRaceOutcome::VictoryPending
+        const char* state = g_pGame->pRace->GetRace().GetRules().GetOutcome() == PoliceRaceOutcome::VictoryPending
                                 ? "OBJECTIVE COMPLETE"
-                                : g_pGame->pRace->Race().GetRules().Outcome() == PoliceRaceOutcome::FailurePending
+                                : g_pGame->pRace->GetRace().GetRules().GetOutcome() == PoliceRaceOutcome::FailurePending
                                 ? "TARGET ESCAPED"
                                 : requiredArrests > 0 && objectiveArrests >= requiredArrests
                                 ? "OBJECTIVE COMPLETE"
@@ -406,11 +406,11 @@ bool CHudSystem::BuildPoliceHudPanelText(
 
     if (pursuitStatus.IsActive())
     {
-        const auto pursuit = g_pGame->pPursuit->ActivePursuit();
+        const auto pursuit = g_pGame->pPursuit->GetActivePursuit();
         const int unitCount = pursuit.IsValid() ? pursuit.GetNumCops() : target->nativeCopCount;
         const bool cooldown = pursuit.IsValid() && pursuit.IsInCooldown();
         const bool inSight = pursuit.IsValid() ? pursuit.IsPerpInSight() : target->inSight;
-        const bool canBust = pursuit.IsValid() && pursuit.PursuitMeterCanShowBusted();
+        const bool canBust = pursuit.IsValid() && pursuit.CanPursuitMeterShowBusted();
         const bool busted = pursuit.IsValid() && (
                                 pursuit.IsPerpBusted() || pursuit.GetPursuitStatus() == PursuitStatus::Busted);
         float arrestProgress = pursuit.IsValid() ? pursuit.GetArrestProgress() : target->arrestProgress;
@@ -522,10 +522,10 @@ bool CHudSystem::BuildPoliceHudPanelText(
 
     const DWORD now = GetTickCount();
     const bool promptConfirmed = detection.GetAcceptedOffender()
-        || (detection.GetCandidate() == target->vehicle.NativeSimable()
+        || (detection.GetCandidate() == target->vehicle.GetNativeSimable()
             && now - detection.GetCandidateSince()
-                >= g_pGame->pPlatform->Configuration().m_dwDetectionConfirmation);
-    if (promptConfirmed && g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(target->vehicle.NativeVehicle()))
+                >= g_pGame->pPlatform->GetConfiguration().m_dwDetectionConfirmation);
+    if (promptConfirmed && g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(target->vehicle.GetNativeVehicle()))
     {
         if (detection.GetAcceptedOffender())
         {
@@ -536,15 +536,15 @@ bool CHudSystem::BuildPoliceHudPanelText(
             // Keep the string stable. Continuously embedding the live speed
             // made the stock message widget restart its transition on almost
             // every frame.
-            const auto key = g_pGame->pActions->KeyName(g_pGame->pPursuit->StartPursuitAction());
+            const auto key = g_pGame->pActions->GetKeyName(g_pGame->pPursuit->StartPursuitAction());
             std::snprintf(text, textCapacity, "SPEEDING %.20s - %s: PURSUE", vehicleName, key.c_str());
         }
         return true;
     }
 
-    if ((g_pGame->pPlatform->Configuration().m_bShowTargetInfo || g_pGame->pPlatform->Configuration().
+    if ((g_pGame->pPlatform->GetConfiguration().m_bShowTargetInfo || g_pGame->pPlatform->GetConfiguration().
                                                                            m_bDebugTargetOverlay) && g_pGame->pPursuit->
-        pTargeting->IsRacerDetected(target->vehicle.NativeVehicle()))
+        pTargeting->IsRacerDetected(target->vehicle.GetNativeVehicle()))
     {
         std::snprintf(
             text, static_cast<std::size_t>(textCapacity), "TARGET %d: %.24s", target->raceIndex + 1, vehicleName);
@@ -555,7 +555,7 @@ bool CHudSystem::BuildPoliceHudPanelText(
 
 namespace
 {
-std::string RaceLabel(const char* english, const wchar_t* russian)
+std::string GetRaceLabel(const char* english, const wchar_t* russian)
 {
     if (!g_pGame->pFrontend->pLanguage->IsLanguage(game::frontend_language::Russian))
     {
@@ -629,7 +629,7 @@ void CHudSystem::OnRaceIntervalStarted()
     m_racePanelTick = 0;
     m_panelEvent = g_pGame->pRace->GetStatus().GetParameters();
     std::memset(m_raceNames, 0, sizeof(m_raceNames));
-    m_raceStartingExperience = g_pGame->pCareer->PoliceCareerProfile().State().nExperience;
+    m_raceStartingExperience = g_pGame->pCareer->GetPoliceCareerProfile().GetState().nExperience;
 }
 
 void CHudSystem::OnPoliceRaceResult(const PoliceRaceResultEvent& event)
@@ -639,21 +639,21 @@ void CHudSystem::OnPoliceRaceResult(const PoliceRaceResultEvent& event)
         m_raceResult.title,
         sizeof(m_raceResult.title),
         "%s",
-        RaceLabel("INTERCEPTION", L"ИТОГИ ПЕРЕХВАТА").c_str()
+        GetRaceLabel("INTERCEPTION", L"ИТОГИ ПЕРЕХВАТА").c_str()
     );
     std::snprintf(
         m_raceResult.count,
         sizeof(m_raceResult.count),
         "%s",
         event.victory
-            ? RaceLabel("OPERATION SUCCESS", L"ОПЕРАЦИЯ УСПЕШНА").c_str()
-            : RaceLabel("OPERATION FAILED", L"ОПЕРАЦИЯ ПРОВАЛЕНА").c_str()
+            ? GetRaceLabel("OPERATION SUCCESS", L"ОПЕРАЦИЯ УСПЕШНА").c_str()
+            : GetRaceLabel("OPERATION FAILED", L"ОПЕРАЦИЯ ПРОВАЛЕНА").c_str()
     );
     std::snprintf(
         m_raceResult.rows[0],
         sizeof(m_raceResult.rows[0]),
         "%s: %d/%d",
-        RaceLabel("ARRESTED", L"ЗАДЕРЖАНО").c_str(),
+        GetRaceLabel("ARRESTED", L"ЗАДЕРЖАНО").c_str(),
         event.arrested,
         event.opponents
     );
@@ -661,7 +661,7 @@ void CHudSystem::OnPoliceRaceResult(const PoliceRaceResultEvent& event)
         m_raceResult.rows[1],
         sizeof(m_raceResult.rows[1]),
         "%s: %d",
-        RaceLabel("ESCAPED", L"УШЛО").c_str(),
+        GetRaceLabel("ESCAPED", L"УШЛО").c_str(),
         event.escaped
     );
     const auto experience = event.totalExperience;
@@ -669,7 +669,7 @@ void CHudSystem::OnPoliceRaceResult(const PoliceRaceResultEvent& event)
         m_raceResult.rows[2],
         sizeof(m_raceResult.rows[2]),
         "%s: %02lu:%02lu",
-        RaceLabel("TIME", L"ВРЕМЯ").c_str(),
+        GetRaceLabel("TIME", L"ВРЕМЯ").c_str(),
         static_cast<unsigned long>(m_racePanelElapsed / 60000u),
         static_cast<unsigned long>((m_racePanelElapsed / 1000u) % 60u)
     );
@@ -677,7 +677,7 @@ void CHudSystem::OnPoliceRaceResult(const PoliceRaceResultEvent& event)
         m_raceResult.rows[3],
         sizeof(m_raceResult.rows[3]),
         "%s: %lu XP",
-        RaceLabel("EXPERIENCE", L"ПОЛУЧЕНО ОПЫТА").c_str(),
+        GetRaceLabel("EXPERIENCE", L"ПОЛУЧЕНО ОПЫТА").c_str(),
         static_cast<unsigned long>(experience >= m_raceStartingExperience ? experience - m_raceStartingExperience : 0u)
     );
     m_hasRaceResult = true;
@@ -690,21 +690,21 @@ void CHudSystem::OnPoliceRaceResult(const PoliceRaceResultEvent& event)
 bool CHudSystem::UpdateRacePanel()
 {
     const auto race = g_pGame->pRace->GetStatus();
-    const auto& rules = g_pGame->pRace->Race().GetRules();
+    const auto& rules = g_pGame->pRace->GetRace().GetRules();
     if (m_panelEvent != race.GetParameters())
     {
         m_panelEvent = race.GetParameters();
         std::memset(m_raceNames, 0, sizeof(m_raceNames));
         m_hasRaceResult = false;
         m_racePanelElapsed = 0;
-        m_raceStartingExperience = g_pGame->pCareer->PoliceCareerProfile().State().nExperience;
+        m_raceStartingExperience = g_pGame->pCareer->GetPoliceCareerProfile().GetState().nExperience;
     }
     // The objective controller starts with driving; the frontend roster is
     // already available during the countdown. Do not start gameplay early.
     const bool objectiveRunning = rules.IsRunning();
-    int opponentCount = rules.OpponentCount();
-    int requiredArrests = rules.RequiredArrestCount();
-    const int arrestedCount = objectiveRunning ? rules.ArrestedCount() : 0;
+    int opponentCount = rules.GetOpponentCount();
+    int requiredArrests = rules.GetRequiredArrestCount();
+    const int arrestedCount = objectiveRunning ? rules.GetArrestedCount() : 0;
     if (!objectiveRunning)
     {
         opponentCount = 0;
@@ -717,10 +717,10 @@ bool CHudSystem::UpdateRacePanel()
                 ++opponentCount;
             }
         }
-        requiredArrests = g_pGame->pRace->CurrentObjective().RequiredArrestCount(opponentCount);
+        requiredArrests = g_pGame->pRace->GetCurrentObjective().GetRequiredArrestCount(opponentCount);
     }
     PoliceRacePanel model{};
-    const auto title = RaceLabel("INTERCEPTION", L"ПЕРЕХВАТ");
+    const auto title = GetRaceLabel("INTERCEPTION", L"ПЕРЕХВАТ");
     std::snprintf(
         model.title,
         sizeof(model.title),
@@ -729,7 +729,7 @@ bool CHudSystem::UpdateRacePanel()
         static_cast<unsigned long>(m_racePanelElapsed / 60000u),
         static_cast<unsigned long>((m_racePanelElapsed / 1000u) % 60u)
     );
-    const auto count = RaceLabel("ARRESTED", L"ЗАДЕРЖАНО");
+    const auto count = GetRaceLabel("ARRESTED", L"ЗАДЕРЖАНО");
     std::snprintf(
         model.count,
         sizeof(model.count),
@@ -737,13 +737,13 @@ bool CHudSystem::UpdateRacePanel()
         count.c_str(),
         arrestedCount,
         opponentCount,
-        RaceLabel("GOAL", L"ЦЕЛЬ").c_str(),
+        GetRaceLabel("GOAL", L"ЦЕЛЬ").c_str(),
         requiredArrests
     );
     const auto player = g_pGame->pPlayer->GetSimable().GetNativeObject();
     const auto selected = g_pGame->pPursuit->ReadStatus().activeTarget
         ? g_pGame->pPursuit->ReadStatus().activeTarget
-        : g_pGame->pPursuit->pTargeting->Targets().FocusTarget();
+        : g_pGame->pPursuit->pTargeting->GetTargets().GetFocusTarget();
     int row = 0;
     // Larger custom rosters paginate rather than drawing over the speedometer.
     const int pages = std::max(1, (opponentCount + 7) / 8);
@@ -776,7 +776,7 @@ bool CHudSystem::UpdateRacePanel()
                 m_raceNames[index],
                 sizeof(m_raceNames[index]),
                 "%s %d",
-                RaceLabel("RACER", L"ГОНЩИК").c_str(),
+                GetRaceLabel("RACER", L"ГОНЩИК").c_str(),
                 opponent + 1
             );
         }
@@ -785,20 +785,20 @@ bool CHudSystem::UpdateRacePanel()
             continue;
         }
         std::string state;
-        if (info.IsBusted() || g_pGame->pRace->Race().IsArrestedOpponent(race.GetParameters(), simable))
+        if (info.IsBusted() || g_pGame->pRace->GetRace().IsArrestedOpponent(race.GetParameters(), simable))
         {
-            state = RaceLabel("ARRESTED", L"ЗАДЕРЖАН");
+            state = GetRaceLabel("ARRESTED", L"ЗАДЕРЖАН");
         }
-        else if (info.IsFinished() || g_pGame->pRace->Race().IsFinishedOpponent(race.GetParameters(), simable))
+        else if (info.IsFinished() || g_pGame->pRace->GetRace().IsFinishedOpponent(race.GetParameters(), simable))
         {
-            state = RaceLabel("ESCAPED", L"УШЁЛ");
+            state = GetRaceLabel("ESCAPED", L"УШЁЛ");
         }
         else if (info.IsDisabled() || info.DidNotFinish())
         {
-            state = RaceLabel("OUT", L"ВЫБЫЛ");
+            state = GetRaceLabel("OUT", L"ВЫБЫЛ");
         }
         else if (target && g_pGame->pPursuit->pTargeting->IsCurrentWorldTarget(*target) && g_pGame->pPursuit->pTargeting
-                 ->IsRacerVisibleToPlayer(target->vehicle.NativeVehicle()) && std::isfinite(target->distanceToPlayerSquared) && target->
+                 ->IsRacerVisibleToPlayer(target->vehicle.GetNativeVehicle()) && std::isfinite(target->distanceToPlayerSquared) && target->
                  distanceToPlayerSquared >= 0.0f)
         {
             char distance[48]{};
@@ -807,13 +807,13 @@ bool CHudSystem::UpdateRacePanel()
                 sizeof(distance),
                 "%.0f %s",
                 std::sqrt(target->distanceToPlayerSquared),
-                RaceLabel("m", L"м").c_str()
+                GetRaceLabel("m", L"м").c_str()
             );
             state = distance;
         }
         else
         {
-            state = RaceLabel("SEARCH", L"ПОИСК");
+            state = GetRaceLabel("SEARCH", L"ПОИСК");
         }
         if (simable && simable == selected)
         {
@@ -828,13 +828,13 @@ bool CHudSystem::UpdateRacePanel()
             state.c_str()
         );
     }
-    if (g_pGame->pPursuit->PlayerPursuitPresentationActive())
+    if (g_pGame->pPursuit->IsPlayerPursuitPresentationActive())
     {
-        const auto pursuit = g_pGame->pPursuit->ActivePursuit();
+        const auto pursuit = g_pGame->pPursuit->GetActivePursuit();
         const float progress = pursuit.GetArrestProgress();
         if (pursuit.GetPursuitStatus() == PursuitStatus::Cooldown)
         {
-            std::snprintf(model.action, sizeof(model.action), "%s", RaceLabel("SEARCH", L"ПОИСК").c_str());
+            std::snprintf(model.action, sizeof(model.action), "%s", GetRaceLabel("SEARCH", L"ПОИСК").c_str());
         }
         else if (std::isfinite(progress))
         {
@@ -843,7 +843,7 @@ bool CHudSystem::UpdateRacePanel()
                 model.action,
                 sizeof(model.action),
                 "%s %d%%",
-                RaceLabel("ARREST", L"АРЕСТ").c_str(),
+                GetRaceLabel("ARREST", L"АРЕСТ").c_str(),
                 static_cast<int>(model.arrestProgress * 100.0f)
             );
         }
@@ -855,16 +855,16 @@ bool CHudSystem::UpdateRacePanel()
         const auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(selected);
         if (g_pGame->pPursuit->pTargeting->IsCurrentWorldTarget(*target) && g_pGame->pPursuit->pTargeting->
             IsSelectablePursuitTarget(*target, true) && g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(
-                target->vehicle.NativeVehicle()
+                target->vehicle.GetNativeVehicle()
             ))
         {
-            const auto key = g_pGame->pActions->KeyName(g_pGame->pPursuit->StartPursuitAction());
+            const auto key = g_pGame->pActions->GetKeyName(g_pGame->pPursuit->StartPursuitAction());
             std::snprintf(
                 model.action,
                 sizeof(model.action),
                 "[%s] %s",
                 key.c_str(),
-                RaceLabel("START PURSUIT", L"НАЧАТЬ ПОГОНЮ").c_str()
+                GetRaceLabel("START PURSUIT", L"НАЧАТЬ ПОГОНЮ").c_str()
             );
         }
     }
@@ -874,7 +874,7 @@ bool CHudSystem::UpdateRacePanel()
             model.action,
             sizeof(model.action),
             "%s: %d",
-            RaceLabel("ARRESTS REQUIRED", L"НУЖНО АРЕСТОВ").c_str(),
+            GetRaceLabel("ARRESTS REQUIRED", L"НУЖНО АРЕСТОВ").c_str(),
             requiredArrests
         );
     }
@@ -887,10 +887,10 @@ bool CHudSystem::UpdateRacePanel()
             count.c_str(),
             arrestedCount,
             opponentCount,
-            RaceLabel("SUCCESS", L"УСПЕХ").c_str()
+            GetRaceLabel("SUCCESS", L"УСПЕХ").c_str()
         );
     }
-    const auto nextKey = g_pGame->pPlatform->Configuration().m_nNextTargetKey;
+    const auto nextKey = g_pGame->pPlatform->GetConfiguration().m_nNextTargetKey;
     if (nextKey > 0)
     {
         char key[32]{};
@@ -912,7 +912,7 @@ bool CHudSystem::UpdateRacePanel()
             sizeof(model.hint),
             "[%s] %s",
             key,
-            RaceLabel("SWITCH TARGET", L"СМЕНИТЬ ЦЕЛЬ").c_str()
+            GetRaceLabel("SWITCH TARGET", L"СМЕНИТЬ ЦЕЛЬ").c_str()
         );
     }
     model.rowCount = row;
@@ -922,31 +922,31 @@ bool CHudSystem::UpdateRacePanel()
 void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
 {
     m_hud.HidePursuitRequest();
-    const auto& detection = g_pGame->pPursuit->pTargeting->Targets().GetDetection();
-    const bool raceRequest = g_pGame->pRace->PoliceArrestRaceActive();
-    if (raceRequest && g_pGame->pRace->Race().GetRules().IsRunning())
+    const auto& detection = g_pGame->pPursuit->pTargeting->GetTargets().GetDetection();
+    const bool raceRequest = g_pGame->pRace->IsPoliceArrestRaceActive();
+    if (raceRequest && g_pGame->pRace->GetRace().GetRules().IsRunning())
     {
         m_hud.HideTargetPanel(hud);
         UpdateRacePanel();
         return;
     }
     m_hud.HideRacePanel();
-    const bool candidateReady = raceRequest ? g_pGame->pPursuit->pTargeting->Targets().FocusTarget() != nullptr
+    const bool candidateReady = raceRequest ? g_pGame->pPursuit->pTargeting->GetTargets().GetFocusTarget() != nullptr
                                             : detection.GetCandidate()
             && GetTickCount() - detection.GetCandidateSince()
-                >= g_pGame->pPlatform->Configuration().m_dwDetectionConfirmation;
-    if (!g_pGame->pPursuit->RegisteredPursuit().IsValid() && !g_pGame->pPursuit->ReadStatus().IsActive()
+                >= g_pGame->pPlatform->GetConfiguration().m_dwDetectionConfirmation;
+    if (!g_pGame->pPursuit->GetRegisteredPursuit().IsValid() && !g_pGame->pPursuit->ReadStatus().IsActive()
         && !g_pGame->pPursuit->ReadStatus().IsJoining() && !g_pGame->pPursuit->ReadStatus().HasJoinFailed()
         && !detection.GetAcceptedOffender() && candidateReady)
     {
         auto* candidate = g_pGame->pPursuit->pTargeting->FindPursuitTarget(
-            raceRequest ? g_pGame->pPursuit->pTargeting->Targets().FocusTarget() : detection.GetCandidate());
+            raceRequest ? g_pGame->pPursuit->pTargeting->GetTargets().GetFocusTarget() : detection.GetCandidate());
         if (candidate && !candidate->arrestedInFreeRoam && (raceRequest
                                                                 ? g_pGame->pPursuit->pTargeting->
                                                                            IsSelectablePursuitTarget(*candidate, true)
                                                                 : candidate->worldGeneration == detection.GetCandidateWorldGeneration()) && g_pGame->pPursuit->
             pTargeting->IsCurrentWorldTarget(*candidate) && g_pGame->pPursuit->pTargeting->IsRacerVisibleToPlayer(
-                candidate->vehicle.NativeVehicle()
+                candidate->vehicle.GetNativeVehicle()
             ))
         {
             if (!raceRequest)
@@ -956,7 +956,7 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
             static constexpr std::size_t kNameCapacity = 192;
             char name[kNameCapacity]{};
             g_pGame->pPursuit->FormatPoliceTargetLabel(*candidate, name, sizeof(name));
-            const auto key = g_pGame->pActions->KeyName(g_pGame->pPursuit->StartPursuitAction());
+            const auto key = g_pGame->pActions->GetKeyName(g_pGame->pPursuit->StartPursuitAction());
             static constexpr std::size_t kActionCapacity = 64;
             char action[kActionCapacity]{};
             std::snprintf(action, sizeof(action), "[%s] START PURSUIT", key.c_str());
@@ -966,7 +966,7 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
     }
     if (raceRequest)
     {
-        if (!g_pGame->pRace->Race().GetRules().IsRunning())
+        if (!g_pGame->pRace->GetRace().GetRules().IsRunning())
         {
             m_hud.HideTargetPanel(hud);
         }
@@ -974,13 +974,13 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
     }
     // Outside a race this overlay describes only the committed pursuit assignment.
     // Patrol detections and join candidates must never make it visible.
-    if (!g_pGame->pPursuit->PlayerPursuitPresentationActive())
+    if (!g_pGame->pPursuit->IsPlayerPursuitPresentationActive())
     {
         m_hud.HideTargetPanel(hud);
         return;
     }
-    auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(g_pGame->pPursuit->ReadStatus().activeTarget);
-    if (!target || !target->vehicle.NativeVehicle() || !target->vehicle.IsActive() || target->vehicle.IsDestroyed())
+    const auto* target = g_pGame->pPursuit->GetActiveTarget();
+    if (!target || !target->vehicle.GetNativeVehicle() || !target->vehicle.IsActive() || target->vehicle.IsDestroyed())
     {
         m_hud.HideTargetPanel(hud);
         return;
@@ -1000,14 +1000,14 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
 
 void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
 {
-    if (!g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr))
+    if (!g_pGame->pPursuit->IsPolicePlayerMode(nullptr, nullptr))
     {
         return;
     }
     const auto board = hud.GetPursuitBoard();
     native::IPursuit* pursuit = g_pGame->pPursuit->ReadStatus().activePursuit;
-    const bool active = g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) && g_pGame->pPursuit->
-                        PlayerPursuitPresentationActive();
+    const bool active = g_pGame->pPursuit->IsPolicePlayerMode(nullptr, nullptr) && g_pGame->pPursuit->
+                        IsPlayerPursuitPresentationActive();
     const auto nativePursuit = g_pGame->pPursuit->GetPursuit(active ? pursuit : nullptr);
     int unitCount = active ? nativePursuit.GetNumCops() : 0;
     if (active && unitCount < 1)
@@ -1019,7 +1019,7 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
     const bool busted =
         active && (nativePursuit.IsPerpBusted() || nativePursuit.GetPursuitStatus() == PursuitStatus::Busted);
     // Use the same source for the native board, text overlay and diagnostics.
-    const float backupSeconds = active ? g_pGame->pPursuit->pBackup->BackupCountdownSeconds(pursuit) : 0.0f;
+    const float backupSeconds = active ? g_pGame->pPursuit->pBackup->GetBackupCountdownSeconds(pursuit) : 0.0f;
 
     // Override the stock model after its dispatcher. Board slot 5 is the
     // native BACKUP setter (0x568CC0); slot 7 is elapsed pursuit time.
@@ -1047,7 +1047,7 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
     // Pursuit Bounty shows the XP for arresting the focused suspect.
     // Only the first confirmed player arrest commits this reward.
     const bool showExperience = active && g_pGame->pCareer->HasActivePoliceCareer();
-    const auto arrestExperience = showExperience ? g_pGame->pCareer->pProgression->ArrestExperience(heat) : 0u;
+    const auto arrestExperience = showExperience ? g_pGame->pCareer->pProgression->GetArrestExperience(heat) : 0u;
     board.SetBounty(arrestExperience);
     if (showExperience)
     {
@@ -1081,14 +1081,14 @@ void CHudSystem::ApplyPursuitHud(CHudWidgetArray& hud)
     if (g_pGame->pRace->UsesStandardRacerRules())
     {
         m_hud.HideCustomTargetPanel();
-        if (raceStatus.GetPlayMode() == nfs::eRPM_Racing && !g_pGame->pSound->IsGameAudioPaused() && !Hud().
+        if (raceStatus.GetPlayMode() == nfs::eRPM_Racing && !g_pGame->pSound->IsGameAudioPaused() && !GetHud().
             IsServiceScreenActive() && !g_pGame->pFrontend->GetPackage("PostRace_Results.fng").IsLoaded())
         {
             m_hud.RestoreStockRaceBoard();
         }
         return;
     }
-    const bool policeRaceHud = g_pGame->pPlatform->Configuration().m_bEnabled && g_pGame->pPlayer->HasPoliceRole() &&
+    const bool policeRaceHud = g_pGame->pPlatform->GetConfiguration().m_bEnabled && g_pGame->pPlayer->HasPoliceRole() &&
                                raceStatus.GetPlayMode() == nfs::eRPM_Racing && !g_pGame->pRace->
                                UsesStandardRacerRules();
     const bool resultsOpen = g_pGame->pFrontend->GetPackage("PostRace_Results.fng").IsLoaded();
@@ -1099,7 +1099,7 @@ void CHudSystem::ApplyPursuitHud(CHudWidgetArray& hud)
     // Leaving Racing is not permission to show its widgets: PhotoFinish and
     // free roam still retain the package. Restore only for a playable racer race.
     else if (raceStatus.GetPlayMode() == nfs::eRPM_Racing && !resultsOpen && !g_pGame->pRace->HasPendingResults() && !
-             g_pGame->pSound->IsGameAudioPaused() && !Hud().IsServiceScreenActive())
+             g_pGame->pSound->IsGameAudioPaused() && !GetHud().IsServiceScreenActive())
     {
         m_hud.RestoreStockRaceBoard();
     }
@@ -1110,14 +1110,14 @@ void CHudSystem::ApplyPursuitHud(CHudWidgetArray& hud)
     }
     // Presentation is ready before IsActivelyRacing and police pursuit mode.
     if (policeRaceHud && !m_hasRaceResult && g_pGame->pWorld->IsAvailable() && !g_pGame->pWorld->IsLoading() && !g_pGame
-        ->pSound->IsGameAudioPaused() && !Hud().IsServiceScreenActive())
+        ->pSound->IsGameAudioPaused() && !GetHud().IsServiceScreenActive())
     {
         m_hud.HideTargetPanel(hud);
         UpdateRacePanel();
         return;
     }
-    if (!g_pGame->pPursuit->PolicePlayerMode(nullptr, nullptr) || !g_pGame->pWorld->IsAvailable() || g_pGame->pSound->
-        IsGameAudioPaused() || Hud().IsServiceScreenActive())
+    if (!g_pGame->pPursuit->IsPolicePlayerMode(nullptr, nullptr) || !g_pGame->pWorld->IsAvailable() || g_pGame->pSound->
+        IsGameAudioPaused() || GetHud().IsServiceScreenActive())
     {
         m_hud.HideTargetPanel(hud);
         return;

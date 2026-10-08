@@ -82,7 +82,7 @@ public:
         return database;
     }
 
-    static std::size_t Capacity();
+    static std::size_t GetCapacity();
     static bool CanCreateCareerCar();
     bool IsValid() const;
     bool ReadCar(std::uint32_t key, CarRecordSnapshot& car) const;
@@ -98,7 +98,7 @@ public:
     bool EnsureSourceRecord(std::uint32_t identityA, std::uint32_t identityB, std::uint32_t sourceKey) const;
     // Requires CanCreateCareerCar before the mutation transaction begins.
     native::FECarRecord* CreateCareerCar(std::uint32_t sourceKey) const;
-    native::FECarRecord* CarRecord(std::size_t index) const;
+    native::FECarRecord* GetCarRecord(std::size_t index) const;
     bool IsCarRecordUsed(std::size_t index) const;
     bool IsCareerVehicleRecord(const native::FECarRecord* record) const;
     bool IsCareerVehicleVisible(const native::FECarRecord* record) const;
@@ -110,10 +110,10 @@ public:
         std::uint32_t sourceKey
     ) const;
     void SetCareerVehicleVisible(native::FECarRecord* record, bool visible) const;
-    std::uint32_t FirstVisibleCareerVehicleKey(native::FECarRecord* const* excluded, std::size_t excludedCount) const;
-    std::size_t FreeCarRecordCount() const;
-    std::size_t FreeCustomizationRecordCount() const;
-    std::size_t FreeCareerRecordCount() const;
+    std::uint32_t GetFirstVisibleCareerVehicleKey(native::FECarRecord* const* excluded, std::size_t excludedCount) const;
+    std::size_t GetFreeCarRecordCount() const;
+    std::size_t GetFreeCustomizationRecordCount() const;
+    std::size_t GetFreeCareerRecordCount() const;
 
 private:
     native::FECustomizationRecord* FindCustomization(std::uint32_t key) const;

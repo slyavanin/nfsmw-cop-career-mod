@@ -40,18 +40,18 @@ public:
     PoliceCareerProgression& operator=(const PoliceCareerProgression&) = delete;
 
     static bool Configure(const PoliceCareerBalance& balance);
-    static std::uint32_t RaceExperience(std::uint32_t cashReward);
-    static const std::vector<PoliceCareerRankDefinition>& Ranks();
-    static const PoliceCareerRankDefinition* RankForBin(std::uint8_t currentBin);
-    static const PoliceCareerRankDefinition& RankForExperience(std::uint32_t experience);
-    static std::uint32_t ExperienceToNextRank(std::uint32_t experience);
-    static std::uint32_t ArrestExperience(float heat);
+    static std::uint32_t GetRaceExperience(std::uint32_t cashReward);
+    static const std::vector<PoliceCareerRankDefinition>& GetRanks();
+    static const PoliceCareerRankDefinition* GetRankForBin(std::uint8_t currentBin);
+    static const PoliceCareerRankDefinition& GetRankForExperience(std::uint32_t experience);
+    static std::uint32_t GetExperienceToNextRank(std::uint32_t experience);
+    static std::uint32_t GetArrestExperience(float heat);
     static std::uint32_t AddExperience(std::uint32_t experience, std::uint32_t reward);
-    static std::size_t ClosedCaseCount(std::uint8_t currentBin);
+    static std::size_t GetClosedCaseCount(std::uint8_t currentBin);
 
 private:
     // Static policy entry points share the storage owned by CGame's career system.
-    static PoliceCareerProgression& Instance();
+    static PoliceCareerProgression& GetInstance();
     std::vector<PoliceCareerRankDefinition> MakeRanks() const;
     PoliceCareerBalance m_balance;
     std::vector<PoliceCareerRankDefinition> m_ranks;

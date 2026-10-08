@@ -25,7 +25,7 @@ public:
     VehicleCustomizationStatus GenerateRandom(std::uint32_t modelKey);
     void Reset();
 
-    std::uint32_t ModelKey() const
+    std::uint32_t GetModelKey() const
     {
         return m_modelKey;
     }

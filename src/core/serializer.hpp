@@ -10,18 +10,18 @@
 
 namespace cpa
 {
-// Ordered binary save archive, following Cry's single Serialize/Value path.
+// Ordered binary save archive, following Cry's single serialization path.
 // Names/groups describe the schema but add no bytes. Schema versioning and
 // atomic file publication belong to the save owner, not to the archive.
 class Serializer final
 {
 public:
-    static Serializer Reading(const void* data, std::size_t size)
+    static Serializer CreateReader(const void* data, std::size_t size)
     {
         return Serializer(static_cast<const std::uint8_t*>(data), nullptr, size, true);
     }
 
-    static Serializer Writing(void* data, std::size_t size)
+    static Serializer CreateWriter(void* data, std::size_t size)
     {
         return Serializer(nullptr, static_cast<std::uint8_t*>(data), size, false);
     }
@@ -36,22 +36,22 @@ public:
         return !m_reading;
     }
 
-    bool Ok() const
+    bool IsOk() const
     {
         return m_ok;
     }
 
-    bool Complete() const
+    bool IsComplete() const
     {
         return m_ok && m_position == m_size && m_depth == 0;
     }
 
-    std::size_t Position() const
+    std::size_t GetPosition() const
     {
         return m_position;
     }
 
-    const char* FailedField() const
+    const char* GetFailedField() const
     {
         return m_failedField;
     }
@@ -78,7 +78,7 @@ public:
     bool BeginOptionalGroup(const char* name, bool present)
     {
         Value(name, present);
-        if (!Ok() || !present)
+        if (!IsOk() || !present)
         {
             return false;
         }
@@ -101,7 +101,7 @@ public:
         }
         std::uint32_t length = IsWriting() ? static_cast<std::uint32_t>(value.size()) : 0u;
         Value(name, length);
-        if (!Ok())
+        if (!IsOk())
         {
             return;
         }
@@ -141,7 +141,7 @@ public:
         {
             auto raw = static_cast<std::underlying_type_t<T>>(value);
             Value(name, raw);
-            if (IsReading() && Ok())
+            if (IsReading() && IsOk())
             {
                 value = static_cast<T>(raw);
             }
@@ -150,7 +150,7 @@ public:
         {
             std::uint8_t raw = value ? 1u : 0u;
             Value(name, raw);
-            if (IsReading() && Ok())
+            if (IsReading() && IsOk())
             {
                 if (raw > 1u)
                 {

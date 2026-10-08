@@ -15,7 +15,7 @@ bool RoadNavigationView::ReadStreetSpeechId(int& street) const
     {
         return false;
     }
-    const auto value = GameMemory::RebasedFunction<int(CPA_THISCALL *)(native::RoadNavigation*)>(
+    const auto value = GameMemory::GetRebasedFunction<int(CPA_THISCALL *)(native::RoadNavigation*)>(
         Profile::StreetSpeechId
     )(m_object);
     if (value <= 0 || value >= static_cast<int>(Profile::FirstInvalidStreet))

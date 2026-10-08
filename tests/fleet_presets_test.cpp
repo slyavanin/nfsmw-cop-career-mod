@@ -52,7 +52,7 @@ static void TestCodec()
         std::memcpy(old.data() + 4, &version, 2);
         std::memcpy(old.data() + 6, &size, 2);
         std::memset(old.data() + size - 4, 0, 4);
-        const auto checksum = PoliceProfileCodec::Checksum(old.data(), old.size());
+        const auto checksum = PoliceProfileCodec::CalculateChecksum(old.data(), old.size());
         std::memcpy(old.data() + size - 4, &checksum, 4);
         CHECK(PoliceProfileCodec::Decode(old.data(), old.size(), 42, 10000, output, migration));
         CHECK(output.nSelectedServiceCar == 41 && output.vehicleArrests[0].count == (version >= 6 ? 12u : 0u));
@@ -98,23 +98,23 @@ int main(int argc, char** argv)
     CHECK(PoliceFleetProgression::IsConfigured() == valid);
     if (mode == "custom")
     {
-        CHECK(PoliceFleetProgression::Presets().size() == 2);
-        CHECK(PoliceFleetProgression::AvailableVehicleMask() == 3);
-        CHECK(PoliceFleetProgression::AvailableVehicleCount() == 2);
-        CHECK(PoliceFleetProgression::UnlockedVehicleMask(16) == 1);
-        CHECK(PoliceFleetProgression::UnlockedVehicleMask(1) == 3);
-        CHECK(!PoliceFleetProgression::Vehicles()[8].modelName[0]);
+        CHECK(PoliceFleetProgression::GetPresets().size() == 2);
+        CHECK(PoliceFleetProgression::GetAvailableVehicleMask() == 3);
+        CHECK(PoliceFleetProgression::GetAvailableVehicleCount() == 2);
+        CHECK(PoliceFleetProgression::GetUnlockedVehicleMask(16) == 1);
+        CHECK(PoliceFleetProgression::GetUnlockedVehicleMask(1) == 3);
+        CHECK(!PoliceFleetProgression::GetVehicles()[8].modelName[0]);
     }
-    if (mode == "legacy") CHECK(std::strcmp(PoliceFleetProgression::Vehicles()[0].modelName, "COPMIDSIZE") == 0);
-    CHECK(PoliceFleetProgression::Configure(PoliceFleetProgression::DefaultConfiguration()));
-    CHECK(PoliceFleetProgression::AvailableVehicleCount() == 4);
-    auto config = PoliceFleetProgression::DefaultConfiguration();
+    if (mode == "legacy") CHECK(std::strcmp(PoliceFleetProgression::GetVehicles()[0].modelName, "COPMIDSIZE") == 0);
+    CHECK(PoliceFleetProgression::Configure(PoliceFleetProgression::GetDefaultConfiguration()));
+    CHECK(PoliceFleetProgression::GetAvailableVehicleCount() == 4);
+    auto config = PoliceFleetProgression::GetDefaultConfiguration();
     config.activePreset = "RockportFinest";
     CHECK(PoliceFleetProgression::Configure(config));
-    CHECK(PoliceFleetProgression::AvailableVehicleCount() == 9);
+    CHECK(PoliceFleetProgression::GetAvailableVehicleCount() == 9);
     config.presets[1].models[8] = config.presets[0].models[1];
     CHECK(!PoliceFleetProgression::Configure(config));
-    CHECK(PoliceFleetProgression::Configure(PoliceFleetProgression::DefaultConfiguration()));
+    CHECK(PoliceFleetProgression::Configure(PoliceFleetProgression::GetDefaultConfiguration()));
     TestCodec();
     CHECK(DeleteFileA(file));
     RemoveDirectoryA("SCRIPTS/CopPlayerAlly/Config/PoliceCareer");

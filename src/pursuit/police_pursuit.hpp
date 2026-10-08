@@ -47,15 +47,15 @@ public:
     nfs::CAITarget& GetRequestTarget();
     PoliceTargetSelector& GetTargetSelector();
 
-    native::AITarget*& PlayerTarget();
-    native::IPursuit* NativePursuit() const;
-    native::IVehicle* RegisteredVehicle() const;
-    native::IPursuit*& LastRegisteredTask();
-    AtomicPointer<native::IVehicle>& PendingVehicle();
+    native::AITarget*& GetPlayerTarget();
+    native::IPursuit* GetNativePursuit() const;
+    native::IVehicle* GetRegisteredVehicle() const;
+    native::IPursuit*& GetLastRegisteredTask();
+    AtomicPointer<native::IVehicle>& GetPendingVehicle();
     native::IVehicle*& RequestInFlightVehicle();
 
-    bool& NativeJoinFailed();
-    DWORD& JoinFailureUntil();
+    bool& HasNativeJoinFailed();
+    DWORD& GetJoinFailureUntil();
     SPolicePursuitDiagnostics& GetDiagnostics();
     SPolicePursuitArrest& GetArrest();
 
@@ -64,12 +64,12 @@ public:
         return m_targetSelector;
     }
 
-    DWORD JoinFailureUntil() const
+    DWORD GetJoinFailureUntil() const
     {
         return m_dwJoinFailureUntil;
     }
 
-    bool NativeJoinFailed() const
+    bool HasNativeJoinFailed() const
     {
         return m_bNativeJoinFailed;
     }

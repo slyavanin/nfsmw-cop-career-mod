@@ -13,12 +13,12 @@ using Profile = game::mw05::OpponentGenerator;
 // Installed PE32 SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 
 template <typename Function>
-Function Native(std::uintptr_t address)
+Function ResolveNativeAddress(std::uintptr_t address)
 {
-    return GameMemory::RebasedFunction<Function>(address);
+    return GameMemory::GetRebasedFunction<Function>(address);
 }
 
-bool Supported()
+bool IsSupported()
 {
     struct Signature
     {
@@ -64,14 +64,14 @@ public:
 
     NativeKeyList()
     {
-        value.head = Native<KeyNode*(CPA_CDECL*)()>(Profile::CreateListNode)();
+        value.head = ResolveNativeAddress<KeyNode*(CPA_CDECL*)()>(Profile::CreateListNode)();
     }
 
     ~NativeKeyList()
     {
         if (value.head)
         {
-            Native<void(CPA_THISCALL*)(KeyList*)>(Profile::DestroyList)(&value);
+            ResolveNativeAddress<void(CPA_THISCALL*)(KeyList*)>(Profile::DestroyList)(&value);
         }
     }
 
@@ -82,7 +82,7 @@ public:
 
 bool OpponentGenerator::IsAvailable()
 {
-    static const bool available = Supported();
+    static const bool available = IsSupported();
     return available;
 }
 
@@ -109,7 +109,7 @@ OpponentGenerationResult OpponentGenerator::Generate(const VehiclePerformance& p
         return result;
     }
     using Generate = bool(CPA_CDECL*)(KeyList*, unsigned, const VehiclePerformance*);
-    if (Native<Generate>(Profile::GenerateOpponents)(&list.value, count, &performance))
+    if (ResolveNativeAddress<Generate>(Profile::GenerateOpponents)(&list.value, count, &performance))
     {
         auto* node = list.value.head->next;
         for (unsigned i = 0; i < count && i < list.value.size && node != list.value.head; ++i)
