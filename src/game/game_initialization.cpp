@@ -33,6 +33,7 @@ DWORD CGame::Initialize()
     InitializeVehicleAudio();
     InitializeFrontend();
     pPursuit->RegisterActions();
+    pWeapons->RegisterActions();
     const bool nativeInputInstalled = pInput->Install();
     pPlatform->WriteDebug(nativeInputInstalled
         ? "native keyboard input events installed"

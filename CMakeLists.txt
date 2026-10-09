@@ -536,6 +536,11 @@ set(CPA_GAME_SOURCES
         src/vehicle/vehicle_prices.hpp
         src/vehicle/spikeable.cpp
         src/vehicle/spikeable.hpp
+        src/platform/mw05/spike_strip.hpp
+        src/weapon/spike_strip.hpp
+        src/weapon/spike_strip.cpp
+        src/weapon/weapon_system.hpp
+        src/weapon/weapon_system.cpp
         src/vehicle/vehicle_navigation.cpp
         src/vehicle/vehicle_navigation.hpp
         src/vehicle/car/car_model_attributes.cpp

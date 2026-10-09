@@ -11,6 +11,7 @@ CGame::CGame()
 {
     pWorld->AddListener(pRace);
     pWorld->AddListener(pPursuit);
+    pWorld->AddListener(pWeapons);
     nfs::RaceResultsScreen::AddListener(pUI->pHUD);
     // Preserve frontend phases: dialog/HUD/garage readiness, then phone update.
     pUI->pFrontend->AddListener(pUI->pDialogs);
@@ -27,6 +28,8 @@ CGame::CGame()
 
 CGame::~CGame()
 {
+    pActions->RemoveListener(pWeapons);
+    pWorld->RemoveListener(pWeapons);
     pActions->RemoveListener(pPursuit);
     pCareer->GetPoliceCareerProfile().RemoveListener(pCareer);
     pRace->RemoveListener(pUI->pHUD);
