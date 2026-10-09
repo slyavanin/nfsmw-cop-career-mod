@@ -32,6 +32,9 @@ DWORD CGame::Initialize()
     // Retry the early audio hooks after startup, before installing gameplay hooks.
     InitializeVehicleAudio();
     InitializeFrontend();
+    pPlatform->WriteDebug(pEquipmentShop->Install()
+        ? "Equipment customization category installed"
+        : "Equipment customization unavailable: native contract or persistence hook rejected");
     pPursuit->RegisterActions();
     pWeapons->RegisterActions();
     const bool nativeInputInstalled = pInput->Install();
@@ -244,7 +247,7 @@ void CGame::InitializeRaceVehicles()
     pPlatform->GetHookInstaller().InstallRacerDriveTaskArrestHook();
     pPlatform->WriteDebug(
         nfs::RacerTireDamage::Install()
-            ? "damaged racer tires retain native full physics"
+            ? "damaged racer physics and suspension adapter installed"
             : "racer tire physics profile mismatch or patch failure"
     );
     pPlatform->WriteDebug(

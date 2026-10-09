@@ -119,7 +119,13 @@ CPoliceCareerProfile::SState CPoliceCareerProfile::GetState() const
 
 bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
 {
-    if (!m_bInstalled)
+    char path[MAX_PATH]{};
+    return ResolveActiveNativePath(path, sizeof(path)) && ActivateNativeProfile(path);
+}
+
+bool CPoliceCareerProfile::ResolveActiveNativePath(char* path, std::size_t capacity)
+{
+    if (!m_bInstalled || !path || capacity < MAX_PATH)
     {
         return false;
     }
@@ -152,7 +158,8 @@ bool CPoliceCareerProfile::RefreshFromActiveUserProfile()
     }
     m_profileFiles.RememberNativeProfilePath(szNativePath);
 
-    return ActivateNativeProfile(szNativePath);
+    lstrcpynA(path, szNativePath, static_cast<int>(capacity));
+    return true;
 }
 
 bool CPoliceCareerProfile::EnsureActivePoliceProfile()
@@ -682,6 +689,8 @@ HANDLE CPoliceCareerProfile::OnCreateFileA(
     HANDLE hTemplateFile
 )
 {
+    if ((nDesiredAccess & GENERIC_WRITE) && IsNativeProfilePath(szFileName))
+        g_pGame->pEquipmentProfile->OnNativeFileOpening(szFileName, true);
     const HANDLE hFile = m_pCreateFileA
                              ? m_pCreateFileA(
                                  szFileName,
@@ -721,6 +730,7 @@ void CPoliceCareerProfile::ObserveClosedNativeFile(const STrackedFile& tracked, 
         return;
     }
     m_profileFiles.RememberNativeProfilePath(tracked.szPath);
+    g_pGame->pEquipmentProfile->OnNativeFileClosed(tracked.szPath, (tracked.nDesiredAccess & GENERIC_WRITE) != 0u);
     bool bActivePath = false;
     EnterCriticalSection(&m_lock);
     bActivePath = m_bActivePoliceProfile && IsSamePath(tracked.szPath, m_szActiveNativePath);

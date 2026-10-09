@@ -109,6 +109,8 @@ public:
     bool HasActivePoliceProfile() const;
     SState GetState() const;
     bool RefreshFromActiveUserProfile();
+    // Shared native profile path, independent of whether the Police branch exists.
+    bool ResolveActiveNativePath(char* path, std::size_t capacity);
 
     // Continue/Autopark initialize the Police branch beside the current save
     // when needed; neither action invokes the stock racer CStartNewCareer path

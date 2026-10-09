@@ -7,8 +7,12 @@
 #include "platform/game_memory.hpp"
 #include "game/game.hpp"
 #include "vehicle/vehicle.hpp"
+#include "vehicle/vehicle_suspension.hpp"
+#include "world/world_vehicle_ref.hpp"
 
 #include <cstdint>
+#include <algorithm>
+#include <vector>
 
 namespace cpa::nfs
 {
@@ -21,10 +25,34 @@ using Profile = game::mw05::RacerTireDamage;
 // velocity to the complex body. Do not replace that transition with a field write.
 bool installed = false;
 
+struct DamagedRacer
+{
+    WorldVehicleRef vehicle;
+    TireSuspensionOverride suspension;
+    bool failureLogged = false;
+    bool appliedLogged = false;
+};
+std::vector<DamagedRacer> damagedRacers;
+
+bool IsEligible(const IVehicleView& vehicle)
+{
+    return g_pGame->pWorld->IsAvailable() && g_pGame->pPursuit->ArePoliceRuntimeHooksActive() &&
+        vehicle.IsActive() && !vehicle.IsDestroyed() && vehicle.IsRacer();
+}
+
 bool ShouldUseFullPhysics(const IVehicleView& vehicle)
 {
-    return g_pGame->pWorld->IsAvailable() && g_pGame->pPursuit->ArePoliceRuntimeHooksActive() && vehicle.IsActive() && !
-           vehicle.IsDestroyed() && !vehicle.IsPoliceVehicle() && ISpikeableView::Find(vehicle).HasDamagedTires();
+    if (!IsEligible(vehicle))
+        return false;
+    unsigned mask = 0;
+    if (ISpikeableView::Find(vehicle).ReadDamageMask(mask))
+        return mask != 0;
+    // An unavailable interface during component replacement is not a repair.
+    const auto reference = g_pGame->pWorld->TrackVehicle(vehicle);
+    return std::any_of(damagedRacers.begin(), damagedRacers.end(), [&](const DamagedRacer& racer)
+    {
+        return racer.vehicle.handle == reference.handle && racer.vehicle.generation == reference.generation;
+    });
 }
 
 void CPA_THISCALL EnableSimplePhysics(void* nativeAI)
@@ -48,7 +76,8 @@ bool RacerTireDamage::Install()
         return true;
     }
 
-    if (!GameMemory::MatchesCode(Profile::EnableSimplePhysics, Profile::EnableSimplePhysicsSignature) || !
+    if (!VehicleSuspension::IsAvailable() ||
+        !GameMemory::MatchesCode(Profile::EnableSimplePhysics, Profile::EnableSimplePhysicsSignature) || !
         GameMemory::MatchesCode(Profile::DisableSimplePhysics, Profile::DisableSimplePhysicsSignature) || !
         GameMemory::MatchesCode(Profile::GetTireDamage, Profile::GetTireDamageSignature) || !GameMemory::MatchesCode(
             Profile::SpikeableHandle,
@@ -87,10 +116,51 @@ bool RacerTireDamage::Install()
 
 void RacerTireDamage::Update(const IVehicleView& vehicle)
 {
-    if (!installed || !ShouldUseFullPhysics(vehicle))
+    if (!installed)
     {
         return;
     }
-    vehicle.GetAIVehiclePtr().DisableSimplePhysics();
+    auto& world = *g_pGame->pWorld;
+    // Resolve serial + generation; native addresses may already be reused.
+    damagedRacers.erase(std::remove_if(damagedRacers.begin(), damagedRacers.end(), [&](const DamagedRacer& racer)
+    {
+        return !world.ResolveVehicle(racer.vehicle).IsValid();
+    }), damagedRacers.end());
+    if (!world.IsAvailable() || !vehicle.IsActive() || vehicle.IsDestroyed())
+        return;
+    const auto reference = world.TrackVehicle(vehicle);
+    if (!reference.handle)
+        return;
+    auto found = std::find_if(damagedRacers.begin(), damagedRacers.end(), [&](const DamagedRacer& racer)
+    {
+        return racer.vehicle.handle == reference.handle && racer.vehicle.generation == reference.generation;
+    });
+    unsigned mask = 0;
+    if (!ISpikeableView::Find(vehicle).ReadDamageMask(mask))
+        return;
+    if (!IsEligible(vehicle) || mask == 0)
+    {
+        if (found != damagedRacers.end() && VehicleSuspension::Restore(vehicle, found->suspension))
+            damagedRacers.erase(found);
+        return;
+    }
+    if (found == damagedRacers.end())
+    {
+        damagedRacers.push_back({reference, {}, false, false});
+        found = damagedRacers.end() - 1;
+    }
+    if (!vehicle.GetAIVehiclePtr().DisableSimplePhysics())
+        return;
+    const bool applied = VehicleSuspension::EnableTireDamage(vehicle, found->suspension);
+    if (applied && !found->appliedLogged)
+    {
+        g_pGame->pPlatform->LogMessage("Damaged racer: native SuspensionRacer confirmed after driving task");
+        found->appliedLogged = true;
+    }
+    else if (!applied && !found->failureLogged)
+    {
+        g_pGame->pPlatform->LogMessage("Damaged racer: SuspensionRacer not confirmed; preserving override restoration state");
+        found->failureLogged = true;
+    }
 }
 } // namespace cpa::nfs

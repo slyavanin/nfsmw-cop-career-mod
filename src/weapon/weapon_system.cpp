@@ -1,12 +1,12 @@
 #include "weapon/weapon_system.hpp"
 #include "game/game.hpp"
+#include "ui/frontend/frontend_database.hpp"
 
 namespace cpa
 {
 namespace
 {
 constexpr std::uint32_t LifetimeMs = 30000;
-constexpr std::uint32_t CooldownMs = 2000;
 }
 
 void CWeaponSystem::RegisterActions()
@@ -44,6 +44,7 @@ void CWeaponSystem::OnWorldGenerationChanged(std::uint32_t, std::uint32_t)
     // Native entity manager 6F5F80 destroys deployments with their old world.
     // This notification can arrive after that destruction; discard only.
     m_deployments = {};
+    m_states = {};
     m_requestedSource = {};
     m_hasUpdateTime = false;
     m_wasPaused = false;
@@ -65,6 +66,12 @@ void CWeaponSystem::Update()
     // unobserved interval (or the first frame after a pause) to weapon timers.
     const auto activeElapsed = !paused && !m_wasPaused && elapsed <= 250 ? elapsed : 0;
     m_wasPaused = paused;
+    for (auto& state : m_states)
+    {
+        if (!state.source.handle) continue;
+        if (!g_pGame->pWorld->ResolveVehicle(state.source).IsValid()) { state = {}; continue; }
+        state.cooldownRemaining -= activeElapsed < state.cooldownRemaining ? activeElapsed : state.cooldownRemaining;
+    }
     for (auto& deployment : m_deployments)
     {
         if (!deployment.strip.IsActive())
@@ -93,6 +100,8 @@ void CWeaponSystem::Update()
         {
         case WeaponUseResult::Deployed: message = "spike strip deployed behind player"; break;
         case WeaponUseResult::Cooldown: message = "spike strip recharging"; break;
+        case WeaponUseResult::NotEquipped: message = "buy a spike strip in Equipment before deploying"; break;
+        case WeaponUseResult::OutOfUses: message = "spike strip uses exhausted for this driving session"; break;
         case WeaponUseResult::DeploymentLimit: message = "spike strip deployment limit reached"; break;
         case WeaponUseResult::PlacementFailed: message = "spike strip placement failed: ground or native resource unavailable"; break;
         default: break;
@@ -112,6 +121,20 @@ WeaponUseResult CWeaponSystem::DeploySpikeStrip(WorldVehicleRef source)
     const bool isPlayer = vehicle.GetNativeObject() == player.GetNativeObject();
     if (isPlayer ? !g_pGame->pPlayer->HasPoliceRole() : !vehicle.IsPoliceVehicle())
         return WeaponUseResult::InvalidSource;
+    auto* state = FindState(source);
+    if (!state && isPlayer)
+    {
+        std::uint32_t key = 0;
+        EquipmentCar car{};
+        if (!nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentCar(key) ||
+            !g_pGame->pEquipmentProfile->Capture(key, car)) return WeaponUseResult::NotEquipped;
+        const auto tier = g_pGame->pEquipmentProfile->GetTier(car);
+        if (tier == WeaponTier::None) return WeaponUseResult::NotEquipped;
+        state = AddState(source, tier);
+    }
+    if (!state || state->tier == WeaponTier::None) return WeaponUseResult::NotEquipped;
+    if (!state->remainingUses) return WeaponUseResult::OutOfUses;
+    if (state->cooldownRemaining) return WeaponUseResult::Cooldown;
     Deployment* free = nullptr;
     for (auto& deployment : m_deployments)
     {
@@ -120,8 +143,6 @@ WeaponUseResult CWeaponSystem::DeploySpikeStrip(WorldVehicleRef source)
             if (!free) free = &deployment;
             continue;
         }
-        if (deployment.source.handle == source.handle && deployment.source.generation == source.generation &&
-            deployment.age < CooldownMs) return WeaponUseResult::Cooldown;
     }
     if (!free) return WeaponUseResult::DeploymentLimit;
     const auto* position = vehicle.GetPosition();
@@ -130,6 +151,35 @@ WeaponUseResult CWeaponSystem::DeploySpikeStrip(WorldVehicleRef source)
     auto strip = nfs::SpikeStrip::CreateBehind(*position, heading);
     if (!strip.IsActive()) return WeaponUseResult::PlacementFailed;
     *free = {strip, source, 0};
+    --state->remainingUses;
+    state->cooldownRemaining = GetSpikeStripTier(state->tier).cooldownMs;
     return WeaponUseResult::Deployed;
+}
+
+CWeaponSystem::WeaponState* CWeaponSystem::FindState(WorldVehicleRef source)
+{
+    for (auto& state : m_states)
+        if (state.source.handle == source.handle && state.source.generation == source.generation) return &state;
+    return nullptr;
+}
+
+CWeaponSystem::WeaponState* CWeaponSystem::AddState(WorldVehicleRef source, WeaponTier tier)
+{
+    for (auto& state : m_states)
+        if (!state.source.handle)
+        {
+            state = {source, tier, GetSpikeStripTier(tier).uses, 0};
+            return &state;
+        }
+    return nullptr;
+}
+
+bool CWeaponSystem::EquipAI(WorldVehicleRef source, WeaponTier tier)
+{
+    if (tier < WeaponTier::Pro || tier > WeaponTier::Ultimate || FindState(source)) return false;
+    const auto vehicle = g_pGame->pWorld->ResolveVehicle(source);
+    if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed() || !vehicle.IsPoliceVehicle() ||
+        vehicle.GetNativeObject() == g_pGame->pPlayer->GetSimable().GetVehicle().GetNativeObject()) return false;
+    return AddState(source, tier) != nullptr;
 }
 } // namespace cpa

@@ -4,12 +4,13 @@
 #include "world/world_listener.hpp"
 #include "world/world_vehicle_ref.hpp"
 #include "weapon/spike_strip.hpp"
+#include "weapon/weapon_catalog.hpp"
 
 #include <array>
 
 namespace cpa
 {
-enum class WeaponUseResult { Deployed, Unavailable, InvalidSource, Cooldown, DeploymentLimit, PlacementFailed };
+enum class WeaponUseResult { Deployed, Unavailable, InvalidSource, NotEquipped, OutOfUses, Cooldown, DeploymentLimit, PlacementFailed };
 
 class CWeaponSystem final : public IActionListener, public IWorldListener
 {
@@ -18,10 +19,23 @@ public:
     void Update();
     // Gameplay-thread operation shared by player input and future AI decisions.
     WeaponUseResult DeploySpikeStrip(WorldVehicleRef source);
+    // Assign once when spawning an AI car; repeated requests cannot refill ammo.
+    bool EquipAI(WorldVehicleRef source, WeaponTier tier);
     void OnActionsReset(const ActionSource& source) override;
     void OnWorldGenerationChanged(std::uint32_t previous, std::uint32_t current) override;
 
 private:
+    struct WeaponState
+    {
+        WorldVehicleRef source{};
+        WeaponTier tier = WeaponTier::None;
+        std::uint32_t remainingUses = 0;
+        std::uint32_t cooldownRemaining = 0;
+    };
+    WeaponState* FindState(WorldVehicleRef source);
+    WeaponState* AddState(WorldVehicleRef source, WeaponTier tier);
+    // Refilled when a new world/vehicle session starts, never when a strip dies.
+    std::array<WeaponState, 64> m_states{};
     struct Deployment
     {
         nfs::SpikeStrip strip;
@@ -29,7 +43,7 @@ private:
         std::uint32_t age = 0;
     };
     void OnDeploySpikeStrip(const ActionEvent& event);
-    std::array<Deployment, 3> m_deployments{};
+    std::array<Deployment, 32> m_deployments{};
     EAction m_spikeStripAction = EAction::NULL_ACTION;
     WorldVehicleRef m_requestedSource{};
     ActionSource m_actionSource{};
