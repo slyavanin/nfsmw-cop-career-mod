@@ -61,7 +61,7 @@ struct GameHookCallbacks final
         bool inPursuit,
         bool roadBlock
     ) = nullptr;
-    void (CPA_THISCALL*HookSetCopGoal)(
+    void (CPA_THISCALL*HookStartCopPursuit)(
         native::IPursuitAI* self,
         native::AITarget* requestedTarget,
         native::ISimable* requestedSimable

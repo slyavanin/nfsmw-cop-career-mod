@@ -1,5 +1,6 @@
 #include "platform/mw05/racer_tire_damage.hpp"
 #include "platform/mw05/vehicle.hpp"
+#include "platform/mw05/ai.hpp"
 #include "vehicle/vehicle.hpp"
 #include "game/game.hpp"
 
@@ -15,7 +16,7 @@
 #include "platform/game_memory.hpp"
 #include "platform/mw05/executable_profile.hpp"
 #include "platform/mw05/native.hpp"
-#include "frontend/language.hpp"
+#include "ui/language/language.hpp"
 
 namespace cpa::nfs
 {
@@ -146,51 +147,96 @@ bool IVehicleAIView::IsPoliceCar() const
            ));
 }
 
-bool IVehicleAIView::HasGoal(const char* name) const
+bool IVehicleAIView::HasGoal(AIGoal goal) const
 {
-    // AICopCar::SetGoal (422480) stores the hash at primary+C4 = IVehicleAI+78.
-    // StartRoadBlock (4234A9) and StartPatrol (423341) use BuildStringHash.
-    const auto address = GameMemory::Rebase(game::address::function::BuildStringHash);
+    using Profile = game::mw05::AI;
+    std::uint32_t hash = 0;
+    return IsPoliceCar() &&
+           GameMemory::MatchesCode(Profile::IsCurrentGoal, Profile::IsCurrentGoalSignature) &&
+           GameMemory::IsReadable(m_pNativeAI, Profile::GoalName + sizeof(hash)) &&
+           game::mw05::GetHash(goal, hash) &&
+           game::GetField<std::uint32_t>(m_pNativeAI, Profile::GoalName) == hash;
+}
 
-    if (!IsPoliceCar() || !GameMemory::IsReadable(m_pNativeAI, 0x7C) || !
-        GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !GameMemory::IsReadable(
-            reinterpret_cast<void*>(address),
-            sizeof(game::mw05::Vehicle::GoalHashSignature)
-        ) || std::memcmp(
-            reinterpret_cast<void*>(address),
-            game::mw05::Vehicle::GoalHashSignature,
-            sizeof(game::mw05::Vehicle::GoalHashSignature)
-        ) != 0)
+bool IVehicleAIView::HasAction(AIAction action) const
+{
+    using Profile = game::mw05::AI;
+    std::uint32_t hash = 0;
+    if (!IsPoliceCar() ||
+        !GameMemory::MatchesCode(Profile::IsCurrentAction, Profile::IsCurrentActionSignature) ||
+        !GameMemory::IsReadable(m_pNativeAI, Profile::CurrentGoal + sizeof(void*)) ||
+        !game::mw05::GetHash(action, hash))
     {
         return false;
     }
-    const auto hash = reinterpret_cast<std::uint32_t(CPA_CDECL*)(const char*)>(address)(name);
-    return game::GetField<std::uint32_t>(m_pNativeAI, game::layout::VehicleAiGoal) == hash;
+    auto* goal = game::GetField<void*>(m_pNativeAI, Profile::CurrentGoal);
+    if (!GameMemory::IsReadable(goal, Profile::GoalCurrentAction + sizeof(void*)))
+    {
+        return false;
+    }
+    auto* current = game::GetField<void*>(goal, Profile::GoalCurrentAction);
+    return GameMemory::IsReadable(current, Profile::ActionName + sizeof(hash)) &&
+           game::GetField<std::uint32_t>(current, Profile::ActionName) == hash;
+}
+
+bool IVehicleAIView::ReadState(AIState& state) const
+{
+    state = {};
+    using Profile = game::mw05::AI;
+    if (!IsPoliceCar() ||
+        !GameMemory::MatchesCode(Profile::IsCurrentGoal, Profile::IsCurrentGoalSignature) ||
+        !GameMemory::MatchesCode(Profile::IsCurrentAction, Profile::IsCurrentActionSignature) ||
+        !GameMemory::IsReadable(m_pNativeAI, Profile::GoalName + sizeof(std::uint32_t)))
+    {
+        return false;
+    }
+
+    // Follow the fields used by native IsCurrentAction. GetActionName returns
+    // UCrc32 via a hidden output argument, not a uint32_t in EAX.
+    auto* goal = game::GetField<void*>(m_pNativeAI, Profile::CurrentGoal);
+    state.goalAvailable = true;
+    state.hasGoal = goal != nullptr;
+    state.goalHash = game::GetField<std::uint32_t>(m_pNativeAI, Profile::GoalName);
+    if (goal)
+    {
+        state.goal = game::mw05::FindGoal(state.goalHash);
+        if (GameMemory::IsReadable(goal, Profile::GoalCurrentAction + sizeof(void*)))
+        {
+            auto* action = game::GetField<void*>(goal, Profile::GoalCurrentAction);
+            state.hasAction = action != nullptr;
+            if (!action)
+            {
+                state.actionAvailable = true;
+            }
+            else if (GameMemory::IsReadable(action, Profile::ActionName + sizeof(std::uint32_t)))
+            {
+                state.actionAvailable = true;
+                state.actionHash = game::GetField<std::uint32_t>(action, Profile::ActionName);
+                state.action = game::mw05::FindAction(state.actionHash);
+            }
+        }
+    }
+    else
+    {
+        state.actionAvailable = true;
+    }
+
+    const CAITarget target(game::GetField<native::AITarget*>(m_pNativeAI, Profile::Target));
+    state.targetKind = target.GetKind();
+    state.positionAvailable = target.ReadPosition(state.targetPosition);
+    if (state.targetKind == AITargetKind::Object)
+    {
+        const auto vehicle = ISimableView(target.GetSimable()).GetVehicle();
+        state.targetVehicle = g_pGame->pWorld->TrackVehicle(vehicle);
+    }
+    return true;
 }
 
 bool IVehicleAIView::StartPatrol() const
 {
-    const auto address = GameMemory::Rebase(game::address::function::StartPolicePatrol);
-    if (!IsPoliceCar() || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !GameMemory::IsReadable(
-            reinterpret_cast<void*>(address),
-            sizeof(game::mw05::Vehicle::StartPatrolSignature)
-        ) || std::memcmp(
-            reinterpret_cast<void*>(address),
-            game::mw05::Vehicle::StartPatrolSignature,
-            sizeof(game::mw05::Vehicle::StartPatrolSignature)
-        ) != 0)
-    {
-        return false;
-    }
-    // IPursuitAI::StartPatrol clears pursuit state/target and replaces the
-    // active driving goal. Clearing AITarget alone leaves pursuit actions alive.
-    auto* pursuitAi = GetPursuitAI().GetNativeObject();
-    if (!GameMemory::IsReadable(pursuitAi, sizeof(void*)))
-    {
-        return false;
-    }
-    reinterpret_cast<void(CPA_THISCALL*)(native::IPursuitAI*)>(address)(pursuitAi);
-    return true;
+    // Compatibility entry for existing assignment/cleanup callers, which own
+    // native pursuit membership independently of the local behavior transition.
+    return IsPoliceCar() && GetPursuitAI().StartPatrol() == AICommandResult::Submitted;
 }
 
 bool IVehicleAIView::EnableSimplePhysics() const
@@ -447,7 +493,7 @@ const char* IVehicleView::GetDisplayName() const
         hash = hash * game::string_hash::Multiplier + c;
     }
 
-    const char* localized = g_pGame->pFrontend->pLanguage->FindNativeText(hash);
+    const char* localized = g_pGame->pUI->pLanguage->FindNativeText(hash);
     return localized ? localized : name;
 }
 

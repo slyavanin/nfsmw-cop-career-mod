@@ -249,7 +249,7 @@ void PoliceAssignmentController::RepairCopTargets(
         {
             continue;
         }
-        if (copAi.HasGoal("AIGoalStaticRoadBlock") || copAi.HasGoal("AIGoalHeliRoadBlock"))
+        if (copAi.HasGoal(nfs::AIGoal::StaticRoadBlock) || copAi.HasGoal(nfs::AIGoal::HeliRoadBlock))
         {
             // Native roadblock AI owns formation, release and chase hand-off.
             continue;
@@ -317,12 +317,12 @@ void PoliceAssignmentController::RepairCopTargets(
             // Traffic-created police cars can arrive with a stale personal
             // target or emergency equipment state. Establish the stock patrol
             // goal before considering a new, locally observed violation.
-            if (copAi.HasGoal("AIGoalPatrol") || copAi.StartPatrol())
+            if (copAi.HasGoal(nfs::AIGoal::Patrol) || copAi.StartPatrol())
             {
                 liveVehicle.SetPoliceLights(false);
             }
         }
-        else if (copAi.HasGoal("AIGoalPatrol"))
+        else if (copAi.HasGoal(nfs::AIGoal::Patrol))
         {
             liveVehicle.SetPoliceLights(false);
         }
@@ -337,7 +337,7 @@ void PoliceAssignmentController::RepairCopTargets(
             // native reaction has returned; StartPatrol alone leaves glare on.
             if (!currentPursuit.IsValid())
             {
-                if (copAi.HasGoal("AIGoalPatrol") || copAi.StartPatrol())
+                if (copAi.HasGoal(nfs::AIGoal::Patrol) || copAi.StartPatrol())
                 {
                     liveVehicle.SetPoliceLights(false);
                 }

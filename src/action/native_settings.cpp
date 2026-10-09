@@ -1,5 +1,6 @@
 #include "action/native_settings.hpp"
 #include "game/game.hpp"
+#include "ui/controls/action_settings_menu.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/function_detour.hpp"
 #include "platform/mw05/action_settings_functions.hpp"
@@ -79,7 +80,7 @@ bool ResolveText(void*, std::uint32_t key, const char*& text)
         const auto& definition = GetActions()[i].definition;
         auto& label = labels[i];
         char encoded[256]{};
-        auto* language = g_pGame->pFrontend->pLanguage;
+        auto* language = g_pGame->pUI->pLanguage;
         if (!definition.russianLabel.empty() && language->IsLanguage(game::frontend_language::Russian) &&
             language->EncodeText(definition.russianLabel.c_str(), encoded, sizeof(encoded))) label = encoded;
         else label = definition.label.empty() ? definition.name : definition.label;
@@ -91,7 +92,7 @@ bool ResolveText(void*, std::uint32_t key, const char*& text)
 void UpdateRows(void* screen)
 {
     if (menu.screen != screen || menu.device != 1) return;
-    g_pGame->pHUD->UpdateActionSettingsRows(screen, menu.saved.size());
+    nfs::ActionSettingsMenuView(screen).UpdateRows(menu.saved.size());
 }
 void CPA_FASTCALL OnBuild(void* screen, void*)
 {
@@ -102,10 +103,10 @@ void CPA_FASTCALL OnBuild(void* screen, void*)
     if (menu.device != 1) return;
     for (std::size_t i = 0; i < GetActions().size(); ++i)
     {
-        if (!g_pGame->pHUD->AppendActionSettingsRow(screen, GetLabelHash(i), action_registry::kStockChannels + i)) return;
+        if (!nfs::ActionSettingsMenuView(screen).AppendRow(GetLabelHash(i), action_registry::kStockChannels + i)) return;
         menu.saved.push_back(Read(i));
     }
-    g_pGame->pHUD->RedrawActionSettings(screen);
+    nfs::ActionSettingsMenuView(screen).Redraw();
 }
 void CPA_FASTCALL OnRefresh(void* screen, void*)
 {
@@ -320,7 +321,7 @@ bool InstallActionSettings(Channel* table)
     CALL(ClearCall, OnClear);
     CALL(LabelCall, OnLabel);
 #undef CALL
-    if (ok) ok = g_pGame->pFrontend->pLanguage->AddTextSource(&ResolveText, table);
+    if (ok) ok = g_pGame->pUI->pLanguage->AddTextSource(&ResolveText, table);
     if (!ok) { Rollback(); channels = nullptr; }
     return ok;
 }

@@ -5,6 +5,7 @@
 #include "career/police_fleet.hpp"
 
 #include "career/frontend/police_garage.hpp"
+#include "career/frontend/police_career_menu.hpp"
 #include "career/police_performance.hpp"
 #include "career/promotion_messages.hpp"
 
@@ -24,6 +25,7 @@ using career::CPoliceCareerProfile;
 class CCareerSystem final : public career::IPoliceCareerListener
 {
     career::CPoliceGarage m_garage;
+    career::CPoliceCareerMenu m_careerMenu;
     career::CPolicePerformance m_performance;
     PoliceCampaignDirector m_campaign;
     PoliceCareerProgression m_progression;
@@ -44,6 +46,11 @@ public:
     career::CareerPromotionMessages& GetPromotionMessages()
     {
         return m_promotionMessages;
+    }
+
+    career::CPoliceCareerMenu& GetPoliceCareerMenu()
+    {
+        return m_careerMenu;
     }
 
     CFrontendCareer& GetFrontendCareer()

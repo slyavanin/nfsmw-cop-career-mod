@@ -15,7 +15,7 @@
 #include "platform/game_memory.hpp"
 #include "platform/mw05/executable_profile.hpp"
 #include "platform/mw05/native.hpp"
-#include "frontend/language.hpp"
+#include "ui/language/language.hpp"
 
 namespace cpa::nfs
 {

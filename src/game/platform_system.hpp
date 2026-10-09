@@ -125,7 +125,7 @@ private:
     );
     static void CPA_THISCALL HookInitializeCarSfxContainer(game::CARSFX_Container* self, std::uint32_t componentMask);
     static void CPA_THISCALL HookCarSfxSirenBind(game::CARSFX_Siren* self, game::CARSFX_Container* owner);
-    static void CPA_THISCALL HookSetCopGoal(
+    static void CPA_THISCALL HookStartCopPursuit(
         native::IPursuitAI* self,
         native::AITarget* requestedTarget,
         native::ISimable* requestedSimable

@@ -117,7 +117,7 @@ void TargetingComponent::UpdatePursuitTargetSelection(
             if (auto* nextTarget = SelectNextPursuitTarget(true))
             {
                 m_targets.GetFocusTarget() = nextTarget->vehicle.GetNativeSimable();
-                g_pGame->pHUD->ClearTargetStatus();
+                g_pGame->pUI->pHUD->ClearTargetStatus();
                 g_pGame->pPlatform->LogMessage("next race pursuit candidate selected; waiting for H");
             }
         }
@@ -220,7 +220,7 @@ void TargetingComponent::UpdatePursuitTargetSelection(
         return;
     }
 
-    g_pGame->pHUD->ClearTargetStatus();
+    g_pGame->pUI->pHUD->ClearTargetStatus();
     g_pGame->pPlatform->LogMessage("police-player detached from previous pursuit " "and dispatched to selected target");
 }
 

@@ -81,7 +81,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
         {
             return true;
         }
-        g_pGame->pHUD->SetPolicePlayerMinimapClassification(true);
+        g_pGame->pUI->pHUD->SetPolicePlayerMinimapClassification(true);
         g_pGame->pPlatform->LogMessage("resolving suspended police pursuit in Free Roam");
     }
 
@@ -140,7 +140,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
         return true;
     }
     g_pGame->pPursuit->GetMutableContinuation().MarkJoinPending(target->vehicle.GetNativeSimable());
-    g_pGame->pHUD->ClearTargetStatus();
+    g_pGame->pUI->pHUD->ClearTargetStatus();
     g_pGame->pPlatform->LogMessage("continued suspect dispatched to PlayerCar " "without a new manual request");
     return true;
 }

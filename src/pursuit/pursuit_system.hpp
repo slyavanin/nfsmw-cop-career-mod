@@ -162,7 +162,7 @@ public:
     );
     void OnRegisterPolicePlayerWithNewPursuitTask(native::IPursuit* pursuitTask, std::uint32_t nativeAddResult);
     void OnCopManagerUpdate(native::AICopManager* manager);
-    void OnSetCopGoal(native::IPursuitAI* self, native::AITarget* requestedTarget, native::ISimable* requestedSimable);
+    void OnStartCopPursuit(native::IPursuitAI* self, native::AITarget* requestedTarget, native::ISimable* requestedSimable);
     void OnScriptSpawnCop(void* requestedElement, const char* vehicleName, bool inPursuit, bool roadBlock);
     bool PreparePlayerInterfaceHandles();
 

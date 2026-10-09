@@ -40,6 +40,13 @@ endif ()
 set(CPA_GAME_SOURCES
 
         # ai
+        src/ai/ai_goal.hpp
+        src/ai/ai_action.hpp
+        src/ai/ai_state.hpp
+        src/ai/ai_target_kind.hpp
+        src/ai/ai_command_result.hpp
+        src/platform/mw05/ai.hpp
+        src/platform/mw05/ai.cpp
         src/ai/ai_system.cpp
         src/ai/ai_system.hpp
         src/ai/ai_target.cpp
@@ -121,6 +128,7 @@ set(CPA_GAME_SOURCES
         src/career/frontend/frontend_career.cpp
         src/career/frontend/frontend_career.hpp
         src/career/frontend/garage_hooks.hpp
+        src/career/frontend/install_car_select.cpp
         src/career/frontend/install_garage.cpp
         src/career/frontend/milestone_menu.cpp
         src/career/frontend/milestone_menu.hpp
@@ -179,51 +187,80 @@ set(CPA_GAME_SOURCES
         src/core/text_constants.hpp
         src/core/vector3.hpp
 
-        # frontend
-        src/frontend/icon_scroller_controller.cpp
-        src/frontend/icon_scroller_controller.hpp
-        src/frontend/feng_screen_metadata.hpp
-        src/frontend/feng_screen_metadata.cpp
-        src/frontend/frontend_screen.cpp
-        src/frontend/frontend_screen.hpp
-        src/frontend/icon_option.cpp
-        src/frontend/icon_option.hpp
-        src/frontend/icon_scroller.cpp
-        src/frontend/icon_scroller.hpp
-        src/frontend/fe_package.cpp
-        src/frontend/fe_package.hpp
-        src/frontend/feng_manager.cpp
-        src/frontend/feng_manager.hpp
-        src/frontend/map/frontend_map.cpp
-        src/frontend/map/frontend_map.hpp
-        src/frontend/fe_object.cpp
-        src/frontend/fe_object.hpp
-        src/frontend/fe_text.cpp
-        src/frontend/fe_text.hpp
-        src/frontend/feng_package.cpp
-        src/frontend/feng_package.hpp
-        src/frontend/feng_screen_factory_registry.cpp
-        src/frontend/feng_screen_factory_registry.hpp
-        src/frontend/feng_screen_factory_table.cpp
-        src/frontend/feng_screen_factory_table.hpp
-        src/frontend/frontend_database.cpp
-        src/frontend/frontend_database.hpp
-        src/frontend/frontend_dialog.cpp
-        src/frontend/frontend_dialog.hpp
-        src/frontend/frontend_system.cpp
-        src/frontend/frontend_system.hpp
-        src/frontend/frontend_listener.hpp
-        src/frontend/grid_menu.cpp
-        src/frontend/grid_menu.hpp
-        src/frontend/icon_scroller_menu_framework.cpp
-        src/frontend/icon_scroller_menu_framework.hpp
-        src/frontend/install_frontend.cpp
-        src/frontend/language.cpp
-        src/frontend/language.hpp
-        src/frontend/main_menu_framework.cpp
-        src/frontend/pause_menu.cpp
-        src/frontend/main_menu_framework.hpp
-        src/frontend/native_callbacks.cpp
+        # ui
+        src/ui/controls/action_settings_menu.cpp
+        src/ui/controls/action_settings_menu.hpp
+        src/ui/controls/grid_menu.cpp
+        src/ui/controls/grid_menu.hpp
+        src/ui/controls/icon_option.cpp
+        src/ui/controls/icon_option.hpp
+        src/ui/controls/icon_scroller.cpp
+        src/ui/controls/icon_scroller.hpp
+        src/ui/controls/icon_scroller_controller.cpp
+        src/ui/controls/icon_scroller_controller.hpp
+        src/ui/controls/menu_controls.cpp
+        src/ui/controls/menu_controls.hpp
+        src/ui/controls/menu_controls_toggle.cpp
+        src/ui/controls/menu_toggle.hpp
+        src/ui/controls/quick_race_toggle.cpp
+        src/ui/controls/quick_race_toggle.hpp
+        src/ui/dialogs/frontend_dialog.cpp
+        src/ui/dialogs/frontend_dialog.hpp
+        src/ui/feng/fe_object.cpp
+        src/ui/feng/fe_object.hpp
+        src/ui/feng/fe_package.cpp
+        src/ui/feng/fe_package.hpp
+        src/ui/feng/fe_text.cpp
+        src/ui/feng/fe_text.hpp
+        src/ui/feng/feng_manager.cpp
+        src/ui/feng/feng_manager.hpp
+        src/ui/feng/feng_package.cpp
+        src/ui/feng/feng_package.hpp
+        src/ui/feng/feng_screen_factory_registry.cpp
+        src/ui/feng/feng_screen_factory_registry.hpp
+        src/ui/feng/feng_screen_factory_table.cpp
+        src/ui/feng/feng_screen_factory_table.hpp
+        src/ui/feng/feng_screen_metadata.cpp
+        src/ui/feng/feng_screen_metadata.hpp
+        src/ui/feng/frontend_screen.cpp
+        src/ui/feng/frontend_screen.hpp
+        src/ui/frontend/frontend_database.cpp
+        src/ui/frontend/frontend_database.hpp
+        src/ui/frontend/frontend_listener.hpp
+        src/ui/frontend/frontend_system.cpp
+        src/ui/frontend/frontend_system.hpp
+        src/ui/frontend/icon_scroller_menu_framework.cpp
+        src/ui/frontend/icon_scroller_menu_framework.hpp
+        src/ui/frontend/install_frontend.cpp
+        src/ui/frontend/main_menu_framework.cpp
+        src/ui/frontend/main_menu_framework.hpp
+        src/ui/frontend/map/frontend_map.cpp
+        src/ui/frontend/map/frontend_map.hpp
+        src/ui/frontend/native_callbacks.cpp
+        src/ui/frontend/pause_menu.cpp
+        src/ui/frontend/pause_menu.hpp
+        src/ui/hud/ability_key_patcher.cpp
+        src/ui/hud/ability_key_patcher.hpp
+        src/ui/hud/hud_constants.hpp
+        src/ui/hud/hud_minimap.cpp
+        src/ui/hud/hud_minimap.hpp
+        src/ui/hud/hud_minimap_enums.hpp
+        src/ui/hud/hud_state.hpp
+        src/ui/hud/hud_system.cpp
+        src/ui/hud/hud_system.hpp
+        src/ui/hud/hud_system_abilities.cpp
+        src/ui/hud/hud_system_race_messages.cpp
+        src/ui/hud/hud_widgets.cpp
+        src/ui/hud/hud_widgets.hpp
+        src/ui/hud/install_hud.cpp
+        src/ui/hud/native_callbacks.cpp
+        src/ui/hud/police_hud.cpp
+        src/ui/hud/police_hud.hpp
+        src/ui/hud/race_hud.cpp
+        src/ui/hud/race_hud.hpp
+        src/ui/language/language.cpp
+        src/ui/language/language.hpp
+        src/ui/ui_system.hpp
 
         # game
         src/game/game_update.cpp
@@ -243,34 +280,6 @@ set(CPA_GAME_SOURCES
         src/game/settings.cpp
         src/game/settings.hpp
         src/game/settings_constants.hpp
-
-        # hud
-        src/hud/ability_key_patcher.cpp
-        src/hud/ability_key_patcher.hpp
-        src/hud/hud_constants.hpp
-        src/hud/hud_minimap.cpp
-        src/hud/hud_minimap.hpp
-        src/hud/hud_minimap_enums.hpp
-        src/hud/hud_state.hpp
-        src/hud/hud_system.cpp
-        src/hud/hud_system.hpp
-        src/hud/hud_system_abilities.cpp
-        src/hud/hud_system_action_settings.cpp
-        src/hud/action_settings_menu.cpp
-        src/hud/action_settings_menu.hpp
-        src/hud/hud_system_menu.cpp
-        src/hud/hud_system_menu_toggle.cpp
-        src/hud/menu_toggle.hpp
-        src/hud/hud_system_race_messages.cpp
-        src/hud/hud_widgets.cpp
-        src/hud/hud_widgets.hpp
-        src/hud/native_callbacks.cpp
-        src/hud/police_hud.cpp
-        src/hud/police_hud.hpp
-        src/hud/race_hud.cpp
-        src/hud/race_hud.hpp
-        src/hud/race_results.cpp
-        src/hud/race_results.hpp
 
         # input
         src/input/input_listener.hpp
@@ -448,10 +457,11 @@ set(CPA_GAME_SOURCES
         src/pursuit/targeting_component_targets.cpp
 
         # race
+        src/race/frontend/race_results.cpp
+        src/race/frontend/race_results.hpp
+        src/race/frontend/quick_race_role.cpp
         src/race/frontend/quick_race_options.cpp
         src/race/frontend/quick_race_options.hpp
-        src/race/frontend/quick_race_toggle.cpp
-        src/race/frontend/quick_race_toggle.hpp
         src/race/modes/cash_grab_race.cpp
         src/race/modes/challenge_race.cpp
         src/race/modes/checkpoint_race.cpp

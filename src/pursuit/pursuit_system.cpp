@@ -15,8 +15,8 @@
 #include "platform/logger.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
-#include "hud/hud_constants.hpp"
-#include "hud/hud_system.hpp"
+#include "ui/hud/hud_constants.hpp"
+#include "ui/hud/hud_system.hpp"
 #include "pursuit/cop_manager.hpp"
 #include "platform/mw05/native.hpp"
 #include "pursuit/pursuit.hpp"
@@ -611,7 +611,7 @@ void CPursuitSystem::UpdateController()
     }
 }
 
-void CPursuitSystem::OnSetCopGoal(
+void CPursuitSystem::OnStartCopPursuit(
     native::IPursuitAI* self,
     native::AITarget* requestedTarget,
     native::ISimable* requestedSimable
@@ -621,7 +621,7 @@ void CPursuitSystem::OnSetCopGoal(
     native::ISimable* playerSimable = nullptr;
     if (!IsPolicePlayerMode(&playerVehicle, &playerSimable))
     {
-        g_pGame->pPlatform->GetHooks().m_pSetCopGoal(self, requestedTarget, requestedSimable);
+        g_pGame->pPlatform->GetHooks().m_pStartCopPursuit(self, requestedTarget, requestedSimable);
         return;
     }
     // Native StartPursuit gives AITarget precedence over the simable argument.
@@ -630,7 +630,7 @@ void CPursuitSystem::OnSetCopGoal(
                                       : requestedSimable;
     if (candidate != playerSimable)
     {
-        g_pGame->pPlatform->GetHooks().m_pSetCopGoal(self, requestedTarget, requestedSimable);
+        g_pGame->pPlatform->GetHooks().m_pStartCopPursuit(self, requestedTarget, requestedSimable);
         return;
     }
     const IVehicleAIView copAi = g_pGame->pAI->GetPursuitAI(self).GetVehicleAI();
@@ -810,7 +810,7 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
         soundObservationCount,
         soundPerpSpeedMph,
         rosterContainsPlayer ? 1 : 0,
-        g_pGame->pHUD->GetState().m_bInsideMinimapTick ? 1 : 0);
+        g_pGame->pUI->pHUD->GetState().m_bInsideMinimapTick ? 1 : 0);
     g_pGame->pPlatform->LogMessage(line);
 }
 

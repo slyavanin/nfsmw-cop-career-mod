@@ -42,26 +42,26 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
     return true;
 }
 
-bool GameHookInstaller::InstallSetCopGoalDetour()
+bool GameHookInstaller::InstallStartCopPursuitDetour()
 {
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::SetAiCopPursuitGoal));
-    if (!GameMemory::MatchesBytes(target, kExpectedSetCopGoalPrologue))
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::StartAiCopPursuit));
+    if (!GameMemory::MatchesBytes(target, kExpectedStartCopPursuitPrologue))
     {
-        WriteDebug("SetAICopPursuitGoal signature mismatch; fallback disabled");
+        WriteDebug("StartPursuit signature mismatch; fallback disabled");
         return false;
     }
-    constexpr std::size_t stolenSize = sizeof(kExpectedSetCopGoalPrologue);
+    constexpr std::size_t stolenSize = sizeof(kExpectedStartCopPursuitPrologue);
     if (!CodePatcher::InstallDetour(
         target,
         stolenSize,
-        m_callbacks.HookSetCopGoal,
-        m_hooks.m_pSetCopGoal,
-        m_hooks.m_pSetCopGoalTrampoline
+        m_callbacks.HookStartCopPursuit,
+        m_hooks.m_pStartCopPursuit,
+        m_hooks.m_pStartCopPursuitTrampoline
     ))
     {
         return false;
     }
-    WriteDebug("cop-goal fallback hook installed");
+    WriteDebug("cop StartPursuit fallback hook installed");
     return true;
 }
 

@@ -16,7 +16,7 @@ struct SPoliceHookState
     bool m_bArrestedRacerMinimapInstalled = false;
     bool m_bPoliceMinimapVisibilityInstalled = false;
     hooks::VehicleForceStopOffFn m_pVehicleForceStopOff = nullptr;
-    hooks::SetCopGoalFn m_pSetCopGoal = nullptr;
+    hooks::StartCopPursuitFn m_pStartCopPursuit = nullptr;
     hooks::HudTickFn m_pHudTick = nullptr;
     hooks::MinimapTickFn m_pMinimapTick = nullptr;
     hooks::FindInterfaceFn m_pFindInterface = nullptr;
@@ -40,7 +40,7 @@ struct SPoliceHookState
     hooks::CarSelectRefreshFn m_pCarSelectRefresh = nullptr;
     hooks::CarSelectNotifyFn m_pCarSelectNotify = nullptr;
 
-    void* m_pSetCopGoalTrampoline = nullptr;
+    void* m_pStartCopPursuitTrampoline = nullptr;
     void* m_pCarSfxContainerTrampoline = nullptr;
     void* m_pSetSoundControlFlagTrampoline = nullptr;
     void* m_pScriptSpawnCopTrampoline = nullptr;

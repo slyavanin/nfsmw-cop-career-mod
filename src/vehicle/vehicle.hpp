@@ -2,6 +2,7 @@
 
 #include "platform/mw05/types.hpp"
 #include "pursuit/pursuit_ai.hpp"
+#include "ai/ai_state.hpp"
 
 #include <cstdint>
 
@@ -53,7 +54,11 @@ public:
     NativeType* GetNativeObject() const;
     bool IsPoliceUnit() const;
     bool IsPoliceCar() const;
-    bool HasGoal(const char* name) const;
+    bool HasGoal(AIGoal goal) const;
+    bool HasAction(AIAction action) const;
+    // Main simulation thread only. False leaves an empty snapshot; individual
+    // availability flags distinguish partially readable native state.
+    bool ReadState(AIState& state) const;
     bool StartPatrol() const;
     bool EnableSimplePhysics() const;
     bool DisableSimplePhysics() const;

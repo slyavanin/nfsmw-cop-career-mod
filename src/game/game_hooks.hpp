@@ -19,7 +19,7 @@ namespace cpa::hooks
 {
 using VehicleForceStopOffFn = void(CPA_THISCALL*)(native::IVehicle*, std::uint32_t);
 
-using SetCopGoalFn = nfs::IPursuitAIView::StartPursuitFunction;
+using StartCopPursuitFn = nfs::IPursuitAIView::StartPursuitFunction;
 using GetInterfaceHandleFn = void*(CPA_CDECL*)();
 using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
 using KnockoutRacerFn = void(CPA_CDECL*)(native::ISimable*);
