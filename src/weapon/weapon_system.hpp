@@ -12,11 +12,23 @@ namespace cpa
 {
 enum class WeaponUseResult { Deployed, Unavailable, InvalidSource, NotEquipped, OutOfUses, Cooldown, DeploymentLimit, PlacementFailed };
 
+struct WeaponHudState
+{
+    WeaponTier tier = WeaponTier::None;
+    std::uint32_t remainingUses = 0;
+    std::uint32_t maximumUses = 0;
+    std::uint32_t cooldownRemainingMs = 0;
+    std::uint32_t cooldownDurationMs = 0;
+    EAction action = EAction::NULL_ACTION;
+};
+
 class CWeaponSystem final : public IActionListener, public IWorldListener
 {
 public:
     void RegisterActions();
     void Update();
+    // Read-only presentation snapshot; opening the HUD cannot refill ammunition.
+    bool ReadPlayerHud(WeaponHudState& result) const;
     // Gameplay-thread operation shared by player input and future AI decisions.
     WeaponUseResult DeploySpikeStrip(WorldVehicleRef source);
     // Assign once when spawning an AI car; repeated requests cannot refill ammo.

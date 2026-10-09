@@ -1,5 +1,6 @@
 #include "career/frontend/police_milestones.hpp"
 #include "ui/hud/hud_system.hpp"
+#include "ui/hud/weapon_hud.hpp"
 #include "game/game.hpp"
 #include "platform/mw05/types.hpp"
 
@@ -142,6 +143,7 @@ bool CHudSystem::UpdatePresentation(CHudWidgetArray& hud)
     // Apply after the stock tick so a local-player pursuit writer cannot
     // restore BUSTED/EVADE values during this HUD pass.
     ApplyPursuitHud(hud);
+    WeaponHUD::Update(hud.IsPresentationEnabled());
     if (!hud.IsPresentationEnabled())
     {
         // Native camera visibility is authoritative. Do this after all police

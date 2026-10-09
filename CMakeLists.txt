@@ -255,6 +255,8 @@ set(CPA_GAME_SOURCES
         src/ui/hud/install_hud.cpp
         src/ui/hud/native_callbacks.cpp
         src/ui/hud/police_hud.cpp
+        src/ui/hud/weapon_hud.cpp
+        src/ui/hud/weapon_hud.hpp
         src/ui/hud/police_hud.hpp
         src/ui/hud/race_hud.cpp
         src/ui/hud/race_hud.hpp

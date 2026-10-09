@@ -155,6 +155,37 @@ def build(data):
         race_nodes.append(node(0x814918CA, 'COPPLAYER_RESULTS_ROW_' + str(index),
             result_root + 16 + index, result_root, 1, (0, 30 + index * 24),
             (.8, .8), text=True, z=19))
+    # Narrow two-row slot; a full-opacity pictogram occupies both rows.
+    weapon_root = 0x43500300
+    race_nodes.extend([
+        node(0xAB9C1D4D, 'COPPLAYER_WEAPON', weapon_root, None, 0,
+             (260, 42), (.68, .68), z=650),
+        node(0x4E4566E5, 'COPPLAYER_WEAPON_BACK', weapon_root + 1, weapon_root, 2,
+             (0, 0), (110, 38), z=220, color=(10, 10, 8, 190)),
+        node(0x4E4566E5, 'COPPLAYER_WEAPON_ACCENT', weapon_root + 3, weapon_root, 2,
+             (-54, 0), (1.5, 38), z=18, color=(255, 195, 115, 255)),
+        node(0x814918CA, 'COPPLAYER_WEAPON_TITLE', weapon_root + 4, weapon_root, 1,
+             (3, -14), (.58, .58), text=True, z=19),
+        node(0x814918CA, 'COPPLAYER_WEAPON_USES', weapon_root + 5, weapon_root, 1,
+             (39, -14), (.64, .64), text=True, z=19, color=(255, 195, 115, 255)),
+        node(0x814918CA, 'COPPLAYER_WEAPON_STATUS', weapon_root + 6, weapon_root, 1,
+             (16, 2), (.55, .55), text=True, z=19, color=(235, 235, 225, 255)),
+        node(0x4E4566E5, 'COPPLAYER_WEAPON_TRACK', weapon_root + 7, weapon_root, 2,
+             (0, 16), (98, 2), z=20, color=(65, 60, 45, 220)),
+        node(0x4E4566E5, 'COPPLAYER_WEAPON_BELT', weapon_root + 9, weapon_root, 2,
+             (-37, 7), (26, 3), z=18, color=(255, 255, 255, 255)),
+    ])
+    for index in range(5):
+        race_nodes.append(node(0x4E4566E5, 'COPPLAYER_WEAPON_SPIKE_' + str(index),
+            weapon_root + 16 + index, weapon_root, 2,
+            (-47 + index * 5, 0), (3, 14), z=18, color=(255, 255, 255, 255)))
+    # Authored local coordinates avoid moving a runtime render-state outside
+    # its transformed parent. Each segment represents 1/12 of recharge.
+    for index in range(12):
+        race_nodes.append(node(0x4E4566E5, 'COPPLAYER_WEAPON_PROGRESS_' + str(index),
+            weapon_root + 32 + index, weapon_root, 2,
+            (-49 + (index + .5) * 98 / 12, 16), (98 / 12 - 1, 2),
+            z=18, color=(255, 195, 115, 255)))
     children += b''.join(race_nodes)
     name = b'CopPlayerHUD.fng\0'
     path = b'Global\\FEng_Screens\\Stripped\\CopPlayerHUD.fng\0'

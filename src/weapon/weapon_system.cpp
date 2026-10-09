@@ -7,6 +7,36 @@ namespace cpa
 namespace
 {
 constexpr std::uint32_t LifetimeMs = 30000;
+
+WeaponTier PlayerEquipmentTier()
+{
+    std::uint32_t key = 0;
+    EquipmentCar car{};
+    if (!nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentCar(key) ||
+        !g_pGame->pEquipmentProfile->Capture(key, car)) return WeaponTier::None;
+    return g_pGame->pEquipmentProfile->GetTier(car);
+}
+}
+
+bool CWeaponSystem::ReadPlayerHud(WeaponHudState& result) const
+{
+    result = {};
+    if (!m_available || !g_pGame->pWorld->IsAvailable() || !g_pGame->pPlayer->HasPoliceRole()) return false;
+    const auto vehicle = g_pGame->pPlayer->GetSimable().GetVehicle();
+    if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed()) return false;
+    const auto source = g_pGame->pWorld->TrackVehicle(vehicle);
+    if (!source.handle) return false;
+    for (const auto& state : m_states)
+    {
+        if (state.source.handle != source.handle || state.source.generation != source.generation) continue;
+        const auto& spec = GetSpikeStripTier(state.tier);
+        result = {state.tier, state.remainingUses, spec.uses, state.cooldownRemaining, spec.cooldownMs, m_spikeStripAction};
+        return state.tier != WeaponTier::None;
+    }
+    const auto tier = PlayerEquipmentTier();
+    const auto& spec = GetSpikeStripTier(tier);
+    result = {tier, spec.uses, spec.uses, 0, spec.cooldownMs, m_spikeStripAction};
+    return tier != WeaponTier::None;
 }
 
 void CWeaponSystem::RegisterActions()
@@ -124,11 +154,7 @@ WeaponUseResult CWeaponSystem::DeploySpikeStrip(WorldVehicleRef source)
     auto* state = FindState(source);
     if (!state && isPlayer)
     {
-        std::uint32_t key = 0;
-        EquipmentCar car{};
-        if (!nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentCar(key) ||
-            !g_pGame->pEquipmentProfile->Capture(key, car)) return WeaponUseResult::NotEquipped;
-        const auto tier = g_pGame->pEquipmentProfile->GetTier(car);
+        const auto tier = PlayerEquipmentTier();
         if (tier == WeaponTier::None) return WeaponUseResult::NotEquipped;
         state = AddState(source, tier);
     }

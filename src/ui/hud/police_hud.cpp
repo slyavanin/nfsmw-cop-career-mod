@@ -1,4 +1,5 @@
 #include "ui/hud/police_hud.hpp"
+#include "ui/hud/weapon_hud.hpp"
 #include "game/game.hpp"
 
 #include <cstddef>
@@ -328,6 +329,7 @@ void CPoliceHUD::HideTargetPanel(nfs::CHudWidgetArray&)
 
 void CPoliceHUD::HideCustomTargetPanel()
 {
+    WeaponHUD::Hide();
     HidePursuitRequest();
     HideRacePanel();
     // Native 0x00514C70 recursively hides type-5 children. Resolve afresh even
