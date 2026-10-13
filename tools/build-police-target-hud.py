@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Author the pursuit-target and patrol-request FNG and standalone JDLZ archive.
 
-Uses stock HUD objects/resources; does not modify or install the game archive.
+Uses stock HUD objects and embeds equipment textures; does not install assets.
 Requires the sibling nfsmw-speed-exe-disassebly/tools/fngtool.py parser.
 """
 from pathlib import Path
@@ -9,6 +9,7 @@ import argparse
 import runpy
 import struct
 import sys
+from equipment_icons import ICONS, build_texture_packs
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS.parent.parent / 'nfsmw-speed-exe-disassebly/tools'))
@@ -45,13 +46,19 @@ def build(data):
     if requests.data_size != 4 + count * 24:
         raise ValueError('unsupported resource-request layout')
     resource_names = bytearray()
-    resource_requests = bytearray(struct.pack('<I', len(selected)))
+    resource_count = len(selected) + len(ICONS)
+    resource_requests = bytearray(struct.pack('<I', resource_count))
     for index in selected:
         entry = bytearray(source[requests.data_offset + 4 + index * 24:
                                  requests.data_offset + 4 + (index + 1) * 24])
         struct.pack_into('<I', entry, 4, len(resource_names))
         resource_names += names[index].encode('ascii') + b'\0'
         resource_requests += entry
+    for texture, _, _ in ICONS:
+        # Native type-1 resource binding strips the path/extension and hashes
+        # the uppercase basename; it must match TextureInfo::NameHash.
+        resource_requests += struct.pack('<6I', hash_name(texture), len(resource_names), 1, 0, 0, 0)
+        resource_names += (texture + '.tga').encode('ascii') + b'\0'
 
     # Known script-list terminator: Sh, descriptor id, and zero script count.
     empty_script = chunk(b'Scrp', bytes.fromhex('53681000b3441700000000000000000000000000'))
@@ -161,51 +168,51 @@ def build(data):
     tachometer_center_x = 327
     weapon_positions = ((weapon_left_x, 42), (2 * tachometer_center_x - weapon_left_x, 42))
     # Two equipment cards; keep names in sync with WeaponHUD::CardHash.
+    # FEng uses smaller Z for foreground (stock text Z=19, backing Z=199).
+    # Keep a compact depth range instead of pushing the group to Z=650.
+    weapon_group_z = 92.5
+    weapon_back_z = 30
+    weapon_track_z = 20
+    weapon_icon_z = 10
+    weapon_text_z = 9
     for slot in range(2):
-        # Narrow two-row slot; a full-opacity pictogram occupies both rows.
+        # Compact icon card; key/ammo inside, centered caption below the backing.
         weapon_root = 0x43500300 + slot * 0x100
         prefix = "COPPLAYER_WEAPON" if slot == 0 else "COPPLAYER_WEAPON_2"
         race_nodes.extend([
             node(0xAB9C1D4D, prefix, weapon_root, None, 0,
-                 weapon_positions[slot], (.68, .68), z=650),
+                 weapon_positions[slot], (.68, .68), z=weapon_group_z),
             node(0x4E4566E5, prefix + '_BACK', weapon_root + 1, weapon_root, 2,
-                 (0, 0), (110, 38), z=220, color=(10, 10, 8, 190)),
+                 (0, 0), (46, 34), z=weapon_back_z, color=(8, 10, 12, 245)),
             node(0x4E4566E5, prefix + '_ACCENT', weapon_root + 3, weapon_root, 2,
-                 (-54, 0), (1.5, 38), z=18, color=(255, 195, 115, 255)),
+                 (-22, 0), (1.5, 34), z=weapon_icon_z, color=(255, 195, 115, 255)),
             node(0x814918CA, prefix + '_TITLE', weapon_root + 4, weapon_root, 1,
-                 (3, -14), (.58, .58), text=True, z=19),
+                 (-12, 5), (.52, .52), text=True, z=weapon_text_z),
             node(0x814918CA, prefix + '_USES', weapon_root + 5, weapon_root, 1,
-                 (39, -14), (.64, .64), text=True, z=19, color=(255, 195, 115, 255)),
+                 (10, 5), (.56, .56), text=True, z=weapon_text_z, color=(255, 195, 115, 255)),
             node(0x814918CA, prefix + '_STATUS', weapon_root + 6, weapon_root, 1,
-                 (16, 2), (.55, .55), text=True, z=19, color=(235, 235, 225, 255)),
+                 (0, 21), (.54, .54), text=True, z=weapon_text_z, color=(255, 255, 255, 255)),
             node(0x4E4566E5, prefix + '_TRACK', weapon_root + 7, weapon_root, 2,
-                 (0, 16), (98, 2), z=20, color=(65, 60, 45, 220)),
-            node(0x4E4566E5, prefix + '_BELT', weapon_root + 9, weapon_root, 2,
-                 (-37, 7), (26, 3), z=18, color=(255, 255, 255, 255)),
+                 (0, 15), (42, 2), z=weapon_track_z, color=(65, 60, 45, 255)),
+            # Text keeps its own dark backing below the narrow icon card.
+            node(0x4E4566E5, prefix + '_CAPTION_BACK', weapon_root + 8, weapon_root, 2,
+                 (0, 25), (64, 14), z=weapon_back_z, color=(8, 10, 12, 245)),
         ])
-        for index in range(5):
-            race_nodes.append(node(0x4E4566E5, prefix + '_SPIKE_' + str(index),
-                weapon_root + 16 + index, weapon_root, 2,
-                (-47 + index * 5, 0), (3, 14), z=18, color=(255, 255, 255, 255)))
-        race_nodes.extend([
-            node(0x4E4566E5, prefix + '_BARRIER', weapon_root + 24, weapon_root, 2,
-                 (-37, 0), (27, 5), z=18, color=(255, 255, 255, 255)),
-            node(0x4E4566E5, prefix + '_BARRIER_LEFT', weapon_root + 25, weapon_root, 2,
-                 (-47, 6), (3, 10), z=18, color=(255, 255, 255, 255)),
-            node(0x4E4566E5, prefix + '_BARRIER_RIGHT', weapon_root + 26, weapon_root, 2,
-                 (-27, 6), (3, 10), z=18, color=(255, 255, 255, 255)),
-        ])
+        for index, (_, suffix, _) in enumerate(ICONS):
+            race_nodes.append(node(0x4E4566E5, prefix + '_' + suffix,
+                weapon_root + 16 + index, weapon_root, len(selected) + index,
+                (0, -6), (36, 36), z=weapon_icon_z))
         # Authored local coordinates avoid moving a runtime render-state outside
         # its transformed parent. Each segment represents 1/12 of recharge.
         for index in range(12):
             race_nodes.append(node(0x4E4566E5, prefix + '_PROGRESS_' + str(index),
                 weapon_root + 32 + index, weapon_root, 2,
-                (-49 + (index + .5) * 98 / 12, 16), (98 / 12 - 1, 2),
-                z=18, color=(255, 195, 115, 255)))
+                (-21 + (index + .5) * 42 / 12, 15), (42 / 12 - 1, 2),
+                z=weapon_icon_z, color=(255, 195, 115, 255)))
     children += b''.join(race_nodes)
     name = b'CopPlayerHUD.fng\0'
     path = b'Global\\FEng_Screens\\Stripped\\CopPlayerHUD.fng\0'
-    header = struct.pack('<6I', 0x20000, 0, len(selected), 3, len(name), len(path)) + name + path
+    header = struct.pack('<6I', 0x20000, 0, resource_count, 3, len(name), len(path)) + name + path
     body = (chunk(b'PkHd', header) + chunk(b'TypS', struct.pack('<6I', 5, 68, 1, 84, 2, 68)) +
             chunk(b'Res\xcc', chunk(b'RsNm', resource_names) + chunk(b'RsRq', resource_requests)) +
             chunk(b'Obj\xcc', chunk(b'Butn', bytes(4)) + children) +
@@ -223,7 +230,8 @@ def main():
     if data.startswith(b'JDLZ'):
         data = codec['decode_jdlz'](data)
     package = build(data)
-    archive = codec['encode_jdlz'](package)
+    textures = build_texture_packs(TOOLS.parent / 'assets')
+    archive = codec['encode_jdlz'](textures + package)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / 'CopPlayerHUD.fng').write_bytes(package)
     (args.output_dir / 'CopPlayerHUD.lzc').write_bytes(archive)

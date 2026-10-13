@@ -21,7 +21,7 @@ RoadblockEquipment::RoadblockEquipment()
     : Equipment(Id, {"Roadblock request", L"Запрос заграждения"}, {"BLOCK", L"ЗАСЛОН"},
         {"REQUEST", L"ВЫЗВАТЬ"},
         {{{0, 0, 0}, {5000, 1, 90000}, {10000, 2, 75000}, {20000, 3, 60000}}}, 0x6E0CA66C,
-        {"BARRIER", "BARRIER_LEFT", "BARRIER_RIGHT"}) {}
+        {"ROADBLOCK_ICON"}) {}
 
 bool RoadblockEquipment::IsAvailable() const
 {

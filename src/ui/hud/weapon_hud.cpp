@@ -31,7 +31,8 @@ std::string Text(const char* english, const wchar_t* russian)
 void DrawCard(nfs::CFEngPackage& package, std::size_t slot, const WeaponHudState& state)
 {
     const auto Root = CardHash(slot);
-    const auto Title = CardHash(slot, "TITLE");
+    // Keep the published FNG node name: older ASIs also resolve TITLE.
+    const auto Key = CardHash(slot, "TITLE");
     const auto Uses = CardHash(slot, "USES");
     const auto Status = CardHash(slot, "STATUS");
     const auto Accent = CardHash(slot, "ACCENT");
@@ -60,15 +61,13 @@ void DrawCard(nfs::CFEngPackage& package, std::size_t slot, const WeaponHudState
         status = Text("WAIT", L"ЖДАТЬ") + seconds + Text("s", L"с");
     }
     else
-    {
-        const auto key = g_pGame->pActions->GetKeyName(state.action);
-        status = (key.empty() ? std::string() : "[" + key + "] ") + Text(equipment->GetUseLabel().english, equipment->GetUseLabel().russian);
-    }
-    const auto title = Text(equipment->GetHudName().english, equipment->GetHudName().russian);
-    if (!package.SetLiteralTextNode(Title, title.c_str()) ||
+        status = Text(equipment->GetHudName().english, equipment->GetHudName().russian);
+    const auto key = g_pGame->pActions->GetKeyName(state.action);
+    const auto keyLabel = key.empty() ? std::string("[-]") : "[" + key + "]";
+    if (!package.SetLiteralTextNode(Key, keyLabel.c_str()) ||
         !package.SetLiteralTextNode(Uses, uses) || !package.SetLiteralTextNode(Status, status.c_str()) ||
-        !package.FitTextWidth(Title, 40.0f, .58f) || !package.FitTextWidth(Uses, 26.0f, .64f) ||
-        !package.FitTextWidth(Status, 70.0f, .55f))
+        !package.FitTextWidth(Key, 18.0f, .52f) || !package.FitTextWidth(Uses, 22.0f, .56f) ||
+        !package.FitTextWidth(Status, 60.0f, .54f))
     {
         package.SetObjectVisible(Root, false);
         return;
@@ -77,6 +76,8 @@ void DrawCard(nfs::CFEngPackage& package, std::size_t slot, const WeaponHudState
         ? 1.0f - std::min(1.0f, float(state.cooldownRemainingMs) / float(state.cooldownDurationMs)) : 1.0f;
     package.SetObjectColor(Accent, color);
     package.SetObjectColor(Uses, color);
+    package.SetObjectColor(Key, 0xFFFFFFFFu);
+    package.SetObjectColor(Status, 0xFFFFFFFFu);
     // Showing the root reveals authored decorations as well. Each registered
     // type declares its own nodes; keep other types' decorations hidden.
     package.SetObjectVisible(Root, true);
@@ -85,7 +86,7 @@ void DrawCard(nfs::CFEngPackage& package, std::size_t slot, const WeaponHudState
     for (const auto* suffix : equipment->GetHudObjects())
     {
         const auto hash = CardHash(slot, suffix);
-        package.SetObjectColor(hash, 0xFFFFFFFFu);
+        package.SetObjectColor(hash, empty ? 0xFF888888u : 0xFFFFFFFFu);
         package.SetObjectVisible(hash, true);
     }
     for (unsigned i = 0; i < 12; ++i)

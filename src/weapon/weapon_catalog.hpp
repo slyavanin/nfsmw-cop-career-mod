@@ -46,7 +46,7 @@ public:
     EquipmentText GetHudName() const { return m_hudName; }
     EquipmentText GetUseLabel() const { return m_useLabel; }
     std::uint32_t GetIcon() const { return m_icon; }
-    // Decoration suffixes relative to each HUD card, e.g. "BELT".
+    // Decoration suffixes relative to each HUD card, e.g. "SPIKES_ICON".
     const std::vector<const char*>& GetHudObjects() const { return m_hudObjects; }
     const WeaponTierSpec& GetTier(WeaponTier tier) const;
     virtual bool IsAvailable() const = 0;
