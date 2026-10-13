@@ -1,5 +1,6 @@
 #pragma once
 #include "ui/feng/feng_screen_metadata.hpp"
+#include "platform/logger.hpp"
 #include "platform/mw05/types.hpp"
 
 #include "platform/mw05/virtual_slots.hpp"
@@ -193,7 +194,7 @@ private:
     native::IconOption* FindOptionByIconHash(native::IconScroller* pScreen, std::uint32_t nIconHash) const;
     SActiveItem* FindActiveItem(native::IconOption* pOption);
     std::uint32_t FindActiveItemIndex(native::IconOption* pOption) const;
-    void Log(const char* szMessage) const;
+    void NFSLog(const char* szMessage) const;
 
     static CIconScrollerMenuFramework* s_pInstance;
 

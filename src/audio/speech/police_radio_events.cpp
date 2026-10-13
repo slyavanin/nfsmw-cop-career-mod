@@ -51,7 +51,7 @@ void PoliceRadioController::QueueReport(
                                   : 5000u;
     if (!reports_.Push(event, argument, secondArgument, now, lifetime))
     {
-        Logger::Write("police radio event dropped: pending queue at capacity", true);
+        NFSLogAlways("police radio event dropped: pending queue at capacity");
     }
 }
 
@@ -85,7 +85,7 @@ void PoliceRadioController::ObserveNativeReport(
             reportTarget_.handle,
             reportTarget_.generation
         );
-        Logger::Write(line, true);
+        NFSLogAlways(line);
         return;
     }
     QueueReport(event, GetContextPursuit(), GetTickCount(), argument, secondArgument);
@@ -171,7 +171,7 @@ void PoliceRadioController::SynchronizeReports(
             reportTarget_.generation,
             nfs::GetSpeechDeliveryName(result)
         );
-        Logger::Write(line, true);
+        NFSLogAlways(line);
         entry->reported = true;
         entry->lastResult = result;
     }

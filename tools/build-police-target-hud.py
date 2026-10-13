@@ -155,6 +155,11 @@ def build(data):
         race_nodes.append(node(0x814918CA, 'COPPLAYER_RESULTS_ROW_' + str(index),
             result_root + 16 + index, result_root, 1, (0, 30 + index * 24),
             (.8, .8), text=True, z=19))
+    # Mirror card centers around the tachometer axis in the current HUD layout
+    # (calibrated from the in-game screenshot). Keep both cards at the same Y.
+    weapon_left_x = 260
+    tachometer_center_x = 327
+    weapon_positions = ((weapon_left_x, 42), (2 * tachometer_center_x - weapon_left_x, 42))
     # Two equipment cards; keep names in sync with WeaponHUD::CardHash.
     for slot in range(2):
         # Narrow two-row slot; a full-opacity pictogram occupies both rows.
@@ -162,7 +167,7 @@ def build(data):
         prefix = "COPPLAYER_WEAPON" if slot == 0 else "COPPLAYER_WEAPON_2"
         race_nodes.extend([
             node(0xAB9C1D4D, prefix, weapon_root, None, 0,
-                 (260, 42 + slot * 32), (.68, .68), z=650),
+                 weapon_positions[slot], (.68, .68), z=650),
             node(0x4E4566E5, prefix + '_BACK', weapon_root + 1, weapon_root, 2,
                  (0, 0), (110, 38), z=220, color=(10, 10, 8, 190)),
             node(0x4E4566E5, prefix + '_ACCENT', weapon_root + 3, weapon_root, 2,

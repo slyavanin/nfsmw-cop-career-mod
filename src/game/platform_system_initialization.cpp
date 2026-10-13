@@ -21,16 +21,11 @@ namespace cpa::runtime
 using namespace cpa::hooks;
 using namespace cpa::profile;
 
-void CPlatformSystem::WriteDebug(const char* message)
-{
-    g_pGame->pPlatform->pLogger->Write(message, m_config.m_bDebugLog);
-}
-
 bool CPlatformSystem::InstallFinalAudioSnapshotHook()
 {
     if (!m_config.m_bSirenEnabled)
     {
-        WriteDebug("player police siren disabled in INI");
+        NFSLog("player police siren disabled in INI");
         return true;
     }
     return m_hookInstaller.InstallFinalAudioSnapshotHook();
@@ -69,6 +64,7 @@ void CPlatformSystem::ApplyConfiguration(const Settings& settings)
     m_config.m_objectives = settings.objectives;
     m_config.m_bEnabled = settings.general.enabled;
     m_config.m_bDebugLog = settings.general.debugLog;
+    Logger::SetFileLoggingEnabled(settings.general.debugLog);
     m_config.m_bIgnoreTrackBarriers = settings.general.ignoreTrackBarriers;
     m_config.m_bShowTargetInfo = settings.general.showTargetInfo;
     m_config.m_bDebugTargetOverlay = settings.general.debugTargetOverlay;
@@ -123,7 +119,7 @@ bool CPlatformSystem::ValidateRacerHeatCapability()
         SRacerHeatConfiguration configuration{};
         configuration.m_bEnabled = false;
         g_pGame->pPursuit->pTargeting->GetRacerHeat().Configure(configuration);
-        WriteDebug("unsupported speed.exe: IPerpetrator::SetHeat " "signature mismatch; AI racer Heat disabled");
+        NFSLogWarning("unsupported speed.exe: IPerpetrator::SetHeat " "signature mismatch; AI racer Heat disabled");
         return false;
     }
     return true;

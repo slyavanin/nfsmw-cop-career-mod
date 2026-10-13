@@ -81,7 +81,7 @@ bool CHudSystem::OnMinimapRacerIsActive(native::IVehicle* vehicle)
                 visible ? 1 : 0,
                 visible ? "shown" : "hidden"
             );
-            g_pGame->pPlatform->LogMessage(line);
+            NFSLog(line);
         }
     }
     return visible;
@@ -93,7 +93,7 @@ void CHudSystem::SetPolicePlayerMinimapClassification(bool enabled)
     {
         return;
     }
-    g_pGame->pPlatform->LogMessage(
+    NFSLog(
         enabled ? "local player minimap marker styled as police" : "normal player minimap marker restored"
     );
 }
@@ -173,7 +173,7 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
     const bool singleRaceHud = packageName && lstrcmpiA(packageName, "HUD_SingleRace.fng") == 0;
     if (singleRaceHud)
     {
-        g_pGame->pPlatform->LogMessage("loading stock HUD_SingleRace.fng at native constructor callsite");
+        NFSLog("loading stock HUD_SingleRace.fng at native constructor callsite");
     }
     void* const stockPackage = nfs::CFEngPackage(packageName).Load(manager, category);
     if (!singleRaceHud)
@@ -182,7 +182,7 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
     }
     if (!stockPackage)
     {
-        g_pGame->pPlatform->LogMessage("stock HUD_SingleRace.fng load returned null; " "custom panel skipped");
+        NFSLogWarning("stock HUD_SingleRace.fng load returned null; " "custom panel skipped");
         return nullptr;
     }
     if (g_pGame->pPlatform->GetConfiguration().m_bEnabled && g_pGame->pPlayer->HasPoliceRole() && g_pGame->pRace->
@@ -190,12 +190,12 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
     {
         m_hud.SuppressStockRaceBoard();
     }
-    g_pGame->pPlatform->LogMessage("stock HUD_SingleRace.fng loaded; loading custom overlay");
+    NFSLog("stock HUD_SingleRace.fng loaded; loading custom overlay");
 
     auto policeHud = g_pGame->pUI->GetPackage("CopPlayerHUD.fng");
     if (policeHud.IsLoaded())
     {
-        g_pGame->pPlatform->LogMessage("CopPlayerHUD.fng already active beside HUD_SingleRace");
+        NFSLog("CopPlayerHUD.fng already active beside HUD_SingleRace");
         return stockPackage;
     }
 
@@ -208,7 +208,7 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
             m_pendingPoliceHudCategory = game::hud::ResourceCategory;
             if (!m_policeHudDeferredLogged)
             {
-                g_pGame->pPlatform->LogMessage(
+                NFSLog(
                     "CopPlayerHUD.fng activation deferred until " "standalone LZC completes"
                 );
                 m_policeHudDeferredLogged = true;
@@ -218,7 +218,7 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
     }
 
     const bool policePackage = ActivatePoliceHudPackage(manager, game::hud::ResourceCategory);
-    g_pGame->pPlatform->LogMessage(
+    NFSLog(
         policePackage
             ? "CopPlayerHUD.fng loaded beside HUD_SingleRace.fng"
             : "failed to load CopPlayerHUD.fng beside HUD_SingleRace.fng"
@@ -248,7 +248,7 @@ void CHudSystem::ApplyPolicePlayerMinimapStyle(CHudMinimap& minimap)
     );
     if (styledMarker && !m_hud.GetState().m_bMinimapStyleLogged)
     {
-        g_pGame->pPlatform->LogMessage("dedicated local-player minimap marker recolored as police");
+        NFSLog("dedicated local-player minimap marker recolored as police");
         m_hud.GetState().m_bMinimapStyleLogged = true;
     }
 }
@@ -288,7 +288,7 @@ void CHudSystem::LogFocusedTarget(const PursuitTargetContext* target)
             static_cast<int>(target->cooldownSecondsRemaining + numeric::PositiveIntegerRoundingBias),
             target->inSight ? 1 : 0
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
         m_hud.GetState().m_pLastDebugTarget = target->vehicle.GetNativeSimable();
     }
 }
@@ -573,7 +573,7 @@ void CHudSystem::OnRaceResultsRefreshed()
 {
     if (m_hasRaceResult && !m_hud.UpdateRaceResults(m_raceResult))
     {
-        g_pGame->pPlatform->LogMessage("police race results: native table nodes unavailable");
+        NFSLogWarning("police race results: native table nodes unavailable");
     }
 }
 
@@ -1067,7 +1067,7 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
 
     if (active && !m_hud.GetState().m_bPursuitBoardLogged)
     {
-        g_pGame->pPlatform->LogMessage("native pursuit board bound to focused AI-racer pursuit");
+        NFSLog("native pursuit board bound to focused AI-racer pursuit");
         m_hud.GetState().m_bPursuitBoardLogged = true;
     }
     else if (!active)
@@ -1156,6 +1156,6 @@ void CHudSystem::TryActivatePendingPoliceHud()
     }
     m_pendingPoliceHudManager = nullptr;
     m_policeHudDeferredLogged = false;
-    g_pGame->pPlatform->LogMessage("deferred CopPlayerHUD.fng activation completed on HUD tick");
+    NFSLog("deferred CopPlayerHUD.fng activation completed on HUD tick");
 }
 } // namespace cpa::runtime

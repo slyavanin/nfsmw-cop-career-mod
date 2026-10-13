@@ -1,4 +1,5 @@
 #include "career/career_system.hpp"
+#include "platform/logger.hpp"
 #include "career/player_car_database.hpp"
 #include "ui/frontend/frontend_database.hpp"
 #include "career/frontend/police_milestones.hpp"
@@ -37,7 +38,7 @@ void CCareerSystem::OnPoliceCareerProgressChanged(const career::PoliceCareerProg
         return;
     }
     career::NotifyMilestonesCompleted(event.completedMilestones);
-    g_pGame->pPlatform->LogMessage("Police service milestones completed by confirmed player arrest");
+    NFSLog("Police service milestones completed by confirmed player arrest");
 }
 
 void CCareerSystem::PrepareCarList(void* package)
@@ -61,7 +62,7 @@ void CCareerSystem::PrepareCarList(void* package)
             }
             if (result.profileUnavailable)
             {
-                g_pGame->pPlatform->LogMessage("police fleet: career profile unavailable at car-list startup");
+                NFSLogWarning("police fleet: career profile unavailable at car-list startup");
             }
             else if (result.garageCapacityBlocked)
             {
@@ -70,7 +71,7 @@ void CCareerSystem::PrepareCarList(void* package)
                     "police fleet: assignment blocked at career bin %u; garage database capacity is exhausted",
                     static_cast<unsigned>(result.currentBin)
                 );
-                g_pGame->pPlatform->LogMessage(line);
+                NFSLog(line);
             }
             else
             {
@@ -97,7 +98,7 @@ void CCareerSystem::PrepareCarList(void* package)
                     result.unsupportedVehicleMask,
                     result.failedVehicleMask
                 );
-                g_pGame->pPlatform->LogMessage(line);
+                NFSLog(line);
             }
         }
         else
@@ -114,7 +115,7 @@ void CCareerSystem::PrepareCarList(void* package)
             }
             if (result.profileUnavailable)
             {
-                g_pGame->pPlatform->LogMessage(
+                NFSLogWarning(
                     "police fleet isolation: career profile unavailable at car-list startup"
                 );
             }
@@ -138,7 +139,7 @@ void CCareerSystem::PrepareCarList(void* package)
                     result.hiddenVehicleMask,
                     result.unsupportedVehicleMask
                 );
-                g_pGame->pPlatform->LogMessage(line);
+                NFSLog(line);
             }
         }
     }
@@ -195,7 +196,7 @@ bool CCareerSystem::PreparePoliceBranch()
 {
     if (!m_garage.IsReady())
     {
-        g_pGame->pPlatform->LogMessage("Police Career blocked: garage/dealer adapters are unavailable");
+        NFSLogWarning("Police Career blocked: garage/dealer adapters are unavailable");
         return false;
     }
     if (!m_policeCareerProfile.EnsureActivePoliceProfile())
@@ -216,7 +217,7 @@ bool CCareerSystem::PreparePoliceBranch()
             result.garageCapacityBlocked ? 1u : 0u,
             result.unsupportedVehicleMask,
             result.failedVehicleMask);
-        g_pGame->pPlatform->LogMessage(message);
+        NFSLog(message);
         return false;
     }
     m_policeCareerProfile.SynchronizeSelectedCars(result.racerCar, result.serviceCar);

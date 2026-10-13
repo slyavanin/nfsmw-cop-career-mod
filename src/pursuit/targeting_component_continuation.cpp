@@ -1,4 +1,5 @@
 #include "pursuit/targeting_component.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "pursuit/pursuit_constants.hpp"
 
@@ -51,7 +52,7 @@ bool TargetingComponent::SuspendPoliceRacePursuit(EPolicePursuitTransitionReason
         return false;
     }
 
-    g_pGame->pPlatform->LogMessage(
+    NFSLog(
         reason == EPolicePursuitTransitionReason::RaceCompleted
             ? "police pursuit suspended across race results"
             : "police pursuit suspended across race exit"
@@ -82,7 +83,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
             return true;
         }
         g_pGame->pUI->pHUD->SetPolicePlayerMinimapClassification(true);
-        g_pGame->pPlatform->LogMessage("resolving suspended police pursuit in Free Roam");
+        NFSLog("resolving suspended police pursuit in Free Roam");
     }
 
     if (g_pGame->pPursuit->GetMutableContinuation().IsJoinPending())
@@ -92,7 +93,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
             && g_pGame->pPursuit->GetMutableContinuation().IsJoinedTarget(g_pGame->pPursuit->ReadStatus().activeTarget))
         {
             g_pGame->pPursuit->GetMutableContinuation().Complete();
-            g_pGame->pPlatform->LogMessage("police pursuit continued after race transition");
+            NFSLog("police pursuit continued after race transition");
             return false;
         }
         if (g_pGame->pPursuit->ReadStatus().HasJoinFailed() || g_pGame->pPursuit->GetMutablePursuit().HasNativeJoinFailed())
@@ -105,7 +106,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
             g_pGame->pPursuit->GetMutablePursuit().HasNativeJoinFailed() = false;
             g_pGame->pPursuit->GetMutablePursuit().GetJoinFailureUntil() = 0;
             g_pGame->pPursuit->GetMutableContinuation().ReturnToResolve();
-            g_pGame->pPlatform->LogMessage("retrying continued police pursuit join");
+            NFSLog("retrying continued police pursuit join");
         }
         else if (
             !g_pGame->pPursuit->ReadStatus().IsJoining()
@@ -123,7 +124,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
     if (g_pGame->pPursuit->GetMutableContinuation().HasResolveTimedOut(now, kPursuitContinuationResolveTimeoutMs))
     {
         g_pGame->pPursuit->GetMutableContinuation().Reset();
-        g_pGame->pPlatform->LogMessage("continued police pursuit cancelled: " "suspect did not enter Free Roam world");
+        NFSLog("continued police pursuit cancelled: " "suspect did not enter Free Roam world");
         return false;
     }
 
@@ -141,7 +142,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
     }
     g_pGame->pPursuit->GetMutableContinuation().MarkJoinPending(target->vehicle.GetNativeSimable());
     g_pGame->pUI->pHUD->ClearTargetStatus();
-    g_pGame->pPlatform->LogMessage("continued suspect dispatched to PlayerCar " "without a new manual request");
+    NFSLog("continued suspect dispatched to PlayerCar " "without a new manual request");
     return true;
 }
 

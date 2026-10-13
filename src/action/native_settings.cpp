@@ -1,4 +1,5 @@
 #include "action/native_settings.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "ui/controls/action_settings_menu.hpp"
 #include "platform/calling_conventions.hpp"
@@ -251,7 +252,7 @@ std::uint32_t CPA_CDECL OnReadSize(std::uint32_t value, int bits, int stream)
         if (expected == kStockProfileSize + kArchiveSize && actual == kStockProfileSize)
         {
             expected = actual;
-            runtime::CPlatformSystem::LogMessage("legacy profile size accepted for native read");
+            NFSLog("legacy profile size accepted for native read");
         }
     }
     return actual;

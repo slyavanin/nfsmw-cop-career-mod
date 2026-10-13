@@ -1,4 +1,5 @@
 #include "career/police_career_profile.hpp"
+#include "platform/logger.hpp"
 #include "career/police_profile_codec.hpp"
 #include "core/serializer.hpp"
 #include "game/game.hpp"
@@ -88,7 +89,7 @@ bool CPoliceCareerProfile::Install(TLog pLog)
     FlushInstructionCache(GetCurrentProcess(), ppCreateFileA, sizeof(*ppCreateFileA));
     FlushInstructionCache(GetCurrentProcess(), ppCloseHandle, sizeof(*ppCloseHandle));
     m_bInstalled = true;
-    Log("Police Career native profile persistence hook installed");
+    NFSLog("Police Career native profile persistence hook installed");
     return true;
 }
 
@@ -181,13 +182,13 @@ bool CPoliceCareerProfile::EnsureActivePoliceProfile()
     }
     if (szNativePath[0] == '\0')
     {
-        Log("Police branch could not resolve the active native profile");
+        NFSLogError("Police branch could not resolve the active native profile");
         return false;
     }
     const bool bCreated = CreatePoliceProfile(szNativePath);
     if (bCreated)
     {
-        Log("Police branch initialized inside the active player profile");
+        NFSLog("Police branch initialized inside the active player profile");
     }
     return bCreated;
 }
@@ -248,7 +249,7 @@ bool CPoliceCareerProfile::RememberFleetModels(const std::vector<SKnownFleetMode
     LeaveCriticalSection(&m_lock);
     if (!valid)
     {
-        Log("Police fleet registry conflict or capacity exhausted");
+        NFSLogError("Police fleet registry conflict or capacity exhausted");
         return false;
     }
     if (!changed || FlushActive())
@@ -389,7 +390,7 @@ bool CPoliceCareerProfile::MarkFleetNotificationShown(std::size_t nFleetIndex)
     }
     if (!FlushActive())
     {
-        Log("Police fleet notification was acknowledged but its sidecar flush failed");
+        NFSLogError("Police fleet notification was acknowledged but its sidecar flush failed");
     }
     return true;
 }
@@ -469,7 +470,7 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
             static_cast<unsigned long>(m_state.nExperience),
             static_cast<unsigned>(m_state.GetServiceBin())
         );
-        Log(line);
+        NFSLog(line);
         ++m_state.nProgressGeneration;
         changed = true;
         SVehicleArrests* slot = nullptr;
@@ -636,7 +637,7 @@ void CPoliceCareerProfile::PersistAndNotifyProgress(PoliceCareerProgressEvent pr
     progress.persisted = FlushActive();
     if (!progress.persisted)
     {
-        Log(failureMessage);
+        NFSLog(failureMessage);
     }
     NotifyProgress(progress);
 }
@@ -737,7 +738,7 @@ void CPoliceCareerProfile::ObserveClosedNativeFile(const STrackedFile& tracked, 
     LeaveCriticalSection(&m_lock);
     if ((tracked.nDesiredAccess & GENERIC_WRITE) != 0u && bActivePath)
     {
-        Log(
+        NFSLog(
             FlushActive()
                 ? "Police Career sidecar synchronized after native profile save"
                 : "Police Career sidecar synchronization failed after native profile save"
@@ -772,7 +773,7 @@ bool CPoliceCareerProfile::ActivateNativeProfile(const char* szNativePath)
 
     if (bPolice)
     {
-        Log("Police Career sidecar matched the active native profile");
+        NFSLog("Police Career sidecar matched the active native profile");
     }
     return bPolice;
 }
@@ -783,13 +784,13 @@ bool CPoliceCareerProfile::CreatePoliceProfile(const char* szNativePath)
     SNativeFingerprint fingerprint{};
     if (!PoliceProfileStorage::FingerprintNativeFile(szNativePath, fingerprint))
     {
-        Log("Police Career could not fingerprint the selected native profile");
+        NFSLogError("Police Career could not fingerprint the selected native profile");
         return false;
     }
     SState state{};
     if (!PoliceProfileStorage::WriteSidecar(szNativePath, fingerprint, state))
     {
-        Log("Police Career could not create its profile sidecar");
+        NFSLogError("Police Career could not create its profile sidecar");
         return false;
     }
 
@@ -798,7 +799,7 @@ bool CPoliceCareerProfile::CreatePoliceProfile(const char* szNativePath)
     m_state = state;
     m_bActivePoliceProfile = true;
     LeaveCriticalSection(&m_lock);
-    Log("Police branch state created beside the native save");
+    NFSLog("Police branch state created beside the native save");
     return true;
 }
 
@@ -807,7 +808,7 @@ std::uint32_t CPoliceCareerProfile::CalculateStateChecksum(const void* pData, st
     return PoliceProfileCodec::CalculateChecksum(pData, nSize);
 }
 
-void CPoliceCareerProfile::Log(const char* szMessage) const
+void CPoliceCareerProfile::NFSLog(const char* szMessage) const
 {
     if (m_pLog && szMessage)
     {

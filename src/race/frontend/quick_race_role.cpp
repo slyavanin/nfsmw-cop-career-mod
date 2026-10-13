@@ -1,4 +1,5 @@
 #include "race/race_system.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "ui/frontend/frontend_database.hpp"
 
@@ -20,7 +21,7 @@ void SetQuickRacePoliceMode(bool enabled)
 {
     auto& player = *g_pGame->pPlayer;
     player.SetQuickRaceRole(enabled ? PlayerRole::Police : PlayerRole::Racer);
-    g_pGame->pPlatform->LogMessage(
+    NFSLog(
         player.GetQuickRaceRole() == PlayerRole::Police
             ? "Quick Race role selected: police"
             : "Quick Race role selected: racer"
@@ -42,7 +43,7 @@ void AddQuickRaceRoleOption(void* screen)
     toggle.canChange = &CanChangeQuickRacePoliceMode;
     if (!g_pGame->pUI->pControls->AddMenuToggle(screen, toggle))
     {
-        g_pGame->pPlatform->LogMessage("Quick Race role toggle creation failed");
+        NFSLogError("Quick Race role toggle creation failed");
     }
 }
 } // namespace

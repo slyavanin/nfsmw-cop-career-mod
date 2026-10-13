@@ -1,4 +1,5 @@
 #include "audio/speech/speech_objects.hpp"
+#include "platform/logger.hpp"
 #include "platform/mw05/types.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
@@ -78,7 +79,7 @@ void CSoundSystem::SynchronizePlayerSoundAiRegistration(
         g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_pRejectedSoundVehicle = nullptr;
         g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_pRejectedSoundSimable = nullptr;
         g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bSoundRegistrationFailed = false;
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             "PlayerCar registered as a native EAXCop radio actor " "outside AICopManager AI roster"
         );
         return;
@@ -98,7 +99,7 @@ void CSoundSystem::SynchronizePlayerSoundAiRegistration(
         now + kSoundRegistrationRetryMs;
         if (!g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bSoundRegistrationFailed)
         {
-            g_pGame->pPlatform->LogMessage(
+            NFSLogWarning(
                 "SoundAI activity unavailable or vtable mismatch; " "player voice-unit registration will retry"
             );
             g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bSoundRegistrationFailed = true;
@@ -115,7 +116,7 @@ void CSoundSystem::SynchronizePlayerSoundAiRegistration(
         diagnostics.m_pRejectedSoundSimable = nullptr;
         if (!diagnostics.m_bSoundRegistrationFailed)
         {
-            g_pGame->pPlatform->LogMessage("SoundAI has no PlayerCar EAXCop actor; voice registration will retry");
+            NFSLog("SoundAI has no PlayerCar EAXCop actor; voice registration will retry");
             diagnostics.m_bSoundRegistrationFailed = true;
         }
     }
@@ -127,7 +128,7 @@ void CSoundSystem::SynchronizePlayerSoundAiRegistration(
         g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_pRejectedSoundSimable = playerSimable;
         if (!g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bSoundRegistrationFailed)
         {
-            g_pGame->pPlatform->LogMessage(
+            NFSLogWarning(
                 "SoundAI rejected PlayerCar Attach; retry suppressed "
                 "until the activity or PlayerCar identity changes"
             );
@@ -260,7 +261,7 @@ void CSoundSystem::ScheduleRadioReports(
         ))
     {
         GetState().m_dwNextLocationReport = reportNow + 10000u;
-        g_pGame->pPlatform->LogMessage("PlayerCar native police tactic report accepted by speech queue");
+        NFSLog("PlayerCar native police tactic report accepted by speech queue");
     }
     if (!context.active)
     {
@@ -283,7 +284,7 @@ void CSoundSystem::ScheduleRadioReports(
         GetState().m_dwNextLocationReport = reportNow + (invoked ? 20000u : 1000u);
         if (invoked)
         {
-            g_pGame->pPlatform->LogMessage(
+            NFSLog(
                 "PlayerCar native location/direction report requested for selected offender"
             );
         }
@@ -310,7 +311,7 @@ void CSoundSystem::LogRadioPromotion(const PoliceRadioPromotion& promotion)
                 promotion.reboundNativeAiPursuit ? 1 : 0,
                 promotion.normalizedConversationState ? 1 : 0
             );
-            g_pGame->pPlatform->LogMessage(line);
+            NFSLog(line);
             m_radioDiagnostics.m_pRadioPromotedPursuit = promotion.selectedPursuit;
         }
     }
@@ -339,7 +340,7 @@ void CSoundSystem::DispatchRadioRegainVisual(
             visual.voiceActorCount,
             update.targetSwitchReacquired ? "target-switch" : "cooldown-recovery"
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
 }
 
@@ -350,7 +351,7 @@ void CSoundSystem::LogRadioUpdate(const RadioContext& context, const PoliceRadio
         static constexpr std::size_t kLineCapacity = 176;
         char line[kLineCapacity]{};
         wsprintfA(line, "police radio retaining busted pursuit outcome: " "pursuit=%p", context.pursuit);
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
     if (update.bustedOutcome.dispatched)
     {
@@ -365,7 +366,7 @@ void CSoundSystem::LogRadioUpdate(const RadioContext& context, const PoliceRadio
             update.bustedOutcome.previousFocus,
             update.bustedOutcome.voiceActorCount
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
     if (update.bustedOutcome.inspected && !update.bustedOutcome.dispatched)
     {
@@ -379,7 +380,7 @@ void CSoundSystem::LogRadioUpdate(const RadioContext& context, const PoliceRadio
             update.bustedOutcome.attempted ? 1L : 0L,
             update.bustedOutcome.voiceActorCount
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
     if (update.roadblock.invoked)
     {
@@ -393,7 +394,7 @@ void CSoundSystem::LogRadioUpdate(const RadioContext& context, const PoliceRadio
             update.roadblock.flagsBefore,
             update.roadblock.flagsAfter
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
     if (update.startContext.prepared)
     {
@@ -407,7 +408,7 @@ void CSoundSystem::LogRadioUpdate(const RadioContext& context, const PoliceRadio
             update.startContext.previousFlags,
             update.startContext.flags
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
     if (update.startReport.dispatched)
     {
@@ -430,7 +431,7 @@ void CSoundSystem::LogRadioUpdate(const RadioContext& context, const PoliceRadio
             update.startReport.setupStageAfter,
             update.startReport.dispatcher
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
     else if (update.startReport.actor && update.startReport.leaderAttempted)
     {
@@ -454,11 +455,11 @@ void CSoundSystem::LogRadioUpdate(const RadioContext& context, const PoliceRadio
             update.startReport.dispatcher,
             update.startReport.dispatcherAvailable ? 1 : 0
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
     if (update.outcomeHoldFinished)
     {
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             update.outcomeWasDispatched
                 ? "police radio arrest report hold finished after queue acceptance; " "terminal state remains latched"
                 : "police radio busted outcome unavailable; " "no native voice actor accepted the report"
@@ -466,7 +467,7 @@ void CSoundSystem::LogRadioUpdate(const RadioContext& context, const PoliceRadio
     }
     if (update.outcomeStateReleased)
     {
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             "police radio released busted outcome after SoundAI " "detached the completed pursuit"
         );
     }
@@ -481,18 +482,18 @@ void CSoundSystem::LogRadioUpdate(const RadioContext& context, const PoliceRadio
             update.cooldownRecovery.previousFocus,
             update.cooldownRecovery.focus
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
     if (update.targetSwitchCompleted)
     {
         static constexpr std::size_t kLineCapacity = 192;
         char line[kLineCapacity]{};
         wsprintfA(line, "police radio context retargeted without " "ending operation: pursuit=%p", context.pursuit);
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
     if (update.targetSwitchExpired)
     {
-        g_pGame->pPlatform->LogMessage("police radio target-switch hand-off expired");
+        NFSLog("police radio target-switch hand-off expired");
     }
 }
 
@@ -524,7 +525,7 @@ void CSoundSystem::StopPolicePursuitMusic(bool preserveContinuation)
             nativeUpdate.m_nMusicMode,
             nativeUpdate.m_bMusicStopped ? 1 : 0
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
 }
 
@@ -633,7 +634,7 @@ void CSoundSystem::SynchronizePolicePursuitMusic(native::IVehicle* playerVehicle
             nativeUpdate.m_nAppliedControl,
             nativeUpdate.m_bControlWasOverridden ? 1 : 0
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
 }
 
@@ -701,7 +702,7 @@ void CSoundSystem::SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DW
             update.speech.actorState,
             update.speech.voiceActorCount,
             update.speech.setupInvoked ? 1 : 0);
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
         m_bullhornFailure = nullptr;
     }
     else if (update.retryScheduled && m_bullhornFailure != pursuit)
@@ -720,7 +721,7 @@ void CSoundSystem::SynchronizePoliceBullhorn(native::IVehicle* playerVehicle, DW
             update.speech.leaderAttempted ? 1 : 0,
             update.speech.leaderAccepted ? 1 : 0
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
         m_bullhornFailure = pursuit;
     }
     if (!pursuitActive)
@@ -782,7 +783,7 @@ void CSoundSystem::SynchronizeSuspectObservations(DWORD now)
         update.m_speech.focus,
         update.m_speech.voiceActorCount
     );
-    g_pGame->pPlatform->LogMessage(line);
+    NFSLog(line);
 }
 
 void CSoundSystem::OnSoundAiSyncPursuit(native::SoundAI* soundAi)
@@ -830,7 +831,7 @@ void CSoundSystem::OnSoundAiSyncPursuit(native::SoundAI* soundAi)
                 promotion.reboundNativeAiPursuit ? 1 : 0,
                 promotion.normalizedConversationState ? 1 : 0
             );
-            g_pGame->pPlatform->LogMessage(line);
+            NFSLog(line);
             m_radioDiagnostics.m_pRadioPromotedPursuit = promotion.selectedPursuit;
         }
         return;
@@ -850,7 +851,7 @@ void CSoundSystem::OnSoundAiSyncPursuit(native::SoundAI* soundAi)
             promotion.previousState,
             promotion.voiceActorCount
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
         m_radioDiagnostics.m_pRadioPromotionFailure = promotion.selectedPursuit;
     }
 }
@@ -892,7 +893,7 @@ void CSoundSystem::OnSoundAiUpdateVoiceActors(native::SoundAI* soundAi)
         );
         if (outcome.dispatched)
         {
-            g_pGame->pPlatform->LogMessage(
+            NFSLog(
                 "PlayerCar arrest report accepted by native speech queue after actor update"
             );
         }
@@ -987,7 +988,7 @@ void CSoundSystem::OnMusicFlowStopInteractive(native::MusicFlow* musicFlow)
     }
     if (pMusic->ShouldHoldInteractiveScore(musicFlow))
     {
-        g_pGame->pPlatform->LogMessage("blocked native MusicFlow pursuit-score stop during active police pursuit");
+        NFSLog("blocked native MusicFlow pursuit-score stop during active police pursuit");
         return;
     }
     g_pGame->pPlatform->GetHooks().m_pMusicFlowStopInteractive(musicFlow);
@@ -1008,7 +1009,7 @@ void CSoundSystem::OnMusicFlowStartLicensed(native::MusicFlow* musicFlow, std::u
             "blocked licensed MusicFlow takeover during active police pursuit: event=%08lX",
             static_cast<DWORD>(eventId)
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
         return;
     }
     g_pGame->pPlatform->GetHooks().m_pMusicFlowStartLicensed(musicFlow, eventId);
@@ -1033,7 +1034,7 @@ void CSoundSystem::OnEaxCopLostVisual(native::EAXCop* eaxCop)
         && (busted || explicitHold || positivePlayerObservation || g_pGame->pPursuit->IsSwitchingTarget()
             || GetRadio().ShouldSuppressLostVisual(now)))
     {
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             positivePlayerObservation
                 ? "suppressed contradictory EAXCop LostVisual while player has direct pursuit sight"
                 : "suppressed contradictory EAXCop LostVisual during arrest/target hand-off"
@@ -1076,7 +1077,7 @@ void CSoundSystem::LogPlayerSoundAiRegistration(
             rosterBefore,
             rosterAfter
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
     else if (update.staleRegistrationForgotten)
     {
@@ -1088,7 +1089,7 @@ void CSoundSystem::LogPlayerSoundAiRegistration(
             update.previousActivity,
             update.previousVehicle
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
 
     if (update.attachAttempted)
@@ -1110,10 +1111,10 @@ void CSoundSystem::LogPlayerSoundAiRegistration(
             rosterBefore,
             rosterAfter
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
         if (update.activityAlreadyAttached)
         {
-            g_pGame->pPlatform->LogMessage("SoundAI voice actor reused PlayerCar native " "IAttachable graph edge");
+            NFSLog("SoundAI voice actor reused PlayerCar native " "IAttachable graph edge");
         }
     }
 
@@ -1127,7 +1128,7 @@ void CSoundSystem::LogPlayerSoundAiRegistration(
             rosterBefore,
             rosterAfter
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
 }
 

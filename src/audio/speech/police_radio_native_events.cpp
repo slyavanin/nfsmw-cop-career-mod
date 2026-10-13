@@ -122,11 +122,11 @@ void InstallTireObservationHooks()
         ))
     {
         // A report-only installation remains a transparent pass-through.
-        Logger::Write("police radio tire observer unavailable; native tire reports retained", true);
+        NFSLogAlways("police radio tire observer unavailable; native tire reports retained");
         return;
     }
     tireSourceInstalled = true;
-    Logger::Write("police radio tire observer: reports follow selected offender punctures", true);
+    NFSLogAlways("police radio tire observer: reports follow selected offender punctures");
 }
 
 bool CPA_CDECL DoesCollisionInvolveOffender(native::ISimable* player, native::ISimable* participant)
@@ -256,10 +256,10 @@ void InstallAirborneObservationHook()
             airborneSourceTrampoline
         ))
     {
-        Logger::Write("police radio airborne observer unavailable; player airborne reports suppressed", true);
+        NFSLogAlways("police radio airborne observer unavailable; player airborne reports suppressed");
         return;
     }
-    Logger::Write("police radio airborne observer: reports require selected offender physics", true);
+    NFSLogAlways("police radio airborne observer: reports require selected offender physics");
 }
 
 void InstallCollisionObservationHook()
@@ -311,7 +311,7 @@ void InstallCollisionObservationHook()
         sizeof(RadioObserverProfile::CollisionObserverSignature)
     ))
     {
-        Logger::Write("police radio collision observer: unsupported native entry", true);
+        NFSLogAlways("police radio collision observer: unsupported native entry");
         return;
     }
     for (auto& patch : patches)
@@ -322,7 +322,7 @@ void InstallCollisionObservationHook()
             patch.size
         ))
         {
-            Logger::Write("police radio collision observer: unsupported source selection", true);
+            NFSLogAlways("police radio collision observer: unsupported source selection");
             return;
         }
         const auto displacement = static_cast<std::int32_t>(
@@ -352,10 +352,10 @@ void InstallCollisionObservationHook()
             const auto& patch = patches[--applied];
             CodePatcher::Patch(patch.address, patch.replacement, patch.expected, patch.size, true);
         }
-        Logger::Write("police radio collision observer unavailable; unverified player impact reports suppressed", true);
+        NFSLogAlways("police radio collision observer unavailable; unverified player impact reports suppressed");
         return;
     }
-    Logger::Write("police radio collision observer: selected offender drives vehicle and scenery impact reports", true);
+    NFSLogAlways("police radio collision observer: selected offender drives vehicle and scenery impact reports");
 }
 
 // Observe after the unmodified native call. Other actors retain their voice
@@ -527,7 +527,7 @@ void PoliceRadioController::InstallNativeReportObservers()
         {
             char line[160]{};
             std::snprintf(line, sizeof(line), "police radio observer unavailable: event=%s", spec.name);
-            Logger::Write(line, true);
+            NFSLogAlways(line);
             continue;
         }
         ++installed;
@@ -540,6 +540,6 @@ void PoliceRadioController::InstallNativeReportObservers()
         installed,
         static_cast<unsigned>(sizeof(observers) / sizeof(*observers))
     );
-    Logger::Write(line, true);
+    NFSLogAlways(line);
 }
 }

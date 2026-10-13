@@ -1,4 +1,5 @@
 #include "platform/mw05/frontend_hooks.hpp"
+#include "platform/logger.hpp"
 #include "platform/x86.hpp"
 #include "game/game_hook_installer.hpp"
 
@@ -34,11 +35,11 @@ bool GameHookInstaller::InstallArrestedRacerMinimapHook()
         false
     ))
     {
-        WriteDebug("minimap racer filter signature mismatch; arrest and visibility filters disabled");
+        NFSLogWarning("minimap racer filter signature mismatch; arrest and visibility filters disabled");
         return false;
     }
     m_hooks.m_bArrestedRacerMinimapInstalled = true;
-    WriteDebug("native minimap racer arrest and direct visibility filters installed");
+    NFSLog("native minimap racer arrest and direct visibility filters installed");
     return true;
 }
 
@@ -54,7 +55,7 @@ bool GameHookInstaller::InstallPoliceMinimapVisibilityHook()
     ));
     if (!GameMemory::MatchesBytes(gateAddress, game::mw05::FrontendHooks::MinimapPoliceVisibilityGateSignature))
     {
-        WriteDebug("police minimap visibility signature mismatch; override disabled");
+        NFSLogWarning("police minimap visibility signature mismatch; override disabled");
         return false;
     }
 
@@ -71,11 +72,11 @@ bool GameHookInstaller::InstallPoliceMinimapVisibilityHook()
         false
     ))
     {
-        WriteDebug("police minimap call signature mismatch; override disabled");
+        NFSLogWarning("police minimap call signature mismatch; override disabled");
         return false;
     }
     m_hooks.m_bPoliceMinimapVisibilityInstalled = true;
-    WriteDebug("police minimap markers enabled for patrol and pursuit");
+    NFSLog("police minimap markers enabled for patrol and pursuit");
     return true;
 }
 
@@ -85,23 +86,23 @@ bool GameHookInstaller::InstallHudTickHook()
     auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::HudWidgetArray) + sizeof(void*));
     if (!GameMemory::IsReadable(slot))
     {
-        WriteDebug("unsupported speed.exe: HUD tick vtable mismatch");
+        NFSLogWarning("unsupported speed.exe: HUD tick vtable mismatch");
         return false;
     }
     if (*slot != reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::HudWidgetArrayTick)))
     {
         if (GameMemory::IsExternalExecutableAddress(*slot))
         {
-            WriteDebug("HUD tick already hooked; keeping the active controller");
+            NFSLogDebug("HUD tick already hooked; keeping the active controller");
             return true;
         }
-        WriteDebug("unsupported speed.exe: HUD tick vtable mismatch");
+        NFSLogWarning("unsupported speed.exe: HUD tick vtable mismatch");
         return false;
     }
     DWORD oldProtect = 0;
     if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &oldProtect))
     {
-        WriteDebug("failed to make HUD vtable writable");
+        NFSLogError("failed to make HUD vtable writable");
         return false;
     }
     m_hooks.m_pHudTick = reinterpret_cast<HudTickFn>(*slot);
@@ -109,7 +110,7 @@ bool GameHookInstaller::InstallHudTickHook()
     DWORD ignored = 0;
     VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
-    WriteDebug("HUD pursuit controller hook installed");
+    NFSLog("HUD pursuit controller hook installed");
     return true;
 }
 
@@ -122,7 +123,7 @@ bool GameHookInstaller::InstallHudPackageLoadHook()
     auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::callsite::HudPackageLoad));
     if (!GameMemory::MatchesBytes(call, kExpectedHudPackageLoadCall))
     {
-        WriteDebug("HUD package-load callsite mismatch; " "custom police panel disabled");
+        NFSLogWarning("HUD package-load callsite mismatch; " "custom police panel disabled");
         return false;
     }
 
@@ -139,7 +140,7 @@ bool GameHookInstaller::InstallHudPackageLoadHook()
     VirtualProtect(call, sizeof(kExpectedHudPackageLoadCall), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), call, sizeof(kExpectedHudPackageLoadCall));
     m_hooks.m_bHudPackageLoadInstalled = true;
-    WriteDebug("HUD package sibling-load hook installed at speed.exe+0x1A6754");
+    NFSLog("HUD package sibling-load hook installed at speed.exe+0x1A6754");
     return true;
 }
 
@@ -154,7 +155,7 @@ bool GameHookInstaller::InstallMinimapTickHook()
             game::address::function::HudMinimapTick
         )))
     {
-        WriteDebug("unsupported speed.exe: minimap tick vtable mismatch");
+        NFSLogWarning("unsupported speed.exe: minimap tick vtable mismatch");
         return false;
     }
     DWORD oldProtect = 0;
@@ -168,7 +169,7 @@ bool GameHookInstaller::InstallMinimapTickHook()
     VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
     m_hooks.m_bMinimapInstalled = true;
-    WriteDebug("police-player patrol minimap hook installed");
+    NFSLog("police-player patrol minimap hook installed");
     return true;
 }
 } // namespace cpa::hooks

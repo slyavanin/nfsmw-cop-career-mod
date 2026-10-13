@@ -131,12 +131,12 @@ void CPursuitSystem::SynchronizePlayerPursuitSight()
     const bool restoredActiveChase = nativePursuit.RestoreActiveChase();
     if (!g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized)
     {
-        g_pGame->pPlatform->LogMessage("police-player target visibility synchronized with AIPursuit");
+        NFSLog("police-player target visibility synchronized with AIPursuit");
         g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized = true;
     }
     if (restoredActiveChase)
     {
-        g_pGame->pPlatform->LogMessage("police-player sight restored native pursuit from cooldown to active chase");
+        NFSLog("police-player sight restored native pursuit from cooldown to active chase");
     }
 }
 
@@ -160,7 +160,7 @@ void CPursuitSystem::DetachPlayerFromPursuit(bool preserveTargetSwitch)
     {
         if (g_pGame->pAI->GetCopManager().ClearSupportRequestIf(pursuit))
         {
-            g_pGame->pPlatform->LogMessage(
+            NFSLog(
                 "cancelled native reinforcement request " "before police-player pursuit detach"
             );
         }
@@ -182,7 +182,7 @@ void CPursuitSystem::DetachPlayerFromPursuit(bool preserveTargetSwitch)
     g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bPursuitSightSynchronized = false;
     if (pursuit)
     {
-        g_pGame->pPlatform->LogMessage("police player detached from AI racer pursuit");
+        NFSLog("police player detached from AI racer pursuit");
     }
 }
 
@@ -245,26 +245,26 @@ bool CPursuitSystem::IsPolicePlayerMode(native::IVehicle** playerVehicleOut, nat
         switch (gate)
         {
         case mode_gate::Ready:
-            g_pGame->pPlatform->LogMessage(
+            NFSLog(
                 g_pGame->pRace->IsRaceActive()
                     ? "mode check: police player role active in race"
                     : "mode check: police player role active in FREEROAM"
             );
             break;
         case mode_gate::Disabled:
-            g_pGame->pPlatform->LogMessage("mode check: plugin disabled");
+            NFSLogDebug("mode check: plugin disabled");
             break;
         case mode_gate::CoreUnavailable:
-            g_pGame->pPlatform->LogMessage("mode check: core police hooks unavailable");
+            NFSLogDebug("mode check: core police hooks unavailable");
             break;
         case mode_gate::PlayerUnavailable:
-            g_pGame->pPlatform->LogMessage("mode check: player simable unavailable");
+            NFSLogDebug("mode check: player simable unavailable");
             break;
         case mode_gate::VehicleUnavailable:
-            g_pGame->pPlatform->LogMessage("mode check: player IVehicle unavailable");
+            NFSLogDebug("mode check: player IVehicle unavailable");
             break;
         case mode_gate::NotPoliceRole:
-            g_pGame->pPlatform->LogMessage("mode check: player has no police role in this session");
+            NFSLogDebug("mode check: player has no police role in this session");
             break;
         }
         m_pursuitState.m_nLastModeGate = gate;
@@ -330,7 +330,7 @@ void CPursuitSystem::UpdateController()
                     GetTickCount() + g_pGame->pPlatform->GetConfiguration().m_dwPursuitRequestCooldown);
                 m_pursuit.GetRequestTarget().Reset();
                 g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().pursuitTarget = nullptr;
-                g_pGame->pPlatform->LogMessage("player voluntarily left the freeroam pursuit");
+                NFSLog("player voluntarily left the freeroam pursuit");
             }
         }
     }
@@ -420,7 +420,7 @@ void CPursuitSystem::UpdateController()
             g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().pursuitTarget = m_pursuit.GetPlayerTarget();
             g_pGame->pPlayer->GetPolicePlayer().SetAIObject(nullptr);
             g_pGame->pPlayer->GetPolicePlayer().GetAttachable().Reset();
-            g_pGame->pPlatform->LogMessage(
+            NFSLog(
                 policeMode ? "police-player runtime detached for world transition" : "police-player mode ended"
             );
         }
@@ -517,7 +517,7 @@ void CPursuitSystem::UpdateController()
         {
             m_pursuit.m_continuation.BeginResolve(g_pGame->pWorld->GetGeneration(), GetTickCount());
         }
-        g_pGame->pPlatform->LogMessage("police-player mode active");
+        NFSLog("police-player mode active");
     }
     // Collision filtering is a police-player capability in every race.
     // Rework's pursuit-race switch controls race features, not barriers.
@@ -690,7 +690,7 @@ void CPursuitSystem::OnScriptSpawnCop(void* requestedElement, const char* vehicl
         && GetActivePursuit().IsValid())
     {
         g_pGame->pSound->GetRadio().QueueRoadblockReport(ReadStatus().activePursuit, GetTickCount());
-        g_pGame->pPlatform->LogMessage("roadblock spawned; native RoadblockFlow report queued");
+        NFSLog("roadblock spawned; native RoadblockFlow report queued");
     }
 }
 
@@ -818,7 +818,7 @@ void CPursuitSystem::LogPlayerPursuitTelemetry(DWORD now)
         soundPerpSpeedMph,
         rosterContainsPlayer ? 1 : 0,
         g_pGame->pUI->pHUD->GetState().m_bInsideMinimapTick ? 1 : 0);
-    g_pGame->pPlatform->LogMessage(line);
+    NFSLog(line);
 }
 
 void CPursuitSystem::CancelOutgoingPolicePlayerPursuitRequest(native::AICopManager* manager)
@@ -841,7 +841,7 @@ void CPursuitSystem::CancelOutgoingPolicePlayerPursuitRequest(native::AICopManag
     if (requestBelongsToPlayer)
     {
         copManager.ClearPursuitRequestVehicleIf(request);
-        g_pGame->pPlatform->LogMessage("cancelled outgoing PlayerCar pursuit request " "before world transition");
+        NFSLog("cancelled outgoing PlayerCar pursuit request " "before world transition");
     }
 }
 
@@ -868,7 +868,7 @@ void CPursuitSystem::CompletePoliceWorldTransitionCleanup()
     g_pGame->pSound->GetBullhorn().Clear();
     if (hadSoundRegistration || hadPursuitRegistration)
     {
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             "police-player native activities detached " "after AICopManager world-transition update"
         );
     }

@@ -1,4 +1,5 @@
 #include "core/numeric_constants.hpp"
+#include "platform/logger.hpp"
 #include "player/player_pursuit_ai.hpp"
 
 #include <array>
@@ -31,7 +32,7 @@ private:
         }
         if (self->inPursuit)
         {
-            self->Log("native IPursuitAI returned police player to patrol");
+            self->NFSLog("native IPursuitAI returned police player to patrol");
         }
         self->StartPatrol();
     }
@@ -56,7 +57,7 @@ private:
         }
         if (self->inPursuit != value)
         {
-            self->Log(
+            self->NFSLog(
                 value
                     ? "native IPursuitAI enabled police-player pursuit state"
                     : "native IPursuitAI disabled police-player pursuit state"
@@ -65,7 +66,7 @@ private:
         self->inPursuit = value;
         if (value && !self->setInPursuitLogged)
         {
-            self->Log("native AIPursuit set police player in-pursuit state");
+            self->NFSLog("native AIPursuit set police player in-pursuit state");
             self->setInPursuitLogged = true;
         }
     }
@@ -80,7 +81,7 @@ private:
         self->StartPursuit(target);
         if (!self->startPursuitLogged)
         {
-            self->Log("native AIPursuit started pursuit for police player");
+            self->NFSLog("native AIPursuit started pursuit for police player");
             self->startPursuitLogged = true;
         }
     }
@@ -91,7 +92,7 @@ private:
         {
             return;
         }
-        self->Log("native IPursuitAI ended police-player pursuit");
+        self->NFSLog("native IPursuitAI ended police-player pursuit");
         self->EndPursuit();
     }
 
@@ -99,7 +100,7 @@ private:
     {
         if (self->pursuitTarget && !self->requestReturnedLogged)
         {
-            self->Log("player IPursuitAI returned a native pursuit target");
+            self->NFSLog("player IPursuitAI returned a native pursuit target");
             self->requestReturnedLogged = true;
         }
         return self->pursuitTarget;

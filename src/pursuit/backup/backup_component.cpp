@@ -1,4 +1,5 @@
 #include "pursuit/backup/backup_component.hpp"
+#include "platform/logger.hpp"
 #include "platform/mw05/types.hpp"
 
 #include "platform/game_memory.hpp"
@@ -229,7 +230,7 @@ void BackupComponent::ObserveParticipants(const IPursuitView& pursuit, bool base
                 reference.handle,
                 reference.generation
             );
-            g_pGame->pPlatform->LogMessage(line);
+            NFSLog(line);
         }
     }
     m_backupState.participants = current;
@@ -329,7 +330,7 @@ void BackupComponent::LogNativeSpawnResult(const CAICopManager& manager, const I
             state.spawnCopTimer,
             GetBackupCountdownSeconds(pursuit.GetNativeObject())
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
         lstrcpynA(m_backupState.lastDiagnostic, signature, sizeof(m_backupState.lastDiagnostic));
     }
 }

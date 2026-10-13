@@ -1,4 +1,5 @@
 #include "platform/mw05/police_notifications.hpp"
+#include "platform/logger.hpp"
 #include "game/game_hook_installer.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/code_patch.hpp"
@@ -59,10 +60,10 @@ bool GameHookInstaller::InstallPoliceTakedownNotificationHook()
             takedownTrampoline
         ))
     {
-        WriteDebug("police takedown notification hook unavailable");
+        NFSLogWarning("police takedown notification hook unavailable");
         return false;
     }
-    WriteDebug("racer takedown reward notifications suppressed for police player");
+    NFSLogDebug("racer takedown reward notifications suppressed for police player");
     return true;
 }
 }

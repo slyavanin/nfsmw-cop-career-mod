@@ -35,16 +35,13 @@ class CPlatformSystem final
     friend class ::cpa::CGame;
     GameMemory m_memory;
     CodePatcher m_patches;
-    Logger m_logger;
     SettingsLoader m_settings;
 
 public:
     GameMemory* const pMemory = &m_memory;
     CodePatcher* const pPatches = &m_patches;
-    Logger* const pLogger = &m_logger;
     SettingsLoader* const pSettings = &m_settings;
     CPlatformSystem() = default;
-    static void LogMessage(const char* message);
 
     SPoliceConfiguration& GetConfiguration()
     {
@@ -75,7 +72,6 @@ private:
     CPlatformSystem(const CPlatformSystem&) = delete;
     CPlatformSystem& operator=(const CPlatformSystem&) = delete;
 
-    void WriteDebug(const char* message);
     static bool EnsurePoliceCareerIconResource();
     static void OnPoliceCareerIconResourceCompleted(ResourceLoadResult result);
     static void CPA_CDECL HookSetSoundControlFlag(int enabled, int flagIndex, int source);
@@ -155,6 +151,6 @@ private:
 
     SPoliceConfiguration m_config;
     SPoliceHookState m_hooks;
-    hooks::GameHookInstaller m_hookInstaller{m_hooks, CreateHookCallbacks(), &LogMessage};
+    hooks::GameHookInstaller m_hookInstaller{m_hooks, CreateHookCallbacks(), &NFSLogDebug};
 };
 } // namespace cpa::runtime

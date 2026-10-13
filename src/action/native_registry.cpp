@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "platform/logger.hpp"
 #include "action/native_settings.hpp"
 #include "platform/calling_conventions.hpp"
 #include "platform/function_detour.hpp"
@@ -181,7 +182,7 @@ void InitializeActionRegistry()
             if (MatchesName(stockNames[i].name, action.definition.name))
             {
                 failed = true;
-                runtime::CPlatformSystem::LogMessage("action registration failed: native name collision");
+                NFSLogError("action registration failed: native name collision");
                 return;
             }
     std::copy_n(stockNames, kStockActions, names.begin());
@@ -207,7 +208,7 @@ void InitializeActionRegistry()
             for (auto& patch : patches) patch.Restore();
             GameMemory::GetRebasedFunction<Destroy>(kDictionaryDestroy)(&replacement);
             failed = true;
-            runtime::CPlatformSystem::LogMessage("action registration failed: table patch conflict");
+            NFSLogError("action registration failed: table patch conflict");
             return;
         }
     }
@@ -216,14 +217,14 @@ void InitializeActionRegistry()
         for (auto& patch : patches) patch.Restore();
         GameMemory::GetRebasedFunction<Destroy>(kDictionaryDestroy)(&replacement);
         failed = true;
-        runtime::CPlatformSystem::LogMessage("action registration failed: native settings hooks unavailable");
+        NFSLogError("action registration failed: native settings hooks unavailable");
         return;
     }
     auto previous = *dictionary;
     *dictionary = replacement;
     GameMemory::GetRebasedFunction<Destroy>(kDictionaryDestroy)(&previous);
     initialized = true;
-    runtime::CPlatformSystem::LogMessage("native action declarations and keyboard channels registered");
+    NFSLog("native action declarations and keyboard channels registered");
 }
 
 void PrepareActionKeyboard(void* keyboard)

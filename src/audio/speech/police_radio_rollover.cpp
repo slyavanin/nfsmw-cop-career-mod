@@ -102,7 +102,7 @@ void PoliceRadioController::InstallRolloverObservationHook()
             RadioObserverProfile::RolloverPlayerQuerySignature
         ))
     {
-        Logger::Write("police radio rollover observer: unsupported native code", true);
+        NFSLogAlways("police radio rollover observer: unsupported native code");
         return;
     }
     std::array<std::uint8_t, 5> call{0xE8};
@@ -125,9 +125,9 @@ void PoliceRadioController::InstallRolloverObservationHook()
             rolloverTrampoline
         ))
     {
-        Logger::Write("police radio rollover observer: hook installation failed", true);
+        NFSLogAlways("police radio rollover observer: hook installation failed");
         return;
     }
-    Logger::Write("police radio rollover observer: selected offender replaces LocalPlayer physics", true);
+    NFSLogAlways("police radio rollover observer: selected offender replaces LocalPlayer physics");
 }
 }

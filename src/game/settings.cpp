@@ -1,4 +1,5 @@
 #include "game/settings.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "career/police_career.hpp"
 #include "career/police_fleet.hpp"
@@ -591,7 +592,7 @@ void ApplyRankSettings(const RankSettings& settings)
 {
     if (!settings.valid || !g_pGame->pCareer->pProgression->Configure(settings.configuration))
     {
-        OutputDebugStringA("[CopPlayerAlly] Invalid Ranks.ini; default ranks retained.\n");
+        NFSLogWarning("Invalid Ranks.ini; default ranks retained.");
         PoliceCareerBalance defaults{};
         defaults.arrestExperiencePerHeat = settings.configuration.arrestExperiencePerHeat;
         defaults.raceExperiencePercent = settings.configuration.raceExperiencePercent;
@@ -756,7 +757,7 @@ void ApplyFleetSettings(const FleetSettings& settings)
 {
     if (!settings.valid || !g_pGame->pCareer->pFleet->Configure(settings.configuration))
     {
-        OutputDebugStringA("[CopPlayerAlly] Invalid Fleet.ini; police garage disabled.\n");
+        NFSLogWarning("Invalid Fleet.ini; police garage disabled.");
         auto invalid = settings.defaults;
         invalid.valid = false;
         g_pGame->pCareer->pFleet->Configure(invalid);
@@ -821,7 +822,7 @@ void ApplyPerformanceSettings(const PerformanceSettings& settings)
 {
     if (!settings.valid || !g_pGame->pCareer->pPerformance->Configure(settings.configuration))
     {
-        OutputDebugStringA("[CopPlayerAlly] Invalid Performance.ini; default upgrade ranks retained.\n");
+        NFSLogWarning("Invalid Performance.ini; default upgrade ranks retained.");
         g_pGame->pCareer->pPerformance->Configure(settings.defaults);
     }
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "ui/feng/feng_screen_metadata.hpp"
+#include "platform/logger.hpp"
 
 #include <array>
 #include <cstdint>
@@ -77,7 +78,7 @@ private:
         native::FrontendScreenContext* pContext
     );
     bool ResolveNativeFactories();
-    void Log(const char* szMessage) const;
+    void NFSLog(const char* szMessage) const;
 
     static CFEngScreenFactoryRegistry* s_pInstance;
 

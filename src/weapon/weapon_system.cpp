@@ -1,4 +1,5 @@
 #include "weapon/weapon_system.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "ui/frontend/frontend_database.hpp"
 #include <cstdio>
@@ -66,7 +67,7 @@ void CWeaponSystem::RegisterActions()
     {
         m_bindings[slot].action = g_pGame->pActions->RegisterPress(definitions[slot], this, &CWeaponSystem::OnDeploy);
         if (m_bindings[slot].action == EAction::NULL_ACTION)
-            runtime::CPlatformSystem::LogMessage("equipment slot action registration failed");
+            NFSLogError("equipment slot action registration failed");
     }
 }
 
@@ -171,7 +172,7 @@ void CWeaponSystem::Update()
             }
             char message[256]{};
             std::snprintf(message, sizeof(message), "%s: %s", equipment->GetName().english, reason);
-            runtime::CPlatformSystem::LogMessage(message);
+            NFSLog(message);
         }
     }
 }

@@ -1,4 +1,5 @@
 #include "weapon/equipment_profile.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "core/serializer.hpp"
 #include "platform/save_game_file.hpp"
@@ -103,7 +104,7 @@ bool CEquipmentProfile::Load()
         }
         if (entry.tiers.size() > EquipmentSlotCount)
         {
-            runtime::CPlatformSystem::LogMessage("Equipment save exceeds two slots per car; purchases disabled, sidecar preserved");
+            NFSLog("Equipment save exceeds two slots per car; purchases disabled, sidecar preserved");
             return false;
         }
         if (entry.key == 0xFFFFFFFFu ? !entry.tiers.empty() :
@@ -117,7 +118,7 @@ bool CEquipmentProfile::Load()
     reader.Value("checksum", checksum);
     if (!reader.IsComplete() || magic != Magic || savedHash != nativeHash || checksum != Checksum(bytes))
     {
-        runtime::CPlatformSystem::LogMessage("Equipment save does not match native profile; purchases disabled, sidecar preserved");
+        NFSLog("Equipment save does not match native profile; purchases disabled, sidecar preserved");
         return false;
     }
     m_entries = entries;
@@ -165,7 +166,7 @@ void CEquipmentProfile::OnNativeFileClosed(const char* path, bool written)
     if (!m_ready) return;
     std::uint64_t hash = 0;
     if (!Fingerprint(path, hash) || !Save(hash))
-        runtime::CPlatformSystem::LogMessage("Equipment sidecar save failed after native save; in-memory upgrades retained for retry");
+        NFSLogError("Equipment sidecar save failed after native save; in-memory upgrades retained for retry");
 }
 
 void CEquipmentProfile::OnNativeFileOpening(const char* path, bool written)

@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "platform/logger.hpp"
 #include "ui/controls/icon_scroller.hpp"
 #include "ui/feng/frontend_screen.hpp"
 #include "resource/texture_info.hpp"
@@ -108,7 +109,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     const FEngScreenFactoryTableView table;
     if (!table.IsValid())
     {
-        Log("IconScroller menu framework unavailable: factory table unreadable");
+        NFSLogWarning("IconScroller menu framework unavailable: factory table unreadable");
         return false;
     }
 
@@ -116,7 +117,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     auto* pFactoryField = record ? reinterpret_cast<TScreenFactory*>(&record->pFactory) : nullptr;
     if (!pFactoryField || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(*pFactoryField)))
     {
-        Log("IconScroller menu framework unavailable: package factory missing");
+        NFSLogWarning("IconScroller menu framework unavailable: package factory missing");
         return false;
     }
 
@@ -136,7 +137,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     {
         m_pPreviousFactory = nullptr;
         m_pAddOption = nullptr;
-        Log("IconScroller menu framework unavailable: native AddOption missing");
+        NFSLogWarning("IconScroller menu framework unavailable: native AddOption missing");
         return false;
     }
     s_pInstance = this;
@@ -151,7 +152,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
         s_pInstance = nullptr;
         m_pPreviousFactory = nullptr;
         m_pAddOption = nullptr;
-        Log("IconScroller menu framework unavailable: Career AddOption call changed");
+        NFSLogWarning("IconScroller menu framework unavailable: Career AddOption call changed");
         return false;
     }
     if (!CodePatcher::Patch(
@@ -172,7 +173,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
         s_pInstance = nullptr;
         m_pPreviousFactory = nullptr;
         m_pAddOption = nullptr;
-        Log("IconScroller menu framework unavailable: Career Rap Sheet AddOption call changed");
+        NFSLogWarning("IconScroller menu framework unavailable: Career Rap Sheet AddOption call changed");
         return false;
     }
     DWORD nOldProtection = 0u;
@@ -195,7 +196,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
         s_pInstance = nullptr;
         m_pPreviousFactory = nullptr;
         m_pAddOption = nullptr;
-        Log("IconScroller menu framework unavailable: factory field protected");
+        NFSLogWarning("IconScroller menu framework unavailable: factory field protected");
         return false;
     }
     *pFactoryField = &CreateScreen;
@@ -212,7 +213,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
         szPackageName,
         static_cast<unsigned>(m_nMenuCount)
     );
-    Log(szLine);
+    NFSLog(szLine);
     return true;
 }
 
@@ -297,7 +298,7 @@ native::IconScroller* CIconScrollerMenuFramework::OnCreateScreen(FEngScreenConst
     }
     if (!ApplyMenu(pScreen, *pSelectedMenu))
     {
-        Log("IconScroller menu framework left the native screen unchanged");
+        NFSLog("IconScroller menu framework left the native screen unchanged");
         return pScreen;
     }
     return pScreen;
@@ -417,7 +418,7 @@ void* CIconScrollerMenuFramework::OnAddCareerNewOption(native::IconScroller* pSc
         return m_pAddOption(pScreen, pOption);
     }
     reinterpret_cast<TDeletingDestructor>(pVTable[0])(pOption, 1u);
-    Log("IconScroller suppressed a stock item before native carousel finalization");
+    NFSLog("IconScroller suppressed a stock item before native carousel finalization");
     return nullptr;
 }
 
@@ -479,7 +480,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegis
                 descriptor.szId,
                 static_cast<unsigned>(descriptor.nStockIconHash)
             );
-            Log(szLine);
+            NFSLog(szLine);
             continue;
         }
         auto** const pVTable = *reinterpret_cast<void***>(pOption);
@@ -536,7 +537,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegis
         menu.descriptor.szId,
         static_cast<unsigned>(m_nActiveItemCount)
     );
-    Log(szLine);
+    NFSLog(szLine);
     return true;
 }
 
@@ -652,7 +653,7 @@ std::uint32_t CIconScrollerMenuFramework::FindActiveItemIndex(native::IconOption
     return InvalidItem;
 }
 
-void CIconScrollerMenuFramework::Log(const char* szMessage) const
+void CIconScrollerMenuFramework::NFSLog(const char* szMessage) const
 {
     if (m_pLog && szMessage)
     {

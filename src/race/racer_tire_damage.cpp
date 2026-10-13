@@ -1,4 +1,5 @@
 #include "vehicle/spikeable.hpp"
+#include "platform/logger.hpp"
 #include "race/racer_tire_damage.hpp"
 #include "platform/mw05/racer_tire_damage.hpp"
 
@@ -154,12 +155,12 @@ void RacerTireDamage::Update(const IVehicleView& vehicle)
     const bool applied = VehicleSuspension::EnableTireDamage(vehicle, found->suspension);
     if (applied && !found->appliedLogged)
     {
-        g_pGame->pPlatform->LogMessage("Damaged racer: native SuspensionRacer confirmed after driving task");
+        NFSLog("Damaged racer: native SuspensionRacer confirmed after driving task");
         found->appliedLogged = true;
     }
     else if (!applied && !found->failureLogged)
     {
-        g_pGame->pPlatform->LogMessage("Damaged racer: SuspensionRacer not confirmed; preserving override restoration state");
+        NFSLog("Damaged racer: SuspensionRacer not confirmed; preserving override restoration state");
         found->failureLogged = true;
     }
 }

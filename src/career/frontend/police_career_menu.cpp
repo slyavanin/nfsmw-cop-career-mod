@@ -1,4 +1,5 @@
 #include "ui/frontend/frontend_database.hpp"
+#include "platform/logger.hpp"
 #include "platform/mw05/language.hpp"
 #include "platform/mw05/career_menu.hpp"
 #include "career/frontend/police_career_menu.hpp"
@@ -96,7 +97,7 @@ bool CPoliceCareerMenu::Register(
         m_pProfile = nullptr;
         m_pFrontendCareer = nullptr;
         m_nItem = nfs::CMainMenuFramework::InvalidItem;
-        Log("Police Career could not register its MainMenu item");
+        NFSLogError("Police Career could not register its MainMenu item");
         return false;
     }
 
@@ -151,10 +152,10 @@ bool CPoliceCareerMenu::Register(
         m_pSubMenuFramework = nullptr;
         m_pProfile = nullptr;
         m_pFrontendCareer = nullptr;
-        Log("Police Career could not register its MainMenu_Sub variant");
+        NFSLogError("Police Career could not register its MainMenu_Sub variant");
         return false;
     }
-    Log("Police Career registered with the MainMenu framework");
+    NFSLog("Police Career registered with the MainMenu framework");
     return true;
 }
 
@@ -162,7 +163,7 @@ void CPoliceCareerMenu::OnIconResourceLoadCompleted(ResourceLoadResult result)
 {
     if (result == ResourceLoadResult::AllocationFailed)
     {
-        Log("Police Career icon allocation failed; refreshing fallback presentation");
+        NFSLogError("Police Career icon allocation failed; refreshing fallback presentation");
     }
     if (m_pFramework)
     {
@@ -193,7 +194,7 @@ void CPoliceCareerMenu::OnMainMenuPackageStartup()
     g_pGame->pCareer->SetPoliceCareerIntent(false);
     m_bCareerSwitchPending = false;
     m_bSubMenuPresentationLogged = false;
-    Log("Police menu return finalized at MainMenu package startup");
+    NFSLog("Police menu return finalized at MainMenu package startup");
 }
 
 void CPoliceCareerMenu::RefreshActiveProfile()
@@ -274,14 +275,14 @@ CPoliceCareerMenu::InputDisposition CPoliceCareerMenu::OnActivate(const nfs::CMa
     if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(pStockCareerReact)))
     {
         g_pGame->pCareer->SetPoliceCareerIntent(false);
-        Log("Police Career transition failed: stock Career handler unavailable");
+        NFSLogError("Police Career transition failed: stock Career handler unavailable");
         return InputDisposition::Consumed;
     }
     if (!g_pGame->pCareer->PreparePoliceBranch())
     {
         g_pGame->pCareer->SetPoliceCareerIntent(false);
         m_bCareerSwitchPending = false;
-        Log("Police Career transition failed: service car could not be selected");
+        NFSLogError("Police Career transition failed: service car could not be selected");
         return InputDisposition::Consumed;
     }
     BeginCareerTransition(action, pStockCareerReact);
@@ -299,7 +300,7 @@ void CPoliceCareerMenu::RequestPrologueWarning(const char* packageName)
     dialog.onDismiss = dialog.onOk;
     dialog.onInvalidated = [this] { m_bPrologueWarningOpen = false; };
     m_bPrologueWarningOpen = g_pGame->pUI->pDialogs->ShowOk(dialog).IsAccepted();
-    Log(
+    NFSLog(
         m_bPrologueWarningOpen
             ? "Police Career blocked: prologue warning queued (native context dialog, OK)"
             : "Police Career blocked: prologue incomplete; warning dialog unavailable"
@@ -329,7 +330,7 @@ void CPoliceCareerMenu::BeginCareerTransition(
         action.nParam1,
         action.nParam2
     );
-    Log("Police Career selected through the MainMenu framework");
+    NFSLog("Police Career selected through the MainMenu framework");
 }
 
 void CPoliceCareerMenu::OnNotify(const nfs::CMainMenuFramework::SNotification& notification)
@@ -353,7 +354,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
     g_pGame->pCareer->SetPoliceCareerIntent(true);
     if (!m_pProfile || !m_pProfile->IsInstalled())
     {
-        Log("Police menu action blocked: native profile persistence is unavailable");
+        NFSLogWarning("Police menu action blocked: native profile persistence is unavailable");
         return true;
     }
 
@@ -364,15 +365,15 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
     {
         if (!m_pProfile->EnsureActivePoliceProfile())
         {
-            Log("Police Continue blocked: Police branch could not be initialized");
+            NFSLogError("Police Continue blocked: Police branch could not be initialized");
             return true;
         }
         if (!g_pGame->pCareer->PreparePoliceBranch())
         {
-            Log("Police Continue blocked: service car could not be selected");
+            NFSLogError("Police Continue blocked: service car could not be selected");
             return true;
         }
-        Log("Police Continue delegated to the stock resume event");
+        NFSLog("Police Continue delegated to the stock resume event");
         return false;
     }
     if (icon == CareerMenu::NewCareerIconHash)
@@ -383,12 +384,12 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
     {
         if (!m_pProfile->EnsureActivePoliceProfile())
         {
-            Log("Police Motor Pool blocked: Police branch could not be initialized");
+            NFSLogError("Police Motor Pool blocked: Police branch could not be initialized");
             return true;
         }
         if (!g_pGame->pCareer->PreparePoliceBranch())
         {
-            Log("Police Motor Pool blocked: service car could not be selected");
+            NFSLogError("Police Motor Pool blocked: service car could not be selected");
             return true;
         }
         return OpenPoliceMotorPool();
@@ -466,7 +467,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
         bRemaining)
     {
         m_bSubMenuPresentationLogged = true;
-        Log("Police menu title and profile statistics reached native FNG nodes");
+        NFSLog("Police menu title and profile statistics reached native FNG nodes");
     }
 }
 
@@ -480,7 +481,7 @@ void CPoliceCareerMenu::OnNotifySubMenu(std::uint32_t nMessage)
         g_pGame->pCareer->SetPoliceCareerIntent(false);
         m_bCareerSwitchPending = false;
         m_bSubMenuPresentationLogged = false;
-        Log("Police menu returned to MainMenu; Police Career intent cleared");
+        NFSLog("Police menu returned to MainMenu; Police Career intent cleared");
     }
 }
 
@@ -488,7 +489,7 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
 {
     if (!EnterNativeCareerFrontendMode())
     {
-        Log("Police Motor Pool blocked: native Career frontend mode unavailable");
+        NFSLogWarning("Police Motor Pool blocked: native Career frontend mode unavailable");
         return true;
     }
     auto** const pManager = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
@@ -505,11 +506,11 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
     if (!g_pGame->pPlatform->pMemory->IsReadable(pManager) || !*pManager || !g_pGame->pPlatform->pMemory->
         IsExecutableAddress(reinterpret_cast<const void*>(pSwitchScreen)))
     {
-        Log("Police Motor Pool blocked: native screen switch unavailable");
+        NFSLogWarning("Police Motor Pool blocked: native screen switch unavailable");
         return true;
     }
     pSwitchScreen(*pManager, kCareerCarSelectPackage, 0u, 0u, 0u);
-    Log("Police vehicle selection switched to stock Car_Select.fng");
+    NFSLog("Police vehicle selection switched to stock Car_Select.fng");
     return true;
 }
 
@@ -517,13 +518,13 @@ bool CPoliceCareerMenu::OpenSummary()
 {
     if (!m_pProfile || !m_pProfile->EnsureActivePoliceProfile())
     {
-        Log("Police Summary blocked: Police branch is not initialized");
+        NFSLogWarning("Police Summary blocked: Police branch is not initialized");
         return true;
     }
     m_pProfile->RefreshFromActiveUserProfile();
     m_nSummaryPage = 0u;
     m_bSummaryOpen = ShowSummaryPage();
-    Log(m_bSummaryOpen ? "Police Summary opened" : "Police Summary dialog unavailable");
+    NFSLog(m_bSummaryOpen ? "Police Summary opened" : "Police Summary dialog unavailable");
     return true;
 }
 
@@ -751,7 +752,7 @@ bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
     static constexpr std::size_t kLineCapacity = 128;
     char szLine[kLineCapacity]{};
     wsprintfA(szLine, "Police Motor Pool frontend mode normalized: %03X->%03X", nPreviousMode, nMode);
-    Log(szLine);
+    NFSLog(szLine);
     return true;
 }
 
@@ -832,7 +833,7 @@ void CPoliceCareerMenu::RefreshLocalizedText()
     }
 }
 
-void CPoliceCareerMenu::Log(const char* szMessage) const
+void CPoliceCareerMenu::NFSLog(const char* szMessage) const
 {
     if (m_pLog && szMessage)
     {

@@ -1,5 +1,6 @@
 #pragma once
 #include "resource/resource_file.hpp"
+#include "platform/logger.hpp"
 
 #include <array>
 #include <cstddef>
@@ -114,7 +115,7 @@ private:
         std::uint32_t fileOffset,
         std::uint32_t sizeOverride
     ) const;
-    void Log(const char* message) const;
+    void NFSLog(const char* message) const;
 
     static CLzcResourceLoader* s_instance;
     static constexpr std::size_t MaximumResources = 32;

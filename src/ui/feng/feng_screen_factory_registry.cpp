@@ -1,4 +1,5 @@
 #include "ui/feng/feng_screen_factory_registry.hpp"
+#include "platform/logger.hpp"
 #include "ui/feng/feng_screen_factory_table.hpp"
 #include "platform/x86.hpp"
 
@@ -48,7 +49,7 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     m_pLog = pLog;
     if (!ResolveNativeFactories())
     {
-        Log("custom FNG registry could not resolve a native controller");
+        NFSLogError("custom FNG registry could not resolve a native controller");
         return false;
     }
 
@@ -70,7 +71,7 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
             nInstantiateStolenSize
         ) != 0)
     {
-        Log("custom FNG registry signature mismatch");
+        NFSLogWarning("custom FNG registry signature mismatch");
         return false;
     }
 
@@ -142,7 +143,7 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     FlushInstructionCache(GetCurrentProcess(), pInstantiateTarget, nInstantiateStolenSize);
 
     m_bInstalled = true;
-    Log("custom FNG controller registry installed at native parse and construct boundaries");
+    NFSLog("custom FNG controller registry installed at native parse and construct boundaries");
     return true;
 }
 
@@ -206,7 +207,7 @@ native::FEngScreenMetadata* CFEngScreenFactoryRegistry::OnAssociateFactory(
                 alias.descriptor.szPackageName,
                 alias.descriptor.szNativeControllerPackage
             );
-            Log(szLine);
+            NFSLog(szLine);
         }
         break;
     }
@@ -260,7 +261,7 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(
                 alias.descriptor.szNativeControllerPackage,
                 pScreen ? "ok" : "failed"
             );
-            Log(szLine);
+            NFSLog(szLine);
         }
         return;
     }
@@ -296,7 +297,7 @@ bool CFEngScreenFactoryRegistry::ResolveNativeFactories()
 }
 
 
-void CFEngScreenFactoryRegistry::Log(const char* szMessage) const
+void CFEngScreenFactoryRegistry::NFSLog(const char* szMessage) const
 {
     if (m_pLog && szMessage)
     {

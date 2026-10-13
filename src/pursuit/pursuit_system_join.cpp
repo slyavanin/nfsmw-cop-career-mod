@@ -1,4 +1,5 @@
 #include "pursuit/pursuit_system.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 
 namespace cpa::runtime
@@ -14,7 +15,7 @@ bool CPursuitSystem::RequestJoin(
     auto& offender = *tracked;
     if (!m_targeting.IsCurrentWorldTarget(offender))
     {
-        g_pGame->pPlatform->LogMessage("pursuit dispatch cancelled: target invalidated before request");
+        NFSLog("pursuit dispatch cancelled: target invalidated before request");
         return false;
     }
     if (!PreparePolicePlayerRequest(playerVehicle, playerSimable))
@@ -98,7 +99,7 @@ bool CPursuitSystem::RequestJoin(
         "vehicle=%p target=%p active=1",
         playerVehicle,
         offender.vehicle.GetNativeSimable());
-    g_pGame->pPlatform->LogMessage(line);
+    NFSLog(line);
     return true;
 }
 
@@ -155,7 +156,7 @@ bool CPursuitSystem::JoinExistingPursuitTarget(
         pursuit,
         offender.vehicle.GetNativeSimable(),
         GetPursuit(pursuit).GetNumCops());
-    g_pGame->pPlatform->LogMessage(line);
+    NFSLog(line);
     return true;
 }
 
