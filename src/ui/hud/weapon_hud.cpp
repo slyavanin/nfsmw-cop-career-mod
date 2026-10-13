@@ -43,7 +43,15 @@ void DrawCard(nfs::CFEngPackage& package, std::size_t slot, const WeaponHudState
     char uses[32]{};
     std::snprintf(uses, sizeof(uses), "%u/%u", state.remainingUses, state.maximumUses);
     std::string status;
-    if (empty)
+    if (state.pending)
+        status = Text("REQUESTED", L"ЗАПРОШЕНО");
+    else if (state.feedback == WeaponUseResult::NoTarget)
+        status = Text("NO TARGET", L"НЕТ ЦЕЛИ");
+    else if (state.feedback == WeaponUseResult::DeploymentLimit)
+        status = Text("BUSY", L"ЗАНЯТО");
+    else if (state.feedback == WeaponUseResult::PlacementFailed)
+        status = Text("DENIED", L"ОТКАЗ");
+    else if (empty)
         status = Text("EMPTY", L"НЕТ ЗАРЯДОВ");
     else if (recharging)
     {
@@ -65,7 +73,7 @@ void DrawCard(nfs::CFEngPackage& package, std::size_t slot, const WeaponHudState
         package.SetObjectVisible(Root, false);
         return;
     }
-    const float progress = empty ? 0.0f : state.cooldownDurationMs
+    const float progress = (empty || state.pending) ? 0.0f : state.cooldownDurationMs
         ? 1.0f - std::min(1.0f, float(state.cooldownRemainingMs) / float(state.cooldownDurationMs)) : 1.0f;
     package.SetObjectColor(Accent, color);
     package.SetObjectColor(Uses, color);

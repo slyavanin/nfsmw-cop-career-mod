@@ -25,29 +25,29 @@ std::size_t CWeaponSystem::ReadPlayerHud(std::array<WeaponHudState, EquipmentSlo
     if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed()) return 0;
     const auto source = g_pGame->pWorld->TrackVehicle(vehicle);
     if (!source.handle) return 0;
-    const auto read = [&](const Binding& binding, WeaponHudState& item)
+    const auto read = [&](const Equipment& equipment, EAction action, WeaponHudState& item)
     {
-        const auto& equipment = *binding.equipment;
         for (const auto& state : m_states)
         {
             if (state.equipment != equipment.GetId() || state.source.handle != source.handle ||
                 state.source.generation != source.generation) continue;
             const auto& spec = equipment.GetTier(state.tier);
             item = {state.tier, state.remainingUses, spec.uses, state.cooldownRemaining,
-                spec.cooldownMs, binding.action, equipment.GetId()};
+                spec.cooldownMs, action, equipment.GetId(), state.pending,
+                state.feedbackRemaining ? state.feedback : WeaponUseResult::Unavailable};
             return state.tier != WeaponTier::None;
         }
         const auto tier = GetPlayerEquipmentTier(equipment.GetId());
         const auto& spec = equipment.GetTier(tier);
-        item = {tier, spec.uses, spec.uses, 0, spec.cooldownMs, binding.action, equipment.GetId()};
+        item = {tier, spec.uses, spec.uses, 0, spec.cooldownMs, action, equipment.GetId()};
         return tier != WeaponTier::None;
     };
     // Stable catalog order: using an item never swaps the HUD cards.
     std::size_t count = 0;
-    for (const auto& binding : m_bindings)
+    for (const auto* equipment : GetEquipmentCatalog())
     {
         WeaponHudState item;
-        if (!read(binding, item)) continue;
+        if (!read(*equipment, m_bindings[count].action, item)) continue;
         result[count++] = item;
         if (count == result.size()) break;
     }
@@ -58,14 +58,15 @@ void CWeaponSystem::RegisterActions()
 {
     if (m_registered || !IsEquipmentCatalogValid()) return;
     m_registered = true;
-    for (auto* equipment : GetEquipmentCatalog())
+    const std::array<PressActionDefinition, EquipmentSlotCount> definitions{{
+        {"COPACTION_ACTIVATE_EQUIPMENT_1", "Activate equipment 1", EInputKey::Digit1, L"Активировать оснащение 1"},
+        {"COPACTION_ACTIVATE_EQUIPMENT_2", "Activate equipment 2", EInputKey::Digit2, L"Активировать оснащение 2"}
+    }};
+    for (std::size_t slot = 0; slot < m_bindings.size(); ++slot)
     {
-        if (!equipment->IsAvailable()) continue;
-        const auto name = equipment->GetName();
-        const auto action = g_pGame->pActions->RegisterPress(
-            {equipment->GetActionName(), name.english, equipment->GetKey(), name.russian}, this, &CWeaponSystem::OnDeploy);
-        if (action != EAction::NULL_ACTION) m_bindings.push_back({equipment, action});
-        else runtime::CPlatformSystem::LogMessage("equipment action registration failed");
+        m_bindings[slot].action = g_pGame->pActions->RegisterPress(definitions[slot], this, &CWeaponSystem::OnDeploy);
+        if (m_bindings[slot].action == EAction::NULL_ACTION)
+            runtime::CPlatformSystem::LogMessage("equipment slot action registration failed");
     }
 }
 
@@ -116,22 +117,50 @@ void CWeaponSystem::Update()
     for (auto& state : m_states)
     {
         if (!state.source.handle) continue;
+        if (state.pending)
+        {
+            if (paused) continue;
+            auto* equipment = FindEquipment(state.equipment);
+            const auto result = equipment ? equipment->PollDeployment(state.source, activeElapsed) : WeaponUseResult::Unavailable;
+            if (result == WeaponUseResult::Pending) continue;
+            state.pending = false;
+            if (result == WeaponUseResult::Deployed)
+            {
+                --state.remainingUses;
+                state.cooldownRemaining = equipment->GetTier(state.tier).cooldownMs;
+            }
+            else
+            {
+                state.feedback = result;
+                state.feedbackRemaining = 3000;
+            }
+        }
         if (!g_pGame->pWorld->ResolveVehicle(state.source).IsValid()) { state = {}; continue; }
+        state.feedbackRemaining -= activeElapsed < state.feedbackRemaining ? activeElapsed : state.feedbackRemaining;
         state.cooldownRemaining -= activeElapsed < state.cooldownRemaining ? activeElapsed : state.cooldownRemaining;
     }
     for (auto* equipment : GetEquipmentCatalog())
         if (equipment->IsAvailable()) equipment->Update(activeElapsed);
-    for (auto& binding : m_bindings)
+    std::array<WeaponHudState, EquipmentSlotCount> slots{};
+    const auto count = ReadPlayerHud(slots);
+    const auto playerSource = g_pGame->pWorld->TrackVehicle(g_pGame->pPlayer->GetSimable().GetVehicle());
+    for (std::size_t slot = 0; slot < m_bindings.size(); ++slot)
     {
+        auto& binding = m_bindings[slot];
         const auto requested = binding.requestedSource;
         binding.requestedSource = {};
-        if (requested.handle && binding.requestSerial == g_pGame->pActions->UpdateSerial())
+        if (slot < count && requested.handle && requested.handle == playerSource.handle &&
+            requested.generation == playerSource.generation && binding.requestSerial == g_pGame->pActions->UpdateSerial())
         {
-            const auto result = Deploy(requested, binding.equipment->GetId());
+            const auto* equipment = FindEquipment(slots[slot].equipment);
+            if (!equipment) continue;
+            const auto result = Deploy(requested, equipment->GetId());
             const char* reason = "deployment unavailable";
             switch (result)
             {
             case WeaponUseResult::Deployed: reason = "deployed"; break;
+            case WeaponUseResult::Pending: reason = "request pending"; break;
+            case WeaponUseResult::NoTarget: reason = "no active pursuit target"; break;
             case WeaponUseResult::InvalidSource: reason = "invalid source vehicle"; break;
             case WeaponUseResult::NotEquipped: reason = "not equipped"; break;
             case WeaponUseResult::OutOfUses: reason = "uses exhausted for this driving session"; break;
@@ -141,7 +170,7 @@ void CWeaponSystem::Update()
             default: break;
             }
             char message[256]{};
-            std::snprintf(message, sizeof(message), "%s: %s", binding.equipment->GetName().english, reason);
+            std::snprintf(message, sizeof(message), "%s: %s", equipment->GetName().english, reason);
             runtime::CPlatformSystem::LogMessage(message);
         }
     }
@@ -165,9 +194,13 @@ WeaponUseResult CWeaponSystem::Deploy(WorldVehicleRef source, EquipmentId id)
         state = AddState(source, *equipment, tier);
     }
     if (!state || state->tier == WeaponTier::None) return WeaponUseResult::NotEquipped;
+    if (state->pending) return WeaponUseResult::Pending;
     if (!state->remainingUses) return WeaponUseResult::OutOfUses;
     if (state->cooldownRemaining) return WeaponUseResult::Cooldown;
     const auto result = equipment->Deploy(source, state->tier);
+    state->pending = result == WeaponUseResult::Pending;
+    state->feedback = result;
+    state->feedbackRemaining = (result == WeaponUseResult::Deployed || state->pending) ? 0 : 3000;
     if (result == WeaponUseResult::Deployed)
     {
         --state->remainingUses;

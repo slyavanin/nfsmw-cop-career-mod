@@ -553,6 +553,10 @@ set(CPA_GAME_SOURCES
         src/weapon/weapon_catalog.cpp
         src/weapon/spike_strip_equipment.hpp
         src/weapon/spike_strip_equipment.cpp
+        src/weapon/roadblock_equipment.hpp
+        src/weapon/roadblock_equipment.cpp
+        src/pursuit/roadblock_request.hpp
+        src/pursuit/roadblock_request.cpp
         src/weapon/equipment_profile.hpp
         src/weapon/equipment_profile.cpp
         src/weapon/equipment_shop.hpp

@@ -4,7 +4,6 @@
 #include "world/world_vehicle_ref.hpp"
 #include "weapon/weapon_catalog.hpp"
 #include <array>
-#include <vector>
 
 namespace cpa
 {
@@ -15,6 +14,8 @@ struct WeaponHudState
     std::uint32_t cooldownRemainingMs = 0, cooldownDurationMs = 0;
     EAction action = EAction::NULL_ACTION;
     EquipmentId equipment = 0;
+    bool pending = false;
+    WeaponUseResult feedback = WeaponUseResult::Unavailable;
 };
 
 class CWeaponSystem final : public IActionListener, public IWorldListener
@@ -34,11 +35,13 @@ private:
         EquipmentId equipment = 0;
         WeaponTier tier = WeaponTier::None;
         std::uint32_t remainingUses = 0, cooldownRemaining = 0;
+        bool pending = false;
+        WeaponUseResult feedback = WeaponUseResult::Unavailable;
+        std::uint32_t feedbackRemaining = 0;
     };
     struct Binding
     {
-        Equipment* equipment;
-        EAction action;
+        EAction action = EAction::NULL_ACTION;
         WorldVehicleRef requestedSource{};
         ActionSource actionSource{};
         std::uint64_t requestSerial = 0;
@@ -47,7 +50,7 @@ private:
     WeaponState* AddState(WorldVehicleRef source, const Equipment& equipment, WeaponTier tier);
     void OnDeploy(const ActionEvent& event);
     std::array<WeaponState, 64 * EquipmentSlotCount> m_states{};
-    std::vector<Binding> m_bindings;
+    std::array<Binding, EquipmentSlotCount> m_bindings{};
     std::uint32_t m_lastUpdate = 0;
     bool m_hasUpdateTime = false, m_wasPaused = false, m_registered = false;
 };

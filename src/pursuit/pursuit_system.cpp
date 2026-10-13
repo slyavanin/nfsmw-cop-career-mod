@@ -672,6 +672,13 @@ void CPursuitSystem::OnScriptSpawnCop(void* requestedElement, const char* vehicl
     native::ISimable* playerSimable = nullptr;
     if (IsPolicePlayerMode(&playerVehicle, &playerSimable) && requestedElement == playerSimable)
     {
+        if (roadBlock)
+        {
+            // Equipment input belongs to slot actions. Suppress the legacy
+            // fixed roadblock key so it cannot also trigger a different slot.
+            // Native AICopManager roadblocks do not use ScriptSpawnCop.
+            return;
+        }
         native::ISimable* racer = m_targeting.SelectStableRacer(playerVehicle);
         if (racer)
         {

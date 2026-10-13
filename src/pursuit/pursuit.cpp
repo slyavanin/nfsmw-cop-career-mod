@@ -1,5 +1,6 @@
 #include "platform/mw05/pursuit.hpp"
 #include "pursuit/pursuit.hpp"
+#include "pursuit/cop_manager.hpp"
 #include "core/vector3.hpp"
 
 #include <cmath>
@@ -319,6 +320,60 @@ int IPursuitView::RequestRoadBlock() const
     using Function = int(CPA_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::IPursuitSlot::RequestRoadBlock));
     return function ? function(m_pNativePursuit) : 0;
+}
+
+bool IPursuitView::CanRequestEquipmentRoadblocks()
+{
+    using Layout = game::mw05::Pursuit;
+    return GameMemory::MatchesCode(Layout::RoadblockGetter, Layout::RoadblockSignature) &&
+        GameMemory::MatchesCode(Layout::RoadblockPendingGetter, Layout::RoadblockPendingSignature) &&
+        GameMemory::MatchesCode(Layout::RoadblockCountGetter, Layout::RoadblockCountSignature) &&
+        GameMemory::MatchesCode(Layout::RequestPendingRead, Layout::RequestPendingReadSignature);
+}
+
+bool IPursuitView::ReadRoadblockState(bool& active, bool& pending, int& deployed) const
+{
+    using Layout = game::mw05::Pursuit;
+    if (!IsValid() || !GameMemory::MatchesCode(Layout::RoadblockGetter, Layout::RoadblockSignature) ||
+        !GameMemory::MatchesCode(Layout::RoadblockPendingGetter, Layout::RoadblockPendingSignature) ||
+        !GameMemory::MatchesCode(Layout::RoadblockCountGetter, Layout::RoadblockCountSignature)) return false;
+    using GetBlock = native::IRoadBlock*(CPA_THISCALL*)(native::IPursuit*);
+    using GetPending = bool(CPA_THISCALL*)(native::IPursuit*);
+    using GetCount = int(CPA_THISCALL*)(native::IPursuit*);
+    active = reinterpret_cast<GetBlock>(GameMemory::Rebase(Layout::RoadblockGetter))(m_pNativePursuit) != nullptr;
+    pending = reinterpret_cast<GetPending>(GameMemory::Rebase(Layout::RoadblockPendingGetter))(m_pNativePursuit);
+    deployed = reinterpret_cast<GetCount>(GameMemory::Rebase(Layout::RoadblockCountGetter))(m_pNativePursuit);
+    return deployed >= 0;
+}
+
+bool IPursuitView::BeginEquipmentRoadblockRequest() const
+{
+    bool active = false, pending = false;
+    int deployed = 0;
+    const auto manager = CAICopManager::Get();
+    if (!CanRequestEquipmentRoadblocks() || !manager.IsValid() || manager.GetSupportRequestPursuit() ||
+        !ReadRoadblockState(active, pending, deployed) || active || pending) return false;
+    // This is the next-request flag consumed by RequestRoadBlock, not a
+    // spawn command. Arm the explicit player request; the manager still runs
+    // the native Heat, timer and active-block checks at 4194B4..41951F.
+    // Calling RequestRoadBlock here would race its normal per-frame poll and
+    // discard its return value (4), which only the manager can consume safely.
+    game::GetField<std::uint8_t>(m_pNativePursuit, game::layout::PursuitNextRoadblockRequest) = 1;
+    return true;
+}
+
+bool IPursuitView::CancelEquipmentRoadblockRequest() const
+{
+    bool active = false, pending = false;
+    int deployed = 0;
+    const auto manager = CAICopManager::Get();
+    if (!manager.IsValid() || !ReadRoadblockState(active, pending, deployed) || active) return false;
+    // Only called by the owner of a request admitted from an empty state.
+    // Native placement is synchronous in the manager update (43EC35); its
+    // failed attempt retains +BC for retry, so clear that queue as well.
+    manager.ClearSupportRequestIf(m_pNativePursuit);
+    game::GetField<std::uint8_t>(m_pNativePursuit, game::layout::PursuitNextRoadblockRequest) = 0;
+    return true;
 }
 
 native::GroundSupportRequest* IPursuitView::RequestGroundSupport() const

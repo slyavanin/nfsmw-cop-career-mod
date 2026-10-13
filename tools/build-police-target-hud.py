@@ -182,6 +182,14 @@ def build(data):
             race_nodes.append(node(0x4E4566E5, prefix + '_SPIKE_' + str(index),
                 weapon_root + 16 + index, weapon_root, 2,
                 (-47 + index * 5, 0), (3, 14), z=18, color=(255, 255, 255, 255)))
+        race_nodes.extend([
+            node(0x4E4566E5, prefix + '_BARRIER', weapon_root + 24, weapon_root, 2,
+                 (-37, 0), (27, 5), z=18, color=(255, 255, 255, 255)),
+            node(0x4E4566E5, prefix + '_BARRIER_LEFT', weapon_root + 25, weapon_root, 2,
+                 (-47, 6), (3, 10), z=18, color=(255, 255, 255, 255)),
+            node(0x4E4566E5, prefix + '_BARRIER_RIGHT', weapon_root + 26, weapon_root, 2,
+                 (-27, 6), (3, 10), z=18, color=(255, 255, 255, 255)),
+        ])
         # Authored local coordinates avoid moving a runtime render-state outside
         # its transformed parent. Each segment represents 1/12 of recharge.
         for index in range(12):

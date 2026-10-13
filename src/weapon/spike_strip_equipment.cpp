@@ -5,7 +5,7 @@ namespace cpa
 {
 SpikeStripEquipment::SpikeStripEquipment()
     : Equipment(Id, {"Spike strip", L"Полоса с шипами"}, {"SPIKES", L"ШИПЫ"},
-        {"DEPLOY", L"СБРОСИТЬ"}, "COPACTION_DEPLOY_SPIKE_STRIP", EInputKey::G,
+        {"DEPLOY", L"СБРОСИТЬ"},
         {{{0, 0, 0}, {2500, 3, 10000}, {5000, 5, 6000}, {10000, 8, 3000}}}, 0x6E0CA66C,
         {"BELT", "SPIKE_0", "SPIKE_1", "SPIKE_2", "SPIKE_3", "SPIKE_4"}) {}
 

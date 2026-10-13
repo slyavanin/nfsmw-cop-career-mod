@@ -1,5 +1,6 @@
 #include "weapon/weapon_catalog.hpp"
 #include "weapon/spike_strip_equipment.hpp"
+#include "weapon/roadblock_equipment.hpp"
 #include <cstdio>
 #include <cwchar>
 #include <set>
@@ -11,7 +12,8 @@ const std::vector<Equipment*>& GetEquipmentCatalog()
     // Register each new type here once. Shop, saves, input and gameplay consume
     // this list; no per-type branches are needed in those systems.
     static SpikeStripEquipment spikeStrip;
-    static const std::vector<Equipment*> catalog{&spikeStrip};
+    static RoadblockEquipment roadblock;
+    static const std::vector<Equipment*> catalog{&spikeStrip, &roadblock};
     return catalog;
 }
 
@@ -26,12 +28,9 @@ bool IsEquipmentCatalogValid()
     const auto& catalog = GetEquipmentCatalog();
     if (catalog.empty() || catalog.size() > EquipmentCapacity) return false;
     std::set<EquipmentId> ids;
-    std::set<std::string> actions;
     for (const auto* equipment : catalog)
     {
-        if (!equipment || !equipment->GetId() || !ids.insert(equipment->GetId()).second ||
-            !equipment->GetActionName() || !*equipment->GetActionName() ||
-            !actions.insert(equipment->GetActionName()).second) return false;
+        if (!equipment || !equipment->GetId() || !ids.insert(equipment->GetId()).second) return false;
         if (!equipment->GetName().english || !equipment->GetName().russian ||
             !equipment->GetHudName().english || !equipment->GetHudName().russian ||
             !equipment->GetUseLabel().english || !equipment->GetUseLabel().russian) return false;
