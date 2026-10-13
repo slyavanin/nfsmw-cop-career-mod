@@ -15,7 +15,7 @@ struct EquipmentCar
     nfs::CarRecordSnapshot car{};
 };
 
-enum class EquipmentPurchase { Purchased, AlreadyOwned, InsufficientCash, Unavailable };
+enum class EquipmentPurchase { Purchased, AlreadyOwned, InsufficientCash, EquipmentLimit, Unavailable };
 
 struct EquipmentChange
 {

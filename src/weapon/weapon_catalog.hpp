@@ -36,7 +36,7 @@ class Equipment
 public:
     Equipment(EquipmentId id, EquipmentText name, EquipmentText hudName, EquipmentText useLabel,
               const char* actionName, EInputKey key, std::array<WeaponTierSpec, 4> tiers,
-              std::uint32_t icon, std::vector<std::uint32_t> hudObjects = {})
+              std::uint32_t icon, std::vector<const char*> hudObjects = {})
         : m_id(id), m_name(name), m_hudName(hudName), m_useLabel(useLabel), m_actionName(actionName),
           m_key(key), m_tiers(tiers), m_icon(icon), m_hudObjects(std::move(hudObjects)) {}
     virtual ~Equipment() = default;
@@ -49,7 +49,8 @@ public:
     const char* GetActionName() const { return m_actionName; }
     EInputKey GetKey() const { return m_key; }
     std::uint32_t GetIcon() const { return m_icon; }
-    const std::vector<std::uint32_t>& GetHudObjects() const { return m_hudObjects; }
+    // Decoration suffixes relative to each HUD card, e.g. "BELT".
+    const std::vector<const char*>& GetHudObjects() const { return m_hudObjects; }
     const WeaponTierSpec& GetTier(WeaponTier tier) const;
     virtual bool IsAvailable() const = 0;
     virtual WeaponUseResult Deploy(WorldVehicleRef source, WeaponTier tier) = 0;
@@ -64,8 +65,10 @@ private:
     EInputKey m_key;
     std::array<WeaponTierSpec, 4> m_tiers;
     std::uint32_t m_icon;
-    std::vector<std::uint32_t> m_hudObjects;
+    std::vector<const char*> m_hudObjects;
 };
+
+inline constexpr std::size_t EquipmentSlotCount = 2;
 
 // Capacity matches the customization carousel; IDs, not order, are persistent.
 inline constexpr std::size_t EquipmentCapacity = 32;

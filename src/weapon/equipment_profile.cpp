@@ -101,6 +101,11 @@ bool CEquipmentProfile::Load()
             if (!id) { if (tier) return false; continue; }
             if (!tier || !entry.tiers.emplace(id, static_cast<WeaponTier>(tier)).second) return false;
         }
+        if (entry.tiers.size() > EquipmentSlotCount)
+        {
+            runtime::CPlatformSystem::LogMessage("Equipment save exceeds two slots per car; purchases disabled, sidecar preserved");
+            return false;
+        }
         if (entry.key == 0xFFFFFFFFu ? !entry.tiers.empty() :
             entry.tiers.empty() || entry.customization >= game::layout::FECustomizationRecordCount ||
             entry.career >= game::layout::FECareerRecordCount) return false;
@@ -127,7 +132,7 @@ bool CEquipmentProfile::Save(std::uint64_t fingerprint)
     writer.Value("magic", magic); writer.Value("version", version); writer.Value("nativeHash", fingerprint);
     for (auto& entry : m_entries)
     {
-        if (entry.tiers.size() > EquipmentCapacity) return false;
+        if (entry.tiers.size() > EquipmentSlotCount) return false;
         writer.Value("key", entry.key); writer.Value("frontend", entry.frontendKey);
         writer.Value("vehicle", entry.vehicleKey); writer.Value("customization", entry.customization);
         writer.Value("career", entry.career);
@@ -263,7 +268,8 @@ EquipmentPurchase CEquipmentProfile::ApplyChanges(const EquipmentCar& car, const
             tiers[change.id] = change.tier;
         }
     }
-    if (tiers.size() > EquipmentCapacity) return EquipmentPurchase::Unavailable;
+    // Validate the final loadout so removal and replacement can share one checkout.
+    if (tiers.size() > EquipmentSlotCount) return EquipmentPurchase::EquipmentLimit;
     std::uint32_t cash = 0;
     if (!ReadCash(cash)) return EquipmentPurchase::Unavailable;
     if (price > cash) return EquipmentPurchase::InsufficientCash;

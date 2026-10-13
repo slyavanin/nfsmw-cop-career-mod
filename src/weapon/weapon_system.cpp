@@ -17,15 +17,15 @@ WeaponTier GetPlayerEquipmentTier(EquipmentId id)
 }
 }
 
-bool CWeaponSystem::ReadPlayerHud(WeaponHudState& result) const
+std::size_t CWeaponSystem::ReadPlayerHud(std::array<WeaponHudState, EquipmentSlotCount>& result) const
 {
     result = {};
-    if (!g_pGame->pWorld->IsAvailable() || !g_pGame->pPlayer->HasPoliceRole()) return false;
+    if (!g_pGame->pWorld->IsAvailable() || !g_pGame->pPlayer->HasPoliceRole()) return 0;
     const auto vehicle = g_pGame->pPlayer->GetSimable().GetVehicle();
-    if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed()) return false;
+    if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed()) return 0;
     const auto source = g_pGame->pWorld->TrackVehicle(vehicle);
-    if (!source.handle) return false;
-    const auto read = [&](const Binding& binding)
+    if (!source.handle) return 0;
+    const auto read = [&](const Binding& binding, WeaponHudState& item)
     {
         const auto& equipment = *binding.equipment;
         for (const auto& state : m_states)
@@ -33,20 +33,25 @@ bool CWeaponSystem::ReadPlayerHud(WeaponHudState& result) const
             if (state.equipment != equipment.GetId() || state.source.handle != source.handle ||
                 state.source.generation != source.generation) continue;
             const auto& spec = equipment.GetTier(state.tier);
-            result = {state.tier, state.remainingUses, spec.uses, state.cooldownRemaining,
+            item = {state.tier, state.remainingUses, spec.uses, state.cooldownRemaining,
                 spec.cooldownMs, binding.action, equipment.GetId()};
             return state.tier != WeaponTier::None;
         }
         const auto tier = GetPlayerEquipmentTier(equipment.GetId());
         const auto& spec = equipment.GetTier(tier);
-        result = {tier, spec.uses, spec.uses, 0, spec.cooldownMs, binding.action, equipment.GetId()};
+        item = {tier, spec.uses, spec.uses, 0, spec.cooldownMs, binding.action, equipment.GetId()};
         return tier != WeaponTier::None;
     };
-    // Keep the compact HUD: show the last requested type, or the first equipped.
+    // Stable catalog order: using an item never swaps the HUD cards.
+    std::size_t count = 0;
     for (const auto& binding : m_bindings)
-        if (binding.equipment->GetId() == m_hudEquipment && read(binding)) return true;
-    for (const auto& binding : m_bindings) if (read(binding)) return true;
-    return false;
+    {
+        WeaponHudState item;
+        if (!read(binding, item)) continue;
+        result[count++] = item;
+        if (count == result.size()) break;
+    }
+    return count;
 }
 
 void CWeaponSystem::RegisterActions()
@@ -74,7 +79,6 @@ void CWeaponSystem::OnDeploy(const ActionEvent& event)
             binding.requestedSource = g_pGame->pWorld->TrackVehicle(g_pGame->pPlayer->GetSimable().GetVehicle());
             binding.actionSource = event.source;
             binding.requestSerial = g_pGame->pActions->UpdateSerial();
-            m_hudEquipment = binding.equipment->GetId();
             return;
         }
 }
@@ -90,7 +94,6 @@ void CWeaponSystem::OnWorldGenerationChanged(std::uint32_t, std::uint32_t)
     for (auto* equipment : GetEquipmentCatalog()) if (equipment) equipment->ResetWorld();
     m_states = {};
     for (auto& binding : m_bindings) binding.requestedSource = {};
-    m_hudEquipment = 0;
     m_hasUpdateTime = false;
     m_wasPaused = false;
 }
@@ -182,6 +185,10 @@ CWeaponSystem::WeaponState* CWeaponSystem::FindState(WorldVehicleRef source, Equ
 
 CWeaponSystem::WeaponState* CWeaponSystem::AddState(WorldVehicleRef source, const Equipment& equipment, WeaponTier tier)
 {
+    std::size_t installed = 0;
+    for (const auto& state : m_states)
+        if (state.source.handle == source.handle && state.source.generation == source.generation) ++installed;
+    if (installed >= EquipmentSlotCount) return nullptr;
     for (auto& state : m_states)
         if (!state.source.handle)
         {

@@ -35,6 +35,8 @@ bool IsEquipmentCatalogValid()
         if (!equipment->GetName().english || !equipment->GetName().russian ||
             !equipment->GetHudName().english || !equipment->GetHudName().russian ||
             !equipment->GetUseLabel().english || !equipment->GetUseLabel().russian) return false;
+        for (const auto* suffix : equipment->GetHudObjects())
+            if (!suffix || !*suffix) return false;
         const auto& none = equipment->GetTier(WeaponTier::None);
         if (none.price || none.uses || none.cooldownMs) return false;
         for (unsigned i = 1; i <= 3; ++i)

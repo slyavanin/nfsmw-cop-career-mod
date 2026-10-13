@@ -22,7 +22,7 @@ class CWeaponSystem final : public IActionListener, public IWorldListener
 public:
     void RegisterActions();
     void Update();
-    bool ReadPlayerHud(WeaponHudState& result) const;
+    std::size_t ReadPlayerHud(std::array<WeaponHudState, EquipmentSlotCount>& result) const;
     WeaponUseResult Deploy(WorldVehicleRef source, EquipmentId equipment);
     bool EquipAI(WorldVehicleRef source, EquipmentId equipment, WeaponTier tier);
     void OnActionsReset(const ActionSource& source) override;
@@ -46,9 +46,8 @@ private:
     WeaponState* FindState(WorldVehicleRef source, EquipmentId equipment);
     WeaponState* AddState(WorldVehicleRef source, const Equipment& equipment, WeaponTier tier);
     void OnDeploy(const ActionEvent& event);
-    std::array<WeaponState, 64 * EquipmentCapacity> m_states{};
+    std::array<WeaponState, 64 * EquipmentSlotCount> m_states{};
     std::vector<Binding> m_bindings;
-    EquipmentId m_hudEquipment = 0;
     std::uint32_t m_lastUpdate = 0;
     bool m_hasUpdateTime = false, m_wasPaused = false, m_registered = false;
 };

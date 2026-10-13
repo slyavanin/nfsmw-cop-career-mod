@@ -472,6 +472,9 @@ void CEquipmentShop::Checkout(void* screen)
         }
         PresentCart(screen);
         if (result == EquipmentPurchase::InsufficientCash) Notice(screen, "Not enough cash.", L"Недостаточно денег.");
+        else if (result == EquipmentPurchase::EquipmentLimit)
+            Notice(screen, "Only two equipment items can be installed. Remove one before installing another.",
+                L"Можно установить только два оснащения. Снимите одно перед установкой другого.");
         else Notice(screen, "Purchase unavailable.", L"Покупка недоступна.");
     };
     found->second.modal = true;

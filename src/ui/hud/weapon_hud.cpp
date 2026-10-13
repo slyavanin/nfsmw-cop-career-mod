@@ -12,11 +12,12 @@ namespace cpa
 {
 namespace
 {
-constexpr auto Root = nfs::StringHash::Calculate("COPPLAYER_WEAPON");
-constexpr auto Title = nfs::StringHash::Calculate("COPPLAYER_WEAPON_TITLE");
-constexpr auto Uses = nfs::StringHash::Calculate("COPPLAYER_WEAPON_USES");
-constexpr auto Status = nfs::StringHash::Calculate("COPPLAYER_WEAPON_STATUS");
-constexpr auto Accent = nfs::StringHash::Calculate("COPPLAYER_WEAPON_ACCENT");
+std::uint32_t CardHash(std::size_t slot, const char* suffix = "")
+{
+    std::string name = slot == 0 ? "COPPLAYER_WEAPON" : "COPPLAYER_WEAPON_2";
+    if (*suffix) name += std::string("_") + suffix;
+    return nfs::StringHash::Calculate(name.c_str());
+}
 
 std::string Text(const char* english, const wchar_t* russian)
 {
@@ -26,29 +27,16 @@ std::string Text(const char* english, const wchar_t* russian)
         language.EncodeText(russian, encoded, sizeof(encoded))) return encoded;
     return english;
 }
-}
 
-void WeaponHUD::Hide()
+void DrawCard(nfs::CFEngPackage& package, std::size_t slot, const WeaponHudState& state)
 {
-    nfs::CFEngPackage("CopPlayerHUD.fng").SetObjectVisible(Root, false);
-}
-
-void WeaponHUD::Update(bool presentationEnabled)
-{
-    WeaponHudState state;
-    if (!presentationEnabled || !g_pGame->pPlatform->GetConfiguration().m_bEnabled ||
-        g_pGame->pSound->IsGameAudioPaused() ||
-        g_pGame->pUI->pFrontend->IsServiceScreenActive() || g_pGame->pRace->HasPendingResults() ||
-        g_pGame->pUI->GetPackage("PostRace_Results.fng").IsLoaded() ||
-        !g_pGame->pWeapons->ReadPlayerHud(state))
-    {
-        Hide();
-        return;
-    }
-    // Resolve game-owned package/nodes every pass; no pointers survive a transition.
-    nfs::CFEngPackage package("CopPlayerHUD.fng");
+    const auto Root = CardHash(slot);
+    const auto Title = CardHash(slot, "TITLE");
+    const auto Uses = CardHash(slot, "USES");
+    const auto Status = CardHash(slot, "STATUS");
+    const auto Accent = CardHash(slot, "ACCENT");
     const auto* equipment = FindEquipment(state.equipment);
-    if (!equipment) { Hide(); return; }
+    if (!equipment) { package.SetObjectVisible(Root, false); return; }
     const bool empty = state.remainingUses == 0;
     const bool recharging = !empty && state.cooldownRemainingMs != 0;
     const auto color = empty ? 0xFF888888u : 0xFFFFC373u;
@@ -74,7 +62,7 @@ void WeaponHUD::Update(bool presentationEnabled)
         !package.FitTextWidth(Title, 40.0f, .58f) || !package.FitTextWidth(Uses, 26.0f, .64f) ||
         !package.FitTextWidth(Status, 70.0f, .55f))
     {
-        Hide();
+        package.SetObjectVisible(Root, false);
         return;
     }
     const float progress = empty ? 0.0f : state.cooldownDurationMs
@@ -85,19 +73,49 @@ void WeaponHUD::Update(bool presentationEnabled)
     // type declares its own nodes; keep other types' decorations hidden.
     package.SetObjectVisible(Root, true);
     for (const auto* type : GetEquipmentCatalog())
-        for (const auto hash : type->GetHudObjects()) package.SetObjectVisible(hash, false);
-    for (const auto hash : equipment->GetHudObjects())
+        for (const auto* suffix : type->GetHudObjects()) package.SetObjectVisible(CardHash(slot, suffix), false);
+    for (const auto* suffix : equipment->GetHudObjects())
     {
+        const auto hash = CardHash(slot, suffix);
         package.SetObjectColor(hash, 0xFFFFFFFFu);
         package.SetObjectVisible(hash, true);
     }
     for (unsigned i = 0; i < 12; ++i)
     {
         char name[48]{};
-        std::snprintf(name, sizeof(name), "COPPLAYER_WEAPON_PROGRESS_%u", i);
-        const auto hash = nfs::StringHash::Calculate(name);
+        std::snprintf(name, sizeof(name), "PROGRESS_%u", i);
+        const auto hash = CardHash(slot, name);
         package.SetObjectColor(hash, color);
         package.SetObjectVisible(hash, progress >= float(i + 1) / 12.0f);
+    }
+}
+}
+
+void WeaponHUD::Hide()
+{
+    nfs::CFEngPackage package("CopPlayerHUD.fng");
+    for (std::size_t slot = 0; slot < EquipmentSlotCount; ++slot)
+        package.SetObjectVisible(CardHash(slot), false);
+}
+
+void WeaponHUD::Update(bool presentationEnabled)
+{
+    if (!presentationEnabled || !g_pGame->pPlatform->GetConfiguration().m_bEnabled ||
+        g_pGame->pSound->IsGameAudioPaused() ||
+        g_pGame->pUI->pFrontend->IsServiceScreenActive() || g_pGame->pRace->HasPendingResults() ||
+        g_pGame->pUI->GetPackage("PostRace_Results.fng").IsLoaded())
+    {
+        Hide();
+        return;
+    }
+    std::array<WeaponHudState, EquipmentSlotCount> states{};
+    const auto count = g_pGame->pWeapons->ReadPlayerHud(states);
+    // Resolve game-owned package/nodes every pass; no pointers survive a transition.
+    nfs::CFEngPackage package("CopPlayerHUD.fng");
+    for (std::size_t slot = 0; slot < states.size(); ++slot)
+    {
+        if (slot < count) DrawCard(package, slot, states[slot]);
+        else package.SetObjectVisible(CardHash(slot), false);
     }
 }
 }
