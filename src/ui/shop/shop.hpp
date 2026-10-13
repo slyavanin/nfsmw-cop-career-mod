@@ -3,7 +3,6 @@
 #include "platform/calling_conventions.hpp"
 #include <array>
 #include <map>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,7 +35,7 @@ struct ShopCategories
     std::uint32_t cart;
 };
 
-// Presentation of the extension's single cart position; no inventory or pricing
+// Presentation of an extension cart position; no inventory or pricing
 // rules are owned by the native shop adapter.
 struct ShopCartItem
 {
@@ -64,7 +63,7 @@ public:
     static void RefreshCategory(void* screen);
     static void NotifyCategory(void* screen, std::uint32_t message, void* object = nullptr, std::uint32_t p1 = 0, std::uint32_t p2 = 0);
     static void NotifyBase(void* screen, std::uint32_t message, void* object, std::uint32_t p1 = 0, std::uint32_t p2 = 0);
-    void PresentCart(void* screen, const std::optional<ShopCartItem>& item, std::uint32_t cash);
+    void PresentCart(void* screen, const std::vector<ShopCartItem>& items, std::size_t selected, std::uint32_t cash);
 
 private:
     struct CartNode

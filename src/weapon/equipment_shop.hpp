@@ -26,7 +26,8 @@ private:
         std::uint32_t lastInput = 0;
         void* cartOwner = nullptr;
         bool leaveAfterCart = false;
-        bool checked = true;
+        EquipmentId equipment = 0;
+        std::size_t cartSelection = 0;
     };
     void OnMainCategories(void* screen) override;
     void OnSetup(void* screen, std::uint32_t category) override;
@@ -49,7 +50,11 @@ private:
     void OpenCart(void* screen, bool leaveAfterCart);
     void CloseCart(void* screen, bool confirmed);
     void PresentCart(void* screen);
-    std::optional<WeaponTier> PendingTier(const EquipmentCar& car);
+    void ValidateCart(const EquipmentCar& car);
+    std::optional<WeaponTier> PendingTier(const EquipmentCar& car, EquipmentId id);
+    Equipment* GetSelectedEquipment(void* screen) const;
+    std::vector<EquipmentChange> GetChanges(const EquipmentCar& car);
+    std::uint64_t GetTotal(const EquipmentCar& car);
     void Present(void* screen);
     void Notice(void* screen, const char* english, const wchar_t* russian);
     std::string Encode(const char* english, const wchar_t* russian) const;
@@ -58,8 +63,10 @@ private:
     void* m_cartOwner = nullptr;
     bool m_leaveAfterCart = false;
     EquipmentCar m_cartCar{};
-    std::optional<WeaponTier> m_cartTier;
-    std::array<std::array<char, 128>, 6> m_labels{};
+    struct PendingChange { WeaponTier tier; bool checked; };
+    std::map<EquipmentId, PendingChange> m_pending;
+    EquipmentId m_selectedEquipment = 0;
+    std::map<std::uint32_t, std::array<char, 128>> m_labels;
     std::map<void*, Screen> m_screens;
     bool m_installed = false;
 };

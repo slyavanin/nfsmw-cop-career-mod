@@ -47,6 +47,8 @@ void WeaponHUD::Update(bool presentationEnabled)
     }
     // Resolve game-owned package/nodes every pass; no pointers survive a transition.
     nfs::CFEngPackage package("CopPlayerHUD.fng");
+    const auto* equipment = FindEquipment(state.equipment);
+    if (!equipment) { Hide(); return; }
     const bool empty = state.remainingUses == 0;
     const bool recharging = !empty && state.cooldownRemainingMs != 0;
     const auto color = empty ? 0xFF888888u : 0xFFFFC373u;
@@ -64,9 +66,9 @@ void WeaponHUD::Update(bool presentationEnabled)
     else
     {
         const auto key = g_pGame->pActions->GetKeyName(state.action);
-        status = (key.empty() ? std::string() : "[" + key + "] ") + Text("DEPLOY", L"СБРОСИТЬ");
+        status = (key.empty() ? std::string() : "[" + key + "] ") + Text(equipment->GetUseLabel().english, equipment->GetUseLabel().russian);
     }
-    const auto title = Text("SPIKES", L"ШИПЫ");
+    const auto title = Text(equipment->GetHudName().english, equipment->GetHudName().russian);
     if (!package.SetLiteralTextNode(Title, title.c_str()) ||
         !package.SetLiteralTextNode(Uses, uses) || !package.SetLiteralTextNode(Status, status.c_str()) ||
         !package.FitTextWidth(Title, 40.0f, .58f) || !package.FitTextWidth(Uses, 26.0f, .64f) ||
@@ -79,15 +81,16 @@ void WeaponHUD::Update(bool presentationEnabled)
         ? 1.0f - std::min(1.0f, float(state.cooldownRemainingMs) / float(state.cooldownDurationMs)) : 1.0f;
     package.SetObjectColor(Accent, color);
     package.SetObjectColor(Uses, color);
-    package.SetObjectColor(nfs::StringHash::Calculate("COPPLAYER_WEAPON_BELT"), 0xFFFFFFFFu);
-    for (unsigned i = 0; i < 5; ++i)
-    {
-        char name[48]{};
-        std::snprintf(name, sizeof(name), "COPPLAYER_WEAPON_SPIKE_%u", i);
-        package.SetObjectColor(nfs::StringHash::Calculate(name), 0xFFFFFFFFu);
-    }
-    // Showing the root recursively reveals children; mask unfilled segments afterward.
+    // Showing the root reveals authored decorations as well. Each registered
+    // type declares its own nodes; keep other types' decorations hidden.
     package.SetObjectVisible(Root, true);
+    for (const auto* type : GetEquipmentCatalog())
+        for (const auto hash : type->GetHudObjects()) package.SetObjectVisible(hash, false);
+    for (const auto hash : equipment->GetHudObjects())
+    {
+        package.SetObjectColor(hash, 0xFFFFFFFFu);
+        package.SetObjectVisible(hash, true);
+    }
     for (unsigned i = 0; i < 12; ++i)
     {
         char name[48]{};

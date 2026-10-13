@@ -7,6 +7,7 @@
 #include "ui/feng/feng_manager.hpp"
 #include <cstdio>
 #include <cwchar>
+#include <iterator>
 
 namespace cpa
 {
@@ -20,20 +21,22 @@ const char* Package(void* screen)
 }
 constexpr const char* CategoryPackage = "CustomizeCategory.fng";
 constexpr const char* TierPackage = "CustomizePerformance.fng";
+constexpr std::uint32_t EquipmentOptionBase = 0x7900;
+constexpr std::uint32_t EquipmentLabelBase = abi::LabelBase + 0x100;
 }
 
 bool CEquipmentShop::Install()
 {
     if (m_installed) return true;
     if (!g_pGame->pCareer->GetPoliceCareerProfile().IsInstalled() || !g_pGame->pCareer->pGarage->IsReady() ||
-        !nfs::SpikeStrip::IsAvailable() ||
+        !IsEquipmentCatalogValid() ||
         !GameMemory::MatchesCode(abi::RemoveCar, abi::RemoveSignature) ||
         !GameMemory::MatchesCode(abi::DebitCash, abi::DebitSignature)) return false;
     auto& language = *g_pGame->pUI->pLanguage;
     if (!language.AddTextSource(&Text, this)) return false;
     // Register Equipment only after its profile invalidation hook is ready.
     if (!m_remove.Attach(abi::RemoveCar, reinterpret_cast<void*>(&RemoveCar), abi::RemoveSignature, sizeof(abi::RemoveSignature)) ||
-        !m_shop.Install(*this, {abi::Category, abi::SpikeStrip, abi::CartCategory}))
+        !m_shop.Install(*this, {abi::Category, abi::TierCategory, abi::CartCategory}))
     {
         m_remove.Restore();
         language.RemoveTextSource(this);
@@ -53,13 +56,16 @@ std::string CEquipmentShop::Encode(const char* english, const wchar_t* russian) 
 
 bool CEquipmentShop::Text(void* owner, std::uint32_t hash, const char*& result)
 {
-    const auto index = hash - abi::LabelBase;
-    if (index >= 6) return false;
-    static const char* en[] = {"Equipment", "Spike strip", "Pro", "Super Pro", "Ultimate", "No equipment"};
-    static const wchar_t* ru[] = {L"Оснащение", L"Полоса с шипами", L"Про", L"Супер Про", L"Ультимативный", L"Без оснащения"};
+    EquipmentText text{};
+    if (hash == abi::LabelBase) text = {"Equipment", L"Оснащение"};
+    else if (hash > abi::LabelBase && hash <= abi::LabelBase + 4)
+        text = GetEquipmentTierName(static_cast<WeaponTier>(hash - abi::LabelBase - 1));
+    else if (hash >= EquipmentLabelBase && hash - EquipmentLabelBase < GetEquipmentCatalog().size())
+        text = GetEquipmentCatalog()[hash - EquipmentLabelBase]->GetName();
+    else return false;
     auto& self = *static_cast<CEquipmentShop*>(owner);
-    const auto value = self.Encode(en[index], ru[index]);
-    auto& buffer = self.m_labels[index];
+    auto& buffer = self.m_labels[hash];
+    const auto value = self.Encode(text.english, text.russian);
     std::snprintf(buffer.data(), buffer.size(), "%s", value.c_str());
     result = buffer.data();
     return true;
@@ -89,16 +95,56 @@ void CEquipmentShop::OnReact(std::uint32_t id)
 {
     EquipmentCar car{};
     if (!CaptureSelected(car)) return;
-    if (id == abi::Category) m_shop.OpenCategory(CategoryPackage, abi::Category);
-    else if (id == abi::SpikeStrip) m_shop.OpenCategory(TierPackage, abi::SpikeStrip);
+    if (id == abi::Category) { m_shop.OpenCategory(CategoryPackage, abi::Category); return; }
+    const auto index = id - EquipmentOptionBase;
+    if (index >= GetEquipmentCatalog().size()) return;
+    auto* equipment = GetEquipmentCatalog()[index];
+    if (!equipment->IsAvailable()) return;
+    m_selectedEquipment = equipment->GetId();
+    m_shop.OpenCategory(TierPackage, abi::TierCategory);
 }
 
-std::optional<WeaponTier> CEquipmentShop::PendingTier(const EquipmentCar& car)
+void CEquipmentShop::ValidateCart(const EquipmentCar& car)
 {
-    if (m_cartTier &&
-        (m_cartCar.profileRevision != car.profileRevision || m_cartCar.car.key != car.car.key ||
-         !g_pGame->pEquipmentProfile->IsCurrent(m_cartCar))) m_cartTier.reset();
-    return m_cartTier;
+    if (!m_pending.empty() && (m_cartCar.profileRevision != car.profileRevision ||
+        m_cartCar.car.key != car.car.key || !g_pGame->pEquipmentProfile->IsCurrent(m_cartCar))) m_pending.clear();
+}
+
+std::optional<WeaponTier> CEquipmentShop::PendingTier(const EquipmentCar& car, EquipmentId id)
+{
+    ValidateCart(car);
+    const auto found = m_pending.find(id);
+    return found == m_pending.end() ? std::nullopt : std::optional<WeaponTier>(found->second.tier);
+}
+
+Equipment* CEquipmentShop::GetSelectedEquipment(void* screen) const
+{
+    const auto found = m_screens.find(screen);
+    if (found == m_screens.end()) return nullptr;
+    if (found->second.category != abi::Category) return FindEquipment(found->second.equipment);
+    const auto option = nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
+    if (!option.IsValid()) return nullptr;
+    const auto index = m_shop.GetOptionId(option.GetNativeObject()) - EquipmentOptionBase;
+    return index < GetEquipmentCatalog().size() ? GetEquipmentCatalog()[index] : nullptr;
+}
+
+std::vector<EquipmentChange> CEquipmentShop::GetChanges(const EquipmentCar& car)
+{
+    ValidateCart(car);
+    std::vector<EquipmentChange> changes;
+    for (const auto& item : m_pending)
+        if (item.second.checked)
+            changes.push_back({item.first, g_pGame->pEquipmentProfile->GetTier(car, item.first), item.second.tier});
+    return changes;
+}
+
+std::uint64_t CEquipmentShop::GetTotal(const EquipmentCar& car)
+{
+    std::uint64_t total = 0;
+    for (const auto& change : GetChanges(car))
+        if (const auto* equipment = FindEquipment(change.id); equipment && change.tier > change.previous)
+            total += equipment->GetTier(change.tier).price - equipment->GetTier(change.previous).price;
+    return total;
 }
 
 void CEquipmentShop::OnSetup(void* screen, std::uint32_t category)
@@ -107,16 +153,22 @@ void CEquipmentShop::OnSetup(void* screen, std::uint32_t category)
     if (m_screens.find(screen) != m_screens.end()) { Present(screen); return; }
     Screen state{};
     state.category = category;
+    state.equipment = category == abi::TierCategory ? m_selectedEquipment : 0;
     CaptureSelected(state.car);
     m_screens.emplace(screen, state);
     m_shop.SetParent(screen, category == abi::Category ? "CustomizeMain.fng" : CategoryPackage,
         category == abi::Category ? 0 : abi::Category);
     bool populated = false;
     if (category == abi::Category)
-        populated = m_shop.AddOption(screen, abi::LabelBase + 1, abi::SpikeStrip, abi::EquipmentIcon);
+    {
+        const auto& catalog = GetEquipmentCatalog();
+        for (std::size_t i = 0; i < catalog.size(); ++i)
+            if (catalog[i]->IsAvailable())
+                populated = m_shop.AddOption(screen, EquipmentLabelBase + i, EquipmentOptionBase + i, catalog[i]->GetIcon()) || populated;
+    }
     else
     {
-        populated = m_shop.AddOption(screen, abi::LabelBase + 5, 0, abi::UpgradeIcon);
+        populated = m_shop.AddOption(screen, abi::LabelBase + 1, 0, abi::UpgradeIcon);
         for (std::uint32_t tier = 1; tier <= 3; ++tier)
             populated = m_shop.AddOption(screen, abi::LabelBase + 1 + tier, tier, abi::UpgradeIcon) || populated;
     }
@@ -140,7 +192,10 @@ void CEquipmentShop::Present(void* screen)
     m_shop.RefreshCategory(screen);
     const nfs::CFEngPackage package(packageName);
     const auto& state = found->second;
-    const auto title = state.category == abi::Category ? Encode("Equipment", L"Оснащение") : Encode("Spike strip", L"Полоса с шипами");
+    const auto* equipment = GetSelectedEquipment(screen);
+    if (!equipment) return;
+    const auto name = equipment->GetName();
+    const auto title = state.category == abi::Category ? Encode("Equipment", L"Оснащение") : Encode(name.english, name.russian);
     package.SetLiteralTextNode(shop::Title, title.c_str());
     // Remove stock backroom/heat/unlock hints. These do not describe weapons.
     for (const auto hash : {0xCFFB7033u, 0xD0582FEBu, 0x8805E665u}) package.SetObjectVisible(hash, false);
@@ -152,10 +207,12 @@ void CEquipmentShop::Present(void* screen)
     std::snprintf(amount, sizeof(amount), "%lu", static_cast<unsigned long>(cash));
     package.SetLiteralTextNode(shop::CashText, amount);
     for (const auto hash : {shop::TradeInText, shop::CostText, shop::TotalText}) package.SetLiteralTextNode(hash, "0");
-    if (state.category != abi::SpikeStrip)
+    std::snprintf(amount, sizeof(amount), "%llu", static_cast<unsigned long long>(GetTotal(state.car)));
+    package.SetLiteralTextNode(shop::TotalText, amount);
+    if (state.category != abi::TierCategory)
     {
-        const auto pending = PendingTier(state.car);
-        const bool installed = g_pGame->pEquipmentProfile->GetTier(state.car) != WeaponTier::None;
+        const auto pending = PendingTier(state.car, equipment->GetId());
+        const bool installed = g_pGame->pEquipmentProfile->GetTier(state.car, equipment->GetId()) != WeaponTier::None;
         package.SetObjectVisible(shop::StatusIcon, pending.has_value() || installed);
         if (pending.has_value() || installed)
             package.SetTextureNode(shop::StatusIcon, pending.has_value() ? shop::CartTexture : shop::InstalledTexture);
@@ -164,14 +221,14 @@ void CEquipmentShop::Present(void* screen)
     const auto id = m_shop.GetOptionId(carousel.GetCurrentOption().GetNativeObject());
     if (id > 3) return;
     const auto tier = static_cast<WeaponTier>(id);
-    const auto installed = g_pGame->pEquipmentProfile->GetTier(state.car);
-    const auto& spec = GetSpikeStripTier(tier);
-    const auto& old = GetSpikeStripTier(installed);
+    const auto installed = g_pGame->pEquipmentProfile->GetTier(state.car, equipment->GetId());
+    const auto& spec = equipment->GetTier(tier);
+    const auto& old = equipment->GetTier(installed);
     std::snprintf(amount, sizeof(amount), "%u", tier > installed ? old.price : 0);
     package.SetLiteralTextNode(shop::TradeInText, amount);
     std::snprintf(amount, sizeof(amount), "%u", tier > installed ? spec.price : 0);
     package.SetLiteralTextNode(shop::CostText, amount);
-    const auto pending = PendingTier(state.car);
+    const auto pending = PendingTier(state.car, equipment->GetId());
     const bool inCart = pending && *pending == tier;
     const bool isInstalled = installed == tier;
     package.SetObjectVisible(shop::StatusIcon, inCart || isInstalled);
@@ -187,21 +244,16 @@ void CEquipmentShop::Present(void* screen)
     package.SetObjectVisible(shop::Details, true);
     for (const auto hash : shop::StockOnlyObjects) package.SetObjectVisible(hash, false);
     package.SetLiteralTextNode(shop::DetailsTitle, Encode("Equipment details", L"Характеристики оснащения").c_str());
-    char en[256]{}; wchar_t ru[256]{};
-    std::snprintf(en, sizeof(en), "Uses: %u -> %u", old.uses, spec.uses);
-    std::swprintf(ru, 256, L"Использования: %u → %u", old.uses, spec.uses);
-    package.SetLiteralTextNode(shop::DetailsRows[0], Encode(en, ru).c_str());
-    std::snprintf(en, sizeof(en), "Cooldown: %u -> %u s", old.cooldownMs / 1000, spec.cooldownMs / 1000);
-    std::swprintf(ru, 256, L"Перезарядка: %u → %u с", old.cooldownMs / 1000, spec.cooldownMs / 1000);
-    package.SetLiteralTextNode(shop::DetailsRows[1], Encode(en, ru).c_str());
+    const auto details = equipment->GetDetails(installed, tier);
+    for (std::size_t i = 0; i < details.size(); ++i)
+        package.SetLiteralTextNode(shop::DetailsRows[i], Encode(details[i].english.c_str(), details[i].russian.c_str()).c_str());
     package.SetLiteralTextNode(shop::DetailsRows[2], inCart
         ? Encode("In cart. Select again to remove.", L"В корзине. Выберите повторно для удаления.").c_str()
         : isInstalled ? Encode("Installed", L"Установлено").c_str()
         : tier == WeaponTier::None
             ? Encode("Remove equipment. No refund; reinstalling requires a purchase.", L"Снять без возврата денег. Повторная установка — новая покупка.").c_str()
             : Encode("Add to cart. Checkout when leaving Equipment.", L"Добавьте в корзину. Подтвердите при выходе из оснащения.").c_str());
-    const auto total = pending && *pending > installed ? GetSpikeStripTier(*pending).price - old.price : 0;
-    std::snprintf(amount, sizeof(amount), "%u", total);
+    std::snprintf(amount, sizeof(amount), "%llu", static_cast<unsigned long long>(GetTotal(state.car)));
     package.SetLiteralTextNode(shop::TotalText, amount);
 }
 
@@ -242,15 +294,17 @@ void CEquipmentShop::Activate(void* screen)
     const auto id = m_shop.GetOptionId(option.GetNativeObject());
     if (id > 3) return;
     const auto tier = static_cast<WeaponTier>(id);
-    const auto previous = g_pGame->pEquipmentProfile->GetTier(context);
-    const auto pending = PendingTier(context);
-    if (tier == previous || (pending && *pending == tier)) m_cartTier.reset();
+    const auto* equipment = GetSelectedEquipment(screen);
+    if (!equipment || !equipment->IsAvailable()) return;
+    const auto previous = g_pGame->pEquipmentProfile->GetTier(context, equipment->GetId());
+    const auto pending = PendingTier(context, equipment->GetId());
+    if (tier == previous || (pending && *pending == tier)) m_pending.erase(equipment->GetId());
     else if (tier != WeaponTier::None && tier < previous)
     {
         Notice(screen, "This level is already owned.", L"Этот уровень уже куплен.");
         return;
     }
-    else m_cartTier = tier;
+    else m_pending[equipment->GetId()] = {tier, true};
     m_cartCar = context;
     Present(screen);
 }
@@ -299,24 +353,27 @@ void CEquipmentShop::PresentCart(void* screen)
 {
     const auto found = m_screens.find(screen);
     if (found == m_screens.end()) return;
-    const auto& state = found->second;
-    const auto pending = PendingTier(state.car);
-    std::optional<nfs::ShopCartItem> item;
-    if (pending)
+    auto& state = found->second;
+    ValidateCart(state.car);
+    std::vector<nfs::ShopCartItem> items;
+    for (const auto& pending : m_pending)
     {
-        const auto installed = g_pGame->pEquipmentProfile->GetTier(state.car);
-        const auto index = *pending == WeaponTier::None ? 5u : 1u + static_cast<unsigned>(*pending);
-        const char* level = nullptr;
-        Text(this, abi::LabelBase + index, level);
-        item.emplace();
-        item->name = Encode("Spike strip: ", L"Полоса с шипами: ") + level;
-        item->price = *pending > installed ? GetSpikeStripTier(*pending).price : 0;
-        item->tradeIn = item->price ? GetSpikeStripTier(installed).price : 0;
-        item->checked = state.checked;
+        const auto* equipment = FindEquipment(pending.first);
+        if (!equipment) return; // Catalog instances live for the process.
+        const auto installed = g_pGame->pEquipmentProfile->GetTier(state.car, pending.first);
+        const auto name = equipment->GetName();
+        const auto level = GetEquipmentTierName(pending.second.tier);
+        nfs::ShopCartItem item;
+        item.name = Encode(name.english, name.russian) + ": " + Encode(level.english, level.russian);
+        item.price = pending.second.tier > installed ? equipment->GetTier(pending.second.tier).price : 0;
+        item.tradeIn = item.price ? equipment->GetTier(installed).price : 0;
+        item.checked = pending.second.checked;
+        items.push_back(std::move(item));
     }
+    if (state.cartSelection >= items.size()) state.cartSelection = items.empty() ? 0 : items.size() - 1;
     std::uint32_t cash = 0;
     g_pGame->pEquipmentProfile->ReadCash(cash);
-    m_shop.PresentCart(screen, item, cash);
+    m_shop.PresentCart(screen, items, state.cartSelection, cash);
 }
 
 void CEquipmentShop::CloseCart(void* screen, bool confirmed)
@@ -324,7 +381,8 @@ void CEquipmentShop::CloseCart(void* screen, bool confirmed)
     const auto found = m_screens.find(screen);
     if (found == m_screens.end() || found->second.transitioning) return;
     const auto state = found->second;
-    if (!state.checked) m_cartTier.reset();
+    for (auto it = m_pending.begin(); it != m_pending.end();)
+        if (!it->second.checked) it = m_pending.erase(it); else ++it;
     found->second.transitioning = true;
     const auto owner = m_screens.find(state.cartOwner);
     if (owner != m_screens.end()) owner->second.modal = false;
@@ -344,24 +402,29 @@ void CEquipmentShop::OnNotifyCart(void* screen, std::uint32_t message)
     if (g_pGame->pUI->pDialogs->HandleResponse(Package(screen), screen, message)) return;
     const auto found = m_screens.find(screen);
     if (found == m_screens.end() || found->second.modal || found->second.transitioning) return;
+    ValidateCart(found->second.car);
     if (message == game::feng_message::PadBack) { CloseCart(screen, false); return; }
     if (message == game::feng_message::PadAccept)
     {
-        if (!PendingTier(found->second.car) || !found->second.checked)
-        {
-            m_cartTier.reset();
-            CloseCart(screen, true);
-        }
+        if (GetChanges(found->second.car).empty()) { m_pending.clear(); CloseCart(screen, true); }
         else Checkout(screen);
         return;
     }
-    // Stock Remove toggles the checkmark; Clear All unchecks every item.
-    // Unchecked entries are discarded when the cart closes.
-    if (message == game::feng_message::PadButton4 || message == game::feng_message::PadButton5)
+    if (m_pending.empty()) return;
+    auto& selected = found->second.cartSelection;
+    if (selected >= m_pending.size()) selected = m_pending.size() - 1;
+    if (message == game::feng_message::PadUp) { if (selected) --selected; }
+    else if (message == game::feng_message::PadDown) { if (selected + 1 < m_pending.size()) ++selected; }
+    else if (message == game::feng_message::PadButton4)
     {
-        found->second.checked = message == game::feng_message::PadButton4 && !found->second.checked;
-        PresentCart(screen);
+        auto item = m_pending.begin();
+        std::advance(item, selected);
+        item->second.checked = !item->second.checked;
     }
+    else if (message == game::feng_message::PadButton5)
+        for (auto& item : m_pending) item.second.checked = false;
+    else return;
+    PresentCart(screen);
 }
 
 void CEquipmentShop::OnDestroyCart(void* screen)
@@ -379,46 +442,37 @@ void CEquipmentShop::Checkout(void* screen)
     if (found == m_screens.end() || found->second.modal || found->second.transitioning) return;
     const auto context = found->second.car;
     if (!MatchesSelected(context)) return;
-    const auto pending = PendingTier(context);
-    const auto previous = g_pGame->pEquipmentProfile->GetTier(context);
-    if (!pending || !found->second.checked)
-    {
-        m_cartTier.reset();
-        Notice(screen, "Equipment cart is empty.", L"Корзина оснащения пуста.");
-        return;
-    }
-    const auto tier = *pending;
-    const auto id = static_cast<unsigned>(tier);
-    const auto cost = tier > previous ? GetSpikeStripTier(tier).price - GetSpikeStripTier(previous).price : 0;
+    const auto changes = GetChanges(context);
+    if (changes.empty()) return;
+    const auto cost = GetTotal(context);
     char en[256]{}; wchar_t ru[256]{};
-    std::snprintf(en, sizeof(en), "Buy and install spike strip level %u for %u? Equipment is saved with your game.", id, cost);
-    std::swprintf(ru, 256, L"Купить и установить шипы уровня %u за %u? Оснащение сохраняется вместе с игрой.", id, cost);
+    std::snprintf(en, sizeof(en), "Confirm equipment changes for %llu? Removed equipment is not refunded; reinstalling requires a new purchase.",
+        static_cast<unsigned long long>(cost));
+    std::swprintf(ru, 256, L"Подтвердить изменения оснащения за %llu? Снятие без возврата денег; повторная установка требует новой покупки.",
+        static_cast<unsigned long long>(cost));
     nfs::YesNoDialog dialog;
-    dialog.id = "buy_equipment"; dialog.ownerPackage = Package(screen);
-    dialog.text = tier == WeaponTier::None
-        ? Encode("Remove spike strip? No refund. Reinstalling requires a new purchase.",
-                 L"Снять полосу с шипами? Деньги не возвращаются. Для повторной установки потребуется новая покупка.")
-        : Encode(en, ru);
+    dialog.id = "buy_equipment"; dialog.ownerPackage = Package(screen); dialog.text = Encode(en, ru);
     const auto clear = [this, screen]() { auto i = m_screens.find(screen); if (i != m_screens.end()) i->second.modal = false; };
     dialog.onNo = [clear](void*) { clear(); };
     dialog.onDismiss = dialog.onNo; dialog.onInvalidated = clear;
-    dialog.onYes = [this, context, tier, previous, screen, clear](void* sender)
+    dialog.onYes = [this, context, changes, screen, clear](void* sender)
     {
         clear();
-        if (sender != screen || m_screens.find(screen) == m_screens.end() || !MatchesSelected(context) ||
-            g_pGame->pEquipmentProfile->GetTier(context) != previous || PendingTier(context) != tier) return;
-        const auto result = tier == WeaponTier::None
-            ? (g_pGame->pEquipmentProfile->Remove(context) ? EquipmentPurchase::Purchased : EquipmentPurchase::Unavailable)
-            : g_pGame->pEquipmentProfile->Purchase(context, tier);
+        if (sender != screen || m_screens.find(screen) == m_screens.end() || !MatchesSelected(context)) return;
+        const auto current = GetChanges(context);
+        if (current.size() != changes.size()) return;
+        for (std::size_t i = 0; i < changes.size(); ++i)
+            if (current[i].id != changes[i].id || current[i].previous != changes[i].previous || current[i].tier != changes[i].tier) return;
+        const auto result = g_pGame->pEquipmentProfile->ApplyChanges(context, changes);
         if (result == EquipmentPurchase::Purchased || result == EquipmentPurchase::AlreadyOwned)
         {
-            m_cartTier.reset();
+            m_pending.clear();
             CloseCart(screen, true);
             return;
         }
         PresentCart(screen);
         if (result == EquipmentPurchase::InsufficientCash) Notice(screen, "Not enough cash.", L"Недостаточно денег.");
-        else if (result == EquipmentPurchase::Unavailable) Notice(screen, "Purchase unavailable.", L"Покупка недоступна.");
+        else Notice(screen, "Purchase unavailable.", L"Покупка недоступна.");
     };
     found->second.modal = true;
     if (!g_pGame->pUI->pDialogs->ShowYesNo(dialog).IsAccepted()) clear();
@@ -455,7 +509,8 @@ void CEquipmentShop::OnNotify(void* screen, std::uint32_t message, void* object,
     if (back)
     {
         if (!nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).IsAcceptEnabled()) return;
-        if (found->second.category == abi::Category && PendingTier(found->second.car))
+        ValidateCart(found->second.car);
+        if (found->second.category == abi::Category && !m_pending.empty())
         {
             OpenCart(screen, true);
             return;

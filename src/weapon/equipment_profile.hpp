@@ -4,6 +4,8 @@
 #include "weapon/weapon_catalog.hpp"
 #include <array>
 #include <string>
+#include <map>
+#include <vector>
 
 namespace cpa
 {
@@ -15,6 +17,13 @@ struct EquipmentCar
 
 enum class EquipmentPurchase { Purchased, AlreadyOwned, InsufficientCash, Unavailable };
 
+struct EquipmentChange
+{
+    EquipmentId id;
+    WeaponTier previous;
+    WeaponTier tier;
+};
+
 // Common to racer/police profiles. Native file hooks publish this sidecar only
 // after a native save, so merely visiting a menu never persists unpaid upgrades.
 class CEquipmentProfile final
@@ -22,9 +31,9 @@ class CEquipmentProfile final
 public:
     bool Capture(std::uint32_t key, EquipmentCar& result);
     bool IsCurrent(const EquipmentCar& car);
-    WeaponTier GetTier(const EquipmentCar& car);
-    EquipmentPurchase Purchase(const EquipmentCar& car, WeaponTier tier);
-    bool Remove(const EquipmentCar& car);
+    WeaponTier GetTier(const EquipmentCar& car, EquipmentId id);
+    // Validate every position before one debit and one in-memory commit.
+    EquipmentPurchase ApplyChanges(const EquipmentCar& car, const std::vector<EquipmentChange>& changes);
     void OnNativeFileOpening(const char* path, bool written);
     void OnNativeFileClosed(const char* path, bool written);
     void OnCarRemoved(native::PlayerCarDatabase* database, std::uint32_t key);
@@ -35,7 +44,7 @@ private:
     {
         std::uint32_t key = 0xFFFFFFFFu, frontendKey = 0, vehicleKey = 0;
         std::uint8_t customization = 0xFF, career = 0xFF;
-        WeaponTier tier = WeaponTier::None;
+        std::map<EquipmentId, WeaponTier> tiers;
     };
     bool Refresh();
     bool Matches(const EquipmentCar& car) const;

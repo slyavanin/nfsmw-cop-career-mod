@@ -7,6 +7,8 @@
 #include "ui/feng/frontend_screen.hpp"
 #include "career/player_car_database.hpp"
 #include <cstdio>
+#include <algorithm>
+#include "core/string_hash.hpp"
 
 namespace cpa::nfs
 {
@@ -236,51 +238,68 @@ void CShop::CaptureCart(void* screen)
     for (const auto id : {abi::CartRows, abi::CartHeat, abi::CartRemoveGroup}) remember(id);
 }
 
-void CShop::PresentCart(void* screen, const std::optional<ShopCartItem>& item, std::uint32_t cash)
+void CShop::PresentCart(void* screen, const std::vector<ShopCartItem>& items, std::size_t selected, std::uint32_t cash)
 {
     const auto found = m_cartNodes.find(screen);
     if (found == m_cartNodes.end() || !Package(screen)) return;
-    const bool checked = !item || item->checked;
-    const auto cost = item ? item->price : 0;
-    const auto trade = item ? item->tradeIn : 0;
-    const auto total = checked ? cost - trade : 0;
     const nfs::CFEngPackage package(Package(screen));
-    // Reuse the stock row and footer objects, retaining their authored fonts.
     for (const auto& node : found->second) SetCartVisibility(Package(screen), node.hash, false);
     SetCartVisibility(Package(screen), abi::CartRows, true);
-    SetCartVisibility(Package(screen), abi::CartRemoveGroup, item.has_value());
+    SetCartVisibility(Package(screen), abi::CartRemoveGroup, !items.empty());
+    if (selected >= items.size()) selected = 0;
     using SetLanguage = void(CPA_CDECL*)(const char*, std::uint32_t, std::uint32_t);
     GameMemory::GetRebasedFunction<SetLanguage>(game::address::function::FEngSetLanguageHash)(
-        Package(screen), abi::CartRemoveText, checked ? abi::CartRemoveLabel : abi::CartAddLabel);
+        Package(screen), abi::CartRemoveText, items.empty() || items[selected].checked ? abi::CartRemoveLabel : abi::CartAddLabel);
     const auto number = [&](std::uint32_t id, long long value)
     {
         char text[40]{};
         std::snprintf(text, sizeof(text), "%lld", value);
         package.SetLiteralTextNode(id, text);
     };
-    number(abi::CartPrice, cost);
-    number(abi::CartTrade, trade);
-    number(abi::CartCost, checked ? cost : 0);
-    number(abi::CartTradeIn, checked ? trade : 0);
+    std::uint64_t cost = 0, trade = 0;
+    for (const auto& item : items)
+        if (item.checked) { cost += item.price; trade += item.tradeIn; }
+    const auto total = static_cast<long long>(cost) - static_cast<long long>(trade);
+    number(abi::CartCost, cost);
+    number(abi::CartTradeIn, trade);
     number(abi::CartTotal, total);
     number(abi::CartCash, static_cast<long long>(cash) - total);
-    if (item)
+
+    // Reuse a bounded viewport of authored rows; selection scrolls the logical
+    // list, so catalogs larger than the resource's row count still fit the panel.
+    constexpr std::size_t VisibleRows = 6;
+    constexpr float RowSpacing = 28.0f;
+    const auto first = selected < VisibleRows ? 0 : selected - VisibleRows + 1;
+    const auto end = std::min(items.size(), first + VisibleRows);
+    const auto x = game::GetField<float>(screen, abi::ListOriginX);
+    const auto originY = game::GetField<float>(screen, abi::ListOriginY);
+    for (auto index = first; index < end; ++index)
     {
-        // Measure only after assigning the current strings; their widths can
-        // change between tiers and between localized names.
-        package.SetLiteralTextNode(abi::CartName, item->name.c_str());
-        const auto x = game::GetField<float>(screen, abi::ListOriginX);
-        const auto y = game::GetField<float>(screen, abi::ListOriginY);
-        SetCartPosition(Package(screen), abi::CartName, x + 36.0f, y);
-        SetCartPosition(Package(screen), abi::CartCheck, x, y - 4.0f);
-        SetCartPosition(Package(screen), abi::CartBacking, x + 276.0f, y + 10.0f);
+        const auto row = index - first;
+        const auto hash = [row](const char* prefix)
+        {
+            char name[40]{};
+            std::snprintf(name, sizeof(name), "%s%u", prefix, static_cast<unsigned>(row + 1));
+            return StringHash::Calculate(name);
+        };
+        const auto name = hash("PART_NAME_"), price = hash("PRICE_"), tradeIn = hash("TRADE_IN_");
+        const auto check = hash("CHECK_ICON_"), backing = hash("OPTION_BACKING_");
+        const auto& item = items[index];
+        // Assign strings before measuring their widths.
+        package.SetLiteralTextNode(name, item.name.c_str());
+        number(price, item.price);
+        number(tradeIn, item.tradeIn);
+        const auto y = originY + RowSpacing * static_cast<float>(row);
+        SetCartPosition(Package(screen), name, x + 36.0f, y);
+        SetCartPosition(Package(screen), check, x, y - 4.0f);
+        SetCartPosition(Package(screen), backing, x + 276.0f, y + 10.0f);
         for (const auto& node : found->second)
-            if (node.hash == abi::CartPrice || node.hash == abi::CartTrade)
+            if (node.hash == price || node.hash == tradeIn)
                 SetCartPosition(Package(screen), node.hash, node.anchorX, y, true);
-        for (const auto id : {abi::CartName, abi::CartPrice, abi::CartTrade, abi::CartCheck, abi::CartBacking})
-            SetCartVisibility(Package(screen), id, true);
+        for (const auto id : {name, price, tradeIn, check}) SetCartVisibility(Package(screen), id, true);
+        SetCartVisibility(Package(screen), backing, index == selected);
+        package.AnimateObject(check, item.checked ? abi::CartChecked : abi::CartUnchecked, false);
     }
-    if (item) package.AnimateObject(abi::CartCheck, checked ? abi::CartChecked : abi::CartUnchecked, false);
 }
 
 const char* CShop::GetPackageName(void* screen)

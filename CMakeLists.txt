@@ -550,6 +550,9 @@ set(CPA_GAME_SOURCES
         src/weapon/weapon_system.hpp
         src/weapon/weapon_system.cpp
         src/weapon/weapon_catalog.hpp
+        src/weapon/weapon_catalog.cpp
+        src/weapon/spike_strip_equipment.hpp
+        src/weapon/spike_strip_equipment.cpp
         src/weapon/equipment_profile.hpp
         src/weapon/equipment_profile.cpp
         src/weapon/equipment_shop.hpp
