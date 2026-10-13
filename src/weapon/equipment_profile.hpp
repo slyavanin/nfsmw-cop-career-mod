@@ -24,6 +24,7 @@ public:
     bool IsCurrent(const EquipmentCar& car);
     WeaponTier GetTier(const EquipmentCar& car);
     EquipmentPurchase Purchase(const EquipmentCar& car, WeaponTier tier);
+    bool Remove(const EquipmentCar& car);
     void OnNativeFileOpening(const char* path, bool written);
     void OnNativeFileClosed(const char* path, bool written);
     void OnCarRemoved(native::PlayerCarDatabase* database, std::uint32_t key);

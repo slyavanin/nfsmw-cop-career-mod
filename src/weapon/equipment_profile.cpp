@@ -244,6 +244,19 @@ EquipmentPurchase CEquipmentProfile::Purchase(const EquipmentCar& car, WeaponTie
     return EquipmentPurchase::Purchased;
 }
 
+bool CEquipmentProfile::Remove(const EquipmentCar& car)
+{
+    const ScopedCriticalSection guard(m_lock);
+    if (!Refresh() || !Matches(car) || !g_pGame->pCareer->HasActivePoliceCareer()) return false;
+    auto* entry = Find(car.car);
+    if (!entry) return true;
+    // Like stock performance replacement (0x7A4C93), retain only the selected
+    // level. Performance parts have no trade-in entry (0x7B58D5).
+    // Persist the empty slot together with the next native save.
+    *entry = {};
+    return true;
+}
+
 void CEquipmentProfile::OnCarRemoved(native::PlayerCarDatabase* database, std::uint32_t key)
 {
     const ScopedCriticalSection guard(m_lock);

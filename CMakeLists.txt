@@ -262,6 +262,9 @@ set(CPA_GAME_SOURCES
         src/ui/hud/race_hud.hpp
         src/ui/language/language.cpp
         src/ui/language/language.hpp
+        src/ui/shop/shop.cpp
+        src/ui/shop/shop.hpp
+        src/platform/mw05/shop.hpp
         src/ui/ui_system.hpp
 
         # game
