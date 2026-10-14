@@ -34,9 +34,9 @@ bool RoadblockEquipment::IsAvailable() const
         && nfs::IPursuitView::CanRequestEquipmentRoadblocks();
 }
 
-WeaponUseResult RoadblockEquipment::Deploy(WorldVehicleRef source, WeaponTier)
+WeaponUseResult RoadblockEquipment::Deploy(WorldVehicleRef source, WeaponTier tier)
 {
-    return Translate(g_pGame->pPursuit->pRoadblocks->Begin(source));
+    return Translate(g_pGame->pPursuit->pRoadblocks->Begin(source, GetTier(tier).uses));
 }
 
 WeaponUseResult RoadblockEquipment::PollDeployment(WorldVehicleRef, std::uint32_t elapsedMs)

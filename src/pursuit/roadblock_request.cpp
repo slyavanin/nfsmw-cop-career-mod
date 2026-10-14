@@ -99,7 +99,36 @@ bool RoadblockRequest::IsProtectedRoadblockActive() const
         pursuit.ReadRoadblockState(active, pending, deployed) && active;
 }
 
-RoadblockRequestResult RoadblockRequest::Begin(WorldVehicleRef source)
+bool RoadblockRequest::CanReplaceCurrentBlock(native::IPursuit* pursuit) const
+{
+    if (!pursuit || !m_ownedCurrentBlock || !m_protectedVehicleCount ||
+        m_ownedCurrentPursuit != reinterpret_cast<std::uintptr_t>(pursuit) ||
+        !m_countedRaceEvent || m_countedWorldGeneration != g_pGame->pWorld->GetGeneration() ||
+        !g_pGame->pRace->IsRaceActive() ||
+        g_pGame->pRace->GetRaceParameters() != m_countedRaceEvent ||
+        !IsProtectedRoadblockActive()) return false;
+    return game::GetField<native::IRoadBlock*>(pursuit, game::layout::PursuitCurrentRoadBlock) ==
+        m_ownedCurrentBlock;
+}
+
+void RoadblockRequest::RestoreDisplacedBlock()
+{
+    if (!m_displacedBlock) return;
+    if (IsContextValid())
+    {
+        auto* pursuit = g_pGame->pPursuit->GetActivePursuit().GetNativeObject();
+        if (pursuit && reinterpret_cast<std::uintptr_t>(pursuit) == m_ownedCurrentPursuit &&
+            !game::GetField<native::IRoadBlock*>(pursuit, game::layout::PursuitCurrentRoadBlock))
+        {
+            game::GetField<native::IRoadBlock*>(pursuit, game::layout::PursuitCurrentRoadBlock) =
+                m_displacedBlock;
+            NFSLog("equipment roadblock: previous current block restored after failed placement");
+        }
+    }
+    m_displacedBlock = nullptr;
+}
+
+RoadblockRequestResult RoadblockRequest::Begin(WorldVehicleRef source, std::uint32_t maximumRaceBlocks)
 {
     if (m_target.handle)
     {
@@ -123,9 +152,22 @@ RoadblockRequestResult RoadblockRequest::Begin(WorldVehicleRef source)
     int deployed = 0;
     if (!target.handle || !manager.IsValid() || !pursuit.ReadRoadblockState(active, pending, deployed))
         return RoadblockRequestResult::Denied;
-    if (active)
+    const auto raceEvent = g_pGame->pRace->IsRaceActive()
+        ? g_pGame->pRace->GetRaceParameters() : nullptr;
+    if (raceEvent != m_countedRaceEvent || m_countedWorldGeneration != g_pGame->pWorld->GetGeneration())
     {
-        NFSLog("equipment roadblock: request rejected (native roadblock already active for target pursuit)");
+        m_countedRaceEvent = raceEvent;
+        m_countedWorldGeneration = g_pGame->pWorld->GetGeneration();
+        m_placedRaceBlocks = 0;
+        m_ownedCurrentBlock = nullptr;
+        m_ownedCurrentPursuit = 0;
+    }
+    if (!maximumRaceBlocks ||
+        (raceEvent && m_placedRaceBlocks >= maximumRaceBlocks))
+        return RoadblockRequestResult::AlreadyActive;
+    if (active && !CanReplaceCurrentBlock(pursuit.GetNativeObject()))
+    {
+        NFSLog("equipment roadblock: request rejected (current block is not owned by this equipment)");
         return RoadblockRequestResult::AlreadyActive;
     }
     if (pending || manager.GetSupportRequestPursuit())
@@ -139,6 +181,7 @@ RoadblockRequestResult RoadblockRequest::Begin(WorldVehicleRef source)
     m_target = target;
     m_operation = status.operationId;
     m_pursuitIdentity = reinterpret_cast<std::uintptr_t>(pursuit.GetNativeObject());
+    m_maximumRaceBlocks = maximumRaceBlocks;
     m_age = 0;
     m_phase = RoadblockRequestPhase::Preparing;
     m_result = RoadblockRequestResult::Pending;
@@ -160,6 +203,16 @@ void RoadblockRequest::BeginManagerUpdate()
         m_protectedRaceEvent = nullptr;
         m_protectedOperation = 0;
         m_protectedRemovals = 0;
+    }
+    if (m_countedRaceEvent &&
+        (!g_pGame->pRace->IsRaceActive() ||
+         g_pGame->pRace->GetRaceParameters() != m_countedRaceEvent ||
+         m_countedWorldGeneration != g_pGame->pWorld->GetGeneration()))
+    {
+        m_countedRaceEvent = nullptr;
+        m_placedRaceBlocks = 0;
+        m_ownedCurrentBlock = nullptr;
+        m_ownedCurrentPursuit = 0;
     }
     if (m_result == RoadblockRequestResult::Pending && !IsContextValid())
         Finish(RoadblockRequestResult::Cancelled);
@@ -185,13 +238,28 @@ bool RoadblockRequest::TryConsume(native::IPursuit* pursuit, int& request)
     bool active = false, pending = false;
     int deployed = 0;
     if (!manager.IsValid() || manager.GetSupportRequestPursuit()) return true;
+    if (m_countedRaceEvent && m_placedRaceBlocks >= m_maximumRaceBlocks)
+    {
+        Finish(RoadblockRequestResult::AlreadyActive);
+        return true;
+    }
     if (!nfs::IPursuitView(pursuit).ReadRoadblockState(active, pending, deployed)) return true;
-    if (active || pending)
+    if (pending || (active && !CanReplaceCurrentBlock(pursuit)))
     {
         NFSLog(active ? "equipment roadblock: native roadblock became active before placement"
                       : "equipment roadblock: native request became pending before placement");
         Finish(active ? RoadblockRequestResult::AlreadyActive : RoadblockRequestResult::Busy);
         return true;
+    }
+    if (active)
+    {
+        // The old AIRoadBlock stays registered with AICopManager and remains
+        // attached to its cars. Only AIPursuit's single current pointer is
+        // released so both native request gates can admit another placement.
+        m_displacedBlock = game::GetField<native::IRoadBlock*>(
+            pursuit, game::layout::PursuitCurrentRoadBlock);
+        game::GetField<native::IRoadBlock*>(pursuit, game::layout::PursuitCurrentRoadBlock) = nullptr;
+        NFSLogAlways("equipment roadblock: previous race block retained; current slot released");
     }
     request = game::mw05::Pursuit::EquipmentRoadblockRequest;
     m_phase = RoadblockRequestPhase::Placing;
@@ -388,8 +456,15 @@ void RoadblockRequest::CompleteManagerUpdate()
             NFSLogAlways(message);
             m_lastAppearanceLog = now;
         }
-        if (m_postPlacementUpdates > 1 && active && trackedActive > 0)
+        auto* currentBlock = game::GetField<native::IRoadBlock*>(
+            pursuit.GetNativeObject(), game::layout::PursuitCurrentRoadBlock);
+        if (m_postPlacementUpdates > 1 && active && currentBlock != m_displacedBlock && trackedActive > 0)
         {
+            m_ownedCurrentBlock = currentBlock;
+            m_ownedCurrentPursuit = m_pursuitIdentity;
+            if (m_countedRaceEvent && m_countedRaceEvent == g_pGame->pRace->GetRaceParameters() &&
+                m_countedWorldGeneration == g_pGame->pWorld->GetGeneration())
+                ++m_placedRaceBlocks;
             g_pGame->pSound->GetRadio().QueueRoadblockReport(pursuit.GetNativeObject(), now);
             Finish(RoadblockRequestResult::Deployed);
             NFSLogAlways("equipment roadblock: active roadblock cars confirmed after world update");
@@ -411,6 +486,7 @@ void RoadblockRequest::Finish(RoadblockRequestResult result)
     m_placementThread = 0;
     if (result != RoadblockRequestResult::Deployed)
     {
+        RestoreDisplacedBlock();
         // Compare queue identity only; the pursuit may already have ended.
         // Only the Placing phase owns a native queue. No native +190 was set.
         if (m_phase == RoadblockRequestPhase::Placing)
@@ -423,6 +499,7 @@ void RoadblockRequest::Finish(RoadblockRequestResult result)
                 ? "equipment roadblock: native block accepted but no active cars appeared; charge retained"
                 : "equipment roadblock: placement failed; charge retained");
     }
+    else m_displacedBlock = nullptr;
     m_phase = RoadblockRequestPhase::None;
     m_result = result;
 }
@@ -442,6 +519,11 @@ void RoadblockRequest::ClearRequest()
     const auto operation = m_protectedOperation;
     const auto generation = m_protectedWorldGeneration;
     const auto removals = m_protectedRemovals;
+    const auto ownedBlock = m_ownedCurrentBlock;
+    const auto ownedPursuit = m_ownedCurrentPursuit;
+    const auto countedRace = m_countedRaceEvent;
+    const auto countedGeneration = m_countedWorldGeneration;
+    const auto placedBlocks = m_placedRaceBlocks;
     *this = {};
     m_protectedVehicleCount = count;
     m_protectedPursuitIdentity = pursuit;
@@ -449,6 +531,11 @@ void RoadblockRequest::ClearRequest()
     m_protectedOperation = operation;
     m_protectedWorldGeneration = generation;
     m_protectedRemovals = removals;
+    m_ownedCurrentBlock = ownedBlock;
+    m_ownedCurrentPursuit = ownedPursuit;
+    m_countedRaceEvent = countedRace;
+    m_countedWorldGeneration = countedGeneration;
+    m_placedRaceBlocks = placedBlocks;
     for (std::uint32_t index = 0; index < count; ++index)
     {
         m_protectedVehicles[index] = protectedVehicles[index];

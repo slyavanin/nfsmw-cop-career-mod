@@ -190,6 +190,9 @@ inline constexpr std::size_t PursuitFormationAttemptCount = 0xBCu;
 inline constexpr std::size_t PursuitActiveFormation = 0xC0u;
 inline constexpr std::size_t PursuitActiveFormationTime = 0xC4u;
 inline constexpr std::size_t PursuitRoadBlockTimer = 0xC8u;
+// IPursuit secondary interface field read by GetRoadBlock (0x433980).
+// AIPursuit::AddRoadBlock (0x40AE30) writes this single current-block slot.
+inline constexpr std::size_t PursuitCurrentRoadBlock = 0x84u;
 inline constexpr std::size_t PursuitSpawnCopTimer = 0xCCu;
 inline constexpr std::size_t PursuitSpawnHelicopterTimer = 0xD0u;
 inline constexpr std::size_t PursuitTestForHelicopterSearch = 0xD4u;

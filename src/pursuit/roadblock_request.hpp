@@ -12,7 +12,7 @@ enum class RoadblockRequestPhase { None, Preparing, Placing };
 class RoadblockRequest final
 {
 public:
-    RoadblockRequestResult Begin(WorldVehicleRef source);
+    RoadblockRequestResult Begin(WorldVehicleRef source, std::uint32_t maximumRaceBlocks);
     RoadblockRequestResult Poll(std::uint32_t elapsedMs);
     bool TryConsume(native::IPursuit* pursuit, int& request);
     bool BeginPlacement(native::AICopManager* manager, native::IPursuit* pursuit, int request);
@@ -28,6 +28,8 @@ public:
 private:
     bool IsContextValid() const;
     bool IsProtectedRoadblockActive() const;
+    bool CanReplaceCurrentBlock(native::IPursuit* pursuit) const;
+    void RestoreDisplacedBlock();
     void ClearRequest();
     void Finish(RoadblockRequestResult result);
     WorldVehicleRef m_source{}, m_target{};
@@ -61,6 +63,13 @@ private:
     std::uint64_t m_protectedOperation = 0;
     std::uint32_t m_protectedWorldGeneration = 0;
     std::uint32_t m_protectedRemovals = 0;
+    native::IRoadBlock* m_ownedCurrentBlock = nullptr;
+    std::uintptr_t m_ownedCurrentPursuit = 0;
+    native::IRoadBlock* m_displacedBlock = nullptr;
+    native::GRaceParameters* m_countedRaceEvent = nullptr;
+    std::uint32_t m_countedWorldGeneration = 0;
+    std::uint32_t m_placedRaceBlocks = 0;
+    std::uint32_t m_maximumRaceBlocks = 0;
     bool m_despawnDeniedBeforeRemoval = false;
     std::uint32_t m_despawnGateThread = 0;
 };
