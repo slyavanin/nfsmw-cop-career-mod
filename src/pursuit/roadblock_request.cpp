@@ -15,6 +15,12 @@ namespace cpa
 namespace
 {
 constexpr std::uint32_t kPlacementTimeoutMs = 10000;
+constexpr std::uint32_t kPreviousFreeRoamBlockLifetimeMs = 60000;
+
+bool HasExpired(std::uint32_t now, std::uint32_t deadline)
+{
+    return deadline && static_cast<std::int32_t>(now - deadline) >= 0;
+}
 
 struct RoadblockCars final
 {
@@ -92,21 +98,19 @@ bool RoadblockRequest::IsProtectedRoadblockActive() const
     if (!status.IsActive() || status.operationId != m_protectedOperation ||
         reinterpret_cast<std::uintptr_t>(status.activePursuit) != m_protectedPursuitIdentity) return false;
     const auto pursuit = g_pGame->pPursuit->GetActivePursuit();
-    bool active = false, pending = false;
-    int deployed = 0;
     return pursuit.IsValid() &&
-        reinterpret_cast<std::uintptr_t>(pursuit.GetNativeObject()) == m_protectedPursuitIdentity &&
-        pursuit.ReadRoadblockState(active, pending, deployed) && active;
+        reinterpret_cast<std::uintptr_t>(pursuit.GetNativeObject()) == m_protectedPursuitIdentity;
 }
 
 bool RoadblockRequest::CanReplaceCurrentBlock(native::IPursuit* pursuit) const
 {
     if (!pursuit || !m_ownedCurrentBlock || !m_protectedVehicleCount ||
         m_ownedCurrentPursuit != reinterpret_cast<std::uintptr_t>(pursuit) ||
-        !m_countedRaceEvent || m_countedWorldGeneration != g_pGame->pWorld->GetGeneration() ||
-        !g_pGame->pRace->IsRaceActive() ||
-        g_pGame->pRace->GetRaceParameters() != m_countedRaceEvent ||
         !IsProtectedRoadblockActive()) return false;
+    if (m_countedRaceEvent &&
+        (!g_pGame->pRace->IsRaceActive() ||
+         g_pGame->pRace->GetRaceParameters() != m_countedRaceEvent ||
+         m_countedWorldGeneration != g_pGame->pWorld->GetGeneration())) return false;
     return game::GetField<native::IRoadBlock*>(pursuit, game::layout::PursuitCurrentRoadBlock) ==
         m_ownedCurrentBlock;
 }
@@ -194,8 +198,6 @@ RoadblockRequestResult RoadblockRequest::Begin(WorldVehicleRef source, std::uint
 void RoadblockRequest::BeginManagerUpdate()
 {
     m_inManagerUpdate = true;
-    m_despawnDeniedBeforeRemoval = false;
-    m_despawnGateThread = 0;
     if (m_protectedVehicleCount && !IsProtectedRoadblockActive())
     {
         m_protectedVehicleCount = 0;
@@ -203,6 +205,35 @@ void RoadblockRequest::BeginManagerUpdate()
         m_protectedRaceEvent = nullptr;
         m_protectedOperation = 0;
         m_protectedRemovals = 0;
+    }
+    else if (m_protectedVehicleCount && !m_protectedRaceEvent)
+    {
+        // A retired free-roam block gets the normal manager cleanup after its
+        // grace period. Compact only tracked entries; never free native objects.
+        const auto now = GetTickCount();
+        const auto roster = nfs::CAICopManager::Get().GetPoliceVehicleRoster();
+        std::uint32_t retained = 0;
+        std::uint32_t expired = 0;
+        for (std::uint32_t index = 0; index < m_protectedVehicleCount; ++index)
+        {
+            if (HasExpired(now, m_protectedVehicleExpiry[index]))
+            {
+                ++expired;
+                continue;
+            }
+            if (!roster.Contains(m_protectedVehicles[index])) continue;
+            const nfs::IVehicleView vehicle(m_protectedVehicles[index]);
+            if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed() ||
+                vehicle.GetSimable().GetHandle() != m_protectedReferences[index].handle) continue;
+            m_protectedVehicles[retained] = m_protectedVehicles[index];
+            m_protectedReferences[retained] = m_protectedReferences[index];
+            m_protectedVehicleBlocks[retained] = m_protectedVehicleBlocks[index];
+            m_protectedVehicleExpiry[retained] = m_protectedVehicleExpiry[index];
+            ++retained;
+        }
+        m_protectedVehicleCount = retained;
+        if (expired)
+            NFSLogAlways("equipment roadblock: previous free-roam cars released to native cleanup");
     }
     if (m_countedRaceEvent &&
         (!g_pGame->pRace->IsRaceActive() ||
@@ -259,7 +290,7 @@ bool RoadblockRequest::TryConsume(native::IPursuit* pursuit, int& request)
         m_displacedBlock = game::GetField<native::IRoadBlock*>(
             pursuit, game::layout::PursuitCurrentRoadBlock);
         game::GetField<native::IRoadBlock*>(pursuit, game::layout::PursuitCurrentRoadBlock) = nullptr;
-        NFSLogAlways("equipment roadblock: previous race block retained; current slot released");
+        NFSLogAlways("equipment roadblock: previous block retained; current slot released");
     }
     request = game::mw05::Pursuit::EquipmentRoadblockRequest;
     m_phase = RoadblockRequestPhase::Placing;
@@ -302,14 +333,8 @@ bool RoadblockRequest::BeginPlacement(native::AICopManager* manager, native::IPu
     return true;
 }
 
-bool RoadblockRequest::AllowVehicleSpawning(void* service, bool isDespawn, bool nativeResult, const void* caller)
+bool RoadblockRequest::AllowVehicleSpawning(void* service, bool isDespawn, bool nativeResult)
 {
-    if (isDespawn && m_protectedVehicleCount &&
-        reinterpret_cast<std::uintptr_t>(caller) == GameMemory::Rebase(game::mw05::Pursuit::ManagerDespawnGateReturn))
-    {
-        m_despawnDeniedBeforeRemoval = !nativeResult;
-        m_despawnGateThread = GetCurrentThreadId();
-    }
     if (isDespawn && m_nativePlaced && m_result == RoadblockRequestResult::Pending &&
         m_phase == RoadblockRequestPhase::Placing)
     {
@@ -327,29 +352,20 @@ bool RoadblockRequest::AllowVehicleSpawning(void* service, bool isDespawn, bool 
 
 bool RoadblockRequest::ProtectRoadblockVehicle(native::AICopManager* manager, native::IVehicle* vehicle)
 {
-    const bool deniedByNativeGate = m_despawnDeniedBeforeRemoval;
-    const bool sameThread = m_despawnGateThread == GetCurrentThreadId();
-    m_despawnDeniedBeforeRemoval = false;
-    m_despawnGateThread = 0;
     const auto currentManager = nfs::CAICopManager::Get();
-    // After an arrest, native cleanup can enter this branch for reasons other
-    // than the spawn gate. Keep race-owned cars until the race itself ends.
-    if ((!deniedByNativeGate && !m_protectedRaceEvent) || !sameThread || !vehicle ||
-        !IsProtectedRoadblockActive() ||
+    // The manager can reach this cleanup branch without the despawn gate.
+    // Keep exact tracked cars until their race ends or their free-roam grace
+    // period expires, regardless of the branch that selected them.
+    if (!vehicle || !IsProtectedRoadblockActive() ||
         currentManager.GetNativeObject() != manager) return false;
     if (!currentManager.GetPoliceVehicleRoster().Contains(vehicle)) return false;
     for (std::uint32_t index = 0; index < m_protectedVehicleCount; ++index)
         if (m_protectedVehicles[index] == vehicle)
         {
+            if (HasExpired(GetTickCount(), m_protectedVehicleExpiry[index])) return false;
             const nfs::IVehicleView view(vehicle);
             if (!view.IsValid() || !view.IsActive() || view.IsDestroyed()) return false;
             if (view.GetSimable().GetHandle() != m_protectedReferences[index].handle) return false;
-            if (!m_protectedRaceEvent)
-            {
-                const auto ai = view.GetAIVehiclePtr();
-                if (!ai.HasGoal(nfs::AIGoal::StaticRoadBlock) &&
-                    !ai.HasAction(nfs::AIAction::StaticRoadBlock)) return false;
-            }
             ++m_protectedRemovals;
             if (m_protectedRemovals == 1 || m_protectedRemovals % 300 == 0)
             {
@@ -387,16 +403,23 @@ void RoadblockRequest::CompletePlacement(bool placed)
             }
         const auto raceEvent = g_pGame->pRace->IsRaceActive()
             ? g_pGame->pRace->GetRaceParameters() : nullptr;
-        if (!raceEvent || raceEvent != m_protectedRaceEvent ||
-            m_protectedWorldGeneration != g_pGame->pWorld->GetGeneration())
+        if (raceEvent != m_protectedRaceEvent ||
+            m_protectedWorldGeneration != g_pGame->pWorld->GetGeneration() ||
+            (!raceEvent && (m_protectedPursuitIdentity != m_pursuitIdentity ||
+                            m_protectedOperation != m_operation)))
             m_protectedVehicleCount = 0;
+        auto* placedBlock = game::GetField<native::IRoadBlock*>(
+            reinterpret_cast<native::IPursuit*>(m_pursuitIdentity),
+            game::layout::PursuitCurrentRoadBlock);
         for (std::uint32_t index = 0; index < m_placementVehicleCount; ++index)
         {
             if (m_protectedVehicleCount == sizeof(m_protectedVehicles) / sizeof(m_protectedVehicles[0])) break;
             const auto handle = nfs::IVehicleView(m_placementVehicles[index]).GetSimable().GetHandle();
             if (!handle) continue;
             m_protectedVehicles[m_protectedVehicleCount] = m_placementVehicles[index];
-            m_protectedReferences[m_protectedVehicleCount++] = {handle, g_pGame->pWorld->GetGeneration()};
+            m_protectedReferences[m_protectedVehicleCount] = {handle, g_pGame->pWorld->GetGeneration()};
+            m_protectedVehicleBlocks[m_protectedVehicleCount] = placedBlock;
+            m_protectedVehicleExpiry[m_protectedVehicleCount++] = 0;
         }
         m_protectedPursuitIdentity = m_pursuitIdentity;
         m_protectedRaceEvent = raceEvent;
@@ -460,6 +483,15 @@ void RoadblockRequest::CompleteManagerUpdate()
             pursuit.GetNativeObject(), game::layout::PursuitCurrentRoadBlock);
         if (m_postPlacementUpdates > 1 && active && currentBlock != m_displacedBlock && trackedActive > 0)
         {
+            if (!m_protectedRaceEvent && m_displacedBlock)
+            {
+                const auto expiresAt = now + kPreviousFreeRoamBlockLifetimeMs;
+                for (std::uint32_t index = 0; index < m_protectedVehicleCount; ++index)
+                    if (m_protectedVehicleBlocks[index] == m_displacedBlock &&
+                        !m_protectedVehicleExpiry[index])
+                        m_protectedVehicleExpiry[index] = expiresAt;
+                NFSLogAlways("equipment roadblock: previous free-roam car protection expires in 60 seconds");
+            }
             m_ownedCurrentBlock = currentBlock;
             m_ownedCurrentPursuit = m_pursuitIdentity;
             if (m_countedRaceEvent && m_countedRaceEvent == g_pGame->pRace->GetRaceParameters() &&
@@ -508,11 +540,15 @@ void RoadblockRequest::ClearRequest()
 {
     native::IVehicle* protectedVehicles[32]{};
     WorldVehicleRef protectedReferences[32]{};
+    native::IRoadBlock* protectedBlocks[32]{};
+    std::uint32_t protectedExpiry[32]{};
     const auto count = m_protectedVehicleCount;
     for (std::uint32_t index = 0; index < count; ++index)
     {
         protectedVehicles[index] = m_protectedVehicles[index];
         protectedReferences[index] = m_protectedReferences[index];
+        protectedBlocks[index] = m_protectedVehicleBlocks[index];
+        protectedExpiry[index] = m_protectedVehicleExpiry[index];
     }
     const auto pursuit = m_protectedPursuitIdentity;
     const auto raceEvent = m_protectedRaceEvent;
@@ -540,6 +576,8 @@ void RoadblockRequest::ClearRequest()
     {
         m_protectedVehicles[index] = protectedVehicles[index];
         m_protectedReferences[index] = protectedReferences[index];
+        m_protectedVehicleBlocks[index] = protectedBlocks[index];
+        m_protectedVehicleExpiry[index] = protectedExpiry[index];
     }
 }
 

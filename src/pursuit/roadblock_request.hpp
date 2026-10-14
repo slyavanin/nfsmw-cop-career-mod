@@ -16,7 +16,7 @@ public:
     RoadblockRequestResult Poll(std::uint32_t elapsedMs);
     bool TryConsume(native::IPursuit* pursuit, int& request);
     bool BeginPlacement(native::AICopManager* manager, native::IPursuit* pursuit, int request);
-    bool AllowVehicleSpawning(void* service, bool isDespawn, bool nativeResult, const void* caller);
+    bool AllowVehicleSpawning(void* service, bool isDespawn, bool nativeResult);
     bool ProtectRoadblockVehicle(native::AICopManager* manager, native::IVehicle* vehicle);
     void CompletePlacement(bool placed);
     void BeginManagerUpdate();
@@ -57,6 +57,8 @@ private:
     bool m_beforeSnapshotComplete = true;
     native::IVehicle* m_protectedVehicles[32]{};
     WorldVehicleRef m_protectedReferences[32]{};
+    native::IRoadBlock* m_protectedVehicleBlocks[32]{};
+    std::uint32_t m_protectedVehicleExpiry[32]{};
     std::uint32_t m_protectedVehicleCount = 0;
     std::uintptr_t m_protectedPursuitIdentity = 0;
     native::GRaceParameters* m_protectedRaceEvent = nullptr;
@@ -70,7 +72,5 @@ private:
     std::uint32_t m_countedWorldGeneration = 0;
     std::uint32_t m_placedRaceBlocks = 0;
     std::uint32_t m_maximumRaceBlocks = 0;
-    bool m_despawnDeniedBeforeRemoval = false;
-    std::uint32_t m_despawnGateThread = 0;
 };
 }

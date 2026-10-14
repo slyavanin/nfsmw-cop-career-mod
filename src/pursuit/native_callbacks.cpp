@@ -33,9 +33,8 @@ bool CPA_THISCALL CPlatformSystem::HookPlaceRoadblock(
 
 bool CPA_THISCALL CPlatformSystem::HookVehicleSpawningEnabled(void* service, bool isDespawn)
 {
-    const void* caller = __builtin_return_address(0);
     const bool nativeResult = g_pGame->pPlatform->GetHooks().m_pVehicleSpawningEnabled(service, isDespawn);
-    return g_pGame->pPursuit->pRoadblocks->AllowVehicleSpawning(service, isDespawn, nativeResult, caller);
+    return g_pGame->pPursuit->pRoadblocks->AllowVehicleSpawning(service, isDespawn, nativeResult);
 }
 
 bool CPA_CDECL CPlatformSystem::KeepRoadblockCar(native::AICopManager* manager, native::IVehicle* vehicle)
