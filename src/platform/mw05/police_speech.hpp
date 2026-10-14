@@ -1,11 +1,24 @@
 #pragma once
 #include "audio/speech/police_speech_events.hpp"
+#include "platform/native_function.hpp"
+#include "platform/calling_conventions.hpp"
+#include "platform/mw05/types.hpp"
 #include <array>
 
 namespace game::mw05
 {
 struct PoliceSpeech final
 {
+    // 7197F7..719816: StaticRoadblock_RBApproach submits {actor ID,
+    // roadblock has spike belts ? 2 : 1}. Reuse that payload for player belts,
+    // which are not owned by the native roadblock manager.
+    static constexpr std::uintptr_t SubmitAddress = 0x00713B20;
+    static constexpr std::uint8_t SubmitSignature[] = {0x64,0xA1,0,0,0,0,0x6A,0xFF,0x68,0x81,0,0x88,0};
+    static constexpr std::uintptr_t ApproachDescriptor = 0x00901D04;
+    static constexpr std::uintptr_t ApproachState = 0x00993C60;
+    static constexpr std::size_t ActorIdOffset = 0x0C;
+    static constexpr cpa::NativeFunction<void*(CPA_CDECL*)(unsigned, const std::uint32_t*, void*, void*,
+        cpa::native::EAXCop*)> Submit{SubmitAddress};
     static constexpr std::array<std::uint8_t, 8> VehicleDescriptionSignature = {
         0xA1,
         0x90,
@@ -347,6 +360,7 @@ struct PoliceSpeech final
         {"ImpactSide", 96, 0x719970u, 0x901F3Cu, 1, 1, true, ImpactSideSignature},
         {"ImpactTbone", 97, 0x719940u, 0x901F44u, 1, 1, true, ImpactTboneSignature},
         {"ArrestBullhorn", 77, 0x718E60u, 0x901D8Cu, 0, 0, false, ArrestBullhornSignature},
+        {"SpikeStripDeployed", 89, 0x7197D0u, ApproachDescriptor, 0, 1, false, RoadblockApproachSignature},
     };
     static_assert(sizeof(Reports) / sizeof(*Reports) == static_cast<unsigned>(cpa::nfs::PoliceSpeechEvent::Count));
 };

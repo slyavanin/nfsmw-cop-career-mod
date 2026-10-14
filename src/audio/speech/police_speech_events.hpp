@@ -45,6 +45,7 @@ enum class PoliceSpeechEvent : std::uint8_t
     ImpactSide,
     ImpactTbone,
     ArrestBullhorn,
+    SpikeStripDeployed,
     Count
 };
 

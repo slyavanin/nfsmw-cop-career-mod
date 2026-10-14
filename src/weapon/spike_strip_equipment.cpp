@@ -24,7 +24,33 @@ WeaponUseResult SpikeStripEquipment::Deploy(WorldVehicleRef source, WeaponTier)
     auto strip = nfs::SpikeStrip::CreateBehind(*position, heading);
     if (!strip.IsActive()) return WeaponUseResult::PlacementFailed;
     *free = {strip, 0};
+    const auto player = g_pGame->pWorld->TrackVehicle(g_pGame->pPlayer->GetSimable().GetVehicle());
+    if (source.handle == player.handle && source.generation == player.generation)
+    {
+        auto& radio = g_pGame->pSound->GetRadio();
+        radio.QueueReport(nfs::PoliceSpeechEvent::SpikeStripDeployed, radio.GetContextPursuit(), GetTickCount());
+    }
     return WeaponUseResult::Deployed;
+}
+
+bool SpikeStripEquipment::FindAvoidanceTarget(const Vector3& position, const Vector3& heading, float speed,
+    const Vector3& destination, Vector3& target) const
+{
+    bool found = false;
+    float nearest = 0.0f;
+    for (const auto& deployment : m_deployments)
+    {
+        Vector3 candidate{};
+        float distance = 0.0f;
+        if (deployment.strip.FindAvoidanceTarget(position, heading, speed, destination, candidate, distance)
+            && (!found || distance < nearest))
+        {
+            target = candidate;
+            nearest = distance;
+            found = true;
+        }
+    }
+    return found;
 }
 
 void SpikeStripEquipment::Update(std::uint32_t elapsedMs)

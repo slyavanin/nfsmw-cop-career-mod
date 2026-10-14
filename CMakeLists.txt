@@ -520,6 +520,9 @@ set(CPA_GAME_SOURCES
         src/race/racer_recovery.cpp
         src/race/racer_recovery.hpp
         src/race/racer_tire_damage.cpp
+        src/race/racer_spike_avoidance.cpp
+        src/race/racer_spike_avoidance.hpp
+        src/platform/mw05/racer_spike_avoidance.hpp
         src/race/racer_tire_damage.hpp
         src/race/racer_vehicle.cpp
         src/race/racer_vehicle.hpp

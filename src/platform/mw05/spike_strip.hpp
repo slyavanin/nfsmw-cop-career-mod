@@ -24,6 +24,10 @@ inline constexpr std::uintptr_t RetractAddress = 0x0066B3B0;
 inline constexpr std::uintptr_t DestroyAddress = 0x0067BC10;
 inline constexpr std::uintptr_t GroundAddress = 0x00789870;
 inline constexpr std::uintptr_t MatrixAddress = 0x006F1220;
+// Deploy uses this same ICollisionBody (+94) dimension query at 677726.
+inline constexpr std::uintptr_t DimensionsAddress = 0x00672630;
+inline constexpr std::uint8_t DimensionsSignature[] = {0x51,0x8B,0x41,0xA0,0x83,0xC1,0xA0,0xFF,0x50,0x40};
+inline constexpr std::size_t CollisionBodyOffset = 0x94;
 inline constexpr std::uintptr_t Vtable = 0x008A9D80;
 inline constexpr std::size_t InterfaceOffset = 0xE4;
 // 6FC693 registers the primary object; 6F6610 unregisters it. Entries are
@@ -51,4 +55,6 @@ inline constexpr NativeFunction<bool(CPA_THISCALL*)(GroundQuery*, const Vector3*
     FindGround{GroundAddress};
 inline constexpr NativeFunction<Matrix*(CPA_CDECL*)(Matrix*, const Vector3*, const Vector3*)>
     MakeMatrix{MatrixAddress};
+inline constexpr NativeFunction<void(CPA_THISCALL*)(void*, Vector3*)>
+    GetDimensions{DimensionsAddress};
 } // namespace cpa::nfs::mw05::spike_strip

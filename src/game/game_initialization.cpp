@@ -4,6 +4,7 @@
 #include "race/racer_catchup.hpp"
 #include "race/racer_recovery.hpp"
 #include "race/racer_tire_damage.hpp"
+#include "race/racer_spike_avoidance.hpp"
 #include "pursuit/police_pursuit_intro.hpp"
 #include "race/frontend/race_results.hpp"
 #include "ui/frontend/pause_menu.hpp"
@@ -260,6 +261,10 @@ void CGame::InitializeMinimap()
 
 void CGame::InitializeRaceVehicles()
 {
+    if (nfs::RacerSpikeAvoidance::Install())
+        NFSLog("racer spike-strip avoidance installed");
+    else
+        NFSLogWarning("racer spike-strip avoidance profile mismatch or patch failure");
     pPlatform->GetHookInstaller().InstallRacerBustedUpdateRanksHook();
     pPlatform->GetHookInstaller().InstallVehicleForceStopOffHook();
     pPlatform->GetHookInstaller().InstallRacerDriveTaskArrestHook();

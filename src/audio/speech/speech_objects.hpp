@@ -99,6 +99,7 @@ public:
     bool SetupBullhorn() const;
     bool SupportsReport(const PoliceSpeechSpec& report) const;
     bool Report(const PoliceSpeechSpec& report, std::uint32_t argument, std::uint32_t secondArgument) const;
+    bool ReportSpikeStripDeployment() const;
     bool ReportLocation() const;
     bool ReportManeuver(EPoliceSuspectManeuver maneuver) const;
     bool RegainVisual() const;

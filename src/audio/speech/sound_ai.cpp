@@ -646,7 +646,8 @@ SpeechDelivery SoundAiFacade::DispatchPoliceReport(
     {
         return SpeechDelivery::QueueBusy;
     }
-    if (!actorView.Report(report, argument, secondArgument))
+    if (!(event == PoliceSpeechEvent::SpikeStripDeployed
+        ? actorView.ReportSpikeStripDeployment() : actorView.Report(report, argument, secondArgument)))
     {
         return SpeechDelivery::Unsupported;
     }

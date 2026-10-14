@@ -13,6 +13,8 @@ public:
     WeaponUseResult Deploy(WorldVehicleRef source, WeaponTier tier) override;
     void Update(std::uint32_t elapsedMs) override;
     void ResetWorld() override;
+    bool FindAvoidanceTarget(const Vector3& position, const Vector3& heading, float speed,
+        const Vector3& destination, Vector3& target) const;
 private:
     struct Deployment
     {

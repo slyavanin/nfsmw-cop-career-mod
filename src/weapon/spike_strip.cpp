@@ -2,6 +2,7 @@
 #include "platform/mw05/spike_strip.hpp"
 
 #include <cmath>
+#include <algorithm>
 
 namespace cpa::nfs
 {
@@ -39,6 +40,7 @@ bool SpikeStrip::IsAvailable()
            GameMemory::MatchesCode(Native::RetractAddress, Native::RetractSignature) &&
            GameMemory::MatchesCode(Native::DestroyAddress, Native::DestroySignature) &&
            GameMemory::MatchesCode(Native::GroundAddress, Native::GroundSignature) &&
+           GameMemory::MatchesCode(Native::DimensionsAddress, Native::DimensionsSignature) &&
            GameMemory::MatchesCode(Native::MatrixAddress, Native::MatrixSignature);
 }
 
@@ -72,7 +74,76 @@ SpikeStrip SpikeStrip::CreateBehind(const Vector3& position, const Vector3& head
         Native::Destroy(object, 1);
         return {};
     }
-    return SpikeStrip(object);
+    Vector3 dimensions{};
+    Native::GetDimensions(reinterpret_cast<std::uint8_t*>(object) - Native::InterfaceOffset
+        + Native::CollisionBodyOffset, &dimensions);
+    if (!std::isfinite(dimensions.x) || dimensions.x <= 0.0f)
+    {
+        Native::Retract(object);
+        Native::Destroy(object, 1);
+        return {};
+    }
+    SpikeStrip strip(object);
+    strip.m_position = {point.x, height, point.z};
+    strip.m_right = {transform.values[0], 0.0f, transform.values[2]};
+    const float rightLength = std::sqrt(strip.m_right.x * strip.m_right.x + strip.m_right.z * strip.m_right.z);
+    if (!std::isfinite(rightLength) || rightLength < 0.01f)
+    {
+        Native::Retract(object);
+        Native::Destroy(object, 1);
+        return {};
+    }
+    strip.m_right.x /= rightLength;
+    strip.m_right.z /= rightLength;
+    strip.m_forward = {-strip.m_right.z, 0.0f, strip.m_right.x};
+    strip.m_halfWidth = dimensions.x;
+    return strip;
+}
+
+bool SpikeStrip::FindAvoidanceTarget(const Vector3& position, const Vector3& heading, float speed,
+    const Vector3& destination, Vector3& target, float& distance) const
+{
+    if (!IsActive() || !std::isfinite(speed) || std::fabs(position.y - m_position.y) > 3.0f) return false;
+    const auto dot = [](const Vector3& a, const Vector3& b) { return a.x * b.x + a.z * b.z; };
+    const Vector3 offset{position.x - m_position.x, 0.0f, position.z - m_position.z};
+    const float longitudinal = dot(offset, m_forward);
+    const float lateral = dot(offset, m_right);
+    const Vector3 desired{destination.x - position.x, 0.0f, destination.z - position.z};
+    const float desiredForward = dot(desired, m_forward);
+    const float headingForward = dot(heading, m_forward);
+    float approach = headingForward;
+    float crossing = 0.0f;
+    // Predict along the unmodified racing line. Using only the current heading
+    // would drop the threat as soon as the evasive turn starts, causing weaving.
+    if (std::fabs(desiredForward) > 0.01f && longitudinal * desiredForward < 0.0f)
+    {
+        crossing = lateral - longitudinal * dot(desired, m_right) / desiredForward;
+        const float sideways = crossing - lateral;
+        distance = std::sqrt(longitudinal * longitudinal + sideways * sideways);
+        approach = desiredForward;
+    }
+    else
+    {
+        if (!std::isfinite(approach) || std::fabs(approach) < 0.2f) return false;
+        distance = -longitudinal / approach;
+        crossing = lateral + dot(heading, m_right) * distance;
+    }
+    // Two seconds' notice, including a generous minimum at low speed. Only
+    // hazards ahead on this level affect steering; an overpass is not a threat.
+    if (!std::isfinite(distance) || distance < 0.0f || distance > std::clamp(speed * 2.0f, 35.0f, 140.0f))
+        return false;
+    const float clearance = m_halfWidth + 3.5f;
+    if (!std::isfinite(crossing) || std::fabs(crossing) > clearance) return false;
+    const float side = lateral < 0.0f ? -1.0f : 1.0f;
+    // Reach the safe side BEFORE crossing the belt. A single waypoint beyond
+    // its end would cut diagonally over the spikes during a late deployment.
+    const float along = std::fabs(lateral) < clearance - 0.25f
+        ? std::copysign(std::min(std::fabs(longitudinal) * 0.5f, 6.0f), longitudinal)
+        : (approach < 0.0f ? -8.0f : 8.0f);
+    target = {m_position.x + m_right.x * side * clearance + m_forward.x * along,
+        destination.y,
+        m_position.z + m_right.z * side * clearance + m_forward.z * along};
+    return true;
 }
 
 bool SpikeStrip::IsActive() const
