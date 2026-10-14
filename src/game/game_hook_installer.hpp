@@ -55,6 +55,7 @@ public:
     bool InstallPursuitContingentPolicy();
     bool InstallReinforcementObservation();
     bool InstallPursuitSupportRequestHook();
+    bool InstallRoadblockPlacementHooks();
     bool InstallSoundAiSyncPursuitHook();
     bool InstallSoundAiUpdateVoiceActorsHook();
     bool InstallSoundAiUpdatePoliceVehiclesHook();

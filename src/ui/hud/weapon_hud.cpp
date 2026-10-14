@@ -44,14 +44,30 @@ void DrawCard(nfs::CFEngPackage& package, std::size_t slot, const WeaponHudState
     char uses[32]{};
     std::snprintf(uses, sizeof(uses), "%u/%u", state.remainingUses, state.maximumUses);
     std::string status;
-    if (state.pending)
+    if (state.pending && state.deployment.phase != EquipmentDeploymentPhase::None)
+    {
+        status = state.deployment.phase == EquipmentDeploymentPhase::Preparing
+            ? Text("PREPARING", L"ПОДГОТОВКА") : Text("DEPLOYING", L"РАЗВЁРТЫВАНИЕ");
+        char seconds[16]{};
+        std::snprintf(seconds, sizeof(seconds), " %u", (state.deployment.remainingMs + 999u) / 1000u);
+        status += seconds + Text("s", L"с");
+    }
+    else if (state.pending)
         status = Text("REQUESTED", L"ЗАПРОШЕНО");
     else if (state.feedback == WeaponUseResult::NoTarget)
         status = Text("NO TARGET", L"НЕТ ЦЕЛИ");
     else if (state.feedback == WeaponUseResult::DeploymentLimit)
         status = Text("BUSY", L"ЗАНЯТО");
+    else if (state.feedback == WeaponUseResult::AlreadyActive)
+        status = Text("BLOCK ACTIVE", L"ЗАСЛОН АКТИВЕН");
     else if (state.feedback == WeaponUseResult::PlacementFailed)
-        status = Text("DENIED", L"ОТКАЗ");
+        status = Text("FAILED", L"НЕ РАЗМЕЩЕНО");
+    else if (state.feedback == WeaponUseResult::Cancelled)
+        status = Text("CANCELLED", L"ОТМЕНЕНО");
+    else if (state.feedback == WeaponUseResult::NoResources)
+        status = Text("NO UNITS", L"НЕТ СИЛ");
+    else if (state.feedback == WeaponUseResult::Deployed)
+        status = Text("DEPLOYED", L"РАЗВЁРНУТО");
     else if (empty)
         status = Text("EMPTY", L"НЕТ ЗАРЯДОВ");
     else if (recharging)

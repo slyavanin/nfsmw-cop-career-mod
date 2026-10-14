@@ -13,6 +13,9 @@ WeaponUseResult Translate(RoadblockRequestResult result)
     case RoadblockRequestResult::Deployed: return WeaponUseResult::Deployed;
     case RoadblockRequestResult::NoTarget: return WeaponUseResult::NoTarget;
     case RoadblockRequestResult::Busy: return WeaponUseResult::DeploymentLimit;
+    case RoadblockRequestResult::AlreadyActive: return WeaponUseResult::AlreadyActive;
+    case RoadblockRequestResult::Cancelled: return WeaponUseResult::Cancelled;
+    case RoadblockRequestResult::NoResources: return WeaponUseResult::NoResources;
     default: return WeaponUseResult::PlacementFailed;
     }
 }
@@ -25,16 +28,34 @@ RoadblockEquipment::RoadblockEquipment()
 
 bool RoadblockEquipment::IsAvailable() const
 {
-    return nfs::IPursuitView::CanRequestEquipmentRoadblocks();
+    const auto& hooks = g_pGame->pPlatform->GetHooks();
+    return hooks.m_bCopManagerUpdateInstalled && hooks.m_bPursuitSupportRequestInstalled
+        && hooks.m_bRoadblockPlacementInstalled
+        && nfs::IPursuitView::CanRequestEquipmentRoadblocks();
 }
 
 WeaponUseResult RoadblockEquipment::Deploy(WorldVehicleRef source, WeaponTier)
 {
-    return Translate(m_request.Begin(source));
+    return Translate(g_pGame->pPursuit->pRoadblocks->Begin(source));
 }
 
 WeaponUseResult RoadblockEquipment::PollDeployment(WorldVehicleRef, std::uint32_t elapsedMs)
 {
-    return Translate(m_request.Poll(elapsedMs));
+    return Translate(g_pGame->pPursuit->pRoadblocks->Poll(elapsedMs));
+}
+
+EquipmentDeploymentStatus RoadblockEquipment::ReadDeploymentStatus() const
+{
+    const auto& request = *g_pGame->pPursuit->pRoadblocks;
+    EquipmentDeploymentPhase phase = EquipmentDeploymentPhase::None;
+    if (request.GetPhase() == RoadblockRequestPhase::Preparing) phase = EquipmentDeploymentPhase::Preparing;
+    if (request.GetPhase() == RoadblockRequestPhase::Placing) phase = EquipmentDeploymentPhase::Placing;
+    return {phase, request.GetRemainingMs()};
+}
+
+void RoadblockEquipment::ResetWorld()
+{
+    // World listeners run after native storage may already have disappeared.
+    g_pGame->pPursuit->pRoadblocks->ResetWorld();
 }
 }

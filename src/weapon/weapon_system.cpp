@@ -36,6 +36,7 @@ std::size_t CWeaponSystem::ReadPlayerHud(std::array<WeaponHudState, EquipmentSlo
             item = {state.tier, state.remainingUses, spec.uses, state.cooldownRemaining,
                 spec.cooldownMs, action, equipment.GetId(), state.pending,
                 state.feedbackRemaining ? state.feedback : WeaponUseResult::Unavailable};
+            if (state.pending) item.deployment = equipment.ReadDeploymentStatus();
             return state.tier != WeaponTier::None;
         }
         const auto tier = GetPlayerEquipmentTier(equipment.GetId());
@@ -129,11 +130,13 @@ void CWeaponSystem::Update()
             {
                 --state.remainingUses;
                 state.cooldownRemaining = equipment->GetTier(state.tier).cooldownMs;
+                state.feedback = result;
+                state.feedbackRemaining = 2000;
             }
             else
             {
                 state.feedback = result;
-                state.feedbackRemaining = 3000;
+                state.feedbackRemaining = 5000;
             }
         }
         if (!g_pGame->pWorld->ResolveVehicle(state.source).IsValid()) { state = {}; continue; }
@@ -167,7 +170,10 @@ void CWeaponSystem::Update()
             case WeaponUseResult::OutOfUses: reason = "uses exhausted for this driving session"; break;
             case WeaponUseResult::Cooldown: reason = "recharging"; break;
             case WeaponUseResult::DeploymentLimit: reason = "deployment limit reached"; break;
+            case WeaponUseResult::AlreadyActive: reason = "roadblock already active"; break;
             case WeaponUseResult::PlacementFailed: reason = "placement failed"; break;
+            case WeaponUseResult::Cancelled: reason = "request cancelled"; break;
+            case WeaponUseResult::NoResources: reason = "police capacity unavailable"; break;
             default: break;
             }
             char message[256]{};

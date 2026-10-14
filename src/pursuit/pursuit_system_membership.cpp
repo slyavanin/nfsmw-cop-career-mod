@@ -495,6 +495,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
     const auto copManager = g_pGame->pAI->GetCopManager(manager);
     if (!ArePoliceRuntimeHooksActive())
     {
+        m_roadblocks.Cancel();
         // Cancel the transient broker before the stock manager sees it.
         // Re-presenting an outgoing PlayerCar while GRaceStatus is loading
         // keeps the old AIPursuit activity alive and blocks world teardown.
@@ -559,7 +560,9 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
     {
         g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().SetNativePursuitRetention(false);
     }
+    m_roadblocks.BeginManagerUpdate();
     g_pGame->pPlatform->GetHooks().m_pCopManagerUpdate(manager);
+    m_roadblocks.CompleteManagerUpdate();
     m_targeting.ObserveRaceCopAssignments();
     m_backup.CompleteManagerObservation(manager);
 

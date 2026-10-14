@@ -224,7 +224,9 @@ void CRaceSystem::SynchronizeRaceLifecycle()
 
     // Restart can reuse both GRaceParameters and world vehicles. A new racing
     // interval, not pointer identity alone, owns the resolved-opponent records.
+    // Drop old roadblock protection even when the native event pointer is reused.
     // Release only our retained stops on vehicles in the new native roster.
+    g_pGame->pPursuit->pRoadblocks->ResetWorld();
     m_finishedVehicles.ReleaseForRace(race, *g_pGame->pWorld, g_pGame->pPlatform->GetHooks().m_pVehicleForceStopOff);
     g_pGame->pPursuit->ReleaseRaceArrests(race);
     m_race.BeginInterval(g_pGame->pCareer->GetPoliceCareerProfile().GetActiveIdentity());

@@ -388,7 +388,7 @@ void CSoundSystem::LogRadioUpdate(const RadioContext& context, const PoliceRadio
         char line[kLineCapacity]{};
         wsprintfA(
             line,
-            "native RoadblockFlow radio update invoked: " "pursuit=%p flow=%p flags=%08lX->%08lX",
+            "roadblock dispatcher reply attempted: " "pursuit=%p flow=%p flags=%08lX->%08lX",
             context.pursuit,
             update.roadblock.flow,
             update.roadblock.flagsBefore,

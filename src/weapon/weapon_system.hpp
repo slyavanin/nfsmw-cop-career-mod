@@ -16,6 +16,7 @@ struct WeaponHudState
     EquipmentId equipment = 0;
     bool pending = false;
     WeaponUseResult feedback = WeaponUseResult::Unavailable;
+    EquipmentDeploymentStatus deployment{};
 };
 
 class CWeaponSystem final : public IActionListener, public IWorldListener

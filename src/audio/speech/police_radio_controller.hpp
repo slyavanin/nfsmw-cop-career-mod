@@ -64,6 +64,12 @@ public:
     void SetPursuit(native::IPursuit* pursuit, bool active);
     void BeginTargetSwitch(native::IPursuit* currentPursuit, std::uint32_t now);
     void QueueRoadblockReport(native::IPursuit* pursuit, std::uint32_t now);
+    void QueueRoadblockRequest(native::IPursuit* pursuit, WorldVehicleRef target,
+        std::uint64_t operation, int deployed, std::uint32_t now);
+    void CancelRoadblockRequest(native::IPursuit* pursuit, WorldVehicleRef target, std::uint64_t operation);
+    void ObserveRoadblockReply(native::SpeechDispatcher* dispatcher, native::EAXCop* actor);
+    bool ShouldSuppressRoadblockRequest(native::EAXCop* actor) const;
+    bool ShouldSuppressRoadblockReply(native::EAXCop* actor) const;
     bool DispatchPoliceTactic(native::IActivity* activity, native::EAXCop* actor, std::uint32_t now);
     void QueueVehicleReport(native::IActivity* activity, std::uint32_t now);
     void QueueReport(
@@ -149,15 +155,26 @@ private:
     native::IPursuit* targetSwitchSourcePursuit_ = nullptr;
     std::uint32_t targetSwitchDeadline_ = 0;
     bool targetSwitchPending_ = false;
-    native::IPursuit* pendingRoadblockPursuit_ = nullptr;
-    std::uint32_t pendingRoadblockUntil_ = 0;
-    native::IPursuit* lastRoadblockPursuit_ = nullptr;
-    std::uint32_t lastRoadblockReportAt_ = 0;
+    struct RoadblockConversation
+    {
+        std::uintptr_t pursuit = 0; // Identity only; resolve from the current operation.
+        WorldVehicleRef target{};
+        std::uint64_t operation = 0;
+        std::uint32_t deadline = 0, retryAt = 0;
+        int baselineDeployed = 0;
+        bool deployed = false;
+        bool managerAccepted = false;
+        bool requestAccepted = false, replyAccepted = false;
+        bool finished = false;
+        const char* lastWaitReason = nullptr; // Static diagnostic text only.
+        int lastFocus = -1;
+    } roadblock_;
 
     void DeactivatePursuit();
     void ForgetOutcomeState();
     void ForgetTargetSwitch();
     void ForgetRoadblockReport();
+    bool IsCurrentRoadblockRequest() const;
     void QueuePursuitStartReport(native::IPursuit* pursuit, native::EAXCop* voiceActor);
 };
 } // namespace cpa

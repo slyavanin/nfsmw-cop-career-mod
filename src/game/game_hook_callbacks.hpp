@@ -20,6 +20,9 @@ struct GameHookCallbacks final
     bool (CPA_THISCALL*HookContingentUsesHeatBudget)(native::IPursuit* pursuit) = nullptr;
     PursuitCopRequestFn HookPursuitCopRequest = nullptr;
     PlacePursuitCopFn HookPlacePursuitCop = nullptr;
+    PlaceRoadblockFn HookPlaceRoadblock = nullptr;
+    VehicleSpawningEnabledFn HookVehicleSpawningEnabled = nullptr;
+    KeepRoadblockCarFn KeepRoadblockCar = nullptr;
     bool (CPA_THISCALL*HookBuildVehicleAudioSnapshot)(
         game::ActiveVehicleAudioComponent* component,
         game::VehicleAudioSnapshot* snapshot

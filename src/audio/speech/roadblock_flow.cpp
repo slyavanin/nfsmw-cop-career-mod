@@ -39,6 +39,12 @@ void RoadblockFlowView::Update() const
     GameMemory::GetVirtualFunction<Call>(m_object, game::slot::RoadblockFlowUpdate)(m_object);
 }
 
+void RoadblockFlowView::MarkRequestReported() const
+{
+    game::GetField<std::uint32_t>(m_object, game::layout::RoadblockFlowFlags) |=
+        game::layout::RoadblockFlowRequestReported;
+}
+
 bool StrategyFlowView::ReadStage(int& stage) const
 {
     if (!GameMemory::IsReadable(m_object, game::layout::StrategyFlowStage + sizeof(int)))

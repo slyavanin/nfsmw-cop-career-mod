@@ -10,7 +10,13 @@ namespace cpa
 {
 using EquipmentId = std::uint32_t; // Persistent nonzero ID; never use catalog indices in saves.
 enum class WeaponTier : std::uint8_t { None, Pro, SuperPro, Ultimate };
-enum class WeaponUseResult { Deployed, Pending, NoTarget, Unavailable, InvalidSource, NotEquipped, OutOfUses, Cooldown, DeploymentLimit, PlacementFailed };
+enum class WeaponUseResult { Deployed, Pending, NoTarget, Unavailable, InvalidSource, NotEquipped, OutOfUses, Cooldown, DeploymentLimit, AlreadyActive, PlacementFailed, Cancelled, NoResources };
+enum class EquipmentDeploymentPhase { None, Preparing, Placing };
+struct EquipmentDeploymentStatus
+{
+    EquipmentDeploymentPhase phase = EquipmentDeploymentPhase::None;
+    std::uint32_t remainingMs = 0;
+};
 struct WeaponTierSpec
 {
     std::uint32_t price; // Total investment; upgrading pays the difference.
@@ -52,6 +58,7 @@ public:
     virtual bool IsAvailable() const = 0;
     virtual WeaponUseResult Deploy(WorldVehicleRef source, WeaponTier tier) = 0;
     virtual WeaponUseResult PollDeployment(WorldVehicleRef, std::uint32_t) { return WeaponUseResult::Unavailable; }
+    virtual EquipmentDeploymentStatus ReadDeploymentStatus() const { return {}; }
     virtual void Update(std::uint32_t) {}
     // Called after the old native world may already have been destroyed.
     virtual void ResetWorld() {}

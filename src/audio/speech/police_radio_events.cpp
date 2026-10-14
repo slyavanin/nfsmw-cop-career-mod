@@ -62,6 +62,24 @@ void PoliceRadioController::ObserveNativeReport(
     std::uint32_t secondArgument
 )
 {
+    if (event == PoliceSpeechEvent::RoadblockRequest || event == PoliceSpeechEvent::RoadblockReminder)
+    {
+        // This exchange has its own identity and lifetime. Do not also retry
+        // its native request through the general observation queue.
+        if (IsCurrentRoadblockRequest()
+            && actor == g_pGame->pSound->GetPlayerVoice().GetVoiceActor()
+            && m_speech.HasPoliceReport(actor, event))
+        {
+            const auto context = m_speech.ReadRuntimeState(g_pGame->pSound->GetPlayerVoice().GetActivity());
+            if (context.readable && context.pursuit == GetContextPursuit() && context.aiPursuit == GetContextPursuit())
+            {
+                if (!roadblock_.requestAccepted)
+                    NFSLogAlways("roadblock conversation: native police request accepted by speech queue");
+                roadblock_.requestAccepted = true;
+            }
+        }
+        return;
+    }
     if (actor != g_pGame->pSound->GetPlayerVoice().GetVoiceActor() || !IsActive() || !BindReportIdentity(
             g_pGame->pSound->GetPlayerVoice().GetActivity()
         ))
@@ -151,6 +169,9 @@ void PoliceRadioController::SynchronizeReports(
         return;
     }
     const auto& spec = nfs::GetPoliceSpeechSpec(entry->event);
+    // Let an admitted player exchange finish before routine observations can
+    // refill the cop queue. Urgent events keep their existing priority.
+    if (spec.priority > 0 && roadblock_.pursuit && !roadblock_.finished) return;
     if (spec.priority > 0 && entry->event != PoliceSpeechEvent::VehicleDescription && nextReportAt_ && !
         PoliceReportQueue::IsDue(now, nextReportAt_))
     {

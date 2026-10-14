@@ -89,4 +89,20 @@ void EAXDispatchView::AcknowledgePursuit() const
     using Call = void(CPA_THISCALL*)(native::SpeechDispatcher*);
     GameMemory::GetRebasedFunction<Call>(game::address::function::EaxDispatchAcknowledgePursuit)(m_object);
 }
+
+bool EAXDispatchView::CanReplyRoadblock() const
+{
+    return IsValid() && GameMemory::MatchesCode(
+        game::address::function::EaxDispatchRoadblockReply,
+        profile::kExpectedEaxDispatchRoadblockReplyPrologue);
+}
+
+void EAXDispatchView::ReplyRoadblock(native::EAXCop* actor, bool pending) const
+{
+    // 71B06B/71B0E4: reporting cop, pending-placement selector, native subtype.
+    // 717740 consumes three arguments (ret 0xC), and reads location from actor.
+    using Call = void(CPA_THISCALL*)(native::SpeechDispatcher*, native::EAXCop*, bool, int);
+    GameMemory::GetRebasedFunction<Call>(game::address::function::EaxDispatchRoadblockReply)(
+        m_object, actor, pending, 0);
+}
 } // namespace cpa::nfs

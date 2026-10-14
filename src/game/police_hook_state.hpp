@@ -9,8 +9,13 @@ struct SPoliceHookState
     bool m_bPursuitContingentPolicyInstalled = false;
     hooks::PursuitCopRequestFn m_pPursuitCopRequest = nullptr;
     hooks::PlacePursuitCopFn m_pPlacePursuitCop = nullptr;
+    hooks::PlaceRoadblockFn m_pPlaceRoadblock = nullptr;
+    hooks::VehicleSpawningEnabledFn m_pVehicleSpawningEnabled = nullptr;
     void* m_pPursuitCopRequestTrampoline = nullptr;
     void* m_pPlacePursuitCopTrampoline = nullptr;
+    void* m_pPlaceRoadblockTrampoline = nullptr;
+    void* m_pVehicleSpawningEnabledTrampoline = nullptr;
+    void* m_pCopCleanupStub = nullptr;
     void* m_pOffRoadPerpetratorGuard = nullptr;
     bool m_bRacerDriveTaskArrestInstalled = false;
     bool m_bArrestedRacerMinimapInstalled = false;
@@ -71,6 +76,7 @@ struct SPoliceHookState
     bool m_bCopManagerUpdateInstalled = false;
     bool m_bCopManagerAddVehicleInstalled = false;
     bool m_bPursuitSupportRequestInstalled = false;
+    bool m_bRoadblockPlacementInstalled = false;
     bool m_bSoundAiSyncPursuitInstalled = false;
     bool m_bSoundAiUpdateVoiceActorsInstalled = false;
     bool m_bSoundAiUpdatePoliceVehiclesInstalled = false;

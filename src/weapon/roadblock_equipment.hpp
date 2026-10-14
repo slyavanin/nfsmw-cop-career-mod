@@ -12,8 +12,7 @@ public:
     bool IsAvailable() const override;
     WeaponUseResult Deploy(WorldVehicleRef source, WeaponTier tier) override;
     WeaponUseResult PollDeployment(WorldVehicleRef source, std::uint32_t elapsedMs) override;
-    void ResetWorld() override { m_request.ResetWorld(); }
-private:
-    RoadblockRequest m_request;
+    EquipmentDeploymentStatus ReadDeploymentStatus() const override;
+    void ResetWorld() override;
 };
 }

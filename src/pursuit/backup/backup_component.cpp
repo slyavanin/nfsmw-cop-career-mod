@@ -125,12 +125,14 @@ int BackupComponent::OnPursuitSupportRequest(native::IPursuit* pursuit)
 {
     // This hook is IPursuit::RequestRoadBlock, not the mobile support queue.
     // Never synthesize a roadblock to seed the first reinforcement.
-    const int result = g_pGame->pPlatform->GetHooks().m_pPursuitSupportRequest
+    int result = 0;
+    if (!g_pGame->pPursuit->pRoadblocks->TryConsume(pursuit, result))
+        result = g_pGame->pPlatform->GetHooks().m_pPursuitSupportRequest
                            ? g_pGame->pPlatform->GetHooks().m_pPursuitSupportRequest(pursuit)
                            : 0;
     if (result)
     {
-        g_pGame->pSound->GetRadio().QueueReport(nfs::PoliceSpeechEvent::RoadblockRequest, pursuit, GetTickCount());
+        g_pGame->pSound->GetRadio().QueueRoadblockReport(pursuit, GetTickCount());
     }
     return result;
 }

@@ -83,6 +83,7 @@ void CPursuitSystem::ReconcileWorldAvailability()
 
 void CPursuitSystem::Reset()
 {
+    m_roadblocks.Cancel();
     ClearStartPursuitRequest();
     m_targeting.ResetRaceCopAssignments();
     m_pursuit.Reset();

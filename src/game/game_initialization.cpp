@@ -203,6 +203,8 @@ bool CGame::InitializePursuit()
     {
         return false;
     }
+    // An unsupported placement hook disables only player roadblock equipment.
+    pPlatform->GetHookInstaller().InstallRoadblockPlacementHooks();
     if (!pPlatform->GetHookInstaller().InstallCopManagerAddVehicleHook())
     {
         return false;

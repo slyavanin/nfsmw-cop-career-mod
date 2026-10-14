@@ -36,6 +36,9 @@ GameHookCallbacks CPlatformSystem::CreateHookCallbacks()
     callbacks.HookContingentUsesHeatBudget = &HookContingentUsesHeatBudget;
     callbacks.HookPursuitCopRequest = &HookPursuitCopRequest;
     callbacks.HookPlacePursuitCop = &HookPlacePursuitCop;
+    callbacks.HookPlaceRoadblock = &HookPlaceRoadblock;
+    callbacks.HookVehicleSpawningEnabled = &HookVehicleSpawningEnabled;
+    callbacks.KeepRoadblockCar = &KeepRoadblockCar;
     callbacks.HookRacerBustedUpdateRanks = &HookRacerBustedUpdateRanks;
     callbacks.HookRacerDriveTaskUpdate = &HookRacerDriveTaskUpdate;
     callbacks.HookScriptSpawnCop = &HookScriptSpawnCop;

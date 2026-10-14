@@ -326,6 +326,8 @@ bool IPursuitView::CanRequestEquipmentRoadblocks()
 {
     using Layout = game::mw05::Pursuit;
     return GameMemory::MatchesCode(Layout::RoadblockGetter, Layout::RoadblockSignature) &&
+        GameMemory::MatchesCode(Layout::ManagerRoadblockRequestCall, Layout::ManagerRoadblockRequestSignature) &&
+        GameMemory::MatchesCode(Layout::ManagerRoadblockPlacementCall, Layout::ManagerRoadblockPlacementSignature) &&
         GameMemory::MatchesCode(Layout::RoadblockPendingGetter, Layout::RoadblockPendingSignature) &&
         GameMemory::MatchesCode(Layout::RoadblockCountGetter, Layout::RoadblockCountSignature) &&
         GameMemory::MatchesCode(Layout::RequestPendingRead, Layout::RequestPendingReadSignature);

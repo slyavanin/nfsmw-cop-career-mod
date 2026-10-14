@@ -82,9 +82,13 @@ struct SoundAiVisualContactUpdate
 
 struct SoundAiRoadblockUpdate
 {
+    int focus = -1;
+    const char* waitReason = "context-not-ready";
     bool attempted = false;
     bool invoked = false;
     bool pursuitContextMatched = false;
+    bool requestAccepted = false;
+    bool replyAccepted = false;
     native::RoadblockFlow* flow = nullptr;
     std::uint32_t flagsBefore = 0;
     std::uint32_t flagsAfter = 0;
@@ -203,6 +207,7 @@ public:
         std::uint32_t secondArgument = 0
     ) const;
     bool HasPoliceReport(native::EAXCop* actor, PoliceSpeechEvent event) const;
+    bool HasRoadblockReply(native::IActivity* activity) const;
     bool DispatchLocationReport(native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit) const;
     SoundAiBullhornUpdate DispatchBullhorn(
         native::IActivity* activity,
@@ -229,7 +234,9 @@ public:
         native::IPursuit* pursuit
     ) const;
     SoundAiBustedOutcomeUpdate DispatchAiPerpBustedOutcome(native::IActivity* activity, native::EAXCop* actor) const;
-    SoundAiRoadblockUpdate DispatchRoadblockReport(native::IActivity* activity, native::IPursuit* pursuit) const;
+    SoundAiRoadblockUpdate DispatchRoadblockReport(
+        native::IActivity* activity, native::EAXCop* actor, native::IPursuit* pursuit,
+        bool requestAccepted, bool replyAccepted, bool deployed, bool managerAccepted) const;
     bool ReferencesPursuit(native::IActivity* activity, native::IPursuit* pursuit) const;
 
 private:

@@ -308,7 +308,8 @@ inline constexpr std::uintptr_t SoundAiSetupFlowUpdate = 0x0071E3F0u;
 inline constexpr std::uintptr_t ClearPoliceSpeechQueue = 0x0070E570u;
 // SetupFlow state 2 asks the dispatcher to acknowledge the reporting unit.
 inline constexpr std::uintptr_t EaxDispatchAcknowledgePursuit = 0x00717500u;
-inline constexpr std::uintptr_t SoundAiRoadblockFlowUpdate = 0x00720090u;
+inline constexpr std::uintptr_t SoundAiRoadblockFlowUpdate = 0x007200B0u;
+inline constexpr std::uintptr_t EaxDispatchRoadblockReply = 0x00717740u;
 // Native MusicFlow mode transitions. TryStartPursuitMusic is the gameplay
 // controller's complete transition: it validates the current audio state,
 // clears the previous EA Trax/race event, then invokes MusicFlow's
@@ -485,7 +486,7 @@ inline constexpr std::uintptr_t EaxCop = 0x008B1FA0u;
 inline constexpr std::uintptr_t EaxDispatch = 0x008B1E18u;
 inline constexpr std::uintptr_t SetupFlow = 0x008B1EBCu;
 inline constexpr std::uintptr_t StrategyFlow = 0x008B1EE0u;
-inline constexpr std::uintptr_t RoadblockFlow = 0x008B259Cu;
+inline constexpr std::uintptr_t RoadblockFlow = 0x008B1F28u;
 inline constexpr std::uintptr_t MusicFlow = 0x00899B80u;
 inline constexpr std::uintptr_t PursuitInterface = 0x00892770u;
 inline constexpr std::uintptr_t PursuitListableInterface = 0x008928B4u;

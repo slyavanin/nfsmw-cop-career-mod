@@ -8,6 +8,7 @@
 #include "platform/code_patch.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/mw05/executable_profile.hpp"
+#include "platform/mw05/pursuit.hpp"
 
 namespace cpa::hooks
 {
@@ -311,6 +312,85 @@ bool GameHookInstaller::InstallPursuitSupportRequestHook()
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
     m_hooks.m_bPursuitSupportRequestInstalled = true;
     NFSLog("native IPursuit reinforcement-request bridge installed");
+    return true;
+}
+
+bool GameHookInstaller::InstallRoadblockPlacementHooks()
+{
+    if (m_hooks.m_bRoadblockPlacementInstalled) return true;
+    using Layout = game::mw05::Pursuit;
+    if (!m_callbacks.HookPlaceRoadblock || !m_callbacks.HookVehicleSpawningEnabled ||
+        !m_callbacks.KeepRoadblockCar ||
+        !GameMemory::MatchesCode(Layout::ManagerRoadblockPlacementCall, Layout::ManagerRoadblockPlacementSignature) ||
+        !GameMemory::MatchesCode(Layout::ManagerPlaceRoadblock, Layout::ManagerPlaceRoadblockSignature) ||
+        !GameMemory::MatchesCode(Layout::ManagerCopCleanupBranch, Layout::ManagerCopCleanupSignature) ||
+        !GameMemory::MatchesCode(Layout::ManagerRemoveCop, Layout::ManagerRemoveCopSignature))
+    {
+        NFSLogWarning("roadblock placement signature mismatch; player roadblock equipment disabled");
+        return false;
+    }
+    auto* gate = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(Layout::VehicleSpawningEnabled));
+    auto** gateSlot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::CopSpawnService) +
+                                              game::slot::CopManagerVehicleSpawningEnabled * sizeof(void*));
+    if (!GameMemory::IsReadable(gateSlot) || *gateSlot != gate ||
+        (!m_hooks.m_pVehicleSpawningEnabled &&
+         !GameMemory::MatchesBytes(gate, Layout::VehicleSpawningEnabledSignature)))
+    {
+        NFSLogWarning("cop spawning gate signature mismatch; player roadblock equipment disabled");
+        return false;
+    }
+    if (!m_hooks.m_pVehicleSpawningEnabled && !CodePatcher::InstallDetour(
+        gate, sizeof(Layout::VehicleSpawningEnabledSignature), m_callbacks.HookVehicleSpawningEnabled,
+        m_hooks.m_pVehicleSpawningEnabled, m_hooks.m_pVehicleSpawningEnabledTrampoline))
+    {
+        NFSLogWarning("cop spawning gate hook unavailable; player roadblock equipment disabled");
+        return false;
+    }
+    auto* placement = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(Layout::ManagerPlaceRoadblock));
+    if (!CodePatcher::InstallDetour(
+        placement, sizeof(Layout::ManagerPlaceRoadblockSignature), m_callbacks.HookPlaceRoadblock,
+        m_hooks.m_pPlaceRoadblock, m_hooks.m_pPlaceRoadblockTrampoline))
+    {
+        // The installed gate hook delegates unchanged without a placement scope.
+        NFSLogWarning("roadblock placement hook unavailable; player roadblock equipment disabled");
+        return false;
+    }
+    auto* cleanup = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(Layout::ManagerCopCleanupBranch));
+    auto* stub = static_cast<std::uint8_t*>(VirtualAlloc(
+        nullptr, sizeof(game::mw05::PursuitHooks::CopCleanupStub),
+        MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    if (!stub)
+    {
+        NFSLogWarning("cop cleanup hook allocation failed; player roadblock equipment disabled");
+        return false;
+    }
+    using Stub = game::mw05::PursuitHooks;
+    static_assert(sizeof(Stub::CopCleanupStub) ==
+                  Stub::CopCleanupContinueJumpOffset + x86::RelativeBranchSize);
+    std::memcpy(stub, Stub::CopCleanupStub, sizeof(Stub::CopCleanupStub));
+    const auto predicate = reinterpret_cast<std::uintptr_t>(m_callbacks.KeepRoadblockCar);
+    std::memcpy(stub + Stub::CopCleanupPredicateOffset, &predicate, sizeof(predicate));
+    CodePatcher::WriteRelativeJump(
+        stub + Stub::CopCleanupSkipJumpOffset,
+        reinterpret_cast<void*>(GameMemory::Rebase(Layout::ManagerCopCleanupSkip)));
+    auto* removalCall = stub + Stub::CopCleanupRemovalCallOffset;
+    const auto displacement = static_cast<std::int32_t>(
+        GameMemory::Rebase(Layout::ManagerRemoveCop) -
+        reinterpret_cast<std::uintptr_t>(removalCall + x86::RelativeBranchSize));
+    std::memcpy(removalCall + x86::RelativeDisplacementOffset, &displacement, sizeof(displacement));
+    CodePatcher::WriteRelativeJump(
+        stub + Stub::CopCleanupContinueJumpOffset,
+        reinterpret_cast<void*>(GameMemory::Rebase(Layout::ManagerCopCleanupContinue)));
+    FlushInstructionCache(GetCurrentProcess(), stub, sizeof(Stub::CopCleanupStub));
+    if (!CodePatcher::RedirectJump(cleanup, stub, sizeof(Layout::ManagerCopCleanupSignature)))
+    {
+        VirtualFree(stub, 0, MEM_RELEASE);
+        NFSLogWarning("cop cleanup hook unavailable; player roadblock equipment disabled");
+        return false;
+    }
+    m_hooks.m_pCopCleanupStub = stub;
+    m_hooks.m_bRoadblockPlacementInstalled = true;
+    NFSLog("scoped native roadblock placement hooks installed");
     return true;
 }
 } // namespace cpa::hooks
