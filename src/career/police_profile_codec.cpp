@@ -91,7 +91,7 @@ bool DecodeState(
     }
     else if (size == sizeof(SVehicleSidecarFile))
     {
-        vehicleRecord = {};
+        vehicleRecord = SVehicleSidecarFile{};
         reader.Value("PoliceCareer", vehicleRecord);
     }
     else if (size == sizeof(SExperienceSidecarFile))
