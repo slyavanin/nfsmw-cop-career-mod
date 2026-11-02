@@ -1,4 +1,5 @@
 #include "ui/hud/police_hud.hpp"
+#include "ui/hud/weapon_hud.hpp"
 #include "game/game.hpp"
 
 #include <cstddef>
@@ -124,9 +125,8 @@ bool CPoliceHUD::UpdateTargetPanel(nfs::CHudWidgetArray& hud, const SPoliceHUDPa
     }
     if (!m_state.m_bCustomPackageLogged)
     {
-        g_pGame->pPlatform->pLogger->Write(
-            "CopPlayerHUD graphical target group connected to stock pursuit board",
-            true
+        NFSLogAlways(
+            "CopPlayerHUD graphical target group connected to stock pursuit board"
         );
         m_state.m_bCustomPackageLogged = true;
     }
@@ -328,6 +328,7 @@ void CPoliceHUD::HideTargetPanel(nfs::CHudWidgetArray&)
 
 void CPoliceHUD::HideCustomTargetPanel()
 {
+    WeaponHUD::Hide();
     HidePursuitRequest();
     HideRacePanel();
     // Native 0x00514C70 recursively hides type-5 children. Resolve afresh even
@@ -420,7 +421,7 @@ bool CPoliceHUD::ShowArrestExperience(nfs::CHudWidgetArray& hud)
     // A missing HUD or a terminal higher-priority message must not strand results.
     if (now - m_arrestNoticeAt >= kArrestNoticeTimeoutMs)
     {
-        g_pGame->pPlatform->pLogger->Write("Police arrest XP notification unavailable", true);
+        NFSLogAlways("Police arrest XP notification unavailable");
         m_arrestNotices.pop_front();
         m_arrestNoticeWaiting = false;
     }

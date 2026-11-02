@@ -3,11 +3,15 @@
 
 #include <windows.h>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 
 #include "platform/game_memory.hpp"
 #include "platform/mw05/native.hpp"
 #include "pursuit/pursuit.hpp"
 #include "vehicle/vehicle.hpp"
+#include "game/game.hpp"
+#include "platform/logger.hpp"
 
 namespace cpa
 {
@@ -15,8 +19,7 @@ namespace
 {
 constexpr std::uint32_t kBustedOutcomeHoldMilliseconds = 12000u;
 constexpr std::uint32_t kTargetSwitchHoldMilliseconds = 5000u;
-constexpr std::uint32_t kRoadblockReportTimeoutMilliseconds = 2500u;
-constexpr std::uint32_t kRoadblockReportDedupeMilliseconds = 8000u;
+constexpr std::uint32_t kRoadblockReportTimeoutMilliseconds = 30000u;
 
 bool IsDeadlinePending(std::uint32_t deadline, std::uint32_t now)
 {
@@ -46,6 +49,7 @@ void PoliceRadioController::BeginTargetSwitch(native::IPursuit* currentPursuit, 
     targetSwitchSourcePursuit_ = currentPursuit;
     targetSwitchDeadline_ = now + kTargetSwitchHoldMilliseconds;
     targetSwitchPending_ = true;
+    ForgetRoadblockReport();
     ResetReports();
     tacticPursuit_ = nullptr;
     describedVehicleHandle_ = 0;
@@ -57,17 +61,93 @@ void PoliceRadioController::BeginTargetSwitch(native::IPursuit* currentPursuit, 
 
 void PoliceRadioController::QueueRoadblockReport(native::IPursuit* pursuit, std::uint32_t now)
 {
-    if (!nfs::IPursuitView(pursuit).IsValid())
+    const auto status = g_pGame->pPursuit->ReadStatus();
+    const nfs::IPursuitView view(pursuit);
+    if (!status.IsActive() || status.activePursuit != pursuit || !view.IsValid() || targetSwitchPending_)
     {
         return;
     }
-    if (lastRoadblockPursuit_ == pursuit && static_cast<std::int32_t>(now - lastRoadblockReportAt_) < static_cast<
-            std::int32_t>(kRoadblockReportDedupeMilliseconds))
+    const auto target = g_pGame->pWorld->TrackVehicle(nfs::ISimableView(status.activeTarget).GetVehicle());
+    bool active = false, pending = false;
+    int deployed = 0;
+    if (!target.handle || !view.ReadRoadblockState(active, pending, deployed)) return;
+    if (roadblock_.pursuit == reinterpret_cast<std::uintptr_t>(pursuit)
+        && roadblock_.operation == status.operationId && roadblock_.target.handle == target.handle
+        && roadblock_.target.generation == target.generation && (!roadblock_.finished || active))
     {
+        roadblock_.deployed |= active || deployed > roadblock_.baselineDeployed;
+        roadblock_.managerAccepted = true;
         return;
     }
-    pendingRoadblockPursuit_ = pursuit;
-    pendingRoadblockUntil_ = now + kRoadblockReportTimeoutMilliseconds;
+    QueueRoadblockRequest(pursuit, target, status.operationId, deployed, now);
+    roadblock_.deployed = active;
+    roadblock_.managerAccepted = true;
+}
+
+void PoliceRadioController::QueueRoadblockRequest(native::IPursuit* pursuit, WorldVehicleRef target,
+    std::uint64_t operation, int deployed, std::uint32_t now)
+{
+    roadblock_ = {};
+    roadblock_.pursuit = reinterpret_cast<std::uintptr_t>(pursuit);
+    roadblock_.target = target;
+    roadblock_.operation = operation;
+    roadblock_.baselineDeployed = deployed;
+    roadblock_.deadline = now + kRoadblockReportTimeoutMilliseconds;
+    roadblock_.retryAt = now;
+    reports_.Cancel(nfs::PoliceSpeechEvent::RoadblockRequest);
+    NFSLogAlways("roadblock conversation queued; awaiting police request and dispatcher reply");
+}
+
+void PoliceRadioController::CancelRoadblockRequest(native::IPursuit* pursuit, WorldVehicleRef target,
+    std::uint64_t operation)
+{
+    if (roadblock_.pursuit == reinterpret_cast<std::uintptr_t>(pursuit)
+        && roadblock_.operation == operation && roadblock_.target.handle == target.handle
+        && roadblock_.target.generation == target.generation)
+    {
+        ForgetRoadblockReport();
+    }
+}
+
+bool PoliceRadioController::IsCurrentRoadblockRequest() const
+{
+    if (!roadblock_.pursuit || targetSwitchPending_ || !IsActive()
+        || !g_pGame->pWorld->IsAvailable()) return false;
+    const auto status = g_pGame->pPursuit->ReadStatus();
+    if (!status.IsActive() || status.operationId != roadblock_.operation
+        || roadblock_.pursuit != reinterpret_cast<std::uintptr_t>(status.activePursuit)
+        || status.activePursuit != GetContextPursuit()) return false;
+    const auto target = g_pGame->pWorld->ResolveVehicle(roadblock_.target);
+    const nfs::IPursuitView pursuit(status.activePursuit);
+    return target.IsValid() && target.GetSimable().GetNativeObject() == status.activeTarget
+        && pursuit.IsValid() && !pursuit.ShouldEnd() && !pursuit.IsPerpBusted() && !pursuit.IsInCooldown();
+}
+
+void PoliceRadioController::ObserveRoadblockReply(native::SpeechDispatcher* dispatcher, native::EAXCop* actor)
+{
+    if (!roadblock_.managerAccepted || !IsCurrentRoadblockRequest()
+        || actor != g_pGame->pSound->GetPlayerVoice().GetVoiceActor()) return;
+    const auto activity = g_pGame->pSound->GetPlayerVoice().GetActivity();
+    const auto context = m_speech.ReadRuntimeState(activity);
+    if (context.readable && context.pursuit == GetContextPursuit() && context.aiPursuit == GetContextPursuit()
+        && context.dispatcher == dispatcher && m_speech.HasRoadblockReply(activity))
+    {
+        if (!roadblock_.replyAccepted)
+            NFSLogAlways("roadblock conversation: native dispatcher reply accepted by speech queue");
+        roadblock_.replyAccepted = true;
+    }
+}
+
+bool PoliceRadioController::ShouldSuppressRoadblockRequest(native::EAXCop* actor) const
+{
+    return roadblock_.requestAccepted && IsCurrentRoadblockRequest()
+        && actor == g_pGame->pSound->GetPlayerVoice().GetVoiceActor();
+}
+
+bool PoliceRadioController::ShouldSuppressRoadblockReply(native::EAXCop* actor) const
+{
+    return roadblock_.replyAccepted && IsCurrentRoadblockRequest()
+        && actor == g_pGame->pSound->GetPlayerVoice().GetVoiceActor();
 }
 
 bool PoliceRadioController::DispatchPoliceTactic(native::IActivity* activity, native::EAXCop* actor, std::uint32_t now)
@@ -118,8 +198,6 @@ void PoliceRadioController::Clear()
     ForgetOutcomeState();
     ForgetTargetSwitch();
     ForgetRoadblockReport();
-    lastRoadblockPursuit_ = nullptr;
-    lastRoadblockReportAt_ = 0;
     DeactivatePursuit();
 }
 
@@ -182,20 +260,49 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
         pursuitInCooldown_ = pursuitInCooldown;
         SetPursuit(pursuit, true);
 
-        if (pendingRoadblockPursuit_)
+        if (roadblock_.pursuit && !roadblock_.finished)
         {
-            if (pendingRoadblockPursuit_ != pursuit || !IsDeadlinePending(pendingRoadblockUntil_, now))
+            const auto status = g_pGame->pPursuit->ReadStatus();
+            const auto target = g_pGame->pWorld->ResolveVehicle(roadblock_.target);
+            if (roadblock_.pursuit != reinterpret_cast<std::uintptr_t>(pursuit)
+                || !status.IsActive() || status.operationId != roadblock_.operation
+                || status.activePursuit != pursuit || !target.IsValid()
+                || target.GetSimable().GetNativeObject() != status.activeTarget
+                || targetSwitchPending_ || pursuitInCooldown || pursuitView.ShouldEnd())
             {
                 ForgetRoadblockReport();
             }
-            else
+            else if (!IsDeadlinePending(roadblock_.deadline, now))
             {
-                update.roadblock = m_speech.DispatchRoadblockReport(soundAiActivity, pursuit);
-                if (update.roadblock.invoked)
+                NFSLogAlways("roadblock conversation expired before both speech events were accepted");
+                roadblock_.finished = true;
+            }
+            else if (!startReportPending_ && PoliceReportQueue::IsDue(now, roadblock_.retryAt))
+            {
+                update.roadblock = m_speech.DispatchRoadblockReport(soundAiActivity, voiceActor, pursuit,
+                    roadblock_.requestAccepted, roadblock_.replyAccepted, roadblock_.deployed, roadblock_.managerAccepted);
+                roadblock_.retryAt = now + 500u;
+                if (!roadblock_.lastWaitReason || roadblock_.lastFocus != update.roadblock.focus
+                    || std::strcmp(roadblock_.lastWaitReason, update.roadblock.waitReason) != 0)
                 {
-                    lastRoadblockPursuit_ = pursuit;
-                    lastRoadblockReportAt_ = now;
-                    ForgetRoadblockReport();
+                    char line[256]{};
+                    std::snprintf(line, sizeof(line),
+                        "roadblock conversation delivery: target=%u generation=%u focus=%d request=%d reply=%d result=%s",
+                        roadblock_.target.handle, roadblock_.target.generation, update.roadblock.focus,
+                        update.roadblock.requestAccepted, update.roadblock.replyAccepted, update.roadblock.waitReason);
+                    NFSLogAlways(line);
+                    roadblock_.lastWaitReason = update.roadblock.waitReason;
+                    roadblock_.lastFocus = update.roadblock.focus;
+                }
+                if (!roadblock_.requestAccepted && update.roadblock.requestAccepted)
+                    NFSLogAlways("roadblock conversation: police request accepted by speech queue");
+                if (!roadblock_.replyAccepted && update.roadblock.replyAccepted)
+                    NFSLogAlways("roadblock conversation: dispatcher reply accepted by speech queue");
+                roadblock_.requestAccepted = update.roadblock.requestAccepted;
+                roadblock_.replyAccepted = update.roadblock.replyAccepted;
+                if (roadblock_.requestAccepted && roadblock_.replyAccepted)
+                {
+                    roadblock_.finished = true;
                 }
             }
         }
@@ -206,6 +313,12 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
             {
                 update.startContext = m_speech.PreparePursuitStartContext(soundAiActivity, pursuit);
                 startContextPrepared_ = update.startContext.prepared;
+                if (startContextPrepared_ && roadblock_.pursuit && !roadblock_.finished)
+                {
+                    // Preparing the pursuit clears native speech queues.
+                    // Retain the intent, but not acceptance of cleared events.
+                    roadblock_.requestAccepted = roadblock_.replyAccepted = false;
+                }
             }
         }
 
@@ -238,6 +351,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
         update.targetSwitchExpired = true;
     }
 
+    ForgetRoadblockReport();
     if (offenderBusted && supportedPursuit)
     {
         if (outcomePursuit_ != pursuit)
@@ -384,7 +498,8 @@ void PoliceRadioController::RestoreOutcomeVoiceContext(native::SoundAI* soundAi,
 bool PoliceRadioController::AllowsObservationSpeech(std::uint32_t now) const
 {
     return IsActive() && (!startReportActor_ || !m_speech.HasPendingSpeech(startReportActor_)) && !startReportPending_
-           && !outcomePursuit_ && !targetSwitchPending_ && !IsDeadlinePending(observationSpeechAfter_, now);
+           && !outcomePursuit_ && !targetSwitchPending_ && (!roadblock_.pursuit || roadblock_.finished)
+           && !IsDeadlinePending(observationSpeechAfter_, now);
 }
 
 bool PoliceRadioController::ShouldSuppressLostVisual(std::uint32_t now) const
@@ -495,6 +610,7 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(native::Sound
 
 void PoliceRadioController::DeactivatePursuit()
 {
+    ForgetRoadblockReport();
     ResetReports();
     tacticPursuit_ = nullptr;
     InterlockedExchange(&active_, 0L);
@@ -535,8 +651,10 @@ void PoliceRadioController::ForgetTargetSwitch()
 
 void PoliceRadioController::ForgetRoadblockReport()
 {
-    pendingRoadblockPursuit_ = nullptr;
-    pendingRoadblockUntil_ = 0;
+    if (roadblock_.pursuit && !roadblock_.finished)
+        NFSLogAlways("roadblock conversation cancelled before both speech events were accepted");
+    roadblock_ = {};
+    reports_.Cancel(nfs::PoliceSpeechEvent::RoadblockRequest);
 }
 
 void PoliceRadioController::QueuePursuitStartReport(native::IPursuit* pursuit, native::EAXCop* voiceActor)

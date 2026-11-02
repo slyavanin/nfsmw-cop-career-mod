@@ -7,6 +7,7 @@ namespace game::mw05
 {
 struct SoundAI final
 {
+    static constexpr std::uintptr_t RoadblockReplyEvent = 0x00901CECu;
     static constexpr std::uint8_t DescribeVehiclePaintSignature[] = {
         0x83,
         0xEC,

@@ -15,6 +15,9 @@
 #include "game/platform_system.hpp"
 #include "vehicle/vehicle_system.hpp"
 #include "world/world_system.hpp"
+#include "weapon/weapon_system.hpp"
+#include "weapon/equipment_profile.hpp"
+#include "weapon/equipment_shop.hpp"
 
 namespace cpa
 {
@@ -37,6 +40,9 @@ class CGame final
     runtime::CCareerSystem m_career;
     runtime::CRaceSystem m_race;
     runtime::CPursuitSystem m_pursuit;
+    CWeaponSystem m_weapons;
+    CEquipmentProfile m_equipmentProfile;
+    CEquipmentShop m_equipmentShop;
 
 public:
     CGame();
@@ -59,6 +65,9 @@ public:
     runtime::CCareerSystem* const pCareer = &m_career;
     runtime::CRaceSystem* const pRace = &m_race;
     runtime::CPursuitSystem* const pPursuit = &m_pursuit;
+    CWeaponSystem* const pWeapons = &m_weapons;
+    CEquipmentProfile* const pEquipmentProfile = &m_equipmentProfile;
+    CEquipmentShop* const pEquipmentShop = &m_equipmentShop;
 
     DWORD Initialize();
     void RefreshWorld();

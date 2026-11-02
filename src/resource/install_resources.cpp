@@ -1,4 +1,5 @@
 #include "resource/lzc_resource_loader.hpp"
+#include "platform/logger.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/code_patch.hpp"
 #include "platform/x86.hpp"
@@ -29,14 +30,14 @@ bool CLzcResourceLoader::Install(LogFn log)
             stolenSize
         ) != 0)
     {
-        Log("ResourceFile factory signature mismatch; custom resources disabled");
+        NFSLogWarning("ResourceFile factory signature mismatch; custom resources disabled");
         return false;
     }
 
     auto* trampoline = CodePatcher::CreateTrampoline(target, stolenSize);
     if (!trampoline)
     {
-        Log("could not allocate ResourceFile factory trampoline");
+        NFSLogError("could not allocate ResourceFile factory trampoline");
         return false;
     }
 
@@ -53,7 +54,7 @@ bool CLzcResourceLoader::Install(LogFn log)
         ) != 0)
     {
         VirtualFree(trampoline, 0, MEM_RELEASE);
-        Log("ResourceFile start method unavailable");
+        NFSLogWarning("ResourceFile start method unavailable");
         return false;
     }
 
@@ -61,7 +62,7 @@ bool CLzcResourceLoader::Install(LogFn log)
     if (!VirtualProtect(target, stolenSize, PAGE_EXECUTE_READWRITE, &oldProtect))
     {
         VirtualFree(trampoline, 0, MEM_RELEASE);
-        Log("could not make ResourceFile factory writable");
+        NFSLogError("could not make ResourceFile factory writable");
         return false;
     }
 
@@ -78,7 +79,7 @@ bool CLzcResourceLoader::Install(LogFn log)
     VirtualProtect(target, stolenSize, oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
     m_installed = true;
-    Log("declarative ResourceFile registry installed before native archive phases");
+    NFSLog("declarative ResourceFile registry installed before native archive phases");
     return true;
 }
 }

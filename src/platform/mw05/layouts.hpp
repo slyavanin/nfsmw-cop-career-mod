@@ -190,6 +190,9 @@ inline constexpr std::size_t PursuitFormationAttemptCount = 0xBCu;
 inline constexpr std::size_t PursuitActiveFormation = 0xC0u;
 inline constexpr std::size_t PursuitActiveFormationTime = 0xC4u;
 inline constexpr std::size_t PursuitRoadBlockTimer = 0xC8u;
+// IPursuit secondary interface field read by GetRoadBlock (0x433980).
+// AIPursuit::AddRoadBlock (0x40AE30) writes this single current-block slot.
+inline constexpr std::size_t PursuitCurrentRoadBlock = 0x84u;
 inline constexpr std::size_t PursuitSpawnCopTimer = 0xCCu;
 inline constexpr std::size_t PursuitSpawnHelicopterTimer = 0xD0u;
 inline constexpr std::size_t PursuitTestForHelicopterSearch = 0xD4u;
@@ -316,13 +319,15 @@ inline constexpr int SoundAiPursuitStateActive = 0;
 inline constexpr int SoundAiPursuitStateInactive = 2;
 inline constexpr std::size_t SoundAiSetupFlow = 0x1FCu;
 inline constexpr std::size_t SoundAiStrategyFlow = 0x200u;
-inline constexpr std::size_t SoundAiRoadblockFlow = 0x204u;
+inline constexpr std::size_t SoundAiRoadblockFlow = 0x208u;
 inline constexpr std::size_t SetupFlowStage = 0x0Cu;
 inline constexpr std::size_t SetupFlowState = 0x04u;
 inline constexpr std::size_t SetupFlowType = 0x10u;
 inline constexpr std::size_t SetupFlowReportingUnit = 0x1Au;
 inline constexpr std::size_t StrategyFlowStage = 0x0Cu;
 inline constexpr std::size_t RoadblockFlowFlags = 0x24u;
+// 71B0F2..71B0FB: the request/reply pair has been submitted for this block.
+inline constexpr std::uint32_t RoadblockFlowRequestReported = 0x400u;
 inline constexpr std::size_t MusicFlowFlags = 0x114u;
 // MusicFlow::Control stores the current and previous signed-byte intensity
 // at +0x138/+0x139 before forwarding it to the active interactive stem.

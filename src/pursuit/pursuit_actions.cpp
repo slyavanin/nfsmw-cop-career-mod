@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "platform/logger.hpp"
 
 namespace cpa::runtime
 {
@@ -9,7 +10,7 @@ void CPursuitSystem::RegisterActions()
         this, &CPursuitSystem::OnActionStartPursuit
     );
     if (m_startPursuitAction == EAction::NULL_ACTION)
-        CPlatformSystem::LogMessage("start pursuit action registration failed or binding disabled");
+        NFSLogError("start pursuit action registration failed or binding disabled");
 }
 
 void CPursuitSystem::OnActionStartPursuit(const ActionEvent& event)

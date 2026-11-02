@@ -1,4 +1,5 @@
 #include "vehicle/vehicle_interface_handles.hpp"
+#include "platform/logger.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
 #include "platform/mw05/types.hpp"
@@ -54,7 +55,7 @@ bool CPursuitSystem::ClearPlayerLocalOffenderPursuitLink(native::IVehicle* playe
     // IPursuitAI, so a police PlayerCar must keep this offender-only link null.
     if (changed)
     {
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             "cleared LocalPlayer offender pursuit link; " "native police membership retained"
         );
     }
@@ -72,7 +73,7 @@ bool CPursuitSystem::PreparePolicePlayerRequest(native::IVehicle* playerVehicle,
     }
     if (IsVehicleInCopManagerPoliceRoster(manager, playerVehicle))
     {
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             "unsafe PlayerCar AI-roster ownership detected; " "police pursuit request rejected"
         );
         return false;
@@ -94,7 +95,7 @@ bool CPursuitSystem::PreparePolicePlayerRequest(native::IVehicle* playerVehicle,
     // directly and does not require roster membership.
     if (!m_pursuit.GetRequestTarget().BindOwner(playerSimable))
     {
-        g_pGame->pPlatform->LogMessage("failed to construct dedicated native police pursuit target");
+        NFSLogError("failed to construct dedicated native police pursuit target");
         return false;
     }
     g_pGame->pPlayer->GetPolicePlayer().Bind(
@@ -105,7 +106,7 @@ bool CPursuitSystem::PreparePolicePlayerRequest(native::IVehicle* playerVehicle,
     g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().pursuitTarget = m_pursuit.GetPlayerTarget();
     if (firstPreparation)
     {
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             "PlayerCar prepared with dedicated native pursuit target " "outside AICopManager AI-owned roster"
         );
     }
@@ -116,7 +117,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
 {
     if (!ClearPlayerLocalOffenderPursuitLink(playerVehicle))
     {
-        g_pGame->pPlatform->LogMessage("failed to isolate LocalPlayer from offender pursuit state");
+        NFSLogError("failed to isolate LocalPlayer from offender pursuit state");
         return;
     }
     native::IPursuit* nativePursuit = m_pursuit.GetRegisteredVehicle() == playerVehicle && GetRegisteredPursuit().IsValid()
@@ -154,7 +155,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
                 g_pGame->pRace->IsPoliceArrestRaceActive()
             );
         }
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             previousTarget
                 ? "native target join failed; previous police pursuit restoration dispatched"
                 : "native police-player pursuit join failed"
@@ -186,7 +187,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
             nativePursuit = targetPursuit;
             pursuitView = targetPursuitView;
             m_pursuit.SetRegistration(targetPursuit, playerVehicle);
-            g_pGame->pPlatform->LogMessage(
+            NFSLog(
                 "PlayerCar registered with existing native racer pursuit " "without LocalPlayer offender link"
             );
         }
@@ -207,7 +208,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
             {
                 g_pGame->pAI->GetTarget(m_pursuit.GetPlayerTarget()).Clear();
             }
-            g_pGame->pPlatform->LogMessage("native police-player pursuit ended");
+            NFSLog("native police-player pursuit ended");
         }
         else if (ReadStatus().IsJoining() && now - ReadStatus().joinStartedAt > kMembershipDiagnosticIntervalMs)
         {
@@ -231,7 +232,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
                     g_pGame->pRace->IsPoliceArrestRaceActive()
                 );
             }
-            g_pGame->pPlatform->LogMessage(
+            NFSLog(
                 previousTarget
                     ? "target join timed out; previous police pursuit restoration dispatched"
                     : "native police-player pursuit join timed out"
@@ -284,7 +285,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
         FailJoin();
         m_pursuit.GetTargetSelector().CancelSwitch();
         m_pursuit.GetJoinFailureUntil() = now + kPursuitJoinFailureHudMs;
-        g_pGame->pPlatform->LogMessage("rejected police-player pursuit with mismatched offender");
+        NFSLogWarning("rejected police-player pursuit with mismatched offender");
         return;
     }
 
@@ -301,7 +302,7 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
         FailJoin();
         m_pursuit.SetRegistration(nullptr, nullptr);
         m_pursuit.GetJoinFailureUntil() = now + kPursuitJoinFailureHudMs;
-        g_pGame->pPlatform->LogMessage("rejected pursuit activation for stale world target");
+        NFSLogWarning("rejected pursuit activation for stale world target");
         return;
     }
 
@@ -324,12 +325,12 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
         {
             PolicePursuitIntro::Start(currentTarget->vehicle.GetNativeVehicle());
         }
-        g_pGame->pPlatform->LogMessage("PlayerCar joined native AI-racer pursuit as police");
+        NFSLog("PlayerCar joined native AI-racer pursuit as police");
     }
     if (targetSwitchCompleted)
     {
         g_pGame->pUI->pHUD->ClearTargetStatus();
-        g_pGame->pPlatform->LogMessage("police-player pursuit target switch completed");
+        NFSLog("police-player pursuit target switch completed");
     }
 }
 
@@ -348,7 +349,7 @@ void* CPursuitSystem::OnFindInterface(void* interfaceList, void* handle)
             {
                 if (!g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bNativeAttachablePreserved)
                 {
-                    g_pGame->pPlatform->LogMessage(
+                    NFSLog(
                         "native PlayerCar IAttachable preserved; " "sidecar fallback not required"
                     );
                     g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bNativeAttachablePreserved = true;
@@ -357,7 +358,7 @@ void* CPursuitSystem::OnFindInterface(void* interfaceList, void* handle)
             }
             if (!g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bAttachableExposed)
             {
-                g_pGame->pPlatform->LogMessage("PlayerCar native IAttachable unavailable; " "sidecar adapter exposed");
+                NFSLogWarning("PlayerCar native IAttachable unavailable; " "sidecar adapter exposed");
                 g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bAttachableExposed = true;
             }
             return &g_pGame->pPlayer->GetPolicePlayer().GetAttachable();
@@ -366,7 +367,7 @@ void* CPursuitSystem::OnFindInterface(void* interfaceList, void* handle)
         {
             if (!g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bPursuitAIExposed)
             {
-                g_pGame->pPlatform->LogMessage("native game requested player IPursuitAI; " "adapter exposed");
+                NFSLog("native game requested player IPursuitAI; " "adapter exposed");
                 g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bPursuitAIExposed = true;
             }
             return &g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI();
@@ -376,7 +377,7 @@ void* CPursuitSystem::OnFindInterface(void* interfaceList, void* handle)
         {
             if (!g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bPerpetratorSuppressed)
             {
-                g_pGame->pPlatform->LogMessage("player IPerpetrator suppressed in police mode");
+                NFSLog("player IPerpetrator suppressed in police mode");
                 g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bPerpetratorSuppressed = true;
             }
             return nullptr;
@@ -416,7 +417,7 @@ void CPursuitSystem::AcceptNativePolicePlayerRegistration(
         g_pGame->pAI->GetTarget(m_pursuit.GetPlayerTarget()).GetSimable(),
         g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().inPursuit ? 1 : 0
     );
-    g_pGame->pPlatform->LogMessage(resultLine);
+    NFSLog(resultLine);
 
     const bool targetMatches = expectedTarget && taskTarget == expectedTarget;
     const bool nativeCallbackCompleted = g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().inPursuit;
@@ -430,7 +431,7 @@ void CPursuitSystem::AcceptNativePolicePlayerRegistration(
         m_pursuit.SetRegistration(nullptr, nullptr);
         g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().StartPatrol();
         m_pursuit.HasNativeJoinFailed() = true;
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             !nativeAddSucceeded
                 ? "native pursuit rejected PlayerCar AddVehicle"
                 : !targetMatches
@@ -446,7 +447,7 @@ void CPursuitSystem::AcceptNativePolicePlayerRegistration(
     // LocalPlayer treat its own car as the offender and lock the controls.
     if (!ClearPlayerLocalOffenderPursuitLink(playerVehicle))
     {
-        g_pGame->pPlatform->LogMessage("failed to isolate police participant from LocalPlayer pursuit");
+        NFSLogError("failed to isolate police participant from LocalPlayer pursuit");
         pursuitView.RemoveVehicle(playerVehicle);
         g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().StartPatrol();
         m_pursuit.HasNativeJoinFailed() = true;
@@ -466,7 +467,7 @@ void CPursuitSystem::AcceptNativePolicePlayerRegistration(
             pursuitTask,
             playerVehicle,
             pursuitView.GetTargetSimable());
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
 }
 
@@ -494,6 +495,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
     const auto copManager = g_pGame->pAI->GetCopManager(manager);
     if (!ArePoliceRuntimeHooksActive())
     {
+        m_roadblocks.Cancel();
         // Cancel the transient broker before the stock manager sees it.
         // Re-presenting an outgoing PlayerCar while GRaceStatus is loading
         // keeps the old AIPursuit activity alive and blocks world teardown.
@@ -533,7 +535,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
             }
             if (!m_pursuit.GetDiagnostics().m_bBrokerRearmed)
             {
-                g_pGame->pPlatform->LogMessage(
+                NFSLog(
                     "late pursuit broker rearmed PlayerCar request " "for native AICopManager update"
                 );
                 m_pursuit.GetDiagnostics().m_bBrokerRearmed = true;
@@ -541,7 +543,7 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
         }
         else if (request != pending && !m_pursuit.GetDiagnostics().m_bBrokerDeferred)
         {
-            g_pGame->pPlatform->LogMessage(
+            NFSLog(
                 "late pursuit broker deferred PlayerCar request; " "native police unit owns request slot"
             );
             m_pursuit.GetDiagnostics().m_bBrokerDeferred = true;
@@ -558,7 +560,9 @@ void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
     {
         g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().SetNativePursuitRetention(false);
     }
+    m_roadblocks.BeginManagerUpdate();
     g_pGame->pPlatform->GetHooks().m_pCopManagerUpdate(manager);
+    m_roadblocks.CompleteManagerUpdate();
     m_targeting.ObserveRaceCopAssignments();
     m_backup.CompleteManagerObservation(manager);
 
@@ -583,7 +587,7 @@ bool CPursuitSystem::PreparePlayerInterfaceHandles()
     interfaces = nfs::VehicleInterfaceHandles::Resolve();
     if (!interfaces.IsValid())
     {
-        g_pGame->pPlatform->LogMessage("police-player interface handle unavailable; " "player interface hook disabled");
+        NFSLogWarning("police-player interface handle unavailable; " "player interface hook disabled");
         return false;
     }
     return true;
@@ -599,7 +603,7 @@ bool CPursuitSystem::ValidatePolicePlayerOwnership(native::IVehicle* playerVehic
     {
         if (!g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bUnsafeAiRosterOwnershipLogged)
         {
-            g_pGame->pPlatform->LogMessage(
+            NFSLog(
                 "ERROR: PlayerCar entered AICopManager AI-owned " "roster; police runtime suspended"
             );
             g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bUnsafeAiRosterOwnershipLogged = true;
@@ -612,7 +616,7 @@ bool CPursuitSystem::ValidatePolicePlayerOwnership(native::IVehicle* playerVehic
     {
         if (!g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bOffenderPursuitIsolationFailureLogged)
         {
-            g_pGame->pPlatform->LogMessage(
+            NFSLogError(
                 "ERROR: PlayerCar offender pursuit link could " "not be isolated; police runtime suspended"
             );
             g_pGame->pPlayer->GetPolicePlayer().GetDiagnostics().m_bOffenderPursuitIsolationFailureLogged = true;
@@ -683,7 +687,7 @@ void CPursuitSystem::ReconcilePolicePlayerPursuitMembership(native::IVehicle* pl
         // the deferred participant callback now so normal teardown can
         // release the completed pursuit on this same frame.
         pursuitAi.EndPursuit();
-        g_pGame->pPlatform->LogMessage("accepted deferred native IPursuitAI end for completed police-player pursuit");
+        NFSLog("accepted deferred native IPursuitAI end for completed police-player pursuit");
         return;
     }
 
@@ -700,6 +704,6 @@ void CPursuitSystem::ReconcilePolicePlayerPursuitMembership(native::IVehicle* pl
     pursuitAi.ClearDeferredNativePursuitEnd();
     ClearPlayerLocalOffenderPursuitLink(playerVehicle);
     m_pursuit.SetRegistration(pursuit, playerVehicle);
-    g_pGame->pPlatform->LogMessage("PlayerCar native pursuit membership restored after reinforcement update");
+    NFSLog("PlayerCar native pursuit membership restored after reinforcement update");
 }
 } // namespace cpa::runtime

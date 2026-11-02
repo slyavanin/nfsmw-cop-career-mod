@@ -1,5 +1,6 @@
 #pragma once
 #include "vehicle/vehicle_instance.hpp"
+#include "platform/logger.hpp"
 
 
 #include <windows.h>
@@ -28,7 +29,7 @@ public:
     bool DeferNativePursuitEnd();
     bool IsNativePursuitEndDeferred() const;
     void ClearDeferredNativePursuitEnd();
-    void Log(const char* message) const;
+    void NFSLog(const char* message) const;
 
     // This layout is consumed through the native IPursuitAI vtable. Keep the
     // vtable and COM owner as the first two 32-bit fields.

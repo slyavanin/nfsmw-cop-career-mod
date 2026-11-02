@@ -1,4 +1,5 @@
 #include "pursuit/targeting_component.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "audio/audio_constants.hpp"
 #include "platform/platform_constants.hpp"
@@ -83,12 +84,12 @@ void TargetingComponent::RestorePreviousPursuitTarget(
                 ? g_pGame->pPursuit->JoinExistingPursuitTarget(playerVehicle, playerSimable, *previous, GetTickCount())
                 : g_pGame->pPursuit->RequestJoin(playerVehicle, playerSimable, *previous)))
     {
-        g_pGame->pPlatform->LogMessage("police-player target switch rollback " "could not restore previous pursuit");
+        NFSLogError("police-player target switch rollback " "could not restore previous pursuit");
         return;
     }
 
     m_targets.GetFocusTarget() = previousTarget;
-    g_pGame->pPlatform->LogMessage("police-player target switch rolled back " "to previous pursuit");
+    NFSLog("police-player target switch rolled back " "to previous pursuit");
 }
 
 void TargetingComponent::UpdatePursuitTargetSelection(
@@ -118,12 +119,12 @@ void TargetingComponent::UpdatePursuitTargetSelection(
             {
                 m_targets.GetFocusTarget() = nextTarget->vehicle.GetNativeSimable();
                 g_pGame->pUI->pHUD->ClearTargetStatus();
-                g_pGame->pPlatform->LogMessage("next race pursuit candidate selected; waiting for H");
+                NFSLog("next race pursuit candidate selected; waiting for H");
             }
         }
         else if (!g_pGame->pPursuit->ReadStatus().IsActive() || !g_pGame->pPursuit->IsPlayerPursuitPresentationActive())
         {
-            g_pGame->pPlatform->LogMessage("target switch ignored outside an " "active police pursuit");
+            NFSLog("target switch ignored outside an " "active police pursuit");
         }
         else if (auto* nextTarget = SelectNextPursuitTarget(policeRace))
         {
@@ -139,12 +140,12 @@ void TargetingComponent::UpdatePursuitTargetSelection(
                     previousTarget,
                     nextTarget->vehicle.GetNativeSimable()
                 );
-                g_pGame->pPlatform->LogMessage(line);
+                NFSLog(line);
             }
         }
         else
         {
-            g_pGame->pPlatform->LogMessage("target switch ignored: no other " "eligible pursued racer");
+            NFSLog("target switch ignored: no other " "eligible pursued racer");
         }
     }
 
@@ -167,7 +168,7 @@ void TargetingComponent::UpdatePursuitTargetSelection(
     if (now - selector.GetRequestedAt() > kTargetSwitchRequestTimeoutMs)
     {
         selector.CancelSwitch();
-        g_pGame->pPlatform->LogMessage("police-player target switch request timed out");
+        NFSLogWarning("police-player target switch request timed out");
         return;
     }
 
@@ -175,7 +176,7 @@ void TargetingComponent::UpdatePursuitTargetSelection(
     if (!requested || !IsSelectablePursuitTarget(*requested, policeRace))
     {
         selector.CancelSwitch();
-        g_pGame->pPlatform->LogMessage(
+        NFSLog(
             "police-player target switch cancelled: " "requested racer is no longer eligible"
         );
         return;
@@ -216,12 +217,12 @@ void TargetingComponent::UpdatePursuitTargetSelection(
         g_pGame->pPursuit->DetachPlayerFromPursuit();
         selector.CancelSwitch();
         RestorePreviousPursuitTarget(playerVehicle, playerSimable, previousTarget, policeRace);
-        g_pGame->pPlatform->LogMessage("police-player target switch dispatch failed");
+        NFSLogError("police-player target switch dispatch failed");
         return;
     }
 
     g_pGame->pUI->pHUD->ClearTargetStatus();
-    g_pGame->pPlatform->LogMessage("police-player detached from previous pursuit " "and dispatched to selected target");
+    NFSLog("police-player detached from previous pursuit " "and dispatched to selected target");
 }
 
 void TargetingComponent::RefreshPursuitTargets(native::IVehicle* playerVehicle, native::ISimable* playerSimable)
@@ -283,7 +284,7 @@ void TargetingComponent::RefreshPursuitTargets(native::IVehicle* playerVehicle, 
     {
         if (m_targets.GetFocusTarget())
         {
-            g_pGame->pPlatform->LogMessage("focus racer left the pursuit; selecting another");
+            NFSLog("focus racer left the pursuit; selecting another");
         }
         m_targets.GetFocusTarget() = nullptr;
         float nearest = std::numeric_limits<float>::max();
@@ -297,7 +298,7 @@ void TargetingComponent::RefreshPursuitTargets(native::IVehicle* playerVehicle, 
         }
         if (m_targets.GetFocusTarget())
         {
-            g_pGame->pPlatform->LogMessage("selected stable AI racer as HUD pursuit focus");
+            NFSLog("selected stable AI racer as HUD pursuit focus");
         }
     }
 }

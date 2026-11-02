@@ -1,4 +1,5 @@
 #include "pursuit/backup/backup_component.hpp"
+#include "platform/logger.hpp"
 #include "platform/mw05/types.hpp"
 
 #include "platform/game_memory.hpp"
@@ -124,12 +125,14 @@ int BackupComponent::OnPursuitSupportRequest(native::IPursuit* pursuit)
 {
     // This hook is IPursuit::RequestRoadBlock, not the mobile support queue.
     // Never synthesize a roadblock to seed the first reinforcement.
-    const int result = g_pGame->pPlatform->GetHooks().m_pPursuitSupportRequest
+    int result = 0;
+    if (!g_pGame->pPursuit->pRoadblocks->TryConsume(pursuit, result))
+        result = g_pGame->pPlatform->GetHooks().m_pPursuitSupportRequest
                            ? g_pGame->pPlatform->GetHooks().m_pPursuitSupportRequest(pursuit)
                            : 0;
     if (result)
     {
-        g_pGame->pSound->GetRadio().QueueReport(nfs::PoliceSpeechEvent::RoadblockRequest, pursuit, GetTickCount());
+        g_pGame->pSound->GetRadio().QueueRoadblockReport(pursuit, GetTickCount());
     }
     return result;
 }
@@ -229,7 +232,7 @@ void BackupComponent::ObserveParticipants(const IPursuitView& pursuit, bool base
                 reference.handle,
                 reference.generation
             );
-            g_pGame->pPlatform->LogMessage(line);
+            NFSLog(line);
         }
     }
     m_backupState.participants = current;
@@ -329,7 +332,7 @@ void BackupComponent::LogNativeSpawnResult(const CAICopManager& manager, const I
             state.spawnCopTimer,
             GetBackupCountdownSeconds(pursuit.GetNativeObject())
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
         lstrcpynA(m_backupState.lastDiagnostic, signature, sizeof(m_backupState.lastDiagnostic));
     }
 }

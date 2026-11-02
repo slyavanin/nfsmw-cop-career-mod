@@ -6,6 +6,7 @@ void CGame::OnBeforeNativeHudTick(nfs::CHudWidgetArray& hud)
 {
     pUI->pHUD->PrepareNativeTick();
     pPursuit->UpdateController();
+    pWeapons->Update();
     pSound->UpdatePoliceSirenBackingState();
     pSound->UpdatePlayerSirenMixer();
     pUI->pHUD->SynchronizePursuitBoard(hud);

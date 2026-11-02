@@ -1,10 +1,35 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 
 namespace game::mw05
 {
 struct PursuitHooks final
 {
+    // At 43189E, EBP is AICopManager and ESI is the IVehicle being removed.
+    // Preserve native registers/flags while the cdecl predicate runs. If it
+    // returns true, resume the roster loop at 431905; otherwise replay the
+    // complete overwritten instructions and continue at 4318A6.
+    static constexpr std::uint8_t CopCleanupStub[] = {
+        0x9C, 0x60,                   // pushfd; pushad
+        0x56, 0x55,                   // push esi; push ebp
+        0xB8, 0, 0, 0, 0,             // mov eax, predicate
+        0xFF, 0xD0,                   // call eax
+        0x83, 0xC4, 0x08,             // add esp, 8
+        0x84, 0xC0,                   // test al, al
+        0x74, 0x07,                   // jz original cleanup
+        0x61, 0x9D,                   // popad; popfd
+        0xE9, 0, 0, 0, 0,             // jmp roster-loop continuation
+        0x61, 0x9D,                   // popad; popfd
+        0x56, 0x8B, 0xCD,             // push esi; mov ecx, ebp
+        0xE8, 0, 0, 0, 0,             // call native removal
+        0xE9, 0, 0, 0, 0              // jmp native post-removal path
+    };
+    static constexpr std::size_t CopCleanupPredicateOffset = 5;
+    static constexpr std::size_t CopCleanupSkipJumpOffset = 20;
+    static constexpr std::size_t CopCleanupRemovalCallOffset = 30;
+    static constexpr std::size_t CopCleanupContinueJumpOffset = 35;
+
     static constexpr std::uint8_t CopManagerCreatePursuitStub[] = {
         0x8B,
         0x06,

@@ -1,4 +1,5 @@
 #include "platform/mw05/frontend_hooks.hpp"
+#include "platform/logger.hpp"
 #include "platform/x86.hpp"
 #include "game/game_hook_installer.hpp"
 
@@ -22,7 +23,7 @@ bool GameHookInstaller::InstallFEPackageStartupHook()
     constexpr std::size_t stolenSize = sizeof(kExpectedFEPackageStartupPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedFEPackageStartupPrologue, stolenSize))
     {
-        WriteDebug("FEPackage Startup signature mismatch; frontend extensions disabled");
+        NFSLogWarning("FEPackage Startup signature mismatch; frontend extensions disabled");
         return false;
     }
 
@@ -38,7 +39,7 @@ bool GameHookInstaller::InstallFEPackageStartupHook()
     }
 
     m_hooks.m_bFEPackageStartupInstalled = true;
-    WriteDebug("frontend package Startup hook installed");
+    NFSLog("frontend package Startup hook installed");
     return true;
 }
 

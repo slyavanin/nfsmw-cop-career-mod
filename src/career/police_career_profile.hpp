@@ -1,5 +1,6 @@
 #pragma once
 #include "career/native_profile_files.hpp"
+#include "platform/logger.hpp"
 
 #include "core/listeners.hpp"
 #include "career/career_listener.hpp"
@@ -109,6 +110,8 @@ public:
     bool HasActivePoliceProfile() const;
     SState GetState() const;
     bool RefreshFromActiveUserProfile();
+    // Shared native profile path, independent of whether the Police branch exists.
+    bool ResolveActiveNativePath(char* path, std::size_t capacity);
 
     // Continue/Autopark initialize the Police branch beside the current save
     // when needed; neither action invokes the stock racer CStartNewCareer path
@@ -197,7 +200,7 @@ private:
     bool ActivateNativeProfile(const char* szNativePath);
     bool CreatePoliceProfile(const char* szNativePath);
     static std::uint32_t CalculateStateChecksum(const void* pData, std::size_t nSize);
-    void Log(const char* szMessage) const;
+    void NFSLog(const char* szMessage) const;
     void AwardExperienceLocked(std::uint32_t reward, std::uint8_t caseBin = 0u);
 
     static CPoliceCareerProfile* s_pInstance;

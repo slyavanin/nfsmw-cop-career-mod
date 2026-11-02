@@ -40,6 +40,8 @@ public:
 
     bool IsValid() const;
     void AcknowledgePursuit() const;
+    bool CanReplyRoadblock() const;
+    void ReplyRoadblock(native::EAXCop* actor, bool pending) const;
 
 private:
     native::SpeechDispatcher* m_object;

@@ -10,6 +10,8 @@ class ISpikeableView final
 public:
     static ISpikeableView Find(const IVehicleView& vehicle);
     bool ReadTireDamage(unsigned wheel, unsigned char& state) const;
+    // False means unavailable, not repaired. Reads all four wheels.
+    bool ReadDamageMask(unsigned& mask) const;
     bool HasDamagedTires() const;
 
 private:

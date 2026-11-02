@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "platform/logger.hpp"
 
 #include "ui/frontend/icon_scroller_menu_framework.hpp"
 #include "career/frontend/frontend_career.hpp"
@@ -74,7 +75,7 @@ private:
     void BuildSummaryPage();
     bool EnterNativeCareerFrontendMode();
     void RefreshLocalizedText();
-    void Log(const char* szMessage) const;
+    void NFSLog(const char* szMessage) const;
 
     nfs::CMainMenuFramework* m_pFramework = nullptr;
     nfs::CIconScrollerMenuFramework* m_pSubMenuFramework = nullptr;

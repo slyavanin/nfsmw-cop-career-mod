@@ -639,11 +639,15 @@ SpeechDelivery SoundAiFacade::DispatchPoliceReport(
             return SpeechDelivery::MissingSpeechData;
         }
     }
-    else if (report.priority > 0 && HasPendingSpeech(actor))
+    // An equipment request is an explicit command, not an observation.
+    // Native RoadblockFlow submits it alongside other queued speech; waiting
+    // for the entire actor queue to empty can starve it until cancellation.
+    else if (report.priority > 0 && event != PoliceSpeechEvent::RoadblockRequest && HasPendingSpeech(actor))
     {
         return SpeechDelivery::QueueBusy;
     }
-    if (!actorView.Report(report, argument, secondArgument))
+    if (!(event == PoliceSpeechEvent::SpikeStripDeployed
+        ? actorView.ReportSpikeStripDeployment() : actorView.Report(report, argument, secondArgument)))
     {
         return SpeechDelivery::Unsupported;
     }
@@ -1003,31 +1007,104 @@ SoundAiBustedOutcomeUpdate SoundAiFacade::DispatchAiPerpBustedOutcome(
 
 SoundAiRoadblockUpdate SoundAiFacade::DispatchRoadblockReport(
     native::IActivity* activity,
-    native::IPursuit* pursuit
+    native::EAXCop* actor,
+    native::IPursuit* pursuit,
+    bool requestAccepted,
+    bool replyAccepted,
+    bool deployed,
+    bool managerAccepted
 ) const
 {
     SoundAiRoadblockUpdate update{};
+    update.requestAccepted = requestAccepted;
+    update.replyAccepted = replyAccepted;
     native::SoundAI* soundAi = ResolvePrimary(activity);
     const SoundAIView soundView(soundAi);
-    if (!soundAi || !IPursuitView(pursuit).IsValid()
+    const IPursuitView selected(pursuit);
+    if (soundAi) update.focus = soundView.GetFocus();
+    if (!soundAi || !IsCurrentPrimary(soundAi) || !selected.IsValid() || selected.ShouldEnd()
+        || selected.IsPerpBusted() || selected.IsInCooldown()
         || !HasActivePursuitContext(soundAi, pursuit, soundView.GetFocus()))
     {
         return update;
     }
     update.pursuitContextMatched = true;
+    if (!IsSupportedVoiceActor(actor) || !ContainsVoiceActor(activity, actor))
+    {
+        update.waitReason = "voice-actor-not-ready";
+        return update;
+    }
+    if (soundView.GetLeader() != actor)
+    {
+        update.waitReason = "player-is-not-radio-leader";
+        return update;
+    }
 
     update.flow = soundView.GetRoadblockFlow();
     const RoadblockFlowView flow(update.flow);
+    const EAXDispatchView dispatcher(soundView.GetDispatcher());
     if (!flow.CanUpdate())
     {
+        update.waitReason = "roadblock-flow-unavailable";
+        return update;
+    }
+    if (!dispatcher.CanReplyRoadblock())
+    {
+        update.waitReason = "dispatcher-reply-unavailable";
         return update;
     }
     update.flagsBefore = flow.GetFlags();
+    // Observe stock submissions before attempting either side. The native
+    // update already ticks this flow; ticking it again can repeat a request.
+    update.requestAccepted |= HasPoliceReport(actor, PoliceSpeechEvent::RoadblockRequest)
+        || HasPoliceReport(actor, PoliceSpeechEvent::RoadblockReminder);
+    if (managerAccepted) update.replyAccepted |= HasRoadblockReply(activity);
     update.attempted = true;
-    flow.Update();
+    if (!update.requestAccepted)
+    {
+        // The stock call/report entrypoints do not require strategy focus.
+        // Initial pursuit focus (1) is also a valid context for this exchange.
+        const auto result = DispatchPoliceReport(activity, actor, pursuit,
+            PoliceSpeechEvent::RoadblockRequest, 0, 0);
+        update.requestAccepted = result == SpeechDelivery::Accepted;
+        update.waitReason = GetSpeechDeliveryName(result);
+    }
+    if (update.requestAccepted)
+    {
+        // Match the native request/reply marker (71B0F2). Keep all approach,
+        // engagement and tire speech bits intact; retries own only this pair.
+        flow.MarkRequestReported();
+        // 71B05B..71B072 and 71B0CC..71B0ED submit the cop line and reply
+        // consecutively. Their native events own playback ordering; unrelated
+        // queued lines must not prevent the reply from being submitted.
+        update.waitReason = "awaiting-native-manager";
+        if (managerAccepted && !update.replyAccepted)
+        {
+            update.waitReason = "roadblock-state-unavailable";
+            bool active = false, pending = false;
+            int count = 0;
+            if (selected.ReadRoadblockState(active, pending, count))
+            {
+                dispatcher.ReplyRoadblock(actor, !(deployed || active));
+                update.replyAccepted = HasRoadblockReply(activity);
+                update.waitReason = update.replyAccepted ? "accepted" : "dispatcher-native-rejected";
+                update.invoked = true;
+            }
+        }
+    }
+    if (update.requestAccepted && update.replyAccepted) update.waitReason = "accepted";
     update.flagsAfter = flow.GetFlags();
-    update.invoked = true;
     return update;
+}
+
+bool SoundAiFacade::HasRoadblockReply(native::IActivity* activity) const
+{
+    const SoundAIView sound(ResolvePrimary(activity));
+    if (!sound.IsValid() || !EAXDispatchView(sound.GetDispatcher()).IsValid()) return false;
+    // SpeechQueue compares the common event actor identity; it does not call
+    // EAXCop methods through the dispatcher pointer.
+    return HasPendingSpeech(reinterpret_cast<native::EAXCop*>(sound.GetDispatcher()),
+        SoundAI::RoadblockReplyEvent);
 }
 
 bool SoundAiFacade::ReferencesPursuit(native::IActivity* activity, native::IPursuit* pursuit) const

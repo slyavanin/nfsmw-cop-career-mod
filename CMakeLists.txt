@@ -255,11 +255,16 @@ set(CPA_GAME_SOURCES
         src/ui/hud/install_hud.cpp
         src/ui/hud/native_callbacks.cpp
         src/ui/hud/police_hud.cpp
+        src/ui/hud/weapon_hud.cpp
+        src/ui/hud/weapon_hud.hpp
         src/ui/hud/police_hud.hpp
         src/ui/hud/race_hud.cpp
         src/ui/hud/race_hud.hpp
         src/ui/language/language.cpp
         src/ui/language/language.hpp
+        src/ui/shop/shop.cpp
+        src/ui/shop/shop.hpp
+        src/platform/mw05/shop.hpp
         src/ui/ui_system.hpp
 
         # game
@@ -351,6 +356,7 @@ set(CPA_GAME_SOURCES
         src/platform/mw05/racer_factory.hpp
         src/platform/mw05/racer_recovery.hpp
         src/platform/mw05/racer_tire_damage.hpp
+        src/platform/mw05/vehicle_suspension.hpp
         src/platform/mw05/racer_vehicle.hpp
         src/platform/mw05/road_navigation.hpp
         src/platform/mw05/sound_ai.hpp
@@ -514,6 +520,9 @@ set(CPA_GAME_SOURCES
         src/race/racer_recovery.cpp
         src/race/racer_recovery.hpp
         src/race/racer_tire_damage.cpp
+        src/race/racer_spike_avoidance.cpp
+        src/race/racer_spike_avoidance.hpp
+        src/platform/mw05/racer_spike_avoidance.hpp
         src/race/racer_tire_damage.hpp
         src/race/racer_vehicle.cpp
         src/race/racer_vehicle.hpp
@@ -536,6 +545,26 @@ set(CPA_GAME_SOURCES
         src/vehicle/vehicle_prices.hpp
         src/vehicle/spikeable.cpp
         src/vehicle/spikeable.hpp
+        src/vehicle/vehicle_suspension.cpp
+        src/vehicle/vehicle_suspension.hpp
+        src/platform/mw05/spike_strip.hpp
+        src/weapon/spike_strip.hpp
+        src/weapon/spike_strip.cpp
+        src/weapon/weapon_system.hpp
+        src/weapon/weapon_system.cpp
+        src/weapon/weapon_catalog.hpp
+        src/weapon/weapon_catalog.cpp
+        src/weapon/spike_strip_equipment.hpp
+        src/weapon/spike_strip_equipment.cpp
+        src/weapon/roadblock_equipment.hpp
+        src/weapon/roadblock_equipment.cpp
+        src/pursuit/roadblock_request.hpp
+        src/pursuit/roadblock_request.cpp
+        src/weapon/equipment_profile.hpp
+        src/weapon/equipment_profile.cpp
+        src/weapon/equipment_shop.hpp
+        src/weapon/equipment_shop.cpp
+        src/platform/mw05/equipment.hpp
         src/vehicle/vehicle_navigation.cpp
         src/vehicle/vehicle_navigation.hpp
         src/vehicle/car/car_model_attributes.cpp

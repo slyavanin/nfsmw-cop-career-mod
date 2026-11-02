@@ -1,5 +1,6 @@
 #pragma once
 #include "ui/feng/feng_screen_metadata.hpp"
+#include "platform/logger.hpp"
 #include "platform/mw05/types.hpp"
 
 #include "platform/mw05/virtual_slots.hpp"
@@ -244,7 +245,7 @@ private:
     );
     // Internal dense index, never an externally visible generation handle.
     std::uint32_t FindOptionIndex(native::IconOption* pOption) const;
-    void Log(const char* szMessage) const;
+    void NFSLog(const char* szMessage) const;
 
     static CMainMenuFramework* s_pInstance;
 

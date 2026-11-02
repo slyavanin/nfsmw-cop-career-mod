@@ -16,6 +16,7 @@ public:
     bool IsReadable() const;
     bool CanUpdate() const;
     std::uint32_t GetFlags() const;
+    void MarkRequestReported() const; // Requires CanUpdate(); preserves other native flags.
     void Update() const; // Requires CanUpdate() before the operation.
 private:
     native::RoadblockFlow* m_object;

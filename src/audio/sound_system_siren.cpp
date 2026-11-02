@@ -1,4 +1,5 @@
 #include "ui/hud/race_hud.hpp"
+#include "platform/logger.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
 #include "platform/mw05/types.hpp"
@@ -139,7 +140,7 @@ void CSoundSystem::UpdatePoliceSirenBackingState()
     ApplySirenMode(CalculateDesiredSirenMode());
     if (!m_siren.GetDiagnostics().m_bConfiguredStateLogged)
     {
-        g_pGame->pPlatform->LogMessage("player siren follows native IPursuitAI pursuit state");
+        NFSLog("player siren follows native IPursuitAI pursuit state");
         m_siren.GetDiagnostics().m_bConfiguredStateLogged = true;
     }
 
@@ -238,7 +239,7 @@ void CSoundSystem::BindPlayerSirenAudio(native::ISimable* playerSimable)
         }
         if (!m_siren.GetDiagnostics().m_bAudioComponentLogged)
         {
-            g_pGame->pPlatform->LogMessage("player vehicle audio state found");
+            NFSLog("player vehicle audio state found");
             m_siren.GetDiagnostics().m_bAudioComponentLogged = true;
         }
         if (!m_siren.GetDiagnostics().m_bPlayerAudioDumped)
@@ -251,7 +252,7 @@ void CSoundSystem::BindPlayerSirenAudio(native::ISimable* playerSimable)
             static constexpr std::size_t kLineCapacity = 160;
             char line[kLineCapacity]{};
             wsprintfA(line, "CARSFX_Siren bind calls observed: %ld", m_siren.GetState().m_nBindCount);
-            g_pGame->pPlatform->LogMessage(line);
+            NFSLog(line);
 
             const bool hasPlayerController = g_pGame->pPlatform->pMemory->IsReadable(
                                                  m_siren.GetState().m_pController,
@@ -268,11 +269,11 @@ void CSoundSystem::BindPlayerSirenAudio(native::ISimable* playerSimable)
                     m_siren.GetState().m_pController->GetActiveMixer(),
                     m_siren.GetState().m_pController->GetVoice()
                 );
-                g_pGame->pPlatform->LogMessage("player CARSFX_Siren is bound to the active audio state");
+                NFSLog("player CARSFX_Siren is bound to the active audio state");
             }
             else
             {
-                g_pGame->pPlatform->LogMessage("no current native CARSFX_Siren controller for the player");
+                NFSLog("no current native CARSFX_Siren controller for the player");
             }
             m_siren.GetDiagnostics().m_bControllerDumped = true;
         }
@@ -280,21 +281,21 @@ void CSoundSystem::BindPlayerSirenAudio(native::ISimable* playerSimable)
         if (vtable == reinterpret_cast<void*>(g_pGame->pPlatform->pMemory->Rebase(game::address::vtable::CopVehicle)) &&
             !m_siren.GetDiagnostics().m_bCopBodyLogged)
         {
-            g_pGame->pPlatform->LogMessage("player uses the native CopCar physics body");
+            NFSLog("player uses the native CopCar physics body");
             m_siren.GetDiagnostics().m_bCopBodyLogged = true;
         }
         else if (vtable == reinterpret_cast<void*>(g_pGame->pPlatform->pMemory->Rebase(
                      game::address::vtable::PlayerVehicle
                  )) && !m_siren.GetDiagnostics().m_bPlayerBodyLogged)
         {
-            g_pGame->pPlatform->LogMessage("player uses the native PlayerCar physics body");
+            NFSLog("player uses the native PlayerCar physics body");
             m_siren.GetDiagnostics().m_bPlayerBodyLogged = true;
         }
         else if (vtable == reinterpret_cast<void*>(g_pGame->pPlatform->pMemory->
                                                             Rebase(game::address::vtable::AiVehicle)) && !m_siren.
                  GetDiagnostics().m_bAIBodyLogged)
         {
-            g_pGame->pPlatform->LogMessage("player uses the native AICar physics body");
+            NFSLog("player uses the native AICar physics body");
             m_siren.GetDiagnostics().m_bAIBodyLogged = true;
         }
         return;
@@ -309,7 +310,7 @@ bool CSoundSystem::OnBuildVehicleAudioSnapshot(
     const bool built = g_pGame->pPlatform->GetHooks().m_pBuildVehicleAudioSnapshot(component, snapshot);
     if (!m_siren.GetDiagnostics().m_bSnapshotHookHit)
     {
-        g_pGame->pPlatform->LogMessage("final vehicle audio snapshot hook is receiving frames");
+        NFSLog("final vehicle audio snapshot hook is receiving frames");
         m_siren.GetDiagnostics().m_bSnapshotHookHit = true;
     }
 
@@ -341,7 +342,7 @@ bool CSoundSystem::OnBuildVehicleAudioSnapshot(
     snapshot->GetSirenMode() = policeMode ? m_siren.GetState().m_nLiveState : kNativeSirenOff;
     if (!m_siren.GetDiagnostics().m_bStateApplied)
     {
-        g_pGame->pPlatform->LogMessage("final player siren mode committed to audio snapshot");
+        NFSLog("final player siren mode committed to audio snapshot");
         m_siren.GetDiagnostics().m_bStateApplied = true;
     }
     return built;
@@ -386,7 +387,7 @@ void CSoundSystem::OnCarSfxSirenBind(game::CARSFX_Siren* self, game::CARSFX_Cont
     m_siren.GetState().m_pOwner = container;
     if (!m_siren.GetDiagnostics().m_bNativeBindLogged)
     {
-        g_pGame->pPlatform->LogMessage("native player CARSFX_Siren bound before mixer initialization");
+        NFSLog("native player CARSFX_Siren bound before mixer initialization");
         m_siren.GetDiagnostics().m_bNativeBindLogged = true;
     }
 }
@@ -423,7 +424,7 @@ void CSoundSystem::LogDebugAudioState(const char* owner, const game::VehicleAudi
         game::GetField<const DWORD>(state, game::layout::VehicleAudioDiagnostic88),
         game::GetField<const DWORD>(state, game::layout::VehicleAudioDiagnostic8C)
     );
-    g_pGame->pPlatform->LogMessage(line);
+    NFSLog(line);
 }
 
 void CSoundSystem::LogDebugSirenController(
@@ -455,7 +456,7 @@ void CSoundSystem::LogDebugSirenController(
         controller->GetVoice(),
         controller->GetCachedMode()
     );
-    g_pGame->pPlatform->LogMessage(line);
+    NFSLog(line);
 }
 
 void CSoundSystem::LogDebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice)
@@ -506,7 +507,7 @@ void CSoundSystem::LogDebugSirenMixer(const game::SirenMixerControls* mixer, con
             mixer->GetPackedAuxiliaryControl()
         );
     }
-    g_pGame->pPlatform->LogMessage(line);
+    NFSLog(line);
 }
 
 bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::VehicleAudioState* audioState)
@@ -538,11 +539,11 @@ bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::Vehicl
     {
         if (preparation == Status::UnsupportedMixers)
         {
-            g_pGame->pPlatform->LogMessage("unsupported speed.exe: CARSFX fallback mixer mismatch");
+            NFSLogWarning("unsupported speed.exe: CARSFX fallback mixer mismatch");
         }
         else if (preparation == Status::UnsupportedFactory)
         {
-            g_pGame->pPlatform->LogMessage("unsupported speed.exe: CARSFX_Siren factory mismatch");
+            NFSLogWarning("unsupported speed.exe: CARSFX_Siren factory mismatch");
         }
         return false;
     }
@@ -588,7 +589,7 @@ bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::Vehicl
     m_siren.GetState().m_pOwner = owner;
     if (!m_siren.GetDiagnostics().m_bDeferredCreatedLogged)
     {
-        g_pGame->pPlatform->LogMessage("player CARSFX_Siren created with native fallback mixers");
+        NFSLog("player CARSFX_Siren created with native fallback mixers");
         m_siren.GetDiagnostics().m_bDeferredCreatedLogged = true;
     }
     return true;

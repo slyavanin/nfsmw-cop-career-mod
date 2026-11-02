@@ -1,4 +1,5 @@
 #include "ui/hud/hud_system.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 
 #include "audio/sound_system.hpp"
@@ -21,7 +22,7 @@ void CHudSystem::InstallAbilityKeyPatches()
         g_pGame->pPlatform->GetConfiguration().m_abilityKeys,
         sizeof(g_pGame->pPlatform->GetConfiguration().m_abilityKeys) / sizeof(g_pGame->pPlatform->GetConfiguration().
             m_abilityKeys[0]),
-        CPlatformSystem::LogMessage
+        NFSLog
     );
 }
 } // namespace cpa::runtime

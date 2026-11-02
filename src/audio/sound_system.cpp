@@ -76,7 +76,7 @@ void CSoundSystem::UpdatePlayerPoliceLights(native::IVehicle* playerVehicle, boo
         return;
     }
     g_pGame->pPlayer->GetPolicePlayer().GetLights().m_nActiveChannels = desiredChannels;
-    g_pGame->pPlatform->LogMessage(
+    NFSLog(
         active ? "native PlayerCar police-light channels enabled" : "native PlayerCar police-light channels disabled"
     );
 }

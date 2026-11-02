@@ -1,4 +1,5 @@
 #include "pursuit/targeting_component.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "pursuit/pursuit_constants.hpp"
 
@@ -32,7 +33,7 @@ void TargetingComponent::SynchronizeRacerHeat()
             update.m_nFailed,
             raceContext ? "race" : "freeroam"
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
     }
 }
 

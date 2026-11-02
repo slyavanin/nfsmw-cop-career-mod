@@ -1,4 +1,5 @@
 #include "pursuit/pursuit_system.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 
 #include <limits>
@@ -102,7 +103,7 @@ RacePursuitRequestResult CPursuitSystem::TryStartRacePursuit(
         target->raceIndex + 1,
         playerVehicle
     );
-    g_pGame->pPlatform->LogMessage(line);
+    NFSLog(line);
     return RacePursuitRequestResult::Started;
 }
 

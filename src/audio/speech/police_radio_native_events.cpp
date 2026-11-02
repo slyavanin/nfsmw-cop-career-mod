@@ -1,6 +1,7 @@
 #include "platform/mw05/types.hpp"
 #include "physics/vehicle_events.hpp"
 #include "platform/mw05/police_radio_observers.hpp"
+#include "platform/mw05/executable_profile.hpp"
 #include "audio/speech/police_radio_controller.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
@@ -20,6 +21,34 @@ namespace
 {
 using RadioObserverProfile = game::mw05::PoliceRadioObservers;
 using nfs::PoliceSpeechEvent;
+
+void CPA_FASTCALL ReportRoadblockReply(native::SpeechDispatcher* dispatcher, void*,
+    native::EAXCop* actor, bool pending, int subtype)
+{
+    if (g_pGame && g_pGame->pSound && g_pGame->pSound->GetRadio().ShouldSuppressRoadblockReply(actor)) return;
+    using Call = void(CPA_THISCALL*)(native::SpeechDispatcher*, native::EAXCop*, bool, int);
+    GameMemory::GetRebasedFunction<Call>(game::address::function::EaxDispatchRoadblockReply)(
+        dispatcher, actor, pending, subtype);
+    if (g_pGame && g_pGame->pSound)
+        g_pGame->pSound->GetRadio().ObserveRoadblockReply(dispatcher, actor);
+}
+
+void InstallRoadblockReplyObservers()
+{
+    if (!GameMemory::MatchesCode(game::address::function::EaxDispatchRoadblockReply,
+            profile::kExpectedEaxDispatchRoadblockReplyPrologue)) return;
+    for (std::size_t i = 0; i < 2; ++i)
+    {
+        std::uint8_t replacement[5] = {0xE8};
+        const auto displacement = static_cast<std::int32_t>(
+            reinterpret_cast<std::uintptr_t>(&ReportRoadblockReply)
+            - (GameMemory::Rebase(RadioObserverProfile::RoadblockReplyCalls[i]) + sizeof(replacement)));
+        std::memcpy(replacement + 1, &displacement, sizeof(displacement));
+        if (!CodePatcher::Patch(RadioObserverProfile::RoadblockReplyCalls[i],
+                RadioObserverProfile::RoadblockReplyCallSignatures[i], replacement, sizeof(replacement), false))
+            NFSLogAlways("roadblock dispatcher observer unavailable; speech queue polling retained");
+    }
+}
 // SoundAI collision dispatch (71B990, thiscall, ret 4). Keep the native
 // collision processing intact; only qualify the player's impact speech.
 using CollisionFn = void(CPA_THISCALL*)(native::SoundAI*, const native::CollisionEvent*);
@@ -122,11 +151,11 @@ void InstallTireObservationHooks()
         ))
     {
         // A report-only installation remains a transparent pass-through.
-        Logger::Write("police radio tire observer unavailable; native tire reports retained", true);
+        NFSLogAlways("police radio tire observer unavailable; native tire reports retained");
         return;
     }
     tireSourceInstalled = true;
-    Logger::Write("police radio tire observer: reports follow selected offender punctures", true);
+    NFSLogAlways("police radio tire observer: reports follow selected offender punctures");
 }
 
 bool CPA_CDECL DoesCollisionInvolveOffender(native::ISimable* player, native::ISimable* participant)
@@ -256,10 +285,10 @@ void InstallAirborneObservationHook()
             airborneSourceTrampoline
         ))
     {
-        Logger::Write("police radio airborne observer unavailable; player airborne reports suppressed", true);
+        NFSLogAlways("police radio airborne observer unavailable; player airborne reports suppressed");
         return;
     }
-    Logger::Write("police radio airborne observer: reports require selected offender physics", true);
+    NFSLogAlways("police radio airborne observer: reports require selected offender physics");
 }
 
 void InstallCollisionObservationHook()
@@ -311,7 +340,7 @@ void InstallCollisionObservationHook()
         sizeof(RadioObserverProfile::CollisionObserverSignature)
     ))
     {
-        Logger::Write("police radio collision observer: unsupported native entry", true);
+        NFSLogAlways("police radio collision observer: unsupported native entry");
         return;
     }
     for (auto& patch : patches)
@@ -322,7 +351,7 @@ void InstallCollisionObservationHook()
             patch.size
         ))
         {
-            Logger::Write("police radio collision observer: unsupported source selection", true);
+            NFSLogAlways("police radio collision observer: unsupported source selection");
             return;
         }
         const auto displacement = static_cast<std::int32_t>(
@@ -352,10 +381,10 @@ void InstallCollisionObservationHook()
             const auto& patch = patches[--applied];
             CodePatcher::Patch(patch.address, patch.replacement, patch.expected, patch.size, true);
         }
-        Logger::Write("police radio collision observer unavailable; unverified player impact reports suppressed", true);
+        NFSLogAlways("police radio collision observer unavailable; unverified player impact reports suppressed");
         return;
     }
-    Logger::Write("police radio collision observer: selected offender drives vehicle and scenery impact reports", true);
+    NFSLogAlways("police radio collision observer: selected offender drives vehicle and scenery impact reports");
 }
 
 // Observe after the unmodified native call. Other actors retain their voice
@@ -363,6 +392,10 @@ void InstallCollisionObservationHook()
 template <PoliceSpeechEvent Event>
 void CPA_FASTCALL Report0(native::EAXCop* actor, void*)
 {
+    if constexpr (Event == PoliceSpeechEvent::RoadblockRequest || Event == PoliceSpeechEvent::RoadblockReminder)
+    {
+        if (g_pGame && g_pGame->pSound && g_pGame->pSound->GetRadio().ShouldSuppressRoadblockRequest(actor)) return;
+    }
     const auto& spec = nfs::GetPoliceSpeechSpec(Event);
     GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(native::EAXCop*)>(spec.method)(actor);
     if (g_pGame && g_pGame->pSound)
@@ -436,6 +469,7 @@ void PoliceRadioController::InstallNativeReportObservers()
     InstallCollisionObservationHook();
     InstallAirborneObservationHook();
     InstallTireObservationHooks();
+    InstallRoadblockReplyObservers();
     const Observer observers[] = {
         {PoliceSpeechEvent::InitialBackup, reinterpret_cast<const void*>(&Report0<PoliceSpeechEvent::InitialBackup>)},
         {PoliceSpeechEvent::BackupRequest, reinterpret_cast<const void*>(&Report1<PoliceSpeechEvent::BackupRequest>)},
@@ -527,7 +561,7 @@ void PoliceRadioController::InstallNativeReportObservers()
         {
             char line[160]{};
             std::snprintf(line, sizeof(line), "police radio observer unavailable: event=%s", spec.name);
-            Logger::Write(line, true);
+            NFSLogAlways(line);
             continue;
         }
         ++installed;
@@ -540,6 +574,6 @@ void PoliceRadioController::InstallNativeReportObservers()
         installed,
         static_cast<unsigned>(sizeof(observers) / sizeof(*observers))
     );
-    Logger::Write(line, true);
+    NFSLogAlways(line);
 }
 }

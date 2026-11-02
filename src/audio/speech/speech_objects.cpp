@@ -7,6 +7,7 @@
 #include "platform/mw05/native.hpp"
 #include "platform/mw05/sound_ai.hpp"
 #include "platform/mw05/executable_profile.hpp"
+#include "platform/mw05/police_speech.hpp"
 
 namespace cpa::nfs
 {
@@ -408,6 +409,20 @@ bool EAXCopView::Report(const PoliceSpeechSpec& report, std::uint32_t argument, 
             secondArgument
         );
     }
+    return true;
+}
+
+bool EAXCopView::ReportSpikeStripDeployment() const
+{
+    using Profile = game::mw05::PoliceSpeech;
+    // Same actor ID and selector used by EAXCop::RBApproach. Do not fabricate
+    // a native roadblock or report TireBlow/RBEngage when merely placing a belt.
+    if (!IsValid() || !GameMemory::IsReadable(m_object, Profile::ActorIdOffset + sizeof(std::uint32_t))
+        || !GameMemory::MatchesCode(Profile::SubmitAddress, Profile::SubmitSignature)) return false;
+    const std::uint32_t parameters[] = {game::GetField<std::uint32_t>(m_object, Profile::ActorIdOffset), 2};
+    Profile::Submit(sizeof(parameters), parameters,
+        reinterpret_cast<void*>(GameMemory::Rebase(Profile::ApproachDescriptor)),
+        reinterpret_cast<void*>(GameMemory::Rebase(Profile::ApproachState)), m_object);
     return true;
 }
 

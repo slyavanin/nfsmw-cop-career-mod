@@ -1,4 +1,5 @@
 #include "resource/lzc_resource_loader.hpp"
+#include "platform/logger.hpp"
 #include "platform/x86.hpp"
 
 #include <windows.h>
@@ -105,7 +106,7 @@ void CPA_CDECL CLzcResourceLoader::OnResourceReady(void* context)
     static constexpr std::size_t kLineCapacity = 192;
     char line[kLineCapacity]{};
     wsprintfA(line, "resource '%s' completed native registration", descriptor.id);
-    loader->Log(line);
+    loader->NFSLog(line);
     if (descriptor.completed)
     {
         descriptor.completed(ResourceLoadResult::Ready);
@@ -146,7 +147,7 @@ bool CLzcResourceLoader::QueueResource(
         static constexpr std::size_t kLineCapacity = 192;
         char line[kLineCapacity]{};
         wsprintfA(line, "resource '%s' rejected late queue; native parent phase is required", descriptor.id);
-        Log(line);
+        NFSLog(line);
         return false;
     }
     if (InterlockedCompareExchange(
@@ -179,7 +180,7 @@ bool CLzcResourceLoader::QueueResource(
         static constexpr std::size_t kLineCapacity = 192;
         char line[kLineCapacity]{};
         wsprintfA(line, "resource '%s' native allocation failed", descriptor.id);
-        Log(line);
+        NFSLogError(line);
         return false;
     }
     runtime.resource = resource;
@@ -195,7 +196,7 @@ bool CLzcResourceLoader::QueueResource(
         static_cast<unsigned long>(phase),
         static_cast<unsigned long>(memoryClass)
     );
-    Log(line);
+    NFSLog(line);
     return true;
 }
 
@@ -209,7 +210,7 @@ bool CLzcResourceLoader::PrepareResource(const SDescriptor& descriptor, SRuntime
             static constexpr std::size_t kLineCapacity = 256;
             char line[kLineCapacity]{};
             wsprintfA(line, "resource '%s' missing or invalid at %s", descriptor.id, descriptor.path);
-            Log(line);
+            NFSLogWarning(line);
             runtime.missingLogged = true;
         }
         return false;
@@ -220,7 +221,7 @@ bool CLzcResourceLoader::PrepareResource(const SDescriptor& descriptor, SRuntime
         static constexpr std::size_t kLineCapacity = 192;
         char line[kLineCapacity]{};
         wsprintfA(line, "resource '%s' prepare callback failed", descriptor.id);
-        Log(line);
+        NFSLogError(line);
         return false;
     }
 
@@ -408,7 +409,7 @@ native::ResourceFile* CLzcResourceLoader::CreateOriginal(
     ).GetNativeObject();
 }
 
-void CLzcResourceLoader::Log(const char* message) const
+void CLzcResourceLoader::NFSLog(const char* message) const
 {
     if (m_log && message)
     {

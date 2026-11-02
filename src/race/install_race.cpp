@@ -1,4 +1,5 @@
 #include "platform/mw05/race_hooks.hpp"
+#include "platform/logger.hpp"
 #include "platform/x86.hpp"
 #include "game/game_hook_installer.hpp"
 
@@ -33,7 +34,7 @@ bool GameHookInstaller::InstallOffRoadPerpetratorGuard()
             sizeof(kExpectedOffRoadDirectionReturn)
         ) || std::memcmp(fallback, kExpectedOffRoadDirectionReturn, sizeof(kExpectedOffRoadDirectionReturn)) != 0)
     {
-        WriteDebug("unsupported off-road pursuit profile code; null perpetrator guard disabled");
+        NFSLogWarning("unsupported off-road pursuit profile code; null perpetrator guard disabled");
         return false;
     }
     // Guard immediately after the target's IPerpetrator lookup. The old
@@ -84,11 +85,11 @@ bool GameHookInstaller::InstallOffRoadPerpetratorGuard()
     if (!CodePatcher::Patch(site, kExpectedOffRoadTargetInterfaces, replacement, sizeof(replacement), false))
     {
         VirtualFree(stub, 0, MEM_RELEASE);
-        WriteDebug("failed to install off-road null perpetrator guard");
+        NFSLogError("failed to install off-road null perpetrator guard");
         return false;
     }
     m_hooks.m_pOffRoadPerpetratorGuard = stub;
-    WriteDebug("off-road pursuit null perpetrator direction fallback installed");
+    NFSLog("off-road pursuit null perpetrator direction fallback installed");
     return true;
 }
 
@@ -109,7 +110,7 @@ bool GameHookInstaller::InstallRacerDriveTaskArrestHook()
             sizeof(kExpectedRacerDriveTaskUpdatePrologue)
         ) != 0)
     {
-        WriteDebug("unsupported racer driving task; physics arrest hook disabled");
+        NFSLogWarning("unsupported racer driving task; physics arrest hook disabled");
         return false;
     }
     const auto replacement = reinterpret_cast<std::uintptr_t>(m_callbacks.HookRacerDriveTaskUpdate);
@@ -121,11 +122,11 @@ bool GameHookInstaller::InstallRacerDriveTaskArrestHook()
         false
     ))
     {
-        WriteDebug("racer driving task vtable mismatch; physics arrest hook disabled");
+        NFSLogWarning("racer driving task vtable mismatch; physics arrest hook disabled");
         return false;
     }
     m_hooks.m_bRacerDriveTaskArrestInstalled = true;
-    WriteDebug("FREE ROAM arrested racer driving task override installed");
+    NFSLog("FREE ROAM arrested racer driving task override installed");
     return true;
 }
 
@@ -144,7 +145,7 @@ bool GameHookInstaller::InstallVehicleForceStopOffHook()
             size
         ))
     {
-        WriteDebug("unsupported ForceStopOff signature; arrest stop guard disabled");
+        NFSLogWarning("unsupported ForceStopOff signature; arrest stop guard disabled");
         return false;
     }
     // Two whole MOV instructions, with no relative operands.
@@ -164,10 +165,10 @@ bool GameHookInstaller::InstallVehicleForceStopOffHook()
     {
         m_hooks.m_pVehicleForceStopOff = nullptr;
         VirtualFree(trampoline, 0, MEM_RELEASE);
-        WriteDebug("failed to install arrest stop guard");
+        NFSLogError("failed to install arrest stop guard");
         return false;
     }
-    WriteDebug("FREE ROAM arrest ForceStopOff guard installed");
+    NFSLog("FREE ROAM arrest ForceStopOff guard installed");
     return true;
 }
 
@@ -186,7 +187,7 @@ bool GameHookInstaller::InstallKnockoutRacerDetour()
             size
         ))
     {
-        WriteDebug("KnockoutRacer signature mismatch; police elimination guard disabled");
+        NFSLogWarning("KnockoutRacer signature mismatch; police elimination guard disabled");
         return false;
     }
     auto* trampoline = CodePatcher::CreateTrampoline(target, size);
@@ -207,7 +208,7 @@ bool GameHookInstaller::InstallKnockoutRacerDetour()
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
-    WriteDebug("police player knockout guard installed");
+    NFSLog("police player knockout guard installed");
     return true;
 }
 
@@ -220,7 +221,7 @@ bool GameHookInstaller::InstallNotifyRaceFinishedDetour()
     auto* getRaceType = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::GetRaceType));
     if (!GameMemory::MatchesBytes(getRaceType, kExpectedGetRaceTypePrologue))
     {
-        WriteDebug("race type resolver signature mismatch; " "police Sprint/Circuit rules disabled");
+        NFSLogWarning("race type resolver signature mismatch; " "police Sprint/Circuit rules disabled");
         return false;
     }
 
@@ -228,7 +229,7 @@ bool GameHookInstaller::InstallNotifyRaceFinishedDetour()
     constexpr std::size_t stolenSize = sizeof(kExpectedNotifyRaceFinishedPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedNotifyRaceFinishedPrologue, stolenSize))
     {
-        WriteDebug("NotifyRaceFinished signature mismatch; " "police race finish rules disabled");
+        NFSLogWarning("NotifyRaceFinished signature mismatch; " "police race finish rules disabled");
         return false;
     }
 
@@ -244,7 +245,7 @@ bool GameHookInstaller::InstallNotifyRaceFinishedDetour()
     }
 
     m_hooks.m_bNotifyRaceFinishedInstalled = true;
-    WriteDebug("police Sprint/Circuit finish-rule hook installed");
+    NFSLog("police Sprint/Circuit finish-rule hook installed");
     return true;
 }
 
@@ -266,7 +267,7 @@ bool GameHookInstaller::InstallRacerBustedUpdateRanksHook()
             sizeof(kExpectedRaceStatusUpdateRanksPrologue)
         ) != 0)
     {
-        WriteDebug("unsupported speed.exe: race rank update mismatch; arrest guard disabled");
+        NFSLogWarning("unsupported speed.exe: race rank update mismatch; arrest guard disabled");
         return false;
     }
 
@@ -277,12 +278,12 @@ bool GameHookInstaller::InstallRacerBustedUpdateRanksHook()
     std::memcpy(replacement + 1, &displacement, sizeof(displacement));
     if (!CodePatcher::Patch(address, kExpectedRacerBustedUpdateRanksJump, replacement, sizeof(replacement), false))
     {
-        WriteDebug("racer busted rank update jump mismatch or not writable; arrest guard disabled");
+        NFSLogWarning("racer busted rank update jump mismatch or not writable; arrest guard disabled");
         return false;
     }
 
     m_hooks.m_bRacerBustedUpdateRanksInstalled = true;
-    WriteDebug("racer busted race parameters guard installed");
+    NFSLog("racer busted race parameters guard installed");
     return true;
 }
 } // namespace cpa::hooks

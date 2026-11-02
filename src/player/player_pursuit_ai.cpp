@@ -1,4 +1,5 @@
 #include "player/player_pursuit_ai.hpp"
+#include "platform/logger.hpp"
 
 namespace cpa
 {
@@ -62,7 +63,7 @@ bool PlayerPursuitAiAdapter::DeferNativePursuitEnd()
     nativePursuitEndDeferred = true;
     if (!nativePursuitEndDeferredLogged)
     {
-        Log("deferred transient native IPursuitAI end for active police-player pursuit");
+        NFSLog("deferred transient native IPursuitAI end for active police-player pursuit");
         nativePursuitEndDeferredLogged = true;
     }
     return true;
@@ -79,7 +80,7 @@ void PlayerPursuitAiAdapter::ClearDeferredNativePursuitEnd()
     nativePursuitEndDeferredLogged = false;
 }
 
-void PlayerPursuitAiAdapter::Log(const char* message) const
+void PlayerPursuitAiAdapter::NFSLog(const char* message) const
 {
     if (logSink)
     {

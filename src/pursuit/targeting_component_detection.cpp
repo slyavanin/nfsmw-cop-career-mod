@@ -1,4 +1,5 @@
 #include "pursuit/targeting_component.hpp"
+#include "platform/logger.hpp"
 #include "career/frontend/police_milestones.hpp"
 #include "game/game.hpp"
 #include "platform/mw05/types.hpp"
@@ -88,7 +89,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
                 < g_pGame->pPlatform->GetConfiguration().m_fSpeedLimit
             || !IsRacerVisibleToPlayer(accepted->vehicle.GetNativeVehicle()))
         {
-            g_pGame->pPlatform->LogMessage("accepted speeding offender is no longer eligible");
+            NFSLog("accepted speeding offender is no longer eligible");
             detection.ClearObservations();
             g_pGame->pPursuit->SelectCandidate(nullptr);
         }
@@ -119,7 +120,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
                 distanceMeters,
                 playerVehicle
             );
-            g_pGame->pPlatform->LogMessage(line);
+            NFSLog(line);
         }
         return;
     }
@@ -189,7 +190,7 @@ void TargetingComponent::UpdateSpeedingRacerDetection(
     if (pursuitKeyPressed && static_cast<LONG>(detection.GetNextRequestTime() - now) <= 0)
     {
         detection.AcceptOffender(best->vehicle.GetNativeSimable(), best->worldGeneration);
-        g_pGame->pPlatform->LogMessage("H pressed for speeding offender");
+        NFSLog("H pressed for speeding offender");
     }
 }
 

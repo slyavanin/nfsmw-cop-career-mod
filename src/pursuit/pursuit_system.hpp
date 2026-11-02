@@ -16,6 +16,7 @@
 #include "pursuit/pursuit.hpp"
 #include "pursuit/pursuit_state.hpp"
 #include "pursuit/pursuit_target.hpp"
+#include "pursuit/roadblock_request.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -41,11 +42,13 @@ class CPursuitSystem final : public IWorldListener, public IActionListener
     ActionSource m_startPursuitSource{};
     TargetingComponent m_targeting;
     BackupComponent m_backup;
+    RoadblockRequest m_roadblocks;
     Listeners<IPoliceArrestListener> m_arrestListeners;
 
 public:
     TargetingComponent* const pTargeting = &m_targeting;
     BackupComponent* const pBackup = &m_backup;
+    RoadblockRequest* const pRoadblocks = &m_roadblocks;
     CPursuitSystem() = default;
 
     void AddListener(IPoliceArrestListener* listener)
@@ -61,6 +64,7 @@ public:
     void OnWorldGenerationChanged(std::uint32_t previous, std::uint32_t) override
     {
         m_startPursuitRequested = false;
+        m_roadblocks.ResetWorld();
         // Native detach must remain in its safe post-AICopManager phase.
         if (previous)
         {

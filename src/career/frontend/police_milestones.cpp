@@ -1,4 +1,5 @@
 #include "career/frontend/police_milestones.hpp"
+#include "platform/logger.hpp"
 
 #include "game/game.hpp"
 #include "career/frontend/milestone_menu.hpp"
@@ -460,7 +461,7 @@ bool UpdateMilestonePursuit(native::IVehicle* vehicle, native::ISimable* simable
         {
             pending = {};
             population.ReleaseMilestoneRacer();
-            g_pGame->pPlatform->LogMessage("milestone prepared racer pursuit confirmed");
+            NFSLog("milestone prepared racer pursuit confirmed");
         }
         return true;
     }

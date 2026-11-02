@@ -1,4 +1,5 @@
 #include "pursuit/police_assignment_controller.hpp"
+#include "platform/logger.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/pursuit_constants.hpp"
@@ -122,7 +123,7 @@ void PoliceAssignmentController::ObserveRaceCopAssignments(const PoliceAssignmen
         {
             entry->target = context.world.TrackVehicle(context.vehicles.GetSimable(offender).GetVehicle());
             entry->awaitingReplacement = false;
-            context.platform.LogMessage("race AI cop joined replacement pursuit after arrest");
+            NFSLog("race AI cop joined replacement pursuit after arrest");
         }
     }
 }
@@ -276,7 +277,7 @@ void PoliceAssignmentController::RepairCopTargets(
                 {
                     handoff->target = replacement->worldVehicle;
                     handoff->awaitingReplacement = false;
-                    context.platform.LogMessage("race AI cop transferred to replacement pursuit after arrest");
+                    NFSLog("race AI cop transferred to replacement pursuit after arrest");
                 }
             }
             else
@@ -390,7 +391,7 @@ void PoliceAssignmentController::RepairCopTargets(
         char line[kLineCapacity]{};
         wsprintfA(
             line, "pursuit registry: racers=%ld police=%ld", context.targeting.GetTargets().GetTargetCount(), policeCount);
-        context.platform.LogMessage(line);
+        NFSLog(line);
         m_lastCopCount = policeCount;
         m_lastTargetCount = context.targeting.GetTargets().GetTargetCount();
     }

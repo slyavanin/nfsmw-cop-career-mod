@@ -1,4 +1,5 @@
 #include "ui/frontend/pause_menu.hpp"
+#include "platform/logger.hpp"
 #include "ui/controls/icon_scroller.hpp"
 #include "ui/feng/frontend_screen.hpp"
 #include "ui/feng/feng_manager.hpp"
@@ -158,7 +159,7 @@ void AddLeaveOption(Screen* screen)
     }
     bound.SetTexture(Profile::ExitIcon);
     *reinterpret_cast<void***>(screen) = screenTable.data();
-    g_pGame->pPlatform->LogMessage("police pause menu: leave-pursuit option inserted first");
+    NFSLog("police pause menu: leave-pursuit option inserted first");
 }
 
 void CPA_FASTCALL BuildPause(Screen* screen, void*)

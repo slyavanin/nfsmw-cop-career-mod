@@ -1,4 +1,5 @@
 #include "ui/frontend/frontend_system.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "ui/feng/feng_package.hpp"
 #include "ui/hud/race_hud.hpp"
@@ -89,7 +90,7 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
             // position, scale, alpha and transition animation.
             if (m_mainMenu.IsInstalled() && !m_mainMenu.PreparePackageSlots(package))
             {
-                g_pGame->pPlatform->LogMessage("MainMenu framework could not reserve pre-Startup slots");
+                NFSLogError("MainMenu framework could not reserve pre-Startup slots");
             }
             // FEPackage::Startup runs on the frontend/main thread. Queue
             // the custom texture resource here instead of mutating the

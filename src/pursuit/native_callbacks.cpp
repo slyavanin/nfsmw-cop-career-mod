@@ -19,6 +19,29 @@ int CPA_THISCALL CPlatformSystem::HookPursuitSupportRequest(native::IPursuit* pu
     return g_pGame->pPursuit->pBackup->OnPursuitSupportRequest(pursuit);
 }
 
+bool CPA_THISCALL CPlatformSystem::HookPlaceRoadblock(
+    native::AICopManager* manager, native::IPursuit* pursuit, int request,
+    const void* position, const void* placementContext)
+{
+    auto* roadblocks = g_pGame->pPursuit->pRoadblocks;
+    const bool scoped = roadblocks->BeginPlacement(manager, pursuit, request);
+    const bool placed = g_pGame->pPlatform->GetHooks().m_pPlaceRoadblock(
+        manager, pursuit, request, position, placementContext);
+    if (scoped) roadblocks->CompletePlacement(placed);
+    return placed;
+}
+
+bool CPA_THISCALL CPlatformSystem::HookVehicleSpawningEnabled(void* service, bool isDespawn)
+{
+    const bool nativeResult = g_pGame->pPlatform->GetHooks().m_pVehicleSpawningEnabled(service, isDespawn);
+    return g_pGame->pPursuit->pRoadblocks->AllowVehicleSpawning(service, isDespawn, nativeResult);
+}
+
+bool CPA_CDECL CPlatformSystem::KeepRoadblockCar(native::AICopManager* manager, native::IVehicle* vehicle)
+{
+    return g_pGame->pPursuit->pRoadblocks->ProtectRoadblockVehicle(manager, vehicle);
+}
+
 native::Attrib::Gen::pursuitlevels* CPA_THISCALL CPlatformSystem::HookContingentProfile(void* pursuitPrimary)
 {
     auto* pursuit = reinterpret_cast<native::IPursuit*>(

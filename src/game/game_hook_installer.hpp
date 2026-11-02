@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/game_hook_callbacks.hpp"
+#include "platform/logger.hpp"
 #include "career/frontend/garage_hooks.hpp"
 #include "game/police_hook_state.hpp"
 
@@ -54,6 +55,7 @@ public:
     bool InstallPursuitContingentPolicy();
     bool InstallReinforcementObservation();
     bool InstallPursuitSupportRequestHook();
+    bool InstallRoadblockPlacementHooks();
     bool InstallSoundAiSyncPursuitHook();
     bool InstallSoundAiUpdateVoiceActorsHook();
     bool InstallSoundAiUpdatePoliceVehiclesHook();
@@ -66,7 +68,7 @@ public:
 private:
     GarageHooks m_garage;
 
-    void WriteDebug(const char* message) const
+    void NFSLogDebug(const char* message) const
     {
         if (m_log)
         {

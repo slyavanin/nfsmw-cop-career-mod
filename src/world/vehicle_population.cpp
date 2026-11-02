@@ -62,7 +62,7 @@ bool IsSupported()
     if (!GameRandom::IsAvailable() || !RoadNavigation::IsAvailable() || !RacerVehicle::IsAvailable() || !
         RaceVehicleCache::InstallRetentionPolicy(&RetainPopulationVehicle))
     {
-        Logger::Write("freeroam racers disabled: native population API unavailable", true);
+        NFSLogAlways("freeroam racers disabled: native population API unavailable");
         return false;
     }
     return true;
@@ -324,7 +324,7 @@ bool VehiclePopulation::EnsureNativeSupport()
                 customizationAvailable,
                 creationAvailable
             );
-            Logger::Write(message, true);
+            NFSLogAlways(message);
             reported = true;
         }
         return false;
@@ -339,7 +339,7 @@ bool VehiclePopulation::BeginScheduledUpdate(std::uint32_t now)
         m_nextSpawn = m_spawnRequested ? now : now + kSpawnInterval;
         m_nextUpdate = now;
         m_wasReady = true;
-        Logger::Write("freeroam racer population active; spawn interval 30 seconds", true);
+        NFSLogAlways("freeroam racer population active; spawn interval 30 seconds");
     }
     if (!m_spawnRequested && static_cast<std::int32_t>(now - m_nextUpdate) < 0)
     {
@@ -444,7 +444,7 @@ void VehiclePopulation::TryPlaceRacer(Racer& entry, const IVehicleView& vehicle,
     if (entry.state == RacerState::Loading)
     {
         entry.state = RacerState::WaitingForRoad;
-        Logger::Write("freeroam racer prepared; waiting for road placement", true);
+        NFSLogAlways("freeroam racer prepared; waiting for road placement");
     }
     if (static_cast<std::int32_t>(frame.now - entry.nextPlacement) < 0)
     {
@@ -469,7 +469,7 @@ void VehiclePopulation::TryPlaceRacer(Racer& entry, const IVehicleView& vehicle,
     entry.state = RacerState::Active;
     entry.distantSince = 0;
     m_nextSpawn = frame.now + kSpawnInterval;
-    Logger::Write("freeroam racer released on current road; native racer AI started", true);
+    NFSLogAlways("freeroam racer released on current road; native racer AI started");
     return;
 }
 
@@ -502,7 +502,7 @@ void VehiclePopulation::UpdateActiveRacer(Racer& entry, const IVehicleView& vehi
         if (vehicle.GetSimable().RequestDespawn())
         {
             entry.state = RacerState::Retiring;
-            Logger::Write("freeroam racer retired: beyond 1 km without pursuit for 60 seconds", true);
+            NFSLogAlways("freeroam racer retired: beyond 1 km without pursuit for 60 seconds");
         }
     }
 }
@@ -588,7 +588,7 @@ void VehiclePopulation::RetireOldestIdleRacer(const UpdateFrame& frame)
     {
         oldest->state = RacerState::Retiring;
         m_nextSpawn = frame.now;
-        Logger::Write("freeroam oldest idle racer retiring before replacement", true);
+        NFSLogAlways("freeroam oldest idle racer retiring before replacement");
     }
     return;
 }
@@ -600,7 +600,7 @@ bool VehiclePopulation::SelectRacerModel(const IVehicleView& player, std::uint32
     VehiclePerformance selectionPerformance{};
     if (!player.GetPerformance(selectionPerformance))
     {
-        Logger::Write("freeroam model selection deferred: player performance unavailable", true);
+        NFSLogAlways("freeroam model selection deferred: player performance unavailable");
         return false;
     }
     selectionPerformance.topSpeed = std::min(selectionPerformance.topSpeed, 1.0f);
@@ -618,7 +618,7 @@ bool VehiclePopulation::SelectRacerModel(const IVehicleView& player, std::uint32
                                  : "invalid performance request";
         char message[160]{};
         std::snprintf(message, sizeof(message), "freeroam model selection deferred: %s", reason);
-        Logger::Write(message, true);
+        NFSLogAlways(message);
         return false;
     }
     key = selection.modelKeys.front();
@@ -642,11 +642,10 @@ void VehiclePopulation::CreateRacer(Racer& entry, bool requested, const UpdateFr
     const auto customization = entry.customization.GenerateRandomAppearance(key);
     if (customization != CarCustomizationStatus::Ready && !requested)
     {
-        Logger::Write(
+        NFSLogAlways(
             customization == CarCustomizationStatus::Unsupported
                 ? "freeroam customization deferred: unsupported native profile"
-                : "freeroam customization deferred: selected model has no supported ride",
-            true
+                : "freeroam customization deferred: selected model has no supported ride"
         );
         return;
     }
@@ -669,7 +668,7 @@ void VehiclePopulation::CreateRacer(Racer& entry, bool requested, const UpdateFr
         // Random customization/performance must not veto a requested pursuit.
         // Retry only a null construction: never duplicate a partly created car.
         creation = RacerFactory::Create(key, position, heading, entry.customization, desiredPerformance, true);
-        Logger::Write("milestone racer creation retried with native stock setup", true);
+        NFSLogAlways("milestone racer creation retried with native stock setup");
     }
     const auto vehicle = creation.simable.GetVehicle();
     const auto handle = Handle(vehicle);
@@ -694,7 +693,7 @@ void VehiclePopulation::CreateRacer(Racer& entry, bool requested, const UpdateFr
             static_cast<unsigned long>(key),
             reason
         );
-        Logger::Write(message, true);
+        NFSLogAlways(message);
         return;
     }
     entry.handle = handle;
@@ -719,7 +718,7 @@ void VehiclePopulation::CreateRacer(Racer& entry, bool requested, const UpdateFr
         static_cast<unsigned long>(handle),
         rating
     );
-    Logger::Write(message, true);
+    NFSLogAlways(message);
 }
 
 bool VehiclePopulation::KeepsVehicle(const IVehicleView& vehicle) const

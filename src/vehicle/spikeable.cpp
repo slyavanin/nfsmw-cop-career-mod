@@ -31,6 +31,14 @@ bool ISpikeableView::ReadTireDamage(unsigned wheel, unsigned char& state) const
 
 bool ISpikeableView::HasDamagedTires() const
 {
+    unsigned mask = 0;
+    return ReadDamageMask(mask) && mask != 0;
+}
+
+bool ISpikeableView::ReadDamageMask(unsigned& mask) const
+{
+    mask = 0;
+    unsigned result = 0;
     for (unsigned wheel = 0; wheel < Profile::WheelCount; ++wheel)
     {
         unsigned char state = 0;
@@ -40,9 +48,10 @@ bool ISpikeableView::HasDamagedTires() const
         }
         if (state != 0)
         {
-            return true;
+            result |= 1u << wheel;
         }
     }
-    return false;
+    mask = result;
+    return true;
 }
 } // namespace cpa::nfs

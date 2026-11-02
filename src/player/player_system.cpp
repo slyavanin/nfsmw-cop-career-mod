@@ -1,4 +1,5 @@
 #include "player/player_system.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 
 #include "platform/game_memory.hpp"
@@ -9,7 +10,7 @@
 namespace cpa
 {
 CPlayerSystem::CPlayerSystem() :
-    m_player(&runtime::CPlatformSystem::LogMessage)
+    m_player(&NFSLog)
 {
 }
 

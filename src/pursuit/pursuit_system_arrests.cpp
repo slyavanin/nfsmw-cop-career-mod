@@ -1,4 +1,5 @@
 #include "pursuit/pursuit_system.hpp"
+#include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "platform/mw05/types.hpp"
 
@@ -125,7 +126,7 @@ void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
                         task,
                         body.GetNativeObject()
                     );
-                    g_pGame->pPlatform->LogMessage(line);
+                    NFSLog(line);
                     target.arrestPhysicsApplied = true;
                 }
             }
@@ -184,7 +185,7 @@ void CPursuitSystem::EnforceFreeRoamArrests(DWORD now)
             target.despawnRequested = true;
             if (target.vehicle.RequestDespawn())
             {
-                g_pGame->pPlatform->LogMessage("FREE ROAM arrested racer queued for native despawn after 60 seconds");
+                NFSLog("FREE ROAM arrested racer queued for native despawn after 60 seconds");
                 continue;
             }
             target.despawnRequested = false;
@@ -205,7 +206,7 @@ void CPursuitSystem::EnforceFreeRoamArrests(DWORD now)
                 target.vehicle.GetNativeVehicle(),
                 static_cast<unsigned long>(target.worldGeneration)
             );
-            g_pGame->pPlatform->LogMessage(line);
+            NFSLog(line);
         }
         target.arrestStopApplied = true;
     }
@@ -260,7 +261,7 @@ void CPursuitSystem::RecordPlayerArrest(const PursuitTargetContext& target, floa
             index < PoliceCampaignCaseCount ? static_cast<unsigned>(after.nQuickMilestoneArrests[index]) : 0u,
             static_cast<unsigned>(completed)
         );
-        g_pGame->pPlatform->LogMessage(diagnostic);
+        NFSLog(diagnostic);
     }
     m_arrestListeners.NotifyListeners(
         [&event](IPoliceArrestListener& listener)
@@ -309,7 +310,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     if (!target || target->worldGeneration != ReadStatus().activeWorldGeneration
         || !m_targeting.IsCurrentWorldTarget(*target))
     {
-        g_pGame->pPlatform->LogMessage("busted target ignored: no longer belongs to current world");
+        NFSLog("busted target ignored: no longer belongs to current world");
         ResetBustedAiStopState();
         EnforceFreeRoamArrests(now);
         return;
@@ -327,7 +328,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         {
             return;
         }
-        g_pGame->pPlatform->LogMessage("debug Y: arresting current active pursuit target");
+        NFSLogDebug("debug Y: arresting current active pursuit target");
         // Bypass only the wait for native arrest progress; ownership checks,
         // reward accounting, stop enforcement and race resolution stay shared.
         m_pursuit.GetArrest().m_dwNextStopGoal = 0;
@@ -390,7 +391,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         m_backup.ResetPoliceBackupObservation();
         ResetBustedAiStopState();
         g_pGame->pPlayer->GetPolicePlayer().GetPursuitAI().StartPatrol();
-        g_pGame->pPlatform->LogMessage("FREE ROAM arrest completed; player returned to patrol");
+        NFSLog("FREE ROAM arrest completed; player returned to patrol");
         return;
     }
 
@@ -435,7 +436,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
             recorded ? 1L : 0L,
             g_pGame->pRace->GetRace().GetArrestedOpponentCount()
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
         m_pursuit.GetArrest().m_bStopGoalAssigned = true;
         return;
     }
@@ -463,7 +464,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
             target->vehicle.GetNativeVehicle(),
             recorded ? 1L : 0L
         );
-        g_pGame->pPlatform->LogMessage(line);
+        NFSLog(line);
         m_pursuit.GetArrest().m_bStopGoalAssigned = true;
     }
 }

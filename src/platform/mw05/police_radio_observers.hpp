@@ -6,6 +6,11 @@ namespace game::mw05
 {
 struct PoliceRadioObservers final
 {
+    // Native request/reply submissions in RoadblockFlow::ReportRequest.
+    static constexpr std::uintptr_t RoadblockReplyCalls[2] = {0x71B072, 0x71B0ED};
+    static constexpr std::uint8_t RoadblockReplyCallSignatures[2][5] = {
+        {0xE8, 0xC9, 0xC6, 0xFF, 0xFF}, {0xE8, 0x4E, 0xC6, 0xFF, 0xFF}
+    };
     static constexpr std::uint8_t CollisionDriverQuerySignature[7] = {0x8B, 0x10, 0x8B, 0xC8, 0xFF, 0x52, 0x58};
     static constexpr std::uint8_t CollisionFirstParticipantSignature[7] = {0xE8, 0xAA, 0x59, 0xCE, 0xFF};
     static constexpr std::uint8_t CollisionSecondParticipantSignature[7] = {0xE8, 0x8E, 0x59, 0xCE, 0xFF};

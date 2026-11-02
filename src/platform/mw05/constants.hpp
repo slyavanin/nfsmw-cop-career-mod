@@ -105,6 +105,7 @@ inline constexpr std::uint32_t ButtonPressed = 0x0C407210u;
 inline constexpr std::uint32_t PadAccept = 0x406415E3u;
 inline constexpr std::uint32_t PadBack = 0x911AB364u;
 inline constexpr std::uint32_t PadUp = 0x72619778u;
+inline constexpr std::uint32_t PadDown = 0x911C0A4Bu;
 inline constexpr std::uint32_t PadLeft = 0x9120409Eu;
 inline constexpr std::uint32_t PadRight = 0xB5971BF1u;
 inline constexpr std::uint32_t PadButton0 = 0xC519BFBFu;

@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "platform/logger.hpp"
 #include "ui/controls/icon_scroller_controller.hpp"
 #include "ui/controls/icon_scroller.hpp"
 #include "ui/feng/frontend_screen.hpp"
@@ -196,7 +197,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
     ));
     if (!GameMemory::IsReadable(pRecord, kFactoryRecordSize))
     {
-        Log("MainMenu framework unavailable: factory record unreadable");
+        NFSLogWarning("MainMenu framework unavailable: factory record unreadable");
         return false;
     }
     const auto* const szPackageName = *reinterpret_cast<const char* const*>(pRecord + kFactoryNameOffset);
@@ -206,7 +207,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
             sizeof(kMainMenuPackage)
         ) != 0)
     {
-        Log("MainMenu framework unavailable: registry signature mismatch");
+        NFSLogWarning("MainMenu framework unavailable: registry signature mismatch");
         return false;
     }
 
@@ -218,7 +219,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
     }
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pCurrentFactory)))
     {
-        Log("MainMenu framework unavailable: active factory is invalid");
+        NFSLogWarning("MainMenu framework unavailable: active factory is invalid");
         return false;
     }
     const auto pDestructor = reinterpret_cast<void*>(GameMemory::Rebase(
@@ -226,7 +227,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
     ));
     if (!GameMemory::IsExecutableAddress(pDestructor))
     {
-        Log("MainMenu framework unavailable: IconOption destructor invalid");
+        NFSLogWarning("MainMenu framework unavailable: IconOption destructor invalid");
         return false;
     }
     m_optionVTable[0] = pDestructor;
@@ -239,7 +240,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
     {
         s_pInstance = nullptr;
         m_pPreviousFactory = nullptr;
-        Log("MainMenu framework unavailable: factory record protected");
+        NFSLogWarning("MainMenu framework unavailable: factory record protected");
         return false;
     }
     *pFactoryField = &CreateMainMenu;
@@ -258,7 +259,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
         }
         s_pInstance = nullptr;
         m_pPreviousFactory = nullptr;
-        Log("MainMenu framework unavailable: native build hooks failed");
+        NFSLogError("MainMenu framework unavailable: native build hooks failed");
         return false;
     }
     m_bInstalled = true;
@@ -269,7 +270,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
         "MainMenu framework installed with %u registered item(s)",
         static_cast<unsigned>(m_nRegisteredCount)
     );
-    Log(szLine);
+    NFSLog(szLine);
     return true;
 }
 
@@ -302,7 +303,7 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
             pSetLastButton(szPackageName, m_nPendingInitialButton);
             m_nPendingInitialButton = 0u;
             m_pendingFocusItem = InvalidItem;
-            Log("MainMenu framework restored custom-item focus through native last-button state");
+            NFSLog("MainMenu framework restored custom-item focus through native last-button state");
         }
     }
     for (std::uint32_t nItem = 0u; nItem < m_nRegisteredCount; ++nItem)
@@ -312,7 +313,7 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
             static constexpr std::size_t kLineCapacity = 128;
             char szLine[kLineCapacity]{};
             wsprintfA(szLine, "MainMenu framework failed to reserve slot for item %u", static_cast<unsigned>(nItem));
-            Log(szLine);
+            NFSLog(szLine);
             return false;
         }
     }
@@ -577,7 +578,7 @@ bool CMainMenuFramework::InstallNativeBuildHooks()
     m_pPreviousGetLastButton = reinterpret_cast<TGetLastButton>(pPreviousFinalize);
     if (!bStockBuildCall || !bStockFinalizeCall)
     {
-        Log("MainMenu framework chained an existing build hook");
+        NFSLog("MainMenu framework chained an existing build hook");
     }
     return true;
 }
@@ -665,7 +666,7 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
         static_cast<unsigned>(nOptionIndex),
         static_cast<unsigned>(nSourceIndex)
     );
-    Log(szLine);
+    NFSLog(szLine);
     return true;
 }
 
@@ -722,7 +723,7 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
             descriptor.szId,
             static_cast<unsigned>(nOptionIndex)
         );
-        Log(szLine);
+        NFSLog(szLine);
         return false;
     }
     FEObjectView(static_cast<native::FEObject*>(pBoundObject)).SetTexture(descriptor.nIconHash);
@@ -737,7 +738,7 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
             descriptor.szId,
             static_cast<unsigned>(descriptor.nInsertAfterIconHash)
         );
-        Log(szLine);
+        NFSLog(szLine);
     }
     return true;
 }
@@ -799,7 +800,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
         m_items[nItem].snapshot.id.c_str(),
         static_cast<unsigned>(nAnchorHash)
     );
-    Log(szLine);
+    NFSLog(szLine);
     return true;
 }
 
@@ -860,7 +861,7 @@ native::IconScroller* CMainMenuFramework::OnCreateMainMenu(FEngScreenConstructor
     native::IconScroller* const pScreen = m_pPreviousFactory(pConstructorData);
     if (!GameMemory::IsReadable(pScreen, game::layout::UIMainSize))
     {
-        Log("MainMenu framework: factory returned invalid screen");
+        NFSLogError("MainMenu framework: factory returned invalid screen");
         return pScreen;
     }
     m_pActiveMainMenuScreen = pScreen;
@@ -875,12 +876,12 @@ native::IconScroller* CMainMenuFramework::OnCreateMainMenu(FEngScreenConstructor
     }
     if (!bAnyItem)
     {
-        Log("MainMenu framework: no registered item reached native finalization");
+        NFSLogWarning("MainMenu framework: no registered item reached native finalization");
         return pScreen;
     }
     if (!ReplaceMainMenuVTable(pScreen))
     {
-        Log("MainMenu framework: callback vtables could not be wrapped");
+        NFSLogError("MainMenu framework: callback vtables could not be wrapped");
         return pScreen;
     }
     RefreshPresentations(pScreen);
@@ -924,7 +925,7 @@ void CMainMenuFramework::OnBeforeMainMenuFinalize(native::IconScroller* pScreen,
                 m_items[nItem].snapshot.id.c_str(),
                 static_cast<unsigned>(nOptionIndex)
             );
-            Log(szLine);
+            NFSLog(szLine);
             continue;
         }
         static constexpr std::size_t kLineCapacity = 160;
@@ -935,7 +936,7 @@ void CMainMenuFramework::OnBeforeMainMenuFinalize(native::IconScroller* pScreen,
             m_items[nItem].snapshot.id.c_str(),
             static_cast<unsigned>(nOptionIndex)
         );
-        Log(szLine);
+        NFSLog(szLine);
     }
     m_pActiveMainMenuScreen = pScreen;
 }
@@ -1078,7 +1079,7 @@ void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
                         "MainMenu texture for '%s' did not reach loaded TPK registry",
                         item.snapshot.id.c_str()
                     );
-                    Log(szLine);
+                    NFSLog(szLine);
                     item.bTextureUnavailableLogged = true;
                 }
             }
@@ -1107,7 +1108,7 @@ void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
             static constexpr std::size_t kLineCapacity = 160;
             char szLine[kLineCapacity]{};
             wsprintfA(szLine, "MainMenu custom item '%s' selected with native presentation", item.snapshot.id.c_str());
-            Log(szLine);
+            NFSLog(szLine);
             item.bPresentationLogged = true;
         }
     }
@@ -1182,7 +1183,7 @@ std::uint32_t CMainMenuFramework::FindOptionIndex(native::IconOption* pOption) c
     return InvalidItem;
 }
 
-void CMainMenuFramework::Log(const char* szMessage) const
+void CMainMenuFramework::NFSLog(const char* szMessage) const
 {
     if (m_pLog && szMessage)
     {

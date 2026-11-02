@@ -1,4 +1,5 @@
 #include "platform/mw05/pursuit_hooks.hpp"
+#include "platform/logger.hpp"
 #include "platform/x86.hpp"
 #include "game/game_hook_installer.hpp"
 
@@ -7,6 +8,7 @@
 #include "platform/code_patch.hpp"
 #include "platform/game_memory.hpp"
 #include "platform/mw05/executable_profile.hpp"
+#include "platform/mw05/pursuit.hpp"
 
 namespace cpa::hooks
 {
@@ -21,7 +23,7 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::ScriptSpawnCop));
     if (!GameMemory::MatchesBytes(target, kExpectedScriptSpawnCopPrologue))
     {
-        WriteDebug("script SpawnCop signature mismatch; spawn-origin redirect disabled");
+        NFSLogWarning("script SpawnCop signature mismatch; spawn-origin redirect disabled");
         return false;
     }
 
@@ -38,7 +40,7 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
     }
 
     m_hooks.m_bScriptSpawnCopInstalled = true;
-    WriteDebug("script SpawnCop origin redirected to focused AI racer");
+    NFSLogDebug("script SpawnCop origin redirected to focused AI racer");
     return true;
 }
 
@@ -47,7 +49,7 @@ bool GameHookInstaller::InstallStartCopPursuitDetour()
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::StartAiCopPursuit));
     if (!GameMemory::MatchesBytes(target, kExpectedStartCopPursuitPrologue))
     {
-        WriteDebug("StartPursuit signature mismatch; fallback disabled");
+        NFSLogWarning("StartPursuit signature mismatch; fallback disabled");
         return false;
     }
     constexpr std::size_t stolenSize = sizeof(kExpectedStartCopPursuitPrologue);
@@ -61,7 +63,7 @@ bool GameHookInstaller::InstallStartCopPursuitDetour()
     {
         return false;
     }
-    WriteDebug("cop StartPursuit fallback hook installed");
+    NFSLog("cop StartPursuit fallback hook installed");
     return true;
 }
 
@@ -75,7 +77,7 @@ bool GameHookInstaller::InstallFindInterfaceHook()
     constexpr std::size_t stolenSize = sizeof(kExpectedFindInterfacePrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedFindInterfacePrologue, stolenSize))
     {
-        WriteDebug("FindInterface signature mismatch; player IPursuitAI disabled");
+        NFSLogWarning("FindInterface signature mismatch; player IPursuitAI disabled");
         return false;
     }
     if (!m_callbacks.PrepareInterfaces())
@@ -94,7 +96,7 @@ bool GameHookInstaller::InstallFindInterfaceHook()
     }
 
     m_hooks.m_bFindInterfaceInstalled = true;
-    WriteDebug("player vehicle police-role interface adapters installed");
+    NFSLog("player vehicle police-role interface adapters installed");
     return true;
 }
 
@@ -116,7 +118,7 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
             sizeof(kExpectedCopManagerTaskAddCall)
         ) != 0)
     {
-        WriteDebug("AICopManager pursuit creation mismatch; " "AICopManager AddVehicle synchronization disabled");
+        NFSLogWarning("AICopManager pursuit creation mismatch; " "AICopManager AddVehicle synchronization disabled");
         return false;
     }
 
@@ -158,7 +160,7 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
 
     m_hooks.m_pCopManagerAddVehicleStub = stub;
     m_hooks.m_bCopManagerAddVehicleInstalled = true;
-    WriteDebug("AICopManager AddVehicle callsite synchronization installed");
+    NFSLog("AICopManager AddVehicle callsite synchronization installed");
     return true;
 }
 
@@ -182,7 +184,7 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
     constexpr std::size_t stolenSize = sizeof(kExpectedCopManagerUpdatePrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedCopManagerUpdatePrologue, stolenSize))
     {
-        WriteDebug("AICopManager update signature mismatch; " "late pursuit broker disabled");
+        NFSLogWarning("AICopManager update signature mismatch; " "late pursuit broker disabled");
         return false;
     }
 
@@ -198,7 +200,7 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
     }
 
     m_hooks.m_bCopManagerUpdateInstalled = true;
-    WriteDebug("late AICopManager pursuit-request broker installed");
+    NFSLog("late AICopManager pursuit-request broker installed");
     return true;
 }
 
@@ -235,11 +237,11 @@ bool GameHookInstaller::InstallPursuitContingentPolicy()
         false
     ))
     {
-        WriteDebug("pursuit contingent signature mismatch; native reinforcement policy unavailable");
+        NFSLogWarning("pursuit contingent signature mismatch; native reinforcement policy unavailable");
         return false;
     }
     m_hooks.m_bPursuitContingentPolicyInstalled = true;
-    WriteDebug("native reinforcement contingent uses each AI target's Heat profile in police mode");
+    NFSLogDebug("native reinforcement contingent uses each AI target's Heat profile in police mode");
     return true;
 }
 
@@ -257,7 +259,7 @@ bool GameHookInstaller::InstallReinforcementObservation()
                                               m_hooks.m_pPursuitCopRequestTrampoline
                                           )))
     {
-        WriteDebug("native CopRequest observation unavailable");
+        NFSLogWarning("native CopRequest observation unavailable");
         return false;
     }
     if (!m_hooks.m_pPlacePursuitCop && (!m_callbacks.HookPlacePursuitCop || !
@@ -270,7 +272,7 @@ bool GameHookInstaller::InstallReinforcementObservation()
                                             m_hooks.m_pPlacePursuitCopTrampoline
                                         )))
     {
-        WriteDebug("native cop placement observation unavailable");
+        NFSLogWarning("native cop placement observation unavailable");
         return false;
     }
     return true;
@@ -294,7 +296,7 @@ bool GameHookInstaller::InstallPursuitSupportRequestHook()
             sizeof(kExpectedPursuitSupportRequestPrologue)
         ) != 0)
     {
-        WriteDebug("IPursuit support-request signature mismatch; " "native police reinforcement bridge disabled");
+        NFSLogWarning("IPursuit support-request signature mismatch; " "native police reinforcement bridge disabled");
         return false;
     }
 
@@ -309,7 +311,86 @@ bool GameHookInstaller::InstallPursuitSupportRequestHook()
     VirtualProtect(slot, sizeof(void*), oldProtect, &ignored);
     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
     m_hooks.m_bPursuitSupportRequestInstalled = true;
-    WriteDebug("native IPursuit reinforcement-request bridge installed");
+    NFSLog("native IPursuit reinforcement-request bridge installed");
+    return true;
+}
+
+bool GameHookInstaller::InstallRoadblockPlacementHooks()
+{
+    if (m_hooks.m_bRoadblockPlacementInstalled) return true;
+    using Layout = game::mw05::Pursuit;
+    if (!m_callbacks.HookPlaceRoadblock || !m_callbacks.HookVehicleSpawningEnabled ||
+        !m_callbacks.KeepRoadblockCar ||
+        !GameMemory::MatchesCode(Layout::ManagerRoadblockPlacementCall, Layout::ManagerRoadblockPlacementSignature) ||
+        !GameMemory::MatchesCode(Layout::ManagerPlaceRoadblock, Layout::ManagerPlaceRoadblockSignature) ||
+        !GameMemory::MatchesCode(Layout::ManagerCopCleanupBranch, Layout::ManagerCopCleanupSignature) ||
+        !GameMemory::MatchesCode(Layout::ManagerRemoveCop, Layout::ManagerRemoveCopSignature))
+    {
+        NFSLogWarning("roadblock placement signature mismatch; player roadblock equipment disabled");
+        return false;
+    }
+    auto* gate = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(Layout::VehicleSpawningEnabled));
+    auto** gateSlot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::CopSpawnService) +
+                                              game::slot::CopManagerVehicleSpawningEnabled * sizeof(void*));
+    if (!GameMemory::IsReadable(gateSlot) || *gateSlot != gate ||
+        (!m_hooks.m_pVehicleSpawningEnabled &&
+         !GameMemory::MatchesBytes(gate, Layout::VehicleSpawningEnabledSignature)))
+    {
+        NFSLogWarning("cop spawning gate signature mismatch; player roadblock equipment disabled");
+        return false;
+    }
+    if (!m_hooks.m_pVehicleSpawningEnabled && !CodePatcher::InstallDetour(
+        gate, sizeof(Layout::VehicleSpawningEnabledSignature), m_callbacks.HookVehicleSpawningEnabled,
+        m_hooks.m_pVehicleSpawningEnabled, m_hooks.m_pVehicleSpawningEnabledTrampoline))
+    {
+        NFSLogWarning("cop spawning gate hook unavailable; player roadblock equipment disabled");
+        return false;
+    }
+    auto* placement = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(Layout::ManagerPlaceRoadblock));
+    if (!CodePatcher::InstallDetour(
+        placement, sizeof(Layout::ManagerPlaceRoadblockSignature), m_callbacks.HookPlaceRoadblock,
+        m_hooks.m_pPlaceRoadblock, m_hooks.m_pPlaceRoadblockTrampoline))
+    {
+        // The installed gate hook delegates unchanged without a placement scope.
+        NFSLogWarning("roadblock placement hook unavailable; player roadblock equipment disabled");
+        return false;
+    }
+    auto* cleanup = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(Layout::ManagerCopCleanupBranch));
+    auto* stub = static_cast<std::uint8_t*>(VirtualAlloc(
+        nullptr, sizeof(game::mw05::PursuitHooks::CopCleanupStub),
+        MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    if (!stub)
+    {
+        NFSLogWarning("cop cleanup hook allocation failed; player roadblock equipment disabled");
+        return false;
+    }
+    using Stub = game::mw05::PursuitHooks;
+    static_assert(sizeof(Stub::CopCleanupStub) ==
+                  Stub::CopCleanupContinueJumpOffset + x86::RelativeBranchSize);
+    std::memcpy(stub, Stub::CopCleanupStub, sizeof(Stub::CopCleanupStub));
+    const auto predicate = reinterpret_cast<std::uintptr_t>(m_callbacks.KeepRoadblockCar);
+    std::memcpy(stub + Stub::CopCleanupPredicateOffset, &predicate, sizeof(predicate));
+    CodePatcher::WriteRelativeJump(
+        stub + Stub::CopCleanupSkipJumpOffset,
+        reinterpret_cast<void*>(GameMemory::Rebase(Layout::ManagerCopCleanupSkip)));
+    auto* removalCall = stub + Stub::CopCleanupRemovalCallOffset;
+    const auto displacement = static_cast<std::int32_t>(
+        GameMemory::Rebase(Layout::ManagerRemoveCop) -
+        reinterpret_cast<std::uintptr_t>(removalCall + x86::RelativeBranchSize));
+    std::memcpy(removalCall + x86::RelativeDisplacementOffset, &displacement, sizeof(displacement));
+    CodePatcher::WriteRelativeJump(
+        stub + Stub::CopCleanupContinueJumpOffset,
+        reinterpret_cast<void*>(GameMemory::Rebase(Layout::ManagerCopCleanupContinue)));
+    FlushInstructionCache(GetCurrentProcess(), stub, sizeof(Stub::CopCleanupStub));
+    if (!CodePatcher::RedirectJump(cleanup, stub, sizeof(Layout::ManagerCopCleanupSignature)))
+    {
+        VirtualFree(stub, 0, MEM_RELEASE);
+        NFSLogWarning("cop cleanup hook unavailable; player roadblock equipment disabled");
+        return false;
+    }
+    m_hooks.m_pCopCleanupStub = stub;
+    m_hooks.m_bRoadblockPlacementInstalled = true;
+    NFSLog("scoped native roadblock placement hooks installed");
     return true;
 }
 } // namespace cpa::hooks

@@ -1,8 +1,10 @@
 #include "game/game.hpp"
+#include "platform/logger.hpp"
 #include "career/frontend/police_milestones.hpp"
 #include "race/racer_catchup.hpp"
 #include "race/racer_recovery.hpp"
 #include "race/racer_tire_damage.hpp"
+#include "race/racer_spike_avoidance.hpp"
 #include "pursuit/police_pursuit_intro.hpp"
 #include "race/frontend/race_results.hpp"
 #include "ui/frontend/pause_menu.hpp"
@@ -32,14 +34,33 @@ DWORD CGame::Initialize()
     // Retry the early audio hooks after startup, before installing gameplay hooks.
     InitializeVehicleAudio();
     InitializeFrontend();
+    if (pEquipmentShop->Install())
+    {
+        NFSLog("Equipment customization category installed");
+    }
+    else
+    {
+        NFSLogWarning("Equipment customization unavailable: native contract or persistence hook rejected");
+    }
     pPursuit->RegisterActions();
+    pWeapons->RegisterActions();
     const bool nativeInputInstalled = pInput->Install();
-    pPlatform->WriteDebug(nativeInputInstalled
-        ? "native keyboard input events installed"
-        : "native keyboard input events unavailable: signature mismatch or hook failure");
-    pPlatform->WriteDebug(nativeInputInstalled && pActions->Install()
-        ? "native mapped action events installed"
-        : "native mapped action events unavailable: signature mismatch or hook failure");
+    if (nativeInputInstalled)
+    {
+        NFSLog("native keyboard input events installed");
+    }
+    else
+    {
+        NFSLogWarning("native keyboard input events unavailable: signature mismatch or hook failure");
+    }
+    if (nativeInputInstalled && pActions->Install())
+    {
+        NFSLog("native mapped action events installed");
+    }
+    else
+    {
+        NFSLogWarning("native mapped action events unavailable: signature mismatch or hook failure");
+    }
 
     // Required systems initialize in native dependency order. Stop on the first
     // failure; optional hooks below are installed only after the player gate.
@@ -62,10 +83,10 @@ bool CGame::InitializePlatform()
     pPlatform->pMemory->Initialize(GetModuleHandleA(nullptr));
     pPlatform->LoadConfiguration();
     pPlatform->ValidateRacerHeatCapability();
-    pPlatform->WriteDebug(profile::kBuildId);
+    NFSLogAlways(profile::kBuildId);
     if (!pPlatform->GetConfiguration().m_bEnabled)
     {
-        pPlatform->WriteDebug("disabled in CopPlayerAlly.ini");
+        NFSLog("disabled in CopPlayerAlly.ini");
         return false;
     }
     return true;
@@ -73,9 +94,9 @@ bool CGame::InitializePlatform()
 
 void CGame::InitializeCareerProfile()
 {
-    if (!pCareer->GetPoliceCareerProfile().Install(&CPlatformSystem::LogMessage))
+    if (!pCareer->GetPoliceCareerProfile().Install(&NFSLog))
     {
-        pPlatform->WriteDebug("Police Career native profile persistence could not be installed");
+        NFSLogError("Police Career native profile persistence could not be installed");
     }
 }
 
@@ -85,7 +106,7 @@ void CGame::InitializeResources()
     // before the general gameplay-hook delay so CopPlayerFrontend.lzc can
     // join that exact native phase. Queuing a compressed frontend archive
     // after FrontB has completed leaves it pending in a retired allocator.
-    pResources->Install(&CPlatformSystem::LogMessage, &CPlatformSystem::OnPoliceCareerIconResourceCompleted);
+    pResources->Install(&NFSLog, &CPlatformSystem::OnPoliceCareerIconResourceCompleted);
 }
 
 void CGame::InitializeVehicleAudio()
@@ -106,10 +127,10 @@ bool CGame::ReloadConfigurationAfterStartup()
     // loading. Reload here so relative INI/log paths use the final game CWD.
     pPlatform->LoadConfiguration();
     pPlatform->ValidateRacerHeatCapability();
-    pPlatform->WriteDebug("initialization delay complete; configuration reloaded");
+    NFSLog("initialization delay complete; configuration reloaded");
     if (!pPlatform->GetConfiguration().m_bEnabled)
     {
-        pPlatform->WriteDebug("disabled in CopPlayerAlly.ini");
+        NFSLog("disabled in CopPlayerAlly.ini");
         return false;
     }
     return true;
@@ -122,38 +143,38 @@ void CGame::InitializeFrontend()
             pUI->pFrontend->GetIconScrollerMenuFramework(),
             pCareer->GetPoliceCareerProfile(),
             pCareer->GetFrontendCareer(),
-            &CPlatformSystem::LogMessage
+            &NFSLog
         ) || !pUI->pFrontend->GetMainMenuFramework().Install(
-            &CPlatformSystem::LogMessage,
+            &NFSLog,
             &CPlatformSystem::EnsurePoliceCareerIconResource
-        ) || !pUI->pFrontend->GetIconScrollerMenuFramework().Install(&CPlatformSystem::LogMessage))
+        ) || !pUI->pFrontend->GetIconScrollerMenuFramework().Install(&NFSLog))
     {
-        pPlatform->WriteDebug("Police Career main-menu entry could not be installed");
+        NFSLogError("Police Career main-menu entry could not be installed");
     }
     pPlatform->GetHookInstaller().InstallFEPackageStartupHook();
     if (!PolicePursuitIntro::Install())
     {
-        pPlatform->LogMessage("Police pursuit intro unavailable: native camera signature mismatch");
+        NFSLogWarning("Police pursuit intro unavailable: native camera signature mismatch");
     }
     if (!career::InstallPoliceMilestones())
     {
-        pPlatform->LogMessage("Police milestones unavailable: native menu signature mismatch");
+        NFSLogWarning("Police milestones unavailable: native menu signature mismatch");
     }
     if (!nfs::InstallPolicePauseMenu())
     {
-        pPlatform->LogMessage("Police pause menu unavailable: native menu signature mismatch");
+        NFSLogWarning("Police pause menu unavailable: native menu signature mismatch");
     }
     if (!nfs::RaceResultsScreen::InstallObserver())
     {
-        pPlatform->LogMessage("Police race results unavailable: native refresh signature mismatch");
+        NFSLogWarning("Police race results unavailable: native refresh signature mismatch");
     }
     if (!pPlatform->GetHooks().m_bFEPackageStartupInstalled || !pRace->InstallQuickRaceRoleOption())
     {
-        pPlatform->LogMessage("Quick Race role option unavailable: native frontend signature or startup hook mismatch");
+        NFSLogWarning("Quick Race role option unavailable: native frontend signature or startup hook mismatch");
     }
     else
     {
-        pPlatform->LogMessage("Quick Race role option installed in native Track_Options toggle list");
+        NFSLog("Quick Race role option installed in native Track_Options toggle list");
     }
     pPlatform->GetHookInstaller().InstallCarSelectRefreshHook();
     pPlatform->GetHookInstaller().InstallCarSelectNotifyHook();
@@ -164,7 +185,7 @@ void CGame::InitializeFrontend()
             pCareer->GetPoliceCareerMenu(),
             pCareer->GetPoliceCareerProfile(),
             pCareer->GetFrontendCareer(),
-            &CPlatformSystem::LogMessage
+            &NFSLog
         );
     }
 }
@@ -183,6 +204,8 @@ bool CGame::InitializePursuit()
     {
         return false;
     }
+    // An unsupported placement hook disables only player roadblock equipment.
+    pPlatform->GetHookInstaller().InstallRoadblockPlacementHooks();
     if (!pPlatform->GetHookInstaller().InstallCopManagerAddVehicleHook())
     {
         return false;
@@ -198,7 +221,7 @@ bool CGame::InitializePoliceSpeech()
     {
         return false;
     }
-    pPlatform->WriteDebug("direct PlayerCar native police-pursuit architecture enabled");
+    NFSLog("direct PlayerCar native police-pursuit architecture enabled");
     return true;
 }
 
@@ -222,10 +245,10 @@ bool CGame::InitializePlayer()
     pPlayer->GetLifecycle().SetCoreCapabilities(coreCapabilities);
     if (!pPlayer->GetLifecycle().IsCoreReady())
     {
-        pPlatform->WriteDebug("core police capability gate rejected partial " "PlayerCar integration");
+        NFSLogError("core police capability gate rejected partial " "PlayerCar integration");
         return false;
     }
-    pPlatform->WriteDebug("core police capability gate ready");
+    NFSLog("core police capability gate ready");
     return true;
 }
 
@@ -238,25 +261,38 @@ void CGame::InitializeMinimap()
 
 void CGame::InitializeRaceVehicles()
 {
+    if (nfs::RacerSpikeAvoidance::Install())
+        NFSLog("racer spike-strip avoidance installed");
+    else
+        NFSLogWarning("racer spike-strip avoidance profile mismatch or patch failure");
     pPlatform->GetHookInstaller().InstallRacerBustedUpdateRanksHook();
     pPlatform->GetHookInstaller().InstallVehicleForceStopOffHook();
     pPlatform->GetHookInstaller().InstallRacerDriveTaskArrestHook();
-    pPlatform->WriteDebug(
-        nfs::RacerTireDamage::Install()
-            ? "damaged racer tires retain native full physics"
-            : "racer tire physics profile mismatch or patch failure"
-    );
-    pPlatform->WriteDebug(
-        nfs::RacerCatchup::Install()
-            ? "police race catch-up skill corrections disabled"
-            : "racer catch-up profile mismatch or patch failure; native behavior retained where unpatched"
-    );
+    if (nfs::RacerTireDamage::Install())
+    {
+        NFSLog("damaged racer physics and suspension adapter installed");
+    }
+    else
+    {
+        NFSLogWarning("racer tire physics profile mismatch or patch failure");
+    }
+    if (nfs::RacerCatchup::Install())
+    {
+        NFSLog("police race catch-up skill corrections disabled");
+    }
+    else
+    {
+        NFSLogWarning("racer catch-up profile mismatch or patch failure; native behavior retained where unpatched");
+    }
     pPlatform->GetHookInstaller().InstallOffRoadPerpetratorGuard();
-    pPlatform->WriteDebug(
-        nfs::RacerRecovery::Install()
-            ? "recovering AI racers use one-second native arrest progression"
-            : "recovery arrest hook unsupported; native behavior retained"
-    );
+    if (nfs::RacerRecovery::Install())
+    {
+        NFSLog("recovering AI racers use one-second native arrest progression");
+    }
+    else
+    {
+        NFSLogWarning("recovery arrest hook unsupported; native behavior retained");
+    }
 }
 
 void CGame::InitializeAudioUpdates()
@@ -276,11 +312,11 @@ void CGame::InitializePhysics()
     pPursuit->SetBarrierFilterSupported(pPhysics->pPlayerBarriers->IsSupported());
     if (pPlatform->GetConfiguration().m_bIgnoreTrackBarriers && !pPursuit->IsBarrierFilterSupported())
     {
-        pPlatform->WriteDebug("player collision layout unavailable; track-barrier bypass disabled");
+        NFSLogWarning("player collision layout unavailable; track-barrier bypass disabled");
     }
     if (!pPhysics->pCameraBarriers->Install(&CPlatformSystem::IsCameraBarrierFilterEnabled))
     {
-        pPlatform->WriteDebug("camera collision adapters unavailable; camera barrier filtering disabled");
+        NFSLogWarning("camera collision adapters unavailable; camera barrier filtering disabled");
     }
 }
 

@@ -1,4 +1,5 @@
 #include "platform/mw05/frontend_hooks.hpp"
+#include "platform/logger.hpp"
 #include "platform/x86.hpp"
 #include "game/game_hook_installer.hpp"
 
@@ -22,7 +23,7 @@ bool GameHookInstaller::InstallCarSelectRefreshHook()
     constexpr std::size_t stolenSize = sizeof(kExpectedCarSelectRefreshPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedCarSelectRefreshPrologue, stolenSize))
     {
-        WriteDebug("Car Select refresh signature mismatch; Police Motor Pool presentation disabled");
+        NFSLogWarning("Car Select refresh signature mismatch; Police Motor Pool presentation disabled");
         return false;
     }
 
@@ -38,7 +39,7 @@ bool GameHookInstaller::InstallCarSelectRefreshHook()
     }
 
     m_hooks.m_bCarSelectRefreshInstalled = true;
-    WriteDebug("Police Motor Pool Car Select refresh hook installed");
+    NFSLog("Police Motor Pool Car Select refresh hook installed");
     return true;
 }
 
@@ -52,7 +53,7 @@ bool GameHookInstaller::InstallCarSelectNotifyHook()
     constexpr std::size_t stolenSize = sizeof(kExpectedCarSelectNotifyPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedCarSelectNotifyPrologue, stolenSize))
     {
-        WriteDebug("Car Select Notify signature mismatch; Police Motor Pool Sell guard disabled");
+        NFSLogWarning("Car Select Notify signature mismatch; Police Motor Pool Sell guard disabled");
         return false;
     }
 
@@ -79,7 +80,7 @@ bool GameHookInstaller::InstallCarSelectNotifyHook()
     FlushInstructionCache(GetCurrentProcess(), target, stolenSize);
 
     m_hooks.m_bCarSelectNotifyInstalled = true;
-    WriteDebug("Police Motor Pool Car Select Sell guard installed");
+    NFSLog("Police Motor Pool Car Select Sell guard installed");
     return true;
 }
 

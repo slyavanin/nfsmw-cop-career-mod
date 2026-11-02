@@ -1,4 +1,5 @@
 #include "race/race_system.hpp"
+#include "platform/logger.hpp"
 #include "race/police_race_results.hpp"
 #include "game/game.hpp"
 #include "pursuit/pursuit_constants.hpp"
@@ -107,7 +108,7 @@ void CRaceSystem::CommitCareerResult(const nfs::GRaceStatusView& raceStatus, boo
                 static_cast<unsigned long>(campaignResult.nAwardedExperience),
                 static_cast<unsigned>(campaignResult.nNewCurrentBin)
             );
-            g_pGame->pPlatform->LogMessage(campaignLine);
+            NFSLog(campaignLine);
         }
     }
 }
@@ -122,7 +123,7 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
         if (!m_race.m_boss.exitFailureLogged)
         {
             m_race.m_boss.exitFailureLogged = true;
-            g_pGame->pPlatform->LogMessage("police boss operation finalization deferred: unsupported native exit");
+            NFSLogWarning("police boss operation finalization deferred: unsupported native exit");
         }
         return;
     }
@@ -160,7 +161,7 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     if (directResult && !raceClosed)
     {
         m_race.GetRuntime().m_bResolutionInProgress = false;
-        g_pGame->pPlatform->LogMessage("police result publication failed; completion deferred");
+        NFSLogError("police result publication failed; completion deferred");
         return;
     }
     // Protect the committed event before career callbacks can re-enter native flow.
@@ -209,6 +210,6 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
         m_race.GetRules().GetArrestedCount(),
         m_race.GetRules().GetOpponentCount()
     );
-    g_pGame->pPlatform->LogMessage(line);
+    NFSLog(line);
 }
 } // namespace cpa::runtime

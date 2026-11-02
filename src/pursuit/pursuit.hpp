@@ -118,6 +118,10 @@ public:
     bool RemoveVehicle(native::IVehicle* pVehicle) const;
     bool AddRoadBlock(native::IRoadBlock* pRoadBlock) const;
     int RequestRoadBlock() const;
+    static bool CanRequestEquipmentRoadblocks();
+    bool ReadRoadblockState(bool& active, bool& pending, int& deployed) const;
+    bool BeginEquipmentRoadblockRequest() const;
+    bool CancelEquipmentRoadblockRequest() const;
     native::GroundSupportRequest* RequestGroundSupport() const;
     void ClearGroundSupportRequest() const;
     void EndCurrentFormation() const;
