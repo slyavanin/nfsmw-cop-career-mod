@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <NFSMODSDK/Game.MW05/Audio/NativeAudioObjects.h>
 
 #include <cstdlib>
 #include <cstdio>
@@ -135,7 +136,7 @@ int main(int argc, char** argv) {
     alignas(4) std::uint8_t stateStorage[mw05::VehicleAudioState::MinimumReadableSize]{};
     auto* audioContainer = reinterpret_cast<mw05::CARSFX_Container*>(containerStorage);
     auto* audioState = reinterpret_cast<mw05::VehicleAudioState*>(stateStorage);
-    mw05::GetField<mw05::VehicleAudioState*>(containerStorage, mw05::CARSFX_Container::StateOffset) = audioState;
+    mw05::GetField<mw05::VehicleAudioState*>(containerStorage, offsetof(mw05::native::CARSFX_Container, mState)) = audioState;
     policeSiren.RecordContainer(audioContainer);
     Require(policeSiren.FindContainer(audioState) == audioContainer);
     policeSiren.GetState().m_pPlayerSimable =
