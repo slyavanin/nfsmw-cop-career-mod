@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"

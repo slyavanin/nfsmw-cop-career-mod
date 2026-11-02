@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include "vehicle/vehicle_instance.hpp"
 #include "world/world_vehicle_ref.hpp"

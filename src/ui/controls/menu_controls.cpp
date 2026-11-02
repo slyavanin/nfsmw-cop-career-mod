@@ -1,11 +1,12 @@
+#include "platform/sdk.hpp"
 #include "ui/controls/menu_controls.hpp"
-#include "platform/mw05/menu_functions.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/MenuFunctions.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::runtime
 {
-namespace menu = nfs::mw05::menu_functions;
-using Profile = game::mw05::MilestoneMenu;
+namespace menu = mw05::abi::menu_functions;
+using Profile = mw05::abi::MilestoneMenu;
 using nfs::IconOptionView;
 using nfs::GridMenuOptionView;
 
@@ -19,7 +20,7 @@ nfs::IconOptionView CMenuControls::CreateMenuIconOption(std::uint32_t icon, std:
     {
         return IconOptionView();
     }
-    auto* memory = static_cast<native::IconOption*>(allocate(game::layout::IconOptionSize));
+    auto* memory = static_cast<native::IconOption*>(allocate(mw05::layout::IconOptionSize));
     return IconOptionView(memory ? construct(memory, icon, label, auxiliary) : nullptr);
 }
 

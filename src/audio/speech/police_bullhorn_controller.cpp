@@ -1,4 +1,4 @@
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "audio/speech/police_bullhorn_controller.hpp"
 
 namespace cpa

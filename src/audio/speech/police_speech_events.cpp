@@ -1,11 +1,12 @@
+#include "platform/sdk.hpp"
 #include "audio/speech/police_speech_events.hpp"
-#include "platform/mw05/police_speech.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/PoliceSpeech.h>
 
 namespace cpa::nfs
 {
 const PoliceSpeechSpec& GetPoliceSpeechSpec(PoliceSpeechEvent event)
 {
-    return game::mw05::PoliceSpeech::Reports[static_cast<unsigned>(event)];
+    return mw05::abi::PoliceSpeech::Reports[static_cast<unsigned>(event)];
 }
 
 const char* GetSpeechDeliveryName(SpeechDelivery result)

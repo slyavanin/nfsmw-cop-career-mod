@@ -1,54 +1,12 @@
 #pragma once
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Types/PoliceSpeechSpec.h>
+
 #include <array>
 #include <cstdint>
 
 namespace cpa::nfs
 {
-enum class PoliceSpeechEvent : std::uint8_t
-{
-    VehicleDescription,
-    PrimaryEngage,
-    InitialBackup,
-    BackupRequest,
-    BackupReminder,
-    BackupArrived,
-    BackupDenied,
-    TakePosition,
-    PositionReminder,
-    AnticipateSuccess,
-    AnticipateFailure,
-    StrategyFailed,
-    StrategyReset,
-    IntentToRam,
-    EmergencyVehicle,
-    UnitDisabled,
-    Bailout,
-    RoadblockRequest,
-    RoadblockReminder,
-    RoadblockDenied,
-    RoadblockApproach,
-    RoadblockEngage,
-    RoadblockAverted,
-    PursuitApproaching,
-    SuspectOutrun,
-    Offroad,
-    Direction,
-    Spotted,
-    PursuitUpdate,
-    Weather,
-    CollisionCivilian,
-    Flip,
-    Airborne,
-    Spin,
-    ImpactRear,
-    ImpactHeadOn,
-    ImpactSide,
-    ImpactTbone,
-    ArrestBullhorn,
-    SpikeStripDeployed,
-    Count
-};
-
 enum class SpeechDelivery : std::uint8_t
 {
     ContextNotReady,
@@ -59,17 +17,8 @@ enum class SpeechDelivery : std::uint8_t
     Accepted
 };
 
-struct PoliceSpeechSpec
-{
-    const char* name;
-    int slot;
-    std::uintptr_t method;
-    std::uintptr_t descriptor;
-    unsigned arguments;
-    unsigned priority;
-    bool observeNative;
-    std::array<std::uint8_t, 8> signature;
-};
+using NFSMWSDK::MW05::PoliceSpeechEvent;
+using NFSMWSDK::MW05::PoliceSpeechSpec;
 
 const PoliceSpeechSpec& GetPoliceSpeechSpec(PoliceSpeechEvent event);
 const char* GetSpeechDeliveryName(SpeechDelivery result);

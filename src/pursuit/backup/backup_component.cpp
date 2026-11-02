@@ -1,8 +1,7 @@
 #include "pursuit/backup/backup_component.hpp"
 #include "platform/logger.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
-#include "platform/game_memory.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "pursuit/cop_manager.hpp"
@@ -145,8 +144,8 @@ native::Attrib::Gen::pursuitlevels* BackupComponent::GetContingentProfile(native
         // A missing target profile must not borrow another racer's Heat.
         return view.GetPursuitLevelAttrib();
     }
-    using Function = native::Attrib::Gen::pursuitlevels*(CPA_CDECL*)();
-    return reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::SelectGlobalPursuitLevelAttrib))();
+    using Function = native::Attrib::Gen::pursuitlevels*(NFSMW_CDECL*)();
+    return reinterpret_cast<Function>(GameMemory::Rebase(mw05::address::function::SelectGlobalPursuitLevelAttrib))();
 }
 
 bool BackupComponent::UsesContingentHeatBudget(native::IPursuit* pursuit) const

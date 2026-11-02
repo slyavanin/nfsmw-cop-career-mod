@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "player/police_player.hpp"
 
 namespace cpa
@@ -46,12 +47,12 @@ bool CPolicePlayer::IsBoundTo(const CVehicle& vehicle) const
     return m_vehicle.IsSame(vehicle);
 }
 
-NFSPluginSDK::MW05::ISimable* CPolicePlayer::GetSimable() const
+NFSMWSDK::MW05::ISimable* CPolicePlayer::GetSimable() const
 {
     return m_vehicle.GetNativeSimable();
 }
 
-NFSPluginSDK::MW05::IVehicle* CPolicePlayer::GetVehicle() const
+NFSMWSDK::MW05::IVehicle* CPolicePlayer::GetVehicle() const
 {
     return m_vehicle.GetNativeVehicle();
 }

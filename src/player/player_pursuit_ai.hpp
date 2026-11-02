@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 #include "vehicle/vehicle_instance.hpp"
 #include "platform/logger.hpp"
 
@@ -6,7 +7,7 @@
 #include <windows.h>
 
 #include "core/vector3.hpp"
-#include "platform/mw05/interface_slots.hpp"
+#include <NFSMWSDK/Game.MW05/InterfaceSlots.h>
 
 #include <cstddef>
 #include <cstdint>

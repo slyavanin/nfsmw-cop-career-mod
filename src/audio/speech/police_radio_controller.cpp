@@ -1,4 +1,4 @@
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "audio/speech/police_radio_controller.hpp"
 
 #include <windows.h>
@@ -6,8 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit.hpp"
 #include "vehicle/vehicle.hpp"
 #include "game/game.hpp"
@@ -360,7 +359,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
             outcomeActivity_ = soundAiActivity;
             outcomePursuit_ = pursuit;
             native::SoundAI* soundAi = m_speech.ResolvePrimary(soundAiActivity);
-            outcomeHeat_ = soundAi ? game::GetField<int>(soundAi, game::layout::SoundAiHeat) : 1;
+            outcomeHeat_ = soundAi ? mw05::GetField<int>(soundAi, mw05::layout::SoundAiHeat) : 1;
             outcomeHeat_ = outcomeHeat_ >= 1 && outcomeHeat_ <= 10 ? outcomeHeat_ : 1;
             outcomeDuration_ = pursuitView.GetPursuitDuration();
             if (!std::isfinite(outcomeDuration_) || outcomeDuration_ < 0.0f)
@@ -477,21 +476,21 @@ void PoliceRadioController::RestoreOutcomeVoiceContext(native::SoundAI* soundAi,
     {
         return;
     }
-    game::GetField<std::uint32_t>(soundAi, game::layout::SoundAiFlags) |= game::layout::SoundAiFlagBusted;
-    game::GetField<int>(soundAi, game::layout::SoundAiFocus) = game::layout::SoundAiFocusTerminal;
-    game::GetField<int>(soundAi, game::layout::SoundAiPursuitState) = game::layout::SoundAiPursuitStateInactive;
+    mw05::GetField<std::uint32_t>(soundAi, mw05::layout::SoundAiFlags) |= mw05::layout::SoundAiFlagBusted;
+    mw05::GetField<int>(soundAi, mw05::layout::SoundAiFocus) = mw05::layout::SoundAiFocusTerminal;
+    mw05::GetField<int>(soundAi, mw05::layout::SoundAiPursuitState) = mw05::layout::SoundAiPursuitStateInactive;
     if (outcomeHoldFinished_)
     {
         return;
     }
     // The stopped offender may already be detached. Keep value snapshots,
     // rather than reading a destroyed pursuit or the patrol player's zero Heat.
-    game::GetField<int>(soundAi, game::layout::SoundAiHeat) = outcomeHeat_;
-    game::GetField<float>(soundAi, game::layout::SoundAiPursuitDuration) = outcomeDuration_;
+    mw05::GetField<int>(soundAi, mw05::layout::SoundAiHeat) = outcomeHeat_;
+    mw05::GetField<float>(soundAi, mw05::layout::SoundAiPursuitDuration) = outcomeDuration_;
     if (m_speech.IsSupportedVoiceActor(actor))
     {
-        game::GetField<bool>(actor, game::layout::EaxCopActive) = true;
-        game::GetField<bool>(actor, game::layout::EaxCopHasSight) = true;
+        mw05::GetField<bool>(actor, mw05::layout::EaxCopActive) = true;
+        mw05::GetField<bool>(actor, mw05::layout::EaxCopHasSight) = true;
     }
 }
 
@@ -529,10 +528,10 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(native::Sound
 
     result.attempted = true;
     result.selectedPursuit = selectedPursuit;
-    result.previousPursuit = game::GetField<native::IPursuit*>(soundAi, game::layout::SoundAiPursuit);
-    result.nativeAiPursuit = game::GetField<native::IPursuit*>(soundAi, game::layout::SoundAiAiPursuit);
-    result.previousState = game::GetField<int>(soundAi, game::layout::SoundAiPursuitState);
-    result.focus = game::GetField<int>(soundAi, game::layout::SoundAiFocus);
+    result.previousPursuit = mw05::GetField<native::IPursuit*>(soundAi, mw05::layout::SoundAiPursuit);
+    result.nativeAiPursuit = mw05::GetField<native::IPursuit*>(soundAi, mw05::layout::SoundAiAiPursuit);
+    result.previousState = mw05::GetField<int>(soundAi, mw05::layout::SoundAiPursuitState);
+    result.focus = mw05::GetField<int>(soundAi, mw05::layout::SoundAiFocus);
     native::IActivity* activity = m_speech.ResolveActivityFromPrimary(soundAi);
     result.voiceActorCount = m_speech.GetVoiceActorCount(activity);
     result.selectedPursuitAlreadyAttached = m_speech.IsObjectAttached(
@@ -559,16 +558,16 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(native::Sound
     // U-turns, loss/reacquisition and the bullhorn setup. Publishing only the
     // first slot creates a contradictory "two suspects" context and leaves
     // observations bound to the first racer encountered in the world.
-    game::GetField<native::IPursuit*>(soundAi, game::layout::SoundAiPursuit) = selectedPursuit;
-    game::GetField<native::IPursuit*>(soundAi, game::layout::SoundAiAiPursuit) = selectedPursuit;
+    mw05::GetField<native::IPursuit*>(soundAi, mw05::layout::SoundAiPursuit) = selectedPursuit;
+    mw05::GetField<native::IPursuit*>(soundAi, mw05::layout::SoundAiAiPursuit) = selectedPursuit;
     result.reboundNativeAiPursuit = result.nativeAiPursuit != selectedPursuit;
 
     if (!pursuitView.IsPerpBusted() && pursuitView.GetPursuitStatus() != nfs::PursuitStatus::Busted
         && selectedPursuit != outcomePursuit_)
     {
-        auto& state = game::GetField<int>(soundAi, game::layout::SoundAiPursuitState);
-        auto& focus = game::GetField<int>(soundAi, game::layout::SoundAiFocus);
-        auto& flags = game::GetField<std::uint32_t>(soundAi, game::layout::SoundAiFlags);
+        auto& state = mw05::GetField<int>(soundAi, mw05::layout::SoundAiPursuitState);
+        auto& focus = mw05::GetField<int>(soundAi, mw05::layout::SoundAiFocus);
+        auto& flags = mw05::GetField<std::uint32_t>(soundAi, mw05::layout::SoundAiFlags);
 
         // Promote only invalid/terminal state. SoundAI legitimately advances
         // state 0 -> 1 while its observation and AnytimeEvents machines are
@@ -578,27 +577,27 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(native::Sound
         const nfs::IPursuitView selected(selectedPursuit);
         const bool cooldown = selected.IsInCooldown();
         bool normalized = false;
-        if (!cooldown && state == game::layout::SoundAiPursuitStateInactive)
+        if (!cooldown && state == mw05::layout::SoundAiPursuitStateInactive)
         {
-            state = game::layout::SoundAiPursuitStateActive;
+            state = mw05::layout::SoundAiPursuitStateActive;
             normalized = true;
         }
-        if (focus == game::layout::SoundAiFocusStrategy)
+        if (focus == mw05::layout::SoundAiFocusStrategy)
         {
             conversationEstablished_ = true;
         }
-        if (!cooldown && ((conversationEstablished_ && focus == game::layout::SoundAiFocusPursuit) || (
-                              focus == game::layout::SoundAiFocusLost && selected.IsPerpInSight()) || focus ==
-                          game::layout::SoundAiFocusTerminal))
+        if (!cooldown && ((conversationEstablished_ && focus == mw05::layout::SoundAiFocusPursuit) || (
+                              focus == mw05::layout::SoundAiFocusLost && selected.IsPerpInSight()) || focus ==
+                          mw05::layout::SoundAiFocusTerminal))
         {
             // A race-to-freeroam reset is not a new pursuit. Once native
             // SetupFlow has completed, recover the established radio phase.
-            focus = conversationEstablished_ ? game::layout::SoundAiFocusStrategy : game::layout::SoundAiFocusPursuit;
+            focus = conversationEstablished_ ? mw05::layout::SoundAiFocusStrategy : mw05::layout::SoundAiFocusPursuit;
             normalized = true;
         }
-        if ((flags & game::layout::SoundAiFlagBusted) != 0)
+        if ((flags & mw05::layout::SoundAiFlagBusted) != 0)
         {
-            flags &= ~game::layout::SoundAiFlagBusted;
+            flags &= ~mw05::layout::SoundAiFlagBusted;
             normalized = true;
         }
         result.normalizedConversationState = normalized;

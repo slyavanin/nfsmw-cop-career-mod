@@ -1,10 +1,9 @@
 #include "race/race_parameters.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/career_race.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/CareerRace.h>
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 #include <cmath>
 #include <cstring>
@@ -14,8 +13,8 @@ namespace cpa::nfs
 {
 namespace
 {
-using TGetRaceType = int(CPA_THISCALL*)(native::GRaceParameters*);
-using TGetMaximumHeatLevel = float(CPA_THISCALL*)(native::GRaceParameters*);
+using TGetRaceType = int(NFSMW_THISCALL*)(native::GRaceParameters*);
+using TGetMaximumHeatLevel = float(NFSMW_THISCALL*)(native::GRaceParameters*);
 } // namespace
 
 bool GRaceParametersView::IsValid() const
@@ -30,20 +29,20 @@ int GRaceParametersView::GetRaceType() const
     {
         return -1;
     }
-    const auto getRaceType = reinterpret_cast<TGetRaceType>(GameMemory::Rebase(game::address::function::GetRaceType));
+    const auto getRaceType = reinterpret_cast<TGetRaceType>(GameMemory::Rebase(mw05::address::function::GetRaceType));
     return GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getRaceType)) ? getRaceType(pParameters) : -1;
 }
 
 float GRaceParametersView::GetMaximumHeatLevel() const
 {
     native::GRaceParameters* pParameters = m_object;
-    const auto address = GameMemory::Rebase(game::address::function::GetRaceMaximumHeatLevel);
+    const auto address = GameMemory::Rebase(mw05::address::function::GetRaceMaximumHeatLevel);
     const auto* code = reinterpret_cast<const std::uint8_t*>(address);
-    if (!IsValid() || !GameMemory::IsReadable(code, sizeof(profile::kExpectedGetRaceMaximumHeatLevelPrologue)) ||
+    if (!IsValid() || !GameMemory::IsReadable(code, sizeof(mw05::profile::kExpectedGetRaceMaximumHeatLevelPrologue)) ||
         std::memcmp(
             code,
-            profile::kExpectedGetRaceMaximumHeatLevelPrologue,
-            sizeof(profile::kExpectedGetRaceMaximumHeatLevelPrologue)
+            mw05::profile::kExpectedGetRaceMaximumHeatLevelPrologue,
+            sizeof(mw05::profile::kExpectedGetRaceMaximumHeatLevelPrologue)
         ) != 0)
     {
         return 0.0f;
@@ -56,20 +55,20 @@ float GRaceParametersView::GetMaximumHeatLevel() const
 std::uint32_t GRaceParametersView::GetCashReward() const
 {
     native::GRaceParameters* parameters = m_object;
-    const auto address = GameMemory::Rebase(game::address::function::GetRaceCashReward);
+    const auto address = GameMemory::Rebase(mw05::address::function::GetRaceCashReward);
     const auto* code = reinterpret_cast<const std::uint8_t*>(address);
-    if (!GameMemory::IsReadable(parameters, game::layout::RaceParametersReadableSize) || !GameMemory::IsReadable(
+    if (!GameMemory::IsReadable(parameters, mw05::layout::RaceParametersReadableSize) || !GameMemory::IsReadable(
             code,
-            sizeof(profile::kExpectedGetRaceCashRewardPrologue)
+            sizeof(mw05::profile::kExpectedGetRaceCashRewardPrologue)
         ) || std::memcmp(
             code,
-            profile::kExpectedGetRaceCashRewardPrologue,
-            sizeof(profile::kExpectedGetRaceCashRewardPrologue)
+            mw05::profile::kExpectedGetRaceCashRewardPrologue,
+            sizeof(mw05::profile::kExpectedGetRaceCashRewardPrologue)
         ) != 0)
     {
         return 0u;
     }
-    using GetReward = float(CPA_THISCALL*)(native::GRaceParameters*);
+    using GetReward = float(NFSMW_THISCALL*)(native::GRaceParameters*);
     const float reward = reinterpret_cast<GetReward>(address)(parameters);
     if (!std::isfinite(reward) || reward <= 0.0f)
     {
@@ -81,34 +80,34 @@ std::uint32_t GRaceParametersView::GetCashReward() const
 
 std::uint32_t GRaceParametersView::GetEventKey() const
 {
-    using CareerRace = game::mw05::CareerRace;
+    using CareerRace = mw05::abi::CareerRace;
     const auto address = GameMemory::Rebase(CareerRace::EventHash);
     const auto* code = reinterpret_cast<const void*>(address);
-    if (!GameMemory::IsReadable(m_object, game::layout::RaceParametersReadableSize) || !
+    if (!GameMemory::IsReadable(m_object, mw05::layout::RaceParametersReadableSize) || !
         GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(code, sizeof(CareerRace::EventHashSignature))
         || std::memcmp(code, CareerRace::EventHashSignature, sizeof(CareerRace::EventHashSignature)) != 0)
     {
         return 0u;
     }
-    const auto* record = game::GetField<const void*>(m_object, CareerRace::ParametersIndex);
+    const auto* record = mw05::GetField<const void*>(m_object, CareerRace::ParametersIndex);
     if (record && !GameMemory::IsReadable(record, CareerRace::EventRecordExtent))
     {
         return 0u;
     }
-    using GetKey = std::uint32_t(CPA_THISCALL*)(native::GRaceParameters*);
+    using GetKey = std::uint32_t(NFSMW_THISCALL*)(native::GRaceParameters*);
     return reinterpret_cast<GetKey>(address)(m_object);
 }
 
 std::uint32_t GRaceParametersView::GetActivityKey() const
 {
-    using CareerRace = game::mw05::CareerRace;
+    using CareerRace = mw05::abi::CareerRace;
     if (!GameMemory::IsReadable(m_object, CareerRace::ParametersIndex + sizeof(void*)))
     {
         return 0u;
     }
     // SetRaceActivity (6031F0 -> 600A20) uses compact record+0 for the
     // activity key. Record+14 is a different key used for career results.
-    const auto* record = game::GetField<const std::uint32_t*>(m_object, CareerRace::ParametersIndex);
+    const auto* record = mw05::GetField<const std::uint32_t*>(m_object, CareerRace::ParametersIndex);
     return GameMemory::IsReadable(record) ? record[0] : 0u;
 }
 } // namespace cpa::nfs

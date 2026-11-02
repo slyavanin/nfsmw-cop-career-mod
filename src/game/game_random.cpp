@@ -1,17 +1,16 @@
 #include "game/game_random.hpp"
-#include "platform/mw05/game_random.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/GameRandom.h>
+#include "platform/sdk.hpp"
 
 namespace cpa::nfs
 {
 bool GameRandom::IsAvailable()
 {
-    return GameMemory::MatchesCode(game::mw05::Random::Integer, game::mw05::Random::IntegerSignature);
+    return GameMemory::MatchesCode(mw05::abi::Random::Integer, mw05::abi::Random::IntegerSignature);
 }
 
 unsigned GameRandom::GenerateBelow(unsigned upperBound)
 {
-    return GameMemory::GetRebasedFunction<unsigned(CPA_CDECL*)(unsigned)>(game::mw05::Random::Integer)(upperBound);
+    return GameMemory::GetRebasedFunction<unsigned(NFSMW_CDECL*)(unsigned)>(mw05::abi::Random::Integer)(upperBound);
 }
 } // namespace cpa::nfs

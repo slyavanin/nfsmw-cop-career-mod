@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "race/race_system.hpp"
 #include "game/game.hpp"
 #include "race/race_status_enums.hpp"

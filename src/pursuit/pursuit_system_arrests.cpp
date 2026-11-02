@@ -1,7 +1,7 @@
 #include "pursuit/pursuit_system.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "audio/sound_system.hpp"
 #include "audio/audio_constants.hpp"
@@ -12,7 +12,7 @@
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "pursuit/perpetrator.hpp"
 #include "pursuit/pursuit.hpp"
 #include "race/race_status.hpp"
@@ -68,7 +68,7 @@ void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint3
     g_pGame->RefreshWorld();
     if (g_pGame->pRace->IsStoppedFinishedVehicle(vehicle))
     {
-        flags &= ~game::vehicle_stop::ForceStop;
+        flags &= ~mw05::vehicle_stop::ForceStop;
     }
     for (int i = 0; i < m_targeting.m_targets.GetTargetCount(); ++i)
     {
@@ -77,7 +77,7 @@ void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint3
         {
             // Native AI cleanup may release the stop on every update.
             // Preserve arrest bits, but allow other stop owners to release theirs.
-            flags &= ~game::vehicle_stop::ArrestedFreeRoam;
+            flags &= ~mw05::vehicle_stop::ArrestedFreeRoam;
             break;
         }
     }
@@ -190,7 +190,7 @@ void CPursuitSystem::EnforceFreeRoamArrests(DWORD now)
             }
             target.despawnRequested = false;
         }
-        if (!nfs::IVehicleView(target.vehicle.GetNativeVehicle()).ForceStopOn(game::vehicle_stop::ArrestedFreeRoam))
+        if (!nfs::IVehicleView(target.vehicle.GetNativeVehicle()).ForceStopOn(mw05::vehicle_stop::ArrestedFreeRoam))
         {
             continue;
         }

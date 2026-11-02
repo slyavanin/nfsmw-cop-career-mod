@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 #include "career/player_car_database.hpp"
 
 #include <cstdint>

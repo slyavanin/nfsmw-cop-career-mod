@@ -1,16 +1,15 @@
 #include "race/frontend/race_results.hpp"
 #include "core/listeners.hpp"
 #include "ui/feng/feng_package.hpp"
-#include "platform/mw05/race_presentation.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/RacePresentation.h>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/function_detour.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::RaceResults;
+using Profile = mw05::abi::RaceResults;
 // Verified against speed.exe SHA256
 // 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 // 5A19C0 refreshes the PostRace_Results table. Constructor 5A709D and
@@ -24,9 +23,9 @@ Listeners<IRaceResultsListener>& GetObservers()
     return listeners;
 }
 
-void CPA_FASTCALL Refresh(void* screen, void*)
+void NFSMW_FASTCALL Refresh(void* screen, void*)
 {
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(refresh.trampoline)(screen);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(refresh.trampoline)(screen);
     if (!GameMemory::IsReadable(screen, Profile::ScreenExtent))
     {
         return;

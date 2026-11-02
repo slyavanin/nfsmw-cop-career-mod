@@ -1,5 +1,5 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "world/road_navigation_view.hpp"
 
 namespace cpa::nfs

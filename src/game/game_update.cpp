@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "game/game.hpp"
 
 namespace cpa

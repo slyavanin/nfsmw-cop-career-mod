@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 #include "resource/attributes/attributes.hpp"
 #include <array>
 

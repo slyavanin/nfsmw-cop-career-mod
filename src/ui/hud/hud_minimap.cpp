@@ -1,9 +1,7 @@
 #include "ui/hud/hud_minimap.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -13,7 +11,7 @@ constexpr std::uint32_t kBlueCycleEnd = 2u;
 constexpr std::uint32_t kRedCycleBegin = 4u;
 constexpr std::uint32_t kRedCycleEnd = 6u;
 
-using TSetUIObjectColor = void(CPA_CDECL*)(native::FEObject*, std::uint32_t);
+using TSetUIObjectColor = void(NFSMW_CDECL*)(native::FEObject*, std::uint32_t);
 
 constexpr std::uint32_t kPatrolColor = 0xFFCCCCCCu;
 constexpr std::uint32_t kPursuitBlue = 0xFF0000FFu;
@@ -27,12 +25,12 @@ CHudMinimap::CHudMinimap(native::HudMinimap* pNativeMinimap) :
 
 bool CHudMinimap::IsValid() const
 {
-    if (!GameMemory::IsReadable(m_pNativeMinimap, game::layout::HudMinimapColorCycle + sizeof(std::uint32_t)))
+    if (!GameMemory::IsReadable(m_pNativeMinimap, mw05::layout::HudMinimapColorCycle + sizeof(std::uint32_t)))
     {
         return false;
     }
     return *reinterpret_cast<void* const*>(m_pNativeMinimap) == reinterpret_cast<void*>(GameMemory::Rebase(
-               game::address::vtable::HudMinimap
+               mw05::address::vtable::HudMinimap
            ));
 }
 
@@ -48,22 +46,22 @@ native::FEObject* CHudMinimap::GetPlayerMarker(EPlayerMinimapMarker marker) cons
         return nullptr;
     }
     const std::size_t offset = marker == ePMM_Overlay
-                                   ? game::layout::HudMinimapPlayerMarkerOverlay
-                                   : game::layout::HudMinimapPlayerMarker;
-    native::FEObject* pMarker = game::GetField<native::FEObject*>(m_pNativeMinimap, offset);
+                                   ? mw05::layout::HudMinimapPlayerMarkerOverlay
+                                   : mw05::layout::HudMinimapPlayerMarker;
+    native::FEObject* pMarker = mw05::GetField<native::FEObject*>(m_pNativeMinimap, offset);
     return GameMemory::IsReadable(pMarker) ? pMarker : nullptr;
 }
 
 std::uint32_t CHudMinimap::GetColorCycle() const
 {
-    return IsValid() ? game::GetField<std::uint32_t>(m_pNativeMinimap, game::layout::HudMinimapColorCycle) : 0u;
+    return IsValid() ? mw05::GetField<std::uint32_t>(m_pNativeMinimap, mw05::layout::HudMinimapColorCycle) : 0u;
 }
 
 void CHudMinimap::UpdatePoliceVehicle(native::IVehicle* pVehicle, bool bypassPursuitVisibilityGate) const
 {
-    using UpdateFn = void(CPA_THISCALL*)(native::HudMinimap*, native::IVehicle*);
+    using UpdateFn = void(NFSMW_THISCALL*)(native::HudMinimap*, native::IVehicle*);
     const auto update = reinterpret_cast<UpdateFn>(GameMemory::Rebase(
-        game::address::function::UpdateMinimapPoliceVehicle
+        mw05::address::function::UpdateMinimapPoliceVehicle
     ));
     if (!bypassPursuitVisibilityGate)
     {
@@ -73,7 +71,7 @@ void CHudMinimap::UpdatePoliceVehicle(native::IVehicle* pVehicle, bool bypassPur
 
     // Native marker gates at 579E48h, 579EE5h and before 579FE3h read this byte.
     // Restore the exact previous value immediately after this drawing call.
-    auto& showAll = *reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::global::MinimapShowAllPolice));
+    auto& showAll = *reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::global::MinimapShowAllPolice));
     const auto saved = showAll;
     showAll = 1;
     update(m_pNativeMinimap, pVehicle);
@@ -116,7 +114,7 @@ bool CHudMinimap::SetMarkerColor(native::FEObject* pMarker, std::uint32_t color)
         return false;
     }
     const auto setColor = reinterpret_cast<TSetUIObjectColor>(GameMemory::Rebase(
-        game::address::function::SetUiObjectColor
+        mw05::address::function::SetUiObjectColor
     ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setColor)))
     {

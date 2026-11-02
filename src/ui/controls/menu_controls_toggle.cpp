@@ -1,12 +1,13 @@
+#include "platform/sdk.hpp"
 #include "ui/controls/menu_controls.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/menu_functions.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/MenuFunctions.h>
 #include "ui/controls/quick_race_toggle.hpp"
 
 namespace cpa::runtime
 {
-namespace qr = nfs::mw05::quick_race_options;
-namespace menu = nfs::mw05::menu_functions;
+namespace qr = mw05::abi::quick_race_options;
+namespace menu = mw05::abi::menu_functions;
 
 bool CMenuControls::InitializeMenuToggles()
 {
@@ -21,7 +22,7 @@ bool CMenuControls::InitializeMenuToggles()
             !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(table[i]))) return false;
         m_menuToggleVtable[i] = table[i];
     }
-    using Profile = game::mw05::QuickRaceOptions;
+    using Profile = mw05::abi::QuickRaceOptions;
     if (!GameMemory::MatchesCode(qr::ConstructToggle, Profile::ConstructToggleSignature) ||
         !GameMemory::MatchesCode(qr::AddToggle, Profile::AddToggleSignature) ||
         !GameMemory::MatchesCode(qr::SetTextLanguageHash, Profile::SetTextLanguageHashSignature) ||
@@ -75,7 +76,7 @@ CMenuControls::MenuToggleBinding* CMenuControls::FindMenuToggle(void* option)
     return nullptr;
 }
 
-void CPA_FASTCALL CMenuControls::OnMenuToggleReact(void* option, void*, const char*, std::uint32_t message)
+void NFSMW_FASTCALL CMenuControls::OnMenuToggleReact(void* option, void*, const char*, std::uint32_t message)
 {
     auto* binding = g_pGame->pUI->pControls->FindMenuToggle(option);
     if (!binding || (message != qr::Left && message != qr::Right)) return;
@@ -86,7 +87,7 @@ void CPA_FASTCALL CMenuControls::OnMenuToggleReact(void* option, void*, const ch
     OnMenuToggleRefresh(option, nullptr);
 }
 
-void CPA_FASTCALL CMenuControls::OnMenuToggleRefresh(void* option, void*)
+void NFSMW_FASTCALL CMenuControls::OnMenuToggleRefresh(void* option, void*)
 {
     auto* binding = g_pGame->pUI->pControls->FindMenuToggle(option);
     if (!binding) return;
@@ -97,7 +98,7 @@ void CPA_FASTCALL CMenuControls::OnMenuToggleRefresh(void* option, void*)
     char labelBuffer[96]{};
     char valueBuffer[96]{};
     const auto& language = *g_pGame->pUI->pLanguage;
-    if (language.IsLanguage(game::frontend_language::Russian))
+    if (language.IsLanguage(mw05::frontend_language::Russian))
     {
         if (!toggle.russianLabel.empty() &&
             language.EncodeText(toggle.russianLabel.c_str(), labelBuffer, sizeof(labelBuffer))) label = labelBuffer;

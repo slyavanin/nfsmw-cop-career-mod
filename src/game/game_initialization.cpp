@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "game/game.hpp"
 #include "platform/logger.hpp"
 #include "career/frontend/police_milestones.hpp"
@@ -9,7 +10,7 @@
 #include "race/frontend/race_results.hpp"
 #include "ui/frontend/pause_menu.hpp"
 
-#include "platform/mw05/executable_profile.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
 #include "platform/runtime_constants.hpp"
 
 namespace cpa
@@ -83,7 +84,7 @@ bool CGame::InitializePlatform()
     pPlatform->pMemory->Initialize(GetModuleHandleA(nullptr));
     pPlatform->LoadConfiguration();
     pPlatform->ValidateRacerHeatCapability();
-    NFSLogAlways(profile::kBuildId);
+    NFSLogAlways(mw05::profile::kBuildId);
     if (!pPlatform->GetConfiguration().m_bEnabled)
     {
         NFSLog("disabled in CopPlayerAlly.ini");

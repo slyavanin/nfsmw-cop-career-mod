@@ -1,6 +1,5 @@
 #pragma once
-#include "platform/mw05/types.hpp"
-#include "platform/calling_conventions.hpp"
+#include "platform/sdk.hpp"
 #include <cstdint>
 
 namespace cpa::nfs
@@ -10,15 +9,15 @@ namespace cpa::nfs
 class ResourceFileView final
 {
 public:
-    using Ready = void(CPA_CDECL*)(void*);
-    using CreateFunction = native::ResourceFile*(CPA_CDECL*)(
+    using Ready = void(NFSMW_CDECL*)(void*);
+    using CreateFunction = native::ResourceFile*(NFSMW_CDECL*)(
         const char*,
         std::uint32_t,
         std::uint32_t,
         std::uint32_t,
         std::uint32_t
     );
-    using StartFunction = void(CPA_THISCALL*)(native::ResourceFile*, Ready, void*);
+    using StartFunction = void(NFSMW_THISCALL*)(native::ResourceFile*, Ready, void*);
 
     explicit ResourceFileView(native::ResourceFile* object = nullptr) :
         m_object(object)

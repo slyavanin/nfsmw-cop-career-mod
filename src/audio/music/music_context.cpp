@@ -1,16 +1,16 @@
 #include "audio/music/music_context.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 bool MusicContextView::ReadPursuitReferences(int& count) const
 {
-    if (!GameMemory::IsReadable(m_object, game::layout::AudioManagerPursuitScoreReferences + sizeof(int)))
+    if (!GameMemory::IsReadable(m_object, mw05::layout::AudioManagerPursuitScoreReferences + sizeof(int)))
     {
         return false;
     }
-    count = game::GetField<int>(m_object, game::layout::AudioManagerPursuitScoreReferences);
+    count = mw05::GetField<int>(m_object, mw05::layout::AudioManagerPursuitScoreReferences);
     return true;
 }
 
@@ -21,7 +21,7 @@ bool MusicContextView::SetPursuitReferences(int count) const
     {
         return false;
     }
-    game::GetField<int>(m_object, game::layout::AudioManagerPursuitScoreReferences) = count;
+    mw05::GetField<int>(m_object, mw05::layout::AudioManagerPursuitScoreReferences) = count;
     return true;
 }
 } // namespace cpa::nfs

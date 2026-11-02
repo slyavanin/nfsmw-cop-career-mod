@@ -1,8 +1,8 @@
 #include "ui/feng/feng_manager.hpp"
-#include "platform/mw05/menu_functions.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/MenuFunctions.h>
 #include "ui/dialogs/frontend_dialog.hpp"
-#include "platform/mw05/frontend_dialog.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/FrontendDialog.h>
+#include <NFSMWSDK/Game.MW05/Constants.h>
 
 #include <windows.h>
 #include <cstdint>
@@ -12,14 +12,13 @@
 #include "ui/feng/feng_package.hpp"
 #include <cstring>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
-using FrontendDialog = game::mw05::FrontendDialog;
+using FrontendDialog = mw05::abi::FrontendDialog;
 
 namespace
 {
@@ -31,23 +30,23 @@ constexpr std::uint32_t kDialogBody = FrontendDialog::Body; // UIDialog::Refresh
 constexpr std::uint32_t ResponseBase = 0xCDA00000u;
 constexpr std::uint32_t ResponseLimit = 0x000FFFFFu;
 
-auto ResolveFactory() -> decltype(mw05::menu_functions::CreateOkDialog.Get())
+auto ResolveFactory() -> decltype(mw05::abi::menu_functions::CreateOkDialog.Get())
 {
     const auto pFactory = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::CreateDirectGenericDialog
+        mw05::address::function::CreateDirectGenericDialog
     ));
     if (!GameMemory::IsExecutableAddress(pFactory) || !GameMemory::IsReadable(
             pFactory,
-            sizeof(profile::kExpectedDirectGenericDialogPrologue)
+            sizeof(mw05::profile::kExpectedDirectGenericDialogPrologue)
         ) || std::memcmp(
             pFactory,
-            profile::kExpectedDirectGenericDialogPrologue,
-            sizeof(profile::kExpectedDirectGenericDialogPrologue)
+            mw05::profile::kExpectedDirectGenericDialogPrologue,
+            sizeof(mw05::profile::kExpectedDirectGenericDialogPrologue)
         ) != 0)
     {
         return nullptr;
     }
-    return mw05::menu_functions::CreateOkDialog.Get();
+    return mw05::abi::menu_functions::CreateOkDialog.Get();
 }
 } // namespace
 
@@ -117,8 +116,8 @@ std::uint32_t CFrontendDialog::CreateOkDialog(
 {
     // An empty override selects Dialog.fng or InGameDialog.fng for the current flow.
     // A request ID acknowledges the request, not visibility of the screen.
-    return mw05::menu_functions::CreateOkDialog(
-        ownerPackage, "", 1u, game::mw05::FrontendDialog::OkLanguage,
+    return mw05::abi::menu_functions::CreateOkDialog(
+        ownerPackage, "", 1u, mw05::abi::FrontendDialog::OkLanguage,
         okResponse, dismissResponse, "%s", text
     );
 }
@@ -127,8 +126,8 @@ std::uint32_t CFrontendDialog::CreateYesNoDialog(
     const char* ownerPackage, const char* text, std::uint32_t yesResponse, std::uint32_t noResponse, std::uint32_t dismissResponse)
 {
     // Direct-text equivalent of stock call 0x007C1AE5; select No initially.
-    return mw05::menu_functions::CreateYesNoDialog(
-        ownerPackage, "", 1u, game::dialog::YesLanguageHash, game::dialog::NoLanguageHash,
+    return mw05::abi::menu_functions::CreateYesNoDialog(
+        ownerPackage, "", 1u, mw05::dialog::YesLanguageHash, mw05::dialog::NoLanguageHash,
         yesResponse, noResponse, dismissResponse, 1u, "%s", text
     );
 }
@@ -144,7 +143,7 @@ CFrontendDialog::DialogRequest CFrontendDialog::ShowOk(const OkDialog& dialog)
 CFrontendDialog::DialogRequest CFrontendDialog::ShowYesNo(const YesNoDialog& dialog)
 {
     const auto* code = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::CreateYesNoDialog));
+        mw05::address::function::CreateYesNoDialog));
     if (!dialog.onYes || !dialog.onNo || !dialog.onDismiss ||
         !GameMemory::IsExecutableAddress(code) || !GameMemory::MatchesBytes(
             code, FrontendDialog::CreateYesNoDialogSignature) ||

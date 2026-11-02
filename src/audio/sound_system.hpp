@@ -1,7 +1,7 @@
 #pragma once
 #include "ui/frontend/frontend_listener.hpp"
 #include "player/player_listener.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 namespace game
 {
@@ -19,7 +19,7 @@ class CARSFX_Siren;
 #include "audio/police_siren.hpp"
 #include "audio/audio_state.hpp"
 #include "audio/music/interactive_music.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "audio/speech/sound_ai.hpp"
 
 #include <cstddef>
@@ -149,11 +149,11 @@ public:
     void OnSetSoundControlFlag(int enabled, int flagIndex, int source);
     void UpdatePoliceSirenBackingState();
     bool OnBuildVehicleAudioSnapshot(
-        game::ActiveVehicleAudioComponent* component,
-        game::VehicleAudioSnapshot* snapshot
+        mw05::ActiveVehicleAudioComponent* component,
+        mw05::VehicleAudioSnapshot* snapshot
     );
-    void OnInitializeCarSfxContainer(game::CARSFX_Container* self, std::uint32_t componentMask);
-    void OnCarSfxSirenBind(game::CARSFX_Siren* self, game::CARSFX_Container* owner);
+    void OnInitializeCarSfxContainer(mw05::CARSFX_Container* self, std::uint32_t componentMask);
+    void OnCarSfxSirenBind(mw05::CARSFX_Siren* self, mw05::CARSFX_Container* owner);
 
 private:
     struct RadioContext;
@@ -180,17 +180,17 @@ private:
     int CalculateDesiredSirenMode();
     void ApplySirenMode(int desiredMode);
     void BindPlayerSirenAudio(native::ISimable* playerSimable);
-    void LogDebugAudioState(const char* owner, const game::VehicleAudioState* state);
+    void LogDebugAudioState(const char* owner, const mw05::VehicleAudioState* state);
     void LogDebugSirenController(
         const char* label,
-        const game::CARSFX_Siren* controller,
-        const game::CARSFX_Container* owner
+        const mw05::CARSFX_Siren* controller,
+        const mw05::CARSFX_Container* owner
     );
-    void LogDebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice);
+    void LogDebugSirenMixer(const mw05::SirenMixerControls* mixer, const mw05::AudioVoice* voice);
     void LogPlayerSoundAiRegistration(const SoundAiRegistrationUpdate& update, int rosterBefore, int rosterAfter);
     bool HasPlayerPursuitSight(native::IPursuit* pursuit);
     bool SynchronizePlayerSpeechContext(native::SoundAI* soundAi);
-    bool EnsurePlayerSiren(game::CARSFX_Container* owner, game::VehicleAudioState* audioState);
+    bool EnsurePlayerSiren(mw05::CARSFX_Container* owner, mw05::VehicleAudioState* audioState);
     void SubmitPlayerSirenMixer();
     void SetPlayerSirenMixerMuted(bool shouldMute);
     int GetPlayerSirenVolumePercent();

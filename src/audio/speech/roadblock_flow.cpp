@@ -1,14 +1,13 @@
 #include "audio/speech/roadblock_flow.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::nfs
 {
 bool RoadblockFlowView::IsReadable() const
 {
-    return GameMemory::IsReadable(m_object, game::layout::RoadblockFlowFlags + sizeof(std::uint32_t));
+    return GameMemory::IsReadable(m_object, mw05::layout::RoadblockFlowFlags + sizeof(std::uint32_t));
 }
 
 bool RoadblockFlowView::CanUpdate() const
@@ -18,40 +17,40 @@ bool RoadblockFlowView::CanUpdate() const
         return false;
     }
     auto** table = *reinterpret_cast<void***>(m_object);
-    return table == reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::RoadblockFlow)) &&
-           GameMemory::IsReadable(table + game::slot::RoadblockFlowUpdate, sizeof(void*)) && table[
-               game::slot::RoadblockFlowUpdate] == reinterpret_cast<void*>(GameMemory::Rebase(
-               game::address::function::SoundAiRoadblockFlowUpdate
+    return table == reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::vtable::RoadblockFlow)) &&
+           GameMemory::IsReadable(table + mw05::slot::RoadblockFlowUpdate, sizeof(void*)) && table[
+               mw05::slot::RoadblockFlowUpdate] == reinterpret_cast<void*>(GameMemory::Rebase(
+               mw05::address::function::SoundAiRoadblockFlowUpdate
            )) && GameMemory::MatchesCode(
-               game::address::function::SoundAiRoadblockFlowUpdate,
-               profile::kExpectedSoundAiRoadblockFlowUpdatePrologue
+               mw05::address::function::SoundAiRoadblockFlowUpdate,
+               mw05::profile::kExpectedSoundAiRoadblockFlowUpdatePrologue
            );
 }
 
 std::uint32_t RoadblockFlowView::GetFlags() const
 {
-    return game::GetField<std::uint32_t>(m_object, game::layout::RoadblockFlowFlags);
+    return mw05::GetField<std::uint32_t>(m_object, mw05::layout::RoadblockFlowFlags);
 }
 
 void RoadblockFlowView::Update() const
 {
-    using Call = void(CPA_THISCALL*)(native::RoadblockFlow*);
-    GameMemory::GetVirtualFunction<Call>(m_object, game::slot::RoadblockFlowUpdate)(m_object);
+    using Call = void(NFSMW_THISCALL*)(native::RoadblockFlow*);
+    GameMemory::GetVirtualFunction<Call>(m_object, mw05::slot::RoadblockFlowUpdate)(m_object);
 }
 
 void RoadblockFlowView::MarkRequestReported() const
 {
-    game::GetField<std::uint32_t>(m_object, game::layout::RoadblockFlowFlags) |=
-        game::layout::RoadblockFlowRequestReported;
+    mw05::GetField<std::uint32_t>(m_object, mw05::layout::RoadblockFlowFlags) |=
+        mw05::layout::RoadblockFlowRequestReported;
 }
 
 bool StrategyFlowView::ReadStage(int& stage) const
 {
-    if (!GameMemory::IsReadable(m_object, game::layout::StrategyFlowStage + sizeof(int)))
+    if (!GameMemory::IsReadable(m_object, mw05::layout::StrategyFlowStage + sizeof(int)))
     {
         return false;
     }
-    stage = game::GetField<int>(m_object, game::layout::StrategyFlowStage);
+    stage = mw05::GetField<int>(m_object, mw05::layout::StrategyFlowStage);
     return true;
 }
 } // namespace cpa::nfs

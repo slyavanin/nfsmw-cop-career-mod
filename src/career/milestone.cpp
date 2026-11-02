@@ -1,13 +1,12 @@
 #include "career/milestone.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/audio_objects.hpp"
-#include "platform/mw05/milestone_menu.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/AudioObjects.h>
+#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
 
 namespace cpa::nfs
 {
-using Profile = game::mw05::MilestoneMenu;
+using Profile = mw05::abi::MilestoneMenu;
 
 bool GMilestoneView::IsValid() const
 {
@@ -17,7 +16,7 @@ bool GMilestoneView::IsValid() const
 unsigned GMilestoneView::GetOpponentBin() const
 {
     // 5DDA70 compares the record's WORD at +0A with the requested rival.
-    return IsValid() ? game::GetField<std::uint16_t>(m_object, Profile::MilestoneBin) : 0u;
+    return IsValid() ? mw05::GetField<std::uint16_t>(m_object, Profile::MilestoneBin) : 0u;
 }
 
 std::uint32_t GMilestoneView::GetEventKey() const
@@ -27,7 +26,7 @@ std::uint32_t GMilestoneView::GetEventKey() const
         return 0u;
     }
     // 5E5640: ECX=GMilestone, no stack arguments, result in EAX (ret).
-    using GetEvent = std::uint32_t(CPA_THISCALL*)(NativeType*);
+    using GetEvent = std::uint32_t(NFSMW_THISCALL*)(NativeType*);
     return GameMemory::GetRebasedFunction<GetEvent>(Profile::MilestoneEvent)(m_object);
 }
 } // namespace cpa::nfs

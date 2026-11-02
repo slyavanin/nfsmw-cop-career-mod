@@ -1,9 +1,8 @@
 #include "pursuit/targeting_component.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "audio/sound_system.hpp"
-#include "platform/code_patch.hpp"
 #include "core/numeric_constants.hpp"
 #include "platform/platform_constants.hpp"
 #include "platform/logger.hpp"

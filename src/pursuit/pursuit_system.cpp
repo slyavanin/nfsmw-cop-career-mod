@@ -1,4 +1,4 @@
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
 
@@ -6,19 +6,16 @@
 #include "pursuit/backup/backup_component.hpp"
 #include "career/career_system.hpp"
 #include "career/frontend/police_milestones.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/code_patch.hpp"
 #include "core/core_constants.hpp"
 #include "core/numeric_constants.hpp"
 #include "platform/platform_constants.hpp"
-#include "platform/game_memory.hpp"
 #include "platform/logger.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_constants.hpp"
 #include "ui/hud/hud_system.hpp"
 #include "pursuit/cop_manager.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit.hpp"
 #include "race/race_status.hpp"
 #include "audio/speech/sound_ai.hpp"
@@ -67,7 +64,7 @@ void CPursuitSystem::ReleaseRaceArrests(const nfs::GRaceStatusView& race)
         target.despawnRequested = false;
         if (arrested && releaseStop)
         {
-            releaseStop(vehicle.GetNativeObject(), game::vehicle_stop::ArrestedFreeRoam);
+            releaseStop(vehicle.GetNativeObject(), mw05::vehicle_stop::ArrestedFreeRoam);
         }
     }
 }
@@ -450,7 +447,7 @@ void CPursuitSystem::UpdateController()
         g_pGame->pPlayer->GetPolicePlayer().SetAIObject(nullptr);
     }
     native::SimObject* playerAiComObject = g_pGame->pPlatform->pMemory->
-                                                    IsReadable(playerVehicle, game::layout::ComObjectSize)
+                                                    IsReadable(playerVehicle, mw05::layout::ComObjectSize)
                                                ? *reinterpret_cast<native::SimObject**>(
                                                    reinterpret_cast<std::uint8_t*>(playerVehicle) + sizeof(void*))
                                                : nullptr;

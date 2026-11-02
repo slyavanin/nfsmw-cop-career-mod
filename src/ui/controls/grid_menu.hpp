@@ -1,6 +1,5 @@
 #pragma once
-#include "platform/mw05/types.hpp"
-#include "platform/calling_conventions.hpp"
+#include "platform/sdk.hpp"
 #include <cstdint>
 
 namespace cpa::nfs

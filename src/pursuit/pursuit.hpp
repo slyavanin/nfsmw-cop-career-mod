@@ -4,12 +4,12 @@
 
 #include "pursuit/pursuit_enums.hpp"
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include <cstddef>
 #include <cstdint>
 
-#include "platform/mw05/interface_slots.hpp"
+#include <NFSMWSDK/Game.MW05/InterfaceSlots.h>
 
 namespace cpa::nfs
 {
@@ -19,8 +19,8 @@ namespace cpa::nfs
 struct PursuitRuntimeState
 {
     PursuitStatus status = PursuitStatus::Unknown;
-    NFSPluginSDK::MW05::AITarget* target = nullptr;
-    NFSPluginSDK::MW05::ISimable* targetSimable = nullptr;
+    NFSMWSDK::MW05::AITarget* target = nullptr;
+    NFSMWSDK::MW05::ISimable* targetSimable = nullptr;
     int currentLevel = 0;
     int copCount = 0;
     int fullyEngagedCopCount = 0;
@@ -84,14 +84,14 @@ constexpr bool IsCompletedPursuit(PursuitStatus status, bool perpetratorBusted)
 class IPursuitView final
 {
 public:
-    using NativeType = NFSPluginSDK::MW05::IPursuit;
+    using NativeType = NFSMWSDK::MW05::IPursuit;
     IPursuitView() = default;
     explicit IPursuitView(NativeType* pNativePursuit);
 
     bool IsValid() const;
     NativeType* GetNativeObject() const;
     CAITarget GetTarget() const;
-    NFSPluginSDK::MW05::ISimable* GetTargetSimable() const;
+    NFSMWSDK::MW05::ISimable* GetTargetSimable() const;
     PursuitFormation GetFormationType() const;
     bool IsCollapseActive() const;
     int GetNumCops() const;
@@ -145,7 +145,7 @@ public:
     // Does not assign heat or change the tier/profile itself.
     bool SetHeatRange(float minimum, float maximum) const;
 
-    void* GetMethodAddress(mw05::IPursuitSlot method) const;
+    void* GetMethodAddress(mw05::abi::IPursuitSlot method) const;
 
 private:
     NativeType* m_pNativePursuit = nullptr;

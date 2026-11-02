@@ -1,14 +1,13 @@
 #include "resource/texture_info.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 TextureInfoView TextureInfoView::FindLoaded(std::uint32_t hash)
 {
-    using Find = native::TextureInfo*(CPA_CDECL*)(std::uint32_t, int, int);
-    const auto call = GameMemory::GetRebasedFunction<Find>(game::address::function::GetTextureInfo);
+    using Find = native::TextureInfo*(NFSMW_CDECL*)(std::uint32_t, int, int);
+    const auto call = GameMemory::GetRebasedFunction<Find>(mw05::address::function::GetTextureInfo);
     return TextureInfoView(
         GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)) ? call(hash, 0, 0) : nullptr
     );
@@ -16,9 +15,9 @@ TextureInfoView TextureInfoView::FindLoaded(std::uint32_t hash)
 
 bool TextureInfoView::Matches(std::uint32_t hash) const
 {
-    return GameMemory::IsReadable(m_object, game::layout::TextureInfoSize) && game::GetField<std::uint32_t>(
+    return GameMemory::IsReadable(m_object, mw05::layout::TextureInfoSize) && mw05::GetField<std::uint32_t>(
                m_object,
-               game::layout::TextureInfoNameHash
+               mw05::layout::TextureInfoNameHash
            ) == hash;
 }
 } // namespace cpa::nfs

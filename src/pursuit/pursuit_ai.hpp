@@ -1,7 +1,6 @@
 #pragma once
 
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "ai/ai_command_result.hpp"
 
 namespace cpa::nfs
@@ -15,7 +14,7 @@ class IPursuitAIView final
 {
 public:
     using NativeType = native::IPursuitAI;
-    using StartPursuitFunction = void(CPA_THISCALL*)(NativeType*, native::AITarget*, native::ISimable*);
+    using StartPursuitFunction = void(NFSMW_THISCALL*)(NativeType*, native::AITarget*, native::ISimable*);
 
     explicit IPursuitAIView(NativeType* object = nullptr) :
         m_object(object)

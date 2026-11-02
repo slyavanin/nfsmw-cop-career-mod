@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cstdint>
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa::nfs
 {
@@ -17,7 +17,7 @@ public:
 
     // Queue MNotifyRacePlacement(activity, racer, one-based placement).
     // Does not record standings/rewards. true means queued, not completed.
-    bool NotifyRacePlacement(NFSPluginSDK::MW05::ISimable* racer, int placement) const;
+    bool NotifyRacePlacement(NFSMWSDK::MW05::ISimable* racer, int placement) const;
 
     // Queue MNotifyFinished(activity). This is a distinct script event;
     // the racing state does not subscribe to it. Not a race-victory API.

@@ -1,8 +1,9 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include <cstddef>
 #include <cstdint>
-#include "platform/mw05/car_select.hpp"
+#include <NFSMWSDK/Game.MW05/Types/CarSelectNode.h>
 
 namespace cpa::nfs
 {
@@ -22,8 +23,8 @@ public:
 private:
     friend class CarSelectView;
     friend class CarSelectListView;
-    CarSelectNode* m_sentinel = nullptr;
-    CarSelectNode* m_next = nullptr;
+    native::CarSelectNode* m_sentinel = nullptr;
+    native::CarSelectNode* m_next = nullptr;
     std::size_t m_remaining = 0;
 };
 
@@ -31,17 +32,17 @@ private:
 class CarSelectListView final
 {
 public:
-    explicit CarSelectListView(CarSelectNode* sentinel) :
+    explicit CarSelectListView(native::CarSelectNode* sentinel) :
         m_sentinel(sentinel)
     {
     }
 
-    void Append(CarSelectNode* node) const;
+    void Append(native::CarSelectNode* node) const;
     void Clear() const;
     CarSelectIterator GetEntries(std::size_t limit) const;
 
 private:
-    CarSelectNode* m_sentinel;
+    native::CarSelectNode* m_sentinel;
 };
 
 // Borrowed frontend screen. Resolve it again after package transitions.

@@ -1,11 +1,11 @@
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "audio/audio_manager.hpp"
 #include "audio/speech/speech_objects.hpp"
-#include "platform/mw05/music_flow.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/MusicFlow.h>
 #include "audio/music/interactive_music.hpp"
 #include "audio/music/music_flow.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/virtual_slots.hpp"
+#include <NFSMWSDK/Game.MW05/VirtualSlots.h>
 #include "platform/platform_constants.hpp"
 
 #include <windows.h>
@@ -14,18 +14,16 @@
 #include <cstdint>
 #include <cstring>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit.hpp"
 
 namespace cpa::nfs
 {
 namespace
 {
-using MusicFlow = game::mw05::MusicFlow;
-using StopInteractiveMusicFn = void(CPA_THISCALL*)(native::MusicFlow*);
+using MusicFlow = mw05::abi::MusicFlow;
+using StopInteractiveMusicFn = void(NFSMW_THISCALL*)(native::MusicFlow*);
 constexpr std::size_t kMusicFlowDiscoveryBudget = 1024u * 1024u;
 constexpr DWORD kMusicFlowDiscoverySweepIntervalMs = 1000u;
 
@@ -64,9 +62,9 @@ bool MatchesNativeCode(std::uintptr_t preferredAddress, const std::uint8_t (&exp
 bool IsAudioPaused()
 {
     const auto* flags = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(
-        game::address::global::SoundControlFlags
+        mw05::address::global::SoundControlFlags
     ));
-    return GameMemory::IsReadable(flags, sizeof(*flags)) && (*flags & game::sound_control_flag::PauseMenu) != 0;
+    return GameMemory::IsReadable(flags, sizeof(*flags)) && (*flags & mw05::sound_control_flag::PauseMenu) != 0;
 }
 } // namespace
 
@@ -131,35 +129,35 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     soundView.SetPursuit(update.m_pPursuit);
     if (bNewPursuit)
     {
-        soundView.SetFlags(soundView.GetFlags() & (~game::layout::SoundAiFlagBusted));
+        soundView.SetFlags(soundView.GetFlags() & (~mw05::layout::SoundAiFlagBusted));
         // A rebind can select a racer already in cooldown. Keep the native
         // search phase; its producer owns both intensity and stem transitions.
         if (!update.m_bPursuitInCooldown)
         {
-            soundView.SetFocus(game::layout::SoundAiFocusPursuit);
+            soundView.SetFocus(mw05::layout::SoundAiFocusPursuit);
         }
-        if (!update.m_bPursuitInCooldown && soundView.GetPursuitState() == game::layout::SoundAiPursuitStateInactive)
+        if (!update.m_bPursuitInCooldown && soundView.GetPursuitState() == mw05::layout::SoundAiPursuitStateInactive)
         {
-            soundView.SetPursuitState(game::layout::SoundAiPursuitStateActive);
+            soundView.SetPursuitState(mw05::layout::SoundAiPursuitStateActive);
         }
     }
     else
     {
         const bool bActiveChase = update.m_bTargetInSight && !update.m_bPursuitInCooldown && !update.m_bTargetBusted
-            && (soundView.GetFlags() & game::layout::SoundAiFlagBusted) == 0;
-        if (bActiveChase && soundView.GetFocus() == game::layout::SoundAiFocusLost)
+            && (soundView.GetFlags() & mw05::layout::SoundAiFlagBusted) == 0;
+        if (bActiveChase && soundView.GetFocus() == mw05::layout::SoundAiFocusLost)
         {
             // SyncPursuit may run after the radio controller's one-shot
             // cooldown recovery and put the same pursuit back into kLost.
             // Repair that stale context immediately before MusicFlow consumes
             // it.  Do not touch terminal/busted outcomes or restart the score.
-            soundView.SetFocus(game::layout::SoundAiFocusPursuit);
+            soundView.SetFocus(mw05::layout::SoundAiFocusPursuit);
             result.m_bPursuitContextRestored = true;
         }
-        if (bActiveChase && soundView.GetFocus() != game::layout::SoundAiFocusTerminal
-            && soundView.GetPursuitState() == game::layout::SoundAiPursuitStateInactive)
+        if (bActiveChase && soundView.GetFocus() != mw05::layout::SoundAiFocusTerminal
+            && soundView.GetPursuitState() == mw05::layout::SoundAiPursuitStateInactive)
         {
-            soundView.SetPursuitState(game::layout::SoundAiPursuitStateActive);
+            soundView.SetPursuitState(mw05::layout::SoundAiPursuitStateActive);
             result.m_bPursuitContextRestored = true;
         }
     }
@@ -197,10 +195,10 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(native::IActivity* pS
 
     const auto nFlags = soundView.GetFlags();
     const auto nFocus = soundView.GetFocus();
-    if (soundView.GetPursuit() == m_pPublishedPursuit && (nFlags & game::layout::SoundAiFlagBusted) == 0
-        && nFocus != game::layout::SoundAiFocusTerminal)
+    if (soundView.GetPursuit() == m_pPublishedPursuit && (nFlags & mw05::layout::SoundAiFlagBusted) == 0
+        && nFocus != mw05::layout::SoundAiFocusTerminal)
     {
-        soundView.SetPursuitState(game::layout::SoundAiPursuitStateInactive);
+        soundView.SetPursuitState(mw05::layout::SoundAiPursuitStateInactive);
         result.m_bReleased = true;
     }
     result.m_nState = soundView.GetPursuitState();
@@ -237,7 +235,7 @@ bool CInteractiveMusicFlow::ShouldHoldInteractiveScore(native::MusicFlow* pMusic
     // clears ownership before making its intentional native stop call.
     return m_bPursuitScoreOwned && m_pPublishedSoundAi && m_pPublishedPursuit && pMusicFlow == m_pMusicFlow &&
            IsSupportedMusicFlow(pMusicFlow) && MusicFlowView(pMusicFlow).GetMode() ==
-           game::layout::MusicFlowModeInteractive;
+           mw05::layout::MusicFlowModeInteractive;
 }
 
 void CInteractiveMusicFlow::Reset()
@@ -266,7 +264,7 @@ native::MusicFlow* CInteractiveMusicFlow::ResolveMusicFlow()
         return nullptr;
     }
 
-    const auto expectedVtable = GameMemory::Rebase(game::address::vtable::MusicFlow);
+    const auto expectedVtable = GameMemory::Rebase(mw05::address::vtable::MusicFlow);
     std::uintptr_t cursor = m_nMusicFlowDiscoveryCursor >= MusicFlow::MusicFlowHeapScanBegin &&
                             m_nMusicFlowDiscoveryCursor < MusicFlow::MusicFlowHeapScanEnd
                                 ? m_nMusicFlowDiscoveryCursor
@@ -349,8 +347,8 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     if (m_bScoreRestartPending)
     {
         if (!MatchesNativeCode(
-            game::address::function::MusicFlowTryStartPursuitMusic,
-            profile::kExpectedMusicFlowTryStartPursuitPrologue
+            mw05::address::function::MusicFlowTryStartPursuitMusic,
+            mw05::profile::kExpectedMusicFlowTryStartPursuitPrologue
         ))
         {
             return;
@@ -361,7 +359,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
         // cleared only after a successful start below.
         m_bPursuitScoreOwned = false;
         StopInteractiveScore(update);
-        if (MusicFlowView(musicFlow).GetMode() == game::layout::MusicFlowModeInteractive)
+        if (MusicFlowView(musicFlow).GetMode() == mw05::layout::MusicFlowModeInteractive)
         {
             return;
         }
@@ -390,7 +388,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     // MusicFlow legitimately exposes an empty/non-playing slot while changing
     // stems. Treating that transient state as a failed start restarted the
     // interactive bank and made the score sound as if it was stuck in place.
-    if (m_bPursuitScoreOwned && flow.GetMode() == game::layout::MusicFlowModeInteractive)
+    if (m_bPursuitScoreOwned && flow.GetMode() == mw05::layout::MusicFlowModeInteractive)
     {
         update.m_nMusicMode = flow.GetMode();
         update.m_bMusicStarted = true;
@@ -414,7 +412,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     // Mode alone therefore does not prove that the pursuit bank is active.
     // The old branch returned here and sent pursuit control into the race
     // event, where the value changed in memory but no chase stems existed.
-    if (flow.GetMode() == game::layout::MusicFlowModeInteractive && (!update.m_bRaceOperation || pursuitEventOwned))
+    if (flow.GetMode() == mw05::layout::MusicFlowModeInteractive && (!update.m_bRaceOperation || pursuitEventOwned))
     {
         m_bPursuitScoreOwned = true;
         m_bRaceInteractiveConfirmed = true;
@@ -424,8 +422,8 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     }
 
     if (!MatchesNativeCode(
-        game::address::function::MusicFlowTryStartPursuitMusic,
-        profile::kExpectedMusicFlowTryStartPursuitPrologue
+        mw05::address::function::MusicFlowTryStartPursuitMusic,
+        mw05::profile::kExpectedMusicFlowTryStartPursuitPrologue
     ))
     {
         return;
@@ -451,22 +449,22 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     // MusicFlow virtual used by free-roam pursuits. This preserves the stock
     // interactive stems instead of layering another audio channel.
     if (!accepted && update.m_bRaceOperation && MatchesNativeCode(
-            game::address::function::MusicFlowStartInteractive,
-            profile::kExpectedMusicFlowStartInteractivePrologue
+            mw05::address::function::MusicFlowStartInteractive,
+            mw05::profile::kExpectedMusicFlowStartInteractivePrologue
         ))
     {
         update.m_bRaceMusicFallback = true;
         flow.ClearCurrentEvent();
         flow.StartInteractive(MusicFlow::DefaultPursuitMusicEvent);
         m_dwRaceFallbackStartedAt = GetTickCount();
-        accepted = flow.GetMode() == game::layout::MusicFlowModeInteractive;
+        accepted = flow.GetMode() == mw05::layout::MusicFlowModeInteractive;
     }
-    if (accepted && update.m_bRaceOperation && flow.GetMode() == game::layout::MusicFlowModeInteractive &&
+    if (accepted && update.m_bRaceOperation && flow.GetMode() == mw05::layout::MusicFlowModeInteractive &&
         m_dwRaceFallbackStartedAt == 0)
     {
         m_dwRaceFallbackStartedAt = GetTickCount();
     }
-    if (accepted && flow.GetMode() == game::layout::MusicFlowModeInteractive)
+    if (accepted && flow.GetMode() == mw05::layout::MusicFlowModeInteractive)
     {
         m_bPursuitScoreOwned = true;
         m_bScoreRestartPending = false;
@@ -475,7 +473,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     update.m_nMusicSlotState = GetCurrentSlotState(musicFlow);
     update.m_bMusicAudible = IsAudibleSlotState(update.m_nMusicSlotState);
     update.m_nCurrentMusicEvent = flow.GetCurrentEvent();
-    update.m_bMusicStarted = accepted && flow.GetMode() == game::layout::MusicFlowModeInteractive;
+    update.m_bMusicStarted = accepted && flow.GetMode() == mw05::layout::MusicFlowModeInteractive;
 }
 
 void CInteractiveMusicFlow::StopInteractiveScore(SInteractiveMusicFlowUpdate& update)
@@ -491,15 +489,15 @@ void CInteractiveMusicFlow::StopInteractiveScore(SInteractiveMusicFlowUpdate& up
     update.m_nPreviousMusicMode = flow.GetMode();
     auto stopInteractive = m_pStopInteractiveOriginal;
     if (!stopInteractive && MatchesNativeCode(
-            game::address::function::MusicFlowStopInteractive,
-            profile::kExpectedMusicFlowStopInteractivePrologue
+            mw05::address::function::MusicFlowStopInteractive,
+            mw05::profile::kExpectedMusicFlowStopInteractivePrologue
         ))
     {
         stopInteractive = reinterpret_cast<StopInteractiveMusicFn>(GameMemory::Rebase(
-            game::address::function::MusicFlowStopInteractive
+            mw05::address::function::MusicFlowStopInteractive
         ));
     }
-    if (flow.GetMode() != game::layout::MusicFlowModeInteractive || !stopInteractive)
+    if (flow.GetMode() != mw05::layout::MusicFlowModeInteractive || !stopInteractive)
     {
         update.m_nMusicMode = flow.GetMode();
         ReleasePursuitAudioGate(&update);
@@ -508,7 +506,7 @@ void CInteractiveMusicFlow::StopInteractiveScore(SInteractiveMusicFlowUpdate& up
 
     MusicFlowView(musicFlow).StopInteractive(stopInteractive);
     update.m_nMusicMode = flow.GetMode();
-    update.m_bMusicStopped = flow.GetMode() == game::layout::MusicFlowModeStopped;
+    update.m_bMusicStopped = flow.GetMode() == mw05::layout::MusicFlowModeStopped;
     ReleasePursuitAudioGate(&update);
 }
 
@@ -518,7 +516,7 @@ void CInteractiveMusicFlow::PublishPursuitControl(
 )
 {
     (void)source;
-    if (!update.m_pMusicFlow || update.m_nMusicMode != game::layout::MusicFlowModeInteractive || IsAudioPaused())
+    if (!update.m_pMusicFlow || update.m_nMusicMode != mw05::layout::MusicFlowModeInteractive || IsAudioPaused())
     {
         return;
     }
@@ -545,8 +543,8 @@ int CInteractiveMusicFlow::GetCurrentSlotState(native::MusicFlow* object) const
 
 bool CInteractiveMusicFlow::IsAudibleSlotState(int nState) const
 {
-    return nState == game::layout::MusicFlowSlotPlaying || nState == game::layout::MusicFlowSlotFading || nState ==
-           game::layout::MusicFlowSlotCrossfading;
+    return nState == mw05::layout::MusicFlowSlotPlaying || nState == mw05::layout::MusicFlowSlotFading || nState ==
+           mw05::layout::MusicFlowSlotCrossfading;
 }
 
 void CInteractiveMusicFlow::RestoreRaceScore(SInteractiveMusicFlowUpdate& update)
@@ -559,20 +557,20 @@ void CInteractiveMusicFlow::RestoreRaceScore(SInteractiveMusicFlowUpdate& update
 
     const auto flow = MusicFlowView(musicFlow);
     if (MatchesNativeCode(
-        game::address::function::MusicFlowStopInteractive,
-        profile::kExpectedMusicFlowStopInteractivePrologue
+        mw05::address::function::MusicFlowStopInteractive,
+        mw05::profile::kExpectedMusicFlowStopInteractivePrologue
     ))
     {
         const auto stopInteractive = reinterpret_cast<StopInteractiveMusicFn>(GameMemory::Rebase(
-            game::address::function::MusicFlowStopInteractive
+            mw05::address::function::MusicFlowStopInteractive
         ));
         flow.StopInteractive(stopInteractive);
     }
 
     const bool hasRaceEvent = m_nRaceMusicEvent != 0 && m_nRaceMusicEvent != static_cast<std::uint32_t>(-1);
     if (hasRaceEvent && MatchesNativeCode(
-            game::address::function::MusicFlowStartLicensed,
-            profile::kExpectedMusicFlowStartLicensedPrologue
+            mw05::address::function::MusicFlowStartLicensed,
+            mw05::profile::kExpectedMusicFlowStartLicensedPrologue
         ))
     {
         update.m_bRaceMusicRestored = flow.StartLicensed(m_nRaceMusicEvent);

@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "race/race_system.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"

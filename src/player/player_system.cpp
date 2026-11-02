@@ -2,7 +2,7 @@
 #include "platform/logger.hpp"
 #include "game/game.hpp"
 
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 #include "game/platform_system.hpp"
 #include "ui/frontend/frontend_database.hpp"
 #include "race/race_status_enums.hpp"

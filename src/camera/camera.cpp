@@ -1,15 +1,14 @@
 #include "camera/camera.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/audio_objects.hpp"
-#include "platform/mw05/pursuit_intro.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/AudioObjects.h>
+#include <NFSMWSDK/Game.MW05/Abi/PursuitIntro.h>
 
 #include <cmath>
 
 namespace cpa::nfs
 {
-using Profile = game::mw05::PursuitCamera;
+using Profile = mw05::abi::PursuitCamera;
 
 CameraAIView CameraAIView::GetPlayer()
 {
@@ -27,7 +26,7 @@ CameraAIView CameraAIView::GetPlayer()
     for (unsigned i = 0; i < count; ++i)
     {
         auto* camera = (*listSlot)[i];
-        if (GameMemory::IsReadable(camera, Profile::Extent) && game::GetField<int>(camera, Profile::ViewId) ==
+        if (GameMemory::IsReadable(camera, Profile::Extent) && mw05::GetField<int>(camera, Profile::ViewId) ==
             Profile::PlayerViewId)
         {
             return CameraAIView(camera);
@@ -43,12 +42,12 @@ bool CameraAIView::IsValid() const
 
 bool CameraAIView::IsImpactActive() const
 {
-    return IsValid() && game::GetField<float>(m_object, Profile::ImpactTime) > 0.0f;
+    return IsValid() && mw05::GetField<float>(m_object, Profile::ImpactTime) > 0.0f;
 }
 
 bool CameraAIView::IsTrackCopActive() const
 {
-    return IsValid() && game::GetField<float>(m_object, Profile::TrackCopTime) > 0.0f;
+    return IsValid() && mw05::GetField<float>(m_object, Profile::TrackCopTime) > 0.0f;
 }
 
 bool CameraAIView::CanBeginImpact() const
@@ -72,7 +71,7 @@ bool CameraAIView::BeginImpact() const
         return false;
     }
     // Native CameraAI owns the 2.5-second TrackCop action and slow motion.
-    using Begin = void(CPA_THISCALL*)(game::CameraAI*);
+    using Begin = void(NFSMW_THISCALL*)(game::CameraAI*);
     GameMemory::GetRebasedFunction<Begin>(Profile::BeginImpact)(m_object);
     return true;
 }
@@ -80,7 +79,7 @@ bool CameraAIView::BeginImpact() const
 bool TrackCopCameraMoverView::FindCopPosition(Vector3* position) const
 {
     // Original target of the verified call at 4754B5; thiscall, ret 4.
-    using Find = bool(CPA_THISCALL*)(game::TrackCopCameraMover*, Vector3*);
+    using Find = bool(NFSMW_THISCALL*)(game::TrackCopCameraMover*, Vector3*);
     return GameMemory::GetRebasedFunction<Find>(Profile::FindCopPosition)(m_object, position);
 }
 
@@ -95,7 +94,7 @@ ScreenEffectsView ScreenEffectsView::Get()
     ScreenEffectsView effects;
     if (GameMemory::MatchesCode(Profile::GetScreenEffects, Profile::GetScreenEffectsSignature))
     {
-        using GetEffects = void*(CPA_CDECL*)();
+        using GetEffects = void*(NFSMW_CDECL*)();
         effects.m_object = GameMemory::GetRebasedFunction<GetEffects>(Profile::GetScreenEffects)();
     }
     return effects;
@@ -111,7 +110,7 @@ bool ScreenEffectsView::Flash(float seconds) const
         return false;
     }
     // ENISScreenFlash (623500) uses this singleton and thiscall(float).
-    using FlashScreen = void(CPA_THISCALL*)(void*, float);
+    using FlashScreen = void(NFSMW_THISCALL*)(void*, float);
     GameMemory::GetRebasedFunction<FlashScreen>(Profile::ScreenFlash)(m_object, seconds);
     return true;
 }

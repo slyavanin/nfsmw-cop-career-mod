@@ -1,9 +1,8 @@
 #include "career/sms_context.hpp"
 #include "career/phone.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/addresses.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Addresses.h>
 #include "ui/frontend/frontend_database.hpp"
 #include <cstring>
 
@@ -132,12 +131,12 @@ PhoneMessage* Phone::FindMessage(void* nativeCareer, unsigned id) const
     {
         return message;
     }
-    using Lookup = PhoneMessage*(CPA_THISCALL*)(void*, unsigned);
+    using Lookup = PhoneMessage*(NFSMW_THISCALL*)(void*, unsigned);
     const auto* original = m_originalLookup.load();
     const auto address = original
                              ? original
                              : reinterpret_cast<const void*>(GameMemory::Rebase(
-                                 game::address::function::GetSmsMessage
+                                 mw05::address::function::GetSmsMessage
                              ));
     if (!GameMemory::IsExecutableAddress(address))
     {

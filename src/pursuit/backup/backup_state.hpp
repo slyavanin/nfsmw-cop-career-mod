@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "pursuit/pursuit.hpp"
 #include "world/world_vehicle_ref.hpp"
 

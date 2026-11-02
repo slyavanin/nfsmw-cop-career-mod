@@ -1,6 +1,7 @@
 #pragma once
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Types/VehiclePerformance.h>
 
-#include "platform/mw05/types.hpp"
 #include "pursuit/pursuit_ai.hpp"
 #include "ai/ai_state.hpp"
 
@@ -15,18 +16,13 @@ class IVehicleView;
 class ISimableView;
 
 // MW05 performance ratings used by native opponent matching (0..1).
-struct VehiclePerformance
-{
-    float topSpeed = 0.0f;
-    float handling = 0.0f;
-    float acceleration = 0.0f;
-};
+using mw05::VehiclePerformance;
 
 // Borrowed MW05::ISimable interface, not the primary Simable object.
 class ISimableView final
 {
 public:
-    using NativeType = NFSPluginSDK::MW05::ISimable;
+    using NativeType = NFSMWSDK::MW05::ISimable;
     ISimableView() = default;
     explicit ISimableView(NativeType* pNativeSimable);
 
@@ -46,7 +42,7 @@ private:
 class IVehicleAIView final
 {
 public:
-    using NativeType = NFSPluginSDK::MW05::IVehicleAI;
+    using NativeType = NFSMWSDK::MW05::IVehicleAI;
     IVehicleAIView() = default;
     explicit IVehicleAIView(native::IVehicleAI* pNativeAI);
 
@@ -79,7 +75,7 @@ private:
 class IVehicleView final
 {
 public:
-    using NativeType = NFSPluginSDK::MW05::IVehicle;
+    using NativeType = NFSMWSDK::MW05::IVehicle;
     IVehicleView() = default;
     explicit IVehicleView(NativeType* pNativeVehicle);
 

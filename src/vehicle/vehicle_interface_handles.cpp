@@ -1,8 +1,7 @@
 #include "vehicle/vehicle_interface_handles.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/addresses.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Addresses.h>
 
 namespace cpa::nfs
 {
@@ -10,7 +9,7 @@ namespace
 {
 native::InterfaceHandle* ResolveHandle(std::uintptr_t address)
 {
-    using GetHandle = native::InterfaceHandle*(CPA_CDECL*)();
+    using GetHandle = native::InterfaceHandle*(NFSMW_CDECL*)();
     const auto get = GameMemory::GetRebasedFunction<GetHandle>(address);
     return get ? get() : nullptr;
 }
@@ -19,9 +18,9 @@ native::InterfaceHandle* ResolveHandle(std::uintptr_t address)
 VehicleInterfaceHandles VehicleInterfaceHandles::Resolve()
 {
     VehicleInterfaceHandles handles;
-    handles.m_pPursuitAI = ResolveHandle(game::address::function::GetPursuitAiInterfaceHandle);
-    handles.m_pAttachable = ResolveHandle(game::address::function::GetAttachableInterfaceHandle);
-    handles.m_pPerpetrator = ResolveHandle(game::address::function::GetPerpetratorInterfaceHandle);
+    handles.m_pPursuitAI = ResolveHandle(mw05::address::function::GetPursuitAiInterfaceHandle);
+    handles.m_pAttachable = ResolveHandle(mw05::address::function::GetAttachableInterfaceHandle);
+    handles.m_pPerpetrator = ResolveHandle(mw05::address::function::GetPerpetratorInterfaceHandle);
     return handles;
 }
 

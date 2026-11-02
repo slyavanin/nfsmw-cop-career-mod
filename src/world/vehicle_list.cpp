@@ -1,7 +1,7 @@
 #include "world/vehicle_list.hpp"
 
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 #include <algorithm>
 
@@ -19,14 +19,14 @@ VehicleList VehicleList::Capture()
     // 0x41D2CD/0x41D2D0 read data at +4 and count at +0xC.
     // 0x410A78 iterates IVehicle entries (IsActive +0x88, GetPosition +0xC).
     const auto* list = reinterpret_cast<const std::uint8_t*>(GameMemory::Rebase(
-        game::address::global::ActiveVehicleList
+        mw05::address::global::ActiveVehicleList
     ));
-    if (!GameMemory::IsReadable(list, game::layout::ActiveVehicleListSize))
+    if (!GameMemory::IsReadable(list, mw05::layout::ActiveVehicleListSize))
     {
         return result;
     }
-    const int count = game::GetField<const int>(list, game::layout::ActiveVehicleListCount);
-    auto** items = game::GetField<native::IVehicle** const>(list, game::layout::ActiveVehicleListData);
+    const int count = mw05::GetField<const int>(list, mw05::layout::ActiveVehicleListCount);
+    auto** items = mw05::GetField<native::IVehicle** const>(list, mw05::layout::ActiveVehicleListData);
     if (count < 0 || count > static_cast<int>(Capacity) || (count && !GameMemory::IsReadable(
                                                                 items,
                                                                 count * sizeof(*items)

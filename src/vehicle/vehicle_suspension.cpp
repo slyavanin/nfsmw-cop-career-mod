@@ -1,21 +1,20 @@
 #include "vehicle/vehicle_suspension.hpp"
 #include "vehicle/vehicle.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/vehicle_suspension.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/VehicleSuspension.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::VehicleSuspension;
-using Set = void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
-using Remove = void(CPA_THISCALL*)(void*, std::uint32_t);
-using Commit = void(CPA_THISCALL*)(void*);
+using Profile = mw05::abi::VehicleSuspension;
+using Set = void(NFSMW_THISCALL*)(void*, std::uint32_t, std::uint32_t);
+using Remove = void(NFSMW_THISCALL*)(void*, std::uint32_t);
+using Commit = void(NFSMW_THISCALL*)(void*);
 
 std::uint32_t Hash(const char* name)
 {
-    return GameMemory::GetRebasedFunction<std::uint32_t(CPA_CDECL*)(const char*)>(Profile::Hash)(name);
+    return GameMemory::GetRebasedFunction<std::uint32_t(NFSMW_CDECL*)(const char*)>(Profile::Hash)(name);
 }
 
 bool Validate(void* vehicle)
@@ -72,7 +71,7 @@ bool ReadOverride(void* vehicle, bool& present, std::uint32_t& key)
 bool ReadBehavior(void* vehicle, std::uint32_t& key)
 {
     const auto kind = Kind();
-    using Get = void*(CPA_THISCALL*)(void*, const std::uint32_t*);
+    using Get = void*(NFSMW_THISCALL*)(void*, const std::uint32_t*);
     auto* primary = static_cast<std::uint8_t*>(vehicle) - Profile::VehicleInterface;
     auto* behavior = static_cast<std::uint8_t*>(
         GameMemory::GetRebasedFunction<Get>(Profile::GetBehavior)(primary, &kind));

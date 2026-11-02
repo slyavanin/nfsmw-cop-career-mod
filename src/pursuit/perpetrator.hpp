@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa::nfs
 {
@@ -11,7 +11,7 @@ class IVehicleView;
 class IPerpetratorView final
 {
 public:
-    using NativeType = NFSPluginSDK::MW05::IPerpetrator;
+    using NativeType = NFSMWSDK::MW05::IPerpetrator;
     IPerpetratorView();
     explicit IPerpetratorView(NativeType* pNativePerpetrator);
 

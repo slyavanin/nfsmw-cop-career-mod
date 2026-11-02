@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include "world/world_vehicle_ref.hpp"
 #include "race/race_constants.hpp"

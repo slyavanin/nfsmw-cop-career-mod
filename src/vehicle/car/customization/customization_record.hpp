@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include "vehicle/car/customization/car_appearance.hpp"
 #include <cstddef>

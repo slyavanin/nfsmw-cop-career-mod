@@ -1,12 +1,13 @@
+#include "platform/sdk.hpp"
 #include "ui/hud/race_hud.hpp"
 #include "ui/feng/feng_package.hpp"
-#include "platform/mw05/race_presentation.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/RacePresentation.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::RaceHud;
+using Profile = mw05::abi::RaceHud;
 }
 
 bool RaceHud::GetTimingTransform(HudTransform& transform, float localYOffset) const

@@ -1,5 +1,5 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "ui/controls/grid_menu.hpp"
 #include "ui/frontend/map/frontend_map.hpp"
 

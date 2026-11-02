@@ -1,11 +1,11 @@
 #include "physics/vehicle_events.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/police_radio_observers.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMWSDK/Game.MW05/Abi/PoliceRadioObservers.h>
 
 namespace cpa::nfs
 {
-using Profile = game::mw05::PoliceRadioObservers;
+using Profile = mw05::abi::PoliceRadioObservers;
 
 bool CollisionEventView::ReadParticipants(std::uint32_t& first, std::uint32_t& second) const
 {
@@ -13,8 +13,8 @@ bool CollisionEventView::ReadParticipants(std::uint32_t& first, std::uint32_t& s
     {
         return false;
     }
-    first = game::GetField<std::uint32_t>(m_event, Profile::CollisionFirstSimable);
-    second = game::GetField<std::uint32_t>(m_event, Profile::CollisionSecondSimable);
+    first = mw05::GetField<std::uint32_t>(m_event, Profile::CollisionFirstSimable);
+    second = mw05::GetField<std::uint32_t>(m_event, Profile::CollisionSecondSimable);
     return true;
 }
 
@@ -24,7 +24,7 @@ bool TireDamageEventView::ReadSimableHandle(std::uint32_t& handle) const
     {
         return false;
     }
-    handle = game::GetField<std::uint32_t>(m_event, Profile::TireEventSimable);
+    handle = mw05::GetField<std::uint32_t>(m_event, Profile::TireEventSimable);
     return true;
 }
 } // namespace cpa::nfs

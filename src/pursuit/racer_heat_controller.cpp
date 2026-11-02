@@ -1,6 +1,6 @@
 #include "pursuit/racer_heat_controller.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include <algorithm>
 #include <cmath>

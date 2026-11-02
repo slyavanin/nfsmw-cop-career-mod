@@ -6,13 +6,12 @@
 #include "career/milestone.hpp"
 #include "career/race_bin.hpp"
 #include "career/game_manager.hpp"
-#include "platform/mw05/milestone_menu.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
 #include "core/string_hash.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/function_detour.hpp"
+#include "platform/sdk.hpp"
 #include "ui/feng/feng_package.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 #include <cstdio>
 #include <cstring>
@@ -21,7 +20,7 @@ namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::MilestoneMenu;
+using Profile = mw05::abi::MilestoneMenu;
 // speed.exe SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 // UIMilestones: factory 571440 -> constructor 55A9A0, size EC.
 // Primary Notify 551F80 takes ECX + four stack arguments (ret 10).
@@ -45,7 +44,7 @@ T ResolveNativeAddress(std::uintptr_t address)
     return reinterpret_cast<T>(GameMemory::Rebase(address));
 }
 
-void CPA_FASTCALL OnMilestoneHudTick(void* widget, void*, unsigned argument)
+void NFSMW_FASTCALL OnMilestoneHudTick(void* widget, void*, unsigned argument)
 {
     // Native HudMilestones::Update has one stack argument (ret 4). Its
     // no-local-offender branch at 59FC0F starts the OUT animation every time
@@ -54,7 +53,7 @@ void CPA_FASTCALL OnMilestoneHudTick(void* widget, void*, unsigned argument)
     {
         return;
     }
-    reinterpret_cast<void(CPA_THISCALL*)(void*, unsigned)>(milestoneHudHook.trampoline)(widget, argument);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*, unsigned)>(milestoneHudHook.trampoline)(widget, argument);
 }
 
 bool IsActive(void* screen)
@@ -82,7 +81,7 @@ bool IsPoliceScreen(void* screen, const char* inGame, const char* safehouse, std
                GameMemory::IsReadable(name, std::strlen(safehouse) + 1u) && !lstrcmpiA(name, safehouse));
 }
 
-void CPA_FASTCALL OnBountyNotify(
+void NFSMW_FASTCALL OnBountyNotify(
     void* screen,
     void*,
     std::uint32_t message,
@@ -112,7 +111,7 @@ void CPA_FASTCALL OnBountyNotify(
         }
         return; // Launch may destroy this screen; no native offender path.
     }
-    using NotifyFn = void(CPA_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
+    using NotifyFn = void(NFSMW_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
     reinterpret_cast<NotifyFn>(bountyNotifyHook.trampoline)(screen, message, object, param1, param2);
 }
 
@@ -122,9 +121,9 @@ unsigned GetOpponentBin()
     return GameMemory::IsReadable(value, sizeof(*value)) ? *value : 0u;
 }
 
-void CPA_FASTCALL ShowOverview(void* screen, void*)
+void NFSMW_FASTCALL ShowOverview(void* screen, void*)
 {
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(overviewHook.trampoline)(screen);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(overviewHook.trampoline)(screen);
     if (!IsPoliceScreen(
         screen,
         "InGameReputationOverview.fng",
@@ -142,12 +141,12 @@ void CPA_FASTCALL ShowOverview(void* screen, void*)
     view.SetChallengeEligibility(ready);
     const auto name = view.GetPackageName();
     const CFEngPackage package(name);
-    auto** managerSlot = ResolveNativeAddress<void**>(game::address::global::FEngManager);
+    auto** managerSlot = ResolveNativeAddress<void**>(mw05::address::global::FEngManager);
     if (GameMemory::IsReadable(managerSlot, sizeof(*managerSlot)) &&
         GameMemory::IsReadable(*managerSlot, sizeof(void*)))
     {
         // Same synchronous package event and arguments as 52F3AD/52F441.
-        ResolveNativeAddress<void(CPA_THISCALL*)(void*, std::uint32_t, const char*, int, unsigned)>(Profile::SendPackageMessage)(
+        ResolveNativeAddress<void(NFSMW_THISCALL*)(void*, std::uint32_t, const char*, int, unsigned)>(Profile::SendPackageMessage)(
             *managerSlot,
             StringHash::Calculate(ready ? "RIVAL_CHALLENGE_ACTIVATED" : "RIVAL_CHALLENGE_DEACTIVATED"),
             name,
@@ -219,13 +218,13 @@ void PresentLocation(void* screen)
         map.GetZoom().SetDestination(close);
     }
     const auto name = UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetPackageName();
-    auto* label = ResolveNativeAddress<void*(CPA_CDECL*)(const char*, std::uint32_t)>(game::address::function::FEngFindObject)(
+    auto* label = ResolveNativeAddress<void*(NFSMW_CDECL*)(const char*, std::uint32_t)>(mw05::address::function::FEngFindObject)(
         name,
         Profile::DistrictLabel
     );
     if (label)
     {
-        ResolveNativeAddress<void(CPA_CDECL*)(void*, std::uint32_t)>(Profile::SetDistrictText)(label, district);
+        ResolveNativeAddress<void(NFSMW_CDECL*)(void*, std::uint32_t)>(Profile::SetDistrictText)(label, district);
     }
 }
 
@@ -267,11 +266,11 @@ void Present(void* screen)
     }
 }
 
-void CPA_FASTCALL Build(void* screen, void*)
+void NFSMW_FASTCALL Build(void* screen, void*)
 {
     if (!IsActive(screen))
     {
-        reinterpret_cast<void(CPA_THISCALL*)(void*)>(buildHook.trampoline)(screen);
+        reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(buildHook.trampoline)(screen);
         return;
     }
     UIMilestonesView(reinterpret_cast<native::UIMilestones*>(screen)).GetGrid().Clear();
@@ -294,7 +293,7 @@ void CPA_FASTCALL Build(void* screen, void*)
     PresentLocation(screen);
 }
 
-void CPA_FASTCALL RefreshMap(void* screen, void*)
+void NFSMW_FASTCALL RefreshMap(void* screen, void*)
 {
     if (IsActive(screen))
     {
@@ -302,10 +301,10 @@ void CPA_FASTCALL RefreshMap(void* screen, void*)
         PresentLocation(screen);
         return;
     }
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(mapHook.trampoline)(screen);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(mapHook.trampoline)(screen);
 }
 
-void CPA_FASTCALL RefreshGrid(void* grid, void*)
+void NFSMW_FASTCALL RefreshGrid(void* grid, void*)
 {
     auto* screen = UIMilestonesView::CreateFromGrid(static_cast<native::GridMenu*>(grid)).GetNativeObject();
     if (IsActive(screen))
@@ -313,10 +312,10 @@ void CPA_FASTCALL RefreshGrid(void* grid, void*)
         Present(screen);
         return;
     }
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(gridHook.trampoline)(grid);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(gridHook.trampoline)(grid);
 }
 
-void CPA_FASTCALL Notify(
+void NFSMW_FASTCALL Notify(
     void* screen,
     void*,
     std::uint32_t message,
@@ -329,13 +328,13 @@ void CPA_FASTCALL Notify(
             FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName(),
             screen, message)) return;
 
-    using NotifyFn = void(CPA_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
-    if (!IsActive(screen) || message == game::feng_message::PadBack)
+    using NotifyFn = void(NFSMW_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
+    if (!IsActive(screen) || message == mw05::feng_message::PadBack)
     {
         reinterpret_cast<NotifyFn>(notifyHook.trampoline)(screen, message, object, param1, param2);
         return; // Back can destroy the screen synchronously.
     }
-    if (message == game::feng_message::ButtonPressed || message == game::feng_message::PadAccept || message ==
+    if (message == mw05::feng_message::ButtonPressed || message == mw05::feng_message::PadAccept || message ==
         Profile::Confirm || message == Profile::Launch)
     {
         const auto index = GetSelected(screen);
@@ -384,7 +383,7 @@ std::uint32_t GetInGameMilestoneIcon(MilestoneIcon icon)
 
 void MilestoneOverviewScreen::SetMilestones(const char* title, unsigned completed, unsigned required) const
 {
-    using Overview = game::mw05::MilestoneOverview;
+    using Overview = mw05::abi::MilestoneOverview;
     const CFEngPackage package(m_package);
     package.SetLiteralTextNode(Overview::Title, title);
     char value[96]{};
@@ -396,7 +395,7 @@ void MilestoneOverviewScreen::SetMilestones(const char* title, unsigned complete
 
 void MilestoneOverviewScreen::SetExperience(const char* label, std::uint32_t current, std::uint32_t required) const
 {
-    using Overview = game::mw05::MilestoneOverview;
+    using Overview = mw05::abi::MilestoneOverview;
     const CFEngPackage package(m_package);
     char value[96]{};
     std::snprintf(value, sizeof(value), "%lu XP", static_cast<unsigned long>(current));
@@ -459,10 +458,10 @@ bool LaunchPursuitLocation(const char* package, std::uint32_t event)
             return false;
         }
         // Native resume event: allocator queues storage, ctor writes type 10.
-        auto* resume = ResolveNativeAddress<void*(CPA_CDECL*)(unsigned)>(Profile::AllocateEvent)(8u);
+        auto* resume = ResolveNativeAddress<void*(NFSMW_CDECL*)(unsigned)>(Profile::AllocateEvent)(8u);
         if (resume)
         {
-            ResolveNativeAddress<void*(CPA_THISCALL*)(void*)>(Profile::ConstructResumeEvent)(resume);
+            ResolveNativeAddress<void*(NFSMW_THISCALL*)(void*)>(Profile::ConstructResumeEvent)(resume);
         }
     }
     else
@@ -472,7 +471,7 @@ bool LaunchPursuitLocation(const char* package, std::uint32_t event)
         {
             return false;
         }
-        ResolveNativeAddress<void(CPA_CDECL*)()>(Profile::LeaveSafehouse)();
+        ResolveNativeAddress<void(NFSMW_CDECL*)()>(Profile::LeaveSafehouse)();
     }
     return true;
 }

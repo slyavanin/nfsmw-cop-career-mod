@@ -1,8 +1,9 @@
+#include "platform/sdk.hpp"
 #include "career/promotion_messages.hpp"
 
 #include "career/career_system.hpp"
 #include "career/police_fleet.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMWSDK/Game.MW05/Constants.h>
 
 #include <cstdio>
 #include <cstring>
@@ -205,7 +206,7 @@ bool CareerPromotionMessages::ResolveText(std::uint32_t key, const char*& text)
 const char* CareerPromotionMessages::GetText(const char* english, const wchar_t* russian, char* buffer, int capacity) const
 {
     lstrcpynA(buffer, english, capacity);
-    if (m_language->IsLanguage(game::frontend_language::Russian))
+    if (m_language->IsLanguage(mw05::frontend_language::Russian))
     {
         m_language->EncodeText(russian, buffer, capacity);
     }

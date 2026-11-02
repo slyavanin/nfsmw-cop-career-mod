@@ -1,7 +1,8 @@
 #pragma once
+#include "platform/sdk.hpp"
 #include "core/vector3.hpp"
-#include "platform/mw05/layouts.hpp"
-#include "platform/mw05/road_navigation.hpp"
+#include <NFSMWSDK/Game.MW05/Layouts.h>
+#include <NFSMWSDK/Game.MW05/Abi/RoadNavigation.h>
 #include <cstdint>
 
 namespace cpa::nfs
@@ -23,6 +24,6 @@ public:
     Vector3 GetHeading() const;
 
 private:
-    alignas(game::layout::NativeVectorAlignment) std::uint8_t m_storage[game::mw05::RoadNavigation::Size]{};
+    alignas(mw05::layout::NativeVectorAlignment) std::uint8_t m_storage[mw05::abi::RoadNavigation::Size]{};
 };
 } // namespace cpa::nfs

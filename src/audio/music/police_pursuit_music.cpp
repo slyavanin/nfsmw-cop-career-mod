@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "audio/music/police_pursuit_music.hpp"
 #include "core/numeric_constants.hpp"
 

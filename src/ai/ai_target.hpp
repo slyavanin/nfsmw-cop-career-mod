@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "ai/ai_target_kind.hpp"
 #include "core/vector3.hpp"
 

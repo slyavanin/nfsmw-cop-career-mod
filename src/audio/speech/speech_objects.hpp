@@ -1,5 +1,7 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include <NFSMWSDK/Game.MW05/Types/VehiclePaintDescription.h>
+#include <NFSMWSDK/Game.MW05/Types/PoliceSpeechSpec.h>
+#include "platform/sdk.hpp"
 #include "audio/speech/sound_ai_enums.hpp"
 #include "core/vector3.hpp"
 #include <cstddef>
@@ -7,17 +9,10 @@
 
 namespace cpa::nfs
 {
-struct PoliceSpeechSpec;
+using NFSMWSDK::MW05::PoliceSpeechSpec;
 class EAXCopView;
 
-// Native SoundAI-owned record, released by its existing cleanup path.
-struct VehiclePaintDescription final
-{
-    std::uint32_t color;
-    std::uint32_t flags;
-};
-
-static_assert(sizeof(VehiclePaintDescription) == 8);
+using NFSMWSDK::MW05::VehiclePaintDescription;
 
 // Borrowed Speech::SoundAI primary and its secondary Sim::IActivity.
 class SoundAIView final

@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "world/vehicle_population.hpp"
 #include "world/vehicle_list.hpp"
 #include "race/opponent_generator.hpp"

@@ -1,4 +1,4 @@
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "audio/speech/police_radio_controller.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"

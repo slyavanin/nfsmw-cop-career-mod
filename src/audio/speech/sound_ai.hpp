@@ -1,5 +1,5 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "audio/speech/speech_objects.hpp"
 

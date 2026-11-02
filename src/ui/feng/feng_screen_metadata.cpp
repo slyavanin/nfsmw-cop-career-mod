@@ -1,55 +1,45 @@
 #include "ui/feng/feng_screen_metadata.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/FEngResource.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-constexpr std::size_t kMetadataFactoryRecordOffset = 0x28u;
-constexpr std::size_t kMetadataScreenOffset = 0x1Cu;
-
-constexpr std::uint32_t kUncompressedResourceChunk = 0x00030203u;
-constexpr std::uint32_t kFEngChunkSignature = 0xE76E4546u;
-constexpr std::uint32_t kPackageHeaderSignature = 0x64486B50u;
-constexpr std::size_t kResourcePayloadOffset = 0x08u;
-constexpr std::size_t kFEngSignatureOffset = 0x00u;
-constexpr std::size_t kPackageSignatureOffset = 0x08u;
-constexpr std::size_t kPackageVersionOffset = 0x10u;
-constexpr std::size_t kPackageNameOffset = 0x28u;
-constexpr std::uint32_t kMinimumPackageVersion = 0x00020000u;
+using namespace mw05::abi::feng_resource;
 } // namespace
-static_assert(sizeof(FEngScreenConstructorData) == 12);
-static_assert(sizeof(FEngScreenFactoryRecord) == 8);
+static_assert(sizeof(native::FEngScreenConstructorData) == 12);
+static_assert(sizeof(native::FEngScreenFactoryRecord) == 8);
 
 bool FEngScreenMetadataView::IsValid() const
 {
     return GameMemory::IsReadable(m_object, kMetadataFactoryRecordOffset + sizeof(void*));
 }
 
-FEngScreenFactoryRecord* FEngScreenMetadataView::GetFactory() const
+native::FEngScreenFactoryRecord* FEngScreenMetadataView::GetFactory() const
 {
-    return IsValid() ? game::GetField<FEngScreenFactoryRecord*>(m_object, kMetadataFactoryRecordOffset) : nullptr;
+    return IsValid() ? mw05::GetField<native::FEngScreenFactoryRecord*>(m_object, kMetadataFactoryRecordOffset) : nullptr;
 }
 
-void FEngScreenMetadataView::SetFactory(FEngScreenFactoryRecord* factory) const
+void FEngScreenMetadataView::SetFactory(native::FEngScreenFactoryRecord* factory) const
 {
     if (IsValid())
     {
-        game::GetField<FEngScreenFactoryRecord*>(m_object, kMetadataFactoryRecordOffset) = factory;
+        mw05::GetField<native::FEngScreenFactoryRecord*>(m_object, kMetadataFactoryRecordOffset) = factory;
     }
 }
 
 native::FrontendScreen* FEngScreenMetadataView::GetScreen() const
 {
-    return IsValid() ? game::GetField<native::FrontendScreen*>(m_object, kMetadataScreenOffset) : nullptr;
+    return IsValid() ? mw05::GetField<native::FrontendScreen*>(m_object, kMetadataScreenOffset) : nullptr;
 }
 
 void FEngScreenMetadataView::SetScreen(native::FrontendScreen* screen) const
 {
     if (IsValid())
     {
-        game::GetField<native::FrontendScreen*>(m_object, kMetadataScreenOffset) = screen;
+        mw05::GetField<native::FrontendScreen*>(m_object, kMetadataScreenOffset) = screen;
     }
 }
 

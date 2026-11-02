@@ -1,6 +1,6 @@
 #include "audio/police_siren.hpp"
 
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa
 {
@@ -35,7 +35,7 @@ void CPoliceSiren::ResetController()
     m_state.m_nPitchCents = 0;
 }
 
-void CPoliceSiren::RecordContainer(game::CARSFX_Container* container)
+void CPoliceSiren::RecordContainer(mw05::CARSFX_Container* container)
 {
     if (!container)
     {
@@ -45,7 +45,7 @@ void CPoliceSiren::RecordContainer(game::CARSFX_Container* container)
     m_recentContainers[static_cast<unsigned>(index) % MaximumRecentContainers] = container;
 }
 
-game::CARSFX_Container* CPoliceSiren::FindContainer(const game::VehicleAudioState* state) const
+mw05::CARSFX_Container* CPoliceSiren::FindContainer(const mw05::VehicleAudioState* state) const
 {
     if (!state)
     {
@@ -53,7 +53,7 @@ game::CARSFX_Container* CPoliceSiren::FindContainer(const game::VehicleAudioStat
     }
     for (auto* container : m_recentContainers)
     {
-        if (GameMemory::IsReadable(container, game::CARSFX_Container::MinimumReadableSize) && container->GetState() ==
+        if (GameMemory::IsReadable(container, mw05::CARSFX_Container::MinimumReadableSize) && container->GetState() ==
             state)
         {
             return container;

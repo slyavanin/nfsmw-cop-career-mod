@@ -1,5 +1,5 @@
 #pragma once
-#include "platform/function_detour.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa::hooks
 {

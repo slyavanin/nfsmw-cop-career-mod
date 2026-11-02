@@ -1,18 +1,18 @@
 #include "audio/audio_manager.hpp"
 
 #include <cmath>
-#include "platform/game_memory.hpp"
-#include "platform/mw05/audio_objects.hpp"
-#include "platform/mw05/addresses.hpp"
-#include "platform/mw05/constants.hpp"
-#include "platform/mw05/layouts.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/AudioObjects.h>
+#include <NFSMWSDK/Game.MW05/Addresses.h>
+#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMWSDK/Game.MW05/Layouts.h>
 
 namespace game
 {
 AudioManager* AudioManager::Get()
 {
-    auto** slot = reinterpret_cast<AudioManager**>(cpa::GameMemory::Rebase(address::global::AudioManager));
-    if (!cpa::GameMemory::IsReadable(slot) || !cpa::GameMemory::IsReadable(*slot, layout::AudioManagerSettingsExtent))
+    auto** slot = reinterpret_cast<AudioManager**>(cpa::GameMemory::Rebase(mw05::address::global::AudioManager));
+    if (!cpa::GameMemory::IsReadable(slot) || !cpa::GameMemory::IsReadable(*slot, mw05::layout::AudioManagerSettingsExtent))
     {
         return nullptr;
     }
@@ -22,9 +22,9 @@ AudioManager* AudioManager::Get()
 bool AudioManager::IsMenuPaused()
 {
     const auto* flags = reinterpret_cast<const std::uint32_t*>(cpa::GameMemory::Rebase(
-        address::global::SoundControlFlags
+        mw05::address::global::SoundControlFlags
     ));
-    return cpa::GameMemory::IsReadable(flags, sizeof(*flags)) && (*flags & sound_control_flag::PauseMenu) != 0;
+    return cpa::GameMemory::IsReadable(flags, sizeof(*flags)) && (*flags & mw05::sound_control_flag::PauseMenu) != 0;
 }
 
 bool AudioManager::ReadCarVolume(float& volume) const
@@ -32,16 +32,16 @@ bool AudioManager::ReadCarVolume(float& volume) const
     // AOCarVol::OnChange (0x50F320) publishes the profile audio block through
     // 0x4AECB0. AudioManager +0x24 points to it; car volume is at block +0x18.
     volume = 0.0f;
-    if (!cpa::GameMemory::IsReadable(this, layout::AudioManagerSettingsExtent))
+    if (!cpa::GameMemory::IsReadable(this, mw05::layout::AudioManagerSettingsExtent))
     {
         return false;
     }
-    const auto* settings = GetField<void*>(this, layout::AudioManagerSettings);
-    if (!cpa::GameMemory::IsReadable(settings, layout::AudioSettingsCarVolumeExtent))
+    const auto* settings = mw05::GetField<void*>(this, mw05::layout::AudioManagerSettings);
+    if (!cpa::GameMemory::IsReadable(settings, mw05::layout::AudioSettingsCarVolumeExtent))
     {
         return false;
     }
-    const float value = GetField<float>(settings, layout::AudioSettingsCarVolume);
+    const float value = mw05::GetField<float>(settings, mw05::layout::AudioSettingsCarVolume);
     if (!std::isfinite(value))
     {
         return false;
@@ -53,8 +53,8 @@ bool AudioManager::ReadCarVolume(float& volume) const
 cpa::nfs::MusicContextView AudioManager::GetMusicContext() const
 {
     return cpa::nfs::MusicContextView(
-        cpa::GameMemory::IsReadable(this, layout::AudioManagerMusicContext + sizeof(void*))
-            ? GetField<cpa::native::MusicContext*>(this, layout::AudioManagerMusicContext)
+        cpa::GameMemory::IsReadable(this, mw05::layout::AudioManagerMusicContext + sizeof(void*))
+            ? mw05::GetField<cpa::native::MusicContext*>(this, mw05::layout::AudioManagerMusicContext)
             : nullptr
     );
 }

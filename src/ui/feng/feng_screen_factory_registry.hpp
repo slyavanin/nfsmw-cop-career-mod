@@ -5,7 +5,7 @@
 #include <array>
 #include <cstdint>
 
-#include "platform/calling_conventions.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa::nfs
 {
@@ -35,18 +35,18 @@ public:
     }
 
 private:
-    using TScreenFactory = FEngScreenFactory;
-    using TAssociateFactory = native::FEngScreenMetadata*(CPA_THISCALL*)(
+    using TScreenFactory = native::FEngScreenFactory;
+    using TAssociateFactory = native::FEngScreenMetadata*(NFSMW_THISCALL*)(
         native::FEngScreenMetadata* pMetadata,
         native::FEngResourceChunk* pResourceChunk
     );
-    using TInstantiateScreen = void(CPA_THISCALL*)(
+    using TInstantiateScreen = void(NFSMW_THISCALL*)(
         native::FEngScreenMetadata* pMetadata,
         native::FrontendOwner* pFrontendOwner,
         native::FrontendScreenContext* pContext
     );
 
-    using SFactoryRecord = FEngScreenFactoryRecord;
+    using SFactoryRecord = native::FEngScreenFactoryRecord;
 
     struct SRegisteredAlias
     {
@@ -57,12 +57,12 @@ private:
         bool bConstructed = false;
     };
 
-    static native::FEngScreenMetadata* CPA_FASTCALL AssociateFactory(
+    static native::FEngScreenMetadata* NFSMW_FASTCALL AssociateFactory(
         native::FEngScreenMetadata* pMetadata,
         void* pEdx,
         native::FEngResourceChunk* pResourceChunk
     );
-    static void CPA_FASTCALL InstantiateScreen(
+    static void NFSMW_FASTCALL InstantiateScreen(
         native::FEngScreenMetadata* pMetadata,
         void* pEdx,
         native::FrontendOwner* pFrontendOwner,

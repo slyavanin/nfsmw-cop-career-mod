@@ -1,12 +1,12 @@
 #include "ui/feng/frontend_screen.hpp"
 #include "career/frontend/career_screens.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/audio_objects.hpp"
-#include "platform/mw05/milestone_menu.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/AudioObjects.h>
+#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
 
 namespace cpa::nfs
 {
-using Profile = game::mw05::MilestoneMenu;
+using Profile = mw05::abi::MilestoneMenu;
 
 bool BountyOptionView::IsValid() const
 {
@@ -15,17 +15,17 @@ bool BountyOptionView::IsValid() const
 
 bool BountyOptionView::IsLocked() const
 {
-    return !IsValid() || game::GetField<std::uint8_t>(m_object, Profile::OptionLocked);
+    return !IsValid() || mw05::GetField<std::uint8_t>(m_object, Profile::OptionLocked);
 }
 
 unsigned BountyOptionView::GetEventIndex() const
 {
-    return game::GetField<unsigned>(m_object, Profile::OptionEventIndex);
+    return mw05::GetField<unsigned>(m_object, Profile::OptionEventIndex);
 }
 
 BountyOptionView BountyScreenView::GetSelectedOption() const
 {
-    return BountyOptionView(game::GetField<native::BountyOption*>(m_object, Profile::Selected));
+    return BountyOptionView(mw05::GetField<native::BountyOption*>(m_object, Profile::Selected));
 }
 
 const char* BountyScreenView::GetPackageName() const
@@ -35,8 +35,8 @@ const char* BountyScreenView::GetPackageName() const
 
 void ReputationOverviewView::SetChallengeEligibility(bool eligible) const
 {
-    game::GetField<std::uint8_t>(m_object, Profile::OverviewEligible) = eligible ? 1u : 0u;
-    game::GetField<std::uint8_t>(m_object, Profile::OverviewPending) = 0u;
+    mw05::GetField<std::uint8_t>(m_object, Profile::OverviewEligible) = eligible ? 1u : 0u;
+    mw05::GetField<std::uint8_t>(m_object, Profile::OverviewPending) = 0u;
 }
 
 const char* ReputationOverviewView::GetPackageName() const

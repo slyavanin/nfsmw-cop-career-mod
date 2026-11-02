@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "career/frontend/frontend_career.hpp"
 #include "game/game.hpp"
 #include "career/player_car_database.hpp"
@@ -5,8 +6,8 @@
 #include "ui/feng/feng_package.hpp"
 #include "ui/frontend/frontend_database.hpp"
 #include "vehicle/car/car_model_attributes.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/car_record.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMWSDK/Game.MW05/Abi/CarRecord.h>
 
 #include <algorithm>
 #include <cctype>
@@ -22,7 +23,7 @@ using nfs::CarRecordSnapshot;
 
 namespace
 {
-constexpr auto invalidKey = game::car_record::InvalidKey;
+constexpr auto invalidKey = mw05::car_record::InvalidKey;
 constexpr auto missingSlot = kPoliceFleetVehicleCount;
 using KnownModel = CPoliceCareerProfile::SKnownFleetModel;
 
@@ -296,7 +297,7 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         records.SetCareerVisibility(car.key, visible);
         if (GetKnownSlot(car.vehicleKey, known) == missingSlot && visible)
         {
-            if (car.filterBits & game::mw05::CarRecord::CareerRecordBit)
+            if (car.filterBits & mw05::abi::CarRecord::CareerRecordBit)
                 ++result.civilianAlreadyVisible;
             else
                 ++result.civilianRestored;

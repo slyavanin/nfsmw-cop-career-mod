@@ -1,32 +1,16 @@
 #pragma once
+#include "platform/sdk.hpp"
 #include "core/vector3.hpp"
 #include <cstdint>
 #include <cstddef>
-#include "platform/mw05/layouts.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMWSDK/Game.MW05/Types/WorldCollision.h>
 
 namespace cpa::nfs
 {
-// Layouts mirror the scratch buffers already used by Trace. Hit fields are opaque.
-struct WorldCollisionQuery final
-{
-    std::uint32_t exclusions;
-    std::uint32_t flags;
-};
+using mw05::CollisionSegment;
+using mw05::WorldCollisionQuery;
+using mw05::WorldCollisionResult;
 
-struct alignas(game::layout::NativeVectorAlignment) CollisionSegment final
-{
-    float coordinates[game::world_collision::SegmentFloatCount];
-};
-
-struct alignas(game::layout::NativeVectorAlignment) WorldCollisionResult final
-{
-    std::uint8_t storage[game::layout::WorldCollisionResultSize];
-};
-
-static_assert(sizeof(WorldCollisionQuery) == game::world_collision::QueryWordCount * sizeof(std::uint32_t));
-static_assert(sizeof(CollisionSegment) == game::world_collision::SegmentFloatCount * sizeof(float));
-static_assert(offsetof(WorldCollisionQuery, flags) == sizeof(std::uint32_t));
 // Native query contains exclusion mask and flags. Hit layout stays opaque.
 // Borrowed instances are only valid for the current synchronous call.
 class WorldCollisionQueryView final

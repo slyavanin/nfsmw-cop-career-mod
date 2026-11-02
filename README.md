@@ -1,6 +1,6 @@
 # CopPlayerAlly
 
-Code layers, native interface identities and the NFSPluginSDK reference are
+Code layers and native interface identities are
 documented in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 `CopPlayerAlly.asi` enables the police role whenever the local player drives
@@ -546,14 +546,14 @@ lifecycle and the rules for adding further archives.
   audio, and HUD components in their corresponding `types` directories.
 - The classes in `src/nfs` adapt native interfaces and services to the mod.
   Public compatibility facades have been replaced by typed views; supported-build
-  metadata lives in `src/nfs/mw05`. Police Career integration lives in `src/career`.
+  metadata lives in `sdk/NFSMWSDK/Game.MW05`. Police Career integration lives in `src/career`.
 - `CPlayerBarrierFilter::Apply(const ISimableView&)` and `Restore(const ISimableView&)`
   manage the player's barrier exclusion bit on the gameplay thread. Both guard
   native access with the executable profile; `Apply` returns false when the
   profile or live collision objects are unavailable. Pass the current player
   again on restoration so an old world pointer is never dereferenced. Collision
-  addresses, slots and layouts live in `nfs/mw05/native.hpp`, with byte signatures
-  in `nfs/mw05/executable_profile.hpp`.
+  addresses, slots and layouts live in `sdk/NFSMWSDK/Game.MW05`, with byte signatures
+  in `ExecutableProfile.h`.
 - `GameMemory`, `SettingsLoader`, `Logger`, and `CodePatcher` encapsulate
   process memory, configuration, diagnostics, and guarded executable writes.
 - `PlayerPursuitAiNativeApi` contains the raw native vtable thunks, while

@@ -1,12 +1,12 @@
 #include "ui/feng/frontend_screen.hpp"
 #include "career/frontend/ui_milestones.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/audio_objects.hpp"
-#include "platform/mw05/milestone_menu.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/AudioObjects.h>
+#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
 
 namespace cpa::nfs
 {
-using Profile = game::mw05::MilestoneMenu;
+using Profile = mw05::abi::MilestoneMenu;
 
 UIMilestonesView UIMilestonesView::CreateFromGrid(native::GridMenu* grid)
 {
@@ -29,17 +29,17 @@ GridMenuView UIMilestonesView::GetGrid() const
 
 FrontendMapView UIMilestonesView::GetMap() const
 {
-    return FrontendMapView(game::GetField<native::FrontendMap*>(m_object, Profile::Map));
+    return FrontendMapView(mw05::GetField<native::FrontendMap*>(m_object, Profile::Map));
 }
 
 native::FrontendMapResource* UIMilestonesView::GetMapResource() const
 {
-    return game::GetField<native::FrontendMapResource*>(m_object, Profile::MapResource);
+    return mw05::GetField<native::FrontendMapResource*>(m_object, Profile::MapResource);
 }
 
 unsigned UIMilestonesView::GetSelectedIndex(unsigned count) const
 {
-    const auto selected = game::GetField<native::GridMenuOption*>(m_object, Profile::Selected);
+    const auto selected = mw05::GetField<native::GridMenuOption*>(m_object, Profile::Selected);
     for (unsigned i = 0; i < count; ++i)
     {
         if (selected && GetGrid().GetOption(i).GetNativeObject() == selected)
@@ -52,12 +52,12 @@ unsigned UIMilestonesView::GetSelectedIndex(unsigned count) const
 
 void UIMilestonesView::SetTitleObject(std::uint32_t hash) const
 {
-    game::GetField<std::uint32_t>(m_object, Profile::TitleObject) = hash;
+    mw05::GetField<std::uint32_t>(m_object, Profile::TitleObject) = hash;
 }
 
 void UIMilestonesView::NotifyGrid(std::uint32_t message, void* object, std::uint32_t param1, std::uint32_t param2) const
 {
-    using Notify = void(CPA_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
+    using Notify = void(NFSMW_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
     GameMemory::GetRebasedFunction<Notify>(Profile::BaseNotify)(m_object, message, object, param1, param2);
 }
 } // namespace cpa::nfs

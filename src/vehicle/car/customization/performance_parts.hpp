@@ -1,9 +1,7 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/addresses.hpp"
+#include <NFSMWSDK/Game.MW05/Addresses.h>
 
 namespace cpa::nfs
 {

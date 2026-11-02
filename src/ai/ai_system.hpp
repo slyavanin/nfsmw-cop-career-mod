@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include "pursuit/perpetrator.hpp"
 #include "vehicle/vehicle.hpp"

@@ -2,10 +2,9 @@
 #include "platform/logger.hpp"
 #include "game/game.hpp"
 #include "ui/controls/action_settings_menu.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/function_detour.hpp"
-#include "platform/mw05/action_settings_functions.hpp"
-#include "platform/mw05/constants.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/ActionSettingsFunctions.h>
+#include <NFSMWSDK/Game.MW05/Constants.h>
 
 #include <algorithm>
 #include <array>
@@ -17,11 +16,11 @@ namespace cpa::nfs
 {
 namespace
 {
-namespace settings = action_settings::functions;
+namespace settings = mw05::abi::action_settings::functions;
 
-using namespace action_settings;
-using Binding = action_registry::KeyBinding;
-using Channel = action_registry::KeyboardChannel;
+using namespace mw05::abi::action_settings;
+using Binding = mw05::abi::action_registry::KeyBinding;
+using Channel = mw05::abi::action_registry::KeyboardChannel;
 using Bindings = std::array<Binding, 4>;
 Channel* channels = nullptr;
 FunctionDetour build, refresh, unchanged, cancel, commit, load, size;
@@ -40,7 +39,7 @@ struct Archive
     ArchiveEntry entries[kArchiveCapacity];
 };
 static_assert(sizeof(Archive) == kArchiveSize);
-std::array<std::string, action_registry::kMaxAddedActions> labels;
+std::array<std::string, mw05::abi::action_registry::kMaxAddedActions> labels;
 
 const auto& GetActions() { return g_pGame->pActions->GetRegisteredActions(); }
 template<class T> T& GetField(void* p, std::size_t offset)
@@ -50,12 +49,12 @@ template<class T> T& GetField(void* p, std::size_t offset)
 Bindings Read(std::size_t i)
 {
     Bindings result;
-    std::copy_n(channels[action_registry::kStockChannels + i].bindings, 4, result.begin());
+    std::copy_n(channels[mw05::abi::action_registry::kStockChannels + i].bindings, 4, result.begin());
     return result;
 }
 void Write(std::size_t i, const Bindings& value)
 {
-    std::copy(value.begin(), value.end(), channels[action_registry::kStockChannels + i].bindings);
+    std::copy(value.begin(), value.end(), channels[mw05::abi::action_registry::kStockChannels + i].bindings);
 }
 void SetDefaults()
 {
@@ -66,7 +65,7 @@ int GetChannelIndex(int device, int row)
 {
     if (device == 1 && row >= static_cast<int>(kStockKeyboardRows) &&
         row < static_cast<int>(kStockKeyboardRows + GetActions().size()))
-        return static_cast<int>(action_registry::kStockChannels) + row - kStockKeyboardRows;
+        return static_cast<int>(mw05::abi::action_registry::kStockChannels) + row - kStockKeyboardRows;
     return row;
 }
 std::uint32_t GetLabelHash(std::size_t i)
@@ -82,7 +81,7 @@ bool ResolveText(void*, std::uint32_t key, const char*& text)
         auto& label = labels[i];
         char encoded[256]{};
         auto* language = g_pGame->pUI->pLanguage;
-        if (!definition.russianLabel.empty() && language->IsLanguage(game::frontend_language::Russian) &&
+        if (!definition.russianLabel.empty() && language->IsLanguage(mw05::frontend_language::Russian) &&
             language->EncodeText(definition.russianLabel.c_str(), encoded, sizeof(encoded))) label = encoded;
         else label = definition.label.empty() ? definition.name : definition.label;
         text = label.c_str();
@@ -95,28 +94,28 @@ void UpdateRows(void* screen)
     if (menu.screen != screen || menu.device != 1) return;
     nfs::ActionSettingsMenuView(screen).UpdateRows(menu.saved.size());
 }
-void CPA_FASTCALL OnBuild(void* screen, void*)
+void NFSMW_FASTCALL OnBuild(void* screen, void*)
 {
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(build.trampoline)(screen);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(build.trampoline)(screen);
     menu = {};
     menu.screen = screen;
     menu.device = GetField<int>(screen, kMenuDevice);
     if (menu.device != 1) return;
     for (std::size_t i = 0; i < GetActions().size(); ++i)
     {
-        if (!nfs::ActionSettingsMenuView(screen).AppendRow(GetLabelHash(i), action_registry::kStockChannels + i)) return;
+        if (!nfs::ActionSettingsMenuView(screen).AppendRow(GetLabelHash(i), mw05::abi::action_registry::kStockChannels + i)) return;
         menu.saved.push_back(Read(i));
     }
     nfs::ActionSettingsMenuView(screen).Redraw();
 }
-void CPA_FASTCALL OnRefresh(void* screen, void*)
+void NFSMW_FASTCALL OnRefresh(void* screen, void*)
 {
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(refresh.trampoline)(screen);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(refresh.trampoline)(screen);
     UpdateRows(screen);
 }
-bool CPA_FASTCALL OnUnchanged(void* screen, void*)
+bool NFSMW_FASTCALL OnUnchanged(void* screen, void*)
 {
-    if (!reinterpret_cast<bool(CPA_THISCALL*)(void*)>(unchanged.trampoline)(screen)) return false;
+    if (!reinterpret_cast<bool(NFSMW_THISCALL*)(void*)>(unchanged.trampoline)(screen)) return false;
     if (menu.screen == screen && menu.device == 1)
         for (std::size_t i = 0; i < menu.saved.size(); ++i)
         {
@@ -125,7 +124,7 @@ bool CPA_FASTCALL OnUnchanged(void* screen, void*)
         }
     return true;
 }
-void CPA_FASTCALL OnCancel(void* screen, void*)
+void NFSMW_FASTCALL OnCancel(void* screen, void*)
 {
     if (menu.screen == screen && menu.device == 1)
         for (std::size_t i = 0; i < menu.saved.size(); ++i)
@@ -134,40 +133,40 @@ void CPA_FASTCALL OnCancel(void* screen, void*)
             std::copy_n(menu.saved[i].begin(), 2, current.begin());
             Write(i, current);
         }
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(cancel.trampoline)(screen);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(cancel.trampoline)(screen);
 }
-void CPA_FASTCALL OnDefaults(void* keyboard, void*)
+void NFSMW_FASTCALL OnDefaults(void* keyboard, void*)
 {
     settings::Defaults(keyboard);
     SetDefaults();
 }
-void CPA_FASTCALL OnCapture(void* keyboard, void*, int device, int row, bool primary)
+void NFSMW_FASTCALL OnCapture(void* keyboard, void*, int device, int row, bool primary)
 {
     settings::BeginCapture(keyboard, device, GetChannelIndex(device, row), primary);
 }
-void CPA_FASTCALL OnClear(void* keyboard, void*, int device, int row, bool primary)
+void NFSMW_FASTCALL OnClear(void* keyboard, void*, int device, int row, bool primary)
 {
     settings::ClearBinding(keyboard, device, GetChannelIndex(device, row), primary);
 }
-std::uint32_t CPA_CDECL OnLabel(int row)
+std::uint32_t NFSMW_CDECL OnLabel(int row)
 {
     return settings::ActionLabelHash(GetChannelIndex(menu.device, row));
 }
-void CPA_FASTCALL OnCommit(void* keyboard, void*, void* event, const Binding* binding)
+void NFSMW_FASTCALL OnCommit(void* keyboard, void*, void* event, const Binding* binding)
 {
     const Binding value = *binding;
     const auto selected = GetField<int>(keyboard, kCaptureChannel);
     const auto slot = GetField<int>(keyboard, kCaptureSlot);
-    if (selected >= static_cast<int>(action_registry::kStockChannels) &&
+    if (selected >= static_cast<int>(mw05::abi::action_registry::kStockChannels) &&
         (value.type != 1 || value.code == 0 || value.code >= 256 || value.extra != 0)) return;
-    reinterpret_cast<void(CPA_THISCALL*)(void*, void*, const Binding*)>(commit.trampoline)(keyboard, event, binding);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*, void*, const Binding*)>(commit.trampoline)(keyboard, event, binding);
     // Stock conflict resolution visits channels 0..18. Extend it to declarations,
     // without allowing a gameplay rebind to clear reserved frontend channels.
     if (slot < 0 || slot > 3) return;
     const int first = slot < 2 ? 0 : 2;
     for (std::size_t i = 0; i < GetActions().size(); ++i)
     {
-        const int channel = action_registry::kStockChannels + i;
+        const int channel = mw05::abi::action_registry::kStockChannels + i;
         if (channel == selected) continue;
         auto* bindings = channels[channel].bindings;
         if (!std::memcmp(&bindings[first], &value, sizeof(value)))
@@ -179,7 +178,7 @@ void CPA_FASTCALL OnCommit(void* keyboard, void*, void* event, const Binding* bi
     }
 }
 
-std::uint8_t* CPA_CDECL OnWrite(std::uint8_t* begin, std::uint8_t* end)
+std::uint8_t* NFSMW_CDECL OnWrite(std::uint8_t* begin, std::uint8_t* end)
 {
     auto* next = settings::WriteBindings(begin, end);
     if (next > end || static_cast<std::size_t>(end - next) < sizeof(Archive) + 16) return next;
@@ -196,7 +195,7 @@ std::uint8_t* CPA_CDECL OnWrite(std::uint8_t* begin, std::uint8_t* end)
     std::memcpy(next, &archive, sizeof(archive));
     return next + sizeof(archive);
 }
-std::uint8_t* CPA_CDECL OnRead(std::uint8_t* begin, std::uint8_t* end)
+std::uint8_t* NFSMW_CDECL OnRead(std::uint8_t* begin, std::uint8_t* end)
 {
     auto* next = settings::ReadBindings(begin, end);
     SetDefaults();
@@ -224,21 +223,21 @@ std::uint8_t* CPA_CDECL OnRead(std::uint8_t* begin, std::uint8_t* end)
     }
     return next + sizeof(archive);
 }
-bool CPA_FASTCALL OnLoad(void* profile, void*, void* buffer, std::uint32_t bytes, int skipCareer, int player)
+bool NFSMW_FASTCALL OnLoad(void* profile, void*, void* buffer, std::uint32_t bytes, int skipCareer, int player)
 {
     std::vector<Bindings> previous;
     for (std::size_t i = 0; i < GetActions().size(); ++i) previous.push_back(Read(i));
-    const bool accepted = reinterpret_cast<bool(CPA_THISCALL*)(void*, void*, std::uint32_t, int, int)>(load.trampoline)(
+    const bool accepted = reinterpret_cast<bool(NFSMW_THISCALL*)(void*, void*, std::uint32_t, int, int)>(load.trampoline)(
         profile, buffer, bytes, skipCareer, player);
     if (!accepted)
         for (std::size_t i = 0; i < previous.size(); ++i) Write(i, previous[i]);
     return accepted;
 }
-std::uint32_t CPA_FASTCALL OnSize(void* owner, void*, bool partial)
+std::uint32_t NFSMW_FASTCALL OnSize(void* owner, void*, bool partial)
 {
-    return reinterpret_cast<std::uint32_t(CPA_THISCALL*)(void*, bool)>(size.trampoline)(owner, partial) + kArchiveSize;
+    return reinterpret_cast<std::uint32_t(NFSMW_THISCALL*)(void*, bool)>(size.trampoline)(owner, partial) + kArchiveSize;
 }
-std::uint32_t CPA_CDECL OnReadSize(std::uint32_t value, int bits, int stream)
+std::uint32_t NFSMW_CDECL OnReadSize(std::uint32_t value, int bits, int stream)
 {
     const auto actual = settings::ReadSizeValue(value, bits, stream);
     auto* operation = *reinterpret_cast<void**>(GameMemory::Rebase(kSaveOperation));
@@ -282,10 +281,10 @@ void Rollback()
 
 bool CanInstallActionSettings()
 {
-    const auto* database = reinterpret_cast<void* const*>(GameMemory::Rebase(action_settings::kFrontendDatabase));
+    const auto* database = reinterpret_cast<void* const*>(GameMemory::Rebase(mw05::abi::action_settings::kFrontendDatabase));
     return GameMemory::IsReadable(database) &&
-           GameMemory::IsReadable(*database, action_settings::kProfileSnapshot + sizeof(void*)) &&
-           GetField<void*>(*database, action_settings::kProfileSnapshot) == nullptr;
+           GameMemory::IsReadable(*database, mw05::abi::action_settings::kProfileSnapshot + sizeof(void*)) &&
+           GetField<void*>(*database, mw05::abi::action_settings::kProfileSnapshot) == nullptr;
 }
 
 bool InstallActionSettings(Channel* table)
@@ -335,11 +334,11 @@ std::string GetRegisteredActionKeyName(EAction id)
         const auto current = Read(i);
         char text[260]{};
         const bool primary = current[0].type != 0 || current[1].type == 0;
-        settings::FormatBinding(text, 1, action_registry::kStockChannels + i, primary);
+        settings::FormatBinding(text, 1, mw05::abi::action_registry::kStockChannels + i, primary);
         std::string result = text;
         if (current[0].type && current[1].type)
         {
-            settings::FormatBinding(text, 1, action_registry::kStockChannels + i, false);
+            settings::FormatBinding(text, 1, mw05::abi::action_registry::kStockChannels + i, false);
             result += " / ";
             result += text;
         }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "vehicle/vehicle_interface_handles.hpp"
 
 #include <cstddef>

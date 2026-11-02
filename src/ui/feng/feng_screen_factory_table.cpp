@@ -1,6 +1,6 @@
 #include "ui/feng/feng_screen_factory_table.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/addresses.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Addresses.h>
 
 #include <windows.h>
 
@@ -8,22 +8,22 @@ namespace cpa::nfs
 {
 bool FEngScreenFactoryTableView::IsValid() const
 {
-    const auto begin = GameMemory::Rebase(game::address::global::FEngScreenFactoryTableBegin);
-    const auto end = GameMemory::Rebase(game::address::global::FEngScreenFactoryTableEnd);
+    const auto begin = GameMemory::Rebase(mw05::address::global::FEngScreenFactoryTableBegin);
+    const auto end = GameMemory::Rebase(mw05::address::global::FEngScreenFactoryTableEnd);
     return GameMemory::IsReadable(reinterpret_cast<const void*>(begin), end - begin);
 }
 
-FEngScreenFactoryRecord* FEngScreenFactoryTableView::FindRecord(const char* packageName) const
+native::FEngScreenFactoryRecord* FEngScreenFactoryTableView::FindRecord(const char* packageName) const
 {
     if (!packageName || !IsValid())
     {
         return nullptr;
     }
-    const auto begin = GameMemory::Rebase(game::address::global::FEngScreenFactoryTableBegin);
-    const auto end = GameMemory::Rebase(game::address::global::FEngScreenFactoryTableEnd);
-    for (auto address = begin; address < end; address += sizeof(FEngScreenFactoryRecord))
+    const auto begin = GameMemory::Rebase(mw05::address::global::FEngScreenFactoryTableBegin);
+    const auto end = GameMemory::Rebase(mw05::address::global::FEngScreenFactoryTableEnd);
+    for (auto address = begin; address < end; address += sizeof(native::FEngScreenFactoryRecord))
     {
-        auto* record = reinterpret_cast<FEngScreenFactoryRecord*>(address);
+        auto* record = reinterpret_cast<native::FEngScreenFactoryRecord*>(address);
         if (GameMemory::IsReadable(record->szPackageName, 1u)
             && lstrcmpiA(record->szPackageName, packageName) == 0)
         {

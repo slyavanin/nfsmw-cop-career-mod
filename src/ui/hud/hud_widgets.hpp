@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 #include "ui/feng/fe_text.hpp"
 
 #include <array>

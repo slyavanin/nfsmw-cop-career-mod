@@ -8,7 +8,7 @@
 #include "pursuit/backup/backup_component.hpp"
 #include "pursuit/targeting_component.hpp"
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "player/police_player_context.hpp"
 #include "pursuit/police_pursuit.hpp"

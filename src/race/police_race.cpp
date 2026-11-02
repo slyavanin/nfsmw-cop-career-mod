@@ -1,6 +1,6 @@
 #include "race/police_race.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "pursuit/pursuit.hpp"
 

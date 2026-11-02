@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 #include "vehicle/vehicle_instance.hpp"
 
 #include "player/police_player_types.hpp"
@@ -28,8 +29,8 @@ public:
     bool IsBound() const;
     bool IsBoundTo(const CVehicle& vehicle) const;
 
-    NFSPluginSDK::MW05::ISimable* GetSimable() const;
-    NFSPluginSDK::MW05::IVehicle* GetVehicle() const;
+    NFSMWSDK::MW05::ISimable* GetSimable() const;
+    NFSMWSDK::MW05::IVehicle* GetVehicle() const;
     native::SimObject* GetAIObject() const;
     const CVehicle& GetTransport() const { return m_vehicle; }
     nfs::IVehicleAIView GetVehicleAI() const;

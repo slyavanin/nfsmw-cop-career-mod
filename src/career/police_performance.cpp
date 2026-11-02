@@ -1,4 +1,5 @@
-#include "platform/mw05/vehicle_performance.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/VehiclePerformance.h>
 #include "career/police_performance.hpp"
 #include "game/game.hpp"
 #include "ui/frontend/frontend_database.hpp"
@@ -15,7 +16,7 @@ constexpr std::uint32_t rankTextBase = 0xC9F12000u;
 bool IsActive()
 {
     return g_pGame->pCareer->HasActivePoliceCareer()
-        && nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::MainMenuSubA);
+        && nfs::FrontendDatabaseView::Get().HasMenuMode(mw05::frontend_mode::MainMenuSubA);
 }
 } // namespace
 
@@ -68,8 +69,8 @@ bool CPolicePerformance::Install(void (*logger)(const char*))
 
     auto& language = *g_pGame->pUI->pLanguage;
     if (!GameMemory::MatchesCode(
-            game::address::function::GetPhysicsUpgradeMaxLevel,
-            game::mw05::VehiclePerformance::GetPhysicsUpgradeMaxLevelSignature
+            mw05::address::function::GetPhysicsUpgradeMaxLevel,
+            mw05::abi::VehiclePerformance::GetPhysicsUpgradeMaxLevelSignature
         ) || !language.AddTextSource(&ResolveText, this))
     {
         if (logger)
@@ -79,15 +80,15 @@ bool CPolicePerformance::Install(void (*logger)(const char*))
         return false;
     }
     if (!m_locked.Attach(
-            game::address::function::IsCustomizationPartLocked,
+            mw05::address::function::IsCustomizationPartLocked,
             reinterpret_cast<const void*>(&IsPartLocked),
-            game::mw05::VehiclePerformance::IsCustomizationPartLockedSignature,
-            sizeof(game::mw05::VehiclePerformance::IsCustomizationPartLockedSignature)
+            mw05::abi::VehiclePerformance::IsCustomizationPartLockedSignature,
+            sizeof(mw05::abi::VehiclePerformance::IsCustomizationPartLockedSignature)
         ) || !m_unlockHash.Attach(
-            game::address::function::GetCustomizationUnlockHash,
+            mw05::address::function::GetCustomizationUnlockHash,
             reinterpret_cast<const void*>(&UnlockHash),
-            game::mw05::VehiclePerformance::GetCustomizationUnlockHashSignature,
-            sizeof(game::mw05::VehiclePerformance::GetCustomizationUnlockHashSignature)
+            mw05::abi::VehiclePerformance::GetCustomizationUnlockHashSignature,
+            sizeof(mw05::abi::VehiclePerformance::GetCustomizationUnlockHashSignature)
         ))
     {
         m_locked.Restore();
@@ -112,7 +113,7 @@ std::size_t CPolicePerformance::GetRequiredRank(nfs::PerformancePartType type, i
     return m_configuration.rankIndices[static_cast<std::size_t>(type)][level - 1];
 }
 
-bool CPA_FASTCALL CPolicePerformance::IsPartLocked(
+bool NFSMW_FASTCALL CPolicePerformance::IsPartLocked(
     native::CarCustomizeManager* manager,
     void*,
     native::SelectablePart* part,
@@ -135,11 +136,11 @@ bool CPA_FASTCALL CPolicePerformance::IsPartLocked(
         const auto& rank = PoliceCareerProgression::GetRanks()[self.GetRequiredRank(type, level)];
         return g_pGame->pCareer->GetPoliceCareerProfile().GetState().nExperience < rank.experienceRequired;
     }
-    using Original = bool(CPA_THISCALL*)(void*, void*, int);
+    using Original = bool(NFSMW_THISCALL*)(void*, void*, int);
     return reinterpret_cast<Original>(self.m_locked.trampoline)(manager, part, nativeLevel);
 }
 
-std::uint32_t CPA_FASTCALL CPolicePerformance::UnlockHash(
+std::uint32_t NFSMW_FASTCALL CPolicePerformance::UnlockHash(
     native::CarCustomizeManager* manager,
     void*,
     int menu,
@@ -152,7 +153,7 @@ std::uint32_t CPA_FASTCALL CPolicePerformance::UnlockHash(
     {
         return rankTextBase + static_cast<std::uint32_t>(self.GetRequiredRank(type, level));
     }
-    using Original = std::uint32_t(CPA_THISCALL*)(void*, int, int);
+    using Original = std::uint32_t(NFSMW_THISCALL*)(void*, int, int);
     return reinterpret_cast<Original>(self.m_unlockHash.trampoline)(manager, menu, level);
 }
 
@@ -176,7 +177,7 @@ bool CPolicePerformance::ResolveText(void* owner, std::uint32_t hash, const char
         rank.displayName,
         static_cast<unsigned long>(rank.experienceRequired)
     );
-    if (language.IsLanguage(game::frontend_language::Russian))
+    if (language.IsLanguage(mw05::frontend_language::Russian))
     {
         wchar_t russian[512]{};
         std::swprintf(

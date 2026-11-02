@@ -1,12 +1,11 @@
 #pragma once
 #include "ui/frontend/frontend_listener.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "vehicle/vehicle_prices.hpp"
 
 #include <cstdint>
 #include <atomic>
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMWSDK/Game.MW05/Constants.h>
 
 namespace cpa::career
 {
@@ -43,7 +42,7 @@ public:
 private:
     static bool OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price);
     static bool OverridePartPrice(nfs::CarCustomizeManagerView manager, nfs::SelectablePartView part, int& price);
-    static void CPA_FASTCALL HookBuildDealerList(void* screen, void*);
+    static void NFSMW_FASTCALL HookBuildDealerList(void* screen, void*);
     bool IsActive();
     bool IsDealer();
     void BuildDealerList(void* screen);
@@ -58,7 +57,7 @@ private:
     {
         void* screen = nullptr;
         void* nativeProfile = nullptr;
-        std::uint32_t key = game::car_record::InvalidKey;
+        std::uint32_t key = mw05::car_record::InvalidKey;
         std::uint32_t identity = 0u;
     };
 
@@ -70,7 +69,7 @@ private:
     bool MatchesAcquisition(void* screen, const PendingVehicleAcquisition& request);
     bool noticeOpen = false;
     void* noticeScreen = nullptr;
-    std::uint32_t displayedCarKey = game::car_record::InvalidKey;
+    std::uint32_t displayedCarKey = mw05::car_record::InvalidKey;
     void PresentVehicleArrests(std::uint32_t key);
 };
 } // namespace cpa::career

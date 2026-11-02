@@ -1,7 +1,6 @@
 #include "ui/feng/fe_text.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include <cmath>
 
 namespace cpa::nfs
@@ -13,10 +12,10 @@ CFEText::CFEText(native::FEText* pNativeText) :
 
 bool CFEText::IsValid() const
 {
-    return GameMemory::IsReadable(m_pNativeText, game::layout::FEObjectRenderState + sizeof(void*)) && game::GetField<int>(
+    return GameMemory::IsReadable(m_pNativeText, mw05::layout::FEObjectRenderState + sizeof(void*)) && mw05::GetField<int>(
                m_pNativeText,
-               game::layout::FEObjectType
-           ) == game::layout::FEObjectTypeText;
+               mw05::layout::FEObjectType
+           ) == mw05::layout::FEObjectTypeText;
 }
 
 native::FEText* CFEText::GetNativeObject() const
@@ -26,8 +25,8 @@ native::FEText* CFEText::GetNativeObject() const
 
 bool CFEText::IsVisible() const
 {
-    return IsValid() && (game::GetField<std::uint32_t>(m_pNativeText, game::layout::FEObjectFlags) &
-                         game::layout::FEObjectHidden) == 0;
+    return IsValid() && (mw05::GetField<std::uint32_t>(m_pNativeText, mw05::layout::FEObjectFlags) &
+                         mw05::layout::FEObjectHidden) == 0;
 }
 
 bool CFEText::GetCenter(float& fX, float& fY) const
@@ -36,13 +35,13 @@ bool CFEText::GetCenter(float& fX, float& fY) const
     {
         return false;
     }
-    void* pRenderState = game::GetField<void*>(m_pNativeText, game::layout::FEObjectRenderState);
-    if (!GameMemory::IsReadable(pRenderState, game::layout::FERenderStateCenterY + sizeof(float)))
+    void* pRenderState = mw05::GetField<void*>(m_pNativeText, mw05::layout::FEObjectRenderState);
+    if (!GameMemory::IsReadable(pRenderState, mw05::layout::FERenderStateCenterY + sizeof(float)))
     {
         return false;
     }
-    const float x = game::GetField<float>(pRenderState, game::layout::FERenderStateCenterX);
-    const float y = game::GetField<float>(pRenderState, game::layout::FERenderStateCenterY);
+    const float x = mw05::GetField<float>(pRenderState, mw05::layout::FERenderStateCenterX);
+    const float y = mw05::GetField<float>(pRenderState, mw05::layout::FERenderStateCenterY);
     if (!std::isfinite(x) || !std::isfinite(y))
     {
         return false;
@@ -58,9 +57,9 @@ bool CFEText::SetCenter(float fX, float fY) const
     {
         return false;
     }
-    using TSetCenter = void(CPA_CDECL*)(void*, float, float);
+    using TSetCenter = void(NFSMW_CDECL*)(void*, float, float);
     const auto setCenter = reinterpret_cast<TSetCenter>(GameMemory::Rebase(
-        game::address::function::FEngSetObjectCenter
+        mw05::address::function::FEngSetObjectCenter
     ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(setCenter)))
     {
@@ -72,8 +71,8 @@ bool CFEText::SetCenter(float fX, float fY) const
 
 bool CFEText::SetNamedText(const char* package, std::uint32_t hash, const char* text)
 {
-    using Set = int(CPA_CDECL*)(const char*, std::uint32_t, const char*, ...);
-    const auto call = GameMemory::GetRebasedFunction<Set>(game::address::function::FEngSetNamedFormattedText);
+    using Set = int(NFSMW_CDECL*)(const char*, std::uint32_t, const char*, ...);
+    const auto call = GameMemory::GetRebasedFunction<Set>(mw05::address::function::FEngSetNamedFormattedText);
     if (!package || !text || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)))
     {
         return false;
@@ -87,8 +86,8 @@ bool CFEText::SetText(const char* szText) const
     {
         return false;
     }
-    using TSetText = int(CPA_CDECL*)(const char*, void*, const char*, ...);
-    const auto setText = reinterpret_cast<TSetText>(GameMemory::Rebase(game::address::function::FEngSetFormattedText));
+    using TSetText = int(NFSMW_CDECL*)(const char*, void*, const char*, ...);
+    const auto setText = reinterpret_cast<TSetText>(GameMemory::Rebase(mw05::address::function::FEngSetFormattedText));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(setText)))
     {
         return false;
@@ -103,9 +102,9 @@ bool CFEText::SetVisible(bool bVisible) const
     {
         return false;
     }
-    using TSetVisible = void(CPA_CDECL*)(void*);
+    using TSetVisible = void(NFSMW_CDECL*)(void*);
     const auto setVisible = reinterpret_cast<TSetVisible>(GameMemory::Rebase(
-        bVisible ? game::address::function::FEngShowObject : game::address::function::FEngHideObject
+        bVisible ? mw05::address::function::FEngShowObject : mw05::address::function::FEngHideObject
     ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(setVisible)))
     {

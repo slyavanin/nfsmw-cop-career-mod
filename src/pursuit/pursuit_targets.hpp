@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include "pursuit/pursuit_target.hpp"
 #include <windows.h>

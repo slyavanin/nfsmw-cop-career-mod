@@ -1,13 +1,12 @@
 #include "ui/controls/quick_race_toggle.hpp"
-#include "platform/mw05/quick_race_options.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/QuickRaceOptions.h>
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "ui/feng/fe_text.hpp"
 
 namespace cpa::nfs
 {
-namespace qr = mw05::quick_race_options;
+namespace qr = mw05::abi::quick_race_options;
 
 namespace
 {
@@ -22,7 +21,7 @@ void SetLiteral(void* node, const char* text)
     const CFEText label(static_cast<native::FEText*>(node));
     if (label.IsValid() && text)
     {
-        ResolveNativeAddress<void(CPA_CDECL*)(void*, std::uint32_t)>(qr::SetTextLanguageHash)(node, 0u);
+        ResolveNativeAddress<void(NFSMW_CDECL*)(void*, std::uint32_t)>(qr::SetTextLanguageHash)(node, 0u);
         label.SetText(text);
     }
 }
@@ -35,12 +34,12 @@ bool QuickRaceToggleView::IsValid() const
 
 void QuickRaceToggleView::MarkChanged() const
 {
-    game::GetField<std::uint8_t>(m_object, qr::Changed) = 1u;
+    mw05::GetField<std::uint8_t>(m_object, qr::Changed) = 1u;
 }
 
 void QuickRaceToggleView::SetText(const char* label, const char* value) const
 {
-    SetLiteral(game::GetField<void*>(m_object, qr::Label), label);
-    SetLiteral(game::GetField<void*>(m_object, qr::Value), value);
+    SetLiteral(mw05::GetField<void*>(m_object, qr::Label), label);
+    SetLiteral(mw05::GetField<void*>(m_object, qr::Value), value);
 }
 } // namespace cpa::nfs

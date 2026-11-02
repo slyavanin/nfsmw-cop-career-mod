@@ -1,42 +1,42 @@
 #include "vehicle/car/customization/customization_record.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/vehicle_customization_functions.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/VehicleCustomizationFunctions.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
-using Profile = game::mw05::VehicleCustomization;
+using Profile = mw05::abi::VehicleCustomization;
 
 void FECustomizationRecordView::Initialize() const
 {
-    vehicle_customization::functions::ConstructCustomization(m_object);
+    mw05::abi::vehicle_customization::functions::ConstructCustomization(m_object);
 }
 
 bool FECustomizationRecordView::IsFree() const
 {
-    return GameMemory::IsReadable(m_object, game::layout::FECustomizationRecordAllocation + 1) && game::GetField<
-               std::uint8_t>(m_object, game::layout::FECustomizationRecordAllocation) == game::car_record::InvalidIndex;
+    return GameMemory::IsReadable(m_object, mw05::layout::FECustomizationRecordAllocation + 1) && mw05::GetField<
+               std::uint8_t>(m_object, mw05::layout::FECustomizationRecordAllocation) == mw05::car_record::InvalidIndex;
 }
 
 void FECustomizationRecordView::WriteAppearanceParts(CarAppearanceView appearance) const
 {
-    vehicle_customization::functions::WriteRide(m_object, appearance.GetNativeObject());
+    mw05::abi::vehicle_customization::functions::WriteRide(m_object, appearance.GetNativeObject());
 }
 
 bool FECustomizationRecordView::ReadInstalledPart(std::size_t slot, std::int16_t& partIndex) const
 {
     partIndex = -1;
-    if (slot >= Profile::PartSlotCount || !GameMemory::IsReadable(m_object, game::layout::FECustomizationRecordStride))
+    if (slot >= Profile::PartSlotCount || !GameMemory::IsReadable(m_object, mw05::layout::FECustomizationRecordStride))
     {
         return false;
     }
-    partIndex = game::GetField<std::int16_t>(m_object, Profile::InstalledParts + slot * sizeof(std::int16_t));
+    partIndex = mw05::GetField<std::int16_t>(m_object, Profile::InstalledParts + slot * sizeof(std::int16_t));
     return true;
 }
 
 bool FECustomizationRecordView::TryWriteInstalledParts(CarAppearanceView appearance) const
 {
-    if (!GameMemory::IsReadable(m_object, game::layout::FECustomizationRecordStride) || IsFree() || !
+    if (!GameMemory::IsReadable(m_object, mw05::layout::FECustomizationRecordStride) || IsFree() || !
         GameMemory::IsReadable(appearance.GetNativeObject(), Profile::RideSize) || !GameMemory::MatchesCode(
             Profile::WriteRide,
             Profile::WriteRideSignature

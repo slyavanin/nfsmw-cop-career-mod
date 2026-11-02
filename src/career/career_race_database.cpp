@@ -1,10 +1,9 @@
 #include "career/career_race_database.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/audio_objects.hpp"
-#include "platform/mw05/career_race.hpp"
-#include "platform/mw05/milestone_menu.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/AudioObjects.h>
+#include <NFSMWSDK/Game.MW05/Abi/CareerRace.h>
+#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
 #include "race/race_parameters.hpp"
 #include "race/race_status.hpp"
 
@@ -12,9 +11,9 @@
 
 namespace cpa::nfs
 {
-using CareerRace = game::mw05::CareerRace;
-using Profile = game::mw05::CareerRace;
-using Menu = game::mw05::MilestoneMenu;
+using CareerRace = mw05::abi::CareerRace;
+using Profile = mw05::abi::CareerRace;
+using Menu = mw05::abi::MilestoneMenu;
 
 CareerRaceDatabaseView CareerRaceDatabaseView::Get()
 {
@@ -36,7 +35,7 @@ GRaceBinView CareerRaceDatabaseView::FindBin(unsigned number) const
     {
         return GRaceBinView{};
     }
-    using FindBin = native::GRaceBin*(CPA_THISCALL*)(native::CareerRaceDatabase*, unsigned);
+    using FindBin = native::GRaceBin*(NFSMW_THISCALL*)(native::CareerRaceDatabase*, unsigned);
     return GRaceBinView(GameMemory::GetRebasedFunction<FindBin>(Menu::FindBin)(m_database, number));
 }
 
@@ -50,9 +49,9 @@ GRaceBinView CareerRaceDatabaseView::FindBinForEvent(native::GRaceParameters* pa
     {
         return GRaceBinView{};
     }
-    const auto count = game::GetField<std::uint32_t>(m_database, Profile::BinCount);
-    auto* bins = game::GetField<std::uint8_t*>(m_database, Profile::Bins);
-    const auto* parent = game::GetField<void*>(parameters, Profile::ParametersParent);
+    const auto count = mw05::GetField<std::uint32_t>(m_database, Profile::BinCount);
+    auto* bins = mw05::GetField<std::uint8_t*>(m_database, Profile::Bins);
+    const auto* parent = mw05::GetField<void*>(parameters, Profile::ParametersParent);
     if (!parent || !count || count > Profile::MaximumBins || !GameMemory::IsReadable(bins, count * Profile::BinSize))
     {
         return GRaceBinView{};
@@ -60,7 +59,7 @@ GRaceBinView CareerRaceDatabaseView::FindBinForEvent(native::GRaceParameters* pa
     for (std::uint32_t i = 0; i < count; ++i)
     {
         auto* bin = bins + i * Profile::BinSize;
-        if (game::GetField<void*>(bin, Profile::BinParent) == parent)
+        if (mw05::GetField<void*>(bin, Profile::BinParent) == parent)
         {
             return GRaceBinView(reinterpret_cast<native::GRaceBin*>(bin));
         }
@@ -152,7 +151,7 @@ bool CareerRaceDatabaseView::RecordCurrentRaceResult(std::uint32_t expectedEvent
     {
         return false;
     }
-    using RecordResult = void(CPA_THISCALL*)(native::CareerRaceDatabase*, bool);
+    using RecordResult = void(NFSMW_THISCALL*)(native::CareerRaceDatabase*, bool);
     reinterpret_cast<RecordResult>(GameMemory::Rebase(CareerRace::RecordResult))(m_database, won);
     return true;
 }
@@ -165,8 +164,8 @@ bool CareerRaceDatabaseView::ReadRecords(const native::CareerRaceRecord*& record
     {
         return false;
     }
-    count = game::GetField<std::uint32_t>(m_database, CareerRace::RecordCount);
-    records = game::GetField<const native::CareerRaceRecord*>(m_database, CareerRace::Records);
+    count = mw05::GetField<std::uint32_t>(m_database, CareerRace::RecordCount);
+    records = mw05::GetField<const native::CareerRaceRecord*>(m_database, CareerRace::Records);
     return count && count <= CareerRace::MaximumRecords && GameMemory::IsReadable(
                records,
                count * CareerRace::RecordSize

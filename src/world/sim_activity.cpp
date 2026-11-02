@@ -1,15 +1,14 @@
 #include "world/sim_object.hpp"
 #include "world/sim_activity.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using ActivityObjectFn = bool(CPA_THISCALL*)(native::IActivity*, native::SimInterface*);
-using GetInterfaceHandleFn = native::InterfaceHandle*(CPA_CDECL*)();
+using ActivityObjectFn = bool(NFSMW_THISCALL*)(native::IActivity*, native::SimInterface*);
+using GetInterfaceHandleFn = native::InterfaceHandle*(NFSMW_CDECL*)();
 
 constexpr int kMaximumActivityObjects = 256;
 
@@ -26,7 +25,7 @@ constexpr std::size_t kActivityNodeAttachable = 0x08u;
 
 native::SimAttachable* ResolveObjectAttachable(native::SimInterface* object)
 {
-    if (!GameMemory::IsReadable(object, game::layout::ComObjectSize))
+    if (!GameMemory::IsReadable(object, mw05::layout::ComObjectSize))
     {
         return nullptr;
     }
@@ -37,7 +36,7 @@ native::SimAttachable* ResolveObjectAttachable(native::SimInterface* object)
     }
 
     const auto getHandle = reinterpret_cast<GetInterfaceHandleFn>(GameMemory::Rebase(
-        game::address::function::GetAttachableInterfaceHandle
+        mw05::address::function::GetAttachableInterfaceHandle
     ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(getHandle)))
     {
@@ -48,7 +47,7 @@ native::SimAttachable* ResolveObjectAttachable(native::SimInterface* object)
 } // namespace
 bool AttachableView::IsUsableObject(native::SimInterface* object)
 {
-    if (!GameMemory::IsReadable(object, game::layout::ComObjectSize))
+    if (!GameMemory::IsReadable(object, mw05::layout::ComObjectSize))
     {
         return false;
     }
@@ -70,7 +69,7 @@ bool SimActivityView::Contains(AttachableView object) const
     auto* attachable = object.GetNativeObject();
     if (!GameMemory::IsReadable(m_activity, kActivityImplementation + sizeof(void*)) || !GameMemory::IsReadable(
             attachable,
-            game::layout::ComObjectSize
+            mw05::layout::ComObjectSize
         ))
     {
         return false;
@@ -86,7 +85,7 @@ bool SimActivityView::Contains(AttachableView object) const
         reinterpret_cast<std::uint8_t*>(implementation) + kActivityObjectList);
     const auto count = *reinterpret_cast<const std::uint32_t*>(
         reinterpret_cast<const std::uint8_t*>(implementation) + kActivityObjectCount);
-    if (!GameMemory::IsReadable(sentinel, game::layout::IntrusiveListLinkSize) || count > static_cast<std::uint32_t>(
+    if (!GameMemory::IsReadable(sentinel, mw05::layout::IntrusiveListLinkSize) || count > static_cast<std::uint32_t>(
             kMaximumActivityObjects))
     {
         return false;
@@ -116,7 +115,7 @@ bool SimActivityView::Attach(native::SimInterface* object) const
     {
         return false;
     }
-    const auto call = GameMemory::GetExecutableVirtualFunction<ActivityObjectFn>(m_activity, game::slot::ActivityAttach);
+    const auto call = GameMemory::GetExecutableVirtualFunction<ActivityObjectFn>(m_activity, mw05::slot::ActivityAttach);
     return call && call(m_activity, object);
 }
 
@@ -126,7 +125,7 @@ bool SimActivityView::Detach(native::SimInterface* object) const
     {
         return false;
     }
-    const auto call = GameMemory::GetExecutableVirtualFunction<ActivityObjectFn>(m_activity, game::slot::ActivityDetach);
+    const auto call = GameMemory::GetExecutableVirtualFunction<ActivityObjectFn>(m_activity, mw05::slot::ActivityDetach);
     return call && call(m_activity, object);
 }
 } // namespace cpa::nfs

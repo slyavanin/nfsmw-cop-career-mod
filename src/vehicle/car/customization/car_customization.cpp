@@ -3,16 +3,15 @@
 #include "vehicle/car/customization/car_appearance.hpp"
 #include "vehicle/car/customization/customization_record.hpp"
 #include "vehicle/car/car_type_database.hpp"
-#include "platform/mw05/vehicle_customization.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/VehicleCustomization.h>
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::VehicleCustomization;
+using Profile = mw05::abi::VehicleCustomization;
 // Installed PE32 SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 
 bool IsSupported()

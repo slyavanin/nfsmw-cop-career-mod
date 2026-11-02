@@ -1,9 +1,7 @@
 #include "pursuit/police_pursuit_intro.hpp"
 #include "camera/camera.hpp"
-#include "platform/mw05/pursuit_intro.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/PursuitIntro.h>
+#include "platform/sdk.hpp"
 #include "game/game.hpp"
 #include "vehicle/vehicle.hpp"
 #include "world/world_vehicle_ref.hpp"
@@ -18,7 +16,7 @@ using nfs::CameraAIView;
 using nfs::TrackCopCameraMoverView;
 using nfs::ScreenEffectsView;
 using nfs::IVehicleView;
-using PursuitCamera = game::mw05::PursuitCamera;
+using PursuitCamera = mw05::abi::PursuitCamera;
 
 namespace
 {
@@ -29,7 +27,7 @@ constexpr std::uintptr_t kBeginImpact = PursuitCamera::BeginImpact;
 WorldVehicleRef introTarget{};
 bool installed = false;
 
-bool CPA_FASTCALL GetIntroLookAt(game::TrackCopCameraMover* mover, void*, Vector3* position)
+bool NFSMW_FASTCALL GetIntroLookAt(game::TrackCopCameraMover* mover, void*, Vector3* position)
 {
     const auto camera = CameraAIView::GetPlayer();
     if (camera.IsImpactActive() && g_pGame->pPlayer->HasPoliceRole() && introTarget.handle)

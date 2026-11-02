@@ -1,6 +1,6 @@
 #include "world/world_system.hpp"
 #include "race/race_status.hpp"
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa
 {

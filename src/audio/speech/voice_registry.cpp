@@ -1,12 +1,11 @@
 #include "audio/speech/voice_registry.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/sound_ai.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMWSDK/Game.MW05/Abi/SoundAI.h>
 
 namespace cpa::nfs
 {
-using Profile = game::mw05::SoundAI;
+using Profile = mw05::abi::SoundAI;
 
 VoiceRegistryView VoiceRegistryView::Get()
 {
@@ -17,7 +16,7 @@ VoiceRegistryView VoiceRegistryView::Get()
 
 bool VoiceRegistryView::CanExchange() const
 {
-    return GameMemory::IsReadable(m_object, 8) && game::GetField<void*>(m_object, Profile::VoiceRegistryEntries) &&
+    return GameMemory::IsReadable(m_object, 8) && mw05::GetField<void*>(m_object, Profile::VoiceRegistryEntries) &&
            GameMemory::MatchesCode(Profile::RegisterVoice, Profile::RegisterVoiceSignature) && GameMemory::MatchesCode(
                Profile::UnregisterVoice,
                Profile::UnregisterVoiceSignature
@@ -26,11 +25,11 @@ bool VoiceRegistryView::CanExchange() const
 
 void VoiceRegistryView::Register(int id) const
 {
-    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*, int)>(Profile::RegisterVoice)(m_object, id);
+    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*, int)>(Profile::RegisterVoice)(m_object, id);
 }
 
 void VoiceRegistryView::Unregister(int id) const
 {
-    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*, int)>(Profile::UnregisterVoice)(m_object, id);
+    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*, int)>(Profile::UnregisterVoice)(m_object, id);
 }
 } // namespace cpa::nfs

@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "pursuit/police_target_selector.hpp"
 
 namespace cpa

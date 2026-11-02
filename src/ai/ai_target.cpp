@@ -1,16 +1,14 @@
 #include "ai/ai_target.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using ConstructAiTargetFn = native::AITarget*(CPA_THISCALL*)(native::AITarget*, native::ISimable*);
-using DestroyAiTargetFn = void(CPA_THISCALL*)(native::AITarget*);
+using ConstructAiTargetFn = native::AITarget*(NFSMW_THISCALL*)(native::AITarget*, native::ISimable*);
+using DestroyAiTargetFn = void(NFSMW_THISCALL*)(native::AITarget*);
 } // namespace
 
 CAITarget::CAITarget(NativeType* pNativeTarget) :
@@ -20,7 +18,7 @@ CAITarget::CAITarget(NativeType* pNativeTarget) :
 
 bool CAITarget::IsValid() const
 {
-    return GameMemory::IsReadable(m_pNativeTarget, game::layout::PursuitTargetActive + sizeof(std::uint8_t));
+    return GameMemory::IsReadable(m_pNativeTarget, mw05::layout::PursuitTargetActive + sizeof(std::uint8_t));
 }
 
 CAITarget::NativeType* CAITarget::GetNativeObject() const
@@ -28,18 +26,18 @@ CAITarget::NativeType* CAITarget::GetNativeObject() const
     return IsValid() ? m_pNativeTarget : nullptr;
 }
 
-NFSPluginSDK::MW05::ISimable* CAITarget::GetSimable() const
+NFSMWSDK::MW05::ISimable* CAITarget::GetSimable() const
 {
-    if (!GameMemory::IsReadable(m_pNativeTarget, game::layout::PursuitTargetSimable + sizeof(void*)))
+    if (!GameMemory::IsReadable(m_pNativeTarget, mw05::layout::PursuitTargetSimable + sizeof(void*)))
     {
         return nullptr;
     }
-    return game::GetField<native::ISimable*>(m_pNativeTarget, game::layout::PursuitTargetSimable);
+    return mw05::GetField<native::ISimable*>(m_pNativeTarget, mw05::layout::PursuitTargetSimable);
 }
 
 bool CAITarget::IsActive() const
 {
-    return IsValid() && game::GetField<std::uint8_t>(m_pNativeTarget, game::layout::PursuitTargetActive) != 0;
+    return IsValid() && mw05::GetField<std::uint8_t>(m_pNativeTarget, mw05::layout::PursuitTargetActive) != 0;
 }
 
 AITargetKind CAITarget::GetKind() const
@@ -62,7 +60,7 @@ bool CAITarget::ReadPosition(Vector3& position) const
     {
         return false;
     }
-    position = game::GetField<Vector3>(m_pNativeTarget, game::layout::PursuitTargetPosition);
+    position = mw05::GetField<Vector3>(m_pNativeTarget, mw05::layout::PursuitTargetPosition);
     return true;
 }
 
@@ -72,8 +70,8 @@ void CAITarget::Acquire(native::ISimable* pSimable) const
     {
         return;
     }
-    using Function = void(CPA_THISCALL*)(native::AITarget*, native::ISimable*);
-    const auto function = reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::AcquirePursuitTarget));
+    using Function = void(NFSMW_THISCALL*)(native::AITarget*, native::ISimable*);
+    const auto function = reinterpret_cast<Function>(GameMemory::Rebase(mw05::address::function::AcquirePursuitTarget));
     if (GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
     {
         function(m_pNativeTarget, pSimable);
@@ -86,8 +84,8 @@ void CAITarget::Clear() const
     {
         return;
     }
-    using Function = void(CPA_THISCALL*)(native::AITarget*);
-    const auto function = reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::ClearPursuitTarget));
+    using Function = void(NFSMW_THISCALL*)(native::AITarget*);
+    const auto function = reinterpret_cast<Function>(GameMemory::Rebase(mw05::address::function::ClearPursuitTarget));
     if (GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
     {
         function(m_pNativeTarget);
@@ -107,7 +105,7 @@ bool CAITarget::BindOwner(native::ISimable* playerSimable)
 
     Reset();
     const auto construct = reinterpret_cast<ConstructAiTargetFn>(GameMemory::Rebase(
-        game::address::function::ConstructAiTarget
+        mw05::address::function::ConstructAiTarget
     ));
     if (!construct)
     {
@@ -140,7 +138,7 @@ void CAITarget::Reset()
         Clear();
     }
     const auto destroy = reinterpret_cast<DestroyAiTargetFn>(GameMemory::Rebase(
-        game::address::function::DestroyAiTarget
+        mw05::address::function::DestroyAiTarget
     ));
     if (destroy)
     {

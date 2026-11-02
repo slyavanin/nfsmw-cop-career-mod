@@ -1,12 +1,12 @@
 #include "pursuit/pursuit_ai.hpp"
 
-#include "platform/mw05/layouts.hpp"
+#include <NFSMWSDK/Game.MW05/Layouts.h>
 #include "vehicle/vehicle.hpp"
 #include "game/game.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/vehicle.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMWSDK/Game.MW05/Abi/Vehicle.h>
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
 
 #include <cstdint>
 
@@ -22,7 +22,7 @@ IVehicleAIView IPursuitAIView::GetVehicleAI() const
     return IVehicleAIView(
         m_object
             ? reinterpret_cast<native::IVehicleAI*>(
-                reinterpret_cast<std::uint8_t*>(m_object) - game::layout::AiCopPursuitInterfaceDelta)
+                reinterpret_cast<std::uint8_t*>(m_object) - mw05::layout::AiCopPursuitInterfaceDelta)
             : nullptr
     );
 }
@@ -34,14 +34,14 @@ AICommandResult IPursuitAIView::StartPatrol() const
         return AICommandResult::InvalidUnit;
     }
     if (!GetVehicleAI().IsPoliceCar() || !GameMemory::MatchesCode(
-            game::address::function::StartPolicePatrol, game::mw05::Vehicle::StartPatrolSignature))
+            mw05::address::function::StartPolicePatrol, mw05::abi::Vehicle::StartPatrolSignature))
     {
         return AICommandResult::Unsupported;
     }
     // This changes local behavior. Removal from the shared pursuit remains
     // the responsibility of the existing assignment/cleanup controller.
-    using Function = void(CPA_THISCALL*)(NativeType*);
-    GameMemory::GetRebasedFunction<Function>(game::address::function::StartPolicePatrol)(m_object);
+    using Function = void(NFSMW_THISCALL*)(NativeType*);
+    GameMemory::GetRebasedFunction<Function>(mw05::address::function::StartPolicePatrol)(m_object);
     return AICommandResult::Submitted;
 }
 
@@ -92,7 +92,7 @@ AICommandResult IPursuitAIView::StartPursuit(const CAITarget& target) const
 
     bool participant = false;
     // A local pursuit pointer alone does not prove native membership.
-    for (int index = 0; index < game::layout::PursuitPoliceCapacity; ++index)
+    for (int index = 0; index < mw05::layout::PursuitPoliceCapacity; ++index)
     {
         if (pursuit.GetCopVehicle(index) == unit.GetNativeObject())
         {
@@ -109,9 +109,9 @@ AICommandResult IPursuitAIView::StartPursuit(const CAITarget& target) const
     // check the overwritten prologue or re-enter the detour when it is active.
     auto function = g_pGame->pPlatform->GetHooks().m_pStartCopPursuit;
     if (!function && GameMemory::MatchesCode(
-            game::address::function::StartAiCopPursuit, profile::kExpectedStartCopPursuitPrologue))
+            mw05::address::function::StartAiCopPursuit, mw05::profile::kExpectedStartCopPursuitPrologue))
     {
-        function = GameMemory::GetRebasedFunction<StartPursuitFunction>(game::address::function::StartAiCopPursuit);
+        function = GameMemory::GetRebasedFunction<StartPursuitFunction>(mw05::address::function::StartAiCopPursuit);
     }
     if (!function || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(function)))
     {

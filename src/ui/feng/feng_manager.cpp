@@ -1,24 +1,23 @@
 #include "ui/feng/feng_manager.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 FEngManagerView FEngManagerView::Get()
 {
-    auto** slot = reinterpret_cast<native::FEngManager**>(GameMemory::Rebase(game::address::global::FEngManager));
+    auto** slot = reinterpret_cast<native::FEngManager**>(GameMemory::Rebase(mw05::address::global::FEngManager));
     if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(*slot))
     {
         return FEngManagerView(nullptr);
     }
-    return FEngManagerView(GameMemory::IsReadable(game::GetField<void*>(*slot, 0u)) ? *slot : nullptr);
+    return FEngManagerView(GameMemory::IsReadable(mw05::GetField<void*>(*slot, 0u)) ? *slot : nullptr);
 }
 
 FEPackageView FEngManagerView::FindPackage(const char* name) const
 {
-    using Find = native::FEPackage*(CPA_THISCALL*)(native::FEngManager*, const char*);
-    const auto find = GameMemory::GetRebasedFunction<Find>(game::address::function::FEngFindPackage);
+    using Find = native::FEPackage*(NFSMW_THISCALL*)(native::FEngManager*, const char*);
+    const auto find = GameMemory::GetRebasedFunction<Find>(mw05::address::function::FEngFindPackage);
     return FEPackageView(
         m_manager && name && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(find))
             ? find(m_manager, name)

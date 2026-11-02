@@ -1,17 +1,15 @@
-#include "platform/mw05/frontend_hooks.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/FrontendHooks.h>
 #include "platform/logger.hpp"
-#include "platform/x86.hpp"
+#include "platform/sdk.hpp"
 #include "game/game_hook_installer.hpp"
 
 #include <cstring>
 
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::hooks
 {
-using namespace cpa::profile;
+using namespace mw05::profile;
 
 bool GameHookInstaller::InstallArrestedRacerMinimapHook()
 {
@@ -23,15 +21,15 @@ bool GameHookInstaller::InstallArrestedRacerMinimapHook()
     // code skips this vehicle, packs remaining markers, then hides unused slots.
 
     std::uint8_t replacement[] = {x86::CallRelative, 0, 0, 0, 0, x86::Nop};
-    constexpr auto address = game::address::callsite::MinimapRacerIsActive;
+    constexpr auto address = mw05::address::callsite::MinimapRacerIsActive;
     const auto displacement = reinterpret_cast<std::intptr_t>(m_callbacks.HookMinimapRacerIsActive) - static_cast<
                                   std::intptr_t>(GameMemory::Rebase(address) + x86::RelativeBranchSize);
     std::memcpy(replacement + 1, &displacement, sizeof(displacement));
     if (!CodePatcher::Patch(
         address,
-        game::mw05::FrontendHooks::MinimapRacerIsActiveSignature,
+        mw05::abi::FrontendHooks::MinimapRacerIsActiveSignature,
         replacement,
-        sizeof(game::mw05::FrontendHooks::MinimapRacerIsActiveSignature),
+        sizeof(mw05::abi::FrontendHooks::MinimapRacerIsActiveSignature),
         false
     ))
     {
@@ -51,24 +49,24 @@ bool GameHookInstaller::InstallPoliceMinimapVisibilityHook()
     }
 
     const auto* gateAddress = reinterpret_cast<const void*>(GameMemory::Rebase(
-        game::address::function::MinimapPoliceVisibilityGate
+        mw05::address::function::MinimapPoliceVisibilityGate
     ));
-    if (!GameMemory::MatchesBytes(gateAddress, game::mw05::FrontendHooks::MinimapPoliceVisibilityGateSignature))
+    if (!GameMemory::MatchesBytes(gateAddress, mw05::abi::FrontendHooks::MinimapPoliceVisibilityGateSignature))
     {
         NFSLogWarning("police minimap visibility signature mismatch; override disabled");
         return false;
     }
 
     std::uint8_t replacement[] = {x86::CallRelative, 0, 0, 0, 0};
-    constexpr auto address = game::address::callsite::MinimapUpdatePolice;
+    constexpr auto address = mw05::address::callsite::MinimapUpdatePolice;
     const auto displacement = reinterpret_cast<std::intptr_t>(m_callbacks.HookMinimapUpdatePolice) - static_cast<
                                   std::intptr_t>(GameMemory::Rebase(address) + x86::RelativeBranchSize);
     std::memcpy(replacement + 1, &displacement, sizeof(displacement));
     if (!CodePatcher::Patch(
         address,
-        game::mw05::FrontendHooks::MinimapUpdatePoliceSignature,
+        mw05::abi::FrontendHooks::MinimapUpdatePoliceSignature,
         replacement,
-        sizeof(game::mw05::FrontendHooks::MinimapUpdatePoliceSignature),
+        sizeof(mw05::abi::FrontendHooks::MinimapUpdatePoliceSignature),
         false
     ))
     {
@@ -83,13 +81,13 @@ bool GameHookInstaller::InstallPoliceMinimapVisibilityHook()
 bool GameHookInstaller::InstallHudTickHook()
 {
     InstallPoliceTakedownNotificationHook();
-    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::HudWidgetArray) + sizeof(void*));
+    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::vtable::HudWidgetArray) + sizeof(void*));
     if (!GameMemory::IsReadable(slot))
     {
         NFSLogWarning("unsupported speed.exe: HUD tick vtable mismatch");
         return false;
     }
-    if (*slot != reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::HudWidgetArrayTick)))
+    if (*slot != reinterpret_cast<void*>(GameMemory::Rebase(mw05::address::function::HudWidgetArrayTick)))
     {
         if (GameMemory::IsExternalExecutableAddress(*slot))
         {
@@ -120,7 +118,7 @@ bool GameHookInstaller::InstallHudPackageLoadHook()
     {
         return true;
     }
-    auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::callsite::HudPackageLoad));
+    auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::callsite::HudPackageLoad));
     if (!GameMemory::MatchesBytes(call, kExpectedHudPackageLoadCall))
     {
         NFSLogWarning("HUD package-load callsite mismatch; " "custom police panel disabled");
@@ -150,9 +148,9 @@ bool GameHookInstaller::InstallMinimapTickHook()
     {
         return true;
     }
-    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::HudMinimap) + sizeof(void*));
+    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::vtable::HudMinimap) + sizeof(void*));
     if (!GameMemory::IsReadable(slot) || *slot != reinterpret_cast<void*>(GameMemory::Rebase(
-            game::address::function::HudMinimapTick
+            mw05::address::function::HudMinimapTick
         )))
     {
         NFSLogWarning("unsupported speed.exe: minimap tick vtable mismatch");

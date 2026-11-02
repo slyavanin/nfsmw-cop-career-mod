@@ -2,18 +2,17 @@
 #include "platform/logger.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "audio/sound_system.hpp"
 #include "pursuit/backup/backup_component.hpp"
 #include "career/career_system.hpp"
-#include "platform/game_memory.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_constants.hpp"
 #include "ui/hud/hud_system.hpp"
 #include "pursuit/cop_manager.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit.hpp"
 #include "pursuit/police_pursuit_intro.hpp"
 #include "vehicle/vehicle.hpp"
@@ -394,7 +393,7 @@ void CPursuitSystem::AcceptNativePolicePlayerRegistration(
     bool nativeAddSucceeded
 )
 {
-    if (!g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, game::layout::ComObjectSize) || !g_pGame->pPlatform->
+    if (!g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, mw05::layout::ComObjectSize) || !g_pGame->pPlatform->
         pMemory->IsReadable(pursuitTask))
     {
         return;
@@ -480,7 +479,7 @@ void CPursuitSystem::OnRegisterPolicePlayerWithNewPursuitTask(
     // new-pursuit branch at 0x43EE8F. The native call is the registration;
     // this helper only synchronizes the player-side pursuit adapter.
     native::IVehicle* playerVehicle = m_pursuit.RequestInFlightVehicle();
-    if (!g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, game::layout::ComObjectSize))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, mw05::layout::ComObjectSize))
     {
         return;
     }

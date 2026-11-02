@@ -1,8 +1,9 @@
+#include "platform/sdk.hpp"
 #include "ui/hud/weapon_hud.hpp"
 #include "game/game.hpp"
 #include "ui/feng/feng_package.hpp"
 #include "core/string_hash.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -23,7 +24,7 @@ std::string Text(const char* english, const wchar_t* russian)
 {
     char encoded[128]{};
     auto& language = *g_pGame->pUI->pLanguage;
-    if (language.IsLanguage(game::frontend_language::Russian) &&
+    if (language.IsLanguage(mw05::frontend_language::Russian) &&
         language.EncodeText(russian, encoded, sizeof(encoded))) return encoded;
     return english;
 }

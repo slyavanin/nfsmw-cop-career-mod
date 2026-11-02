@@ -1,4 +1,4 @@
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "vehicle/vehicle_navigation.hpp"
 #include "world/sim_activity.hpp"
 #include "audio/speech/sound_ai.hpp"
@@ -7,26 +7,24 @@
 #include "audio/speech/setup_flow.hpp"
 #include "audio/speech/roadblock_flow.hpp"
 #include "resource/attributes/attributes.hpp"
-#include "platform/mw05/sound_ai.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/SoundAI.h>
+#include <NFSMWSDK/Game.MW05/Constants.h>
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
 #include "pursuit/cop_manager.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit.hpp"
 #include "vehicle/vehicle.hpp"
 #include "pursuit/perpetrator.hpp"
 
 namespace cpa::nfs
 {
-using SoundAI = game::mw05::SoundAI;
+using SoundAI = mw05::abi::SoundAI;
 
 
 native::IActivity* SoundAiFacade::ResolveActivity(native::AICopManager* copManager) const
@@ -105,7 +103,7 @@ bool SoundAiFacade::SynchronizePlayerContext(
     const float speed = target.GetAbsoluteSpeed();
     const Vector3* targetPosition = target.GetPosition();
     const Vector3* playerPosition = player.GetPosition();
-    if (!std::isfinite(heat) || heat < 1.0f || heat > game::sound_ai::MaximumHeat || !std::isfinite(speed) || !
+    if (!std::isfinite(heat) || heat < 1.0f || heat > mw05::sound_ai::MaximumHeat || !std::isfinite(speed) || !
         targetPosition || !playerPosition)
     {
         return false;
@@ -116,14 +114,14 @@ bool SoundAiFacade::SynchronizePlayerContext(
     // range at 0x70CB23. Its bullhorn vehicle predicate also reads +0x168.
     // Rebind the owned Attrib instance with the same collection transaction
     // as 0x71D1A9..0x71D1EE; never memcpy a reference-counted Attrib instance.
-    using GetAttributesFn = void*(CPA_THISCALL*)(void*);
+    using GetAttributesFn = void*(NFSMW_THISCALL*)(void*);
     native::ISimable* simable = target.GetSimable().GetNativeObject();
-    auto getAttributes = GameMemory::GetVirtualFunction<GetAttributesFn>(simable, game::slot::SimableGetAttributes);
+    auto getAttributes = GameMemory::GetVirtualFunction<GetAttributesFn>(simable, mw05::slot::SimableGetAttributes);
     if (!getAttributes || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getAttributes)) || !
-        GameMemory::MatchesCode(game::address::function::AttribFindCollection, profile::kExpectedAttribFindCollection)
+        GameMemory::MatchesCode(mw05::address::function::AttribFindCollection, mw05::profile::kExpectedAttribFindCollection)
         || !GameMemory::MatchesCode(
-            game::address::function::AttribAssignCollection,
-            profile::kExpectedAttribAssignCollection
+            mw05::address::function::AttribAssignCollection,
+            mw05::profile::kExpectedAttribAssignCollection
         ))
     {
         return false;
@@ -138,13 +136,13 @@ bool SoundAiFacade::SynchronizePlayerContext(
     const auto key = collection.GetKey();
     const AttributeInstanceView soundAttributes(
         reinterpret_cast<native::AttributeInstance*>(
-            reinterpret_cast<std::uint8_t*>(soundAi) + game::layout::SoundAiPerpAttributes)
+            reinterpret_cast<std::uint8_t*>(soundAi) + mw05::layout::SoundAiPerpAttributes)
     );
     const auto current = soundAttributes.GetCollection();
     if (!current.IsValid() || current.GetKey() != key)
     {
         if (!soundAttributes.AssignCollection(
-            AttributeCollectionView::Find(game::sound_ai::PerpetratorAttributeClass, key)
+            AttributeCollectionView::Find(mw05::sound_ai::PerpetratorAttributeClass, key)
         ))
         {
             return false;
@@ -161,7 +159,7 @@ bool SoundAiFacade::SynchronizePlayerContext(
     }
 
     soundView.SetHeat(static_cast<int>(heat));
-    soundView.SetSpeedMph(speed * game::sound_ai::MilesPerHourPerMeterPerSecond);
+    soundView.SetSpeedMph(speed * mw05::sound_ai::MilesPerHourPerMeterPerSecond);
 
     // UpdatePerpVehicle (71D0CB..71D103) resolves this navigation interface,
     // reads its RoadNav at slot 18, then obtains the street speech ID.
@@ -303,7 +301,7 @@ SoundAiVoiceActorUpdate SoundAiFacade::AddPoliceVoiceActor(native::IActivity* ac
         return update;
     }
     update.actorsBefore = beforeBegin ? beforeEnd - beforeBegin : 0;
-    if (!GameMemory::MatchesCode(game::address::function::SoundAiAddNewCop, profile::kExpectedSoundAiAddNewCopPrologue))
+    if (!GameMemory::MatchesCode(mw05::address::function::SoundAiAddNewCop, mw05::profile::kExpectedSoundAiAddNewCopPrologue))
     {
         return update;
     }
@@ -312,8 +310,8 @@ SoundAiVoiceActorUpdate SoundAiFacade::AddPoliceVoiceActor(native::IActivity* ac
     // ISimable::GetOwnerHandle (slot 13), not by mLatestCop. AddNewCop can
     // return without creating an actor and leave mLatestCop unchanged.
     const auto simable = IVehicleView(vehicle).GetSimable().GetNativeObject();
-    using GetOwnerHandleFn = std::uint32_t(CPA_THISCALL*)(native::ISimable*);
-    const auto getOwnerHandle = GameMemory::GetVirtualFunction<GetOwnerHandleFn>(simable, game::slot::SimableOwnerHandle);
+    using GetOwnerHandleFn = std::uint32_t(NFSMW_THISCALL*)(native::ISimable*);
+    const auto getOwnerHandle = GameMemory::GetVirtualFunction<GetOwnerHandleFn>(simable, mw05::slot::SimableOwnerHandle);
     if (!getOwnerHandle || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getOwnerHandle)))
     {
         return update;
@@ -412,7 +410,7 @@ bool SoundAiFacade::RemovePoliceVoiceActor(native::IActivity* activity, std::uin
     {
         return true;
     }
-    if (!GameMemory::MatchesCode(game::address::function::SoundAiRemoveCop, profile::kExpectedSoundAiRemoveCopPrologue))
+    if (!GameMemory::MatchesCode(mw05::address::function::SoundAiRemoveCop, mw05::profile::kExpectedSoundAiRemoveCopPrologue))
     {
         return false;
     }
@@ -444,7 +442,7 @@ SoundAiPursuitStartReportUpdate SoundAiFacade::DispatchPursuitStartReport(
         return update;
     }
     update.actorStateBefore = actorView.GetVoiceId();
-    if (update.pursuitState == game::layout::SoundAiPursuitStateInactive)
+    if (update.pursuitState == mw05::layout::SoundAiPursuitStateInactive)
     {
         // The hook runs immediately after native SyncPursuit, before the rest
         // of UpdateStateMachines transitions the new pursuit out of inactive.
@@ -459,7 +457,7 @@ SoundAiPursuitStartReportUpdate SoundAiFacade::DispatchPursuitStartReport(
     }
 
     auto** table = *reinterpret_cast<void***>(actor);
-    if (table != reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::EaxCop)))
+    if (table != reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::vtable::EaxCop)))
     {
         return update;
     }
@@ -480,8 +478,8 @@ SoundAiPursuitStartReportUpdate SoundAiFacade::DispatchPursuitStartReport(
     }
     update.setupStageBefore = setup.GetStage();
     const int setupState = setup.GetState();
-    if ((setupState == game::sound_ai::SetupExchangeState && update.setupStageBefore != 0) || setupState ==
-        game::sound_ai::SetupTerminalState || setupState == -1)
+    if ((setupState == mw05::sound_ai::SetupExchangeState && update.setupStageBefore != 0) || setupState ==
+        mw05::sound_ai::SetupTerminalState || setupState == -1)
     {
         // Native SetupFlow already completed or started the exchange.
         // Treat it as handled so the police-player bridge never replays it.
@@ -490,21 +488,21 @@ SoundAiPursuitStartReportUpdate SoundAiFacade::DispatchPursuitStartReport(
         update.dispatched = true;
         return update;
     }
-    if (setupState != game::sound_ai::SetupExchangeState || update.focus != game::layout::SoundAiFocusPursuit || (
+    if (setupState != mw05::sound_ai::SetupExchangeState || update.focus != mw05::layout::SoundAiFocusPursuit || (
             update.pursuitState != 0 && update.pursuitState != 1))
     {
         return update;
     }
 
     if (!GameMemory::MatchesCode(
-            game::address::function::SoundAiMakeLeader,
-            profile::kExpectedSoundAiMakeLeaderPrologue
+            mw05::address::function::SoundAiMakeLeader,
+            mw05::profile::kExpectedSoundAiMakeLeaderPrologue
         ) || !GameMemory::MatchesCode(
-            game::address::function::EaxCopAttemptVehicleStop,
-            profile::kExpectedEaxCopAttemptVehicleStopPrologue
+            mw05::address::function::EaxCopAttemptVehicleStop,
+            mw05::profile::kExpectedEaxCopAttemptVehicleStopPrologue
         ) || !GameMemory::MatchesCode(
-            game::address::function::EaxDispatchAcknowledgePursuit,
-            profile::kExpectedEaxDispatchAcknowledgePursuit
+            mw05::address::function::EaxDispatchAcknowledgePursuit,
+            mw05::profile::kExpectedEaxDispatchAcknowledgePursuit
         ))
     {
         return update;
@@ -547,7 +545,7 @@ bool SoundAiFacade::DispatchPoliceTactic(
     if (!soundAi || !IsCurrentPrimary(soundAi) || !IsSupportedVoiceActor(actor) || !ContainsVoiceActor(activity, actor)
         || !selected.IsValid() || selected.IsPerpBusted() || selected.IsInCooldown() || selected.GetNumCops() <= 0
         || soundView.GetPursuit() != pursuit || soundView.GetAiPursuit() != pursuit || !actorView.HasSight()
-        || soundView.GetFocus() != game::layout::SoundAiFocusStrategy || HasPendingSpeech(actor))
+        || soundView.GetFocus() != mw05::layout::SoundAiFocusStrategy || HasPendingSpeech(actor))
     {
         return false;
     }
@@ -633,8 +631,8 @@ SpeechDelivery SoundAiFacade::DispatchPoliceReport(
         }
         // The same native model predicate used at 71818E. Do not substitute
         // an unrelated car name when this vehicle has no speech attributes.
-        if (!game::GetField<std::uint32_t>(description, SoundAI::DescriptionColor) || !GameMemory::GetRebasedFunction<bool(
-                CPA_CDECL*)()>(SoundAI::CanDescribeModel)())
+        if (!mw05::GetField<std::uint32_t>(description, SoundAI::DescriptionColor) || !GameMemory::GetRebasedFunction<bool(
+                NFSMW_CDECL*)()>(SoundAI::CanDescribeModel)())
         {
             return SpeechDelivery::MissingSpeechData;
         }
@@ -673,7 +671,7 @@ bool SoundAiFacade::DispatchLocationReport(
     constexpr std::uintptr_t address = SoundAI::ReportLocation;
     if (!soundAi || !IsSupportedVoiceActor(actor) || !IPursuitView(pursuit).IsValid()
         || soundView.GetPursuit() != pursuit || soundView.GetAiPursuit() != pursuit || !actorView.HasSight()
-        || soundView.GetFocus() != game::layout::SoundAiFocusStrategy || soundView.GetStreet() <= 0
+        || soundView.GetFocus() != mw05::layout::SoundAiFocusStrategy || soundView.GetStreet() <= 0
         || soundView.GetStreet() >= static_cast<int>(SoundAI::FirstInvalidStreet) || soundView.GetDirection() <= 0
         || GetVoiceMethodAddress(actor, SoundAI::ReportLocationSlot) != GameMemory::Rebase(address)
         || !GameMemory::MatchesCode(address, SoundAI::ReportLocationSignature))
@@ -726,8 +724,8 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
     if (soundView.GetLeader() != actor)
     {
         if (!GameMemory::MatchesCode(
-            game::address::function::SoundAiMakeLeader,
-            profile::kExpectedSoundAiMakeLeaderPrologue
+            mw05::address::function::SoundAiMakeLeader,
+            mw05::profile::kExpectedSoundAiMakeLeaderPrologue
         ))
         {
             return update;
@@ -745,10 +743,10 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
         update.leaderAccepted = true;
     }
 
-    const auto setupFunction = GetVoiceMethodAddress(actor, game::slot::EaxCopSetupBullhorn);
-    if (setupFunction != GameMemory::Rebase(game::address::function::EaxCopSetupBullhorn) || !GameMemory::MatchesCode(
-            game::address::function::EaxCopSetupBullhorn,
-            profile::kExpectedEaxCopSetupBullhornPrologue
+    const auto setupFunction = GetVoiceMethodAddress(actor, mw05::slot::EaxCopSetupBullhorn);
+    if (setupFunction != GameMemory::Rebase(mw05::address::function::EaxCopSetupBullhorn) || !GameMemory::MatchesCode(
+            mw05::address::function::EaxCopSetupBullhorn,
+            mw05::profile::kExpectedEaxCopSetupBullhornPrologue
         ))
     {
         return update;
@@ -758,7 +756,7 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
 
     constexpr std::uintptr_t eligibleAddress = SoundAI::CanDescribeModel;
     if (!GameMemory::MatchesCode(eligibleAddress, SoundAI::CanDescribeModelEligibilitySignature) || !reinterpret_cast<
-            bool(CPA_CDECL*)()>(GameMemory::Rebase(eligibleAddress))())
+            bool(NFSMW_CDECL*)()>(GameMemory::Rebase(eligibleAddress))())
     {
         return update;
     }
@@ -844,7 +842,7 @@ SoundAiPursuitContextUpdate SoundAiFacade::PreparePursuitStartContext(
     setup.SetType(1);
     setup.ClearExchangeFlags();
     setup.SetReportingUnit(0);
-    setup.SetState(game::sound_ai::SetupExchangeState);
+    setup.SetState(mw05::sound_ai::SetupExchangeState);
 
     update.previousFocus = soundView.GetFocus();
     update.previousFlags = soundView.GetFlags();
@@ -854,14 +852,14 @@ SoundAiPursuitContextUpdate SoundAiFacade::PreparePursuitStartContext(
     // state belongs to the next pursuit. Normalize the one-shot conversation
     // context before its unit is elected leader; normal SoundAI updates remain
     // authoritative after the report has started.
-    soundView.SetFocus(game::layout::SoundAiFocusPursuit);
+    soundView.SetFocus(mw05::layout::SoundAiFocusPursuit);
     // The outgoing terminal state can still be latched even though both
     // pursuit pointers now name the new offender. Release it in the same
     // transaction so the player's report can precede the next native tick.
-    soundView.SetPursuitState(game::layout::SoundAiPursuitStateActive);
+    soundView.SetPursuitState(mw05::layout::SoundAiPursuitStateActive);
     // Native recovery clears 0x1200 at 0x720A83 in addition to the busted
     // marker retained by the police-player outcome bridge.
-    soundView.SetFlags(soundView.GetFlags() & (~(game::layout::SoundAiFlagBusted | game::sound_ai::RecoveryFlags)));
+    soundView.SetFlags(soundView.GetFlags() & (~(mw05::layout::SoundAiFlagBusted | mw05::sound_ai::RecoveryFlags)));
 
     update.focus = soundView.GetFocus();
     update.flags = soundView.GetFlags();
@@ -889,9 +887,9 @@ SoundAiCooldownRecoveryUpdate SoundAiFacade::RestorePursuitAfterCooldown(
     }
 
     update.previousFocus = soundView.GetFocus();
-    if (soundView.GetFocus() == game::layout::SoundAiFocusLost)
+    if (soundView.GetFocus() == mw05::layout::SoundAiFocusLost)
     {
-        soundView.SetFocus(game::layout::SoundAiFocusPursuit);
+        soundView.SetFocus(mw05::layout::SoundAiFocusPursuit);
         update.restored = true;
     }
     update.focus = soundView.GetFocus();
@@ -958,9 +956,9 @@ SoundAiBustedOutcomeUpdate SoundAiFacade::DispatchAiPerpBustedOutcome(
     update.voiceActorCount = GetVoiceActorCount(activity);
     // Preserve the result even if the actor is not ready to speak this frame.
     // Otherwise the native lost-target machine can run before our retry.
-    soundView.SetFlags(soundView.GetFlags() | game::layout::SoundAiFlagBusted);
-    soundView.SetFocus(game::layout::SoundAiFocusTerminal);
-    soundView.SetPursuitState(game::layout::SoundAiPursuitStateInactive);
+    soundView.SetFlags(soundView.GetFlags() | mw05::layout::SoundAiFlagBusted);
+    soundView.SetFocus(mw05::layout::SoundAiFocusTerminal);
+    soundView.SetPursuitState(mw05::layout::SoundAiPursuitStateInactive);
     // MessageAiPerpBusted picks an arbitrary native cop and returns void,
     // including when no actor can report. Use the player's registered actor
     // and the exact Arrest_Arrest virtual called by that handler (0x70AD28).
@@ -1135,7 +1133,7 @@ bool SoundAiFacade::ReadVoiceActors(native::IActivity* activity, VoiceActorPair*
 
 bool SoundAiFacade::IsCurrentPrimary(const native::SoundAI* soundAi)
 {
-    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::SoundAi));
+    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::global::SoundAi));
     return GameMemory::IsReadable(slot) && *slot == soundAi;
 }
 
@@ -1163,13 +1161,13 @@ bool SoundAiFacade::HasActivePursuitContext(native::SoundAI* soundAi, native::IP
     // Callers have validated the primary object and the requested pursuit.
     // Both native references must agree before speech can address the offender.
     return soundView.GetPursuit() == pursuit
-        && game::GetField<native::IPursuit*>(soundAi, game::layout::SoundAiAiPursuit) == pursuit
-        && soundView.GetPursuitState() != game::layout::SoundAiPursuitStateInactive && IsActivePursuitFocus(focus);
+        && mw05::GetField<native::IPursuit*>(soundAi, mw05::layout::SoundAiAiPursuit) == pursuit
+        && soundView.GetPursuitState() != mw05::layout::SoundAiPursuitStateInactive && IsActivePursuitFocus(focus);
 }
 
 bool SoundAiFacade::IsActivePursuitFocus(int focus)
 {
-    return focus == game::layout::SoundAiFocusPursuit || focus == game::layout::SoundAiFocusStrategy || focus ==
-           game::layout::SoundAiFocusAnytime;
+    return focus == mw05::layout::SoundAiFocusPursuit || focus == mw05::layout::SoundAiFocusStrategy || focus ==
+           mw05::layout::SoundAiFocusAnytime;
 }
 } // namespace cpa::nfs

@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "vehicle/helicopter/helicopter.hpp"
 #include "pursuit/perpetrator.hpp"
 

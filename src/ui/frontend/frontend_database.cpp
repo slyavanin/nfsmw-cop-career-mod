@@ -1,44 +1,44 @@
 #include "ui/frontend/frontend_database.hpp"
 
-#include "platform/game_memory.hpp"
-#include "platform/mw05/car_record.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/CarRecord.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 bool UserProfileView::ReadCurrentCar(std::uint32_t& key) const
 {
-    if (!GameMemory::IsReadable(m_profile, game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)))
+    if (!GameMemory::IsReadable(m_profile, mw05::layout::UserProfileCurrentCar + sizeof(std::uint32_t)))
     {
         return false;
     }
-    key = game::GetField<std::uint32_t>(m_profile, game::layout::UserProfileCurrentCar);
+    key = mw05::GetField<std::uint32_t>(m_profile, mw05::layout::UserProfileCurrentCar);
     return true;
 }
 
 bool UserProfileView::SetCurrentCar(std::uint32_t key) const
 {
-    if (key == game::car_record::InvalidKey || !GameMemory::IsReadable(
+    if (key == mw05::car_record::InvalidKey || !GameMemory::IsReadable(
             m_profile,
-            game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)
+            mw05::layout::UserProfileCurrentCar + sizeof(std::uint32_t)
         ))
     {
         return false;
     }
-    game::GetField<std::uint32_t>(m_profile, game::layout::UserProfileCurrentCar) = key;
+    mw05::GetField<std::uint32_t>(m_profile, mw05::layout::UserProfileCurrentCar) = key;
     return true;
 }
 
 bool UserProfileView::ReadCurrentBin(unsigned& bin) const
 {
-    if (!GameMemory::IsReadable(m_profile, game::layout::UserProfileCurrentBin + 1u) || !game::GetField<std::uint8_t>(
+    if (!GameMemory::IsReadable(m_profile, mw05::layout::UserProfileCurrentBin + 1u) || !mw05::GetField<std::uint8_t>(
             m_profile,
             0u
         ))
     {
         return false;
     }
-    bin = game::GetField<std::uint8_t>(m_profile, game::layout::UserProfileCurrentBin);
+    bin = mw05::GetField<std::uint8_t>(m_profile, mw05::layout::UserProfileCurrentBin);
     return true;
 }
 
@@ -46,12 +46,12 @@ PlayerCarDatabaseView UserProfileView::GetCars() const
 {
     const bool readable = GameMemory::IsReadable(
         m_profile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
+        mw05::layout::UserProfilePlayerCarDatabase + mw05::layout::FEPlayerCarDatabaseSize
     );
     return PlayerCarDatabaseView(
         readable
             ? reinterpret_cast<native::PlayerCarDatabase*>(
-                reinterpret_cast<std::uint8_t*>(m_profile) + game::layout::UserProfilePlayerCarDatabase)
+                reinterpret_cast<std::uint8_t*>(m_profile) + mw05::layout::UserProfilePlayerCarDatabase)
             : nullptr
     );
 }
@@ -60,9 +60,9 @@ FrontendDatabaseView FrontendDatabaseView::Get()
 {
     FrontendDatabaseView result;
     auto** slot = reinterpret_cast<native::FrontendDatabase**>(GameMemory::Rebase(
-        game::address::global::FrontendDatabase
+        mw05::address::global::FrontendDatabase
     ));
-    if (GameMemory::IsReadable(slot) && GameMemory::IsReadable(*slot, game::layout::FrontendDatabaseModeExtent))
+    if (GameMemory::IsReadable(slot) && GameMemory::IsReadable(*slot, mw05::layout::FrontendDatabaseModeExtent))
     {
         result.m_database = *slot;
     }
@@ -72,7 +72,7 @@ FrontendDatabaseView FrontendDatabaseView::Get()
 FrontendDatabaseView FrontendDatabaseView::CreateFromNative(native::FrontendDatabase* database)
 {
     FrontendDatabaseView result;
-    if (GameMemory::IsReadable(database, game::layout::FrontendDatabaseModeExtent))
+    if (GameMemory::IsReadable(database, mw05::layout::FrontendDatabaseModeExtent))
     {
         result.m_database = database;
     }
@@ -81,28 +81,28 @@ FrontendDatabaseView FrontendDatabaseView::CreateFromNative(native::FrontendData
 
 bool FrontendDatabaseView::SelectCurrentCar(UserProfileView profile, std::uint32_t carKey) const
 {
-    if (carKey == game::car_record::InvalidKey || !GameMemory::IsReadable(
+    if (carKey == mw05::car_record::InvalidKey || !GameMemory::IsReadable(
             m_database,
-            game::layout::FrontendDatabaseMinimumReadableSize
+            mw05::layout::FrontendDatabaseMinimumReadableSize
         ) || !GameMemory::IsReadable(
             profile.GetNativeObject(),
-            game::layout::UserProfileCurrentCar + sizeof(std::uint32_t)
+            mw05::layout::UserProfileCurrentCar + sizeof(std::uint32_t)
         ))
     {
         return false;
     }
 
-    const std::uint32_t activePlayer = game::GetField<const std::uint32_t>(
+    const std::uint32_t activePlayer = mw05::GetField<const std::uint32_t>(
         m_database,
-        game::layout::FrontendDatabaseActivePlayer
+        mw05::layout::FrontendDatabaseActivePlayer
     );
-    if (activePlayer >= game::layout::FrontendDatabasePlayerCount)
+    if (activePlayer >= mw05::layout::FrontendDatabasePlayerCount)
     {
         return false;
     }
-    const std::size_t activeCarOffset = game::layout::FrontendDatabasePlayerState + activePlayer *
-                                        game::layout::FrontendDatabasePlayerStateStride +
-                                        game::layout::FrontendDatabasePlayerStateCurrentCar;
+    const std::size_t activeCarOffset = mw05::layout::FrontendDatabasePlayerState + activePlayer *
+                                        mw05::layout::FrontendDatabasePlayerStateStride +
+                                        mw05::layout::FrontendDatabasePlayerStateCurrentCar;
     if (!GameMemory::IsReadable(m_database, activeCarOffset + sizeof(std::uint32_t)))
     {
         return false;
@@ -115,20 +115,20 @@ bool FrontendDatabaseView::SelectCurrentCar(UserProfileView profile, std::uint32
     {
         return false;
     }
-    game::GetField<std::uint32_t>(m_database, activeCarOffset) = carKey;
+    mw05::GetField<std::uint32_t>(m_database, activeCarOffset) = carKey;
     return true;
 }
 
 UserProfileView FrontendDatabaseView::GetUserProfile() const
 {
     return UserProfileView(
-        m_database ? game::GetField<native::UserProfile*>(m_database, game::layout::FrontendDatabaseUserProfile) : nullptr
+        m_database ? mw05::GetField<native::UserProfile*>(m_database, mw05::layout::FrontendDatabaseUserProfile) : nullptr
     );
 }
 
 bool FrontendDatabaseView::HasMenuMode(std::uint32_t mask) const
 {
-    return m_database && (game::GetField<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & mask) ==
+    return m_database && (mw05::GetField<std::uint32_t>(m_database, mw05::layout::FrontendDatabaseMainMenuMode) & mask) ==
            mask;
 }
 
@@ -137,7 +137,7 @@ bool FrontendDatabaseView::IsOfflineQuickRace() const
     // UIQRTrackOptions checks bits 3/6 for online/LAN (7BA7D0..7BA7E4).
     // UIMain's quick-race option sets bit 2 at 51AD2F; return from a quick
     // race restores it at 624232. High navigation bits do not change the role.
-    return m_database && (game::GetField<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) & 0x7Fu) ==
+    return m_database && (mw05::GetField<std::uint32_t>(m_database, mw05::layout::FrontendDatabaseMainMenuMode) & 0x7Fu) ==
            0x04u;
 }
 
@@ -147,7 +147,7 @@ bool FrontendDatabaseView::ReadMenuMode(std::uint32_t& mode) const
     {
         return false;
     }
-    mode = game::GetField<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode);
+    mode = mw05::GetField<std::uint32_t>(m_database, mw05::layout::FrontendDatabaseMainMenuMode);
     return true;
 }
 
@@ -157,7 +157,7 @@ bool FrontendDatabaseView::SetMenuMode(std::uint32_t mode) const
     {
         return false;
     }
-    game::GetField<std::uint32_t>(m_database, game::layout::FrontendDatabaseMainMenuMode) = mode;
+    mw05::GetField<std::uint32_t>(m_database, mw05::layout::FrontendDatabaseMainMenuMode) = mode;
     return true;
 }
 } // namespace cpa::nfs

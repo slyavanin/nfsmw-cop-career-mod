@@ -1,33 +1,23 @@
 #include "game/game.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/function_detour.hpp"
-#include "platform/mw05/input.hpp"
-#include "platform/mw05/action_registry.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Types/InputEvent.h>
+#include "input/input_hooks.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/Input.h>
+#include <NFSMWSDK/Game.MW05/Abi/ActionRegistry.h>
+#include "action/action_hooks.hpp"
 
 namespace cpa::nfs
 {
 namespace
 {
-// Both entries are thiscall, with no stack arguments and plain ret.
-// Stolen instructions (6 and 5 bytes) contain no relative operands.
-constexpr std::uintptr_t kNextInputEvent = 0x007F1D98;
-constexpr std::uint8_t kNextInputEventPrefix[] = {0x8B, 0x89, 0xB0, 0, 0, 0};
-constexpr std::uintptr_t kKeyboardUpdate = 0x006349B0;
-constexpr std::uint8_t kKeyboardUpdatePrefix[] = {0x83, 0xEC, 0x0C, 0x55, 0x56};
-// WM_ACTIVATEAPP stores wParam here at 6DB8A3. KeyboardDevice checks it
-// at 6349C8 before polling; zero means the application is inactive.
-constexpr std::uintptr_t kApplicationActive = 0x00982BEC;
-constexpr std::uint8_t kFocusCheck[] = {0x39, 0x2D, 0xEC, 0x2B, 0x98, 0};
-constexpr std::uint8_t kKeyboardType[] = {0x6A, 0x01, 0xE8, 0x78, 0x11, 0, 0};
-constexpr std::uint8_t kKeyTransition[] = {
-    0xC1, 0xE8, 0x07, 0xF7, 0xD0, 0x23, 0xC6, 0x83, 0xC8, 0x02
-};
+using namespace mw05::abi::input_native;
+
 FunctionDetour nextEventDetour;
 FunctionDetour keyboardUpdateDetour;
-using NextEvent = native::InputEvent* (CPA_THISCALL*)(void*);
-using KeyboardUpdate = void (CPA_THISCALL*)(void*);
+using NextEvent = native::InputEvent* (NFSMW_THISCALL*)(void*);
+using KeyboardUpdate = void (NFSMW_THISCALL*)(void*);
 
-native::InputEvent* CPA_FASTCALL OnNextInputEvent(void* input, void*)
+native::InputEvent* NFSMW_FASTCALL OnNextInputEvent(void* input, void*)
 {
     auto* event = reinterpret_cast<NextEvent>(nextEventDetour.trampoline)(input);
     if (GameMemory::IsReadable(event, sizeof(*event)) && event->category == 1 &&
@@ -47,7 +37,7 @@ native::InputEvent* CPA_FASTCALL OnNextInputEvent(void* input, void*)
     return event;
 }
 
-void CPA_FASTCALL OnKeyboardUpdate(void* keyboard, void*)
+void NFSMW_FASTCALL OnKeyboardUpdate(void* keyboard, void*)
 {
     PrepareActionKeyboard(keyboard);
     reinterpret_cast<KeyboardUpdate>(keyboardUpdateDetour.trampoline)(keyboard);
@@ -58,9 +48,9 @@ void CPA_FASTCALL OnKeyboardUpdate(void* keyboard, void*)
 
 bool InstallInputHooks()
 {
-    if (!GameMemory::MatchesCode(0x006349C8, kFocusCheck) ||
-        !GameMemory::MatchesCode(0x007F20ED, kKeyboardType) ||
-        !GameMemory::MatchesCode(0x007F2227, kKeyTransition) ||
+    if (!GameMemory::MatchesCode(kFocusCheckAddress, kFocusCheck) ||
+        !GameMemory::MatchesCode(kKeyboardTypeAddress, kKeyboardType) ||
+        !GameMemory::MatchesCode(kKeyTransitionAddress, kKeyTransition) ||
         !GameMemory::MatchesCode(kNextInputEvent, kNextInputEventPrefix) ||
         !GameMemory::MatchesCode(kKeyboardUpdate, kKeyboardUpdatePrefix))
     {

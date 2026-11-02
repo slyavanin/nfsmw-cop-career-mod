@@ -1,24 +1,23 @@
 #include "career/sms_context.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using QueueFn = void(CPA_THISCALL*)(native::SmsContext*, unsigned);
+using QueueFn = void(NFSMW_THISCALL*)(native::SmsContext*, unsigned);
 }
 
 SmsContextView SmsContextView::Get()
 {
-    auto** slot = reinterpret_cast<native::SmsContext**>(GameMemory::Rebase(game::address::global::SmsContext));
+    auto** slot = reinterpret_cast<native::SmsContext**>(GameMemory::Rebase(mw05::address::global::SmsContext));
     return SmsContextView(GameMemory::IsReadable(slot) ? *slot : nullptr);
 }
 
 bool SmsContextView::CanQueue() const
 {
-    const auto queue = GameMemory::GetRebasedFunction<QueueFn>(game::address::function::QueueSmsMessage);
+    const auto queue = GameMemory::GetRebasedFunction<QueueFn>(mw05::address::function::QueueSmsMessage);
     return m_object && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(queue));
 }
 
@@ -29,7 +28,7 @@ bool SmsContextView::Queue(unsigned id) const
         return false;
     }
     // Native context owns queued delivery and duplicate suppression.
-    GameMemory::GetRebasedFunction<QueueFn>(game::address::function::QueueSmsMessage)(m_object, id);
+    GameMemory::GetRebasedFunction<QueueFn>(mw05::address::function::QueueSmsMessage)(m_object, id);
     return true;
 }
 } // namespace cpa::nfs

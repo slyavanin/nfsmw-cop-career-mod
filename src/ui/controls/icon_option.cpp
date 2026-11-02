@@ -1,30 +1,29 @@
 #include "ui/controls/icon_option.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 bool IconOptionView::IsValid() const
 {
-    return GameMemory::IsReadable(m_object, game::layout::IconOptionSize);
+    return GameMemory::IsReadable(m_object, mw05::layout::IconOptionSize);
 }
 
 bool IconOptionView::CanActivate() const
 {
-    return IsValid() && !game::GetField<std::uint8_t>(m_object, game::layout::IconOptionInputBlocked) && !game::GetField<
-               std::uint8_t>(m_object, game::layout::IconOptionLocked);
+    return IsValid() && !mw05::GetField<std::uint8_t>(m_object, mw05::layout::IconOptionInputBlocked) && !mw05::GetField<
+               std::uint8_t>(m_object, mw05::layout::IconOptionLocked);
 }
 
 std::uint32_t IconOptionView::GetIconHash() const
 {
-    return IsValid() ? game::GetField<std::uint32_t>(m_object, game::layout::IconOptionIconHash) : 0u;
+    return IsValid() ? mw05::GetField<std::uint32_t>(m_object, mw05::layout::IconOptionIconHash) : 0u;
 }
 
 FEObjectView IconOptionView::GetBoundObject() const
 {
     return FEObjectView(
-        IsValid() ? game::GetField<native::FEObject*>(m_object, game::layout::IconOptionBoundObject) : nullptr
+        IsValid() ? mw05::GetField<native::FEObject*>(m_object, mw05::layout::IconOptionBoundObject) : nullptr
     );
 }
 
@@ -32,7 +31,7 @@ void IconOptionView::SetIconHash(std::uint32_t hash) const
 {
     if (IsValid())
     {
-        game::GetField<std::uint32_t>(m_object, game::layout::IconOptionIconHash) = hash;
+        mw05::GetField<std::uint32_t>(m_object, mw05::layout::IconOptionIconHash) = hash;
     }
 }
 
@@ -40,7 +39,7 @@ void IconOptionView::SetLabelHash(std::uint32_t hash) const
 {
     if (IsValid())
     {
-        game::GetField<std::uint32_t>(m_object, game::layout::IconOptionLabelHash) = hash;
+        mw05::GetField<std::uint32_t>(m_object, mw05::layout::IconOptionLabelHash) = hash;
     }
 }
 
@@ -48,7 +47,7 @@ void IconOptionView::SetAuxiliaryHash(std::uint32_t hash) const
 {
     if (IsValid())
     {
-        game::GetField<std::uint32_t>(m_object, game::layout::IconOptionAuxiliaryHash) = hash;
+        mw05::GetField<std::uint32_t>(m_object, mw05::layout::IconOptionAuxiliaryHash) = hash;
     }
 }
 } // namespace cpa::nfs

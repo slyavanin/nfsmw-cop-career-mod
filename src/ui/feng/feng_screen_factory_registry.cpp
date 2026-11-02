@@ -1,7 +1,7 @@
 #include "ui/feng/feng_screen_factory_registry.hpp"
 #include "platform/logger.hpp"
 #include "ui/feng/feng_screen_factory_table.hpp"
-#include "platform/x86.hpp"
+#include "platform/sdk.hpp"
 
 #include <windows.h>
 
@@ -9,10 +9,8 @@
 #include <cstdint>
 #include <cstring>
 
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -54,20 +52,20 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     }
 
     auto* const pTarget = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::AssociateFEngScreenFactory
+        mw05::address::function::AssociateFEngScreenFactory
     ));
-    constexpr std::size_t nStolenSize = sizeof(profile::kExpectedAssociateFEngScreenFactoryPrologue);
+    constexpr std::size_t nStolenSize = sizeof(mw05::profile::kExpectedAssociateFEngScreenFactoryPrologue);
     auto* const pInstantiateTarget = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::InstantiateFEngScreen
+        mw05::address::function::InstantiateFEngScreen
     ));
-    constexpr std::size_t nInstantiateStolenSize = sizeof(profile::kExpectedInstantiateFEngScreenPrologue);
+    constexpr std::size_t nInstantiateStolenSize = sizeof(mw05::profile::kExpectedInstantiateFEngScreenPrologue);
     if (!GameMemory::IsReadable(pTarget, nStolenSize) || std::memcmp(
             pTarget,
-            profile::kExpectedAssociateFEngScreenFactoryPrologue,
+            mw05::profile::kExpectedAssociateFEngScreenFactoryPrologue,
             nStolenSize
         ) != 0 || !GameMemory::IsReadable(pInstantiateTarget, nInstantiateStolenSize) || std::memcmp(
             pInstantiateTarget,
-            profile::kExpectedInstantiateFEngScreenPrologue,
+            mw05::profile::kExpectedInstantiateFEngScreenPrologue,
             nInstantiateStolenSize
         ) != 0)
     {
@@ -147,7 +145,7 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     return true;
 }
 
-native::FEngScreenMetadata* CPA_FASTCALL CFEngScreenFactoryRegistry::AssociateFactory(
+native::FEngScreenMetadata* NFSMW_FASTCALL CFEngScreenFactoryRegistry::AssociateFactory(
     native::FEngScreenMetadata* pMetadata,
     void*,
     native::FEngResourceChunk* pResourceChunk
@@ -156,7 +154,7 @@ native::FEngScreenMetadata* CPA_FASTCALL CFEngScreenFactoryRegistry::AssociateFa
     return s_pInstance ? s_pInstance->OnAssociateFactory(pMetadata, pResourceChunk) : pMetadata;
 }
 
-void CPA_FASTCALL CFEngScreenFactoryRegistry::InstantiateScreen(
+void NFSMW_FASTCALL CFEngScreenFactoryRegistry::InstantiateScreen(
     native::FEngScreenMetadata* pMetadata,
     void*,
     native::FrontendOwner* pFrontendOwner,
@@ -242,7 +240,7 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(
         {
             continue;
         }
-        FEngScreenConstructorData constructorData{alias.descriptor.szPackageName, pFrontendOwner, pContext};
+        native::FEngScreenConstructorData constructorData{alias.descriptor.szPackageName, pFrontendOwner, pContext};
         pScreen = alias.pNativeFactory ? alias.pNativeFactory(&constructorData) : nullptr;
         metadata.SetScreen(pScreen);
         if (pScreen && alias.descriptor.pPostConstruct)

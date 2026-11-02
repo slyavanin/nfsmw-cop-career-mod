@@ -1,16 +1,14 @@
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
-#include "platform/code_patch.hpp"
 #include "core/numeric_constants.hpp"
 #include "platform/platform_constants.hpp"
-#include "platform/game_memory.hpp"
 #include "platform/logger.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "vehicle/vehicle.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/targeting_component.hpp"
@@ -51,7 +49,7 @@ void CSoundSystem::UpdatePlayerPoliceLights(native::IVehicle* playerVehicle, boo
                                                                       : nullptr;
         g_pGame->pPlayer->GetPolicePlayer().GetLights().m_nActiveChannels = 0u;
     }
-    const std::uint32_t desiredChannels = active ? game::vehicle_light::PoliceAll : 0u;
+    const std::uint32_t desiredChannels = active ? mw05::vehicle_light::PoliceAll : 0u;
     if (!g_pGame->pPlayer->GetPolicePlayer().GetLights().m_pVehicle || g_pGame->pPlayer->GetPolicePlayer().GetLights().
                                                                              m_nActiveChannels == desiredChannels)
     {

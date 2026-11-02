@@ -1,21 +1,20 @@
-#include "platform/mw05/language.hpp"
-#include "platform/mw05/race_presentation.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/Language.h>
+#include <NFSMWSDK/Game.MW05/Abi/RacePresentation.h>
 #include "ui/hud/hud_widgets.hpp"
 #include "ui/feng/feng_package.hpp"
 
 #include <cstddef>
-#include "platform/mw05/constants.hpp"
-#include "platform/mw05/layouts.hpp"
-#include "platform/mw05/addresses.hpp"
+#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMWSDK/Game.MW05/Layouts.h>
+#include <NFSMWSDK/Game.MW05/Addresses.h>
 
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <limits>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -38,7 +37,7 @@ void* ValidateInterface(
     {
         return nullptr;
     }
-    auto* pInterface = static_cast<std::uint8_t*>(pObject) + game::layout::HudInterface;
+    auto* pInterface = static_cast<std::uint8_t*>(pObject) + mw05::layout::HudInterface;
     return HasVTable(pInterface, nInterfaceVTable) ? pInterface : nullptr;
 }
 
@@ -49,7 +48,7 @@ bool CallInterfaceSlot(void* pInterface, std::size_t nSlot, TArgs... args)
     {
         return false;
     }
-    using TFunction = void(CPA_THISCALL*)(void*, TArgs...);
+    using TFunction = void(NFSMW_THISCALL*)(void*, TArgs...);
     const auto function = GameMemory::GetVirtualFunction<TFunction>(pInterface, nSlot);
     if (!function || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
     {
@@ -83,19 +82,19 @@ bool CHudGenericMessage::Request(const char* szText, int nPriority, std::uint32_
     }
     auto** pTable = *reinterpret_cast<void***>(pInterface);
     if (!GameMemory::IsReadable(pTable + 1) || pTable[1] != reinterpret_cast<void*>(GameMemory::Rebase(
-            game::address::function::GenericMessageRequest
+            mw05::address::function::GenericMessageRequest
         )))
     {
         return false;
     }
     // 568033h compares argument 6 against the current signed priority at
     // interface+14h. Rejection returns AL=0; acceptance returns AL=1, ret 18h.
-    using TRequest = bool(CPA_THISCALL*)(void*, const char*, bool, std::uint32_t, std::uint32_t, std::uint32_t, int);
+    using TRequest = bool(NFSMW_THISCALL*)(void*, const char*, bool, std::uint32_t, std::uint32_t, std::uint32_t, int);
     return reinterpret_cast<TRequest>(pTable[1])(
         pInterface,
         szText,
         false,
-        game::hud::GenericMessageIcon,
+        mw05::hud::GenericMessageIcon,
         0u,
         nColor,
         nPriority
@@ -114,52 +113,52 @@ bool CHudGenericMessage::RequestPoliceRaceDefeat() const
 bool CHudGenericMessage::RequestLocalized(const char* english, const wchar_t* russian, int priority) const
 {
     // Same language/character-map contract as the Police Career menu.
-    constexpr std::uintptr_t activeLanguage = game::address::global::ActiveLanguage;
-    constexpr std::uintptr_t characterMap = game::address::global::ActiveCharacterMap;
-    constexpr std::uintptr_t encodeText = game::address::function::EncodeFrontendText;
+    constexpr std::uintptr_t activeLanguage = mw05::address::global::ActiveLanguage;
+    constexpr std::uintptr_t characterMap = mw05::address::global::ActiveCharacterMap;
+    constexpr std::uintptr_t encodeText = mw05::address::function::EncodeFrontendText;
     // A terminal outcome supersedes the preceding racer-knockout notice.
     // The native widget owns the priority/timer reset after displaying it.
     const auto* language = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(activeLanguage));
     const auto* map = reinterpret_cast<void* const*>(GameMemory::Rebase(characterMap));
     const auto* code = reinterpret_cast<const void*>(GameMemory::Rebase(encodeText));
 
-    if (!GameMemory::IsReadable(language, sizeof(*language)) || *language != game::frontend_language::Russian || !
+    if (!GameMemory::IsReadable(language, sizeof(*language)) || *language != mw05::frontend_language::Russian || !
         GameMemory::IsReadable(map, sizeof(*map)) || !
-        GameMemory::IsReadable(*map, game::layout::FrontendCharacterMapSize) || !GameMemory::IsExecutableAddress(code)
-        || !GameMemory::IsReadable(code, sizeof(game::mw05::Language::EncodeFrontendTextSignature)) || std::memcmp(
+        GameMemory::IsReadable(*map, mw05::layout::FrontendCharacterMapSize) || !GameMemory::IsExecutableAddress(code)
+        || !GameMemory::IsReadable(code, sizeof(mw05::abi::Language::EncodeFrontendTextSignature)) || std::memcmp(
             code,
-            game::mw05::Language::EncodeFrontendTextSignature,
-            sizeof(game::mw05::Language::EncodeFrontendTextSignature)
+            mw05::abi::Language::EncodeFrontendTextSignature,
+            sizeof(mw05::abi::Language::EncodeFrontendTextSignature)
         ) != 0)
     {
         return Request(english, priority);
     }
 
-    using TEncode = bool(CPA_CDECL*)(char*, int, const wchar_t*);
+    using TEncode = bool(NFSMW_CDECL*)(char*, int, const wchar_t*);
     static constexpr std::size_t kTextCapacity = 256;
     char text[kTextCapacity]{};
     const auto encode = reinterpret_cast<TEncode>(GameMemory::Rebase(encodeText));
-    return encode(text, sizeof(text) - game::frontend_language::TerminatorReserve, russian)
+    return encode(text, sizeof(text) - mw05::frontend_language::TerminatorReserve, russian)
                ? Request(text, priority)
                : Request(english, priority);
 }
 
 CFEText CHudGenericMessage::GetPersistentTextAnchor() const
 {
-    if (!IsValid() || !GameMemory::IsReadable(m_pNativeWidget, game::layout::GenericMessageSecondLine + sizeof(void*)))
+    if (!IsValid() || !GameMemory::IsReadable(m_pNativeWidget, mw05::layout::GenericMessageSecondLine + sizeof(void*)))
     {
         return CFEText();
     }
-    return CFEText(game::GetField<native::FEText*>(m_pNativeWidget, game::layout::GenericMessageSecondLine));
+    return CFEText(mw05::GetField<native::FEText*>(m_pNativeWidget, mw05::layout::GenericMessageSecondLine));
 }
 
 void CHudGenericMessage::HideText() const
 {
-    if (!IsValid() || !GameMemory::IsReadable(m_pNativeWidget, game::layout::GenericMessageExtent))
+    if (!IsValid() || !GameMemory::IsReadable(m_pNativeWidget, mw05::layout::GenericMessageExtent))
     {
         return;
     }
-    CFEText(game::GetField<native::FEText*>(m_pNativeWidget, game::layout::GenericMessageFirstLine)).SetVisible(false);
+    CFEText(mw05::GetField<native::FEText*>(m_pNativeWidget, mw05::layout::GenericMessageFirstLine)).SetVisible(false);
     GetPersistentTextAnchor().SetVisible(false);
 }
 
@@ -167,9 +166,9 @@ void* CHudGenericMessage::GetInterface() const
 {
     return ValidateInterface(
         m_pNativeWidget,
-        game::address::vtable::GenericMessage,
-        game::address::vtable::GenericMessageInterface,
-        game::layout::HudInterface + sizeof(void*)
+        mw05::address::vtable::GenericMessage,
+        mw05::address::vtable::GenericMessageInterface,
+        mw05::layout::HudInterface + sizeof(void*)
     );
 }
 
@@ -190,19 +189,19 @@ native::HudPursuitBoard* CHudPursuitBoard::GetNativeObject() const
 
 bool CHudPursuitBoard::SetVisible(bool bVisible) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::PursuitBoardVisible, bVisible);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::PursuitBoardVisible, bVisible);
 }
 
 bool CHudPursuitBoard::SetSecondaryVisible(bool bVisible) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::PursuitBoardSecondaryVisible, bVisible);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::PursuitBoardSecondaryVisible, bVisible);
 }
 
 bool CHudPursuitBoard::SetAuxiliaryProgress(float fProgress) const
 {
     return std::isfinite(fProgress) && CallInterfaceSlot(
                GetInterface(),
-               game::slot::PursuitBoardAuxiliaryProgress,
+               mw05::slot::PursuitBoardAuxiliaryProgress,
                fProgress
            );
 }
@@ -211,7 +210,7 @@ bool CHudPursuitBoard::SetArrestEvadeProgress(float fProgress, bool bBusted) con
 {
     return std::isfinite(fProgress) && CallInterfaceSlot(
                GetInterface(),
-               game::slot::PursuitBoardArrestProgress,
+               mw05::slot::PursuitBoardArrestProgress,
                fProgress,
                bBusted
            );
@@ -221,38 +220,38 @@ bool CHudPursuitBoard::SetBackupSeconds(float fSeconds) const
 {
     return std::isfinite(fSeconds) && CallInterfaceSlot(
                GetInterface(),
-               game::slot::PursuitBoardBackupSeconds,
+               mw05::slot::PursuitBoardBackupSeconds,
                fSeconds
            );
 }
 
 bool CHudPursuitBoard::SetTargetInSight(bool bInSight) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::PursuitBoardTargetInSight, bInSight);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::PursuitBoardTargetInSight, bInSight);
 }
 
 bool CHudPursuitBoard::SetElapsedSeconds(float fSeconds) const
 {
     return std::isfinite(fSeconds) && CallInterfaceSlot(
                GetInterface(),
-               game::slot::PursuitBoardElapsedSeconds,
+               mw05::slot::PursuitBoardElapsedSeconds,
                fSeconds
            );
 }
 
 bool CHudPursuitBoard::SetGaugeCurrent(float fValue) const
 {
-    return std::isfinite(fValue) && CallInterfaceSlot(GetInterface(), game::slot::PursuitBoardGaugeCurrent, fValue);
+    return std::isfinite(fValue) && CallInterfaceSlot(GetInterface(), mw05::slot::PursuitBoardGaugeCurrent, fValue);
 }
 
 bool CHudPursuitBoard::SetGaugeMaximum(float fValue) const
 {
-    return std::isfinite(fValue) && CallInterfaceSlot(GetInterface(), game::slot::PursuitBoardGaugeMaximum, fValue);
+    return std::isfinite(fValue) && CallInterfaceSlot(GetInterface(), mw05::slot::PursuitBoardGaugeMaximum, fValue);
 }
 
 bool CHudPursuitBoard::SetUnitCount(int nCount) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::PursuitBoardUnitCount, nCount);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::PursuitBoardUnitCount, nCount);
 }
 
 bool CHudPursuitBoard::SetTakedownCount(
@@ -264,7 +263,7 @@ bool CHudPursuitBoard::SetTakedownCount(
 {
     return CallInterfaceSlot(
         GetInterface(),
-        game::slot::PursuitBoardTakedownCount,
+        mw05::slot::PursuitBoardTakedownCount,
         nCount,
         nVehicleClassHash,
         nScoreMultiplier,
@@ -274,22 +273,22 @@ bool CHudPursuitBoard::SetTakedownCount(
 
 bool CHudPursuitBoard::SetInfractionCount(int nCount) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::PursuitBoardInfractionCount, nCount);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::PursuitBoardInfractionCount, nCount);
 }
 
 bool CHudPursuitBoard::SetScore(std::uint32_t nScore) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::PursuitBoardScore, nScore);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::PursuitBoardScore, nScore);
 }
 
 bool CHudPursuitBoard::SetSpecialUnitPresent(bool bPresent) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::PursuitBoardSpecialUnitPresent, bPresent);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::PursuitBoardSpecialUnitPresent, bPresent);
 }
 
 bool CHudPursuitBoard::SetBounty(std::uint32_t nBounty) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::PursuitBoardBounty, nBounty);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::PursuitBoardBounty, nBounty);
 }
 
 bool CHudPursuitBoard::SetMilestones(const PursuitMilestoneDisplay& display) const
@@ -297,7 +296,7 @@ bool CHudPursuitBoard::SetMilestones(const PursuitMilestoneDisplay& display) con
     // Existing HUD_SingleRace.fng subtree under the pursuit timer/bounty.
     // Native dispatcher updates it before the police model is applied.
     const CFEngPackage package("HUD_SingleRace.fng");
-    constexpr std::uint32_t root = game::mw05::MilestoneHud::Root;
+    constexpr std::uint32_t root = mw05::abi::MilestoneHud::Root;
     if (!display.visible)
     {
         return package.SetObjectVisible(root, false);
@@ -309,34 +308,34 @@ bool CHudPursuitBoard::SetMilestones(const PursuitMilestoneDisplay& display) con
     // INIT chains to HIDE on these native groups. Showing the object flag
     // alone leaves their animation's alpha at zero. Do not restart an already
     // selected animation each frame (the last argument must remain false).
-    package.AnimateObject(game::mw05::MilestoneHud::Header, game::mw05::MilestoneHud::ShowRowsAnimation, false);
-    package.AnimateObject(game::mw05::MilestoneHud::Icons, game::mw05::MilestoneHud::ShowRowsAnimation, false);
+    package.AnimateObject(mw05::abi::MilestoneHud::Header, mw05::abi::MilestoneHud::ShowRowsAnimation, false);
+    package.AnimateObject(mw05::abi::MilestoneHud::Icons, mw05::abi::MilestoneHud::ShowRowsAnimation, false);
     package.AnimateObject(
-        game::mw05::MilestoneHud::ProgressGroup,
-        game::mw05::MilestoneHud::ShowProgressAnimation,
+        mw05::abi::MilestoneHud::ProgressGroup,
+        mw05::abi::MilestoneHud::ShowProgressAnimation,
         false
     );
     package.AnimateObject(
-        game::mw05::MilestoneHud::ProgressBacking,
-        game::mw05::MilestoneHud::ShowProgressAnimation,
+        mw05::abi::MilestoneHud::ProgressBacking,
+        mw05::abi::MilestoneHud::ShowProgressAnimation,
         false
     ); // Amber progress backing.
     package.SetObjectVisible(root, true);
-    package.SetObjectVisible(game::mw05::MilestoneHud::Header, true);        // Header/count row.
-    package.SetObjectVisible(game::mw05::MilestoneHud::Icons, true);         // Icons/progress row.
-    package.SetObjectVisible(game::mw05::MilestoneHud::ProgressGroup, true); // Progress text group.
-    package.SetLiteralTextNode(game::mw05::MilestoneHud::CompletedText, display.completed);
-    package.SetLiteralTextNode(game::mw05::MilestoneHud::ProgressText, display.progress);
-    package.FitTextWidth(game::mw05::MilestoneHud::CompletedText, 40.0f, 0.7f);
-    package.FitTextWidth(game::mw05::MilestoneHud::ProgressText, 225.0f, 0.7f);
+    package.SetObjectVisible(mw05::abi::MilestoneHud::Header, true);        // Header/count row.
+    package.SetObjectVisible(mw05::abi::MilestoneHud::Icons, true);         // Icons/progress row.
+    package.SetObjectVisible(mw05::abi::MilestoneHud::ProgressGroup, true); // Progress text group.
+    package.SetLiteralTextNode(mw05::abi::MilestoneHud::CompletedText, display.completed);
+    package.SetLiteralTextNode(mw05::abi::MilestoneHud::ProgressText, display.progress);
+    package.FitTextWidth(mw05::abi::MilestoneHud::CompletedText, 40.0f, 0.7f);
+    package.FitTextWidth(mw05::abi::MilestoneHud::ProgressText, 225.0f, 0.7f);
     for (unsigned i = 0; i < display.icons.size(); ++i)
     {
-        const auto icon = game::mw05::MilestoneHud::FirstIcon + i;
+        const auto icon = mw05::abi::MilestoneHud::FirstIcon + i;
         package.SetObjectVisible(icon, display.icons[i] != 0u);
         // A completed assignment remains completed when replayed. Restore both
         // states each frame because these FEng slots are reused across pursuits.
         package.SetObjectVisible(
-            game::mw05::MilestoneHud::FirstIconMarker + i,
+            mw05::abi::MilestoneHud::FirstIconMarker + i,
             i == 0u && display.icons[i] != 0u && !display.iconCompleted[i]
         );
         if (display.icons[i])
@@ -347,8 +346,8 @@ bool CHudPursuitBoard::SetMilestones(const PursuitMilestoneDisplay& display) con
             package.SetObjectColor(
                 icon,
                 display.iconCompleted[i]
-                    ? game::mw05::MilestoneHud::CompletedColor
-                    : game::mw05::MilestoneHud::ActiveColor
+                    ? mw05::abi::MilestoneHud::CompletedColor
+                    : mw05::abi::MilestoneHud::ActiveColor
             );
         }
     }
@@ -369,26 +368,26 @@ bool CHudPursuitBoard::SetModel(
         return false;
     }
 
-    using TSetVisible = void(CPA_THISCALL*)(void*, bool);
-    using TSetArrestProgress = void(CPA_THISCALL*)(void*, float, bool);
-    using TSetUnitCount = void(CPA_THISCALL*)(void*, int);
-    using TSetBackupSeconds = void(CPA_THISCALL*)(void*, float);
-    const auto setVisible = GameMemory::GetVirtualFunction<TSetVisible>(pInterface, game::slot::PursuitBoardVisible);
+    using TSetVisible = void(NFSMW_THISCALL*)(void*, bool);
+    using TSetArrestProgress = void(NFSMW_THISCALL*)(void*, float, bool);
+    using TSetUnitCount = void(NFSMW_THISCALL*)(void*, int);
+    using TSetBackupSeconds = void(NFSMW_THISCALL*)(void*, float);
+    const auto setVisible = GameMemory::GetVirtualFunction<TSetVisible>(pInterface, mw05::slot::PursuitBoardVisible);
     const auto setArrestProgress = GameMemory::GetVirtualFunction<TSetArrestProgress>(
         pInterface,
-        game::slot::PursuitBoardArrestProgress
+        mw05::slot::PursuitBoardArrestProgress
     );
-    const auto setUnitCount = GameMemory::GetVirtualFunction<TSetUnitCount>(pInterface, game::slot::PursuitBoardUnitCount);
+    const auto setUnitCount = GameMemory::GetVirtualFunction<TSetUnitCount>(pInterface, mw05::slot::PursuitBoardUnitCount);
     const auto setBackupSeconds = GameMemory::GetVirtualFunction<TSetBackupSeconds>(
         pInterface,
-        game::slot::PursuitBoardBackupSeconds
+        mw05::slot::PursuitBoardBackupSeconds
     );
-    if (setVisible != reinterpret_cast<TSetVisible>(GameMemory::Rebase(game::address::function::SetPursuitBoardVisible))
+    if (setVisible != reinterpret_cast<TSetVisible>(GameMemory::Rebase(mw05::address::function::SetPursuitBoardVisible))
         || setArrestProgress != reinterpret_cast<TSetArrestProgress>(
-            GameMemory::Rebase(game::address::function::SetPursuitBoardArrestProgress)) || setBackupSeconds !=
-        reinterpret_cast<TSetBackupSeconds>(GameMemory::Rebase(game::address::function::SetPursuitBoardBackupSeconds))
+            GameMemory::Rebase(mw05::address::function::SetPursuitBoardArrestProgress)) || setBackupSeconds !=
+        reinterpret_cast<TSetBackupSeconds>(GameMemory::Rebase(mw05::address::function::SetPursuitBoardBackupSeconds))
         || setUnitCount != reinterpret_cast<TSetUnitCount>(GameMemory::Rebase(
-            game::address::function::SetPursuitBoardUnitCount
+            mw05::address::function::SetPursuitBoardUnitCount
         )))
     {
         return false;
@@ -424,9 +423,9 @@ void* CHudPursuitBoard::GetInterface() const
 {
     return ValidateInterface(
         m_pNativeWidget,
-        game::address::vtable::HudPursuitBoard,
-        game::address::vtable::HudPursuitBoardInterface,
-        game::layout::HudPursuitBoardSize
+        mw05::address::vtable::HudPursuitBoard,
+        mw05::address::vtable::HudPursuitBoardInterface,
+        mw05::layout::HudPursuitBoardSize
     );
 }
 
@@ -442,22 +441,22 @@ bool CHudBustedMeter::IsValid() const
 
 bool CHudBustedMeter::SetVisible(bool bVisible) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::BustedMeterVisible, bVisible);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::BustedMeterVisible, bVisible);
 }
 
 bool CHudBustedMeter::SetReady(bool bReady) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::BustedMeterReady, bReady);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::BustedMeterReady, bReady);
 }
 
 bool CHudBustedMeter::SetProgress(float fProgress) const
 {
-    return std::isfinite(fProgress) && CallInterfaceSlot(GetInterface(), game::slot::BustedMeterProgress, fProgress);
+    return std::isfinite(fProgress) && CallInterfaceSlot(GetInterface(), mw05::slot::BustedMeterProgress, fProgress);
 }
 
 bool CHudBustedMeter::SetBusted(bool bBusted) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::BustedMeterBusted, bBusted);
+    return CallInterfaceSlot(GetInterface(), mw05::slot::BustedMeterBusted, bBusted);
 }
 
 void CHudBustedMeter::HideAndReset() const
@@ -466,20 +465,20 @@ void CHudBustedMeter::HideAndReset() const
     {
         return;
     }
-    game::GetField<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterVisible) = 0;
-    game::GetField<std::uint32_t>(m_pNativeWidget, game::layout::HudBustedMeterProgress) = 0;
-    game::GetField<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterReady) = 0;
-    game::GetField<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterBusted) = 0;
-    game::GetField<std::uint8_t>(m_pNativeWidget, game::layout::HudBustedMeterPreviousBusted) = 0;
+    mw05::GetField<std::uint8_t>(m_pNativeWidget, mw05::layout::HudBustedMeterVisible) = 0;
+    mw05::GetField<std::uint32_t>(m_pNativeWidget, mw05::layout::HudBustedMeterProgress) = 0;
+    mw05::GetField<std::uint8_t>(m_pNativeWidget, mw05::layout::HudBustedMeterReady) = 0;
+    mw05::GetField<std::uint8_t>(m_pNativeWidget, mw05::layout::HudBustedMeterBusted) = 0;
+    mw05::GetField<std::uint8_t>(m_pNativeWidget, mw05::layout::HudBustedMeterPreviousBusted) = 0;
 }
 
 void* CHudBustedMeter::GetInterface() const
 {
     return ValidateInterface(
         m_pNativeWidget,
-        game::address::vtable::BustedMeter,
-        game::address::vtable::BustedMeterInterface,
-        game::layout::HudBustedMeterSize
+        mw05::address::vtable::BustedMeter,
+        mw05::address::vtable::BustedMeterInterface,
+        mw05::layout::HudBustedMeterSize
     );
 }
 
@@ -495,14 +494,14 @@ bool CHudGetAwayMeter::IsValid() const
 
 bool CHudGetAwayMeter::SetVisible(bool bVisible) const
 {
-    return CallInterfaceSlot(GetInterface(), game::slot::GetAwayMeterVisible, static_cast<std::uint32_t>(bVisible));
+    return CallInterfaceSlot(GetInterface(), mw05::slot::GetAwayMeterVisible, static_cast<std::uint32_t>(bVisible));
 }
 
 void CHudGetAwayMeter::Hide() const
 {
     if (IsValid())
     {
-        game::GetField<std::uint8_t>(m_pNativeWidget, game::layout::HudGetAwayMeterVisible) = 0;
+        mw05::GetField<std::uint8_t>(m_pNativeWidget, mw05::layout::HudGetAwayMeterVisible) = 0;
     }
 }
 
@@ -510,9 +509,9 @@ void* CHudGetAwayMeter::GetInterface() const
 {
     return ValidateInterface(
         m_pNativeWidget,
-        game::address::vtable::GetAwayMeter,
-        game::address::vtable::GetAwayMeterInterface,
-        game::layout::HudGetAwayMeterSize
+        mw05::address::vtable::GetAwayMeter,
+        mw05::address::vtable::GetAwayMeterInterface,
+        mw05::layout::HudGetAwayMeterSize
     );
 }
 
@@ -526,21 +525,21 @@ bool CHudHeatMeter::SetPursuitHeat(float fHeat) const
     // be published: primary +0x3C overrides the ordinary +0x40 heat.
     void* pInterface = ValidateInterface(
         m_object,
-        game::address::vtable::HudHeatMeter,
-        game::address::vtable::HudHeatMeterInterface,
-        game::layout::HudHeatMeterSize
+        mw05::address::vtable::HudHeatMeter,
+        mw05::address::vtable::HudHeatMeterInterface,
+        mw05::layout::HudHeatMeterSize
     );
-    using TSetHeat = void(CPA_THISCALL*)(void*, float);
-    if (!pInterface || GameMemory::GetVirtualFunction<TSetHeat>(pInterface, game::slot::HudHeatMeterSetHeat) !=
-        reinterpret_cast<TSetHeat>(GameMemory::Rebase(game::address::function::HudHeatMeterSetHeat)) ||
-        GameMemory::GetVirtualFunction<TSetHeat>(pInterface, game::slot::HudHeatMeterSetOverride) != reinterpret_cast<
-            TSetHeat>(GameMemory::Rebase(game::address::function::HudHeatMeterSetOverride)))
+    using TSetHeat = void(NFSMW_THISCALL*)(void*, float);
+    if (!pInterface || GameMemory::GetVirtualFunction<TSetHeat>(pInterface, mw05::slot::HudHeatMeterSetHeat) !=
+        reinterpret_cast<TSetHeat>(GameMemory::Rebase(mw05::address::function::HudHeatMeterSetHeat)) ||
+        GameMemory::GetVirtualFunction<TSetHeat>(pInterface, mw05::slot::HudHeatMeterSetOverride) != reinterpret_cast<
+            TSetHeat>(GameMemory::Rebase(mw05::address::function::HudHeatMeterSetOverride)))
     {
         return false;
     }
-    return CallInterfaceSlot(pInterface, game::slot::HudHeatMeterSetHeat, fHeat) && CallInterfaceSlot(
+    return CallInterfaceSlot(pInterface, mw05::slot::HudHeatMeterSetHeat, fHeat) && CallInterfaceSlot(
                pInterface,
-               game::slot::HudHeatMeterSetOverride,
+               mw05::slot::HudHeatMeterSetOverride,
                0.0f
            );
 }
@@ -552,9 +551,9 @@ CHudWidgetArray::CHudWidgetArray(native::HudWidgetArray* pNativeHud) :
 
 bool CHudWidgetArray::IsValid() const
 {
-    return GameMemory::IsReadable(m_pNativeHud, game::layout::HudWidgetPointerExtent) && HasVTable(
+    return GameMemory::IsReadable(m_pNativeHud, mw05::layout::HudWidgetPointerExtent) && HasVTable(
                m_pNativeHud,
-               game::address::vtable::HudWidgetArray
+               mw05::address::vtable::HudWidgetArray
            );
 }
 
@@ -562,10 +561,10 @@ bool CHudWidgetArray::IsPresentationEnabled() const
 {
     // HUD::Update 58CA50..58CA67 stores the native camera/context mask here.
     // A zero mask suppresses the stock HUD, including during rear view.
-    return IsValid() && GameMemory::IsReadable(m_pNativeHud, game::layout::HudPresentationExtent) && (
-               game::GetField<std::uint32_t>(m_pNativeHud, game::layout::HudCameraMask) | game::GetField<std::uint32_t>(
+    return IsValid() && GameMemory::IsReadable(m_pNativeHud, mw05::layout::HudPresentationExtent) && (
+               mw05::GetField<std::uint32_t>(m_pNativeHud, mw05::layout::HudCameraMask) | mw05::GetField<std::uint32_t>(
                    m_pNativeHud,
-                   game::layout::HudContextMask
+                   mw05::layout::HudContextMask
                )) != 0u;
 }
 
@@ -576,37 +575,37 @@ native::HudWidgetArray* CHudWidgetArray::GetNativeObject() const
 
 CHudGenericMessage CHudWidgetArray::GetGenericMessage() const
 {
-    return CHudGenericMessage(static_cast<native::HudGenericMessage*>(GetWidget(game::layout::HudGenericMessage)));
+    return CHudGenericMessage(static_cast<native::HudGenericMessage*>(GetWidget(mw05::layout::HudGenericMessage)));
 }
 
 CHudPursuitBoard CHudWidgetArray::GetPursuitBoard() const
 {
-    return CHudPursuitBoard(static_cast<native::HudPursuitBoard*>(GetWidget(game::layout::HudPursuitBoard)));
+    return CHudPursuitBoard(static_cast<native::HudPursuitBoard*>(GetWidget(mw05::layout::HudPursuitBoard)));
 }
 
 bool CHudWidgetArray::SetPursuitHeat(float heat) const
 {
-    return CHudHeatMeter(static_cast<native::HudHeatMeter*>(GetWidget(game::layout::HudHeatMeter))).
+    return CHudHeatMeter(static_cast<native::HudHeatMeter*>(GetWidget(mw05::layout::HudHeatMeter))).
     SetPursuitHeat(heat);
 }
 
 CHudBustedMeter CHudWidgetArray::GetBustedMeter() const
 {
-    return CHudBustedMeter(static_cast<native::HudBustedMeter*>(GetWidget(game::layout::HudBustedMeter)));
+    return CHudBustedMeter(static_cast<native::HudBustedMeter*>(GetWidget(mw05::layout::HudBustedMeter)));
 }
 
 CHudGetAwayMeter CHudWidgetArray::GetGetAwayMeter() const
 {
-    return CHudGetAwayMeter(static_cast<native::HudGetAwayMeter*>(GetWidget(game::layout::HudGetAwayMeter)));
+    return CHudGetAwayMeter(static_cast<native::HudGetAwayMeter*>(GetWidget(mw05::layout::HudGetAwayMeter)));
 }
 
 void* CHudWidgetArray::GetWidget(std::size_t nOffset) const
 {
-    if (!IsValid() || nOffset + sizeof(void*) > game::layout::HudWidgetPointerExtent)
+    if (!IsValid() || nOffset + sizeof(void*) > mw05::layout::HudWidgetPointerExtent)
     {
         return nullptr;
     }
-    void* pWidget = game::GetField<void*>(m_pNativeHud, nOffset);
+    void* pWidget = mw05::GetField<void*>(m_pNativeHud, nOffset);
     return GameMemory::IsReadable(pWidget) ? pWidget : nullptr;
 }
 } // namespace cpa::nfs

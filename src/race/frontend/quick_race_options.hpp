@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/calling_conventions.hpp"
+#include "platform/sdk.hpp"
 namespace cpa::nfs
 {
 // Hooks native Quick Race option setup; delegates custom row creation to the
@@ -12,7 +12,7 @@ public:
     bool Install(void (*populate)(void* screen));
 
 private:
-    static void CPA_FASTCALL Select(void* screen, void*, int index);
+    static void NFSMW_FASTCALL Select(void* screen, void*, int index);
 
     static CQuickRaceOptions* s_instance;
     void (*m_populate)(void* screen) = nullptr;

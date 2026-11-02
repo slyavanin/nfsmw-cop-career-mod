@@ -3,18 +3,15 @@
 #include "physics/collision_filters.hpp"
 #include "physics/rigid_body.hpp"
 #include "physics/physics_system.hpp"
-#include "platform/mw05/constants.hpp"
-#include "platform/x86.hpp"
+#include <NFSMWSDK/Game.MW05/Constants.h>
+#include "platform/sdk.hpp"
 #include "platform/platform_constants.hpp"
 
 #include <cmath>
 #include <cstring>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "ui/language/language.hpp"
 
 namespace cpa::nfs
@@ -47,7 +44,7 @@ void ClearCollisionCache(native::WCollider* collider)
 
 bool (*CameraBarrierEnabled)() = nullptr;
 
-bool CPA_FASTCALL CorrectCamera(
+bool NFSMW_FASTCALL CorrectCamera(
     native::CameraCollision* camera,
     void*,
     native::CameraVector* position,
@@ -88,7 +85,7 @@ bool CPA_FASTCALL CorrectCamera(
     return result;
 }
 
-int CPA_FASTCALL QueryCameraWorld(
+int NFSMW_FASTCALL QueryCameraWorld(
     WorldCollisionQuery* query,
     void*,
     CollisionSegment* segment,
@@ -113,14 +110,14 @@ int CPA_FASTCALL QueryCameraWorld(
 
 bool CPhysicsSystem::HasDirectViewBetween(const Vector3& origin, const Vector3& destination) const
 {
-    const Vector3 from{origin.x, origin.y + game::world_collision::DriverHeightMeters, origin.z};
-    const Vector3 to{destination.x, destination.y + game::world_collision::DriverHeightMeters, destination.z};
+    const Vector3 from{origin.x, origin.y + mw05::world_collision::DriverHeightMeters, origin.z};
+    const Vector3 to{destination.x, destination.y + mw05::world_collision::DriverHeightMeters, destination.z};
     return WorldCollisionQueryView::Trace(
                from,
                to,
                0,
-               game::world_collision::VisibilityMask,
-               game::world_collision::VisibilityQueryMode
+               mw05::world_collision::VisibilityMask,
+               mw05::world_collision::VisibilityQueryMode
            ) == 0;
 }
 
@@ -133,15 +130,15 @@ bool CPhysicsSystem::HasDirectViewOf(const IVehicleView& observer, const IVehicl
 
 bool CPlayerBarrierFilter::IsSupported()
 {
-    using namespace game::address::function;
-    return GameMemory::MatchesCode(SimableGetRigidBody, profile::kExpectedSimableGetRigidBody) &&
-           GameMemory::MatchesCode(RigidBodyGetSimable, profile::kExpectedRigidBodyGetSimable) &&
-           GameMemory::MatchesCode(InitializeRigidBodyExclusionMask, profile::kExpectedInitializeRigidBodyExclusionMask)
+    using namespace mw05::address::function;
+    return GameMemory::MatchesCode(SimableGetRigidBody, mw05::profile::kExpectedSimableGetRigidBody) &&
+           GameMemory::MatchesCode(RigidBodyGetSimable, mw05::profile::kExpectedRigidBodyGetSimable) &&
+           GameMemory::MatchesCode(InitializeRigidBodyExclusionMask, mw05::profile::kExpectedInitializeRigidBodyExclusionMask)
            && GameMemory::MatchesCode(
                InitializeWorldColliderExclusionMask,
-               profile::kExpectedInitializeWorldColliderExclusionMask
-           ) && GameMemory::MatchesCode(FilterWorldCollisionInstance, profile::kExpectedFilterWorldCollisionInstance) &&
-           GameMemory::MatchesCode(ClearWorldColliderCache, profile::kExpectedClearWorldColliderCache);
+               mw05::profile::kExpectedInitializeWorldColliderExclusionMask
+           ) && GameMemory::MatchesCode(FilterWorldCollisionInstance, mw05::profile::kExpectedFilterWorldCollisionInstance) &&
+           GameMemory::MatchesCode(ClearWorldColliderCache, mw05::profile::kExpectedClearWorldColliderCache);
 }
 
 bool CPlayerBarrierFilter::Apply(const ISimableView& currentPlayer)
@@ -234,14 +231,14 @@ bool CCameraBarrierFilter::Install(bool (*enabled)())
         return true;
     }
     if (!enabled || !CPlayerBarrierFilter::IsSupported() || !GameMemory::MatchesCode(
-            game::address::function::CorrectCameraCollision,
-            profile::kExpectedCorrectCameraCollision
+            mw05::address::function::CorrectCameraCollision,
+            mw05::profile::kExpectedCorrectCameraCollision
         ) || !GameMemory::MatchesCode(
-            game::address::function::QueryWorldCollision,
-            profile::kExpectedQueryWorldCollision
+            mw05::address::function::QueryWorldCollision,
+            mw05::profile::kExpectedQueryWorldCollision
         ) || !GameMemory::MatchesCode(
-            game::address::function::CameraColliderAccess,
-            profile::kExpectedCameraColliderAccess
+            mw05::address::function::CameraColliderAccess,
+            mw05::profile::kExpectedCameraColliderAccess
         ))
     {
         return false;
@@ -268,22 +265,22 @@ bool CCameraBarrierFilter::Install(bool (*enabled)())
         return GameMemory::IsExecutableAddress(call) && GameMemory::IsReadable(call, x86::RelativeBranchSize) &&
                std::memcmp(call, patch.expected, x86::RelativeBranchSize) == 0;
     };
-    for (auto address : game::address::callsite::CorrectCameraCollision)
+    for (auto address : mw05::address::callsite::CorrectCameraCollision)
     {
         if (!prepare(
             address,
-            game::address::function::CorrectCameraCollision,
+            mw05::address::function::CorrectCameraCollision,
             reinterpret_cast<const void*>(&CorrectCamera)
         ))
         {
             return false;
         }
     }
-    for (auto address : game::address::callsite::CameraWorldCollision)
+    for (auto address : mw05::address::callsite::CameraWorldCollision)
     {
         if (!prepare(
             address,
-            game::address::function::QueryWorldCollision,
+            mw05::address::function::QueryWorldCollision,
             reinterpret_cast<const void*>(&QueryCameraWorld)
         ))
         {

@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "platform/calling_conventions.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa
 {
@@ -88,14 +88,14 @@ private:
         bool missingLogged = false;
     };
 
-    static void* CPA_CDECL HookCreateResourceFile(
+    static void* NFSMW_CDECL HookCreateResourceFile(
         const char* path,
         std::uint32_t phase,
         std::uint32_t memoryClass,
         std::uint32_t fileOffset,
         std::uint32_t sizeOverride
     );
-    static void CPA_CDECL OnResourceReady(void* context);
+    static void NFSMW_CDECL OnResourceReady(void* context);
 
     void QueueFollowers(const char* nativePath, std::uint32_t phase, std::uint32_t memoryClass);
     bool QueueResource(

@@ -1,17 +1,15 @@
-#include "platform/mw05/race_hooks.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/RaceHooks.h>
 #include "platform/logger.hpp"
-#include "platform/x86.hpp"
+#include "platform/sdk.hpp"
 #include "game/game_hook_installer.hpp"
 
 #include <cstring>
 
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::hooks
 {
-using namespace cpa::profile;
+using namespace mw05::profile;
 
 bool GameHookInstaller::InstallOffRoadPerpetratorGuard()
 {
@@ -19,10 +17,10 @@ bool GameHookInstaller::InstallOffRoadPerpetratorGuard()
     {
         return true;
     }
-    constexpr auto site = game::address::callsite::OffRoadTargetInterfaces;
+    constexpr auto site = mw05::address::callsite::OffRoadTargetInterfaces;
     auto* code = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(site));
     auto* fallback = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::callsite::OffRoadDirectionReturn
+        mw05::address::callsite::OffRoadDirectionReturn
     ));
     if (!GameMemory::IsExecutableAddress(code) || !
         GameMemory::IsReadable(code, sizeof(kExpectedOffRoadTargetInterfaces)) || std::memcmp(
@@ -47,7 +45,7 @@ bool GameHookInstaller::InstallOffRoadPerpetratorGuard()
 
     constexpr std::size_t originalSize = sizeof(kExpectedOffRoadTargetInterfaces);
     constexpr std::size_t nullOffset = kOffRoadNullGuardSize + originalSize + x86::RelativeBranchSize;
-    constexpr std::size_t stubSize = nullOffset + sizeof(game::mw05::RaceHooks::OffRoadNullTargetReturnCode) +
+    constexpr std::size_t stubSize = nullOffset + sizeof(mw05::abi::RaceHooks::OffRoadNullTargetReturnCode) +
                                      x86::RelativeBranchSize;
     auto* stub = static_cast<std::uint8_t*>(VirtualAlloc(
         nullptr,
@@ -65,15 +63,15 @@ bool GameHookInstaller::InstallOffRoadPerpetratorGuard()
     std::memcpy(stub + kOffRoadNullGuardSize, kExpectedOffRoadTargetInterfaces, originalSize);
     CodePatcher::WriteRelativeJump(
         stub + kOffRoadNullGuardSize + originalSize,
-        reinterpret_cast<void*>(GameMemory::Rebase(game::address::callsite::OffRoadTargetContinuation))
+        reinterpret_cast<void*>(GameMemory::Rebase(mw05::address::callsite::OffRoadTargetContinuation))
     );
     std::memcpy(
         stub + nullOffset,
-        game::mw05::RaceHooks::OffRoadNullTargetReturnCode,
-        sizeof(game::mw05::RaceHooks::OffRoadNullTargetReturnCode)
+        mw05::abi::RaceHooks::OffRoadNullTargetReturnCode,
+        sizeof(mw05::abi::RaceHooks::OffRoadNullTargetReturnCode)
     );
     CodePatcher::WriteRelativeJump(
-        stub + nullOffset + sizeof(game::mw05::RaceHooks::OffRoadNullTargetReturnCode),
+        stub + nullOffset + sizeof(mw05::abi::RaceHooks::OffRoadNullTargetReturnCode),
         fallback
     );
     FlushInstructionCache(GetCurrentProcess(), stub, stubSize);
@@ -99,7 +97,7 @@ bool GameHookInstaller::InstallRacerDriveTaskArrestHook()
     {
         return true;
     }
-    const auto original = GameMemory::Rebase(game::address::function::RacerDriveTaskUpdate);
+    const auto original = GameMemory::Rebase(mw05::address::function::RacerDriveTaskUpdate);
     const auto* code = reinterpret_cast<const std::uint8_t*>(original);
     if (!GameMemory::IsExecutableAddress(code) || !GameMemory::IsReadable(
             code,
@@ -115,7 +113,7 @@ bool GameHookInstaller::InstallRacerDriveTaskArrestHook()
     }
     const auto replacement = reinterpret_cast<std::uintptr_t>(m_callbacks.HookRacerDriveTaskUpdate);
     if (!CodePatcher::Patch(
-        game::address::callsite::RacerDriveTaskUpdateSlot,
+        mw05::address::callsite::RacerDriveTaskUpdateSlot,
         reinterpret_cast<const std::uint8_t*>(&original),
         reinterpret_cast<const std::uint8_t*>(&replacement),
         sizeof(replacement),
@@ -136,7 +134,7 @@ bool GameHookInstaller::InstallVehicleForceStopOffHook()
     {
         return true;
     }
-    constexpr auto address = game::address::function::VehicleForceStopOff;
+    constexpr auto address = mw05::address::function::VehicleForceStopOff;
     constexpr auto size = sizeof(kExpectedVehicleForceStopOffPrologue);
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(address));
     if (!GameMemory::IsExecutableAddress(target) || !GameMemory::MatchesBytes(
@@ -178,7 +176,7 @@ bool GameHookInstaller::InstallKnockoutRacerDetour()
     {
         return true;
     }
-    constexpr auto address = game::address::function::KnockoutRacer;
+    constexpr auto address = mw05::address::function::KnockoutRacer;
     constexpr std::size_t size = sizeof(kExpectedKnockoutRacerPrologue);
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(address));
     if (!GameMemory::IsExecutableAddress(target) || !GameMemory::MatchesBytes(
@@ -218,14 +216,14 @@ bool GameHookInstaller::InstallNotifyRaceFinishedDetour()
     {
         return true;
     }
-    auto* getRaceType = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::GetRaceType));
+    auto* getRaceType = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::GetRaceType));
     if (!GameMemory::MatchesBytes(getRaceType, kExpectedGetRaceTypePrologue))
     {
         NFSLogWarning("race type resolver signature mismatch; " "police Sprint/Circuit rules disabled");
         return false;
     }
 
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::NotifyRaceFinished));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::NotifyRaceFinished));
     constexpr std::size_t stolenSize = sizeof(kExpectedNotifyRaceFinishedPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedNotifyRaceFinishedPrologue, stolenSize))
     {
@@ -256,7 +254,7 @@ bool GameHookInstaller::InstallRacerBustedUpdateRanksHook()
         return true;
     }
 
-    const auto original = GameMemory::Rebase(game::address::function::RaceStatusUpdateRanks);
+    const auto original = GameMemory::Rebase(mw05::address::function::RaceStatusUpdateRanks);
     const auto* originalCode = reinterpret_cast<const std::uint8_t*>(original);
     if (!GameMemory::IsExecutableAddress(originalCode) || !GameMemory::IsReadable(
             originalCode,
@@ -271,7 +269,7 @@ bool GameHookInstaller::InstallRacerBustedUpdateRanksHook()
         return false;
     }
 
-    constexpr auto address = game::address::callsite::RacerBustedUpdateRanks;
+    constexpr auto address = mw05::address::callsite::RacerBustedUpdateRanks;
     std::uint8_t replacement[x86::RelativeBranchSize] = {x86::JumpRelative};
     const auto displacement = reinterpret_cast<std::intptr_t>(m_callbacks.HookRacerBustedUpdateRanks) - static_cast<
                                   std::intptr_t>(GameMemory::Rebase(address) + sizeof(replacement));

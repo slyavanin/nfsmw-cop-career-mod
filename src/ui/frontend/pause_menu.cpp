@@ -4,10 +4,9 @@
 #include "ui/feng/frontend_screen.hpp"
 #include "ui/feng/feng_manager.hpp"
 #include "game/game.hpp"
-#include "platform/function_detour.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/pause_menu.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMWSDK/Game.MW05/Abi/PauseMenu.h>
 
 #include <array>
 #include <cstdio>
@@ -17,13 +16,13 @@ namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::PauseMenu;
+using Profile = mw05::abi::PauseMenu;
 using Screen = native::IconScroller;
-using Notify = void(CPA_THISCALL*)(Screen*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
-using Refresh = void(CPA_THISCALL*)(Screen*);
+using Notify = void(NFSMW_THISCALL*)(Screen*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
+using Refresh = void(NFSMW_THISCALL*)(Screen*);
 FunctionDetour buildHook;
-std::array<void*, game::slot::FrontendScreenVirtualCount> screenTable{};
-std::array<void*, game::slot::IconOptionVirtualCount> optionTable{};
+std::array<void*, mw05::slot::FrontendScreenVirtualCount> screenTable{};
+std::array<void*, mw05::slot::IconOptionVirtualCount> optionTable{};
 Notify originalNotify = nullptr;
 Refresh originalRefresh = nullptr;
 constexpr char Package[] = "Pause_Main.fng";
@@ -43,7 +42,7 @@ void Present(Screen* screen)
     char text[128]{};
     const auto& language = *g_pGame->pUI->pLanguage;
     const char* label = "Leave pursuit";
-    if (language.IsLanguage(game::frontend_language::Russian) && language.EncodeText(
+    if (language.IsLanguage(mw05::frontend_language::Russian) && language.EncodeText(
             L"Выйти из погони",
             text,
             sizeof(text)
@@ -54,13 +53,13 @@ void Present(Screen* screen)
     IconScrollerView(screen).GetPrimaryText().SetText(label);
 }
 
-void CPA_FASTCALL RefreshPause(Screen* screen, void*)
+void NFSMW_FASTCALL RefreshPause(Screen* screen, void*)
 {
     originalRefresh(screen);
     Present(screen);
 }
 
-void CPA_FASTCALL NotifyPause(
+void NFSMW_FASTCALL NotifyPause(
     Screen* screen,
     void*,
     std::uint32_t message,
@@ -69,14 +68,14 @@ void CPA_FASTCALL NotifyPause(
     std::uint32_t param2
 )
 {
-    if (IsSelected(screen) && (message == game::feng_message::PadAccept || message == game::feng_message::ButtonPressed))
+    if (IsSelected(screen) && (message == mw05::feng_message::PadAccept || message == mw05::feng_message::ButtonPressed))
     {
         const IconScrollerView view(screen);
         if (view.IsAcceptEnabled() && view.GetCurrentOption().CanActivate() && g_pGame->pPursuit->RequestLeavePursuit())
         {
             // Use the native Back/resume animation and unpause message. Never
             // forward this option's Accept to the stock quit-game action.
-            originalNotify(screen, game::feng_message::PadBack, nullptr, 0u, 0u);
+            originalNotify(screen, mw05::feng_message::PadBack, nullptr, 0u, 0u);
         }
         return;
     }
@@ -84,7 +83,7 @@ void CPA_FASTCALL NotifyPause(
     // ExitComplete can destroy the screen. RefreshPause owns label updates.
 }
 
-std::uint32_t CPA_FASTCALL ReactLeave(
+std::uint32_t NFSMW_FASTCALL ReactLeave(
     native::IconOption*,
     void*,
     const char*,
@@ -103,7 +102,7 @@ void AddLeaveOption(Screen* screen)
     {
         return;
     }
-    if (!GameMemory::IsReadable(screen, game::layout::IconScrollerNextOptionIndex + sizeof(unsigned)))
+    if (!GameMemory::IsReadable(screen, mw05::layout::IconScrollerNextOptionIndex + sizeof(unsigned)))
     {
         return;
     }
@@ -123,13 +122,13 @@ void AddLeaveOption(Screen* screen)
     {
         return;
     }
-    const auto index = game::GetField<unsigned>(screen, game::layout::IconScrollerNextOptionIndex);
+    const auto index = mw05::GetField<unsigned>(screen, mw05::layout::IconScrollerNextOptionIndex);
     if (index < 1u || index > 32u)
     {
         return;
     }
-    using Hash = std::uint32_t(CPA_CDECL*)(const char*);
-    const auto hash = GameMemory::GetRebasedFunction<Hash>(game::address::function::FEHashUpper);
+    using Hash = std::uint32_t(NFSMW_CDECL*)(const char*);
+    const auto hash = GameMemory::GetRebasedFunction<Hash>(mw05::address::function::FEHashUpper);
     char nameBuffer[32]{};
     std::snprintf(nameBuffer, sizeof(nameBuffer), "option_%u", index);
     const auto targetHash = hash(nameBuffer);
@@ -162,7 +161,7 @@ void AddLeaveOption(Screen* screen)
     NFSLog("police pause menu: leave-pursuit option inserted first");
 }
 
-void CPA_FASTCALL BuildPause(Screen* screen, void*)
+void NFSMW_FASTCALL BuildPause(Screen* screen, void*)
 {
     // Insert before the stock builder assigns option_N objects and carousel
     // coordinates. Reordering links afterwards can mismatch icons and actions.
@@ -179,9 +178,8 @@ bool InstallPolicePauseMenu()
     }
     // The base IconOption destructor does not free storage. Use the same
     // deleting destructor as the existing custom MainMenu options.
-    const auto destructor = GameMemory::Rebase(game::address::function::DestroyMainMenuIconOption);
-    static constexpr std::uint8_t destructorSignature[] = {0x56, 0x8B, 0xF1, 0xE8, 0x18, 0, 0, 0};
-    if (!GameMemory::MatchesCode(game::address::function::DestroyMainMenuIconOption, destructorSignature))
+    const auto destructor = GameMemory::Rebase(mw05::address::function::DestroyMainMenuIconOption);
+    if (!GameMemory::MatchesCode(mw05::address::function::DestroyMainMenuIconOption, Profile::DestroyIconOptionSignature))
     {
         return false;
     }

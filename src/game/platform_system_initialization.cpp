@@ -3,12 +3,12 @@
 
 #include "audio/audio_constants.hpp"
 #include "career/frontend/police_garage.hpp"
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 #include "platform/logger.hpp"
 #include "game/settings.hpp"
 #include "physics/collision_filters.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "platform/runtime_constants.hpp"
 
 #include <algorithm>
@@ -19,7 +19,7 @@
 namespace cpa::runtime
 {
 using namespace cpa::hooks;
-using namespace cpa::profile;
+using namespace mw05::profile;
 
 bool CPlatformSystem::InstallFinalAudioSnapshotHook()
 {
@@ -108,7 +108,7 @@ void CPlatformSystem::ApplyConfiguration(const Settings& settings)
 bool CPlatformSystem::ValidateRacerHeatCapability()
 {
     const auto* setter = reinterpret_cast<const std::uint8_t*>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::function::SetPerpetratorHeat
+        mw05::address::function::SetPerpetratorHeat
     ));
     if (!g_pGame->pPlatform->pMemory->IsReadable(setter, sizeof(kExpectedSetPerpetratorHeatPrologue)) || std::memcmp(
             setter,

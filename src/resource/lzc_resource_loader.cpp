@@ -1,6 +1,6 @@
 #include "resource/lzc_resource_loader.hpp"
 #include "platform/logger.hpp"
-#include "platform/x86.hpp"
+#include "platform/sdk.hpp"
 
 #include <windows.h>
 
@@ -9,10 +9,8 @@
 #include <cstring>
 #include <vector>
 
-#include "platform/game_memory.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa
 {
@@ -72,7 +70,7 @@ CLzcResourceLoader::ResourceId CLzcResourceLoader::Register(const SDescriptor& d
     return index;
 }
 
-void* CPA_CDECL CLzcResourceLoader::HookCreateResourceFile(
+void* NFSMW_CDECL CLzcResourceLoader::HookCreateResourceFile(
     const char* path,
     std::uint32_t phase,
     std::uint32_t memoryClass,
@@ -93,7 +91,7 @@ void* CPA_CDECL CLzcResourceLoader::HookCreateResourceFile(
     return resource;
 }
 
-void CPA_CDECL CLzcResourceLoader::OnResourceReady(void* context)
+void NFSMW_CDECL CLzcResourceLoader::OnResourceReady(void* context)
 {
     auto* runtime = static_cast<SRuntime*>(context);
     if (!runtime || !runtime->owner || runtime->index >= runtime->owner->m_resourceCount)

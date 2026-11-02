@@ -1,7 +1,6 @@
 #include "ui/controls/icon_scroller_controller.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -10,7 +9,7 @@ IconScrollerControllerView IconScrollerControllerView::CreateFromScreen(native::
     return IconScrollerControllerView(
         screen
             ? reinterpret_cast<native::IconScrollerController*>(
-                reinterpret_cast<std::uint8_t*>(screen) + game::layout::IconScrollerController)
+                reinterpret_cast<std::uint8_t*>(screen) + mw05::layout::IconScrollerController)
             : nullptr
     );
 }
@@ -19,14 +18,14 @@ native::IconScroller* IconScrollerControllerView::GetScreen() const
 {
     return m_object
                ? reinterpret_cast<native::IconScroller*>(
-                   reinterpret_cast<std::uint8_t*>(m_object) - game::layout::IconScrollerController)
+                   reinterpret_cast<std::uint8_t*>(m_object) - mw05::layout::IconScrollerController)
                : nullptr;
 }
 
 bool IconScrollerControllerView::ReadCurrentIndex(std::uint32_t& index) const
 {
-    using Get = std::uint32_t(CPA_THISCALL*)(native::IconScrollerController*);
-    const auto get = GameMemory::GetRebasedFunction<Get>(game::address::function::IconScrollerGetCurrentOptionIndex);
+    using Get = std::uint32_t(NFSMW_THISCALL*)(native::IconScrollerController*);
+    const auto get = GameMemory::GetRebasedFunction<Get>(mw05::address::function::IconScrollerGetCurrentOptionIndex);
     if (!GameMemory::IsReadable(m_object) || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(get)))
     {
         return false;

@@ -1,11 +1,9 @@
 #include "vehicle/spikeable.hpp"
 #include "platform/logger.hpp"
 #include "race/racer_tire_damage.hpp"
-#include "platform/mw05/racer_tire_damage.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/RacerTireDamage.h>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 #include "game/game.hpp"
 #include "vehicle/vehicle.hpp"
 #include "vehicle/vehicle_suspension.hpp"
@@ -19,7 +17,7 @@ namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::RacerTireDamage;
+using Profile = mw05::abi::RacerTireDamage;
 // Installed PE32: 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 // AIPerpVehicle IVehicleAI tables 8922B8/892640, slots 38/39.
 // 415E50 selects physics mode 2; 415E80 changes 2 to 1 and transfers
@@ -56,7 +54,7 @@ bool ShouldUseFullPhysics(const IVehicleView& vehicle)
     });
 }
 
-void CPA_THISCALL EnableSimplePhysics(void* nativeAI)
+void NFSMW_THISCALL EnableSimplePhysics(void* nativeAI)
 {
     const IVehicleAIView ai(static_cast<native::IVehicleAI*>(nativeAI));
     if (ShouldUseFullPhysics(ai.GetVehicle()))

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "ui/hud/hud_widgets.hpp"
 
 #include <cstddef>

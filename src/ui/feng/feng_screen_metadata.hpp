@@ -1,6 +1,6 @@
 #pragma once
-#include "platform/mw05/types.hpp"
-#include "platform/mw05/feng_screen_factory.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Types/FEngScreenFactory.h>
 
 namespace cpa::nfs
 {
@@ -13,8 +13,8 @@ public:
     }
 
     bool IsValid() const;
-    FEngScreenFactoryRecord* GetFactory() const;
-    void SetFactory(FEngScreenFactoryRecord* factory) const;
+    native::FEngScreenFactoryRecord* GetFactory() const;
+    void SetFactory(native::FEngScreenFactoryRecord* factory) const;
     native::FrontendScreen* GetScreen() const;
     void SetScreen(native::FrontendScreen* screen) const;
 

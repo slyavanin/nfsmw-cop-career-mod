@@ -1,28 +1,27 @@
 #include "vehicle/car/pvehicle_attributes.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/car_model_attributes.hpp"
-#include "platform/mw05/vehicle_customization.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMWSDK/Game.MW05/Abi/CarModelAttributes.h>
+#include <NFSMWSDK/Game.MW05/Abi/VehicleCustomization.h>
 
 namespace cpa::nfs
 {
-using Profile = game::mw05::CarModelAttributes;
+using Profile = mw05::abi::CarModelAttributes;
 
 PVehicleAttributes::PVehicleAttributes(std::uint32_t key)
 {
     if (!GameMemory::MatchesCode(
-            game::address::function::ConstructPVehicleAttributes,
+            mw05::address::function::ConstructPVehicleAttributes,
             Profile::ConstructPvehicleSignature
         ) || !GameMemory::MatchesCode(
-            game::address::function::DestroyAttributeInstance,
+            mw05::address::function::DestroyAttributeInstance,
             Profile::DestroyAttributeSignature
         ))
     {
         return;
     }
-    using Construct = void(CPA_THISCALL*)(void*, std::uint32_t, void*, unsigned);
-    GameMemory::GetRebasedFunction<Construct>(game::address::function::ConstructPVehicleAttributes)(
+    using Construct = void(NFSMW_THISCALL*)(void*, std::uint32_t, void*, unsigned);
+    GameMemory::GetRebasedFunction<Construct>(mw05::address::function::ConstructPVehicleAttributes)(
         m_storage.data(),
         key,
         nullptr,
@@ -37,23 +36,23 @@ PVehicleAttributes::~PVehicleAttributes()
     {
         return;
     }
-    using Destroy = void(CPA_THISCALL*)(void*);
-    GameMemory::GetRebasedFunction<Destroy>(game::address::function::DestroyAttributeInstance)(m_storage.data());
+    using Destroy = void(NFSMW_THISCALL*)(void*);
+    GameMemory::GetRebasedFunction<Destroy>(mw05::address::function::DestroyAttributeInstance)(m_storage.data());
 }
 
 bool PVehicleAttributes::ReadModelNameHash(std::uint32_t& hash) const
 {
-    using Layout = game::mw05::VehicleCustomization;
-    if (!m_constructed || !game::GetField<void*>(m_storage.data(), Layout::AttributeCollection))
+    using Layout = mw05::abi::VehicleCustomization;
+    if (!m_constructed || !mw05::GetField<void*>(m_storage.data(), Layout::AttributeCollection))
     {
         return false;
     }
-    auto* data = game::GetField<void*>(m_storage.data(), Layout::AttributeData);
+    auto* data = mw05::GetField<void*>(m_storage.data(), Layout::AttributeData);
     if (!GameMemory::IsReadable(data, Layout::AttributeDataExtent))
     {
         return false;
     }
-    auto* model = game::GetField<void*>(data, Layout::ModelName);
+    auto* model = mw05::GetField<void*>(data, Layout::ModelName);
     if (!GameMemory::IsReadable(model, 4) || !GameMemory::MatchesCode(
             Layout::ModelNameHash,
             Layout::ModelNameHashSignature
@@ -61,7 +60,7 @@ bool PVehicleAttributes::ReadModelNameHash(std::uint32_t& hash) const
     {
         return false;
     }
-    using Hash = std::uint32_t(CPA_CDECL*)(const void*);
+    using Hash = std::uint32_t(NFSMW_CDECL*)(const void*);
     hash = GameMemory::GetRebasedFunction<Hash>(Layout::ModelNameHash)(model);
     return true;
 }

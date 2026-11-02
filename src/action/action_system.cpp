@@ -1,8 +1,10 @@
+#include "platform/sdk.hpp"
 #include "action/action_system.hpp"
-#include "platform/mw05/action.hpp"
-#include "platform/mw05/action_registry.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/Action.h>
+#include "action/action_hooks.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/ActionRegistry.h>
 #include "action/native_settings.hpp"
-#include "platform/mw05/action_settings.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/ActionSettings.h>
 
 #include <algorithm>
 #include <utility>
@@ -11,7 +13,7 @@ namespace cpa
 {
 EAction CActionSystem::RegisterAction(ActionDefinition definition)
 {
-    if (m_registrationClosed || definition.name.empty() || definition.name.size() >= nfs::action_settings::kNameCapacity ||
+    if (m_registrationClosed || definition.name.empty() || definition.name.size() >= mw05::abi::action_settings::kNameCapacity ||
         definition.name.find('\0') != std::string::npos || definition.context.empty() ||
         static_cast<std::uint32_t>(definition.key) == 0 ||
         static_cast<std::uint32_t>(definition.key) > 255 ||
@@ -30,7 +32,7 @@ EAction CActionSystem::RegisterAction(ActionDefinition definition)
                    action.definition.russianLabel == definition.russianLabel ? action.id : EAction::NULL_ACTION;
         }
     }
-    if (m_actions.size() == nfs::action_registry::kMaxAddedActions)
+    if (m_actions.size() == mw05::abi::action_registry::kMaxAddedActions)
     {
         return EAction::NULL_ACTION;
     }

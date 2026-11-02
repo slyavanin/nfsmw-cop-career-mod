@@ -3,8 +3,8 @@
 #include "ui/controls/icon_option.hpp"
 #include "ui/controls/grid_menu.hpp"
 #include "ui/controls/menu_toggle.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/quick_race_options.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/QuickRaceOptions.h>
 
 #include <array>
 #include <cstddef>
@@ -34,14 +34,14 @@ private:
     struct MenuToggleBinding
     {
         MenuToggle descriptor;
-        std::array<std::uintptr_t, nfs::mw05::quick_race_options::VirtualCount> vtable{};
+        std::array<std::uintptr_t, mw05::abi::quick_race_options::VirtualCount> vtable{};
     };
-    static void CPA_FASTCALL OnMenuToggleReact(void* option, void*, const char*, std::uint32_t message);
-    static void CPA_FASTCALL OnMenuToggleRefresh(void* option, void*);
+    static void NFSMW_FASTCALL OnMenuToggleReact(void* option, void*, const char*, std::uint32_t message);
+    static void NFSMW_FASTCALL OnMenuToggleRefresh(void* option, void*);
     MenuToggleBinding* FindMenuToggle(void* option);
     // Stable storage outlives all native options; no screen/widget pointers retained.
     std::list<MenuToggleBinding> m_menuToggles;
-    std::array<std::uintptr_t, nfs::mw05::quick_race_options::VirtualCount> m_menuToggleVtable{};
+    std::array<std::uintptr_t, mw05::abi::quick_race_options::VirtualCount> m_menuToggleVtable{};
     bool m_menuTogglesReady = false;
 };
 } // namespace cpa::runtime

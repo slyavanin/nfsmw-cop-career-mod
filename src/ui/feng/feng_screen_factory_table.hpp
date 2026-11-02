@@ -1,6 +1,7 @@
 #pragma once
+#include "platform/sdk.hpp"
 
-#include "platform/mw05/feng_screen_factory.hpp"
+#include <NFSMWSDK/Game.MW05/Types/FEngScreenFactory.h>
 
 namespace cpa::nfs
 {
@@ -10,6 +11,6 @@ class FEngScreenFactoryTableView final
 {
 public:
     bool IsValid() const;
-    FEngScreenFactoryRecord* FindRecord(const char* packageName) const;
+    native::FEngScreenFactoryRecord* FindRecord(const char* packageName) const;
 };
 } // namespace cpa::nfs

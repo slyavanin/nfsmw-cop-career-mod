@@ -1,35 +1,35 @@
-#include "platform/mw05/racer_tire_damage.hpp"
-#include "platform/mw05/vehicle.hpp"
-#include "platform/mw05/ai.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/RacerTireDamage.h>
+#include <NFSMWSDK/Game.MW05/Abi/Vehicle.h>
+#include "ai/ai_catalog.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/AI.h>
 #include "vehicle/vehicle.hpp"
 #include "game/game.hpp"
 
 #include <cstddef>
 #include "core/numeric_constants.hpp"
 #include "core/text_constants.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMWSDK/Game.MW05/Constants.h>
 
 #include <cmath>
 #include <cstring>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 #include "ui/language/language.hpp"
 
 namespace cpa::nfs
 {
-using NFSPluginSDK::MW05::IVehicle;
-using NFSPluginSDK::MW05::ISimable;
-using NFSPluginSDK::MW05::IVehicleAI;
-using NFSPluginSDK::MW05::IPursuit;
-using NFSPluginSDK::MW05::AITarget;
+using NFSMWSDK::MW05::IVehicle;
+using NFSMWSDK::MW05::ISimable;
+using NFSMWSDK::MW05::IVehicleAI;
+using NFSMWSDK::MW05::IPursuit;
+using NFSMWSDK::MW05::AITarget;
 
 namespace
 {
-using GetInterfaceHandleFn = void*(CPA_CDECL*)();
-using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
+using GetInterfaceHandleFn = void*(NFSMW_CDECL*)();
+using FindInterfaceFn = void*(NFSMW_THISCALL*)(void*, void*);
 } // namespace
 
 ISimableView::ISimableView(NativeType* pNativeSimable) :
@@ -39,16 +39,16 @@ ISimableView::ISimableView(NativeType* pNativeSimable) :
 
 ISimableView ISimableView::GetPlayer()
 {
-    using GetPlayerFn = NativeType*(CPA_CDECL*)(int);
+    using GetPlayerFn = NativeType*(NFSMW_CDECL*)(int);
     const auto getPlayer = reinterpret_cast<GetPlayerFn>(GameMemory::Rebase(
-        game::address::function::GetPlayerGameElement
+        mw05::address::function::GetPlayerGameElement
     ));
     return ISimableView(getPlayer ? getPlayer(0) : nullptr);
 }
 
 bool ISimableView::IsValid() const
 {
-    return GameMemory::IsReadable(m_pNativeSimable, game::layout::ComObjectSize);
+    return GameMemory::IsReadable(m_pNativeSimable, mw05::layout::ComObjectSize);
 }
 
 ISimableView::NativeType* ISimableView::GetNativeObject() const
@@ -59,7 +59,7 @@ ISimableView::NativeType* ISimableView::GetNativeObject() const
 IVehicleView ISimableView::GetVehicle() const
 {
     auto* simable = GetNativeObject();
-    if (!GameMemory::IsReadable(simable, game::layout::ComObjectSize))
+    if (!GameMemory::IsReadable(simable, mw05::layout::ComObjectSize))
     {
         return {};
     }
@@ -69,10 +69,10 @@ IVehicleView ISimableView::GetVehicle() const
         return {};
     }
     const auto getHandle = reinterpret_cast<GetInterfaceHandleFn>(GameMemory::Rebase(
-        game::address::function::GetVehicleInterfaceHandle
+        mw05::address::function::GetVehicleInterfaceHandle
     ));
     const auto findInterface = reinterpret_cast<FindInterfaceFn>(GameMemory::Rebase(
-        game::address::function::FindInterface
+        mw05::address::function::FindInterface
     ));
     return IVehicleView(static_cast<IVehicle*>(findInterface(comObject, getHandle())));
 }
@@ -82,30 +82,30 @@ std::uint32_t ISimableView::GetHandle() const
     // Installed EXE 325304a2...: 0x67E8B5 passes ISimable+8 to 0x679720.
     // That constructor increments global 0x92C688 and registers (serial, ISimable).
     // This is a native serial, not an address or an invented salt layout.
-    return GameMemory::IsReadable(m_pNativeSimable, game::layout::SimableHandleExtent)
-               ? game::GetField<const std::uint32_t>(m_pNativeSimable, game::layout::SimableHandle)
+    return GameMemory::IsReadable(m_pNativeSimable, mw05::layout::SimableHandleExtent)
+               ? mw05::GetField<const std::uint32_t>(m_pNativeSimable, mw05::layout::SimableHandle)
                : 0;
 }
 
 bool ISimableView::RequestDespawn() const
 {
-    using KillFn = void(CPA_THISCALL*)(ISimable*);
-    const auto kill = GameMemory::GetVirtualFunction<KillFn>(m_pNativeSimable, game::slot::SimableKill);
-    const auto address = GameMemory::Rebase(game::address::function::SimableKill);
+    using KillFn = void(NFSMW_THISCALL*)(ISimable*);
+    const auto kill = GameMemory::GetVirtualFunction<KillFn>(m_pNativeSimable, mw05::slot::SimableKill);
+    const auto address = GameMemory::Rebase(mw05::address::function::SimableKill);
 
     const auto* code = reinterpret_cast<const void*>(address);
     if (reinterpret_cast<std::uintptr_t>(kill) != address || !GameMemory::IsExecutableAddress(code) || !
-        GameMemory::IsReadable(code, sizeof(game::mw05::Vehicle::SimableKillSignature)) || std::memcmp(
+        GameMemory::IsReadable(code, sizeof(mw05::abi::Vehicle::SimableKillSignature)) || std::memcmp(
             code,
-            game::mw05::Vehicle::SimableKillSignature,
-            sizeof(game::mw05::Vehicle::SimableKillSignature)
-        ) != 0 || !GameMemory::IsReadable(m_pNativeSimable, game::layout::SimableKilledExtent))
+            mw05::abi::Vehicle::SimableKillSignature,
+            sizeof(mw05::abi::Vehicle::SimableKillSignature)
+        ) != 0 || !GameMemory::IsReadable(m_pNativeSimable, mw05::layout::SimableKilledExtent))
     {
         return false;
     }
     // Native Kill marks Simable+0x1C, queues its owner with 0x676540,
     // and unregisters its activities. Destruction is left to the world manager.
-    if (!game::GetField<std::uint8_t>(m_pNativeSimable, game::layout::SimableKilled))
+    if (!mw05::GetField<std::uint8_t>(m_pNativeSimable, mw05::layout::SimableKilled))
     {
         kill(m_pNativeSimable);
     }
@@ -135,54 +135,54 @@ bool IVehicleAIView::IsPoliceUnit() const
         return false;
     }
     const void* table = *reinterpret_cast<void**>(ai);
-    return table == reinterpret_cast<void*>(GameMemory::Rebase(game::address::vtable::AiCopCarVehicleInterface)) ||
-           table == reinterpret_cast<void*>(GameMemory::Rebase(game::address::vtable::AiHelicopter));
+    return table == reinterpret_cast<void*>(GameMemory::Rebase(mw05::address::vtable::AiCopCarVehicleInterface)) ||
+           table == reinterpret_cast<void*>(GameMemory::Rebase(mw05::address::vtable::AiHelicopter));
 }
 
 bool IVehicleAIView::IsPoliceCar() const
 {
     auto* ai = GetNativeObject();
     return ai && *reinterpret_cast<void**>(ai) == reinterpret_cast<void*>(GameMemory::Rebase(
-               game::address::vtable::AiCopCarVehicleInterface
+               mw05::address::vtable::AiCopCarVehicleInterface
            ));
 }
 
 bool IVehicleAIView::HasGoal(AIGoal goal) const
 {
-    using Profile = game::mw05::AI;
+    using Profile = mw05::abi::AI;
     std::uint32_t hash = 0;
     return IsPoliceCar() &&
            GameMemory::MatchesCode(Profile::IsCurrentGoal, Profile::IsCurrentGoalSignature) &&
            GameMemory::IsReadable(m_pNativeAI, Profile::GoalName + sizeof(hash)) &&
-           game::mw05::GetHash(goal, hash) &&
-           game::GetField<std::uint32_t>(m_pNativeAI, Profile::GoalName) == hash;
+           GetHash(goal, hash) &&
+           mw05::GetField<std::uint32_t>(m_pNativeAI, Profile::GoalName) == hash;
 }
 
 bool IVehicleAIView::HasAction(AIAction action) const
 {
-    using Profile = game::mw05::AI;
+    using Profile = mw05::abi::AI;
     std::uint32_t hash = 0;
     if (!IsPoliceCar() ||
         !GameMemory::MatchesCode(Profile::IsCurrentAction, Profile::IsCurrentActionSignature) ||
         !GameMemory::IsReadable(m_pNativeAI, Profile::CurrentGoal + sizeof(void*)) ||
-        !game::mw05::GetHash(action, hash))
+        !GetHash(action, hash))
     {
         return false;
     }
-    auto* goal = game::GetField<void*>(m_pNativeAI, Profile::CurrentGoal);
+    auto* goal = mw05::GetField<void*>(m_pNativeAI, Profile::CurrentGoal);
     if (!GameMemory::IsReadable(goal, Profile::GoalCurrentAction + sizeof(void*)))
     {
         return false;
     }
-    auto* current = game::GetField<void*>(goal, Profile::GoalCurrentAction);
+    auto* current = mw05::GetField<void*>(goal, Profile::GoalCurrentAction);
     return GameMemory::IsReadable(current, Profile::ActionName + sizeof(hash)) &&
-           game::GetField<std::uint32_t>(current, Profile::ActionName) == hash;
+           mw05::GetField<std::uint32_t>(current, Profile::ActionName) == hash;
 }
 
 bool IVehicleAIView::ReadState(AIState& state) const
 {
     state = {};
-    using Profile = game::mw05::AI;
+    using Profile = mw05::abi::AI;
     if (!IsPoliceCar() ||
         !GameMemory::MatchesCode(Profile::IsCurrentGoal, Profile::IsCurrentGoalSignature) ||
         !GameMemory::MatchesCode(Profile::IsCurrentAction, Profile::IsCurrentActionSignature) ||
@@ -193,16 +193,16 @@ bool IVehicleAIView::ReadState(AIState& state) const
 
     // Follow the fields used by native IsCurrentAction. GetActionName returns
     // UCrc32 via a hidden output argument, not a uint32_t in EAX.
-    auto* goal = game::GetField<void*>(m_pNativeAI, Profile::CurrentGoal);
+    auto* goal = mw05::GetField<void*>(m_pNativeAI, Profile::CurrentGoal);
     state.goalAvailable = true;
     state.hasGoal = goal != nullptr;
-    state.goalHash = game::GetField<std::uint32_t>(m_pNativeAI, Profile::GoalName);
+    state.goalHash = mw05::GetField<std::uint32_t>(m_pNativeAI, Profile::GoalName);
     if (goal)
     {
-        state.goal = game::mw05::FindGoal(state.goalHash);
+        state.goal = FindGoal(state.goalHash);
         if (GameMemory::IsReadable(goal, Profile::GoalCurrentAction + sizeof(void*)))
         {
-            auto* action = game::GetField<void*>(goal, Profile::GoalCurrentAction);
+            auto* action = mw05::GetField<void*>(goal, Profile::GoalCurrentAction);
             state.hasAction = action != nullptr;
             if (!action)
             {
@@ -211,8 +211,8 @@ bool IVehicleAIView::ReadState(AIState& state) const
             else if (GameMemory::IsReadable(action, Profile::ActionName + sizeof(std::uint32_t)))
             {
                 state.actionAvailable = true;
-                state.actionHash = game::GetField<std::uint32_t>(action, Profile::ActionName);
-                state.action = game::mw05::FindAction(state.actionHash);
+                state.actionHash = mw05::GetField<std::uint32_t>(action, Profile::ActionName);
+                state.action = FindAction(state.actionHash);
             }
         }
     }
@@ -221,7 +221,7 @@ bool IVehicleAIView::ReadState(AIState& state) const
         state.actionAvailable = true;
     }
 
-    const CAITarget target(game::GetField<native::AITarget*>(m_pNativeAI, Profile::Target));
+    const CAITarget target(mw05::GetField<native::AITarget*>(m_pNativeAI, Profile::Target));
     state.targetKind = target.GetKind();
     state.positionAvailable = target.ReadPosition(state.targetPosition);
     if (state.targetKind == AITargetKind::Object)
@@ -241,19 +241,19 @@ bool IVehicleAIView::StartPatrol() const
 
 bool IVehicleAIView::EnableSimplePhysics() const
 {
-    using Profile = game::mw05::RacerTireDamage;
+    using Profile = mw05::abi::RacerTireDamage;
     if (!m_pNativeAI || !GameMemory::MatchesCode(Profile::EnableSimplePhysics, Profile::EnableSimplePhysicsSignature))
     {
         return false;
     }
-    GameMemory::GetRebasedFunction<void(CPA_THISCALL*)(void*)>(Profile::EnableSimplePhysics)(m_pNativeAI);
+    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*)>(Profile::EnableSimplePhysics)(m_pNativeAI);
     return true;
 }
 
 bool IVehicleAIView::DisableSimplePhysics() const
 {
-    using Profile = game::mw05::RacerTireDamage;
-    using Call = void(CPA_THISCALL*)(void*);
+    using Profile = mw05::abi::RacerTireDamage;
+    using Call = void(NFSMW_THISCALL*)(void*);
     const auto call = GameMemory::GetExecutableVirtualFunction<Call>(m_pNativeAI, Profile::DisableSimplePhysicsSlot);
     if (reinterpret_cast<std::uintptr_t>(call) != GameMemory::Rebase(Profile::DisableSimplePhysics) || !
         GameMemory::MatchesCode(Profile::DisableSimplePhysics, Profile::DisableSimplePhysicsSignature))
@@ -271,7 +271,7 @@ IPursuitAIView IVehicleAIView::GetPursuitAI() const
     return IPursuitAIView(
         IsPoliceCar()
             ? reinterpret_cast<native::IPursuitAI*>(
-                reinterpret_cast<std::uint8_t*>(m_pNativeAI) + game::layout::AiCopPursuitInterfaceDelta)
+                reinterpret_cast<std::uint8_t*>(m_pNativeAI) + mw05::layout::AiCopPursuitInterfaceDelta)
             : nullptr
     );
 }
@@ -279,8 +279,8 @@ IPursuitAIView IVehicleAIView::GetPursuitAI() const
 IPursuitView IVehicleAIView::GetPursuit() const
 {
     auto* ai = GetNativeObject();
-    using Function = IPursuit*(CPA_THISCALL*)(IVehicleAI*);
-    const auto function = GameMemory::GetVirtualFunction<Function>(ai, game::slot::VehiclePursuit);
+    using Function = IPursuit*(NFSMW_THISCALL*)(IVehicleAI*);
+    const auto function = GameMemory::GetVirtualFunction<Function>(ai, mw05::slot::VehiclePursuit);
     return IPursuitView(function ? function(ai) : nullptr);
 }
 
@@ -288,11 +288,11 @@ bool IVehicleAIView::ClearPursuitLink(
     bool& changed) const
 {
     changed = false;
-    if (!GameMemory::IsReadable(m_pNativeAI, game::layout::VehicleAiPursuit + sizeof(void*)))
+    if (!GameMemory::IsReadable(m_pNativeAI, mw05::layout::VehicleAiPursuit + sizeof(void*)))
     {
         return false;
     }
-    auto& pursuit = game::GetField<native::IPursuit*>(m_pNativeAI, game::layout::VehicleAiPursuit);
+    auto& pursuit = mw05::GetField<native::IPursuit*>(m_pNativeAI, mw05::layout::VehicleAiPursuit);
     changed = pursuit != nullptr;
     if (changed)
     {
@@ -304,26 +304,26 @@ bool IVehicleAIView::ClearPursuitLink(
 void IVehicleAIView::ClearPursuitLinkIf(
     native::IPursuit* expected) const
 {
-    if (GameMemory::IsReadable(m_pNativeAI, game::layout::VehicleAiPursuit + sizeof(void*))
-        && game::GetField<native::IPursuit*>(m_pNativeAI, game::layout::VehicleAiPursuit) == expected)
+    if (GameMemory::IsReadable(m_pNativeAI, mw05::layout::VehicleAiPursuit + sizeof(void*))
+        && mw05::GetField<native::IPursuit*>(m_pNativeAI, mw05::layout::VehicleAiPursuit) == expected)
     {
-        game::GetField<native::IPursuit*>(m_pNativeAI, game::layout::VehicleAiPursuit) = nullptr;
+        mw05::GetField<native::IPursuit*>(m_pNativeAI, mw05::layout::VehicleAiPursuit) = nullptr;
     }
 }
 
 CAITarget IVehicleAIView::GetTarget() const
 {
     auto* ai = GetNativeObject();
-    using Function = AITarget*(CPA_THISCALL*)(IVehicleAI*);
-    const auto function = GameMemory::GetVirtualFunction<Function>(ai, game::slot::LegacyGetTarget);
+    using Function = AITarget*(NFSMW_THISCALL*)(IVehicleAI*);
+    const auto function = GameMemory::GetVirtualFunction<Function>(ai, mw05::slot::LegacyGetTarget);
     return CAITarget(function ? function(ai) : nullptr);
 }
 
 IVehicleView IVehicleAIView::GetVehicle() const
 {
     auto* ai = GetNativeObject();
-    using Function = IVehicle*(CPA_THISCALL*)(IVehicleAI*);
-    const auto function = GameMemory::GetVirtualFunction<Function>(ai, game::slot::AiVehicle);
+    using Function = IVehicle*(NFSMW_THISCALL*)(IVehicleAI*);
+    const auto function = GameMemory::GetVirtualFunction<Function>(ai, mw05::slot::AiVehicle);
     return IVehicleView(function ? function(ai) : nullptr);
 }
 
@@ -349,24 +349,24 @@ IVehicleView::NativeType* IVehicleView::GetNativeObject() const
 
 ISimableView IVehicleView::GetSimable() const
 {
-    using Function = ISimable*(CPA_THISCALL*)(IVehicle*);
-    const auto function = GameMemory::GetVirtualFunction<Function>(m_pNativeVehicle, game::slot::VehicleGetSimable);
+    using Function = ISimable*(NFSMW_THISCALL*)(IVehicle*);
+    const auto function = GameMemory::GetVirtualFunction<Function>(m_pNativeVehicle, mw05::slot::VehicleGetSimable);
     return ISimableView(function ? function(m_pNativeVehicle) : nullptr);
 }
 
 const Vector3* IVehicleView::GetPosition() const
 {
     auto* vehicle = GetNativeObject();
-    using Function = const Vector3*(CPA_THISCALL*)(IVehicle*);
-    const auto function = GameMemory::GetVirtualFunction<Function>(vehicle, game::slot::VehiclePosition);
+    using Function = const Vector3*(NFSMW_THISCALL*)(IVehicle*);
+    const auto function = GameMemory::GetVirtualFunction<Function>(vehicle, mw05::slot::VehiclePosition);
     return function ? function(vehicle) : nullptr;
 }
 
 float IVehicleView::GetAbsoluteSpeed() const
 {
     auto* vehicle = GetNativeObject();
-    using Function = float(CPA_THISCALL*)(IVehicle*);
-    const auto function = GameMemory::GetExecutableVirtualFunction<Function>(vehicle, game::slot::VehicleAbsoluteSpeed);
+    using Function = float(NFSMW_THISCALL*)(IVehicle*);
+    const auto function = GameMemory::GetExecutableVirtualFunction<Function>(vehicle, mw05::slot::VehicleAbsoluteSpeed);
     return function ? std::fabs(function(vehicle)) : 0.0f;
 }
 
@@ -374,10 +374,10 @@ bool IVehicleView::GetPerformance(VehiclePerformance& performance) const
 {
     performance = {};
     auto* vehicle = GetNativeObject();
-    using Function = bool(CPA_THISCALL*)(IVehicle*, VehiclePerformance*);
-    const auto function = GameMemory::GetExecutableVirtualFunction<Function>(vehicle, game::slot::VehiclePerformance);
+    using Function = bool(NFSMW_THISCALL*)(IVehicle*, VehiclePerformance*);
+    const auto function = GameMemory::GetExecutableVirtualFunction<Function>(vehicle, mw05::slot::VehiclePerformance);
     if (!function || reinterpret_cast<std::uintptr_t>(function) == GameMemory::Rebase(
-            game::address::function::PureCall
+            mw05::address::function::PureCall
         ))
     {
         return false;
@@ -404,8 +404,8 @@ bool IVehicleView::ComputeHeading(Vector3& heading) const
 const char* IVehicleView::GetVehicleName() const
 {
     auto* vehicle = GetNativeObject();
-    using Function = const char*(CPA_THISCALL*)(IVehicle*);
-    const auto function = GameMemory::GetVirtualFunction<Function>(vehicle, game::slot::VehicleName);
+    using Function = const char*(NFSMW_THISCALL*)(IVehicle*);
+    const auto function = GameMemory::GetVirtualFunction<Function>(vehicle, mw05::slot::VehicleName);
     return function ? function(vehicle) : nullptr;
 }
 
@@ -482,7 +482,7 @@ const char* IVehicleView::GetDisplayName() const
         lstrcpyA(key, "CAR_NAME_");
         lstrcpynA(key + sizeof("CAR_NAME_") - 1, name, sizeof(key) - (sizeof("CAR_NAME_") - 1));
     }
-    std::uint32_t hash = game::string_hash::InitialValue;
+    std::uint32_t hash = mw05::string_hash::InitialValue;
     for (const char* p = key; *p; ++p)
     {
         unsigned char c = static_cast<unsigned char>(*p);
@@ -490,7 +490,7 @@ const char* IVehicleView::GetDisplayName() const
         {
             c -= 'a' - 'A';
         }
-        hash = hash * game::string_hash::Multiplier + c;
+        hash = hash * mw05::string_hash::Multiplier + c;
     }
 
     const char* localized = g_pGame->pUI->pLanguage->FindNativeText(hash);
@@ -523,8 +523,8 @@ bool IVehicleView::ComputeHeading(Vector3* heading) const
     {
         return false;
     }
-    using Function = void(CPA_THISCALL*)(IVehicle*, Vector3*);
-    const auto function = GameMemory::GetExecutableVirtualFunction<Function>(vehicle, game::slot::VehicleComputeHeading);
+    using Function = void(NFSMW_THISCALL*)(IVehicle*, Vector3*);
+    const auto function = GameMemory::GetExecutableVirtualFunction<Function>(vehicle, mw05::slot::VehicleComputeHeading);
     if (!function)
     {
         return false;
@@ -552,33 +552,33 @@ bool IVehicleView::IsPoliceVehicle() const
 bool IVehicleView::IsDestroyed() const
 {
     auto* vehicle = GetNativeObject();
-    using Function = bool(CPA_THISCALL*)(IVehicle*);
-    const auto function = GameMemory::GetVirtualFunction<Function>(vehicle, game::slot::VehicleDestroyed);
+    using Function = bool(NFSMW_THISCALL*)(IVehicle*);
+    const auto function = GameMemory::GetVirtualFunction<Function>(vehicle, mw05::slot::VehicleDestroyed);
     return !function || function(vehicle);
 }
 
 bool IVehicleView::IsActive() const
 {
     auto* vehicle = GetNativeObject();
-    using Function = bool(CPA_THISCALL*)(IVehicle*);
-    const auto function = GameMemory::GetVirtualFunction<Function>(vehicle, game::slot::VehicleActive);
+    using Function = bool(NFSMW_THISCALL*)(IVehicle*);
+    const auto function = GameMemory::GetVirtualFunction<Function>(vehicle, mw05::slot::VehicleActive);
     return function && function(vehicle);
 }
 
 bool IVehicleView::IsRacer() const
 {
-    const auto query = GameMemory::GetVirtualFunction<int(CPA_THISCALL*)(void*)>(
+    const auto query = GameMemory::GetVirtualFunction<int(NFSMW_THISCALL*)(void*)>(
         m_pNativeVehicle,
-        game::slot::VehicleDriverClass
+        mw05::slot::VehicleDriverClass
     );
-    return query && query(m_pNativeVehicle) == game::vehicle_parameter::RacerDriverClass;
+    return query && query(m_pNativeVehicle) == mw05::vehicle_parameter::RacerDriverClass;
 }
 
 bool IVehicleView::IsStoppedOrUnavailable() const
 {
-    const auto query = GameMemory::GetVirtualFunction<std::uint8_t(CPA_THISCALL*)(void*)>(
+    const auto query = GameMemory::GetVirtualFunction<std::uint8_t(NFSMW_THISCALL*)(void*)>(
         m_pNativeVehicle,
-        game::slot::VehicleVisible
+        mw05::slot::VehicleVisible
     );
     return !query || query(m_pNativeVehicle) != 0;
 }
@@ -586,14 +586,14 @@ bool IVehicleView::IsStoppedOrUnavailable() const
 IVehicleAIView IVehicleView::GetAIVehiclePtr() const
 {
     auto* vehicle = GetNativeObject();
-    using Function = IVehicleAI*(CPA_THISCALL*)(IVehicle*);
-    const auto function = GameMemory::GetVirtualFunction<Function>(vehicle, game::slot::VehicleAi);
+    using Function = IVehicleAI*(NFSMW_THISCALL*)(IVehicle*);
+    const auto function = GameMemory::GetVirtualFunction<Function>(vehicle, mw05::slot::VehicleAi);
     // A readable PlayerCar can already be in base-interface destruction:
     // live menu-exit crash: vtable=0x00890970, slot 43=0x007C5200 (_purecall).
     // Executability alone does not make that method callable. Report no AI so
     // pursuit synchronization stops before touching the outgoing native object.
     const auto address = reinterpret_cast<std::uintptr_t>(function);
-    if (!function || address == GameMemory::Rebase(game::address::function::PureCall) || !
+    if (!function || address == GameMemory::Rebase(mw05::address::function::PureCall) || !
         GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(function)))
     {
         return {};
@@ -603,7 +603,7 @@ IVehicleAIView IVehicleView::GetAIVehiclePtr() const
 
 native::IPerpetrator* IVehicleView::GetPerpetrator() const
 {
-    return static_cast<native::IPerpetrator*>(FindInterface(game::address::function::GetPerpetratorInterfaceHandle));
+    return static_cast<native::IPerpetrator*>(FindInterface(mw05::address::function::GetPerpetratorInterfaceHandle));
 }
 
 void* IVehicleView::FindInterface(std::uintptr_t handleFunction) const
@@ -613,10 +613,10 @@ void* IVehicleView::FindInterface(std::uintptr_t handleFunction) const
     {
         return nullptr;
     }
-    using GetSimableFn = ISimable*(CPA_THISCALL*)(IVehicle*);
-    const auto getSimable = GameMemory::GetVirtualFunction<GetSimableFn>(vehicle, game::slot::VehicleGetSimable);
+    using GetSimableFn = ISimable*(NFSMW_THISCALL*)(IVehicle*);
+    const auto getSimable = GameMemory::GetVirtualFunction<GetSimableFn>(vehicle, mw05::slot::VehicleGetSimable);
     ISimable* simable = getSimable ? getSimable(vehicle) : nullptr;
-    if (!GameMemory::IsReadable(simable, game::layout::ComObjectSize))
+    if (!GameMemory::IsReadable(simable, mw05::layout::ComObjectSize))
     {
         return nullptr;
     }
@@ -627,7 +627,7 @@ void* IVehicleView::FindInterface(std::uintptr_t handleFunction) const
     }
     const auto getHandle = reinterpret_cast<GetInterfaceHandleFn>(GameMemory::Rebase(handleFunction));
     const auto findInterface = reinterpret_cast<FindInterfaceFn>(GameMemory::Rebase(
-        game::address::function::FindInterface
+        mw05::address::function::FindInterface
     ));
     return getHandle && findInterface ? findInterface(comObject, getHandle()) : nullptr;
 }
@@ -635,16 +635,16 @@ void* IVehicleView::FindInterface(std::uintptr_t handleFunction) const
 bool IVehicleView::SetGlare(std::uint32_t light, bool enabled) const
 {
     auto* vehicle = GetNativeObject();
-    using Function = void(CPA_THISCALL*)(IVehicle*, std::uint32_t);
+    using Function = void(NFSMW_THISCALL*)(IVehicle*, std::uint32_t);
     const auto function = GameMemory::GetVirtualFunction<Function>(
         vehicle,
-        enabled ? game::slot::VehicleGlareOn : game::slot::VehicleGlareOff
+        enabled ? mw05::slot::VehicleGlareOn : mw05::slot::VehicleGlareOff
     );
     // Returning from the career menu can leave the previous light owner in
     // IVehicle base destruction (vtable 0x890970). Its glare slots point to
     // _purecall even though both the object and function memory are readable.
     const auto address = reinterpret_cast<std::uintptr_t>(function);
-    if (!function || address == GameMemory::Rebase(game::address::function::PureCall) || !
+    if (!function || address == GameMemory::Rebase(mw05::address::function::PureCall) || !
         GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
     {
         return false;
@@ -655,7 +655,7 @@ bool IVehicleView::SetGlare(std::uint32_t light, bool enabled) const
 
 bool IVehicleView::SetPoliceLightChannels(std::uint32_t channels, bool enabled) const
 {
-    channels &= game::vehicle_light::PoliceAll;
+    channels &= mw05::vehicle_light::PoliceAll;
     if (channels == 0u)
     {
         return true;
@@ -668,12 +668,12 @@ bool IVehicleView::SetPoliceLightChannels(std::uint32_t channels, bool enabled) 
 
 void IVehicleView::SetPoliceLights(bool enabled) const
 {
-    SetPoliceLightChannels(game::vehicle_light::PoliceAll, enabled);
+    SetPoliceLightChannels(mw05::vehicle_light::PoliceAll, enabled);
 }
 
 bool IVehicleView::ForceStopOn() const
 {
-    return ForceStopOn(game::vehicle_stop::ForceStop);
+    return ForceStopOn(mw05::vehicle_stop::ForceStop);
 }
 
 bool IVehicleView::ForceStopOn(std::uint32_t stopType) const
@@ -684,8 +684,8 @@ bool IVehicleView::ForceStopOn(std::uint32_t stopType) const
         return false;
     }
 
-    using Function = void(CPA_THISCALL*)(IVehicle*, std::uint32_t);
-    const auto function = GameMemory::GetExecutableVirtualFunction<Function>(vehicle, game::slot::VehicleForceStopOn);
+    using Function = void(NFSMW_THISCALL*)(IVehicle*, std::uint32_t);
+    const auto function = GameMemory::GetExecutableVirtualFunction<Function>(vehicle, mw05::slot::VehicleForceStopOn);
     if (!function)
     {
         return false;

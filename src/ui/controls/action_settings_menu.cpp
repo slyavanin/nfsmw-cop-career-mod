@@ -1,16 +1,16 @@
 #include "ui/controls/action_settings_menu.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/action_registry.hpp"
-#include "platform/mw05/action_settings_functions.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/ActionRegistry.h>
+#include "action/action_hooks.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/ActionSettingsFunctions.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-namespace settings = action_settings::functions;
+namespace settings = mw05::abi::action_settings::functions;
 
-using namespace action_settings;
+using namespace mw05::abi::action_settings;
 
 template <class T>
 T& GetField(
@@ -49,7 +49,7 @@ void ActionSettingsMenuView::UpdateRows(
             if (!row)
                 continue;
             settings::FormatBinding(
-                static_cast<char*>(row) + kRowText, 1, action_registry::kStockChannels + i, column == 0);
+                static_cast<char*>(row) + kRowText, 1, mw05::abi::action_registry::kStockChannels + i, column == 0);
         }
     Redraw();
 }
@@ -58,6 +58,6 @@ void ActionSettingsMenuView::Redraw() const
 {
     auto* list = static_cast<std::uint8_t*>(m_screen) + kMenuList;
     auto** vtable = GetField<void**>(list, 0);
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(vtable[kMenuRedrawSlot])(list);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(vtable[kMenuRedrawSlot])(list);
 }
 } // namespace cpa::nfs

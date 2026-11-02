@@ -1,9 +1,7 @@
-#include "platform/mw05/race_vehicle_cache.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/RaceVehicleCache.h>
 #include "race/race_vehicle_cache.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include "platform/sdk.hpp"
 
 namespace cpa::nfs
 {
@@ -16,14 +14,14 @@ enum class CacheDecision : int
     Want = 0
 };
 
-int CPA_FASTCALL Query(void* self, void*, native::IVehicle* vehicle, void* requester)
+int NFSMW_FASTCALL Query(void* self, void*, native::IVehicle* vehicle, void* requester)
 {
     if (retainVehicle && retainVehicle(IVehicleView(vehicle)))
     {
         return static_cast<int>(CacheDecision::Want);
     }
-    using QueryFn = int(CPA_THISCALL*)(void*, void*, void*);
-    return GameMemory::GetRebasedFunction<QueryFn>(game::address::function::QueryRaceVehicleCache)(
+    using QueryFn = int(NFSMW_THISCALL*)(void*, void*, void*);
+    return GameMemory::GetRebasedFunction<QueryFn>(mw05::address::function::QueryRaceVehicleCache)(
         self,
         vehicle,
         requester
@@ -36,22 +34,22 @@ bool RaceVehicleCache::InstallRetentionPolicy(RetainVehicle policy)
     {
         return retainVehicle == policy;
     }
-    if (!policy || GameMemory::GetImageBase() != game::address::PreferredImageBase)
+    if (!policy || GameMemory::GetImageBase() != mw05::address::PreferredImageBase)
     {
         return false;
     }
 
     if (!GameMemory::MatchesCode(
-        game::address::function::QueryRaceVehicleCache,
-        game::mw05::RaceVehicleCache::QueryVehicleCacheSignature
+        mw05::address::function::QueryRaceVehicleCache,
+        mw05::abi::RaceVehicleCache::QueryVehicleCacheSignature
     ))
     {
         return false;
     }
-    const auto original = GameMemory::Rebase(game::address::function::QueryRaceVehicleCache);
+    const auto original = GameMemory::Rebase(mw05::address::function::QueryRaceVehicleCache);
     const auto replacement = reinterpret_cast<std::uintptr_t>(&Query);
     if (!CodePatcher::Patch(
-        game::address::vtable::RaceVehicleCacheQuerySlot,
+        mw05::address::vtable::RaceVehicleCacheQuerySlot,
         reinterpret_cast<const std::uint8_t*>(&original),
         reinterpret_cast<const std::uint8_t*>(&replacement),
         sizeof(void*),

@@ -1,18 +1,18 @@
 #include "audio/vehicle_audio.hpp"
 
-#include "platform/game_memory.hpp"
-#include "platform/mw05/addresses.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Addresses.h>
 
 namespace cpa::nfs
 {
 ActiveVehicleAudioList ActiveVehicleAudioList::Get()
 {
     ActiveVehicleAudioList result;
-    auto* listSlot = reinterpret_cast<game::ActiveVehicleAudioComponent***>(GameMemory::Rebase(
-        game::address::global::ActiveVehicleAudioComponents
+    auto* listSlot = reinterpret_cast<mw05::ActiveVehicleAudioComponent***>(GameMemory::Rebase(
+        mw05::address::global::ActiveVehicleAudioComponents
     ));
     auto* countSlot = reinterpret_cast<const int*>(GameMemory::Rebase(
-        game::address::global::ActiveVehicleAudioComponentCount
+        mw05::address::global::ActiveVehicleAudioComponentCount
     ));
     if (!GameMemory::IsReadable(listSlot) || !GameMemory::IsReadable(countSlot))
     {
@@ -33,14 +33,14 @@ ActiveVehicleAudioList ActiveVehicleAudioList::Get()
     return result;
 }
 
-game::ActiveVehicleAudioComponent* ActiveVehicleAudioList::GetComponent(int index) const
+mw05::ActiveVehicleAudioComponent* ActiveVehicleAudioList::GetComponent(int index) const
 {
     if (index < 0 || index >= m_count)
     {
         return nullptr;
     }
     auto* component = m_data[index];
-    return GameMemory::IsReadable(component, game::ActiveVehicleAudioComponent::MinimumReadableSize)
+    return GameMemory::IsReadable(component, mw05::ActiveVehicleAudioComponent::MinimumReadableSize)
                ? component
                : nullptr;
 }

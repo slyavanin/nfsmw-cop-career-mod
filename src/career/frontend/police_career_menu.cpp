@@ -1,15 +1,15 @@
 #include "ui/frontend/frontend_database.hpp"
 #include "platform/logger.hpp"
-#include "platform/mw05/language.hpp"
-#include "platform/mw05/career_menu.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/Language.h>
+#include <NFSMWSDK/Game.MW05/Abi/CareerMenu.h>
 #include "career/frontend/police_career_menu.hpp"
 #include "game/game.hpp"
 
 #include <cstddef>
 #include "career/career_constants.hpp"
-#include "platform/mw05/constants.hpp"
-#include "platform/mw05/layouts.hpp"
-#include "platform/mw05/addresses.hpp"
+#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMWSDK/Game.MW05/Layouts.h>
+#include <NFSMWSDK/Game.MW05/Addresses.h>
 #include "career/frontend/police_garage.hpp"
 
 #include <windows.h>
@@ -21,17 +21,17 @@
 
 #include "career/police_career.hpp"
 #include "career/police_fleet.hpp"
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 #include "ui/feng/feng_package.hpp"
 #include "ui/dialogs/frontend_dialog.hpp"
 #include "resource/lzc_resource_loader.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::career
 {
 namespace
 {
-using CareerMenu = game::mw05::CareerMenu;
+using CareerMenu = mw05::abi::CareerMenu;
 // Keep Summary pages within five body lines in the native dialog.
 constexpr std::size_t kSummaryOverviewPages = 2u;
 constexpr std::size_t kSummaryRanksPerPage = 2u;
@@ -39,9 +39,9 @@ constexpr char kMainMenuSubPackage[] = "MainMenu_Sub.fng";
 constexpr char kCareerCarSelectPackage[] = "Car_Select.fng";
 // The active language ID is read by 0x0057E6F0. The descriptor table at
 // 0x008F40F8 assigns RUSSIAN ID 13. Never feed Russian bytes to English.bin.
-constexpr std::uintptr_t kActiveLanguage = game::address::global::ActiveLanguage;
-constexpr std::uintptr_t kActiveCharacterMap = game::address::global::ActiveCharacterMap;
-constexpr std::uintptr_t kEncodeFrontendText = game::address::function::EncodeFrontendText;
+constexpr std::uintptr_t kActiveLanguage = mw05::address::global::ActiveLanguage;
+constexpr std::uintptr_t kActiveCharacterMap = mw05::address::global::ActiveCharacterMap;
+constexpr std::uintptr_t kEncodeFrontendText = mw05::address::function::EncodeFrontendText;
 
 bool HasCompletedRacerPrologue()
 {
@@ -270,7 +270,7 @@ CPoliceCareerMenu::InputDisposition CPoliceCareerMenu::OnActivate(const nfs::CMa
         return InputDisposition::Consumed;
     }
     const auto pStockCareerReact = GetRebasedFunction<StockCareerTransition>(
-        game::address::function::UIMainCareerOptionReact
+        mw05::address::function::UIMainCareerOptionReact
     );
     if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(reinterpret_cast<const void*>(pStockCareerReact)))
     {
@@ -325,7 +325,7 @@ void CPoliceCareerMenu::BeginCareerTransition(
     transition(
         action.pOption,
         action.szPackageName,
-        game::feng_message::ButtonPressed,
+        mw05::feng_message::ButtonPressed,
         action.pObject,
         action.nParam1,
         action.nParam2
@@ -336,11 +336,11 @@ void CPoliceCareerMenu::BeginCareerTransition(
 void CPoliceCareerMenu::OnNotify(const nfs::CMainMenuFramework::SNotification& notification)
 {
     RefreshLocalizedText();
-    const bool bAccept = notification.nMessage == game::feng_message::PadAccept || notification.nMessage ==
-                         game::feng_message::ButtonPressed;
+    const bool bAccept = notification.nMessage == mw05::feng_message::PadAccept || notification.nMessage ==
+                         mw05::feng_message::ButtonPressed;
     if (notification.ePhase == nfs::CMainMenuFramework::ENotifyPhase::BeforeNative)
     {
-        if ((bAccept && !notification.bThisItemSelected) || notification.nMessage == game::feng_message::PadBack)
+        if ((bAccept && !notification.bThisItemSelected) || notification.nMessage == mw05::feng_message::PadBack)
         {
             g_pGame->pCareer->RestoreRacerBranch();
             g_pGame->pCareer->SetPoliceCareerIntent(false);
@@ -358,8 +358,8 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
         return true;
     }
 
-    const auto icon = g_pGame->pPlatform->pMemory->IsReadable(action.pOption, game::layout::IconOptionSize)
-                          ? game::GetField<std::uint32_t>(action.pOption, game::layout::IconOptionIconHash)
+    const auto icon = g_pGame->pPlatform->pMemory->IsReadable(action.pOption, mw05::layout::IconOptionSize)
+                          ? mw05::GetField<std::uint32_t>(action.pOption, mw05::layout::IconOptionIconHash)
                           : 0u;
     if (icon == CareerMenu::ContinueCareerIconHash)
     {
@@ -473,7 +473,7 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
 
 void CPoliceCareerMenu::OnNotifySubMenu(std::uint32_t nMessage)
 {
-    if (nMessage == game::feng_message::PadBack)
+    if (nMessage == mw05::feng_message::PadBack)
     {
         m_bSummaryOpen = false;
         m_nSummaryPage = 0u;
@@ -493,16 +493,16 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
         return true;
     }
     auto** const pManager = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::global::FEngManager
+        mw05::address::global::FEngManager
     ));
-    using TSwitchScreen = void(CPA_THISCALL*)(
+    using TSwitchScreen = void(NFSMW_THISCALL*)(
         void* pManager,
         const char* szPackageName,
         std::uint32_t nParam1,
         std::uint32_t nParam2,
         std::uint32_t nParam3
     );
-    const auto pSwitchScreen = GetRebasedFunction<TSwitchScreen>(game::address::function::FEngSwitchScreen);
+    const auto pSwitchScreen = GetRebasedFunction<TSwitchScreen>(mw05::address::function::FEngSwitchScreen);
     if (!g_pGame->pPlatform->pMemory->IsReadable(pManager) || !*pManager || !g_pGame->pPlatform->pMemory->
         IsExecutableAddress(reinterpret_cast<const void*>(pSwitchScreen)))
     {
@@ -567,7 +567,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
     const auto state = m_pProfile->GetState();
     const auto& ranks = g_pGame->pCareer->pProgression->GetRanks();
     const auto& currentRank = g_pGame->pCareer->pProgression->GetRankForExperience(state.nExperience);
-    const bool russian = g_pGame->pUI->pLanguage->IsLanguage(game::frontend_language::Russian);
+    const bool russian = g_pGame->pUI->pLanguage->IsLanguage(mw05::frontend_language::Russian);
     std::size_t currentIndex = 0u;
     for (; currentIndex < ranks.size() && &ranks[currentIndex] != &currentRank; ++currentIndex)
     {
@@ -742,8 +742,8 @@ bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
         return false;
     }
     // Police branch policy chooses the stock Career list, clearing dealer mode.
-    const auto nMode = (nPreviousMode & ~(game::frontend_mode::StockMask | game::frontend_mode::CarDealer)) |
-                       game::frontend_mode::MainMenuSubA;
+    const auto nMode = (nPreviousMode & ~(mw05::frontend_mode::StockMask | mw05::frontend_mode::CarDealer)) |
+                       mw05::frontend_mode::MainMenuSubA;
     if (!database.SetMenuMode(nMode))
     {
         return false;
@@ -798,8 +798,8 @@ void CPoliceCareerMenu::RefreshLocalizedText()
     const auto language = reinterpret_cast<const std::uint32_t*>(g_pGame->pPlatform->pMemory->Rebase(kActiveLanguage));
     const auto map = reinterpret_cast<const void* const*>(g_pGame->pPlatform->pMemory->Rebase(kActiveCharacterMap));
     if (!g_pGame->pPlatform->pMemory->IsReadable(language, sizeof(*language)) || *language !=
-        game::frontend_language::Russian || !g_pGame->pPlatform->pMemory->IsReadable(map, sizeof(*map)) || !g_pGame->
-        pPlatform->pMemory->IsReadable(*map, game::layout::FrontendCharacterMapSize))
+        mw05::frontend_language::Russian || !g_pGame->pPlatform->pMemory->IsReadable(map, sizeof(*map)) || !g_pGame->
+        pPlatform->pMemory->IsReadable(*map, mw05::layout::FrontendCharacterMapSize))
     {
         return;
     }
@@ -811,22 +811,22 @@ void CPoliceCareerMenu::RefreshLocalizedText()
 
     if (!g_pGame->pPlatform->pMemory->IsExecutableAddress(code) || !g_pGame->pPlatform->pMemory->IsReadable(
             code,
-            sizeof(game::mw05::Language::EncodeFrontendTextSignature)
+            sizeof(mw05::abi::Language::EncodeFrontendTextSignature)
         ) || std::memcmp(
             code,
-            game::mw05::Language::EncodeFrontendTextSignature,
-            sizeof(game::mw05::Language::EncodeFrontendTextSignature)
+            mw05::abi::Language::EncodeFrontendTextSignature,
+            sizeof(mw05::abi::Language::EncodeFrontendTextSignature)
         ) != 0)
     {
         return;
     }
-    using TEncode = bool(CPA_CDECL*)(char*, int, const wchar_t*);
+    using TEncode = bool(NFSMW_CDECL*)(char*, int, const wchar_t*);
     const auto encode = reinterpret_cast<TEncode>(g_pGame->pPlatform->pMemory->Rebase(kEncodeFrontendText));
     for (const auto& text : texts)
     {
         static constexpr std::size_t kEncodedCapacity = 256;
         char encoded[kEncodedCapacity]{};
-        if (encode(encoded, text.capacity - game::frontend_language::TerminatorReserve, text.russian))
+        if (encode(encoded, text.capacity - mw05::frontend_language::TerminatorReserve, text.russian))
         {
             lstrcpynA(text.buffer, encoded, text.capacity);
         }

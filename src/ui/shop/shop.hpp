@@ -1,6 +1,5 @@
 #pragma once
-#include "platform/function_detour.hpp"
-#include "platform/calling_conventions.hpp"
+#include "platform/sdk.hpp"
 #include <array>
 #include <map>
 #include <string>
@@ -77,18 +76,18 @@ private:
     void RestoreCategory(void* screen);
     void CaptureCart(void* screen);
     void RestoreCart(void* screen);
-    static void CPA_FASTCALL MainCategories(void* screen, void*);
-    static void CPA_FASTCALL Setup(void* screen, void*);
-    static void CPA_FASTCALL Refresh(void* screen, void*);
-    static void CPA_FASTCALL Notify(void* screen, void*, std::uint32_t message, void* object, std::uint32_t p1, std::uint32_t p2);
-    static void* CPA_FASTCALL Destroy(void* screen, void*, std::uint32_t flags);
-    static std::uint32_t CPA_FASTCALL React(void* option, void*, const char*, std::uint32_t message, void*, std::uint32_t, std::uint32_t);
-    static void* CPA_CDECL CreatePerformance(void* data);
-    static void* CPA_CDECL CreateCart(void* data);
-    static void CPA_FASTCALL SetupCart(void* screen, void*);
-    static void CPA_FASTCALL RefreshCart(void* screen, void*);
-    static void CPA_FASTCALL NotifyCart(void* screen, void*, std::uint32_t message, void*, std::uint32_t, std::uint32_t);
-    static void* CPA_FASTCALL DestroyCart(void* screen, void*, std::uint32_t flags);
+    static void NFSMW_FASTCALL MainCategories(void* screen, void*);
+    static void NFSMW_FASTCALL Setup(void* screen, void*);
+    static void NFSMW_FASTCALL Refresh(void* screen, void*);
+    static void NFSMW_FASTCALL Notify(void* screen, void*, std::uint32_t message, void* object, std::uint32_t p1, std::uint32_t p2);
+    static void* NFSMW_FASTCALL Destroy(void* screen, void*, std::uint32_t flags);
+    static std::uint32_t NFSMW_FASTCALL React(void* option, void*, const char*, std::uint32_t message, void*, std::uint32_t, std::uint32_t);
+    static void* NFSMW_CDECL CreatePerformance(void* data);
+    static void* NFSMW_CDECL CreateCart(void* data);
+    static void NFSMW_FASTCALL SetupCart(void* screen, void*);
+    static void NFSMW_FASTCALL RefreshCart(void* screen, void*);
+    static void NFSMW_FASTCALL NotifyCart(void* screen, void*, std::uint32_t message, void*, std::uint32_t, std::uint32_t);
+    static void* NFSMW_FASTCALL DestroyCart(void* screen, void*, std::uint32_t flags);
     static CShop* s_active;
     ShopClient* m_client = nullptr;
     ShopCategories m_categories{};

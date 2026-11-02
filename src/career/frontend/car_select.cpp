@@ -1,27 +1,26 @@
 #include "career/frontend/car_select.hpp"
-#include "platform/mw05/menu_functions.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/MenuFunctions.h>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 bool CarSelectIterator::ReadNext(CarSelectEntry& entry)
 {
-    if (!m_remaining || m_next == m_sentinel || !GameMemory::IsReadable(m_next, sizeof(CarSelectNode)))
+    if (!m_remaining || m_next == m_sentinel || !GameMemory::IsReadable(m_next, sizeof(native::CarSelectNode)))
     {
         m_remaining = 0;
         return false;
     }
-    const auto* node = static_cast<const CarSelectNode*>(m_next);
+    const auto* node = static_cast<const native::CarSelectNode*>(m_next);
     entry = {node->key, node->locked != 0};
     m_next = node->next;
     --m_remaining;
     return true;
 }
 
-void CarSelectListView::Append(CarSelectNode* node) const
+void CarSelectListView::Append(native::CarSelectNode* node) const
 {
     auto* sentinel = m_sentinel;
     node->previous = sentinel->previous;
@@ -33,11 +32,11 @@ void CarSelectListView::Append(CarSelectNode* node) const
 void CarSelectListView::Clear() const
 {
     auto* sentinel = m_sentinel;
-    using Free = void(CPA_CDECL*)(CarSelectNode*);
-    const auto free = GameMemory::GetRebasedFunction<Free>(game::address::function::FreeCarSelectNode);
+    using Free = void(NFSMW_CDECL*)(native::CarSelectNode*);
+    const auto free = GameMemory::GetRebasedFunction<Free>(mw05::address::function::FreeCarSelectNode);
     while (sentinel->next != sentinel)
     {
-        CarSelectNode* node = sentinel->next;
+        native::CarSelectNode* node = sentinel->next;
         sentinel->next = node->next;
         node->next->previous = sentinel;
         free(node);
@@ -55,11 +54,11 @@ CarSelectIterator CarSelectListView::GetEntries(std::size_t limit) const
 
 const char* CarSelectView::GetPackageName() const
 {
-    if (!GameMemory::IsReadable(m_screen, game::layout::CarSelectSize))
+    if (!GameMemory::IsReadable(m_screen, mw05::layout::CarSelectSize))
     {
         return nullptr;
     }
-    const auto* name = game::GetField<const char*>(m_screen, game::layout::FrontendScreenPackageName);
+    const auto* name = mw05::GetField<const char*>(m_screen, mw05::layout::FrontendScreenPackageName);
     if (!GameMemory::IsReadable(name, sizeof("Car_Select.fng")))
     {
         return nullptr;
@@ -71,10 +70,10 @@ std::uint32_t CarSelectView::GetSelectedKey() const
 {
     if (!GetPackageName())
     {
-        return game::car_record::InvalidKey;
+        return mw05::car_record::InvalidKey;
     }
-    const auto* node = game::GetField<CarSelectNode*>(m_screen, game::layout::CarSelectSelectedNode);
-    return GameMemory::IsReadable(node, sizeof(CarSelectNode)) ? node->key : game::car_record::InvalidKey;
+    const auto* node = mw05::GetField<native::CarSelectNode*>(m_screen, mw05::layout::CarSelectSelectedNode);
+    return GameMemory::IsReadable(node, sizeof(native::CarSelectNode)) ? node->key : mw05::car_record::InvalidKey;
 }
 
 CarSelectIterator CarSelectView::GetEntries() const
@@ -84,9 +83,9 @@ CarSelectIterator CarSelectView::GetEntries() const
     {
         return result;
     }
-    auto* sentinel = reinterpret_cast<CarSelectNode*>(
-        static_cast<std::uint8_t*>(m_screen) + game::layout::CarSelectList);
-    return CarSelectListView(sentinel).GetEntries(game::layout::FEPlayerCarRecordCount);
+    auto* sentinel = reinterpret_cast<native::CarSelectNode*>(
+        static_cast<std::uint8_t*>(m_screen) + mw05::layout::CarSelectList);
+    return CarSelectListView(sentinel).GetEntries(mw05::layout::FEPlayerCarRecordCount);
 }
 
 bool CarSelectView::SetSelectedLocked(bool locked) const
@@ -95,8 +94,8 @@ bool CarSelectView::SetSelectedLocked(bool locked) const
     {
         return false;
     }
-    auto* node = game::GetField<CarSelectNode*>(m_screen, game::layout::CarSelectSelectedNode);
-    if (!GameMemory::IsReadable(node, sizeof(CarSelectNode)))
+    auto* node = mw05::GetField<native::CarSelectNode*>(m_screen, mw05::layout::CarSelectSelectedNode);
+    if (!GameMemory::IsReadable(node, sizeof(native::CarSelectNode)))
     {
         return false;
     }
@@ -107,15 +106,15 @@ bool CarSelectView::SetSelectedLocked(bool locked) const
 
 void CarSelectView::RestoreSelection(std::size_t count) const
 {
-    auto& selection = game::GetField<int>(m_screen, game::layout::CarSelectSelectionIndex);
+    auto& selection = mw05::GetField<int>(m_screen, mw05::layout::CarSelectSelectionIndex);
     if (selection < 0 || static_cast<std::size_t>(selection) >= count)
     {
         selection = 0;
     }
     if (count)
     {
-        using Select = void(CPA_THISCALL*)(void*, int);
-        GameMemory::GetRebasedFunction<Select>(game::address::function::SelectCarSelectIndex)(m_screen, selection);
+        using Select = void(NFSMW_THISCALL*)(void*, int);
+        GameMemory::GetRebasedFunction<Select>(mw05::address::function::SelectCarSelectIndex)(m_screen, selection);
     }
 }
 bool CarSelectView::ReplaceCatalog(
@@ -125,14 +124,14 @@ bool CarSelectView::ReplaceCatalog(
     {
         return false;
     }
-    CarSelectNode pending{};
+    native::CarSelectNode pending{};
     pending.next = &pending;
     pending.previous = &pending;
     const auto pendingList = CarSelectListView(&pending);
     bool ready = true;
     for (std::size_t i = 0; i < count; ++i)
     {
-        auto* node = static_cast<CarSelectNode*>(mw05::menu_functions::AllocateCarSelectNode(sizeof(CarSelectNode)));
+        auto* node = static_cast<native::CarSelectNode*>(mw05::abi::menu_functions::AllocateCarSelectNode(sizeof(native::CarSelectNode)));
         if (!node)
         {
             ready = false;
@@ -144,10 +143,10 @@ bool CarSelectView::ReplaceCatalog(
         pendingList.Append(node);
     }
     auto* sentinel =
-        reinterpret_cast<CarSelectNode*>(static_cast<std::uint8_t*>(m_screen) + game::layout::CarSelectList);
+        reinterpret_cast<native::CarSelectNode*>(static_cast<std::uint8_t*>(m_screen) + mw05::layout::CarSelectList);
     const auto catalog = CarSelectListView(sentinel);
     catalog.Clear();
-    game::GetField<void*>(m_screen, game::layout::CarSelectSelectedNode) = nullptr;
+    mw05::GetField<void*>(m_screen, mw05::layout::CarSelectSelectedNode) = nullptr;
     if (!ready)
     {
         pendingList.Clear();
@@ -155,7 +154,7 @@ bool CarSelectView::ReplaceCatalog(
     }
     while (pending.next != &pending)
     {
-        CarSelectNode* node = pending.next;
+        native::CarSelectNode* node = pending.next;
         pending.next = node->next;
         node->next->previous = &pending;
         catalog.Append(node);

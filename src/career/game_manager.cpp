@@ -1,12 +1,11 @@
 #include "career/game_manager.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/audio_objects.hpp"
-#include "platform/mw05/milestone_menu.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/AudioObjects.h>
+#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
 
 namespace cpa::nfs
 {
-using Profile = game::mw05::MilestoneMenu;
+using Profile = mw05::abi::MilestoneMenu;
 
 GManagerView GManagerView::Get()
 {
@@ -25,8 +24,8 @@ unsigned GManagerView::GetMilestoneCount() const
     {
         return 0u;
     }
-    const auto count = game::GetField<unsigned>(m_career, Profile::MilestoneCount);
-    const auto* records = game::GetField<const void*>(m_career, Profile::MilestoneRecords);
+    const auto count = mw05::GetField<unsigned>(m_career, Profile::MilestoneCount);
+    const auto* records = mw05::GetField<const void*>(m_career, Profile::MilestoneRecords);
     return count && count <= 4096u && GameMemory::IsReadable(records, count * Profile::MilestoneSize) ? count : 0u;
 }
 
@@ -36,7 +35,7 @@ GMilestoneView GManagerView::GetMilestone(unsigned index) const
     {
         return GMilestoneView{};
     }
-    auto* records = game::GetField<std::uint8_t*>(m_career, Profile::MilestoneRecords);
+    auto* records = mw05::GetField<std::uint8_t*>(m_career, Profile::MilestoneRecords);
     return GMilestoneView(reinterpret_cast<native::GMilestone*>(records + index * Profile::MilestoneSize));
 }
 
@@ -49,7 +48,7 @@ bool GManagerView::GetEventMapLocation(std::uint32_t event, float (&position)[2]
     {
         return false;
     }
-    using GetLocation = bool(CPA_THISCALL*)(void*, std::uint32_t, float*, std::uint32_t*);
+    using GetLocation = bool(NFSMW_THISCALL*)(void*, std::uint32_t, float*, std::uint32_t*);
     return GameMemory::GetRebasedFunction<GetLocation>(Profile::EventMapLocation)(m_career, event, position, &district);
 }
 
@@ -62,7 +61,7 @@ std::uint32_t GManagerView::GetBountyEvent(unsigned index) const
     {
         return 0u;
     }
-    using GetEvent = std::uint32_t(CPA_THISCALL*)(native::GManager*, unsigned);
+    using GetEvent = std::uint32_t(NFSMW_THISCALL*)(native::GManager*, unsigned);
     return GameMemory::GetRebasedFunction<GetEvent>(Profile::BountyEvent)(m_career, index);
 }
 
@@ -75,7 +74,7 @@ bool GManagerView::RelocateToEvent(std::uint32_t event, bool startPursuit) const
     {
         return false;
     }
-    using Relocate = bool(CPA_THISCALL*)(native::GManager*, std::uint32_t, bool);
+    using Relocate = bool(NFSMW_THISCALL*)(native::GManager*, std::uint32_t, bool);
     return GameMemory::GetRebasedFunction<Relocate>(Profile::RelocateToEvent)(m_career, event, startPursuit);
 }
 
@@ -85,9 +84,9 @@ bool GManagerView::PrepareFreeRoamFromSafehouse(std::uint32_t event) const
     {
         return false;
     }
-    game::GetField<std::uint32_t>(m_career, Profile::LaunchEvent) = event;
-    game::GetField<std::uint8_t>(m_career, Profile::LaunchFromSafehouse) = 0u;
-    game::GetField<std::uint32_t>(m_career, Profile::LaunchRace) = 0u;
+    mw05::GetField<std::uint32_t>(m_career, Profile::LaunchEvent) = event;
+    mw05::GetField<std::uint8_t>(m_career, Profile::LaunchFromSafehouse) = 0u;
+    mw05::GetField<std::uint32_t>(m_career, Profile::LaunchRace) = 0u;
     return true;
 }
 } // namespace cpa::nfs

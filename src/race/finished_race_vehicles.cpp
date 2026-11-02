@@ -1,6 +1,7 @@
+#include "platform/sdk.hpp"
 #include "race/finished_race_vehicles.hpp"
 #include "world/world_system.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMWSDK/Game.MW05/Constants.h>
 
 namespace cpa::runtime
 {
@@ -23,7 +24,7 @@ void FinishedRaceVehicles::ReleaseForRace(
             entry = {};
             if (releaseStop)
             {
-                releaseStop(vehicle.GetNativeObject(), game::vehicle_stop::ForceStop);
+                releaseStop(vehicle.GetNativeObject(), mw05::vehicle_stop::ForceStop);
             }
         }
     }
@@ -49,7 +50,7 @@ void FinishedRaceVehicles::Update(CWorldSystem& world, DWORD now, void (*log)(co
             log("finished racer queued for native despawn after 30 seconds");
             continue;
         }
-        vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
+        vehicle.ForceStopOn(mw05::vehicle_stop::ForceStop);
     }
 }
 
@@ -90,7 +91,7 @@ void FinishedRaceVehicles::Stop(const nfs::ISimableView& simable, CWorldSystem& 
                 return;
             }
             entry = {reference, now, false};
-            vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
+            vehicle.ForceStopOn(mw05::vehicle_stop::ForceStop);
             return;
         }
     }

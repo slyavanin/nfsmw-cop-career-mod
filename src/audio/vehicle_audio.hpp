@@ -1,6 +1,7 @@
 #pragma once
+#include "platform/sdk.hpp"
 
-#include "platform/mw05/audio_objects.hpp"
+#include <NFSMWSDK/Game.MW05/AudioObjects.h>
 
 namespace cpa::nfs
 {
@@ -15,10 +16,10 @@ public:
         return m_count;
     }
 
-    game::ActiveVehicleAudioComponent* GetComponent(int index) const;
+    mw05::ActiveVehicleAudioComponent* GetComponent(int index) const;
 
 private:
-    game::ActiveVehicleAudioComponent** m_data = nullptr;
+    mw05::ActiveVehicleAudioComponent** m_data = nullptr;
     int m_count = 0;
 };
 } // namespace cpa::nfs

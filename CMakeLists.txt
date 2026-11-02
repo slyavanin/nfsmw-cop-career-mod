@@ -37,6 +37,29 @@ if (CPA_BUILD_FNG_EDITOR)
     endif ()
 endif ()
 
+# Game SDK: native contracts of speed.exe. Builds with sdk/ as its only project include root.
+file(GLOB_RECURSE NFSMWSDK_HEADERS CONFIGURE_DEPENDS sdk/NFSMWSDK/*.h)
+add_library(NFSMWSDK STATIC
+        sdk/NFSMWSDK/Core/CodePatch.cpp
+        sdk/NFSMWSDK/Core/GameMemory.cpp
+        sdk/NFSMWSDK/Game.MW05/Types/CarSfx.cpp
+        sdk/NFSMWSDK/Game.MW05/Types/SimulationClock.cpp
+        ${NFSMWSDK_HEADERS}
+)
+target_include_directories(NFSMWSDK PUBLIC sdk)
+target_compile_definitions(NFSMWSDK PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
+set_target_properties(NFSMWSDK PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+if (MINGW)
+    target_compile_options(NFSMWSDK PRIVATE
+            -Wall
+            -Wextra
+            -Wpedantic
+            -Wno-attributes
+            -fno-exceptions
+            -fno-rtti
+    )
+endif ()
+
 set(CPA_GAME_SOURCES
 
         # ai
@@ -45,8 +68,8 @@ set(CPA_GAME_SOURCES
         src/ai/ai_state.hpp
         src/ai/ai_target_kind.hpp
         src/ai/ai_command_result.hpp
-        src/platform/mw05/ai.hpp
-        src/platform/mw05/ai.cpp
+        src/ai/ai_catalog.cpp
+        src/ai/ai_catalog.hpp
         src/ai/ai_system.cpp
         src/ai/ai_system.hpp
         src/ai/ai_target.cpp
@@ -93,7 +116,6 @@ set(CPA_GAME_SOURCES
         src/audio/audio_manager.cpp
         src/audio/audio_manager.hpp
         src/audio/audio_state.hpp
-        src/audio/car_sfx.cpp
         src/audio/install_audio.cpp
         src/audio/native_callbacks.cpp
         src/audio/police_siren.cpp
@@ -264,7 +286,6 @@ set(CPA_GAME_SOURCES
         src/ui/language/language.hpp
         src/ui/shop/shop.cpp
         src/ui/shop/shop.hpp
-        src/platform/mw05/shop.hpp
         src/ui/ui_system.hpp
 
         # game
@@ -289,22 +310,20 @@ set(CPA_GAME_SOURCES
         # input
         src/input/input_listener.hpp
         src/input/input_system.hpp
+        src/input/input_hooks.hpp
         src/input/input_system.cpp
         src/input/native_callbacks.cpp
-        src/platform/mw05/input.hpp
 
         # mapped actions
         src/action/action.hpp
         src/action/action_listener.hpp
         src/action/action_system.hpp
+        src/action/action_hooks.hpp
         src/action/action_system.cpp
         src/action/native_callbacks.cpp
         src/action/native_registry.cpp
         src/action/native_settings.cpp
         src/action/native_settings.hpp
-        src/platform/mw05/action_settings.hpp
-        src/platform/mw05/action_registry.hpp
-        src/platform/mw05/action.hpp
 
         # physics
         src/physics/vehicle_events.hpp
@@ -321,68 +340,16 @@ set(CPA_GAME_SOURCES
         src/physics/rigid_body.hpp
 
         # platform
-        src/platform/mw05/ability_key.hpp
-        src/platform/mw05/activity.hpp
-        src/platform/mw05/addresses.hpp
-        src/platform/mw05/audio_objects.hpp
-        src/platform/mw05/car_model_attributes.hpp
-        src/platform/mw05/car_record.hpp
-        src/platform/mw05/career_menu.hpp
-        src/platform/mw05/career_race.hpp
-        src/platform/mw05/constants.hpp
-        src/platform/mw05/executable_profile.hpp
-        src/platform/mw05/frontend_dialog.hpp
-        src/platform/mw05/frontend_hooks.hpp
-        src/platform/mw05/game_random.hpp
-        src/platform/mw05/garage_hooks.hpp
-        src/platform/mw05/interface_slots.hpp
-        src/platform/mw05/language.hpp
-        src/platform/mw05/layouts.hpp
-        src/platform/mw05/milestone_menu.hpp
-        src/platform/mw05/music_flow.hpp
-        src/platform/mw05/native.hpp
-        src/platform/mw05/opponent_generator.hpp
-        src/platform/mw05/police_notifications.hpp
-        src/platform/mw05/police_radio_observers.hpp
-        src/platform/mw05/police_speech.hpp
-        src/platform/mw05/pursuit.hpp
-        src/platform/mw05/pursuit_hooks.hpp
-        src/platform/mw05/pursuit_intro.hpp
-        src/platform/mw05/quick_race_options.hpp
-        src/platform/mw05/race_hooks.hpp
-        src/platform/mw05/race_presentation.hpp
-        src/platform/mw05/race_vehicle_cache.hpp
-        src/platform/mw05/racer_catchup.hpp
-        src/platform/mw05/racer_factory.hpp
-        src/platform/mw05/racer_recovery.hpp
-        src/platform/mw05/racer_tire_damage.hpp
-        src/platform/mw05/vehicle_suspension.hpp
-        src/platform/mw05/racer_vehicle.hpp
-        src/platform/mw05/road_navigation.hpp
-        src/platform/mw05/sound_ai.hpp
-        src/platform/mw05/types.hpp
-        src/platform/mw05/vehicle.hpp
-        src/platform/mw05/vehicle_customization.hpp
-        src/platform/mw05/vehicle_performance.hpp
-        src/platform/mw05/virtual_slots.hpp
         src/platform/atomic_pointer.hpp
         src/platform/borrowed_sources.hpp
-        src/platform/calling_conventions.hpp
-        src/platform/code_patch.cpp
-        src/platform/code_patch.hpp
         src/platform/critical_section.hpp
-        src/platform/function_detour.hpp
-        src/platform/game_memory.cpp
-        src/platform/game_memory.hpp
-        src/platform/native_function.hpp
-        src/platform/mw05/menu_functions.hpp
+        src/platform/sdk.hpp
         src/platform/logger.cpp
         src/platform/logger.hpp
         src/platform/platform_constants.hpp
         src/platform/runtime_constants.hpp
         src/platform/save_game_file.cpp
         src/platform/save_game_file.hpp
-        src/platform/x86.hpp
 
         # player
         src/player/ability_key_binding.hpp
@@ -522,7 +489,6 @@ set(CPA_GAME_SOURCES
         src/race/racer_tire_damage.cpp
         src/race/racer_spike_avoidance.cpp
         src/race/racer_spike_avoidance.hpp
-        src/platform/mw05/racer_spike_avoidance.hpp
         src/race/racer_tire_damage.hpp
         src/race/racer_vehicle.cpp
         src/race/racer_vehicle.hpp
@@ -547,7 +513,6 @@ set(CPA_GAME_SOURCES
         src/vehicle/spikeable.hpp
         src/vehicle/vehicle_suspension.cpp
         src/vehicle/vehicle_suspension.hpp
-        src/platform/mw05/spike_strip.hpp
         src/weapon/spike_strip.hpp
         src/weapon/spike_strip.cpp
         src/weapon/weapon_system.hpp
@@ -564,7 +529,6 @@ set(CPA_GAME_SOURCES
         src/weapon/equipment_profile.cpp
         src/weapon/equipment_shop.hpp
         src/weapon/equipment_shop.cpp
-        src/platform/mw05/equipment.hpp
         src/vehicle/vehicle_navigation.cpp
         src/vehicle/vehicle_navigation.hpp
         src/vehicle/car/car_model_attributes.cpp
@@ -586,8 +550,6 @@ set(CPA_GAME_SOURCES
         src/vehicle/helicopter/helicopter.cpp
         src/vehicle/helicopter/helicopter.hpp
         src/vehicle/helicopter/install_helicopter.cpp
-        src/platform/mw05/helicopter.hpp
-        src/platform/mw05/helicopter_hooks.hpp
         src/vehicle/vehicle.cpp
         src/vehicle/vehicle.hpp
         src/vehicle/vehicle_interface_handles.cpp
@@ -607,7 +569,6 @@ set(CPA_GAME_SOURCES
         src/world/activity.hpp
         src/world/road_navigation.cpp
         src/world/road_navigation.hpp
-        src/world/simulation_clock.cpp
         src/world/vehicle_list.cpp
         src/world/vehicle_list.hpp
         src/world/vehicle_population.cpp
@@ -623,6 +584,7 @@ set(CPA_GAME_SOURCES
 )
 add_library(CopPlayerAlly SHARED src/dllmain.cpp src/plugin.cpp src/plugin.hpp ${CPA_GAME_SOURCES})
 target_include_directories(CopPlayerAlly PRIVATE src)
+target_link_libraries(CopPlayerAlly PRIVATE NFSMWSDK)
 set_target_properties(CopPlayerAlly PROPERTIES
         PREFIX ""
         SUFFIX ".asi"
@@ -667,6 +629,7 @@ if (CPA_BUILD_LOAD_TEST)
             src/audio/speech/police_speech_events.cpp
     )
     target_include_directories(CopPlayerPoliceReportTest PRIVATE src)
+    target_link_libraries(CopPlayerPoliceReportTest PRIVATE NFSMWSDK)
     set_target_properties(CopPlayerPoliceReportTest PROPERTIES
             CXX_STANDARD 17
             CXX_STANDARD_REQUIRED YES
@@ -677,12 +640,16 @@ if (CPA_BUILD_LOAD_TEST)
     endif ()
     add_executable(CopPlayerFleetTest tests/fleet_presets_test.cpp ${CPA_GAME_SOURCES})
     target_include_directories(CopPlayerFleetTest PRIVATE src)
+    target_link_libraries(CopPlayerFleetTest PRIVATE NFSMWSDK)
     target_compile_definitions(CopPlayerFleetTest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
     set_target_properties(CopPlayerFleetTest PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
     if (MINGW)
         target_compile_options(CopPlayerFleetTest PRIVATE -Wall -Wextra -Wpedantic -Wno-attributes)
         target_link_options(CopPlayerFleetTest PRIVATE -static -static-libgcc -static-libstdc++)
     endif ()
+    add_executable(NFSMWSDKHeadersTest tests/sdk_headers_test.cpp)
+    target_link_libraries(NFSMWSDKHeadersTest PRIVATE NFSMWSDK)
+    set_target_properties(NFSMWSDKHeadersTest PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
     add_executable(CopPlayerAllyLoadTest tests/load_test.cpp)
     add_executable(CopPlayerAllyCoreTest tests/core_test.cpp ${CPA_GAME_SOURCES})
     target_compile_definitions(CopPlayerAllyCoreTest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
@@ -702,6 +669,7 @@ if (CPA_BUILD_LOAD_TEST)
             CXX_STANDARD_REQUIRED YES
     )
     target_include_directories(CopPlayerAllyCoreTest PRIVATE src)
+    target_link_libraries(CopPlayerAllyCoreTest PRIVATE NFSMWSDK)
     if (MINGW)
         target_link_options(CopPlayerAllyLoadTest PRIVATE
                 -static

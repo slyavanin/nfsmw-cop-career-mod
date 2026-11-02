@@ -1,8 +1,7 @@
 #include "physics/world_collision_query.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
 #include <cmath>
 
 namespace cpa::nfs
@@ -19,8 +18,8 @@ void WorldCollisionQueryView::SetExclusionMask(std::uint32_t mask) const
 
 int WorldCollisionQueryView::Execute(CollisionSegment* segment, WorldCollisionResult* result, int flags) const
 {
-    using Query = int(CPA_THISCALL*)(WorldCollisionQuery*, CollisionSegment*, WorldCollisionResult*, int);
-    return GameMemory::GetRebasedFunction<Query>(game::address::function::QueryWorldCollision)(
+    using Query = int(NFSMW_THISCALL*)(WorldCollisionQuery*, CollisionSegment*, WorldCollisionResult*, int);
+    return GameMemory::GetRebasedFunction<Query>(mw05::address::function::QueryWorldCollision)(
         m_query,
         segment,
         result,
@@ -30,7 +29,7 @@ int WorldCollisionQueryView::Execute(CollisionSegment* segment, WorldCollisionRe
 
 bool WorldCollisionQueryView::IsSupported()
 {
-    return GameMemory::MatchesCode(game::address::function::QueryWorldCollision, profile::kExpectedQueryWorldCollision);
+    return GameMemory::MatchesCode(mw05::address::function::QueryWorldCollision, mw05::profile::kExpectedQueryWorldCollision);
 }
 
 int WorldCollisionQueryView::Trace(

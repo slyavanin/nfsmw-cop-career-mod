@@ -1,17 +1,15 @@
-#include "platform/mw05/frontend_hooks.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/FrontendHooks.h>
 #include "platform/logger.hpp"
-#include "platform/x86.hpp"
+#include "platform/sdk.hpp"
 #include "game/game_hook_installer.hpp"
 
 #include <cstring>
 
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::hooks
 {
-using namespace cpa::profile;
+using namespace mw05::profile;
 
 bool GameHookInstaller::InstallCarSelectRefreshHook()
 {
@@ -19,7 +17,7 @@ bool GameHookInstaller::InstallCarSelectRefreshHook()
     {
         return true;
     }
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::CarSelectRefresh));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::CarSelectRefresh));
     constexpr std::size_t stolenSize = sizeof(kExpectedCarSelectRefreshPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedCarSelectRefreshPrologue, stolenSize))
     {
@@ -49,7 +47,7 @@ bool GameHookInstaller::InstallCarSelectNotifyHook()
     {
         return true;
     }
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::CarSelectNotify));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::CarSelectNotify));
     constexpr std::size_t stolenSize = sizeof(kExpectedCarSelectNotifyPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedCarSelectNotifyPrologue, stolenSize))
     {

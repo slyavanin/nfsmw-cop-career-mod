@@ -1,6 +1,6 @@
 #include "race/racer_spike_avoidance.hpp"
-#include "platform/mw05/racer_spike_avoidance.hpp"
-#include "platform/code_patch.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/RacerSpikeAvoidance.h>
+#include "platform/sdk.hpp"
 #include "game/game.hpp"
 #include "weapon/spike_strip_equipment.hpp"
 
@@ -11,9 +11,9 @@ namespace cpa::nfs
 {
 namespace
 {
-namespace Native = mw05::racer_spike_avoidance;
+namespace Native = mw05::abi::racer_spike_avoidance;
 
-void CPA_THISCALL SteerAroundSpikes(void* primary, float delta)
+void NFSMW_THISCALL SteerAroundSpikes(void* primary, float delta)
 {
     if (!g_pGame->pWorld->IsAvailable() || g_pGame->pSound->IsGameAudioPaused()
         || !GameMemory::IsReadable(primary, Native::DestinationOffset + sizeof(Vector3)))

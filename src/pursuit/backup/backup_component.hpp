@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "pursuit/backup/backup_state.hpp"
 #include "pursuit/cop_manager.hpp"

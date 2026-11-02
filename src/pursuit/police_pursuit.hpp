@@ -2,7 +2,7 @@
 
 #include "platform/atomic_pointer.hpp"
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include <windows.h>
 

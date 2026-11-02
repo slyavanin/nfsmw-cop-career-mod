@@ -1,5 +1,6 @@
+#include "platform/sdk.hpp"
 #include "vehicle/vehicle_instance.hpp"
-#include "platform/mw05/helicopter.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/Helicopter.h>
 
 namespace cpa
 {
@@ -49,6 +50,6 @@ nfs::IPerpetratorView CVehicle::GetPerpetrator() const
 CHelicopter CVehicle::GetHelicopter() const
 {
     return CHelicopter(static_cast<native::IAIHelicopter*>(
-        GetVehicle().FindInterface(game::mw05::HelicopterInterfaceHandle)));
+        GetVehicle().FindInterface(mw05::abi::HelicopterInterfaceHandle)));
 }
 } // namespace cpa

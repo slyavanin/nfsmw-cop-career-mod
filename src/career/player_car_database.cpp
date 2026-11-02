@@ -1,7 +1,7 @@
 #include "career/fe_career_record.hpp"
 #include "vehicle/car/customization/car_appearance.hpp"
 #include "vehicle/car/customization/customization_record.hpp"
-#include "platform/mw05/car_record.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/CarRecord.h>
 #include "career/player_car_database.hpp"
 #include "ui/frontend/frontend_database.hpp"
 #include "vehicle/car/car_model_attributes.hpp"
@@ -12,56 +12,55 @@
 #include <array>
 #include <cstring>
 
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 std::size_t PlayerCarDatabaseView::GetCapacity()
 {
-    return game::layout::FEPlayerCarRecordCount;
+    return mw05::layout::FEPlayerCarRecordCount;
 }
 
 namespace
 {
-using CarRecordLayout = game::mw05::CarRecord;
-using CreateCareerCarFn = void*(CPA_THISCALL*)(void*, std::uint32_t);
-using CaptureCarStableFn = void(CPA_THISCALL*)(void*);
-constexpr std::uint32_t kUnusedCarRecord = game::car_record::InvalidKey;
+using CarRecordLayout = mw05::abi::CarRecord;
+using CreateCareerCarFn = void*(NFSMW_THISCALL*)(void*, std::uint32_t);
+using CaptureCarStableFn = void(NFSMW_THISCALL*)(void*);
+constexpr std::uint32_t kUnusedCarRecord = mw05::car_record::InvalidKey;
 // Native prize-car creation at 0x005A427A adds this to the career flags.
 // It survives hiding the career bit and must not change record ownership.
 } // namespace
 
 std::uint32_t CarRecordView::GetKey() const
 {
-    return game::GetField<std::uint32_t>(m_record, game::layout::FECarRecordKey);
+    return mw05::GetField<std::uint32_t>(m_record, mw05::layout::FECarRecordKey);
 }
 
 bool CarRecordView::CanReadKey() const
 {
-    return GameMemory::IsReadable(m_record, game::layout::FECarRecordKey + sizeof(std::uint32_t));
+    return GameMemory::IsReadable(m_record, mw05::layout::FECarRecordKey + sizeof(std::uint32_t));
 }
 
 bool CarRecordView::MatchesModel(std::uint32_t ecar, std::uint32_t pvehicle) const
 {
-    return game::GetField<std::uint32_t>(m_record, game::layout::FECarRecordIdentityA) == ecar && game::GetField<
-               std::uint32_t>(m_record, game::layout::FECarRecordIdentityB) == pvehicle;
+    return mw05::GetField<std::uint32_t>(m_record, mw05::layout::FECarRecordIdentityA) == ecar && mw05::GetField<
+               std::uint32_t>(m_record, mw05::layout::FECarRecordIdentityB) == pvehicle;
 }
 
 bool CarRecordView::HasCareerVisibility() const
 {
-    return (game::GetField<std::uint32_t>(m_record, game::layout::FECarRecordFilterBits) &
+    return (mw05::GetField<std::uint32_t>(m_record, mw05::layout::FECarRecordFilterBits) &
             CarRecordLayout::CareerRecordBit) != 0;
 }
 
 bool CarRecordView::IsCareerVehicle() const
 {
-    if (!GameMemory::IsReadable(m_record, game::layout::FECarRecordFilterBits + sizeof(std::uint32_t)))
+    if (!GameMemory::IsReadable(m_record, mw05::layout::FECarRecordFilterBits + sizeof(std::uint32_t)))
     {
         return false;
     }
-    const std::uint32_t filter = game::GetField<const std::uint32_t>(m_record, game::layout::FECarRecordFilterBits);
+    const std::uint32_t filter = mw05::GetField<const std::uint32_t>(m_record, mw05::layout::FECarRecordFilterBits);
     const std::uint32_t subtype = filter & (CarRecordLayout::RecordSubtypeMask & ~CarRecordLayout::PrizeRecordBit);
     return (filter & CarRecordLayout::RecordCategoryMask) != 0 && (
                subtype == CarRecordLayout::CareerRecordBit || subtype == 0u);
@@ -73,7 +72,7 @@ bool CarRecordView::SetCareerVisibility(bool visible) const
     {
         return false;
     }
-    auto& filter = game::GetField<std::uint32_t>(m_writable, game::layout::FECarRecordFilterBits);
+    auto& filter = mw05::GetField<std::uint32_t>(m_writable, mw05::layout::FECarRecordFilterBits);
     if (visible)
     {
         filter |= CarRecordLayout::CareerRecordBit;
@@ -93,14 +92,14 @@ PlayerCarDatabaseView::PlayerCarDatabaseView(native::PlayerCarDatabase* database
 bool PlayerCarDatabaseView::CanCreateCareerCar()
 {
     return GameMemory::MatchesCode(
-        game::address::function::CreateNewCareerCar,
+        mw05::address::function::CreateNewCareerCar,
         CarRecordLayout::CreateCareerCarSignature
     );
 }
 
 bool PlayerCarDatabaseView::IsValid() const
 {
-    return GameMemory::IsReadable(database, game::layout::FEPlayerCarDatabaseSize);
+    return GameMemory::IsReadable(database, mw05::layout::FEPlayerCarDatabaseSize);
 }
 
 bool PlayerCarDatabaseView::ReadCar(std::uint32_t key, CarRecordSnapshot& car) const
@@ -116,11 +115,11 @@ bool PlayerCarDatabaseView::ReadCar(std::uint32_t key, CarRecordSnapshot& car) c
         return false;
     }
     car.key = key;
-    car.frontendKey = game::GetField<std::uint32_t>(record, game::layout::FECarRecordIdentityA);
-    car.vehicleKey = game::GetField<std::uint32_t>(record, game::layout::FECarRecordIdentityB);
-    car.filterBits = game::GetField<std::uint32_t>(record, game::layout::FECarRecordFilterBits);
-    car.customizationHandle = game::GetField<std::uint8_t>(record, CarRecordLayout::CustomizationHandle);
-    car.careerHandle = game::GetField<std::uint8_t>(record, CarRecordLayout::CareerHandle);
+    car.frontendKey = mw05::GetField<std::uint32_t>(record, mw05::layout::FECarRecordIdentityA);
+    car.vehicleKey = mw05::GetField<std::uint32_t>(record, mw05::layout::FECarRecordIdentityB);
+    car.filterBits = mw05::GetField<std::uint32_t>(record, mw05::layout::FECarRecordFilterBits);
+    car.customizationHandle = mw05::GetField<std::uint8_t>(record, CarRecordLayout::CustomizationHandle);
+    car.careerHandle = mw05::GetField<std::uint8_t>(record, CarRecordLayout::CareerHandle);
     return true;
 }
 
@@ -170,7 +169,7 @@ CareerCarCreateResult PlayerCarDatabaseView::TryCreateCareerCar(std::uint32_t so
     // native constructor starts allocating any profile slots.
     {
         PVehicleAttributes attributes(source.vehicleKey);
-        const auto* reference = attributes.GetInstance().Get(game::car_model_attribute::FrontendReference, 0);
+        const auto* reference = attributes.GetInstance().Get(mw05::car_model_attribute::FrontendReference, 0);
         if (!GameMemory::IsReadable(reference, 12) || reference[1] != source.frontendKey || !
             AttributeCollectionView::Find(reference[0], reference[1]).IsValid())
         {
@@ -194,7 +193,7 @@ CareerCarCreateResult PlayerCarDatabaseView::TryCreateCareerCar(std::uint32_t so
     {
         auto* record = CreateCareerCar(sourceKey);
         // Resolve again by key; no borrowed native pointer escapes this operation.
-        if (GameMemory::IsReadable(record, game::layout::FEPlayerCarRecordStride) && ReadCar(
+        if (GameMemory::IsReadable(record, mw05::layout::FEPlayerCarRecordStride) && ReadCar(
                 CarRecordView(record).GetKey(),
                 result.car
             ))
@@ -266,18 +265,18 @@ bool PlayerCarDatabaseView::EnsureSourceRecord(
         if (IsCareerVehicleRecord(existing) || !ReadCar(sourceKey, source) || source.customizationHandle != 0xFF ||
             source.careerHandle != 0xFF || source.vehicleKey != identityB)
             return false;
-        game::GetField<std::uint32_t>(existing, game::layout::FECarRecordIdentityA) = identityA;
+        mw05::GetField<std::uint32_t>(existing, mw05::layout::FECarRecordIdentityA) = identityA;
         return true;
     }
-    using Initialize = void(CPA_THISCALL*)(void*);
+    using Initialize = void(NFSMW_THISCALL*)(void*);
     const auto initialize = reinterpret_cast<Initialize>(GameMemory::Rebase(
-        game::address::function::InitializeFECarRecord
+        mw05::address::function::InitializeFECarRecord
     ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(initialize)))
     {
         return false;
     }
-    for (std::size_t i = 0; i < game::layout::FEPlayerCarRecordCount; ++i)
+    for (std::size_t i = 0; i < mw05::layout::FEPlayerCarRecordCount; ++i)
     {
         if (IsCarRecordUsed(i))
         {
@@ -286,9 +285,9 @@ bool PlayerCarDatabaseView::EnsureSourceRecord(
         // Native stock initialization has no customization or career ownership.
         // Publish only after initializing a complete record on the stack.
         alignas(4) std::array<std::uint8_t, 0x14> source{};
-        game::GetField<std::uint32_t>(source.data(), game::layout::FECarRecordKey) = sourceKey;
-        game::GetField<std::uint32_t>(source.data(), game::layout::FECarRecordIdentityA) = identityA;
-        game::GetField<std::uint32_t>(source.data(), game::layout::FECarRecordIdentityB) = identityB;
+        mw05::GetField<std::uint32_t>(source.data(), mw05::layout::FECarRecordKey) = sourceKey;
+        mw05::GetField<std::uint32_t>(source.data(), mw05::layout::FECarRecordIdentityA) = identityA;
+        mw05::GetField<std::uint32_t>(source.data(), mw05::layout::FECarRecordIdentityB) = identityB;
         initialize(source.data());
         std::memcpy(GetCarRecord(i), source.data(), source.size());
         return true;
@@ -298,7 +297,7 @@ bool PlayerCarDatabaseView::EnsureSourceRecord(
 
 native::FECarRecord* PlayerCarDatabaseView::CreateCareerCar(std::uint32_t sourceKey) const
 {
-    const auto create = GameMemory::GetRebasedFunction<CreateCareerCarFn>(game::address::function::CreateNewCareerCar);
+    const auto create = GameMemory::GetRebasedFunction<CreateCareerCarFn>(mw05::address::function::CreateNewCareerCar);
     return static_cast<native::FECarRecord*>(create(database, sourceKey));
 }
 
@@ -309,8 +308,8 @@ native::FECarRecord* PlayerCarDatabaseView::GetCarRecord(std::size_t index) cons
         return nullptr;
     }
     return reinterpret_cast<native::FECarRecord*>(
-        reinterpret_cast<std::uint8_t*>(database) + game::layout::FEPlayerCarRecordOffset + index *
-        game::layout::FEPlayerCarRecordStride);
+        reinterpret_cast<std::uint8_t*>(database) + mw05::layout::FEPlayerCarRecordOffset + index *
+        mw05::layout::FEPlayerCarRecordStride);
 }
 
 bool PlayerCarDatabaseView::IsCarRecordUsed(std::size_t index) const
@@ -336,7 +335,7 @@ native::FECarRecord* PlayerCarDatabaseView::FindCarRecordByKey(std::uint32_t key
     {
         return nullptr;
     }
-    for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
+    for (std::size_t index = 0; index < mw05::layout::FEPlayerCarRecordCount; ++index)
     {
         auto* record = GetCarRecord(index);
         if (IsCarRecordUsed(index) && CarRecordView(record).GetKey() == key)
@@ -349,7 +348,7 @@ native::FECarRecord* PlayerCarDatabaseView::FindCarRecordByKey(std::uint32_t key
 
 bool PlayerCarDatabaseView::HasSource(std::uint32_t sourceKey) const
 {
-    for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
+    for (std::size_t index = 0; index < mw05::layout::FEPlayerCarRecordCount; ++index)
     {
         if (IsCarRecordUsed(index) && CarRecordView(GetCarRecord(index)).GetKey() == sourceKey)
         {
@@ -365,7 +364,7 @@ native::FECarRecord* PlayerCarDatabaseView::FindCareerVehicle(
     std::uint32_t sourceKey
 ) const
 {
-    for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
+    for (std::size_t index = 0; index < mw05::layout::FEPlayerCarRecordCount; ++index)
     {
         auto* record = GetCarRecord(index);
         if (!IsCarRecordUsed(index))
@@ -395,7 +394,7 @@ std::uint32_t PlayerCarDatabaseView::GetFirstVisibleCareerVehicleKey(
     std::size_t excludedCount
 ) const
 {
-    for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
+    for (std::size_t index = 0; index < mw05::layout::FEPlayerCarRecordCount; ++index)
     {
         const auto* record = GetCarRecord(index);
         if (!IsCarRecordUsed(index))
@@ -422,7 +421,7 @@ std::uint32_t PlayerCarDatabaseView::GetFirstVisibleCareerVehicleKey(
 std::size_t PlayerCarDatabaseView::GetFreeCarRecordCount() const
 {
     std::size_t count = 0;
-    for (std::size_t index = 0; index < game::layout::FEPlayerCarRecordCount; ++index)
+    for (std::size_t index = 0; index < mw05::layout::FEPlayerCarRecordCount; ++index)
     {
         if (!IsCarRecordUsed(index))
         {
@@ -435,10 +434,10 @@ std::size_t PlayerCarDatabaseView::GetFreeCarRecordCount() const
 std::size_t PlayerCarDatabaseView::GetFreeCustomizationRecordCount() const
 {
     std::size_t count = 0;
-    for (std::size_t index = 0; index < game::layout::FECustomizationRecordCount; ++index)
+    for (std::size_t index = 0; index < mw05::layout::FECustomizationRecordCount; ++index)
     {
-        const std::size_t offset = game::layout::FECustomizationRecordOffset + index *
-                                   game::layout::FECustomizationRecordStride;
+        const std::size_t offset = mw05::layout::FECustomizationRecordOffset + index *
+                                   mw05::layout::FECustomizationRecordStride;
         if (FECustomizationRecordView(
             reinterpret_cast<native::FECustomizationRecord*>(reinterpret_cast<std::uint8_t*>(database) + offset)
         ).IsFree())
@@ -452,9 +451,9 @@ std::size_t PlayerCarDatabaseView::GetFreeCustomizationRecordCount() const
 std::size_t PlayerCarDatabaseView::GetFreeCareerRecordCount() const
 {
     std::size_t count = 0;
-    for (std::size_t index = 0; index < game::layout::FECareerRecordCount; ++index)
+    for (std::size_t index = 0; index < mw05::layout::FECareerRecordCount; ++index)
     {
-        const std::size_t offset = game::layout::FECareerRecordOffset + index * game::layout::FECareerRecordStride;
+        const std::size_t offset = mw05::layout::FECareerRecordOffset + index * mw05::layout::FECareerRecordStride;
         if (FECareerRecordView(
             reinterpret_cast<const native::FECareerRecord*>(reinterpret_cast<const std::uint8_t*>(database) + offset)
         ).IsFree())
@@ -468,14 +467,14 @@ std::size_t PlayerCarDatabaseView::GetFreeCareerRecordCount() const
 native::FECustomizationRecord* PlayerCarDatabaseView::FindCustomization(std::uint32_t key) const
 {
     CarRecordSnapshot car;
-    if (!ReadCar(key, car) || car.customizationHandle >= game::layout::FECustomizationRecordCount)
+    if (!ReadCar(key, car) || car.customizationHandle >= mw05::layout::FECustomizationRecordCount)
     {
         return nullptr;
     }
     auto* record = reinterpret_cast<native::FECustomizationRecord*>(
-        reinterpret_cast<std::uint8_t*>(database) + game::layout::FECustomizationRecordOffset + car.customizationHandle
-        * game::layout::FECustomizationRecordStride);
-    return game::GetField<std::uint8_t>(record, game::layout::FECustomizationRecordAllocation) == car.customizationHandle
+        reinterpret_cast<std::uint8_t*>(database) + mw05::layout::FECustomizationRecordOffset + car.customizationHandle
+        * mw05::layout::FECustomizationRecordStride);
+    return mw05::GetField<std::uint8_t>(record, mw05::layout::FECustomizationRecordAllocation) == car.customizationHandle
                ? record
                : nullptr;
 }
@@ -483,19 +482,19 @@ native::FECustomizationRecord* PlayerCarDatabaseView::FindCustomization(std::uin
 CareerCarContext CareerCarContext::Resolve()
 {
     auto** slot = reinterpret_cast<native::FrontendDatabase**>(GameMemory::Rebase(
-        game::address::global::FrontendDatabase
+        mw05::address::global::FrontendDatabase
     ));
     if (!GameMemory::IsReadable(slot) || !GameMemory::IsReadable(
             *slot,
-            game::layout::FrontendDatabaseMinimumReadableSize
+            mw05::layout::FrontendDatabaseMinimumReadableSize
         ))
     {
         return {};
     }
-    auto* profile = game::GetField<native::UserProfile*>(*slot, game::layout::FrontendDatabaseUserProfile);
+    auto* profile = mw05::GetField<native::UserProfile*>(*slot, mw05::layout::FrontendDatabaseUserProfile);
     if (!GameMemory::IsReadable(
         profile,
-        game::layout::UserProfilePlayerCarDatabase + game::layout::FEPlayerCarDatabaseSize
+        mw05::layout::UserProfilePlayerCarDatabase + mw05::layout::FEPlayerCarDatabaseSize
     ))
     {
         return {};
@@ -505,13 +504,13 @@ CareerCarContext CareerCarContext::Resolve()
 
 bool CareerCarContext::CanCaptureCarStable()
 {
-    const auto capture = GameMemory::GetRebasedFunction<CaptureCarStableFn>(game::address::function::CaptureCarStable);
+    const auto capture = GameMemory::GetRebasedFunction<CaptureCarStableFn>(mw05::address::function::CaptureCarStable);
     return GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(capture));
 }
 
 void CareerCarContext::CaptureCarStable() const
 {
-    const auto capture = GameMemory::GetRebasedFunction<CaptureCarStableFn>(game::address::function::CaptureCarStable);
+    const auto capture = GameMemory::GetRebasedFunction<CaptureCarStableFn>(mw05::address::function::CaptureCarStable);
     capture(frontendDatabase);
 }
 

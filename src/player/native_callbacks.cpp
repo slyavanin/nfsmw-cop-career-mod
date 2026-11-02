@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "game/platform_system.hpp"
 #include "game/game.hpp"
 
@@ -9,12 +10,12 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-void* CPA_THISCALL CPlatformSystem::HookFindInterface(void* interfaceList, void* handle)
+void* NFSMW_THISCALL CPlatformSystem::HookFindInterface(void* interfaceList, void* handle)
 {
     return g_pGame->pPursuit->OnFindInterface(interfaceList, handle);
 }
 
-void CPA_CDECL CPlatformSystem::RegisterPolicePlayerWithNewPursuitTask(
+void NFSMW_CDECL CPlatformSystem::RegisterPolicePlayerWithNewPursuitTask(
     native::IPursuit* pursuitTask,
     std::uint32_t nativeAddResult
 )

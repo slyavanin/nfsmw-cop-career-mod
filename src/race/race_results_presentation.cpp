@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "race/race_results_presentation.hpp"
 #include "platform/logger.hpp"
 #include "race/police_race_results.hpp"

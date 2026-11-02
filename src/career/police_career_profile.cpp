@@ -4,7 +4,7 @@
 #include "core/serializer.hpp"
 #include "game/game.hpp"
 #include "career/career_constants.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMWSDK/Game.MW05/Constants.h>
 
 #include <windows.h>
 
@@ -15,9 +15,9 @@
 #include <iterator>
 
 #include "career/police_fleet.hpp"
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 #include "career/police_profile_storage.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::career
 {
@@ -41,10 +41,10 @@ bool CPoliceCareerProfile::Install(TLog pLog)
     }
 
     auto** const ppCreateFileA = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::global::Kernel32CreateFileAIat
+        mw05::address::global::Kernel32CreateFileAIat
     ));
     auto** const ppCloseHandle = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::global::Kernel32CloseHandleIat
+        mw05::address::global::Kernel32CloseHandleIat
     ));
     if (!g_pGame->pPlatform->pMemory->IsReadable(ppCreateFileA, sizeof(*ppCreateFileA)) || !g_pGame->pPlatform->pMemory
         ->IsReadable(ppCloseHandle, sizeof(*ppCloseHandle)) || !g_pGame->pPlatform->pMemory->
@@ -131,16 +131,16 @@ bool CPoliceCareerProfile::ResolveActiveNativePath(char* path, std::size_t capac
         return false;
     }
     auto** const ppFrontendDatabase = reinterpret_cast<std::uint8_t**>(g_pGame->pPlatform->pMemory->Rebase(
-        game::address::global::FrontendDatabase
+        mw05::address::global::FrontendDatabase
     ));
     if (!g_pGame->pPlatform->pMemory->IsReadable(ppFrontendDatabase, sizeof(*ppFrontendDatabase)) || !g_pGame->pPlatform
-        ->pMemory->IsReadable(*ppFrontendDatabase, game::layout::FrontendDatabaseUserProfile + sizeof(void*)))
+        ->pMemory->IsReadable(*ppFrontendDatabase, mw05::layout::FrontendDatabaseUserProfile + sizeof(void*)))
     {
         return false;
     }
-    auto* const pUserProfile = game::GetField<std::uint8_t*>(
+    auto* const pUserProfile = mw05::GetField<std::uint8_t*>(
         *ppFrontendDatabase,
-        game::layout::FrontendDatabaseUserProfile
+        mw05::layout::FrontendDatabaseUserProfile
     );
     // UserProfile::GetName at 0x0056DB00 is `return this`; the native
     // profile name is therefore the leading NUL-terminated byte string.
@@ -270,12 +270,12 @@ void CPoliceCareerProfile::SynchronizeSelectedCars(std::uint32_t nSelectedRacerC
     EnterCriticalSection(&m_lock);
     if (m_bActivePoliceProfile)
     {
-        if (nSelectedRacerCar != game::car_record::InvalidKey && m_state.nSelectedRacerCar != nSelectedRacerCar)
+        if (nSelectedRacerCar != mw05::car_record::InvalidKey && m_state.nSelectedRacerCar != nSelectedRacerCar)
         {
             m_state.nSelectedRacerCar = nSelectedRacerCar;
             bChanged = true;
         }
-        if (nSelectedServiceCar != game::car_record::InvalidKey && m_state.nSelectedServiceCar != nSelectedServiceCar)
+        if (nSelectedServiceCar != mw05::car_record::InvalidKey && m_state.nSelectedServiceCar != nSelectedServiceCar)
         {
             m_state.nSelectedServiceCar = nSelectedServiceCar;
             bChanged = true;
@@ -423,7 +423,7 @@ bool CPoliceCareerProfile::CaptureSaveSnapshot(SaveSnapshot& snapshot) const
 
 std::uint32_t CPoliceCareerProfile::GetVehicleArrests(std::uint32_t key) const
 {
-    if (!m_bInstalled || key == game::car_record::InvalidKey)
+    if (!m_bInstalled || key == mw05::car_record::InvalidKey)
     {
         return 0u;
     }
@@ -481,12 +481,12 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
                 slot = &entry;
                 break;
             }
-            if (!slot && entry.key == game::car_record::InvalidKey)
+            if (!slot && entry.key == mw05::car_record::InvalidKey)
             {
                 slot = &entry;
             }
         }
-        if (key != game::car_record::InvalidKey && slot && slot->count != UINT32_MAX)
+        if (key != mw05::car_record::InvalidKey && slot && slot->count != UINT32_MAX)
         {
             slot->key = key;
             ++slot->count;
@@ -507,7 +507,7 @@ std::uint32_t CPoliceCareerProfile::RecordVehicleArrest(std::uint32_t key, float
 
 void CPoliceCareerProfile::ClearVehicleArrests(std::uint32_t key)
 {
-    if (!m_bInstalled || key == game::car_record::InvalidKey)
+    if (!m_bInstalled || key == mw05::car_record::InvalidKey)
     {
         return;
     }

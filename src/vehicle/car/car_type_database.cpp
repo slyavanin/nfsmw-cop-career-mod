@@ -1,19 +1,19 @@
 #include "vehicle/car/car_type_database.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/vehicle_customization_functions.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMWSDK/Game.MW05/Abi/VehicleCustomizationFunctions.h>
 
 namespace cpa::nfs
 {
 bool CarTypeDatabaseView::Find(std::uint32_t modelHash, int& carType)
 {
-    using Profile = game::mw05::VehicleCustomization;
+    using Profile = mw05::abi::VehicleCustomization;
     if (!GameMemory::MatchesCode(Profile::FindCarType, Profile::FindCarTypeSignature))
     {
         return false;
     }
-    const auto type = vehicle_customization::functions::FindCarType(
-        reinterpret_cast<void*>(GameMemory::Rebase(game::address::global::CarTypeDatabase)),
+    const auto type = mw05::abi::vehicle_customization::functions::FindCarType(
+        reinterpret_cast<void*>(GameMemory::Rebase(mw05::address::global::CarTypeDatabase)),
         modelHash
     );
     if (type < 0 || type >= Profile::InvalidCarType)

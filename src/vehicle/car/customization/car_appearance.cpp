@@ -1,25 +1,25 @@
 #include "vehicle/car/customization/car_appearance.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/vehicle_customization_functions.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/VehicleCustomizationFunctions.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
-using Profile = game::mw05::VehicleCustomization;
+using Profile = mw05::abi::VehicleCustomization;
 
 void CarAppearanceView::Initialize(int type) const
 {
-    vehicle_customization::functions::InitializeRide(m_object, type, 2, 0, 0);
+    mw05::abi::vehicle_customization::functions::InitializeRide(m_object, type, 2, 0, 0);
 }
 
 void CarAppearanceView::RandomizeParts() const
 {
-    vehicle_customization::functions::RandomizeParts(m_object);
+    mw05::abi::vehicle_customization::functions::RandomizeParts(m_object);
 }
 
 void CarAppearanceView::RandomizePaint() const
 {
-    vehicle_customization::functions::RandomizePaint(m_object);
+    mw05::abi::vehicle_customization::functions::RandomizePaint(m_object);
 }
 
 bool CarAppearanceView::ReadCarType(int& type) const
@@ -29,7 +29,7 @@ bool CarAppearanceView::ReadCarType(int& type) const
     {
         return false;
     }
-    type = game::GetField<int>(m_object, Profile::RideCarType);
+    type = mw05::GetField<int>(m_object, Profile::RideCarType);
     return type >= 0 && type < Profile::InvalidCarType;
 }
 
@@ -41,7 +41,7 @@ bool CarAppearanceView::ReadPart(std::size_t slot, const native::CarPart*& part)
     {
         return false;
     }
-    part = vehicle_customization::functions::GetRidePart(m_object, static_cast<unsigned>(slot));
+    part = mw05::abi::vehicle_customization::functions::GetRidePart(m_object, static_cast<unsigned>(slot));
     return true;
 }
 

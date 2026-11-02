@@ -1,10 +1,9 @@
-#include "platform/mw05/language.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/Language.h>
 #include "ui/language/language.hpp"
 
 #include <cstring>
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -24,7 +23,7 @@ const char* CGameLanguage::FindText(std::uint32_t hash, void* nativeContext) con
     const void* address = original
                               ? original
                               : reinterpret_cast<const void*>(GameMemory::Rebase(
-                                  game::address::function::GetLocalizedString
+                                  mw05::address::function::GetLocalizedString
                               ));
     if (!GameMemory::IsExecutableAddress(address))
     {
@@ -35,14 +34,14 @@ const char* CGameLanguage::FindText(std::uint32_t hash, void* nativeContext) con
     {
         return nullptr;
     }
-    using Lookup = const char*(CPA_FASTCALL*)(void*, std::uint32_t);
+    using Lookup = const char*(NFSMW_FASTCALL*)(void*, std::uint32_t);
     return reinterpret_cast<Lookup>(const_cast<void*>(address))(nativeContext, hash);
 }
 
 const char* CGameLanguage::FindNativeText(std::uint32_t hash)
 {
     const auto* count = reinterpret_cast<const unsigned*>(GameMemory::Rebase(
-        game::address::global::LanguageStringCount
+        mw05::address::global::LanguageStringCount
     ));
     if (!GameMemory::IsReadable(count, sizeof(*count)) || !*count)
     {
@@ -52,37 +51,37 @@ const char* CGameLanguage::FindNativeText(std::uint32_t hash)
     const void* address = original
                               ? original
                               : reinterpret_cast<const void*>(GameMemory::Rebase(
-                                  game::address::function::GetLocalizedString
+                                  mw05::address::function::GetLocalizedString
                               ));
 
     if (!GameMemory::IsExecutableAddress(address) || !GameMemory::IsReadable(
             address,
-            sizeof(game::mw05::Language::GetLocalizedStringSignature)
+            sizeof(mw05::abi::Language::GetLocalizedStringSignature)
         ) || std::memcmp(
             address,
-            game::mw05::Language::GetLocalizedStringSignature,
-            sizeof(game::mw05::Language::GetLocalizedStringSignature)
+            mw05::abi::Language::GetLocalizedStringSignature,
+            sizeof(mw05::abi::Language::GetLocalizedStringSignature)
         ) != 0)
     {
         return nullptr;
     }
     // Hash in EDX, unused ECX, char* result in EAX. The trampoline copies
     // complete original instructions, then resumes after the patched entry.
-    using Lookup = const char*(CPA_FASTCALL*)(void*, std::uint32_t);
+    using Lookup = const char*(NFSMW_FASTCALL*)(void*, std::uint32_t);
     const char* text = reinterpret_cast<Lookup>(const_cast<void*>(address))(nullptr, hash);
     return GameMemory::IsReadable(text, 1u) && *text ? text : nullptr;
 }
 
 std::uint32_t CGameLanguage::HashKey(const char* name)
 {
-    std::uint32_t value = game::string_hash::InitialValue;
+    std::uint32_t value = mw05::string_hash::InitialValue;
     if (!name)
     {
         return value;
     }
     while (*name)
     {
-        value = value * game::string_hash::Multiplier + static_cast<unsigned char>(*name++);
+        value = value * mw05::string_hash::Multiplier + static_cast<unsigned char>(*name++);
     }
     return value;
 }
@@ -90,28 +89,28 @@ std::uint32_t CGameLanguage::HashKey(const char* name)
 bool CGameLanguage::IsLanguage(std::uint32_t language) const
 {
     const auto* current = reinterpret_cast<const std::uint32_t*>(GameMemory::Rebase(
-        game::address::global::ActiveLanguage
+        mw05::address::global::ActiveLanguage
     ));
     return GameMemory::IsReadable(current) && *current == language;
 }
 
 bool CGameLanguage::EncodeText(const wchar_t* text, char* buffer, int capacity) const
 {
-    if (!text || !buffer || capacity <= game::frontend_language::TerminatorReserve)
+    if (!text || !buffer || capacity <= mw05::frontend_language::TerminatorReserve)
     {
         return false;
     }
-    auto** map = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::ActiveCharacterMap));
-    if (!GameMemory::IsReadable(map) || !GameMemory::IsReadable(*map, game::layout::FrontendCharacterMapSize))
+    auto** map = reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::global::ActiveCharacterMap));
+    if (!GameMemory::IsReadable(map) || !GameMemory::IsReadable(*map, mw05::layout::FrontendCharacterMapSize))
     {
         return false;
     }
-    using Encode = bool(CPA_CDECL*)(char*, int, const wchar_t*);
-    const auto encode = GameMemory::GetRebasedFunction<Encode>(game::address::function::EncodeFrontendText);
+    using Encode = bool(NFSMW_CDECL*)(char*, int, const wchar_t*);
+    const auto encode = GameMemory::GetRebasedFunction<Encode>(mw05::address::function::EncodeFrontendText);
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(encode)))
     {
         return false;
     }
-    return encode(buffer, capacity - game::frontend_language::TerminatorReserve, text);
+    return encode(buffer, capacity - mw05::frontend_language::TerminatorReserve, text);
 }
 } // namespace cpa::nfs

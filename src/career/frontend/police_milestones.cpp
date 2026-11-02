@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "career/frontend/police_milestones.hpp"
 #include "platform/logger.hpp"
 
@@ -38,7 +39,7 @@ std::string GetText(const char* english, const wchar_t* russian)
 {
     char buffer[1024]{};
     const auto& language = *g_pGame->pUI->pLanguage;
-    if (language.IsLanguage(game::frontend_language::Russian) && language.EncodeText(russian, buffer, sizeof(buffer)))
+    if (language.IsLanguage(mw05::frontend_language::Russian) && language.EncodeText(russian, buffer, sizeof(buffer)))
     {
         return buffer;
     }

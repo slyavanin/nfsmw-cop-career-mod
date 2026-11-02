@@ -1,14 +1,13 @@
 #include "race/racer_vehicle.hpp"
-#include "platform/mw05/racer_vehicle.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/RacerVehicle.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
+#include "platform/sdk.hpp"
 
 namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::RacerVehicle;
+using Profile = mw05::abi::RacerVehicle;
 }
 
 bool RacerVehicle::IsAvailable()
@@ -21,26 +20,26 @@ bool RacerVehicle::IsAvailable()
 
 bool RacerVehicle::CanQueryLoading() const
 {
-    return GameMemory::GetVirtualFunction<bool(CPA_THISCALL*)(void*)>(
+    return GameMemory::GetVirtualFunction<bool(NFSMW_THISCALL*)(void*)>(
                m_vehicle.GetNativeObject(),
-               game::slot::VehicleLoading
+               mw05::slot::VehicleLoading
            ) != nullptr;
 }
 
 bool RacerVehicle::IsLoading() const
 {
-    const auto query = GameMemory::GetVirtualFunction<bool(CPA_THISCALL*)(void*)>(
+    const auto query = GameMemory::GetVirtualFunction<bool(NFSMW_THISCALL*)(void*)>(
         m_vehicle.GetNativeObject(),
-        game::slot::VehicleLoading
+        mw05::slot::VehicleLoading
     );
     return !query || query(m_vehicle.GetNativeObject());
 }
 
 bool RacerVehicle::Deactivate() const
 {
-    const auto deactivate = GameMemory::GetVirtualFunction<void(CPA_THISCALL*)(void*)>(
+    const auto deactivate = GameMemory::GetVirtualFunction<void(NFSMW_THISCALL*)(void*)>(
         m_vehicle.GetNativeObject(),
-        game::slot::VehicleDeactivate
+        mw05::slot::VehicleDeactivate
     );
     if (!deactivate)
     {
@@ -52,9 +51,9 @@ bool RacerVehicle::Deactivate() const
 
 bool RacerVehicle::PrepareForPlacement() const
 {
-    const auto deactivate = GameMemory::GetVirtualFunction<void(CPA_THISCALL*)(void*)>(
+    const auto deactivate = GameMemory::GetVirtualFunction<void(NFSMW_THISCALL*)(void*)>(
         m_vehicle.GetNativeObject(),
-        game::slot::VehicleDeactivate
+        mw05::slot::VehicleDeactivate
     );
     if (!deactivate)
     {
@@ -70,17 +69,17 @@ bool RacerVehicle::PrepareForPlacement() const
 bool RacerVehicle::PlaceAndStart(const Vector3& position, const Vector3& heading, float initialSpeed) const
 {
     auto* object = m_vehicle.GetNativeObject();
-    void* racer = m_vehicle.FindInterface(game::address::function::GetRacerInterfaceHandle);
-    using Start = void(CPA_THISCALL*)(void*, int);
-    using Place = bool(CPA_THISCALL*)(void*, const Vector3*, const Vector3*);
-    using Action = void(CPA_THISCALL*)(void*);
-    const auto start = GameMemory::GetVirtualFunction<Start>(racer, game::slot::RacerStart);
-    const auto activate = GameMemory::GetVirtualFunction<Action>(object, game::slot::VehicleActivate);
-    const auto deactivate = GameMemory::GetVirtualFunction<Action>(object, game::slot::VehicleDeactivate);
-    const auto place = GameMemory::GetVirtualFunction<Place>(object, game::slot::VehicleSetOnGround);
-    const auto speed = GameMemory::GetVirtualFunction<void(CPA_THISCALL*)(void*, float)>(
+    void* racer = m_vehicle.FindInterface(mw05::address::function::GetRacerInterfaceHandle);
+    using Start = void(NFSMW_THISCALL*)(void*, int);
+    using Place = bool(NFSMW_THISCALL*)(void*, const Vector3*, const Vector3*);
+    using Action = void(NFSMW_THISCALL*)(void*);
+    const auto start = GameMemory::GetVirtualFunction<Start>(racer, mw05::slot::RacerStart);
+    const auto activate = GameMemory::GetVirtualFunction<Action>(object, mw05::slot::VehicleActivate);
+    const auto deactivate = GameMemory::GetVirtualFunction<Action>(object, mw05::slot::VehicleDeactivate);
+    const auto place = GameMemory::GetVirtualFunction<Place>(object, mw05::slot::VehicleSetOnGround);
+    const auto speed = GameMemory::GetVirtualFunction<void(NFSMW_THISCALL*)(void*, float)>(
         object,
-        game::slot::VehicleSetSpeed
+        mw05::slot::VehicleSetSpeed
     );
     if (start != GameMemory::GetRebasedFunction<Start>(Profile::Start) || !activate || !deactivate || !place || !speed)
     {

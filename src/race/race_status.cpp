@@ -1,31 +1,29 @@
 #include "race/race_status.hpp"
 #include "career/race_bin.hpp"
-#include "platform/mw05/career_race.hpp"
-#include "platform/mw05/types.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMWSDK/Game.MW05/Abi/CareerRace.h>
+#include "platform/sdk.hpp"
+#include <NFSMWSDK/Game.MW05/Constants.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMWSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
-using CareerRace = game::mw05::CareerRace;
+using CareerRace = mw05::abi::CareerRace;
 
 namespace
 {
 constexpr int MAX_RACERS = GRaceStatusView::MaximumRacers;
 
-using TGetGameElement = native::ISimable*(CPA_CDECL*)(int);
-using TShowRaceOverMessage = void(CPA_CDECL*)();
-using TAllocateEvent = void*(CPA_CDECL*)(std::size_t);
-using TConstructShowResultsEvent = void*(CPA_THISCALL*)(void*, int, bool);
-using TSetActivelyRacing = void(CPA_THISCALL*)(native::GRaceStatus*, bool);
+using TGetGameElement = native::ISimable*(NFSMW_CDECL*)(int);
+using TShowRaceOverMessage = void(NFSMW_CDECL*)();
+using TAllocateEvent = void*(NFSMW_CDECL*)(std::size_t);
+using TConstructShowResultsEvent = void*(NFSMW_THISCALL*)(void*, int, bool);
+using TSetActivelyRacing = void(NFSMW_THISCALL*)(native::GRaceStatus*, bool);
 
 native::ISimable* GetRacerSimable(int nIndex)
 {
@@ -34,7 +32,7 @@ native::ISimable* GetRacerSimable(int nIndex)
         return nullptr;
     }
     const auto getRacer = reinterpret_cast<TGetGameElement>(GameMemory::Rebase(
-        game::address::function::GetRacerGameElement
+        mw05::address::function::GetRacerGameElement
     ));
     return getRacer ? getRacer(nIndex + 1) : nullptr;
 }
@@ -59,9 +57,9 @@ GRacerInfoView::NativeType* GRacerInfoView::GetNativeObject() const
     {
         return nullptr;
     }
-    auto* record = reinterpret_cast<std::uint8_t*>(m_pRaceStatus) + game::layout::RaceInfo + m_nIndex *
-                   game::layout::RaceInfoStride;
-    return GameMemory::IsReadable(record, game::layout::RaceInfoStride)
+    auto* record = reinterpret_cast<std::uint8_t*>(m_pRaceStatus) + mw05::layout::RaceInfo + m_nIndex *
+                   mw05::layout::RaceInfoStride;
+    return GameMemory::IsReadable(record, mw05::layout::RaceInfoStride)
                ? reinterpret_cast<NativeType*>(record)
                : nullptr;
 }
@@ -71,44 +69,44 @@ int GRacerInfoView::GetIndex() const
     return IsValid() ? m_nIndex : -1;
 }
 
-NFSPluginSDK::MW05::ISimable* GRacerInfoView::GetSimable() const
+NFSMWSDK::MW05::ISimable* GRacerInfoView::GetSimable() const
 {
     return IsValid() ? GetRacerSimable(m_nIndex) : nullptr;
 }
 
 bool GRacerInfoView::IsKnockedOut() const
 {
-    return ReadFlag(game::layout::RacerKnockedOut);
+    return ReadFlag(mw05::layout::RacerKnockedOut);
 }
 
 bool GRacerInfoView::IsTotalled() const
 {
-    return ReadFlag(game::layout::RacerTotalled);
+    return ReadFlag(mw05::layout::RacerTotalled);
 }
 
 bool GRacerInfoView::IsEngineBlown() const
 {
-    return ReadFlag(game::layout::RacerEngineBlown);
+    return ReadFlag(mw05::layout::RacerEngineBlown);
 }
 
 bool GRacerInfoView::IsBusted() const
 {
-    return ReadFlag(game::layout::RacerBusted);
+    return ReadFlag(mw05::layout::RacerBusted);
 }
 
 bool GRacerInfoView::IsChallengeComplete() const
 {
-    return ReadFlag(game::layout::RacerChallengeComplete);
+    return ReadFlag(mw05::layout::RacerChallengeComplete);
 }
 
 bool GRacerInfoView::IsFinished() const
 {
-    return ReadFlag(game::layout::RacerFinished);
+    return ReadFlag(mw05::layout::RacerFinished);
 }
 
 bool GRacerInfoView::DidNotFinish() const
 {
-    return ReadFlag(game::layout::RacerDidNotFinish);
+    return ReadFlag(mw05::layout::RacerDidNotFinish);
 }
 
 bool GRacerInfoView::IsDisabled() const
@@ -133,23 +131,23 @@ bool GRacerInfoView::PublishBustedDidNotFinish() const
     // but calling Game_NotifyRaceFinished with the arrested Simable re-enters
     // finish-line code that assumes a live racer and corrupts its async UI
     // work item. Publish only the two result flags consumed by standings.
-    return WriteFlag(game::layout::RacerBusted, true) && WriteFlag(game::layout::RacerDidNotFinish, true);
+    return WriteFlag(mw05::layout::RacerBusted, true) && WriteFlag(mw05::layout::RacerDidNotFinish, true);
 }
 
 bool GRacerInfoView::PublishFinished() const
 {
-    return WriteFlag(game::layout::RacerFinished, true) && WriteFlag(game::layout::RacerDidNotFinish, false);
+    return WriteFlag(mw05::layout::RacerFinished, true) && WriteFlag(mw05::layout::RacerDidNotFinish, false);
 }
 
 bool GRacerInfoView::PublishDidNotFinish() const
 {
-    return WriteFlag(game::layout::RacerFinished, false) && WriteFlag(game::layout::RacerDidNotFinish, true);
+    return WriteFlag(mw05::layout::RacerFinished, false) && WriteFlag(mw05::layout::RacerDidNotFinish, true);
 }
 
 int GRacerInfoView::GetRanking() const
 {
     const auto* record = GetNativeObject();
-    return record ? game::GetField<int>(record, game::layout::RacerRanking) : 0;
+    return record ? mw05::GetField<int>(record, mw05::layout::RacerRanking) : 0;
 }
 
 bool GRacerInfoView::SetRanking(int ranking) const
@@ -159,11 +157,11 @@ bool GRacerInfoView::SetRanking(int ranking) const
     {
         return false;
     }
-    game::GetField<int>(record, game::layout::RacerRanking) = ranking;
+    mw05::GetField<int>(record, mw05::layout::RacerRanking) = ranking;
     // UpdateRanks writes +0x14 only for a ranked participant (+0x04).
-    game::GetField<int>(record, game::layout::RacerPublishedRanking) = game::GetField<int>(
+    mw05::GetField<int>(record, mw05::layout::RacerPublishedRanking) = mw05::GetField<int>(
                                                                         record,
-                                                                        game::layout::RacerRankParticipant
+                                                                        mw05::layout::RacerRankParticipant
                                                                     )
                                                                         ? ranking
                                                                         : 0;
@@ -173,17 +171,17 @@ bool GRacerInfoView::SetRanking(int ranking) const
 bool GRacerInfoView::ReadFlag(std::size_t nOffset) const
 {
     const auto* record = GetNativeObject();
-    return record && nOffset < game::layout::RaceInfoStride && game::GetField<std::uint8_t>(record, nOffset) != 0;
+    return record && nOffset < mw05::layout::RaceInfoStride && mw05::GetField<std::uint8_t>(record, nOffset) != 0;
 }
 
 bool GRacerInfoView::WriteFlag(std::size_t nOffset, bool bValue) const
 {
     auto* record = GetNativeObject();
-    if (!record || nOffset >= game::layout::RaceInfoStride)
+    if (!record || nOffset >= mw05::layout::RaceInfoStride)
     {
         return false;
     }
-    game::GetField<std::uint8_t>(record, nOffset) = bValue ? 1u : 0u;
+    mw05::GetField<std::uint8_t>(record, nOffset) = bValue ? 1u : 0u;
     return true;
 }
 
@@ -196,13 +194,13 @@ GRaceStatusView::GRaceStatusView(NativeType* pNativeStatus) :
 
 GRaceStatusView GRaceStatusView::Get()
 {
-    auto** ppStatus = reinterpret_cast<native::GRaceStatus**>(GameMemory::Rebase(game::address::global::RaceStatus));
+    auto** ppStatus = reinterpret_cast<native::GRaceStatus**>(GameMemory::Rebase(mw05::address::global::RaceStatus));
     return GameMemory::IsReadable(ppStatus) ? GRaceStatusView(*ppStatus) : GRaceStatusView();
 }
 
 bool GRaceStatusView::IsValid() const
 {
-    return GameMemory::IsReadable(m_pNativeStatus, game::layout::RaceActivelyRacing + 1);
+    return GameMemory::IsReadable(m_pNativeStatus, mw05::layout::RaceActivelyRacing + 1);
 }
 
 GRaceStatusView::NativeType* GRaceStatusView::GetNativeObject() const
@@ -212,7 +210,7 @@ GRaceStatusView::NativeType* GRaceStatusView::GetNativeObject() const
 
 bool GRaceStatusView::IsLoading() const
 {
-    return IsValid() && game::GetField<const std::uint8_t>(m_pNativeStatus, game::layout::RaceIsLoading) != 0;
+    return IsValid() && mw05::GetField<const std::uint8_t>(m_pNativeStatus, mw05::layout::RaceIsLoading) != 0;
 }
 
 ERacePlayMode GRaceStatusView::GetPlayMode() const
@@ -221,7 +219,7 @@ ERacePlayMode GRaceStatusView::GetPlayMode() const
     {
         return eRPM_Unknown;
     }
-    const int mode = game::GetField<const int>(m_pNativeStatus, game::layout::RacePlayMode);
+    const int mode = mw05::GetField<const int>(m_pNativeStatus, mw05::layout::RacePlayMode);
     if (mode == eRPM_Freeroam || mode == eRPM_Racing)
     {
         return static_cast<ERacePlayMode>(mode);
@@ -237,13 +235,13 @@ RaceContext GRaceStatusView::GetContext() const
     {
         return RaceContext::Unknown;
     }
-    const auto context = game::GetField<int>(m_pNativeStatus, game::layout::RaceContext);
+    const auto context = mw05::GetField<int>(m_pNativeStatus, mw05::layout::RaceContext);
     return context >= 0 && context <= 2 ? static_cast<RaceContext>(context) : RaceContext::Unknown;
 }
 
 bool GRaceStatusView::IsActivelyRacing() const
 {
-    return IsValid() && game::GetField<const std::uint8_t>(m_pNativeStatus, game::layout::RaceActivelyRacing) != 0;
+    return IsValid() && mw05::GetField<const std::uint8_t>(m_pNativeStatus, mw05::layout::RaceActivelyRacing) != 0;
 }
 
 bool GRaceStatusView::IsFreeroam() const
@@ -258,7 +256,7 @@ bool GRaceStatusView::IsRacing() const
 
 bool GRaceStatusView::IsRaceTimerRunning() const
 {
-    return IsRacing() && game::GetField<const std::uint8_t>(m_pNativeStatus, game::layout::RaceTimerRunning) != 0;
+    return IsRacing() && mw05::GetField<const std::uint8_t>(m_pNativeStatus, mw05::layout::RaceTimerRunning) != 0;
 }
 
 bool GRaceStatusView::IsDrivingSessionActive() const
@@ -282,13 +280,13 @@ bool GRaceStatusView::IsDrivingSessionActive() const
 
 bool GRaceStatusView::SetActivelyRacing(bool bActive) const
 {
-    const auto address = GameMemory::Rebase(game::address::function::RaceStatusSetActivelyRacing);
+    const auto address = GameMemory::Rebase(mw05::address::function::RaceStatusSetActivelyRacing);
     const auto* code = reinterpret_cast<const std::uint8_t*>(address);
-    if (!IsValid() || !GameMemory::IsReadable(code, sizeof(profile::kExpectedRaceStatusSetActivelyRacingPrologue)) ||
+    if (!IsValid() || !GameMemory::IsReadable(code, sizeof(mw05::profile::kExpectedRaceStatusSetActivelyRacingPrologue)) ||
         std::memcmp(
             code,
-            profile::kExpectedRaceStatusSetActivelyRacingPrologue,
-            sizeof(profile::kExpectedRaceStatusSetActivelyRacingPrologue)
+            mw05::profile::kExpectedRaceStatusSetActivelyRacingPrologue,
+            sizeof(mw05::profile::kExpectedRaceStatusSetActivelyRacingPrologue)
         ) != 0)
     {
         return false;
@@ -303,9 +301,9 @@ native::GRaceParameters* GRaceStatusView::GetParameters() const
     {
         return nullptr;
     }
-    native::GRaceParameters* pParameters = game::GetField<native::GRaceParameters*>(
+    native::GRaceParameters* pParameters = mw05::GetField<native::GRaceParameters*>(
         m_pNativeStatus,
-        game::layout::RaceParameters
+        mw05::layout::RaceParameters
     );
     return GameMemory::IsReadable(pParameters) ? pParameters : nullptr;
 }
@@ -318,8 +316,8 @@ int GRaceStatusView::GetRaceType() const
 int GRaceStatusView::GetBlacklistOpponentBin() const
 {
     native::GRaceParameters* parameters = GetParameters();
-    if (!IsValid() || game::GetField<int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career || !
-        GameMemory::IsReadable(parameters, game::layout::RaceParametersReadableSize))
+    if (!IsValid() || mw05::GetField<int>(m_pNativeStatus, mw05::layout::RaceContext) != mw05::race_context::Career || !
+        GameMemory::IsReadable(parameters, mw05::layout::RaceParametersReadableSize))
     {
         return 0;
     }
@@ -331,9 +329,9 @@ int GRaceStatusView::GetBlacklistOpponentBin() const
     // would accidentally send precisely those duels to ordinary standings.
 
     const auto* rivalCode = reinterpret_cast<const void*>(GameMemory::Rebase(CareerRace::IsRivalRace));
-    void* index = game::GetField<void*>(parameters, CareerRace::ParametersIndex);
+    void* index = mw05::GetField<void*>(parameters, CareerRace::ParametersIndex);
     if ((index && !GameMemory::IsReadable(index, CareerRace::IndexExtent)) || (!index && !GameMemory::IsReadable(
-                                                                                   game::GetField<void
+                                                                                   mw05::GetField<void
                                                                                        *>(
                                                                                        parameters,
                                                                                        CareerRace::ParametersAttributes
@@ -349,7 +347,7 @@ int GRaceStatusView::GetBlacklistOpponentBin() const
     {
         return 0;
     }
-    if (!reinterpret_cast<bool(CPA_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::IsRivalRace))(parameters))
+    if (!reinterpret_cast<bool(NFSMW_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::IsRivalRace))(parameters))
     {
         return 0;
     }
@@ -405,9 +403,9 @@ bool GRaceStatusView::CanNotifyRaceAbandoned() const
                CareerRace::ConstructUnpauseEventSignature,
                sizeof(CareerRace::ConstructUnpauseEventSignature)
            ) && matches(
-               game::address::function::AllocateEvent,
-               profile::kExpectedAllocateEventPrologue,
-               sizeof(profile::kExpectedAllocateEventPrologue)
+               mw05::address::function::AllocateEvent,
+               mw05::profile::kExpectedAllocateEventPrologue,
+               sizeof(mw05::profile::kExpectedAllocateEventPrologue)
            );
 }
 
@@ -421,17 +419,17 @@ bool GRaceStatusView::NotifyRaceAbandoned() const
     // MNotifyRaceAbandoned to the race-flow recipient. The script owns world
     // teardown. Deliberately omit 603220: it erases the RACER's rival-series
     // records. This sends abandonment, not race completion or victory.
-    void* event = reinterpret_cast<TAllocateEvent>(GameMemory::Rebase(game::address::function::AllocateEvent))(
+    void* event = reinterpret_cast<TAllocateEvent>(GameMemory::Rebase(mw05::address::function::AllocateEvent))(
         CareerRace::UnpauseEventSize
     );
     if (!GameMemory::IsReadable(event, CareerRace::UnpauseEventSize))
     {
         return false;
     }
-    reinterpret_cast<void*(CPA_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructUnpauseEvent))(event);
+    reinterpret_cast<void*(NFSMW_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructUnpauseEvent))(event);
     alignas(CareerRace::MessageAlignment) std::uint32_t message[CareerRace::AbandonedMessageWords]{};
-    reinterpret_cast<void*(CPA_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructAbandonedMessage))(message);
-    reinterpret_cast<void(CPA_THISCALL*)(void*, std::uint32_t)>(GameMemory::Rebase(CareerRace::SendRaceFlowMessage))(
+    reinterpret_cast<void*(NFSMW_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructAbandonedMessage))(message);
+    reinterpret_cast<void(NFSMW_THISCALL*)(void*, std::uint32_t)>(GameMemory::Rebase(CareerRace::SendRaceFlowMessage))(
         message,
         CareerRace::RaceFlowRecipient
     );
@@ -448,7 +446,7 @@ std::uint32_t GRaceStatusView::GetCareerCashReward() const
     // Native winner path 0x611B84 requires context 2 (Career), calls
     // 0x5FB920 at 0x611BA5, truncates ST(0) through _ftol at 0x611BAA,
     // then credits UserProfile+0xB4. Quick Race and Challenge give no XP.
-    if (!IsValid() || game::GetField<const int>(m_pNativeStatus, game::layout::RaceContext) != game::race_context::Career)
+    if (!IsValid() || mw05::GetField<const int>(m_pNativeStatus, mw05::layout::RaceContext) != mw05::race_context::Career)
     {
         return 0u;
     }
@@ -461,7 +459,7 @@ int GRaceStatusView::GetRacerCount() const
     {
         return 0;
     }
-    int count = game::GetField<const int>(m_pNativeStatus, game::layout::RaceCount);
+    int count = mw05::GetField<const int>(m_pNativeStatus, mw05::layout::RaceCount);
     if (count < 0)
     {
         return 0;
@@ -477,9 +475,9 @@ bool GRaceStatusView::UpdateRanks() const
     {
         return false;
     }
-    using Function = void(CPA_THISCALL*)(NativeType*);
+    using Function = void(NFSMW_THISCALL*)(NativeType*);
     const auto function = reinterpret_cast<Function>(GameMemory::Rebase(
-        game::address::function::RaceStatusUpdateRanks
+        mw05::address::function::RaceStatusUpdateRanks
     ));
     function(m_pNativeStatus);
     return true;
@@ -496,7 +494,7 @@ bool GRaceStatusView::ShowRaceOverMessage() const
     }
 
     const auto showMessage = reinterpret_cast<TShowRaceOverMessage>(GameMemory::Rebase(
-        game::address::function::ShowRaceOverMessage
+        mw05::address::function::ShowRaceOverMessage
     ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(showMessage)))
     {
@@ -514,20 +512,20 @@ bool GRaceStatusView::ShowPostRaceResults() const
     // PostRace_Results.fng. Police objectives do not pass through the stock
     // HUD action that normally constructs EShowResults, so reproduce that
     // final event explicitly.
-    const auto allocateAddress = GameMemory::Rebase(game::address::function::AllocateEvent);
-    const auto constructAddress = GameMemory::Rebase(game::address::function::ConstructShowResultsEvent);
+    const auto allocateAddress = GameMemory::Rebase(mw05::address::function::AllocateEvent);
+    const auto constructAddress = GameMemory::Rebase(mw05::address::function::ConstructShowResultsEvent);
     const auto* allocateCode = reinterpret_cast<const std::uint8_t*>(allocateAddress);
     const auto* constructCode = reinterpret_cast<const std::uint8_t*>(constructAddress);
-    if (!IsValid() || !GameMemory::IsReadable(allocateCode, sizeof(profile::kExpectedAllocateEventPrologue)) ||
+    if (!IsValid() || !GameMemory::IsReadable(allocateCode, sizeof(mw05::profile::kExpectedAllocateEventPrologue)) ||
         std::memcmp(
             allocateCode,
-            profile::kExpectedAllocateEventPrologue,
-            sizeof(profile::kExpectedAllocateEventPrologue)
-        ) != 0 || !GameMemory::IsReadable(constructCode, sizeof(profile::kExpectedConstructShowResultsEventPrologue)) ||
+            mw05::profile::kExpectedAllocateEventPrologue,
+            sizeof(mw05::profile::kExpectedAllocateEventPrologue)
+        ) != 0 || !GameMemory::IsReadable(constructCode, sizeof(mw05::profile::kExpectedConstructShowResultsEventPrologue)) ||
         std::memcmp(
             constructCode,
-            profile::kExpectedConstructShowResultsEventPrologue,
-            sizeof(profile::kExpectedConstructShowResultsEventPrologue)
+            mw05::profile::kExpectedConstructShowResultsEventPrologue,
+            sizeof(mw05::profile::kExpectedConstructShowResultsEventPrologue)
         ) != 0)
     {
         return false;
@@ -553,13 +551,13 @@ bool GRaceStatusView::ShowPostRaceResults() const
 
 bool GRaceStatusView::ShowWinningPostRaceScreen() const
 {
-    const auto address = GameMemory::Rebase(game::address::function::ShowWinningPostRaceScreen);
+    const auto address = GameMemory::Rebase(mw05::address::function::ShowWinningPostRaceScreen);
     const auto* code = reinterpret_cast<const std::uint8_t*>(address);
     if (!IsValid() || !GetParameters() || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(address)) || !
-        GameMemory::IsReadable(code, sizeof(profile::kExpectedShowWinningPostRaceScreen)) || std::memcmp(
+        GameMemory::IsReadable(code, sizeof(mw05::profile::kExpectedShowWinningPostRaceScreen)) || std::memcmp(
             code,
-            profile::kExpectedShowWinningPostRaceScreen,
-            sizeof(profile::kExpectedShowWinningPostRaceScreen)
+            mw05::profile::kExpectedShowWinningPostRaceScreen,
+            sizeof(mw05::profile::kExpectedShowWinningPostRaceScreen)
         ) != 0)
     {
         return false;
@@ -568,7 +566,7 @@ bool GRaceStatusView::ShowWinningPostRaceScreen() const
     {
         return false;
     }
-    using Function = void(CPA_CDECL*)();
+    using Function = void(NFSMW_CDECL*)();
     reinterpret_cast<Function>(address)();
     return true;
 }
