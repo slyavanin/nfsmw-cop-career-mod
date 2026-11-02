@@ -1,11 +1,11 @@
-#include <NFSMODSDK/Game.MW05/Abi/PoliceRadioObservers.h>
+#include <NFSMODSDK/Game.MW05/Audio/PoliceRadioObserversAbi.h>
 #include "audio/speech/police_radio_controller.hpp"
 #include "audio/sound_system.hpp"
 #include "platform/sdk.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"
-#include "pursuit/pursuit.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
 #include <array>
 #include <cstring>
@@ -46,11 +46,11 @@ void NFSMOD_FASTCALL UpdateRollover(void* flow, void*)
         return;
     }
     auto& sound = *g_pGame->pSound;
-    const nfs::IPursuitView pursuit(sound.GetRadio().GetContextPursuit());
+    const nfs::IPursuit pursuit(sound.GetRadio().GetContextPursuit());
     const auto context = sound.pSpeech->ReadRuntimeState(sound.GetPlayerVoice().GetActivity());
     const auto target = pursuit.IsValid()
-                            ? nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle()
-                            : nfs::IVehicleView{};
+                            ? nfs::ISimable(pursuit.GetTargetSimable()).GetVehicle()
+                            : nfs::IVehicle{};
     const bool ready = g_pGame->pWorld->IsAvailable() && sound.GetRadio().IsActive() && target.IsValid() && target.
                        IsActive() && !pursuit.IsPerpBusted() && !pursuit.IsInCooldown() && context.readable && context.
                        pursuit == pursuit.GetNativeObject() && context.aiPursuit == pursuit.GetNativeObject();

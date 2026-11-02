@@ -48,7 +48,7 @@ public:
     CPlayerSystem(const CPlayerSystem&) = delete;
     CPlayerSystem& operator=(const CPlayerSystem&) = delete;
 
-    nfs::ISimableView GetSimable() const;
+    nfs::ISimable GetSimable() const;
     CVehicle GetVehicle() const;
 
     // Career branch or explicit offline Quick Race choice, never the car model.

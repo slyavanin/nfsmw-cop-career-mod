@@ -10,8 +10,8 @@
 #include "ui/hud/ability_key_patcher.hpp"
 #include "ui/hud/police_hud.hpp"
 #include "ui/hud/hud_state.hpp"
-#include "ui/hud/hud_minimap.hpp"
-#include "ui/hud/hud_widgets.hpp"
+#include <NFSMODSDK/Game.MW05/Hud/HudMinimap.h>
+#include <NFSMODSDK/Game.MW05/Hud/HudWidgets.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit_target.hpp"
 

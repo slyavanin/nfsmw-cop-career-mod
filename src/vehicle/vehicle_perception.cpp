@@ -5,8 +5,8 @@
 namespace cpa::nfs
 {
 bool VehiclePerception::CanObserve(
-    const IVehicleView& player,
-    const IVehicleView& racer,
+    const IVehicle& player,
+    const IVehicle& racer,
     float range,
     float closeRange,
     float fieldOfViewCosine

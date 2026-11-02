@@ -1,9 +1,9 @@
 #include "pursuit/roadblock_request.hpp"
 #include "game/game.hpp"
-#include "pursuit/cop_manager.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/PursuitAbi.h>
 #include "platform/logger.hpp"
 
 #include <cstdio>
@@ -30,7 +30,7 @@ struct RoadblockCars final
     float nearestForwardMeters = 0.0f;
 };
 
-RoadblockCars ReadRoadblockCars(native::IPursuit* pursuit, const nfs::IVehicleView& target)
+RoadblockCars ReadRoadblockCars(native::IPursuit* pursuit, const nfs::IVehicle& target)
 {
     RoadblockCars result;
     const auto roster = nfs::CAICopManager::Get().GetPoliceVehicleRoster();
@@ -40,7 +40,7 @@ RoadblockCars ReadRoadblockCars(native::IPursuit* pursuit, const nfs::IVehicleVi
     if (!roster.IsValid()) return result;
     for (int index = 0; index < roster.GetCount(); ++index)
     {
-        const nfs::IVehicleView vehicle(roster.GetVehicle(index));
+        const nfs::IVehicle vehicle(roster.GetVehicle(index));
         if (!vehicle.IsValid()) continue;
         const auto ai = vehicle.GetAIVehiclePtr();
         if (!ai.HasGoal(nfs::AIGoal::StaticRoadBlock) &&
@@ -149,8 +149,8 @@ RoadblockRequestResult RoadblockRequest::Begin(WorldVehicleRef source, std::uint
     const auto& hooks = g_pGame->pPlatform->GetHooks();
     if (!hooks.m_bCopManagerUpdateInstalled || !hooks.m_bPursuitSupportRequestInstalled ||
         !hooks.m_bRoadblockPlacementInstalled ||
-        !nfs::IPursuitView::CanRequestEquipmentRoadblocks()) return RoadblockRequestResult::Denied;
-    const auto target = g_pGame->pWorld->TrackVehicle(nfs::ISimableView(status.activeTarget).GetVehicle());
+        !nfs::IPursuit::CanRequestEquipmentRoadblocks()) return RoadblockRequestResult::Denied;
+    const auto target = g_pGame->pWorld->TrackVehicle(nfs::ISimable(status.activeTarget).GetVehicle());
     const auto manager = nfs::CAICopManager::Get();
     bool active = false, pending = false;
     int deployed = 0;
@@ -222,7 +222,7 @@ void RoadblockRequest::BeginManagerUpdate()
                 continue;
             }
             if (!roster.Contains(m_protectedVehicles[index])) continue;
-            const nfs::IVehicleView vehicle(m_protectedVehicles[index]);
+            const nfs::IVehicle vehicle(m_protectedVehicles[index]);
             if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed() ||
                 vehicle.GetSimable().GetHandle() != m_protectedReferences[index].handle) continue;
             m_protectedVehicles[retained] = m_protectedVehicles[index];
@@ -274,7 +274,7 @@ bool RoadblockRequest::TryConsume(native::IPursuit* pursuit, int& request)
         Finish(RoadblockRequestResult::AlreadyActive);
         return true;
     }
-    if (!nfs::IPursuitView(pursuit).ReadRoadblockState(active, pending, deployed)) return true;
+    if (!nfs::IPursuit(pursuit).ReadRoadblockState(active, pending, deployed)) return true;
     if (pending || (active && !CanReplaceCurrentBlock(pursuit)))
     {
         NFSLog(active ? "equipment roadblock: native roadblock became active before placement"
@@ -319,7 +319,7 @@ bool RoadblockRequest::BeginPlacement(native::AICopManager* manager, native::IPu
     if (roster.IsValid())
         for (int index = 0; index < roster.GetCount(); ++index)
         {
-            const nfs::IVehicleView vehicle(roster.GetVehicle(index));
+            const nfs::IVehicle vehicle(roster.GetVehicle(index));
             if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed()) continue;
             if (m_activeBeforeCount == sizeof(m_activeBefore) / sizeof(m_activeBefore[0]))
             {
@@ -363,7 +363,7 @@ bool RoadblockRequest::ProtectRoadblockVehicle(native::AICopManager* manager, na
         if (m_protectedVehicles[index] == vehicle)
         {
             if (HasExpired(GetTickCount(), m_protectedVehicleExpiry[index])) return false;
-            const nfs::IVehicleView view(vehicle);
+            const nfs::IVehicle view(vehicle);
             if (!view.IsValid() || !view.IsActive() || view.IsDestroyed()) return false;
             if (view.GetSimable().GetHandle() != m_protectedReferences[index].handle) return false;
             ++m_protectedRemovals;
@@ -392,7 +392,7 @@ void RoadblockRequest::CompletePlacement(bool placed)
         if (m_beforeSnapshotComplete && roster.IsValid())
             for (int index = 0; index < roster.GetCount(); ++index)
             {
-                const nfs::IVehicleView vehicle(roster.GetVehicle(index));
+                const nfs::IVehicle vehicle(roster.GetVehicle(index));
                 if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed()) continue;
                 bool activeBefore = false;
                 for (std::uint32_t previous = 0; previous < m_activeBeforeCount; ++previous)
@@ -414,7 +414,7 @@ void RoadblockRequest::CompletePlacement(bool placed)
         for (std::uint32_t index = 0; index < m_placementVehicleCount; ++index)
         {
             if (m_protectedVehicleCount == sizeof(m_protectedVehicles) / sizeof(m_protectedVehicles[0])) break;
-            const auto handle = nfs::IVehicleView(m_placementVehicles[index]).GetSimable().GetHandle();
+            const auto handle = nfs::IVehicle(m_placementVehicles[index]).GetSimable().GetHandle();
             if (!handle) continue;
             m_protectedVehicles[m_protectedVehicleCount] = m_placementVehicles[index];
             m_protectedReferences[m_protectedVehicleCount] = {handle, g_pGame->pWorld->GetGeneration()};
@@ -465,7 +465,7 @@ void RoadblockRequest::CompleteManagerUpdate()
         for (std::uint32_t index = 0; roster.IsValid() && index < m_placementVehicleCount; ++index)
         {
             if (!roster.Contains(m_placementVehicles[index])) continue;
-            const nfs::IVehicleView vehicle(m_placementVehicles[index]);
+            const nfs::IVehicle vehicle(m_placementVehicles[index]);
             if (vehicle.IsActive() && !vehicle.IsDestroyed()) ++trackedActive;
         }
         const std::uint32_t now = GetTickCount();

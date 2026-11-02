@@ -11,7 +11,7 @@ void FinishedRaceVehicles::Reset()
 }
 
 void FinishedRaceVehicles::ReleaseForRace(
-    const nfs::GRaceStatusView& race,
+    const nfs::GRaceStatus& race,
     CWorldSystem& world,
     hooks::VehicleForceStopOffFn releaseStop
 )
@@ -70,7 +70,7 @@ bool FinishedRaceVehicles::Contains(native::IVehicle* vehicle, const CWorldSyste
     return false;
 }
 
-void FinishedRaceVehicles::Stop(const nfs::ISimableView& simable, CWorldSystem& world, DWORD now)
+void FinishedRaceVehicles::Stop(const nfs::ISimable& simable, CWorldSystem& world, DWORD now)
 {
     const auto vehicle = simable.GetVehicle();
     if (!vehicle.IsValid())

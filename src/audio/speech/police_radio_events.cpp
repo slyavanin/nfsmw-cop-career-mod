@@ -3,8 +3,8 @@
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
 #include "platform/logger.hpp"
-#include "pursuit/pursuit.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include <cstdio>
 #include <cmath>
 #include <windows.h>
@@ -120,8 +120,8 @@ void PoliceRadioController::SynchronizeReports(
     {
         return;
     }
-    const nfs::IPursuitView pursuit(GetContextPursuit());
-    const auto player = nfs::IVehicleView(g_pGame->pPlayer->GetPolicePlayer().GetVehicle());
+    const nfs::IPursuit pursuit(GetContextPursuit());
+    const auto player = nfs::IVehicle(g_pGame->pPlayer->GetPolicePlayer().GetVehicle());
     if (player.IsValid())
     {
         const bool destroyed = player.IsDestroyed();
@@ -131,7 +131,7 @@ void PoliceRadioController::SynchronizeReports(
         }
         playerWasDestroyed_ = destroyed;
     }
-    const auto target = nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle();
+    const auto target = nfs::ISimable(pursuit.GetTargetSimable()).GetVehicle();
     Vector3 heading{};
     if (hasSight && !pursuit.IsInCooldown() && target.IsValid() && target.GetAbsoluteSpeed() >= 7.0f && target.
         ComputeHeading(heading) && std::isfinite(heading.x) && std::isfinite(heading.z))
@@ -233,14 +233,14 @@ void PoliceRadioController::ResetReports()
 
 bool PoliceRadioController::BindReportIdentity(native::IActivity* activity)
 {
-    const nfs::IPursuitView pursuit(GetContextPursuit());
+    const nfs::IPursuit pursuit(GetContextPursuit());
     if (!IsActive() || targetSwitchPending_ || !g_pGame->pWorld->IsAvailable() || !pursuit.IsValid() || pursuit.
         IsPerpBusted())
     {
         ResetReports();
         return false;
     }
-    const auto target = g_pGame->pWorld->TrackVehicle(nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle());
+    const auto target = g_pGame->pWorld->TrackVehicle(nfs::ISimable(pursuit.GetTargetSimable()).GetVehicle());
     if (!target.handle)
     {
         ResetReports();

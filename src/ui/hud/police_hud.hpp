@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include <cstddef>
 
@@ -7,12 +8,10 @@
 #include <deque>
 #include <string>
 
-#include "ui/feng/feng_package.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
 
 namespace cpa::nfs
 {
-class CHudMinimap;
-class CHudWidgetArray;
 } // namespace cpa::nfs
 
 namespace cpa

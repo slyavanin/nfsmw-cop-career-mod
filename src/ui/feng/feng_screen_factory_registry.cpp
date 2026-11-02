@@ -1,6 +1,6 @@
 #include "ui/feng/feng_screen_factory_registry.hpp"
 #include "platform/logger.hpp"
-#include "ui/feng/feng_screen_factory_table.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngScreenFactoryTable.h>
 #include "platform/sdk.hpp"
 
 #include <windows.h>
@@ -175,12 +175,12 @@ native::FEngScreenMetadata* CFEngScreenFactoryRegistry::OnAssociateFactory(
     native::FEngScreenMetadata* const pResult = m_pAssociateFactory
                                                     ? m_pAssociateFactory(pMetadata, pResourceChunk)
                                                     : pMetadata;
-    const auto metadata = FEngScreenMetadataView(pMetadata);
+    const auto metadata = FEngScreenMetadata(pMetadata);
     if (!pResult || !metadata.IsValid())
     {
         return pResult;
     }
-    const char* const szPackageName = FEngResourceChunkView(pResourceChunk).GetPackageName();
+    const char* const szPackageName = FEngResourceChunk(pResourceChunk).GetPackageName();
     if (!GameMemory::IsReadable(szPackageName, 1u))
     {
         return pResult;
@@ -222,7 +222,7 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(
     {
         m_pInstantiateScreen(pMetadata, pFrontendOwner, pContext);
     }
-    const auto metadata = FEngScreenMetadataView(pMetadata);
+    const auto metadata = FEngScreenMetadata(pMetadata);
     if (!metadata.IsValid())
     {
         return;
@@ -240,7 +240,7 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(
         {
             continue;
         }
-        native::FEngScreenConstructorData constructorData{alias.descriptor.szPackageName, pFrontendOwner, pContext};
+        mw05::FEngScreenConstructorData constructorData{alias.descriptor.szPackageName, pFrontendOwner, pContext};
         pScreen = alias.pNativeFactory ? alias.pNativeFactory(&constructorData) : nullptr;
         metadata.SetScreen(pScreen);
         if (pScreen && alias.descriptor.pPostConstruct)
@@ -267,7 +267,7 @@ void CFEngScreenFactoryRegistry::OnInstantiateScreen(
 
 bool CFEngScreenFactoryRegistry::ResolveNativeFactories()
 {
-    const FEngScreenFactoryTableView table;
+    const FEngScreenFactoryTable table;
     if (!table.IsValid())
     {
         return false;

@@ -1,7 +1,7 @@
 #include "vehicle/vehicle_suspension.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/VehicleSuspension.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/VehicleSuspensionAbi.h>
 
 namespace cpa::nfs
 {
@@ -92,7 +92,7 @@ bool VehicleSuspension::IsAvailable()
         GameMemory::IsReadable(reinterpret_cast<void*>(GameMemory::Rebase(Profile::SuspensionKind)));
 }
 
-bool VehicleSuspension::EnableTireDamage(const IVehicleView& vehicle, TireSuspensionOverride& state)
+bool VehicleSuspension::EnableTireDamage(const IVehicle& vehicle, TireSuspensionOverride& state)
 {
     auto* native = vehicle.GetNativeObject();
     bool present = false;
@@ -115,7 +115,7 @@ bool VehicleSuspension::EnableTireDamage(const IVehicleView& vehicle, TireSuspen
     return ReadBehavior(native, current) && current == racer;
 }
 
-bool VehicleSuspension::Restore(const IVehicleView& vehicle, TireSuspensionOverride& state)
+bool VehicleSuspension::Restore(const IVehicle& vehicle, TireSuspensionOverride& state)
 {
     if (!state.owned)
         return true;

@@ -2,7 +2,7 @@
 #include "platform/logger.hpp"
 #include "action/native_settings.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/ActionRegistry.h>
+#include <NFSMODSDK/Game.MW05/Action/ActionRegistryAbi.h>
 #include "action/action_hooks.hpp"
 
 #include <algorithm>
@@ -15,7 +15,7 @@ namespace cpa::nfs
 namespace
 {
 using namespace mw05::abi::action_registry;
-using Queue = native::ActionQueuePrefix;
+using Queue = mw05::ActionQueuePrefix;
 FunctionDetour mappingUpdateDetour;
 std::array<NameEntry, kStockActions + kMaxAddedActions + 1> names{};
 std::array<KeyboardChannel, kStockChannels + kMaxAddedActions> channels{};
@@ -261,8 +261,8 @@ bool InvokeRegisteredAction(EAction action, float value, std::int32_t slot)
         auto* queue = (*array)[i];
         if (!GameMemory::IsReadable(queue, sizeof(*queue)) || !queue->enabled || queue->port != slot ||
             !MatchesName(queue->name, declaration->definition.context)) continue;
-        const native::ActionData data{static_cast<std::uint32_t>(action), slot, value};
-        using Enqueue = bool (NFSMOD_THISCALL*)(Queue*, const native::ActionData*);
+        const mw05::ActionData data{static_cast<std::uint32_t>(action), slot, value};
+        using Enqueue = bool (NFSMOD_THISCALL*)(Queue*, const mw05::ActionData*);
         return GameMemory::GetRebasedFunction<Enqueue>(mw05::abi::action_native::kEnqueue)(queue, &data);
     }
     return false;

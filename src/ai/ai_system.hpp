@@ -1,11 +1,11 @@
 #pragma once
 #include "platform/sdk.hpp"
 
-#include "pursuit/perpetrator.hpp"
-#include "vehicle/vehicle.hpp"
-#include "pursuit/pursuit_ai.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Perpetrator.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/PursuitAI.h>
 
-#include "pursuit/cop_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
 #include "pursuit/cop_spawn_service.hpp"
 
 namespace cpa::nfs
@@ -34,14 +34,14 @@ public:
 
     bool ReadPoliceRoster(native::AICopManager* manager, native::IVehicle*** data, int* capacity, int* count) const;
 
-    IVehicleAIView GetVehicleAI(native::IVehicleAI* object) const
+    IVehicleAI GetVehicleAI(native::IVehicleAI* object) const
     {
-        return IVehicleAIView(object);
+        return IVehicleAI(object);
     }
 
-    IPursuitAIView GetPursuitAI(native::IPursuitAI* object) const
+    IPursuitAI GetPursuitAI(native::IPursuitAI* object) const
     {
-        return IPursuitAIView(object);
+        return IPursuitAI(object);
     }
 
     CAITarget GetTarget(native::AITarget* object) const
@@ -49,14 +49,14 @@ public:
         return CAITarget(object);
     }
 
-    IPerpetratorView GetPerpetrator(native::IPerpetrator* object) const
+    IPerpetrator GetPerpetrator(native::IPerpetrator* object) const
     {
-        return IPerpetratorView(object);
+        return IPerpetrator(object);
     }
 
-    IPerpetratorView FindPerpetrator(const IVehicleView& vehicle) const
+    IPerpetrator FindPerpetrator(const IVehicle& vehicle) const
     {
-        return IPerpetratorView::Find(vehicle);
+        return IPerpetrator::Find(vehicle);
     }
 };
 } // namespace cpa::nfs

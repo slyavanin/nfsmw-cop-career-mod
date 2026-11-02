@@ -15,13 +15,13 @@
 namespace cpa::runtime
 {
 using nfs::CAICopManager;
-using nfs::GRaceStatusView;
-using nfs::IVehicleView;
+using nfs::GRaceStatus;
+using nfs::IVehicle;
 using nfs::PursuitStatus;
 
 namespace
 {
-void RefreshTargetVehicleContext(PursuitTarget& target, const IVehicleView& vehicle, const Vector3* playerPosition)
+void RefreshTargetVehicleContext(PursuitTarget& target, const IVehicle& vehicle, const Vector3* playerPosition)
 {
     const auto ai = vehicle.GetAIVehiclePtr();
     target.vehicleAi = ai.GetNativeObject();
@@ -231,7 +231,7 @@ void TargetingComponent::RefreshPursuitTargets(native::IVehicle* playerVehicle, 
     PursuitTargetContext refreshed[kMaxRaceEntries]{};
     int refreshedCount = 0;
     const std::uint32_t worldGeneration = g_pGame->pWorld->GetGeneration();
-    const GRaceStatusView race = g_pGame->pRace->GetStatus();
+    const GRaceStatus race = g_pGame->pRace->GetStatus();
     if (!race.IsValid())
     {
         m_targets.GetTargetCount() = 0;
@@ -249,7 +249,7 @@ void TargetingComponent::RefreshPursuitTargets(native::IVehicle* playerVehicle, 
         {
             continue;
         }
-        const IVehicleView vehicle = g_pGame->pVehicles->GetSimable(simable).GetVehicle();
+        const IVehicle vehicle = g_pGame->pVehicles->GetSimable(simable).GetVehicle();
         if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed() || (
                 !racer.IsAvailablePursuitTarget() && !racer.IsBusted() && !g_pGame->pRace->GetRace().IsArrestedOpponent(
                     race.GetParameters(),
@@ -363,7 +363,7 @@ void TargetingComponent::RefreshFreeRoamTargets(native::IVehicle* playerVehicle,
             continue;
         }
 
-        const IVehicleView vehicle = liveVehicle;
+        const IVehicle vehicle = liveVehicle;
         const auto* previous = GetPreviousTarget(simable, vehicle.GetNativeObject(), worldGeneration);
         const bool retainedArrest = previous && previous->arrestedInFreeRoam;
         if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed() || vehicle.IsPoliceVehicle() || (

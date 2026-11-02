@@ -29,12 +29,12 @@
 | --- | --- |
 | `src/game/` | Композиция, конфигурация, порядок инициализации и обновлений; `CPlatformSystem`, контракты hooks |
 | `external/NFSMODSDK/Core/` | Память процесса, rebasing, патчи/detours, calling conventions, `NativeFunction`; без знаний о моде |
-| `external/NFSMODSDK/Game.MW05/` | Адреса, частичные нативные типы/layout (`Types/`), контракты по областям (`Abi/`), слоты и сигнатуры поддерживаемого exe |
+| `external/NFSMODSDK/Game.MW05/<Область>/` | Нативные классы и операции над ними (`IVehicle`, `CVehicle`), их данные и контракты `<Имя>Abi.h`; в корне — общий профиль поддерживаемого exe |
 | `external/NFSMODSDK/` | Submodule с SDK; общий для модов, правки коммить в его репозитории |
 | `src/platform/` | Механизмы мода: синхронизация, логирование, файловый ввод-вывод; `sdk.hpp` связывает SDK с namespace мода |
 | `src/core/` | Общие примитивы: `Listeners`, `Serializer`, векторы, хеширование |
 | `src/world/` | Состояние и поколение мира, реестр идентичности, списки и population машин |
-| `src/vehicle/` | Фасад `CVehicle`, нативные views, возможности вертолёта, атрибуты и customization |
+| `src/vehicle/` | Отображаемое имя машины через языковые таблицы мода, оптимизация и восприятие машин |
 | `src/player/` | Роль PlayerCar, attach/detach и предоставление полицейских интерфейсов |
 | `src/ai/`, `src/pursuit/` | AI, выбор цели, членство в погоне, аресты, подкрепление и запрос roadblock |
 | `src/race/` | Жизненный цикл гонки, правила режимов, полицейская цель, результаты и их показ |
@@ -52,7 +52,7 @@
 
 ### Фасады и адаптеры
 
-`CVehicle` (`src/vehicle/vehicle_instance.hpp`) объединяет связанные `ISimable` и `IVehicle`;
+`CVehicle` (`Game.MW05/Vehicle/VehicleInstance.h`) объединяет связанные `ISimable` и `IVehicle`;
 `CHelicopter` представляет необязательную возможность. Views в `vehicle.hpp`, `pursuit.hpp`
 и других предметных заголовках скрывают детали нативных интерфейсов.
 
@@ -139,7 +139,7 @@ Police Career разделяет состояние профиля, archive/sche
 - Фиксируй calling convention, тип результата, аргументы и смещения secondary interfaces.
   Не определяй `thiscall` только по ECX. Учитывай длину целых инструкций и ограничения trampoline.
 - Для новых/перерабатываемых прямых вызовов используй `NativeFunction<Signature>` и именованные
-  объявления рядом с ABI, как в `external/NFSMODSDK/Game.MW05/Abi/MenuFunctions.h`. Он разрешает preferred VA
+  объявления рядом с ABI, как в `external/NFSMODSDK/Game.MW05/Frontend/MenuFunctionsAbi.h`. Он разрешает preferred VA
   после инициализации `GameMemory`; он не проверяет совместимость и не предназначен для vtable/trampoline.
   Миграция всех старых вызовов на этот механизм пока не завершена.
 - Сохраняй разделение `GameHookInstaller`, таблицы callbacks и `SPoliceHookState` с оригиналами;

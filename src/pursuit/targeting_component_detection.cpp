@@ -11,9 +11,9 @@
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
-#include "pursuit/cop_manager.hpp"
-#include "pursuit/pursuit.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "pursuit/pursuit_constants.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/pursuit_target.hpp"
@@ -31,9 +31,9 @@ namespace cpa::runtime
 {
 using PursuitTargetContext = PursuitTarget;
 using nfs::CAICopManager;
-using nfs::IPursuitView;
-using nfs::IVehicleAIView;
-using nfs::IVehicleView;
+using nfs::IPursuit;
+using nfs::IVehicleAI;
+using nfs::IVehicle;
 
 using namespace cpa::hooks;
 

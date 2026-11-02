@@ -1,5 +1,5 @@
 #pragma once
-#include "ui/feng/feng_screen_metadata.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngScreenMetadata.h>
 #include "platform/logger.hpp"
 
 #include <array>
@@ -35,7 +35,7 @@ public:
     }
 
 private:
-    using TScreenFactory = native::FEngScreenFactory;
+    using TScreenFactory = mw05::FEngScreenFactory;
     using TAssociateFactory = native::FEngScreenMetadata*(NFSMOD_THISCALL*)(
         native::FEngScreenMetadata* pMetadata,
         native::FEngResourceChunk* pResourceChunk
@@ -46,7 +46,7 @@ private:
         native::FrontendScreenContext* pContext
     );
 
-    using SFactoryRecord = native::FEngScreenFactoryRecord;
+    using SFactoryRecord = mw05::FEngScreenFactoryRecord;
 
     struct SRegisteredAlias
     {

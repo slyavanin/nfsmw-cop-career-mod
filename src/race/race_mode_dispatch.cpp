@@ -1,7 +1,7 @@
 #include "platform/sdk.hpp"
 #include "race/race_system.hpp"
 #include "game/game.hpp"
-#include "race/race_status_enums.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RaceStatusEnums.h>
 
 namespace cpa::runtime
 {

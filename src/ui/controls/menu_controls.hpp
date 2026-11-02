@@ -1,10 +1,10 @@
 #pragma once
 
-#include "ui/controls/icon_option.hpp"
-#include "ui/controls/grid_menu.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/IconOption.h>
+#include <NFSMODSDK/Game.MW05/Frontend/GridMenu.h>
 #include "ui/controls/menu_toggle.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/QuickRaceOptions.h>
+#include <NFSMODSDK/Game.MW05/Frontend/QuickRaceOptionsAbi.h>
 
 #include <array>
 #include <cstddef>
@@ -23,8 +23,8 @@ public:
 
     // Call from live menu callbacks after their native contracts are validated.
     // AddOption transfers the allocated options to the native menu.
-    nfs::IconOptionView CreateMenuIconOption(std::uint32_t icon, std::uint32_t label, std::uint32_t auxiliary);
-    nfs::GridMenuOptionView CreateGridMenuOption(std::uint32_t icon, std::uint32_t language);
+    nfs::IconOption CreateMenuIconOption(std::uint32_t icon, std::uint32_t label, std::uint32_t auxiliary);
+    nfs::GridMenuOption CreateGridMenuOption(std::uint32_t icon, std::uint32_t language);
     bool InitializeMenuToggles();
     // Native toggle-list screens only, during their build callback. Descriptors
     // are copied; repeated IDs share a binding. The screen owns the widget.

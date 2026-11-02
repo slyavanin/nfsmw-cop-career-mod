@@ -40,8 +40,8 @@ public:
     }
 
 private:
-    static bool OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price);
-    static bool OverridePartPrice(nfs::CarCustomizeManagerView manager, nfs::SelectablePartView part, int& price);
+    static bool OverrideCarPrice(nfs::CarRecord record, std::uint32_t& price);
+    static bool OverridePartPrice(nfs::CarCustomizeManager manager, nfs::SelectablePart part, int& price);
     static void NFSMOD_FASTCALL HookBuildDealerList(void* screen, void*);
     bool IsActive();
     bool IsDealer();

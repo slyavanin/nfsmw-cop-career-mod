@@ -1,6 +1,6 @@
-#include "physics/rigid_vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Physics/RigidVehicle.h>
 #include "race/racer_recovery.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/RacerRecovery.h>
+#include <NFSMODSDK/Game.MW05/Race/RacerRecoveryAbi.h>
 
 #include "platform/sdk.hpp"
 #include "game/game.hpp"
@@ -33,7 +33,7 @@ int NFSMOD_FASTCALL GetRecoveryForArrest(native::IRigidVehicle* rigidVehicle, vo
 {
     recoveryMultiplier = kStockMultiplier;
     int state = 0;
-    if (!IRigidVehicleView(rigidVehicle).ReadInvulnerability(state))
+    if (!IRigidVehicle(rigidVehicle).ReadInvulnerability(state))
     {
         return 0;
     }
@@ -57,7 +57,7 @@ int NFSMOD_FASTCALL GetRecoveryForArrest(native::IRigidVehicle* rigidVehicle, vo
         {
             continue;
         }
-        if (IRigidVehicleView::Find(nfs::IVehicleView(vehicle.GetNativeVehicle())).GetNativeObject() != rigidVehicle)
+        if (IRigidVehicle::Find(nfs::IVehicle(vehicle.GetNativeVehicle())).GetNativeObject() != rigidVehicle)
         {
             continue;
         }

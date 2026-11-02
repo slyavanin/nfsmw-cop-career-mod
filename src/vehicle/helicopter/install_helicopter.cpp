@@ -1,7 +1,7 @@
-#include "vehicle/helicopter/helicopter.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Helicopter.h>
 #include "platform/logger.hpp"
 #include "game/game_hook_installer.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/HelicopterHooks.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/HelicopterHooksAbi.h>
 #include <NFSMODSDK/Game.MW05/Addresses.h>
 #include "platform/sdk.hpp"
 #include <array>

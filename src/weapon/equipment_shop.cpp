@@ -1,11 +1,11 @@
 #include "platform/sdk.hpp"
 #include "weapon/equipment_shop.hpp"
 #include "game/game.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/Equipment.h>
-#include <NFSMODSDK/Game.MW05/Abi/Shop.h>
+#include <NFSMODSDK/Game.MW05/Weapon/EquipmentAbi.h>
+#include <NFSMODSDK/Game.MW05/Frontend/ShopAbi.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "ui/controls/icon_scroller.hpp"
-#include "ui/feng/feng_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/IconScroller.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FEngManager.h>
 #include <cstdio>
 #include <cwchar>
 #include <iterator>
@@ -123,7 +123,7 @@ Equipment* CEquipmentShop::GetSelectedEquipment(void* screen) const
     const auto found = m_screens.find(screen);
     if (found == m_screens.end()) return nullptr;
     if (found->second.category != abi::Category) return FindEquipment(found->second.equipment);
-    const auto option = nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
+    const auto option = nfs::IconScroller(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
     if (!option.IsValid()) return nullptr;
     const auto index = m_shop.GetOptionId(option.GetNativeObject()) - EquipmentOptionBase;
     return index < GetEquipmentCatalog().size() ? GetEquipmentCatalog()[index] : nullptr;
@@ -188,7 +188,7 @@ void CEquipmentShop::Present(void* screen)
     if (found == m_screens.end()) return;
     const auto* packageName = Package(screen);
     if (!packageName) return;
-    const nfs::IconScrollerView carousel(static_cast<native::IconScroller*>(screen));
+    const nfs::IconScroller carousel(static_cast<native::IconScroller*>(screen));
     if (!carousel.GetCurrentOption().IsValid()) return;
     m_shop.RefreshCategory(screen);
     const nfs::CFEngPackage package(packageName);
@@ -284,13 +284,13 @@ void CEquipmentShop::Activate(void* screen)
     }
     if (found->second.category == abi::Category)
     {
-        const auto option = nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
+        const auto option = nfs::IconScroller(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
         found->second.transitioning = true;
         m_shop.NotifyBase(
             screen, mw05::feng_message::ButtonPressed, option.GetBoundObject().GetNativeObject(), 0, 0);
         return;
     }
-    const auto option = nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
+    const auto option = nfs::IconScroller(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
     if (!option.IsValid()) return;
     const auto id = m_shop.GetOptionId(option.GetNativeObject());
     if (id > 3) return;
@@ -313,7 +313,7 @@ void CEquipmentShop::Activate(void* screen)
 void CEquipmentShop::OpenCart(void* screen, bool leaveAfterCart)
 {
     const auto found = m_screens.find(screen);
-    auto* manager = nfs::FEngManagerView::Get().GetNativeObject();
+    auto* manager = nfs::FEngManager::Get().GetNativeObject();
     if (!manager || m_cartOwner || found == m_screens.end() || found->second.modal ||
         found->second.transitioning || !MatchesSelected(found->second.car)) return;
     found->second.modal = true;
@@ -512,7 +512,7 @@ void CEquipmentShop::OnNotify(void* screen, std::uint32_t message, void* object,
     }
     if (back)
     {
-        if (!nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).IsAcceptEnabled()) return;
+        if (!nfs::IconScroller(static_cast<native::IconScroller*>(screen)).IsAcceptEnabled()) return;
         ValidateCart(found->second.car);
         if (found->second.category == abi::Category && !m_pending.empty())
         {
@@ -523,7 +523,7 @@ void CEquipmentShop::OnNotify(void* screen, std::uint32_t message, void* object,
         m_shop.NotifyCategory(screen, message, object, p1, p2);
         return;
     }
-    const nfs::IconScrollerView carousel(static_cast<native::IconScroller*>(screen));
+    const nfs::IconScroller carousel(static_cast<native::IconScroller*>(screen));
     const auto option = carousel.GetCurrentOption();
     if (!option.IsValid()) return;
     if (accept)

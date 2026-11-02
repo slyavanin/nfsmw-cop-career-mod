@@ -1,4 +1,4 @@
-#include "audio/speech/speech_objects.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/SpeechObjects.h>
 #include "platform/logger.hpp"
 #include "platform/sdk.hpp"
 #include "audio/sound_system.hpp"
@@ -13,9 +13,9 @@
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "pursuit/pursuit.hpp"
-#include "race/race_status.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "pursuit/pursuit_target.hpp"
@@ -31,10 +31,10 @@
 namespace cpa::runtime
 {
 using PursuitTargetContext = PursuitTarget;
-using nfs::GRaceStatusView;
-using nfs::IPursuitView;
-using nfs::ISimableView;
-using nfs::IVehicleView;
+using nfs::GRaceStatus;
+using nfs::IPursuit;
+using nfs::ISimable;
+using nfs::IVehicle;
 using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
@@ -921,7 +921,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
 
     native::IPursuit* pursuit = g_pGame->pPursuit->ReadStatus().activePursuit;
     const auto pursuitView = g_pGame->pPursuit->GetPursuit(pursuit);
-    const nfs::SoundAIView sound(soundAi);
+    const nfs::SoundAI sound(soundAi);
     const auto* soundPursuit = sound.GetPursuit();
     const auto* soundAiPursuit = sound.GetAiPursuit();
     if ((pursuit != soundPursuit && pursuit != soundAiPursuit) || !pursuitView.IsValid())
@@ -930,7 +930,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
     }
 
     const auto& playerVehicle = g_pGame->pPlayer->GetPolicePlayer().GetTransport();
-    const IVehicleView targetVehicle = g_pGame->pVehicles->GetSimable(pursuitView.GetTargetSimable()).GetVehicle();
+    const IVehicle targetVehicle = g_pGame->pVehicles->GetSimable(pursuitView.GetTargetSimable()).GetVehicle();
     Vector3 playerPositionValue{};
     const Vector3* playerPosition = playerVehicle.TryGetPosition(playerPositionValue) ? &playerPositionValue : nullptr;
     const Vector3* targetPosition = targetVehicle.GetPosition();

@@ -45,33 +45,18 @@ set(NFSMODSDK_GAMES MW05 CACHE STRING "Game profiles to build" FORCE)
 add_subdirectory(external/NFSMODSDK)
 
 set(CPA_GAME_SOURCES
+        src/vehicle/vehicle_text.cpp
+        src/vehicle/vehicle_text.hpp
 
         # ai
-        src/ai/ai_goal.hpp
-        src/ai/ai_action.hpp
-        src/ai/ai_state.hpp
-        src/ai/ai_target_kind.hpp
-        src/ai/ai_command_result.hpp
-        src/ai/ai_catalog.cpp
-        src/ai/ai_catalog.hpp
         src/ai/ai_system.cpp
         src/ai/ai_system.hpp
-        src/ai/ai_target.cpp
-        src/ai/ai_target.hpp
 
         # audio
         src/audio/speech/police_suspect_observation_controller.cpp
         src/audio/speech/police_suspect_observation_controller.hpp
-        src/audio/music/music_context.cpp
-        src/audio/music/music_context.hpp
-        src/audio/speech/roadblock_flow.cpp
-        src/audio/speech/roadblock_flow.hpp
-        src/audio/speech/voice_registry.cpp
-        src/audio/speech/voice_registry.hpp
         src/audio/music/interactive_music.cpp
         src/audio/music/interactive_music.hpp
-        src/audio/music/music_flow.cpp
-        src/audio/music/music_flow.hpp
         src/audio/music/police_pursuit_music.cpp
         src/audio/music/police_pursuit_music.hpp
         src/audio/music/pursuit_music_request.hpp
@@ -83,22 +68,9 @@ set(CPA_GAME_SOURCES
         src/audio/speech/police_radio_native_events.cpp
         src/audio/speech/police_radio_rollover.cpp
         src/audio/speech/police_report_queue.hpp
-        src/audio/speech/police_speech_events.cpp
-        src/audio/speech/police_speech_events.hpp
         src/audio/speech/police_unit_sound_registration.cpp
         src/audio/speech/police_unit_sound_registration.hpp
-        src/audio/speech/setup_flow.cpp
-        src/audio/speech/setup_flow.hpp
-        src/audio/speech/sound_ai.cpp
-        src/audio/speech/sound_ai.hpp
-        src/audio/speech/sound_ai_enums.hpp
-        src/audio/speech/speech_objects.cpp
-        src/audio/speech/speech_objects.hpp
-        src/audio/speech/speech_queue.cpp
-        src/audio/speech/speech_queue.hpp
         src/audio/audio_constants.hpp
-        src/audio/audio_manager.cpp
-        src/audio/audio_manager.hpp
         src/audio/audio_state.hpp
         src/audio/install_audio.cpp
         src/audio/native_callbacks.cpp
@@ -110,27 +82,11 @@ set(CPA_GAME_SOURCES
         src/audio/sound_system.hpp
         src/audio/sound_system_siren.cpp
         src/audio/sound_system_speech.cpp
-        src/audio/vehicle_audio.cpp
-        src/audio/vehicle_audio.hpp
 
         # camera
-        src/camera/camera_collision.cpp
-        src/camera/camera_collision.hpp
-        src/camera/camera.cpp
-        src/camera/camera.hpp
 
         # career
         src/career/career_listener.hpp
-        src/career/fe_career_record.cpp
-        src/career/fe_career_record.hpp
-        src/career/sms_context.cpp
-        src/career/sms_context.hpp
-        src/career/career_race_record.hpp
-        src/career/career_race_record.cpp
-        src/career/frontend/car_select.cpp
-        src/career/frontend/car_select.hpp
-        src/career/frontend/career_screens.cpp
-        src/career/frontend/career_screens.hpp
         src/career/frontend/frontend_career.cpp
         src/career/frontend/frontend_career.hpp
         src/career/frontend/garage_hooks.hpp
@@ -145,21 +101,11 @@ set(CPA_GAME_SOURCES
         src/career/frontend/police_garage.hpp
         src/career/frontend/police_milestones.cpp
         src/career/frontend/police_milestones.hpp
-        src/career/frontend/ui_milestones.cpp
-        src/career/frontend/ui_milestones.hpp
         src/career/career_constants.hpp
-        src/career/career_race_database.cpp
-        src/career/career_race_database.hpp
         src/career/career_system.cpp
         src/career/career_system.hpp
-        src/career/game_manager.cpp
-        src/career/game_manager.hpp
-        src/career/milestone.cpp
-        src/career/milestone.hpp
         src/career/phone.cpp
         src/career/phone.hpp
-        src/career/player_car_database.cpp
-        src/career/player_car_database.hpp
         src/career/police_campaign.cpp
         src/career/police_campaign.hpp
         src/career/police_campaign_enums.hpp
@@ -181,57 +127,26 @@ set(CPA_GAME_SOURCES
         src/career/police_profile_codec.hpp
         src/career/promotion_messages.cpp
         src/career/promotion_messages.hpp
-        src/career/race_bin.cpp
-        src/career/race_bin.hpp
 
         # core
         src/core/core_constants.hpp
         src/core/listeners.hpp
         src/core/numeric_constants.hpp
         src/core/serializer.hpp
-        src/core/string_hash.hpp
         src/core/text_constants.hpp
         src/core/vector3.hpp
 
         # ui
         src/ui/controls/action_settings_menu.cpp
         src/ui/controls/action_settings_menu.hpp
-        src/ui/controls/grid_menu.cpp
-        src/ui/controls/grid_menu.hpp
-        src/ui/controls/icon_option.cpp
-        src/ui/controls/icon_option.hpp
-        src/ui/controls/icon_scroller.cpp
-        src/ui/controls/icon_scroller.hpp
-        src/ui/controls/icon_scroller_controller.cpp
-        src/ui/controls/icon_scroller_controller.hpp
         src/ui/controls/menu_controls.cpp
         src/ui/controls/menu_controls.hpp
         src/ui/controls/menu_controls_toggle.cpp
         src/ui/controls/menu_toggle.hpp
-        src/ui/controls/quick_race_toggle.cpp
-        src/ui/controls/quick_race_toggle.hpp
         src/ui/dialogs/frontend_dialog.cpp
         src/ui/dialogs/frontend_dialog.hpp
-        src/ui/feng/fe_object.cpp
-        src/ui/feng/fe_object.hpp
-        src/ui/feng/fe_package.cpp
-        src/ui/feng/fe_package.hpp
-        src/ui/feng/fe_text.cpp
-        src/ui/feng/fe_text.hpp
-        src/ui/feng/feng_manager.cpp
-        src/ui/feng/feng_manager.hpp
-        src/ui/feng/feng_package.cpp
-        src/ui/feng/feng_package.hpp
         src/ui/feng/feng_screen_factory_registry.cpp
         src/ui/feng/feng_screen_factory_registry.hpp
-        src/ui/feng/feng_screen_factory_table.cpp
-        src/ui/feng/feng_screen_factory_table.hpp
-        src/ui/feng/feng_screen_metadata.cpp
-        src/ui/feng/feng_screen_metadata.hpp
-        src/ui/feng/frontend_screen.cpp
-        src/ui/feng/frontend_screen.hpp
-        src/ui/frontend/frontend_database.cpp
-        src/ui/frontend/frontend_database.hpp
         src/ui/frontend/frontend_listener.hpp
         src/ui/frontend/frontend_system.cpp
         src/ui/frontend/frontend_system.hpp
@@ -240,24 +155,17 @@ set(CPA_GAME_SOURCES
         src/ui/frontend/install_frontend.cpp
         src/ui/frontend/main_menu_framework.cpp
         src/ui/frontend/main_menu_framework.hpp
-        src/ui/frontend/map/frontend_map.cpp
-        src/ui/frontend/map/frontend_map.hpp
         src/ui/frontend/native_callbacks.cpp
         src/ui/frontend/pause_menu.cpp
         src/ui/frontend/pause_menu.hpp
         src/ui/hud/ability_key_patcher.cpp
         src/ui/hud/ability_key_patcher.hpp
         src/ui/hud/hud_constants.hpp
-        src/ui/hud/hud_minimap.cpp
-        src/ui/hud/hud_minimap.hpp
-        src/ui/hud/hud_minimap_enums.hpp
         src/ui/hud/hud_state.hpp
         src/ui/hud/hud_system.cpp
         src/ui/hud/hud_system.hpp
         src/ui/hud/hud_system_abilities.cpp
         src/ui/hud/hud_system_race_messages.cpp
-        src/ui/hud/hud_widgets.cpp
-        src/ui/hud/hud_widgets.hpp
         src/ui/hud/install_hud.cpp
         src/ui/hud/native_callbacks.cpp
         src/ui/hud/police_hud.cpp
@@ -280,8 +188,6 @@ set(CPA_GAME_SOURCES
         src/game/game_hook_installer.hpp
         src/game/game_hooks.hpp
         src/game/game_initialization.cpp
-        src/game/game_random.cpp
-        src/game/game_random.hpp
         src/game/platform_system.hpp
         src/game/platform_system_callbacks.cpp
         src/game/platform_system_initialization.cpp
@@ -310,18 +216,10 @@ set(CPA_GAME_SOURCES
         src/action/native_settings.hpp
 
         # physics
-        src/physics/vehicle_events.hpp
-        src/physics/vehicle_events.cpp
-        src/physics/rigid_vehicle.cpp
-        src/physics/rigid_vehicle.hpp
-        src/physics/world_collision_query.cpp
-        src/physics/world_collision_query.hpp
         src/physics/collision_filters.cpp
         src/physics/collision_filters.hpp
         src/physics/native_callbacks.cpp
         src/physics/physics_system.hpp
-        src/physics/rigid_body.cpp
-        src/physics/rigid_body.hpp
 
         # platform
         src/platform/atomic_pointer.hpp
@@ -362,15 +260,11 @@ set(CPA_GAME_SOURCES
         src/pursuit/backup/backup_component.cpp
         src/pursuit/backup/backup_component.hpp
         src/pursuit/backup/backup_state.hpp
-        src/pursuit/cop_manager.cpp
-        src/pursuit/cop_manager.hpp
         src/pursuit/cop_spawn_service.cpp
         src/pursuit/cop_spawn_service.hpp
         src/pursuit/install_police_notifications.cpp
         src/pursuit/install_pursuit.cpp
         src/pursuit/native_callbacks.cpp
-        src/pursuit/perpetrator.cpp
-        src/pursuit/perpetrator.hpp
         src/pursuit/pursuit_targets.cpp
         src/pursuit/pursuit_targets.hpp
         src/pursuit/police_pursuit.cpp
@@ -383,12 +277,7 @@ set(CPA_GAME_SOURCES
         src/pursuit/police_suspect_snapshot.hpp
         src/pursuit/police_target_selector.cpp
         src/pursuit/police_target_selector.hpp
-        src/pursuit/pursuit.cpp
-        src/pursuit/pursuit.hpp
-        src/pursuit/pursuit_ai.cpp
-        src/pursuit/pursuit_ai.hpp
         src/pursuit/pursuit_constants.hpp
-        src/pursuit/pursuit_enums.hpp
         src/pursuit/pursuit_state.hpp
         src/pursuit/pursuit_system_race.cpp
         src/pursuit/pursuit_actions.cpp
@@ -400,8 +289,6 @@ set(CPA_GAME_SOURCES
         src/pursuit/pursuit_system_membership.cpp
         src/pursuit/pursuit_target.hpp
         src/pursuit/pursuit_target_enums.hpp
-        src/pursuit/racer_bust_state.cpp
-        src/pursuit/racer_bust_state.hpp
         src/pursuit/racer_heat_controller.cpp
         src/pursuit/racer_heat_controller.hpp
         src/pursuit/targeting_component.cpp
@@ -446,12 +333,7 @@ set(CPA_GAME_SOURCES
         src/race/police_race_types.hpp
         src/race/race_constants.hpp
         src/race/race_mode_dispatch.cpp
-        src/race/race_parameters.cpp
-        src/race/race_parameters.hpp
         src/race/race_state.hpp
-        src/race/race_status.cpp
-        src/race/race_status.hpp
-        src/race/race_status_enums.hpp
         src/race/race_results_presentation.cpp
         src/race/race_results_presentation.hpp
         src/race/finished_race_vehicles.cpp
@@ -464,8 +346,6 @@ set(CPA_GAME_SOURCES
         src/race/race_vehicle_cache.hpp
         src/race/racer_catchup.cpp
         src/race/racer_catchup.hpp
-        src/race/racer_drive_task.cpp
-        src/race/racer_drive_task.hpp
         src/race/racer_factory.cpp
         src/race/racer_factory.hpp
         src/race/racer_recovery.cpp
@@ -474,27 +354,18 @@ set(CPA_GAME_SOURCES
         src/race/racer_spike_avoidance.cpp
         src/race/racer_spike_avoidance.hpp
         src/race/racer_tire_damage.hpp
-        src/race/racer_vehicle.cpp
-        src/race/racer_vehicle.hpp
 
         # resource
-        src/resource/texture_info.cpp
-        src/resource/texture_info.hpp
-        src/resource/attributes/attributes.cpp
-        src/resource/attributes/attributes.hpp
         src/resource/install_resources.cpp
         src/resource/lzc_resource_loader.cpp
         src/resource/lzc_resource_loader.hpp
         src/resource/native_callbacks.cpp
-        src/resource/resource_file.hpp
         src/resource/resource_system.cpp
         src/resource/resource_system.hpp
 
         # vehicle
         src/vehicle/vehicle_prices.cpp
         src/vehicle/vehicle_prices.hpp
-        src/vehicle/spikeable.cpp
-        src/vehicle/spikeable.hpp
         src/vehicle/vehicle_suspension.cpp
         src/vehicle/vehicle_suspension.hpp
         src/weapon/spike_strip.hpp
@@ -513,48 +384,12 @@ set(CPA_GAME_SOURCES
         src/weapon/equipment_profile.cpp
         src/weapon/equipment_shop.hpp
         src/weapon/equipment_shop.cpp
-        src/vehicle/vehicle_navigation.cpp
-        src/vehicle/vehicle_navigation.hpp
-        src/vehicle/car/car_model_attributes.cpp
-        src/vehicle/car/car_model_attributes.hpp
-        src/vehicle/car/customization/performance_parts.cpp
-        src/vehicle/car/customization/performance_parts.hpp
-        src/vehicle/car/pvehicle_attributes.cpp
-        src/vehicle/car/pvehicle_attributes.hpp
-        src/vehicle/car/customization/car_appearance.cpp
-        src/vehicle/car/customization/car_appearance.hpp
-        src/vehicle/car/customization/customization_record.cpp
-        src/vehicle/car/customization/customization_record.hpp
-        src/vehicle/car/customization/car_customization.cpp
-        src/vehicle/car/customization/car_customization.hpp
-        src/vehicle/car/car_type_database.cpp
-        src/vehicle/car/car_type_database.hpp
-        src/vehicle/vehicle_instance.cpp
-        src/vehicle/vehicle_instance.hpp
-        src/vehicle/helicopter/helicopter.cpp
-        src/vehicle/helicopter/helicopter.hpp
         src/vehicle/helicopter/install_helicopter.cpp
-        src/vehicle/vehicle.cpp
-        src/vehicle/vehicle.hpp
-        src/vehicle/vehicle_interface_handles.cpp
-        src/vehicle/vehicle_interface_handles.hpp
         src/vehicle/vehicle_perception.cpp
         src/vehicle/vehicle_perception.hpp
         src/vehicle/vehicle_system.hpp
 
         # world
-        src/world/sim_object.cpp
-        src/world/sim_object.hpp
-        src/world/road_navigation_view.cpp
-        src/world/road_navigation_view.hpp
-        src/world/sim_activity.cpp
-        src/world/sim_activity.hpp
-        src/world/activity.cpp
-        src/world/activity.hpp
-        src/world/road_navigation.cpp
-        src/world/road_navigation.hpp
-        src/world/vehicle_list.cpp
-        src/world/vehicle_list.hpp
         src/world/vehicle_population.cpp
         src/world/vehicle_population.hpp
         src/world/world_lifecycle.cpp
@@ -610,7 +445,6 @@ endif ()
 if (CPA_BUILD_LOAD_TEST)
     add_executable(CopPlayerPoliceReportTest
             tests/police_report_queue_test.cpp
-            src/audio/speech/police_speech_events.cpp
     )
     target_include_directories(CopPlayerPoliceReportTest PRIVATE src)
     target_link_libraries(CopPlayerPoliceReportTest PRIVATE NFSMODSDK::MW05)

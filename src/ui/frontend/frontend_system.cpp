@@ -2,7 +2,7 @@
 #include "ui/frontend/frontend_system.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"
-#include "ui/feng/feng_package.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
 #include "ui/hud/race_hud.hpp"
 
 namespace cpa

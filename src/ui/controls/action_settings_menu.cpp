@@ -1,8 +1,8 @@
 #include "ui/controls/action_settings_menu.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/ActionRegistry.h>
+#include <NFSMODSDK/Game.MW05/Action/ActionRegistryAbi.h>
 #include "action/action_hooks.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/ActionSettingsFunctions.h>
+#include <NFSMODSDK/Game.MW05/Action/ActionSettingsFunctionsAbi.h>
 
 namespace cpa::nfs
 {
@@ -20,7 +20,7 @@ T& GetField(
 }
 } // namespace
 
-bool ActionSettingsMenuView::AppendRow(
+bool ActionSettingsMenu::AppendRow(
     std::uint32_t labelHash, int channel) const
 {
     auto* list = static_cast<std::uint8_t*>(m_screen) + kMenuList;
@@ -37,7 +37,7 @@ bool ActionSettingsMenuView::AppendRow(
     return true;
 }
 
-void ActionSettingsMenuView::UpdateRows(
+void ActionSettingsMenu::UpdateRows(
     std::size_t count) const
 {
     auto* list = static_cast<std::uint8_t*>(m_screen) + kMenuList;
@@ -54,7 +54,7 @@ void ActionSettingsMenuView::UpdateRows(
     Redraw();
 }
 
-void ActionSettingsMenuView::Redraw() const
+void ActionSettingsMenu::Redraw() const
 {
     auto* list = static_cast<std::uint8_t*>(m_screen) + kMenuList;
     auto** vtable = GetField<void**>(list, 0);

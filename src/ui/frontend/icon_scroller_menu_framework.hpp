@@ -1,5 +1,5 @@
 #pragma once
-#include "ui/feng/feng_screen_metadata.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngScreenMetadata.h>
 #include "platform/logger.hpp"
 #include "platform/sdk.hpp"
 
@@ -111,7 +111,7 @@ public:
     }
 
 private:
-    using TScreenFactory = native::IconScroller*(NFSMOD_CDECL*)(native::FEngScreenConstructorData* pConstructorData);
+    using TScreenFactory = native::IconScroller*(NFSMOD_CDECL*)(mw05::FEngScreenConstructorData* pConstructorData);
     using TScreenNotify = void(NFSMOD_THISCALL*)(
         native::IconScroller* pScreen,
         std::uint32_t nMessage,
@@ -143,7 +143,7 @@ private:
         TItemReact pPreviousReact = nullptr;
     };
 
-    static native::IconScroller* NFSMOD_CDECL CreateScreen(native::FEngScreenConstructorData* pConstructorData);
+    static native::IconScroller* NFSMOD_CDECL CreateScreen(mw05::FEngScreenConstructorData* pConstructorData);
     static std::uint32_t NFSMOD_FASTCALL ReactItem(
         native::IconOption* pOption,
         void* pEdx,
@@ -168,7 +168,7 @@ private:
         native::IconOption* pOption
     );
 
-    native::IconScroller* OnCreateScreen(native::FEngScreenConstructorData* pConstructorData);
+    native::IconScroller* OnCreateScreen(mw05::FEngScreenConstructorData* pConstructorData);
     std::uint32_t OnReactItem(
         native::IconOption* pOption,
         const char* szPackageName,

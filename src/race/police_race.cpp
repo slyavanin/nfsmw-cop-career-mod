@@ -2,7 +2,7 @@
 #include "game/game.hpp"
 #include "platform/sdk.hpp"
 
-#include "pursuit/pursuit.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
 
 namespace cpa
 {
@@ -83,7 +83,7 @@ native::ISimable* CPoliceRace::GetFinishedOpponent(int nIndex) const
 
 PoliceRacePursuitState CPoliceRace::ClassifyPursuit(native::IPursuit* pPursuit) const
 {
-    using nfs::IPursuitView;
+    using nfs::IPursuit;
     using nfs::PursuitStatus;
 
     const auto pursuit = g_pGame->pPursuit->GetPursuit(pPursuit);

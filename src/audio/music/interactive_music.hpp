@@ -3,7 +3,7 @@
 
 
 #include "audio/music/pursuit_music_request.hpp"
-#include "audio/speech/sound_ai.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/SoundAI.h>
 
 namespace cpa::nfs
 {

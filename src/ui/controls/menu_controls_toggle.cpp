@@ -1,8 +1,8 @@
 #include "platform/sdk.hpp"
 #include "ui/controls/menu_controls.hpp"
 #include "game/game.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/MenuFunctions.h>
-#include "ui/controls/quick_race_toggle.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/MenuFunctionsAbi.h>
+#include <NFSMODSDK/Game.MW05/Frontend/QuickRaceToggle.h>
 
 namespace cpa::runtime
 {
@@ -61,7 +61,7 @@ bool CMenuControls::AddMenuToggle(void* screen, const MenuToggle& toggle)
     if (!option) return false;
     menu::ConstructQuickRaceToggle(option, true);
     *static_cast<std::uintptr_t**>(option) = binding->vtable.data();
-    if (!nfs::QuickRaceToggleView(option).IsValid()) return false;
+    if (!nfs::QuickRaceToggle(option).IsValid()) return false;
     // Register the binding before AddToggle: it synchronously invokes Refresh.
     menu::AddQuickRaceToggle(screen, option, 1);
     return true;
@@ -69,7 +69,7 @@ bool CMenuControls::AddMenuToggle(void* screen, const MenuToggle& toggle)
 
 CMenuControls::MenuToggleBinding* CMenuControls::FindMenuToggle(void* option)
 {
-    if (!nfs::QuickRaceToggleView(option).IsValid()) return nullptr;
+    if (!nfs::QuickRaceToggle(option).IsValid()) return nullptr;
     const auto* table = *static_cast<std::uintptr_t**>(option);
     for (auto& binding : m_menuToggles)
         if (binding.vtable.data() == table) return &binding;
@@ -83,7 +83,7 @@ void NFSMOD_FASTCALL CMenuControls::OnMenuToggleReact(void* option, void*, const
     const auto& toggle = binding->descriptor;
     if (toggle.canChange && !toggle.canChange()) return;
     toggle.onChanged(!toggle.getValue());
-    nfs::QuickRaceToggleView(option).MarkChanged();
+    nfs::QuickRaceToggle(option).MarkChanged();
     OnMenuToggleRefresh(option, nullptr);
 }
 
@@ -106,6 +106,6 @@ void NFSMOD_FASTCALL CMenuControls::OnMenuToggleRefresh(void* option, void*)
         if (!translatedValue.empty() &&
             language.EncodeText(translatedValue.c_str(), valueBuffer, sizeof(valueBuffer))) value = valueBuffer;
     }
-    nfs::QuickRaceToggleView(option).SetText(label, value);
+    nfs::QuickRaceToggle(option).SetText(label, value);
 }
 } // namespace cpa::runtime

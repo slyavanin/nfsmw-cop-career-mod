@@ -9,7 +9,7 @@
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "race/race_system.hpp"
@@ -23,7 +23,7 @@
 
 namespace cpa::runtime
 {
-using nfs::IVehicleView;
+using nfs::IVehicle;
 
 using namespace cpa::hooks;
 

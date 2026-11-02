@@ -11,18 +11,18 @@
 #include "career/police_career.hpp"
 #include "platform/sdk.hpp"
 #include "game/settings.hpp"
-#include "pursuit/cop_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
 #include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "ui/hud/hud_minimap.hpp"
-#include "ui/hud/hud_widgets.hpp"
+#include <NFSMODSDK/Game.MW05/Hud/HudMinimap.h>
+#include <NFSMODSDK/Game.MW05/Hud/HudWidgets.h>
 #include "ui/frontend/main_menu_framework.hpp"
 #include "career/police_career_profile.hpp"
 #include "career/promotion_messages.hpp"
 #include "career/frontend/police_career_menu.hpp"
-#include "pursuit/pursuit.hpp"
-#include "race/race_status.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "world/world_system.hpp"
 #include "player/player_attachable.hpp"
 #include "player/player_pursuit_ai.hpp"
@@ -923,7 +923,7 @@ int main(int argc, char** argv) {
     Require(
         mw05::layout::RacerBustStateProgress == 0x3Cu);
 
-    cpa::nfs::GRaceStatusView emptyRaceStatus{};
+    cpa::nfs::GRaceStatus emptyRaceStatus{};
     Require(!emptyRaceStatus.IsValid());
     Require(!emptyRaceStatus.IsRaceTimerRunning());
     Require(emptyRaceStatus.GetRacerCount() == 0);
@@ -934,7 +934,7 @@ int main(int argc, char** argv) {
 
     alignas(void*) std::uint8_t raceStatusStorage[
         mw05::layout::RaceActivelyRacing + 1]{};
-    cpa::nfs::GRaceStatusView raceStatus(
+    cpa::nfs::GRaceStatus raceStatus(
         reinterpret_cast<cpa::native::GRaceStatus*>(raceStatusStorage));
     mw05::GetField<int>(
         raceStatusStorage,
@@ -960,7 +960,7 @@ int main(int argc, char** argv) {
         cpa::CRacerHeatController::ClampMinimum(
             0.0f, 5.0f) == 1.0f);
 
-    cpa::nfs::IPursuitView emptyPursuit{};
+    cpa::nfs::IPursuit emptyPursuit{};
     Require(!emptyPursuit.IsValid());
     Require(emptyPursuit.GetTargetSimable() == nullptr);
     Require(
@@ -989,10 +989,10 @@ int main(int argc, char** argv) {
     Require(!emptyHud.IsValid());
     Require(!emptyHud.GetPursuitBoard().IsValid());
 
-    cpa::nfs::ISimableView emptySimable{};
+    cpa::nfs::ISimable emptySimable{};
     Require(!emptySimable.IsValid());
     Require(!emptySimable.GetVehicle().IsValid());
-    cpa::nfs::IVehicleView emptyVehicle{};
+    cpa::nfs::IVehicle emptyVehicle{};
     Require(!emptyVehicle.IsValid());
     Require(!emptyVehicle.GetAIVehiclePtr().IsValid());
     {
@@ -1000,7 +1000,7 @@ int main(int argc, char** argv) {
         vehicleVtable[mw05::slot::VehicleForceStopOn] =
             reinterpret_cast<void*>(&RecordForceStop);
         void* vehicleStorage[2]{vehicleVtable, nullptr};
-        cpa::nfs::IVehicleView vehicle(reinterpret_cast<cpa::native::IVehicle*>(vehicleStorage));
+        cpa::nfs::IVehicle vehicle(reinterpret_cast<cpa::native::IVehicle*>(vehicleStorage));
         g_forceStopVehicle = nullptr;
         g_forceStopArgument = 0;
         Require(vehicle.ForceStopOn());

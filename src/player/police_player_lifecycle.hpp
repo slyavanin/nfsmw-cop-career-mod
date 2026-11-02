@@ -1,6 +1,7 @@
 #pragma once
+#include "platform/sdk.hpp"
 
-#include "vehicle/vehicle_instance.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/VehicleInstance.h>
 
 #include "player/police_player_context.hpp"
 

@@ -14,13 +14,13 @@ class CARSFX_Siren;
 #include "audio/speech/police_suspect_observation_controller.hpp"
 #include "audio/speech/police_bullhorn_controller.hpp"
 #include "audio/speech/police_unit_sound_registration.hpp"
-#include "audio/vehicle_audio.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/VehicleAudio.h>
 
 #include "audio/police_siren.hpp"
 #include "audio/audio_state.hpp"
 #include "audio/music/interactive_music.hpp"
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "audio/speech/sound_ai.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/SoundAI.h>
 
 #include <cstddef>
 #include <cstdint>

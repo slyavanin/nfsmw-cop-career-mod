@@ -1,7 +1,7 @@
 #include "career/career_system.hpp"
 #include "platform/logger.hpp"
-#include "career/player_car_database.hpp"
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Career/PlayerCarDatabase.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 #include "career/frontend/police_milestones.hpp"
 #include "game/game.hpp"
 
@@ -186,7 +186,7 @@ void CCareerSystem::OnCarSelectNotify(
     {
         const auto context = nfs::CareerCarContext::Resolve();
         nfs::CarRecordSnapshot remaining;
-        if (context.userProfile && !nfs::UserProfileView(context.userProfile).GetCars().ReadCar(soldKey, remaining))
+        if (context.userProfile && !nfs::UserProfile(context.userProfile).GetCars().ReadCar(soldKey, remaining))
             m_policeCareerProfile.ClearVehicleArrests(soldKey);
     }
     pGarage->OnRefresh(self);

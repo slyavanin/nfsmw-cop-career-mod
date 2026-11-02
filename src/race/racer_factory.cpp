@@ -1,7 +1,7 @@
 #include "race/racer_factory.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/RacerFactory.h>
+#include <NFSMODSDK/Game.MW05/Race/RacerFactoryAbi.h>
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Types/VehicleParams.h>
+#include <NFSMODSDK/Game.MW05/Race/VehicleParams.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
 #include <cmath>
 
@@ -96,7 +96,7 @@ RacerCreationResult RacerFactory::Create(
     params.customization = useStockSetup ? nullptr : customization.GetNativeObject();
     params.performance = useStockSetup ? nullptr : &performance;
     ResolveNativeAddress<void(NFSMOD_CDECL*)(void*)>(Profile::InitVehicleParamType)(&params);
-    result.simable = ISimableView(
+    result.simable = ISimable(
         ResolveNativeAddress<native::ISimable*(NFSMOD_CDECL*)(SimParam)>(Profile::ConstructVehicle)(params.base)
     );
     result.status = result.simable.IsValid() && result.simable.GetVehicle().IsValid()

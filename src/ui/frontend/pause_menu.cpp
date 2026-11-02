@@ -1,12 +1,12 @@
 #include "ui/frontend/pause_menu.hpp"
 #include "platform/logger.hpp"
-#include "ui/controls/icon_scroller.hpp"
-#include "ui/feng/frontend_screen.hpp"
-#include "ui/feng/feng_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/IconScroller.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendScreen.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FEngManager.h>
 #include "game/game.hpp"
 #include "platform/sdk.hpp"
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include <NFSMODSDK/Game.MW05/Abi/PauseMenu.h>
+#include <NFSMODSDK/Game.MW05/Frontend/PauseMenuAbi.h>
 
 #include <array>
 #include <cstdio>
@@ -29,7 +29,7 @@ constexpr char Package[] = "Pause_Main.fng";
 
 bool IsSelected(Screen* screen)
 {
-    const auto option = IconScrollerView(screen).GetCurrentOption();
+    const auto option = IconScroller(screen).GetCurrentOption();
     return option.IsValid() && *reinterpret_cast<void***>(option.GetNativeObject()) == optionTable.data();
 }
 
@@ -50,7 +50,7 @@ void Present(Screen* screen)
     {
         label = text;
     }
-    IconScrollerView(screen).GetPrimaryText().SetText(label);
+    IconScroller(screen).GetPrimaryText().SetText(label);
 }
 
 void NFSMOD_FASTCALL RefreshPause(Screen* screen, void*)
@@ -70,7 +70,7 @@ void NFSMOD_FASTCALL NotifyPause(
 {
     if (IsSelected(screen) && (message == mw05::feng_message::PadAccept || message == mw05::feng_message::ButtonPressed))
     {
-        const IconScrollerView view(screen);
+        const IconScroller view(screen);
         if (view.IsAcceptEnabled() && view.GetCurrentOption().CanActivate() && g_pGame->pPursuit->RequestLeavePursuit())
         {
             // Use the native Back/resume animation and unpause message. Never
@@ -106,7 +106,7 @@ void AddLeaveOption(Screen* screen)
     {
         return;
     }
-    const auto name = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName();
+    const auto name = FrontendScreen(reinterpret_cast<native::FrontendScreen*>(screen)).GetPackageName();
     if (!GameMemory::IsReadable(name, sizeof(Package)) || std::strcmp(name, Package))
     {
         return;
@@ -117,7 +117,7 @@ void AddLeaveOption(Screen* screen)
         return;
     }
 
-    const auto package = FEngManagerView::Get().FindPackage(Package);
+    const auto package = FEngManager::Get().FindPackage(Package);
     if (!package.IsValid())
     {
         return;
@@ -134,7 +134,7 @@ void AddLeaveOption(Screen* screen)
     const auto targetHash = hash(nameBuffer);
     if (!package.FindObject(targetHash).IsValid())
     {
-        FEObjectView source(nullptr);
+        FEObject source(nullptr);
         for (unsigned previous = index; previous > 1u && !source.IsValid();)
         {
             std::snprintf(nameBuffer, sizeof(nameBuffer), "option_%u", --previous);
@@ -151,7 +151,7 @@ void AddLeaveOption(Screen* screen)
         return;
     }
     *reinterpret_cast<void***>(option.GetNativeObject()) = optionTable.data();
-    const auto bound = IconScrollerView(screen).AddOption(option);
+    const auto bound = IconScroller(screen).AddOption(option);
     if (!bound.IsValid())
     {
         return; // AddOption already owns the option.

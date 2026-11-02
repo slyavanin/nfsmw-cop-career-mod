@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "ui/hud/police_hud.hpp"
 #include "ui/hud/weapon_hud.hpp"
 #include "game/game.hpp"
@@ -8,11 +9,11 @@
 #include <cstring>
 
 #include "platform/logger.hpp"
-#include "ui/hud/hud_minimap.hpp"
-#include "ui/hud/hud_widgets.hpp"
+#include <NFSMODSDK/Game.MW05/Hud/HudMinimap.h>
+#include <NFSMODSDK/Game.MW05/Hud/HudWidgets.h>
 #include "ui/hud/race_hud.hpp"
 #include "race/frontend/race_results.hpp"
-#include "core/string_hash.hpp"
+#include <NFSMODSDK/Game.MW05/Resource/StringHash.h>
 
 namespace cpa
 {

@@ -1,7 +1,7 @@
-#include "physics/world_collision_query.hpp"
-#include "camera/camera_collision.hpp"
+#include <NFSMODSDK/Game.MW05/Physics/WorldCollisionTrace.h>
+#include <NFSMODSDK/Game.MW05/Camera/CameraCollision.h>
 #include "physics/collision_filters.hpp"
-#include "physics/rigid_body.hpp"
+#include <NFSMODSDK/Game.MW05/Physics/RigidBody.h>
 #include "physics/physics_system.hpp"
 #include <NFSMODSDK/Game.MW05/Constants.h>
 #include "platform/sdk.hpp"
@@ -30,7 +30,7 @@ constexpr std::uint32_t kBarrierExclusion = 0x40;
 
 bool GetPlayerCollisionObjects(native::ISimable* player, native::RigidBody*& body, native::WCollider*& collider)
 {
-    const auto rigid = RigidBodyView::Find(static_cast<native::ISimable*>(player));
+    const auto rigid = RigidBody::Find(static_cast<native::ISimable*>(player));
     body = rigid.GetNativeObject();
     const auto world = rigid.GetWorldCollider();
     collider = world.GetNativeObject();
@@ -39,7 +39,7 @@ bool GetPlayerCollisionObjects(native::ISimable* player, native::RigidBody*& bod
 
 void ClearCollisionCache(native::WCollider* collider)
 {
-    WColliderView(collider).ClearCache();
+    WCollider(collider).ClearCache();
 }
 
 bool (*CameraBarrierEnabled)() = nullptr;
@@ -51,7 +51,7 @@ bool NFSMOD_FASTCALL CorrectCamera(
     native::CameraVector* target
 )
 {
-    const CameraCollisionView view(camera);
+    const CameraCollision view(camera);
     native::WCollider* collider = nullptr;
     if (CameraBarrierEnabled && CameraBarrierEnabled())
     {
@@ -65,12 +65,12 @@ bool NFSMOD_FASTCALL CorrectCamera(
     {
         return view.Correct(position, target);
     }
-    auto mask = WColliderView(collider).GetExclusionMask();
+    auto mask = WCollider(collider).GetExclusionMask();
     const auto savedBit = mask & kBarrierExclusion;
     if (!savedBit)
     {
         mask |= kBarrierExclusion;
-        WColliderView(collider).SetExclusionMask(mask);
+        WCollider(collider).SetExclusionMask(mask);
         ClearCollisionCache(collider);
     }
     // 470FE0h updates the camera's WCollider, then uses its cached candidates
@@ -78,8 +78,8 @@ bool NFSMOD_FASTCALL CorrectCamera(
     const bool result = view.Correct(position, target);
     if (!savedBit)
     {
-        mask = WColliderView(collider).GetExclusionMask() & ~kBarrierExclusion;
-        WColliderView(collider).SetExclusionMask(mask);
+        mask = WCollider(collider).GetExclusionMask() & ~kBarrierExclusion;
+        WCollider(collider).SetExclusionMask(mask);
         ClearCollisionCache(collider);
     }
     return result;
@@ -93,7 +93,7 @@ int NFSMOD_FASTCALL QueryCameraWorld(
     int flags
 )
 {
-    const WorldCollisionQueryView view(query);
+    const WorldCollisionTrace view(query);
     if (!CameraBarrierEnabled || !CameraBarrierEnabled())
     {
         return view.Execute(segment, result, flags);
@@ -112,7 +112,7 @@ bool CPhysicsSystem::HasDirectViewBetween(const Vector3& origin, const Vector3& 
 {
     const Vector3 from{origin.x, origin.y + mw05::world_collision::DriverHeightMeters, origin.z};
     const Vector3 to{destination.x, destination.y + mw05::world_collision::DriverHeightMeters, destination.z};
-    return WorldCollisionQueryView::Trace(
+    return WorldCollisionTrace::Trace(
                from,
                to,
                0,
@@ -121,7 +121,7 @@ bool CPhysicsSystem::HasDirectViewBetween(const Vector3& origin, const Vector3& 
            ) == 0;
 }
 
-bool CPhysicsSystem::HasDirectViewOf(const IVehicleView& observer, const IVehicleView& target) const
+bool CPhysicsSystem::HasDirectViewOf(const IVehicle& observer, const IVehicle& target) const
 {
     const auto* from = observer.GetPosition();
     const auto* to = target.GetPosition();
@@ -141,7 +141,7 @@ bool CPlayerBarrierFilter::IsSupported()
            GameMemory::MatchesCode(ClearWorldColliderCache, mw05::profile::kExpectedClearWorldColliderCache);
 }
 
-bool CPlayerBarrierFilter::Apply(const ISimableView& currentPlayer)
+bool CPlayerBarrierFilter::Apply(const ISimable& currentPlayer)
 {
     if (!IsSupported())
     {
@@ -168,14 +168,14 @@ void CPlayerBarrierFilter::CaptureLease(native::ISimable* player, native::RigidB
     m_lease.player = player;
     m_lease.body = body;
     m_lease.collider = collider;
-    m_lease.bodyBit = RigidBodyView(body).GetExclusionMask() & kBarrierExclusion;
-    m_lease.colliderBit = WColliderView(collider).GetExclusionMask() & kBarrierExclusion;
+    m_lease.bodyBit = RigidBody(body).GetExclusionMask() & kBarrierExclusion;
+    m_lease.colliderBit = WCollider(collider).GetExclusionMask() & kBarrierExclusion;
 }
 
 void CPlayerBarrierFilter::ApplyExclusion(native::RigidBody* body, native::WCollider* collider)
 {
-    const WColliderView colliderView(collider);
-    const RigidBodyView bodyView(body);
+    const WCollider colliderView(collider);
+    const RigidBody bodyView(body);
     auto bodyMask = bodyView.GetExclusionMask();
     auto colliderMask = colliderView.GetExclusionMask();
     if (!(bodyMask & kBarrierExclusion) || !(colliderMask & kBarrierExclusion))
@@ -188,7 +188,7 @@ void CPlayerBarrierFilter::ApplyExclusion(native::RigidBody* body, native::WColl
     }
 }
 
-void CPlayerBarrierFilter::Restore(const ISimableView& currentPlayer)
+void CPlayerBarrierFilter::Restore(const ISimable& currentPlayer)
 {
     auto* player = currentPlayer.GetNativeObject();
     native::RigidBody* body = nullptr;
@@ -197,13 +197,13 @@ void CPlayerBarrierFilter::Restore(const ISimableView& currentPlayer)
     if (m_lease.player && m_lease.player == player && IsSupported() && GetPlayerCollisionObjects(player, body, collider) &&
         m_lease.body == body)
     {
-        const RigidBodyView bodyView(body);
+        const RigidBody bodyView(body);
         auto mask = bodyView.GetExclusionMask();
         mask = (mask & ~kBarrierExclusion) | m_lease.bodyBit;
         bodyView.SetExclusionMask(mask);
         if (m_lease.collider == collider)
         {
-            const WColliderView colliderView(collider);
+            const WCollider colliderView(collider);
             auto worldMask = colliderView.GetExclusionMask();
             worldMask = (worldMask & ~kBarrierExclusion) | m_lease.colliderBit;
             colliderView.SetExclusionMask(worldMask);
@@ -213,14 +213,14 @@ void CPlayerBarrierFilter::Restore(const ISimableView& currentPlayer)
     m_lease = {};
 }
 
-bool CPlayerBarrierFilter::IsAppliedTo(const ISimableView& currentPlayer) const
+bool CPlayerBarrierFilter::IsAppliedTo(const ISimable& currentPlayer) const
 {
     auto* player = currentPlayer.GetNativeObject();
     native::RigidBody* body = nullptr;
     native::WCollider* collider = nullptr;
     return m_lease.player && m_lease.player == player && GetPlayerCollisionObjects(player, body, collider) && m_lease.body
-           == body && m_lease.collider == collider && (RigidBodyView(body).GetExclusionMask() & kBarrierExclusion) && (
-               WColliderView(collider).GetExclusionMask() & kBarrierExclusion);
+           == body && m_lease.collider == collider && (RigidBody(body).GetExclusionMask() & kBarrierExclusion) && (
+               WCollider(collider).GetExclusionMask() & kBarrierExclusion);
 }
 
 bool CCameraBarrierFilter::Install(bool (*enabled)())

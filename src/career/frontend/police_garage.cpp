@@ -21,10 +21,10 @@
 #include "career/police_fleet.hpp"
 #include "career/frontend/frontend_career.hpp"
 #include "ui/dialogs/frontend_dialog.hpp"
-#include "ui/feng/feng_package.hpp"
-#include "career/frontend/car_select.hpp"
-#include "career/player_car_database.hpp"
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
+#include <NFSMODSDK/Game.MW05/Career/CarSelect.h>
+#include <NFSMODSDK/Game.MW05/Career/PlayerCarDatabase.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 #include "career/phone.hpp"
 #include <NFSMODSDK/Game.MW05/MW05.h>
 #include "career/frontend/police_career_menu.hpp"
@@ -36,7 +36,7 @@ constexpr std::uint32_t invalidKey = mw05::car_record::InvalidKey;
 
 static void* GetNativeProfile()
 {
-    return nfs::FrontendDatabaseView::Get().GetUserProfile().GetNativeObject();
+    return nfs::FrontendDatabase::Get().GetUserProfile().GetNativeObject();
 }
 
 bool CPoliceGarage::IsActive()
@@ -46,17 +46,17 @@ bool CPoliceGarage::IsActive()
 
 bool CPoliceGarage::IsDealer()
 {
-    return IsActive() && nfs::FrontendDatabaseView::Get().HasMenuMode(mw05::frontend_mode::PoliceDealer);
+    return IsActive() && nfs::FrontendDatabase::Get().HasMenuMode(mw05::frontend_mode::PoliceDealer);
 }
 
 static const char* GetPackage(void* screen)
 {
-    return nfs::CarSelectView(screen).GetPackageName();
+    return nfs::CarSelect(screen).GetPackageName();
 }
 
 static std::uint32_t GetSelectedKey(void* screen)
 {
-    return nfs::CarSelectView(screen).GetSelectedKey();
+    return nfs::CarSelect(screen).GetSelectedKey();
 }
 
 static bool HasReplacementServiceCar(void* screen)
@@ -67,7 +67,7 @@ static bool HasReplacementServiceCar(void* screen)
         return false;
     }
     // The owned selector includes undercover cars as well as fleet models.
-    auto entries = nfs::CarSelectView(screen).GetEntries();
+    auto entries = nfs::CarSelect(screen).GetEntries();
     nfs::CarSelectEntry entry{};
     while (entries.ReadNext(entry))
     {
@@ -81,7 +81,7 @@ static bool HasReplacementServiceCar(void* screen)
 
 using BuildList = void(NFSMOD_THISCALL*)(void*);
 
-bool CPoliceGarage::OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price)
+bool CPoliceGarage::OverrideCarPrice(nfs::CarRecord record, std::uint32_t& price)
 {
     auto& garage = *g_pGame->pCareer->pGarage;
     if (!garage.installed || !garage.IsDealer() || !record.CanReadKey() || CFrontendCareer::GetActivePoliceVehicleIndex(
@@ -94,10 +94,10 @@ bool CPoliceGarage::OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& p
     return true;
 }
 
-bool CPoliceGarage::OverridePartPrice(nfs::CarCustomizeManagerView, nfs::SelectablePartView, int& price)
+bool CPoliceGarage::OverridePartPrice(nfs::CarCustomizeManager, nfs::SelectablePart, int& price)
 {
     auto& garage = *g_pGame->pCareer->pGarage;
-    if (!garage.installed || !garage.IsActive() || !nfs::FrontendDatabaseView::Get().HasMenuMode(
+    if (!garage.installed || !garage.IsActive() || !nfs::FrontendDatabase::Get().HasMenuMode(
             mw05::frontend_mode::MainMenuSubA
         ))
     {
@@ -114,7 +114,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
         reinterpret_cast<BuildList>(g_pGame->pPlatform->GetHookInstaller().GetGarage().listHook.trampoline)(screen);
         return;
     }
-    const nfs::CarSelectView selector(screen);
+    const nfs::CarSelect selector(screen);
     const auto keys = career->PreparePoliceDealerCatalog();
     const auto bin = profile->GetState().GetServiceBin();
     std::array<nfs::CarSelectEntry, kPoliceFleetVehicleCount> entries{};
@@ -147,7 +147,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
         }
         entries[availableCount++] = {keys[index], !g_pGame->pCareer->pFleet->IsUnlocked(bin, vehicles[index])};
     }
-    if (!nfs::CarSelectView(screen).ReplaceCatalog(entries.data(), availableCount))
+    if (!nfs::CarSelect(screen).ReplaceCatalog(entries.data(), availableCount))
     {
         if (logMessage)
         {
@@ -470,7 +470,7 @@ void CPoliceGarage::PrepareRefresh(void* screen)
     {
         return;
     }
-    nfs::CarSelectView(screen).SetSelectedLocked(
+    nfs::CarSelect(screen).SetSelectedLocked(
         IsDealer() && !g_pGame->pCareer->pFleet->IsUnlocked(
             profile->GetState().GetServiceBin(),
             g_pGame->pCareer->pFleet->GetVehicles()[index]
@@ -540,7 +540,7 @@ std::uint32_t CPoliceGarage::RecordCurrentVehicleArrest(float heat)
     {
         return 0u;
     }
-    const auto nativeProfile = nfs::FrontendDatabaseView::Get().GetUserProfile();
+    const auto nativeProfile = nfs::FrontendDatabase::Get().GetUserProfile();
     auto key = invalidKey;
     if (!nativeProfile.ReadCurrentCar(key))
     {

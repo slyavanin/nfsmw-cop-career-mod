@@ -11,8 +11,6 @@
 
 namespace cpa::nfs
 {
-class PlayerCarDatabaseView;
-struct CareerCarContext;
 } // namespace cpa::nfs
 
 namespace cpa::career

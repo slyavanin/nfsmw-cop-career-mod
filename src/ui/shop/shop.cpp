@@ -1,15 +1,15 @@
 #include "platform/sdk.hpp"
 #include "ui/shop/shop.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/Shop.h>
+#include <NFSMODSDK/Game.MW05/Frontend/ShopAbi.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "ui/controls/icon_scroller.hpp"
-#include "ui/feng/feng_manager.hpp"
-#include "ui/feng/feng_package.hpp"
-#include "ui/feng/frontend_screen.hpp"
-#include "career/player_car_database.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/IconScroller.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FEngManager.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendScreen.h>
+#include <NFSMODSDK/Game.MW05/Career/PlayerCarDatabase.h>
 #include <cstdio>
 #include <algorithm>
-#include "core/string_hash.hpp"
+#include <NFSMODSDK/Game.MW05/Resource/StringHash.h>
 
 namespace cpa::nfs
 {
@@ -22,7 +22,7 @@ constexpr const char* CategoryPackage = "CustomizeCategory.fng";
 const char* Package(void* screen) { return CShop::GetPackageName(screen); }
 void SetCartPosition(const char* package, std::uint32_t hash, float x, float y, bool rightAligned = false)
 {
-    const auto node = FEngManagerView::Get().FindPackage(package).FindObject(hash);
+    const auto node = FEngManager::Get().FindPackage(package).FindObject(hash);
     if (!node.IsValid()) return;
     using Get = void(NFSMOD_CDECL*)(void*, float*, float*);
     using Set = void(NFSMOD_CDECL*)(void*, float, float);
@@ -39,7 +39,7 @@ void SetCartPosition(const char* package, std::uint32_t hash, float x, float y, 
 
 void SetCartVisibility(const char* package, std::uint32_t hash, bool visible)
 {
-    const auto node = nfs::FEngManagerView::Get().FindPackage(package).FindObject(hash);
+    const auto node = nfs::FEngManager::Get().FindPackage(package).FindObject(hash);
     if (!node.IsValid()) return;
     // Change only this node: recursively showing the row group would reveal
     // all 25 authored rows and overwrite their original child visibility.
@@ -120,7 +120,7 @@ bool CShop::AddOption(void* screen, std::uint32_t label, std::uint32_t id, std::
 {
     const auto* name = Package(screen);
     if (!name) return false;
-    const auto package = nfs::FEngManagerView::Get().FindPackage(name);
+    const auto package = nfs::FEngManager::Get().FindPackage(name);
     const auto index = mw05::GetField<std::uint32_t>(screen, mw05::layout::IconScrollerNextOptionIndex);
     if (!package.IsValid() || index < 1 || index > 32) return false;
     using Hash = std::uint32_t(NFSMOD_CDECL*)(const char*);
@@ -130,7 +130,7 @@ bool CShop::AddOption(void* screen, std::uint32_t label, std::uint32_t id, std::
     const auto target = hash(objectName);
     if (!package.FindObject(target).IsValid())
     {
-        nfs::FEObjectView source(nullptr);
+        nfs::FEObject source(nullptr);
         for (auto previous = index; previous > 1 && !source.IsValid();)
         {
             std::snprintf(objectName, sizeof(objectName), "option_%u", --previous);
@@ -148,14 +148,14 @@ bool CShop::AddOption(void* screen, std::uint32_t label, std::uint32_t id, std::
     mw05::GetField<std::uint32_t>(option, 0x50) = id;
     mw05::GetField<std::uint32_t>(option, 0x54) = 1;
     // 0x573960 takes native ownership. Do not release after insertion.
-    const auto bound = nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).AddOption(
-        nfs::IconOptionView(static_cast<native::IconOption*>(option)));
+    const auto bound = nfs::IconScroller(static_cast<native::IconScroller*>(screen)).AddOption(
+        nfs::IconOption(static_cast<native::IconOption*>(option)));
     return bound.IsValid();
 }
 
 void CShop::OpenCategory(const char* package, std::uint32_t category)
 {
-    auto* manager = nfs::FEngManagerView::Get().GetNativeObject();
+    auto* manager = nfs::FEngManager::Get().GetNativeObject();
     using Push = void(NFSMOD_THISCALL*)(void*, const char*, std::uint32_t, std::uint32_t, std::uint32_t);
     if (manager) GameMemory::GetRebasedFunction<Push>(abi::PushPackage)(manager, package, category, 0, 0);
 }
@@ -178,7 +178,7 @@ void CShop::CaptureCategory(void* screen)
     const auto inserted = m_categoryVisibility.emplace(screen, std::array<bool, 5>{});
     if (!inserted.second) return;
     auto& visibility = inserted.first->second;
-    const auto package = FEngManagerView::Get().FindPackage(Package(screen));
+    const auto package = FEngManager::Get().FindPackage(Package(screen));
     for (std::size_t i = 0; i < visibility.size(); ++i)
     {
         const auto object = package.FindObject(abi::StockOnlyObjects[i]);
@@ -207,7 +207,7 @@ void CShop::CaptureCart(void* screen)
 {
     auto& nodes = m_cartNodes[screen];
     const nfs::CFEngPackage package(Package(screen));
-    const auto view = nfs::FEngManagerView::Get().FindPackage(Package(screen));
+    const auto view = nfs::FEngManager::Get().FindPackage(Package(screen));
     const auto remember = [&](std::uint32_t hash)
     {
         const auto node = view.FindObject(hash);
@@ -305,14 +305,14 @@ void CShop::PresentCart(void* screen, const std::vector<ShopCartItem>& items, st
 
 const char* CShop::GetPackageName(void* screen)
 {
-    return FrontendScreenView(static_cast<native::FrontendScreen*>(screen)).GetPackageName();
+    return FrontendScreen(static_cast<native::FrontendScreen*>(screen)).GetPackageName();
 }
 
 bool CShop::ReadSelectedCarKey(std::uint32_t& key)
 {
     auto* manager = reinterpret_cast<void*>(GameMemory::Rebase(abi::Manager));
     if (!GameMemory::IsReadable(manager, 8)) return false;
-    const CarRecordView car(mw05::GetField<native::FECarRecord*>(manager, 4));
+    const CarRecord car(mw05::GetField<native::FECarRecord*>(manager, 4));
     if (!car.CanReadKey()) return false;
     key = car.GetKey();
     return true;
@@ -355,14 +355,14 @@ void CShop::NotifyBase(void* screen, std::uint32_t message, void* object, std::u
 
 void CShop::OpenCart()
 {
-    auto* manager = FEngManagerView::Get().GetNativeObject();
+    auto* manager = FEngManager::Get().GetNativeObject();
     using Queue = void(NFSMOD_THISCALL*)(void*, const char*, std::uint32_t, std::uint32_t, std::uint32_t);
     if (manager) GameMemory::GetRebasedFunction<Queue>(abi::QueuePackage)(manager, abi::CartPackage, m_categories.cart, 0, 0);
 }
 
 void CShop::CloseCart()
 {
-    auto* manager = FEngManagerView::Get().GetNativeObject();
+    auto* manager = FEngManager::Get().GetNativeObject();
     using Pop = void(NFSMOD_THISCALL*)(void*, int);
     if (manager) GameMemory::GetRebasedFunction<Pop>(abi::PopPackage)(manager, 1);
 }

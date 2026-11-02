@@ -1,8 +1,8 @@
 #include "platform/sdk.hpp"
 #include "ui/hud/weapon_hud.hpp"
 #include "game/game.hpp"
-#include "ui/feng/feng_package.hpp"
-#include "core/string_hash.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
+#include <NFSMODSDK/Game.MW05/Resource/StringHash.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
 
 #include <algorithm>

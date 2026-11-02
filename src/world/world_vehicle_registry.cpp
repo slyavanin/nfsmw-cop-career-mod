@@ -2,7 +2,7 @@
 
 namespace cpa
 {
-WorldVehicleRef WorldVehicleRegistry::Track(const nfs::IVehicleView& vehicle, const WorldLifecycle& world) const
+WorldVehicleRef WorldVehicleRegistry::Track(const nfs::IVehicle& vehicle, const WorldLifecycle& world) const
 {
     if (!world.HasWorld() || !vehicle.IsValid())
     {
@@ -12,7 +12,7 @@ WorldVehicleRef WorldVehicleRegistry::Track(const nfs::IVehicleView& vehicle, co
     return live.IsValid() ? WorldVehicleRef{live.GetSimable().GetHandle(), world.GetGeneration()} : WorldVehicleRef{};
 }
 
-nfs::IVehicleView WorldVehicleRegistry::Resolve(WorldVehicleRef reference, const WorldLifecycle& world) const
+nfs::IVehicle WorldVehicleRegistry::Resolve(WorldVehicleRef reference, const WorldLifecycle& world) const
 {
     if (!reference.handle || !world.IsCurrentGeneration(reference.generation))
     {

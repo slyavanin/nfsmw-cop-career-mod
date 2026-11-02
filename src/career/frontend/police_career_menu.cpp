@@ -1,7 +1,7 @@
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 #include "platform/logger.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/Language.h>
-#include <NFSMODSDK/Game.MW05/Abi/CareerMenu.h>
+#include <NFSMODSDK/Game.MW05/Frontend/LanguageAbi.h>
+#include <NFSMODSDK/Game.MW05/Career/CareerMenuAbi.h>
 #include "career/frontend/police_career_menu.hpp"
 #include "game/game.hpp"
 
@@ -22,7 +22,7 @@
 #include "career/police_career.hpp"
 #include "career/police_fleet.hpp"
 #include "platform/sdk.hpp"
-#include "ui/feng/feng_package.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
 #include "ui/dialogs/frontend_dialog.hpp"
 #include "resource/lzc_resource_loader.hpp"
 #include <NFSMODSDK/Game.MW05/MW05.h>
@@ -31,7 +31,7 @@ namespace cpa::career
 {
 namespace
 {
-using CareerMenu = mw05::abi::CareerMenu;
+using CareerMenuProfile = mw05::abi::CareerMenu;
 // Keep Summary pages within five body lines in the native dialog.
 constexpr std::size_t kSummaryOverviewPages = 2u;
 constexpr std::size_t kSummaryRanksPerPage = 2u;
@@ -46,7 +46,7 @@ constexpr std::uintptr_t kEncodeFrontendText = mw05::address::function::EncodeFr
 bool HasCompletedRacerPrologue()
 {
     unsigned bin = 0u;
-    return nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentBin(bin) && bin <= kLastBlacklistBin;
+    return nfs::FrontendDatabase::Get().GetUserProfile().ReadCurrentBin(bin) && bin <= kLastBlacklistBin;
 }
 
 // Recovered from the MainMenu_Sub.fng ObjD records adjacent to the three
@@ -79,9 +79,9 @@ bool CPoliceCareerMenu::Register(
     m_pLog = pLog;
     nfs::CMainMenuFramework::SItemDescriptor descriptor{};
     descriptor.szId = "police_career";
-    descriptor.nIconHash = CareerMenu::PoliceCareerIconHash;
-    descriptor.nLanguageHash = CareerMenu::CareerLanguageHash;
-    descriptor.nInsertAfterIconHash = CareerMenu::StockCareerIconHash;
+    descriptor.nIconHash = CareerMenuProfile::PoliceCareerIconHash;
+    descriptor.nLanguageHash = CareerMenuProfile::CareerLanguageHash;
+    descriptor.nInsertAfterIconHash = CareerMenuProfile::StockCareerIconHash;
     descriptor.szSelectedLabel = m_szEntryLabel;
     descriptor.pSelectedLabel = [](void* context) -> const char*
     {
@@ -104,9 +104,9 @@ bool CPoliceCareerMenu::Register(
     const nfs::CIconScrollerMenuFramework::SItemDescriptor subItems[] = {
         {
             "continue_police_career",
-            CareerMenu::ContinueCareerIconHash,
+            CareerMenuProfile::ContinueCareerIconHash,
             0u,
-            CareerMenu::ContinueLanguageHash,
+            CareerMenuProfile::ContinueLanguageHash,
             0u,
             m_szContinueLabel,
             this,
@@ -114,7 +114,7 @@ bool CPoliceCareerMenu::Register(
         },
         {
             "police_career_summary",
-            CareerMenu::NewCareerIconHash,
+            CareerMenuProfile::NewCareerIconHash,
             0u,
             0u,
             0u,
@@ -124,7 +124,7 @@ bool CPoliceCareerMenu::Register(
         },
         {
             "load_police_career",
-            CareerMenu::LoadCareerIconHash,
+            CareerMenuProfile::LoadCareerIconHash,
             0u,
             0u,
             0u,
@@ -132,7 +132,7 @@ bool CPoliceCareerMenu::Register(
             this,
             &ActivateSubMenuItem,
         },
-        {"police_career_hide_rap_sheet", CareerMenu::RapSheetIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
+        {"police_career_hide_rap_sheet", CareerMenuProfile::RapSheetIconHash, 0u, 0u, 0u, nullptr, nullptr, nullptr, true},
     };
     nfs::CIconScrollerMenuFramework::SMenuDescriptor subMenu{};
     subMenu.szId = "police_career_submenu";
@@ -142,8 +142,8 @@ bool CPoliceCareerMenu::Register(
     subMenu.pPresent = &PresentSubMenu;
     subMenu.pNotify = &NotifySubMenu;
     subMenu.szTitle = m_szMenuTitle;
-    subMenu.nTitleObjectHash1 = CareerMenu::TitleObjectHash1;
-    subMenu.nTitleObjectHash2 = CareerMenu::TitleObjectHash2;
+    subMenu.nTitleObjectHash1 = CareerMenuProfile::TitleObjectHash1;
+    subMenu.nTitleObjectHash2 = CareerMenuProfile::TitleObjectHash2;
     subMenu.pItems = subItems;
     subMenu.nItemCount = sizeof(subItems) / sizeof(subItems[0]);
     if (!subMenuFramework.RegisterMenu(subMenu))
@@ -167,7 +167,7 @@ void CPoliceCareerMenu::OnIconResourceLoadCompleted(ResourceLoadResult result)
     }
     if (m_pFramework)
     {
-        m_pFramework->RefreshTexturePresentation(CareerMenu::PoliceCareerIconHash);
+        m_pFramework->RefreshTexturePresentation(CareerMenuProfile::PoliceCareerIconHash);
     }
 }
 
@@ -361,7 +361,7 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
     const auto icon = g_pGame->pPlatform->pMemory->IsReadable(action.pOption, mw05::layout::IconOptionSize)
                           ? mw05::GetField<std::uint32_t>(action.pOption, mw05::layout::IconOptionIconHash)
                           : 0u;
-    if (icon == CareerMenu::ContinueCareerIconHash)
+    if (icon == CareerMenuProfile::ContinueCareerIconHash)
     {
         if (!m_pProfile->EnsureActivePoliceProfile())
         {
@@ -376,11 +376,11 @@ bool CPoliceCareerMenu::OnActivateSubMenuItem(const nfs::CIconScrollerMenuFramew
         NFSLog("Police Continue delegated to the stock resume event");
         return false;
     }
-    if (icon == CareerMenu::NewCareerIconHash)
+    if (icon == CareerMenuProfile::NewCareerIconHash)
     {
         return OpenSummary();
     }
-    if (icon == CareerMenu::LoadCareerIconHash)
+    if (icon == CareerMenuProfile::LoadCareerIconHash)
     {
         if (!m_pProfile->EnsureActivePoliceProfile())
         {
@@ -457,12 +457,12 @@ void CPoliceCareerMenu::OnPresentSubMenu(const nfs::CIconScrollerMenuFramework::
     }
 
     auto package = g_pGame->pUI->GetPackage(kMainMenuSubPackage);
-    const bool bExperienceLabel = package.SetTextNode(CareerMenu::CareerLabelObjectHash, m_szExperienceLabel);
-    const bool bRankLabel = package.SetLiteralTextNode(CareerMenu::BountyLabelObjectHash, m_szRankLabel);
-    const bool bNextRankLabel = package.SetTextNode(CareerMenu::CashLabelObjectHash, m_szNextRankLabel);
-    const bool bExperience = package.SetTextNode(CareerMenu::CareerDataObjectHash, szExperience);
-    const bool bRank = package.SetTextNode(CareerMenu::BountyDataObjectHash, szRank);
-    const bool bRemaining = package.SetTextNode(CareerMenu::CashDataObjectHash, szRemaining);
+    const bool bExperienceLabel = package.SetTextNode(CareerMenuProfile::CareerLabelObjectHash, m_szExperienceLabel);
+    const bool bRankLabel = package.SetLiteralTextNode(CareerMenuProfile::BountyLabelObjectHash, m_szRankLabel);
+    const bool bNextRankLabel = package.SetTextNode(CareerMenuProfile::CashLabelObjectHash, m_szNextRankLabel);
+    const bool bExperience = package.SetTextNode(CareerMenuProfile::CareerDataObjectHash, szExperience);
+    const bool bRank = package.SetTextNode(CareerMenuProfile::BountyDataObjectHash, szRank);
+    const bool bRemaining = package.SetTextNode(CareerMenuProfile::CashDataObjectHash, szRemaining);
     if (!m_bSubMenuPresentationLogged && bExperienceLabel && bRankLabel && bNextRankLabel && bExperience && bRank &&
         bRemaining)
     {
@@ -735,7 +735,7 @@ void CPoliceCareerMenu::BuildSummaryPage()
 
 bool CPoliceCareerMenu::EnterNativeCareerFrontendMode()
 {
-    const auto database = nfs::FrontendDatabaseView::Get();
+    const auto database = nfs::FrontendDatabase::Get();
     std::uint32_t nPreviousMode = 0;
     if (!database.ReadMenuMode(nPreviousMode))
     {

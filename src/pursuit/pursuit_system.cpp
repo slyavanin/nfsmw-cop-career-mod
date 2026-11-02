@@ -14,12 +14,12 @@
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_constants.hpp"
 #include "ui/hud/hud_system.hpp"
-#include "pursuit/cop_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "pursuit/pursuit.hpp"
-#include "race/race_status.hpp"
-#include "audio/speech/sound_ai.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
+#include <NFSMODSDK/Game.MW05/Audio/SoundAI.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "pursuit/pursuit_constants.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/targeting_component.hpp"
@@ -36,15 +36,15 @@
 namespace cpa::runtime
 {
 using nfs::CAICopManager;
-using nfs::GRaceStatusView;
-using nfs::IPursuitView;
-using nfs::ISimableView;
-using nfs::IVehicleAIView;
-using nfs::IVehicleView;
+using nfs::GRaceStatus;
+using nfs::IPursuit;
+using nfs::ISimable;
+using nfs::IVehicleAI;
+using nfs::IVehicle;
 
 using namespace cpa::hooks;
 
-void CPursuitSystem::ReleaseRaceArrests(const nfs::GRaceStatusView& race)
+void CPursuitSystem::ReleaseRaceArrests(const nfs::GRaceStatus& race)
 {
     const auto releaseStop = g_pGame->pPlatform->GetHooks().m_pVehicleForceStopOff;
     for (int i = 0; i < m_targeting.m_targets.GetTargetCount(); ++i)
@@ -227,7 +227,7 @@ bool CPursuitSystem::IsPolicePlayerMode(native::IVehicle** playerVehicleOut, nat
         gate = mode_gate::PlayerUnavailable;
     }
     const auto simable = g_pGame->pVehicles->GetSimable(playerSimable);
-    const IVehicleView vehicle = simable.GetVehicle();
+    const IVehicle vehicle = simable.GetVehicle();
     native::IVehicle* playerVehicle = vehicle.GetNativeObject();
     if (!gate && !vehicle.IsValid())
     {
@@ -631,7 +631,7 @@ void CPursuitSystem::OnStartCopPursuit(
         g_pGame->pPlatform->GetHooks().m_pStartCopPursuit(self, requestedTarget, requestedSimable);
         return;
     }
-    const IVehicleAIView copAi = g_pGame->pAI->GetPursuitAI(self).GetVehicleAI();
+    const IVehicleAI copAi = g_pGame->pAI->GetPursuitAI(self).GetVehicleAI();
     // Reject enforcement against a fellow officer without changing native
     // membership inside StartPursuit. Regular target repair releases completed
     // pursuits after the native assignment callback has returned.
@@ -902,7 +902,7 @@ SPolicePlayerFrameContext CPursuitSystem::CapturePolicePlayerFrame()
     native::IVehicle* playerVehicle = nullptr;
     frame.m_bPoliceRole = IsPolicePlayerMode(&playerVehicle, nullptr);
     frame.m_vehicle = CVehicle(playerVehicle);
-    const GRaceStatusView raceStatus = g_pGame->pRace->GetStatus();
+    const GRaceStatus raceStatus = g_pGame->pRace->GetStatus();
     frame.m_bLoading = g_pGame->pWorld->IsLoading();
     frame.m_bFreeroam = raceStatus.IsFreeroam();
     frame.m_bRaceActive = raceStatus.IsRacing();

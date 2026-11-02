@@ -4,9 +4,9 @@
 
 namespace cpa::runtime
 {
-using nfs::GRaceStatusView;
-using nfs::ISimableView;
-using nfs::IVehicleView;
+using nfs::GRaceStatus;
+using nfs::ISimable;
+using nfs::IVehicle;
 
 using namespace cpa::hooks;
 

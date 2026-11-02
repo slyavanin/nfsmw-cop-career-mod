@@ -1,9 +1,9 @@
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/VehiclePerformance.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/VehiclePerformanceAbi.h>
 #include "career/police_performance.hpp"
 #include "game/game.hpp"
-#include "ui/frontend/frontend_database.hpp"
-#include "vehicle/car/customization/performance_parts.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/PerformanceParts.h>
 #include <cstdio>
 #include <cwchar>
 
@@ -16,7 +16,7 @@ constexpr std::uint32_t rankTextBase = 0xC9F12000u;
 bool IsActive()
 {
     return g_pGame->pCareer->HasActivePoliceCareer()
-        && nfs::FrontendDatabaseView::Get().HasMenuMode(mw05::frontend_mode::MainMenuSubA);
+        && nfs::FrontendDatabase::Get().HasMenuMode(mw05::frontend_mode::MainMenuSubA);
 }
 } // namespace
 
@@ -123,8 +123,8 @@ bool NFSMOD_FASTCALL CPolicePerformance::IsPartLocked(
     auto& self = *g_pGame->pCareer->pPerformance;
     nfs::PerformancePartType type{};
     int level = 0;
-    if (IsActive() && nfs::CarCustomizeManagerView(manager).ReadPerformancePackage(
-            nfs::SelectablePartView(part),
+    if (IsActive() && nfs::CarCustomizeManager(manager).ReadPerformancePackage(
+            nfs::SelectablePart(part),
             type,
             level
         ))

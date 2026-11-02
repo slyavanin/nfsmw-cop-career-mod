@@ -1,5 +1,5 @@
 #include "race/racer_catchup.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/RacerCatchup.h>
+#include <NFSMODSDK/Game.MW05/Race/RacerCatchupAbi.h>
 
 #include "platform/sdk.hpp"
 #include "game/game.hpp"

@@ -1,16 +1,16 @@
 #include "platform/sdk.hpp"
 #include "race/police_race_results.hpp"
 
-#include "world/activity.hpp"
-#include "career/career_race_database.hpp"
-#include "race/race_parameters.hpp"
+#include <NFSMODSDK/Game.MW05/World/Activity.h>
+#include <NFSMODSDK/Game.MW05/Career/CareerRaceDatabase.h>
+#include <NFSMODSDK/Game.MW05/Race/RaceParameters.h>
 
 #include <algorithm>
 #include <array>
 
 namespace cpa
 {
-bool PoliceRaceResults::Publish(const nfs::GRaceStatusView& race, native::ISimable* simable, bool victory)
+bool PoliceRaceResults::Publish(const nfs::GRaceStatus& race, native::ISimable* simable, bool victory)
 {
     const auto player = race.FindRacer(simable);
     if (!player.IsValid())
@@ -19,7 +19,7 @@ bool PoliceRaceResults::Publish(const nfs::GRaceStatusView& race, native::ISimab
     }
 
     // Keep opponent order, but the player's result depends only on arrests.
-    std::array<nfs::GRacerInfoView, nfs::GRaceStatusView::MaximumRacers> opponents{};
+    std::array<nfs::GRacerInfo, nfs::GRaceStatus::MaximumRacers> opponents{};
     int count = 0;
     for (int i = 0; i < race.GetRacerCount(); ++i)
     {
@@ -36,7 +36,7 @@ bool PoliceRaceResults::Publish(const nfs::GRaceStatusView& race, native::ISimab
     std::stable_sort(
         opponents.begin(),
         opponents.begin() + count,
-        [](const nfs::GRacerInfoView& a, const nfs::GRacerInfoView& b)
+        [](const nfs::GRacerInfo& a, const nfs::GRacerInfo& b)
         {
             return a.GetRanking() < b.GetRanking();
         }
@@ -58,14 +58,14 @@ bool PoliceRaceResults::Publish(const nfs::GRaceStatusView& race, native::ISimab
     return player.PublishFinished();
 }
 
-bool PoliceRaceResults::EnsureCareerWin(const nfs::GRaceStatusView& race, native::ISimable* player)
+bool PoliceRaceResults::EnsureCareerWin(const nfs::GRaceStatus& race, native::ISimable* player)
 {
     if (race.GetContext() != nfs::RaceContext::Career || !race.GetParameters() || !race.FindRacer(player).IsFinished())
     {
         return false;
     }
-    const auto database = nfs::CareerRaceDatabaseView::Get();
-    const auto eventKey = nfs::GRaceParametersView(race.GetParameters()).GetEventKey();
+    const auto database = nfs::CareerRaceDatabase::Get();
+    const auto eventKey = nfs::GRaceParameters(race.GetParameters()).GetEventKey();
     if (!database.CanRecordRaceResult(eventKey))
     {
         return false;
@@ -83,7 +83,7 @@ bool PoliceRaceResults::EnsureCareerWin(const nfs::GRaceStatusView& race, native
 }
 
 bool PoliceRaceResults::QueueBossVictory(
-    const nfs::GRaceStatusView& race,
+    const nfs::GRaceStatus& race,
     native::ISimable* player,
     std::uint32_t& queuedActivityKey
 )
@@ -94,7 +94,7 @@ bool PoliceRaceResults::QueueBossVictory(
     {
         return false;
     }
-    const nfs::GActivityView activity(nfs::GRaceParametersView(race.GetParameters()).GetActivityKey());
+    const nfs::GActivity activity(nfs::GRaceParameters(race.GetParameters()).GetActivityKey());
     constexpr int WinningPlace = 1;
     if (!activity.NotifyRacePlacement(player, WinningPlace))
     {

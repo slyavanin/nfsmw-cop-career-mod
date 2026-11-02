@@ -1,9 +1,9 @@
 #include "game/game.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Types/InputEvent.h>
+#include <NFSMODSDK/Game.MW05/Input/InputEvent.h>
 #include "input/input_hooks.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/Input.h>
-#include <NFSMODSDK/Game.MW05/Abi/ActionRegistry.h>
+#include <NFSMODSDK/Game.MW05/Input/InputAbi.h>
+#include <NFSMODSDK/Game.MW05/Action/ActionRegistryAbi.h>
 #include "action/action_hooks.hpp"
 
 namespace cpa::nfs
@@ -14,10 +14,10 @@ using namespace mw05::abi::input_native;
 
 FunctionDetour nextEventDetour;
 FunctionDetour keyboardUpdateDetour;
-using NextEvent = native::InputEvent* (NFSMOD_THISCALL*)(void*);
+using NextEvent = mw05::InputEvent* (NFSMOD_THISCALL*)(void*);
 using KeyboardUpdate = void (NFSMOD_THISCALL*)(void*);
 
-native::InputEvent* NFSMOD_FASTCALL OnNextInputEvent(void* input, void*)
+mw05::InputEvent* NFSMOD_FASTCALL OnNextInputEvent(void* input, void*)
 {
     auto* event = reinterpret_cast<NextEvent>(nextEventDetour.trampoline)(input);
     if (GameMemory::IsReadable(event, sizeof(*event)) && event->category == 1 &&

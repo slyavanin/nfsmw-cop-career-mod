@@ -1,4 +1,4 @@
-#include "vehicle/vehicle_interface_handles.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/VehicleInterfaceHandles.h>
 #include "platform/logger.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
@@ -11,11 +11,11 @@
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_constants.hpp"
 #include "ui/hud/hud_system.hpp"
-#include "pursuit/cop_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "pursuit/pursuit.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
 #include "pursuit/police_pursuit_intro.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "pursuit/pursuit_constants.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "race/race_system.hpp"
@@ -30,10 +30,10 @@
 namespace cpa::runtime
 {
 using nfs::CAICopManager;
-using nfs::IPursuitView;
-using nfs::ISimableView;
-using nfs::IVehicleAIView;
-using nfs::IVehicleView;
+using nfs::IPursuit;
+using nfs::ISimable;
+using nfs::IVehicleAI;
+using nfs::IVehicle;
 using nfs::PursuitStatus;
 
 using namespace cpa::hooks;

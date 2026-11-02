@@ -1,10 +1,10 @@
 #include "game/game.hpp"
 #include "platform/logger.hpp"
-#include "ui/controls/icon_scroller.hpp"
-#include "ui/feng/frontend_screen.hpp"
-#include "resource/texture_info.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/IconScroller.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendScreen.h>
+#include <NFSMODSDK/Game.MW05/Resource/TextureInfo.h>
 #include "ui/frontend/icon_scroller_menu_framework.hpp"
-#include "ui/feng/feng_screen_factory_table.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngScreenFactoryTable.h>
 #include "platform/sdk.hpp"
 
 #include <windows.h>
@@ -104,7 +104,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     }
     m_pLog = pLog;
     const char* const szPackageName = m_menus[0].descriptor.szPackageName;
-    const FEngScreenFactoryTableView table;
+    const FEngScreenFactoryTable table;
     if (!table.IsValid())
     {
         NFSLogWarning("IconScroller menu framework unavailable: factory table unreadable");
@@ -215,7 +215,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     return true;
 }
 
-native::IconScroller* NFSMOD_CDECL CIconScrollerMenuFramework::CreateScreen(native::FEngScreenConstructorData* pConstructorData)
+native::IconScroller* NFSMOD_CDECL CIconScrollerMenuFramework::CreateScreen(mw05::FEngScreenConstructorData* pConstructorData)
 {
     return s_pInstance ? s_pInstance->OnCreateScreen(pConstructorData) : nullptr;
 }
@@ -265,7 +265,7 @@ void* NFSMOD_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(
     return s_pInstance ? s_pInstance->OnAddCareerNewOption(pScreen, pOption) : nullptr;
 }
 
-native::IconScroller* CIconScrollerMenuFramework::OnCreateScreen(native::FEngScreenConstructorData* pConstructorData)
+native::IconScroller* CIconScrollerMenuFramework::OnCreateScreen(mw05::FEngScreenConstructorData* pConstructorData)
 {
     if (!m_pPreviousFactory)
     {
@@ -342,7 +342,7 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
 )
 {
     if (g_pGame->pUI->pDialogs->HandleResponse(
-            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
+            FrontendScreen(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
             pScreen, nMessage)) return;
 
     if (m_pActiveMenu && m_pActiveMenu->descriptor.pNotify)
@@ -351,13 +351,13 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
     }
     // IconScroller::Notify starts the exit animation before the option's
     // React callback can consume the press. Decide at the screen boundary.
-    const auto screen = IconScrollerView(pScreen);
+    const auto screen = IconScroller(pScreen);
     bool consumed = false;
     bool dispatched = false;
     if (pScreen == m_pActiveScreen && nMessage == mw05::feng_message::ButtonPressed && screen.IsAcceptEnabled())
     {
         native::IconOption* option = screen.GetCurrentOption().GetNativeObject();
-        const auto optionView = IconOptionView(option);
+        const auto optionView = IconOption(option);
         auto* item = FindActiveItem(option);
         if (item && item->pDescriptor->pActivate && optionView.CanActivate()
             && optionView.GetBoundObject().GetNativeObject() == pObject)
@@ -365,7 +365,7 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
             SAction action{};
             action.nItem = FindActiveItemIndex(option);
             action.pOption = option;
-            action.szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).
+            action.szPackageName = FrontendScreen(reinterpret_cast<native::FrontendScreen*>(pScreen)).
             GetPackageName();
             action.nMessage = nMessage;
             action.pObject = pObject;
@@ -497,7 +497,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegis
         *reinterpret_cast<void***>(pOption) = m_itemVTables[m_nActiveItemCount].data();
         ++m_nActiveItemCount;
 
-        const auto optionView = IconOptionView(pOption);
+        const auto optionView = IconOption(pOption);
         if (descriptor.nIconHash != 0u)
         {
             optionView.SetIconHash(descriptor.nIconHash);
@@ -506,7 +506,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegis
                     reinterpret_cast<const void*>(pSetTexture)
                 ))
             {
-                FEObjectView(static_cast<native::FEObject*>(pObject)).SetTexture(descriptor.nIconHash);
+                FEObject(static_cast<native::FEObject*>(pObject)).SetTexture(descriptor.nIconHash);
             }
         }
         if (descriptor.nLanguageHash != 0u)
@@ -579,9 +579,9 @@ void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScre
     const auto pSetNamedText = GameMemory::GetRebasedFunction<TSetNamedText>(
         mw05::address::function::FEngSetNamedFormattedText
     );
-    const char* const szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).
+    const char* const szPackageName = FrontendScreen(reinterpret_cast<native::FrontendScreen*>(pScreen)).
     GetPackageName();
-    const auto screen = IconScrollerView(pScreen);
+    const auto screen = IconScroller(pScreen);
     native::IconOption* const pCurrentOption = screen.GetCurrentOption().GetNativeObject();
     const std::uint32_t nSelectedItem = FindActiveItemIndex(pCurrentOption);
 
@@ -624,7 +624,7 @@ native::IconOption* CIconScrollerMenuFramework::FindOptionByIconHash(
     std::uint32_t nIconHash
 ) const
 {
-    return IconScrollerView(pScreen).FindOptionByIconHash(nIconHash, kMaximumOptionTraversal).GetNativeObject();
+    return IconScroller(pScreen).FindOptionByIconHash(nIconHash, kMaximumOptionTraversal).GetNativeObject();
 }
 
 CIconScrollerMenuFramework::SActiveItem* CIconScrollerMenuFramework::FindActiveItem(native::IconOption* pOption)

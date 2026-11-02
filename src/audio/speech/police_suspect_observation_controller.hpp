@@ -4,7 +4,7 @@
 
 #include <windows.h>
 
-#include "audio/speech/sound_ai.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/SoundAI.h>
 #include "core/vector3.hpp"
 
 namespace cpa

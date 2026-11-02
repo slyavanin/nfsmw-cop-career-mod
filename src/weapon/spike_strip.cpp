@@ -1,6 +1,6 @@
 #include "platform/sdk.hpp"
 #include "weapon/spike_strip.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/SpikeStrip.h>
+#include <NFSMODSDK/Game.MW05/Weapon/SpikeStripAbi.h>
 
 #include <cmath>
 #include <algorithm>

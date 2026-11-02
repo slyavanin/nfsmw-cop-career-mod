@@ -1,9 +1,9 @@
-#include "career/sms_context.hpp"
+#include <NFSMODSDK/Game.MW05/Career/SmsContext.h>
 #include "career/phone.hpp"
 
 #include "platform/sdk.hpp"
 #include <NFSMODSDK/Game.MW05/Addresses.h>
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 #include <cstring>
 
 namespace cpa::nfs
@@ -93,7 +93,7 @@ void Phone::Update()
     {
         m_lastAttempt = now;
     }
-    const bool ready = retry && FrontendDatabaseView::Get().GetUserProfile().GetNativeObject() && CanQueueMessage();
+    const bool ready = retry && FrontendDatabase::Get().GetUserProfile().GetNativeObject() && CanQueueMessage();
     for (auto& app : m_applications)
     {
         if (!app.owner || !Synchronize(app))
@@ -153,12 +153,12 @@ PhoneMessage* Phone::FindMessage(void* nativeCareer, unsigned id) const
 
 bool Phone::CanQueueMessage() const
 {
-    return SmsContextView::Get().CanQueue();
+    return SmsContext::Get().CanQueue();
 }
 
 bool Phone::QueueMessage(unsigned id) const
 {
-    return SmsContextView::Get().Queue(id);
+    return SmsContext::Get().Queue(id);
 }
 
 bool Phone::ResolveApplication(void* owner, unsigned id, PhoneMessage*& message)

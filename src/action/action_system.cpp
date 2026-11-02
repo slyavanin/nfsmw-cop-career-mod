@@ -1,10 +1,10 @@
 #include "platform/sdk.hpp"
 #include "action/action_system.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/Action.h>
+#include <NFSMODSDK/Game.MW05/Action/ActionAbi.h>
 #include "action/action_hooks.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/ActionRegistry.h>
+#include <NFSMODSDK/Game.MW05/Action/ActionRegistryAbi.h>
 #include "action/native_settings.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/ActionSettings.h>
+#include <NFSMODSDK/Game.MW05/Action/ActionSettingsAbi.h>
 
 #include <algorithm>
 #include <utility>

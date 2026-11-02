@@ -1,7 +1,7 @@
 #pragma once
 
 #include "platform/sdk.hpp"
-#include "ui/hud/hud_widgets.hpp"
+#include <NFSMODSDK/Game.MW05/Hud/HudWidgets.h>
 
 #include <cstddef>
 #include <cstdint>

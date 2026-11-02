@@ -1,5 +1,5 @@
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/GarageHooks.h>
+#include <NFSMODSDK/Game.MW05/Career/GarageHooksAbi.h>
 #include "career/frontend/garage_hooks.hpp"
 #include <NFSMODSDK/Game.MW05/Addresses.h>
 #include <NFSMODSDK/Game.MW05/ExecutableProfile.h>

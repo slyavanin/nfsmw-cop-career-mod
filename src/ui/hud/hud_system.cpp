@@ -3,6 +3,7 @@
 #include "ui/hud/weapon_hud.hpp"
 #include "game/game.hpp"
 #include "platform/sdk.hpp"
+#include "vehicle/vehicle_text.hpp"
 
 #include "audio/sound_system.hpp"
 #include "pursuit/backup/backup_component.hpp"
@@ -14,15 +15,15 @@
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_constants.hpp"
-#include "ui/feng/feng_package.hpp"
-#include "ui/hud/hud_minimap.hpp"
-#include "ui/hud/hud_widgets.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
+#include <NFSMODSDK/Game.MW05/Hud/HudMinimap.h>
+#include <NFSMODSDK/Game.MW05/Hud/HudWidgets.h>
 #include <NFSMODSDK/Game.MW05/Constants.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "pursuit/perpetrator.hpp"
-#include "pursuit/pursuit.hpp"
-#include "vehicle/vehicle.hpp"
-#include "audio/vehicle_audio.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Perpetrator.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
+#include <NFSMODSDK/Game.MW05/Audio/VehicleAudio.h>
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "pursuit/pursuit_target.hpp"
@@ -40,9 +41,9 @@ namespace cpa::runtime
 using PursuitTargetContext = PursuitTarget;
 using nfs::CHudMinimap;
 using nfs::CHudWidgetArray;
-using nfs::IPursuitView;
-using nfs::ISimableView;
-using nfs::IVehicleView;
+using nfs::IPursuit;
+using nfs::ISimable;
+using nfs::IVehicle;
 using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
@@ -764,7 +765,7 @@ bool CHudSystem::UpdateRacePanel()
         auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(simable);
         if (target && g_pGame->pPursuit->pTargeting->IsCurrentWorldTarget(*target))
         {
-            const auto* name = target->vehicle.GetDisplayName();
+            const auto* name = nfs::GetVehicleDisplayName(target->vehicle);
             if (name && *name)
             {
                 std::snprintf(m_raceNames[index], sizeof(m_raceNames[index]), "%s", name);
@@ -985,7 +986,7 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
         m_hud.HideTargetPanel(hud);
         return;
     }
-    const char* name = target->vehicle.GetDisplayName();
+    const char* name = nfs::GetVehicleDisplayName(target->vehicle);
     if (!name || !*name)
     {
         m_hud.HideTargetPanel(hud);

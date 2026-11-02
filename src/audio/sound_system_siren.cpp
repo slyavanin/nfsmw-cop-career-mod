@@ -11,9 +11,9 @@
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
 #include <NFSMODSDK/Game.MW05/Constants.h>
-#include "vehicle/vehicle.hpp"
-#include "audio/vehicle_audio.hpp"
-#include "audio/audio_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
+#include <NFSMODSDK/Game.MW05/Audio/VehicleAudio.h>
+#include <NFSMODSDK/Game.MW05/Audio/AudioManager.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit_constants.hpp"
 #include "pursuit/pursuit_system.hpp"
@@ -32,7 +32,7 @@ using namespace cpa::hooks;
 
 bool CSoundSystem::IsGameAudioPaused()
 {
-    return game::AudioManager::IsMenuPaused();
+    return mw05::AudioManager::IsMenuPaused();
 }
 
 void CSoundSystem::UpdatePlayerSirenMixer()
@@ -162,7 +162,7 @@ int CSoundSystem::CalculateDesiredSirenMode()
                           : kNativeSirenNormal;
         const auto pursuit = g_pGame->pPursuit->GetActivePursuit();
         const auto& player = g_pGame->pPlayer->GetPolicePlayer().GetTransport();
-        const nfs::IVehicleView target = g_pGame->pVehicles->GetSimable(pursuit.GetTargetSimable()).GetVehicle();
+        const nfs::IVehicle target = g_pGame->pVehicles->GetSimable(pursuit.GetTargetSimable()).GetVehicle();
         Vector3 playerPositionValue{};
         const Vector3* playerPosition = player.TryGetPosition(playerPositionValue) ? &playerPositionValue : nullptr;
         const Vector3* targetPosition = target.GetPosition();
@@ -638,7 +638,7 @@ int CSoundSystem::GetPlayerSirenVolumePercent()
 
     // The fallback siren mixer has no native car-volume input. Convert the
     // live game setting here, where the police siren's volume policy belongs.
-    const auto* manager = game::AudioManager::Get();
+    const auto* manager = mw05::AudioManager::Get();
     float volume = 0.0f;
     if (!manager || !manager->ReadCarVolume(volume))
     {

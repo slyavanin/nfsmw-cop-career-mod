@@ -1,4 +1,4 @@
-#include <NFSMODSDK/Game.MW05/Abi/RaceVehicleCache.h>
+#include <NFSMODSDK/Game.MW05/Race/RaceVehicleCacheAbi.h>
 #include "race/race_vehicle_cache.hpp"
 #include <NFSMODSDK/Game.MW05/MW05.h>
 #include "platform/sdk.hpp"
@@ -16,7 +16,7 @@ enum class CacheDecision : int
 
 int NFSMOD_FASTCALL Query(void* self, void*, native::IVehicle* vehicle, void* requester)
 {
-    if (retainVehicle && retainVehicle(IVehicleView(vehicle)))
+    if (retainVehicle && retainVehicle(IVehicle(vehicle)))
     {
         return static_cast<int>(CacheDecision::Want);
     }

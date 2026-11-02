@@ -1,4 +1,4 @@
-#include <NFSMODSDK/Game.MW05/Abi/PoliceNotifications.h>
+#include <NFSMODSDK/Game.MW05/Hud/PoliceNotificationsAbi.h>
 #include "platform/logger.hpp"
 #include "game/game_hook_installer.hpp"
 #include "platform/sdk.hpp"

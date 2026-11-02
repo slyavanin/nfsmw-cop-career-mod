@@ -1,5 +1,5 @@
 #include "input/input_system.hpp"
-#include <NFSMODSDK/Game.MW05/Types/InputEvent.h>
+#include <NFSMODSDK/Game.MW05/Input/InputEvent.h>
 #include "input/input_hooks.hpp"
 #include <windows.h>
 #include <cstdio>

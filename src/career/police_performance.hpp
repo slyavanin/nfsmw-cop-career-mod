@@ -2,7 +2,7 @@
 #include "platform/sdk.hpp"
 
 #include "career/police_career.hpp"
-#include "vehicle/car/customization/performance_parts.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/PerformanceParts.h>
 #include <array>
 
 namespace cpa::career

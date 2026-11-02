@@ -1,14 +1,14 @@
 #include "platform/sdk.hpp"
-#include "physics/vehicle_events.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/PoliceRadioObservers.h>
+#include <NFSMODSDK/Game.MW05/Physics/VehicleEvents.h>
+#include <NFSMODSDK/Game.MW05/Audio/PoliceRadioObserversAbi.h>
 #include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include "audio/speech/police_radio_controller.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
 #include "platform/logger.hpp"
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "pursuit/pursuit.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include <cstdio>
 #include <cstring>
 
@@ -89,7 +89,7 @@ void NFSMOD_FASTCALL ProcessTireEvent(native::TireDamageEvent* event, void*)
     // ETirePunctured's native destructor resolves the damaged Simable from
     // +8, but emits TireBlo only when ISimable::IsPlayer returns true.
     std::uint32_t handle = 0;
-    const bool valid = nfs::TireDamageEventView(event).ReadSimableHandle(handle);
+    const bool valid = nfs::TireDamageEvent(event).ReadSimableHandle(handle);
     processTireEvent(event);
     if (!valid || !tireSourceInstalled || !g_pGame->pPursuit->ArePoliceRuntimeHooksActive() || !g_pGame->pWorld->
         IsAvailable())
@@ -97,7 +97,7 @@ void NFSMOD_FASTCALL ProcessTireEvent(native::TireDamageEvent* event, void*)
         return;
     }
     auto& sound = *g_pGame->pSound;
-    const nfs::IPursuitView pursuit(sound.GetRadio().GetContextPursuit());
+    const nfs::IPursuit pursuit(sound.GetRadio().GetContextPursuit());
     if (!sound.GetRadio().IsActive() || !pursuit.IsValid() || pursuit.IsInCooldown() || nfs::IsCompletedPursuit(
             pursuit.GetPursuitStatus(),
             pursuit.IsPerpBusted()
@@ -105,7 +105,7 @@ void NFSMOD_FASTCALL ProcessTireEvent(native::TireDamageEvent* event, void*)
     {
         return;
     }
-    const nfs::ISimableView target(pursuit.GetTargetSimable());
+    const nfs::ISimable target(pursuit.GetTargetSimable());
     const auto vehicle = target.GetVehicle();
     const auto context = sound.pSpeech->ReadRuntimeState(sound.GetPlayerVoice().GetActivity());
     if (!handle || target.GetHandle() != handle || !vehicle.IsValid() || !vehicle.IsActive() || !context.readable ||
@@ -176,7 +176,7 @@ int NFSMOD_FASTCALL GetCollisionDriverClass(native::IVehicle* vehicle, void*)
     }
     // Only within SoundAI's scenery-collision branch, class 0 selects the
     // suspect report. Do not change the actual vehicle or its driver class.
-    if (collisionParticipants.offender && nfs::IVehicleView(vehicle).GetSimable().GetNativeObject() ==
+    if (collisionParticipants.offender && nfs::IVehicle(vehicle).GetSimable().GetNativeObject() ==
         collisionParticipants.offender)
     {
         return 0;
@@ -192,10 +192,10 @@ void NFSMOD_FASTCALL ProcessCollision(native::SoundAI* sound, void*, const nativ
     if (collisionParticipants.policeRole)
     {
         const auto& radio = g_pGame->pSound->GetRadio();
-        const nfs::IPursuitView pursuit(radio.GetContextPursuit());
+        const nfs::IPursuit pursuit(radio.GetContextPursuit());
         if (radio.IsActive() && pursuit.IsValid() && !pursuit.IsPerpBusted() && !pursuit.IsInCooldown())
         {
-            const auto target = nfs::ISimableView(pursuit.GetTargetSimable());
+            const auto target = nfs::ISimable(pursuit.GetTargetSimable());
             const auto vehicle = target.GetVehicle();
             if (vehicle.IsValid() && vehicle.IsActive())
             {
@@ -205,7 +205,7 @@ void NFSMOD_FASTCALL ProcessCollision(native::SoundAI* sound, void*, const nativ
     }
     // 71B9E6 / 71BA2A resolve these HSIMABLE values through the native
     // instance table. They describe this collision, not the radio's pursuit.
-    nfs::CollisionEventView(event).ReadParticipants(collisionParticipants.first, collisionParticipants.second);
+    nfs::CollisionEvent(event).ReadParticipants(collisionParticipants.first, collisionParticipants.second);
     processCollision(sound, event);
     collisionParticipants = previous;
 }
@@ -218,13 +218,13 @@ bool AllowImpactReport(native::EAXCop* actor)
         return true;
     }
     auto& sound = *g_pGame->pSound;
-    const nfs::IPursuitView pursuit(sound.GetRadio().GetContextPursuit());
+    const nfs::IPursuit pursuit(sound.GetRadio().GetContextPursuit());
     if (!sound.GetRadio().IsActive() || !g_pGame->pWorld->IsAvailable() || !pursuit.IsValid() || pursuit.IsPerpBusted() ||
         pursuit.IsInCooldown())
     {
         return false;
     }
-    const auto target = nfs::ISimableView(pursuit.GetTargetSimable());
+    const auto target = nfs::ISimable(pursuit.GetTargetSimable());
     const auto handle = target.GetHandle();
     if (!handle)
     {
@@ -241,7 +241,7 @@ bool IsSelectedOffender(native::ISimable* simable)
     {
         return false;
     }
-    const nfs::IPursuitView pursuit(g_pGame->pSound->GetRadio().GetContextPursuit());
+    const nfs::IPursuit pursuit(g_pGame->pSound->GetRadio().GetContextPursuit());
     return pursuit.IsValid() && pursuit.GetTargetSimable() == simable;
 }
 

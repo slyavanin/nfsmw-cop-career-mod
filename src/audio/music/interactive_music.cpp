@@ -1,9 +1,9 @@
 #include "platform/sdk.hpp"
-#include "audio/audio_manager.hpp"
-#include "audio/speech/speech_objects.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/MusicFlow.h>
+#include <NFSMODSDK/Game.MW05/Audio/AudioManager.h>
+#include <NFSMODSDK/Game.MW05/Audio/SpeechObjects.h>
+#include <NFSMODSDK/Game.MW05/Audio/MusicFlowAbi.h>
 #include "audio/music/interactive_music.hpp"
-#include "audio/music/music_flow.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/MusicFlow.h>
 #include "game/game.hpp"
 #include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 #include "platform/platform_constants.hpp"
@@ -16,13 +16,13 @@
 
 #include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "pursuit/pursuit.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using MusicFlow = mw05::abi::MusicFlow;
+using MusicFlowProfile = mw05::abi::MusicFlow;
 using StopInteractiveMusicFn = void(NFSMOD_THISCALL*)(native::MusicFlow*);
 constexpr std::size_t kMusicFlowDiscoveryBudget = 1024u * 1024u;
 constexpr DWORD kMusicFlowDiscoverySweepIntervalMs = 1000u;
@@ -89,13 +89,13 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
     if (!update.m_bPublish || !update.m_pPursuit)
     {
         // Maintaining the lease between race targets intentionally performs
-        // no write. This leaves MusicFlow free to play its native Busted or
+        // no write. This leaves MusicFlowProfile free to play its native Busted or
         // Evaded transition without resurrecting the completed pursuit.
         return result;
     }
 
     native::SoundAI* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
-    const SoundAIView soundView(pSoundAi);
+    const SoundAI soundView(pSoundAi);
     // Rebind SoundAI below without restarting the score when cycling racers
     // in the same world. Only a race exit replaces the native score context.
     if (m_bPreviousRaceWorld && !update.m_bRaceWorld)
@@ -103,7 +103,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
         m_bScoreRestartPending = true;
     }
     m_bPreviousRaceWorld = update.m_bRaceWorld;
-    if (!pSoundAi || !IPursuitView(update.m_pPursuit).IsValid())
+    if (!pSoundAi || !IPursuit(update.m_pPursuit).IsValid())
     {
         return result;
     }
@@ -149,7 +149,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Synchronize(
         {
             // SyncPursuit may run after the radio controller's one-shot
             // cooldown recovery and put the same pursuit back into kLost.
-            // Repair that stale context immediately before MusicFlow consumes
+            // Repair that stale context immediately before MusicFlowProfile consumes
             // it.  Do not touch terminal/busted outcomes or restart the score.
             soundView.SetFocus(mw05::layout::SoundAiFocusPursuit);
             result.m_bPursuitContextRestored = true;
@@ -177,7 +177,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(native::IActivity* pS
 {
     SInteractiveMusicFlowUpdate result{};
     native::SoundAI* pSoundAi = g_pGame->pSound->pSpeech->ResolvePrimary(pSoundAiActivity);
-    const SoundAIView soundView(pSoundAi);
+    const SoundAI soundView(pSoundAi);
     if (!pSoundAi || pSoundAi != m_pPublishedSoundAi)
     {
         // SoundAI can detach before the music lease is released.
@@ -202,7 +202,7 @@ SInteractiveMusicFlowUpdate CInteractiveMusicFlow::Release(native::IActivity* pS
         result.m_bReleased = true;
     }
     result.m_nState = soundView.GetPursuitState();
-    // Permit this intentional stop through the MusicFlow mode guard.  Native
+    // Permit this intentional stop through the MusicFlowProfile mode guard.  Native
     // stop/start calls made before Release while switching targets remain
     // blocked, but teardown must return control to the stock race/free-roam
     // music controller.
@@ -231,10 +231,10 @@ bool CInteractiveMusicFlow::ShouldHoldInteractiveScore(native::MusicFlow* pMusic
     // The closed-race music controller does not know that PlayerCar is the
     // pursuing police unit.  It may consequently stop the pursuit bank or
     // start licensed race music during a target hand-off.  Hold only the
-    // exact MusicFlow instance that this active pursuit already owns; Release
+    // exact MusicFlowProfile instance that this active pursuit already owns; Release
     // clears ownership before making its intentional native stop call.
     return m_bPursuitScoreOwned && m_pPublishedSoundAi && m_pPublishedPursuit && pMusicFlow == m_pMusicFlow &&
-           IsSupportedMusicFlow(pMusicFlow) && MusicFlowView(pMusicFlow).GetMode() ==
+           IsSupportedMusicFlow(pMusicFlow) && MusicFlow(pMusicFlow).GetMode() ==
            mw05::layout::MusicFlowModeInteractive;
 }
 
@@ -265,12 +265,12 @@ native::MusicFlow* CInteractiveMusicFlow::ResolveMusicFlow()
     }
 
     const auto expectedVtable = GameMemory::Rebase(mw05::address::vtable::MusicFlow);
-    std::uintptr_t cursor = m_nMusicFlowDiscoveryCursor >= MusicFlow::MusicFlowHeapScanBegin &&
-                            m_nMusicFlowDiscoveryCursor < MusicFlow::MusicFlowHeapScanEnd
+    std::uintptr_t cursor = m_nMusicFlowDiscoveryCursor >= MusicFlowProfile::MusicFlowHeapScanBegin &&
+                            m_nMusicFlowDiscoveryCursor < MusicFlowProfile::MusicFlowHeapScanEnd
                                 ? m_nMusicFlowDiscoveryCursor
-                                : MusicFlow::MusicFlowHeapScanBegin;
+                                : MusicFlowProfile::MusicFlowHeapScanBegin;
     std::size_t bytesScanned = 0;
-    while (cursor < MusicFlow::MusicFlowHeapScanEnd && bytesScanned < kMusicFlowDiscoveryBudget)
+    while (cursor < MusicFlowProfile::MusicFlowHeapScanEnd && bytesScanned < kMusicFlowDiscoveryBudget)
     {
         MEMORY_BASIC_INFORMATION region{};
         if (!VirtualQuery(reinterpret_cast<const void*>(cursor), &region, sizeof(region)))
@@ -284,7 +284,7 @@ native::MusicFlow* CInteractiveMusicFlow::ResolveMusicFlow()
         {
             const std::uintptr_t scanBegin = AlignUpToPointer(std::max(cursor, regionBegin));
             std::uintptr_t address = scanBegin;
-            const std::uintptr_t scanEnd = std::min(regionEnd, MusicFlow::MusicFlowHeapScanEnd);
+            const std::uintptr_t scanEnd = std::min(regionEnd, MusicFlowProfile::MusicFlowHeapScanEnd);
             const std::uintptr_t budgetEnd = std::min(scanEnd, address + (kMusicFlowDiscoveryBudget - bytesScanned));
             const std::uintptr_t alignedBudgetEnd = AlignDownToPointer(budgetEnd);
             for (; address + sizeof(void*) <= alignedBudgetEnd; address += alignof(void*))
@@ -318,9 +318,9 @@ native::MusicFlow* CInteractiveMusicFlow::ResolveMusicFlow()
         cursor = regionEnd;
     }
     m_nMusicFlowDiscoveryCursor = cursor;
-    if (cursor >= MusicFlow::MusicFlowHeapScanEnd)
+    if (cursor >= MusicFlowProfile::MusicFlowHeapScanEnd)
     {
-        m_nMusicFlowDiscoveryCursor = MusicFlow::MusicFlowHeapScanBegin;
+        m_nMusicFlowDiscoveryCursor = MusicFlowProfile::MusicFlowHeapScanBegin;
         m_dwNextMusicFlowDiscoverySweep = now + kMusicFlowDiscoverySweepIntervalMs;
     }
     return nullptr;
@@ -328,7 +328,7 @@ native::MusicFlow* CInteractiveMusicFlow::ResolveMusicFlow()
 
 bool CInteractiveMusicFlow::IsSupportedMusicFlow(native::MusicFlow* object) const
 {
-    return MusicFlowView(object).IsValid();
+    return MusicFlow(object).IsValid();
 }
 
 void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& update)
@@ -359,7 +359,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
         // cleared only after a successful start below.
         m_bPursuitScoreOwned = false;
         StopInteractiveScore(update);
-        if (MusicFlowView(musicFlow).GetMode() == mw05::layout::MusicFlowModeInteractive)
+        if (MusicFlow(musicFlow).GetMode() == mw05::layout::MusicFlowModeInteractive)
         {
             return;
         }
@@ -373,19 +373,19 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
         return;
     }
 
-    const MusicFlowView flow(musicFlow);
+    const MusicFlow flow(musicFlow);
     update.m_nPreviousMusicMode = flow.GetMode();
     update.m_nMusicSlotState = GetCurrentSlotState(musicFlow);
     update.m_bMusicAudible = IsAudibleSlotState(update.m_nMusicSlotState);
     const auto currentEvent = flow.GetCurrentEvent();
     update.m_nCurrentMusicEvent = currentEvent;
-    const bool pursuitEventNamed = currentEvent == MusicFlow::DefaultPursuitMusicEvent;
+    const bool pursuitEventNamed = currentEvent == MusicFlowProfile::DefaultPursuitMusicEvent;
     const bool pursuitEventStarting = update.m_bRaceOperation && m_pRaceFallbackPursuit == update.m_pPursuit &&
                                       m_dwRaceFallbackStartedAt != 0 && currentEvent == 0;
     const bool pursuitEventOwned = pursuitEventNamed || pursuitEventStarting;
 
     // Ownership is an operation-level fact, not a slot-state observation.
-    // MusicFlow legitimately exposes an empty/non-playing slot while changing
+    // MusicFlowProfile legitimately exposes an empty/non-playing slot while changing
     // stems. Treating that transient state as a failed start restarted the
     // interactive bank and made the score sound as if it was stuck in place.
     if (m_bPursuitScoreOwned && flow.GetMode() == mw05::layout::MusicFlowModeInteractive)
@@ -408,7 +408,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
         return;
     }
 
-    // Closed races can already own a mode-1 MusicFlow with their race event.
+    // Closed races can already own a mode-1 MusicFlowProfile with their race event.
     // Mode alone therefore does not prove that the pursuit bank is active.
     // The old branch returned here and sent pursuit control into the race
     // event, where the value changed in memory but no chase stems existed.
@@ -446,7 +446,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     // The stock helper intentionally refuses while a closed race owns its
     // normal soundtrack. Police arrest races are the one supported exception:
     // clear the old race event exactly as the helper does, then enter the same
-    // MusicFlow virtual used by free-roam pursuits. This preserves the stock
+    // MusicFlowProfile virtual used by free-roam pursuits. This preserves the stock
     // interactive stems instead of layering another audio channel.
     if (!accepted && update.m_bRaceOperation && MatchesNativeCode(
             mw05::address::function::MusicFlowStartInteractive,
@@ -455,7 +455,7 @@ void CInteractiveMusicFlow::StartInteractiveScore(SInteractiveMusicFlowUpdate& u
     {
         update.m_bRaceMusicFallback = true;
         flow.ClearCurrentEvent();
-        flow.StartInteractive(MusicFlow::DefaultPursuitMusicEvent);
+        flow.StartInteractive(MusicFlowProfile::DefaultPursuitMusicEvent);
         m_dwRaceFallbackStartedAt = GetTickCount();
         accepted = flow.GetMode() == mw05::layout::MusicFlowModeInteractive;
     }
@@ -485,7 +485,7 @@ void CInteractiveMusicFlow::StopInteractiveScore(SInteractiveMusicFlowUpdate& up
         return;
     }
 
-    const MusicFlowView flow(musicFlow);
+    const MusicFlow flow(musicFlow);
     update.m_nPreviousMusicMode = flow.GetMode();
     auto stopInteractive = m_pStopInteractiveOriginal;
     if (!stopInteractive && MatchesNativeCode(
@@ -504,7 +504,7 @@ void CInteractiveMusicFlow::StopInteractiveScore(SInteractiveMusicFlowUpdate& up
         return;
     }
 
-    MusicFlowView(musicFlow).StopInteractive(stopInteractive);
+    MusicFlow(musicFlow).StopInteractive(stopInteractive);
     update.m_nMusicMode = flow.GetMode();
     update.m_bMusicStopped = flow.GetMode() == mw05::layout::MusicFlowModeStopped;
     ReleasePursuitAudioGate(&update);
@@ -521,15 +521,15 @@ void CInteractiveMusicFlow::PublishPursuitControl(
         return;
     }
 
-    const auto currentControl = MusicFlowView(update.m_pMusicFlow).GetControl();
-    const auto previousControl = MusicFlowView(update.m_pMusicFlow).GetPreviousControl();
+    const auto currentControl = MusicFlow(update.m_pMusicFlow).GetControl();
+    const auto previousControl = MusicFlow(update.m_pMusicFlow).GetPreviousControl();
     update.m_nPreviousControl = previousControl;
     update.m_nAppliedControl = currentControl;
     update.m_nControl = currentControl;
     update.m_bControlPublished = false;
     update.m_bControlWasOverridden = false;
 
-    // MusicFlow's stock pursuit producer at 0x71F4A0 is the sole authority
+    // MusicFlowProfile's stock pursuit producer at 0x71F4A0 is the sole authority
     // for this value. The police-player integration repairs its SoundAI and
     // AIPursuit inputs; publishing a second hand-authored control here made
     // native and plugin values alternate and could stall the interactive stem.
@@ -538,7 +538,7 @@ void CInteractiveMusicFlow::PublishPursuitControl(
 
 int CInteractiveMusicFlow::GetCurrentSlotState(native::MusicFlow* object) const
 {
-    return MusicFlowView(object).GetCurrentSlotState();
+    return MusicFlow(object).GetCurrentSlotState();
 }
 
 bool CInteractiveMusicFlow::IsAudibleSlotState(int nState) const
@@ -555,7 +555,7 @@ void CInteractiveMusicFlow::RestoreRaceScore(SInteractiveMusicFlowUpdate& update
         return;
     }
 
-    const auto flow = MusicFlowView(musicFlow);
+    const auto flow = MusicFlow(musicFlow);
     if (MatchesNativeCode(
         mw05::address::function::MusicFlowStopInteractive,
         mw05::profile::kExpectedMusicFlowStopInteractivePrologue
@@ -599,8 +599,8 @@ void CInteractiveMusicFlow::ResetRaceFallback()
 
 bool CInteractiveMusicFlow::AcquirePursuitAudioGate(SInteractiveMusicFlowUpdate& update)
 {
-    auto* manager = game::AudioManager::Get();
-    const auto context = manager ? manager->GetMusicContext() : MusicContextView{};
+    auto* manager = mw05::AudioManager::Get();
+    const auto context = manager ? manager->GetMusicContext() : MusicContext{};
     if (m_pPursuitAudioContext && m_pPursuitAudioContext != context.GetIdentity())
     {
         // The old owner is gone. Never restore through a stale field pointer.
@@ -649,8 +649,8 @@ void CInteractiveMusicFlow::ReleasePursuitAudioGate(SInteractiveMusicFlowUpdate*
     {
         return;
     }
-    auto* manager = game::AudioManager::Get();
-    const auto context = manager ? manager->GetMusicContext() : MusicContextView{};
+    auto* manager = mw05::AudioManager::Get();
+    const auto context = manager ? manager->GetMusicContext() : MusicContext{};
     int references = 0;
     if (context.GetIdentity() == m_pPursuitAudioContext && context.ReadPursuitReferences(references) && references == 1
         && context.SetPursuitReferences(m_nPursuitAudioGatePrevious))

@@ -4,12 +4,12 @@
 #include "race/frontend/quick_race_options.hpp"
 #include "world/world_listener.hpp"
 
-#include "race/race_status.hpp"
-#include "world/activity.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
+#include <NFSMODSDK/Game.MW05/World/Activity.h>
 
 #include "platform/sdk.hpp"
 
-#include "ui/hud/hud_widgets.hpp"
+#include <NFSMODSDK/Game.MW05/Hud/HudWidgets.h>
 #include "race/police_race.hpp"
 #include "race/police_objective_settings.hpp"
 #include "race/police_race_controller.hpp"
@@ -78,21 +78,21 @@ public:
     void SynchronizeGameplayReadiness();
     bool HasPendingResults() const;
 
-    nfs::GRaceStatusView GetStatus() const;
+    nfs::GRaceStatus GetStatus() const;
 
-    nfs::GRaceStatusView GetStatus(native::GRaceStatus* object) const
+    nfs::GRaceStatus GetStatus(native::GRaceStatus* object) const
     {
-        return nfs::GRaceStatusView(object);
+        return nfs::GRaceStatus(object);
     }
 
-    nfs::GRaceParametersView GetParameters(native::GRaceParameters* object) const
+    nfs::GRaceParameters GetParameters(native::GRaceParameters* object) const
     {
-        return nfs::GRaceParametersView(object);
+        return nfs::GRaceParameters(object);
     }
 
-    nfs::GActivityView GetActivity(std::uint32_t key) const
+    nfs::GActivity GetActivity(std::uint32_t key) const
     {
-        return nfs::GActivityView(key);
+        return nfs::GActivity(key);
     }
 
     bool IsRaceActive();
@@ -162,8 +162,8 @@ private:
         int finished = 0;
     };
 
-    RaceResultPublication PublishResolvedOpponents(const nfs::GRaceStatusView& race, native::ISimable* playerSimable);
-    void CommitCareerResult(const nfs::GRaceStatusView& race, bool victory);
+    RaceResultPublication PublishResolvedOpponents(const nfs::GRaceStatus& race, native::ISimable* playerSimable);
+    void CommitCareerResult(const nfs::GRaceStatus& race, bool victory);
     void FinalizePoliceRace(native::ISimable* playerSimable, bool victory);
     void ResolveLastKnockoutRacer(native::ISimable* playerSimable);
 

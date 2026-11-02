@@ -1,7 +1,7 @@
 #include "race/frontend/race_results.hpp"
 #include "core/listeners.hpp"
-#include "ui/feng/feng_package.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/RacePresentation.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
+#include <NFSMODSDK/Game.MW05/Race/RacePresentationAbi.h>
 
 #include "platform/sdk.hpp"
 

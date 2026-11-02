@@ -1,7 +1,7 @@
 #include "vehicle/vehicle_prices.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/GarageHooks.h>
-#include <NFSMODSDK/Game.MW05/Abi/VehicleCustomization.h>
+#include <NFSMODSDK/Game.MW05/Career/GarageHooksAbi.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/VehicleCustomizationAbi.h>
 
 namespace cpa::nfs
 {
@@ -16,7 +16,7 @@ using PartPriceFn = int(NFSMOD_THISCALL*)(native::CarCustomizeManager*, const na
 std::uint32_t NFSMOD_FASTCALL GetCarPrice(native::FECarRecord* record, void*)
 {
     std::uint32_t price = 0;
-    if (carPriceOverride && carPriceOverride(CarRecordView(record), price))
+    if (carPriceOverride && carPriceOverride(CarRecord(record), price))
     {
         return price;
     }
@@ -27,8 +27,8 @@ int NFSMOD_FASTCALL GetPartPrice(native::CarCustomizeManager* manager, void*, co
 {
     int price = 0;
     if (partPriceOverride && partPriceOverride(
-            CarCustomizeManagerView(manager),
-            SelectablePartView(part),
+            CarCustomizeManager(manager),
+            SelectablePart(part),
             price
         ) && price >= 0)
     {

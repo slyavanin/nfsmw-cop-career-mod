@@ -1,8 +1,8 @@
 #include "game/game.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/Action.h>
+#include <NFSMODSDK/Game.MW05/Action/ActionAbi.h>
 #include "action/action_hooks.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/ActionRegistry.h>
+#include <NFSMODSDK/Game.MW05/Action/ActionRegistryAbi.h>
 
 namespace cpa::nfs
 {
@@ -13,16 +13,16 @@ FunctionDetour enqueueDetour;
 FunctionDetour resetDetour;
 FunctionDetour destroyDetour;
 FunctionDetour updateDetour;
-using Queue = native::ActionQueuePrefix;
-using Enqueue = bool (NFSMOD_THISCALL*)(Queue*, const native::ActionData*);
+using Queue = mw05::ActionQueuePrefix;
+using Enqueue = bool (NFSMOD_THISCALL*)(Queue*, const mw05::ActionData*);
 using QueueOperation = void (NFSMOD_THISCALL*)(Queue*);
 using Update = void (NFSMOD_THISCALL*)(void*);
 
-bool NFSMOD_FASTCALL OnEnqueue(Queue* queue, void*, const native::ActionData* action)
+bool NFSMOD_FASTCALL OnEnqueue(Queue* queue, void*, const mw05::ActionData* action)
 {
     const bool readable = GameMemory::IsReadable(queue, sizeof(*queue)) &&
                           GameMemory::IsReadable(action, sizeof(*action));
-    const auto data = readable ? *action : native::ActionData{};
+    const auto data = readable ? *action : mw05::ActionData{};
     const ActionSource source{readable ? queue->uniqueId : 0, data.slot};
     const bool accepted = reinterpret_cast<Enqueue>(enqueueDetour.trampoline)(queue, action);
     if (accepted && readable)

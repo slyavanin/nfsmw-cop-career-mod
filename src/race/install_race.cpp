@@ -1,4 +1,4 @@
-#include <NFSMODSDK/Game.MW05/Abi/RaceHooks.h>
+#include <NFSMODSDK/Game.MW05/Race/RaceHooksAbi.h>
 #include "platform/logger.hpp"
 #include "platform/sdk.hpp"
 #include "game/game_hook_installer.hpp"

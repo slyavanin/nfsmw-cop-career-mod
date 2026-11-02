@@ -4,9 +4,9 @@
 #include "game/game.hpp"
 #include "core/serializer.hpp"
 #include "platform/save_game_file.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/Equipment.h>
+#include <NFSMODSDK/Game.MW05/Weapon/EquipmentAbi.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 #include <cstring>
 
 namespace cpa
@@ -192,9 +192,9 @@ bool CEquipmentProfile::Capture(std::uint32_t key, EquipmentCar& result)
 {
     const ScopedCriticalSection guard(m_lock);
     if (!Refresh()) return false;
-    const auto cars = nfs::FrontendDatabaseView::Get().GetUserProfile().GetCars();
+    const auto cars = nfs::FrontendDatabase::Get().GetUserProfile().GetCars();
     nfs::CarRecordSnapshot car{};
-    if (!cars.ReadCar(key, car) || !nfs::CarRecordView(cars.FindCarRecordByKey(key)).IsCareerVehicle() ||
+    if (!cars.ReadCar(key, car) || !nfs::CarRecord(cars.FindCarRecordByKey(key)).IsCareerVehicle() ||
         car.customizationHandle >= mw05::layout::FECustomizationRecordCount ||
         car.careerHandle >= mw05::layout::FECareerRecordCount) return false;
     result = {m_revision, car};
@@ -204,10 +204,10 @@ bool CEquipmentProfile::Capture(std::uint32_t key, EquipmentCar& result)
 bool CEquipmentProfile::Matches(const EquipmentCar& context) const
 {
     nfs::CarRecordSnapshot current{};
-    const auto cars = nfs::FrontendDatabaseView::Get().GetUserProfile().GetCars();
+    const auto cars = nfs::FrontendDatabase::Get().GetUserProfile().GetCars();
     return m_ready && context.profileRevision == m_revision &&
         cars.ReadCar(context.car.key, current) && SameCar(current, context.car) &&
-        nfs::CarRecordView(cars.FindCarRecordByKey(context.car.key)).IsCareerVehicle();
+        nfs::CarRecord(cars.FindCarRecordByKey(context.car.key)).IsCareerVehicle();
 }
 
 bool CEquipmentProfile::IsCurrent(const EquipmentCar& car)
@@ -236,7 +236,7 @@ WeaponTier CEquipmentProfile::GetTier(const EquipmentCar& car, EquipmentId id)
 
 bool CEquipmentProfile::ReadCash(std::uint32_t& cash) const
 {
-    auto* profile = nfs::FrontendDatabaseView::Get().GetUserProfile().GetNativeObject();
+    auto* profile = nfs::FrontendDatabase::Get().GetUserProfile().GetNativeObject();
     if (!GameMemory::IsReadable(profile, mw05::abi::equipment::ProfileCash + 4)) return false;
     cash = mw05::GetField<std::uint32_t>(profile, mw05::abi::equipment::ProfileCash);
     return true;
@@ -284,7 +284,7 @@ EquipmentPurchase CEquipmentProfile::ApplyChanges(const EquipmentCar& car, const
     *target = {car.car.key, car.car.frontendKey, car.car.vehicleKey,
         car.car.customizationHandle, car.car.careerHandle, std::move(tiers)};
     if (target->tiers.empty()) *target = {};
-    auto* profile = nfs::FrontendDatabaseView::Get().GetUserProfile().GetNativeObject();
+    auto* profile = nfs::FrontendDatabase::Get().GetUserProfile().GetNativeObject();
     using Debit = void(NFSMOD_THISCALL*)(void*, std::uint32_t);
     if (price) GameMemory::GetRebasedFunction<Debit>(mw05::abi::equipment::DebitCash)(
         reinterpret_cast<std::uint8_t*>(profile) + mw05::abi::equipment::ProfileMoney, static_cast<std::uint32_t>(price));
@@ -296,7 +296,7 @@ EquipmentPurchase CEquipmentProfile::ApplyChanges(const EquipmentCar& car, const
 void CEquipmentProfile::OnCarRemoved(native::PlayerCarDatabase* database, std::uint32_t key)
 {
     const ScopedCriticalSection guard(m_lock);
-    if (database != nfs::FrontendDatabaseView::Get().GetUserProfile().GetCars().GetNativeObject()) return;
+    if (database != nfs::FrontendDatabase::Get().GetUserProfile().GetCars().GetNativeObject()) return;
     for (auto& entry : m_entries) if (entry.key == key) entry = {};
     ++m_revision; // A reused slot must not satisfy an old purchase confirmation.
 }

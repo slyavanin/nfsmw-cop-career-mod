@@ -1,5 +1,5 @@
 #pragma once
-#include "resource/resource_file.hpp"
+#include <NFSMODSDK/Game.MW05/Resource/ResourceFile.h>
 #include "platform/logger.hpp"
 
 #include <array>
@@ -67,9 +67,9 @@ public:
     ResourceId Register(const SDescriptor& descriptor);
 
 private:
-    using CreateResourceFileFn = nfs::ResourceFileView::CreateFunction;
-    using NativeResourceReadyFn = nfs::ResourceFileView::Ready;
-    using StartResourceFileFn = nfs::ResourceFileView::StartFunction;
+    using CreateResourceFileFn = nfs::ResourceFile::CreateFunction;
+    using NativeResourceReadyFn = nfs::ResourceFile::Ready;
+    using StartResourceFileFn = nfs::ResourceFile::StartFunction;
 
     enum class EState : long
     {

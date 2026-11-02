@@ -1,7 +1,7 @@
 #include "race/opponent_generator.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/OpponentGenerator.h>
+#include <NFSMODSDK/Game.MW05/Race/OpponentGeneratorAbi.h>
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Types/OpponentKeyList.h>
+#include <NFSMODSDK/Game.MW05/Race/OpponentKeyList.h>
 
 #include <cmath>
 

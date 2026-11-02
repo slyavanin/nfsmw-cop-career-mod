@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-#include "audio/speech/sound_ai.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/SoundAI.h>
 
 namespace cpa
 {

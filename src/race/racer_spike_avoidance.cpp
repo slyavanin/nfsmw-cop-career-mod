@@ -1,5 +1,5 @@
 #include "race/racer_spike_avoidance.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/RacerSpikeAvoidance.h>
+#include <NFSMODSDK/Game.MW05/Race/RacerSpikeAvoidanceAbi.h>
 #include "platform/sdk.hpp"
 #include "game/game.hpp"
 #include "weapon/spike_strip_equipment.hpp"
@@ -23,7 +23,7 @@ void NFSMOD_THISCALL SteerAroundSpikes(void* primary, float delta)
     }
     auto* ai = reinterpret_cast<native::IVehicleAI*>(static_cast<std::uint8_t*>(primary)
         + Native::VehicleInterfaceOffset);
-    const auto vehicle = IVehicleAIView(ai).GetVehicle();
+    const auto vehicle = IVehicleAI(ai).GetVehicle();
     const auto* position = vehicle.GetPosition();
     Vector3 heading{}, target{};
     Vector3 saved{};

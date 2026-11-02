@@ -1,11 +1,11 @@
-#include "vehicle/spikeable.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Spikeable.h>
 #include "platform/logger.hpp"
 #include "race/racer_tire_damage.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/RacerTireDamage.h>
+#include <NFSMODSDK/Game.MW05/Race/RacerTireDamageAbi.h>
 
 #include "platform/sdk.hpp"
 #include "game/game.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "vehicle/vehicle_suspension.hpp"
 #include "world/world_vehicle_ref.hpp"
 
@@ -33,18 +33,18 @@ struct DamagedRacer
 };
 std::vector<DamagedRacer> damagedRacers;
 
-bool IsEligible(const IVehicleView& vehicle)
+bool IsEligible(const IVehicle& vehicle)
 {
     return g_pGame->pWorld->IsAvailable() && g_pGame->pPursuit->ArePoliceRuntimeHooksActive() &&
         vehicle.IsActive() && !vehicle.IsDestroyed() && vehicle.IsRacer();
 }
 
-bool ShouldUseFullPhysics(const IVehicleView& vehicle)
+bool ShouldUseFullPhysics(const IVehicle& vehicle)
 {
     if (!IsEligible(vehicle))
         return false;
     unsigned mask = 0;
-    if (ISpikeableView::Find(vehicle).ReadDamageMask(mask))
+    if (ISpikeable::Find(vehicle).ReadDamageMask(mask))
         return mask != 0;
     // An unavailable interface during component replacement is not a repair.
     const auto reference = g_pGame->pWorld->TrackVehicle(vehicle);
@@ -56,7 +56,7 @@ bool ShouldUseFullPhysics(const IVehicleView& vehicle)
 
 void NFSMOD_THISCALL EnableSimplePhysics(void* nativeAI)
 {
-    const IVehicleAIView ai(static_cast<native::IVehicleAI*>(nativeAI));
+    const IVehicleAI ai(static_cast<native::IVehicleAI*>(nativeAI));
     if (ShouldUseFullPhysics(ai.GetVehicle()))
     {
         ai.DisableSimplePhysics();
@@ -113,7 +113,7 @@ bool RacerTireDamage::Install()
     return true;
 }
 
-void RacerTireDamage::Update(const IVehicleView& vehicle)
+void RacerTireDamage::Update(const IVehicle& vehicle)
 {
     if (!installed)
     {
@@ -135,7 +135,7 @@ void RacerTireDamage::Update(const IVehicleView& vehicle)
         return racer.vehicle.handle == reference.handle && racer.vehicle.generation == reference.generation;
     });
     unsigned mask = 0;
-    if (!ISpikeableView::Find(vehicle).ReadDamageMask(mask))
+    if (!ISpikeable::Find(vehicle).ReadDamageMask(mask))
         return;
     if (!IsEligible(vehicle) || mask == 0)
     {

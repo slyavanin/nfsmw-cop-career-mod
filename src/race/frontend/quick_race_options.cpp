@@ -1,9 +1,9 @@
 #include "game/game.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/QuickRaceOptions.h>
+#include <NFSMODSDK/Game.MW05/Frontend/QuickRaceOptionsAbi.h>
 #include "race/frontend/quick_race_options.hpp"
 
 #include "platform/sdk.hpp"
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
 
 #include <cstring>
@@ -55,7 +55,7 @@ bool CQuickRaceOptions::Install(void (*populate)(void* screen))
 
 void NFSMOD_FASTCALL CQuickRaceOptions::Select(void* screen, void*, int index)
 {
-    if (s_instance && FrontendDatabaseView::Get().IsOfflineQuickRace())
+    if (s_instance && FrontendDatabase::Get().IsOfflineQuickRace())
     {
         s_instance->m_populate(screen);
     }

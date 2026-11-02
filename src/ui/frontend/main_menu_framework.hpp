@@ -1,5 +1,5 @@
 #pragma once
-#include "ui/feng/feng_screen_metadata.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngScreenMetadata.h>
 #include "platform/logger.hpp"
 #include "platform/sdk.hpp"
 
@@ -160,7 +160,7 @@ private:
     std::uint32_t FindActiveIndex(TItemHandle handle) const;
     void SnapshotRegisteredItems();
 
-    using TScreenFactory = native::IconScroller*(NFSMOD_CDECL*)(native::FEngScreenConstructorData* pConstructorData);
+    using TScreenFactory = native::IconScroller*(NFSMOD_CDECL*)(mw05::FEngScreenConstructorData* pConstructorData);
     using TScreenNotify = void(NFSMOD_THISCALL*)(
         native::IconScroller* pScreen,
         std::uint32_t nMessage,
@@ -173,7 +173,7 @@ private:
     using TBuildOptions = void(NFSMOD_THISCALL*)(native::IconScroller* pScreen);
     using TGetLastButton = bool(NFSMOD_CDECL*)(void* pPackageName);
 
-    static native::IconScroller* NFSMOD_CDECL CreateMainMenu(native::FEngScreenConstructorData* pConstructorData);
+    static native::IconScroller* NFSMOD_CDECL CreateMainMenu(mw05::FEngScreenConstructorData* pConstructorData);
     static std::uint32_t NFSMOD_FASTCALL ReactCustomItem(
         native::IconOption* pOption,
         void* pEdx,
@@ -203,7 +203,7 @@ private:
     bool AddItem(native::IconScroller* pScreen, TItemHandle nItem, std::uint32_t nOptionIndex);
     bool PlaceItemAfterAnchor(TItemHandle nItem);
     bool ReplaceMainMenuVTable(native::IconScroller* pScreen);
-    native::IconScroller* OnCreateMainMenu(native::FEngScreenConstructorData* pConstructorData);
+    native::IconScroller* OnCreateMainMenu(mw05::FEngScreenConstructorData* pConstructorData);
     void OnBuildMainMenuOptions(native::IconScroller* pScreen);
     void OnBeforeMainMenuFinalize(native::IconScroller* pScreen, const char* szPackageName);
     std::uint32_t OnReactCustomItem(

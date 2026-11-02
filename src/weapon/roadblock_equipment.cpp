@@ -31,7 +31,7 @@ bool RoadblockEquipment::IsAvailable() const
     const auto& hooks = g_pGame->pPlatform->GetHooks();
     return hooks.m_bCopManagerUpdateInstalled && hooks.m_bPursuitSupportRequestInstalled
         && hooks.m_bRoadblockPlacementInstalled
-        && nfs::IPursuitView::CanRequestEquipmentRoadblocks();
+        && nfs::IPursuit::CanRequestEquipmentRoadblocks();
 }
 
 WeaponUseResult RoadblockEquipment::Deploy(WorldVehicleRef source, WeaponTier tier)

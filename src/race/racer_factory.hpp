@@ -1,7 +1,8 @@
 #pragma once
+#include "platform/sdk.hpp"
 
-#include "vehicle/car/customization/car_customization.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/CarCustomization.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 
 namespace cpa::nfs
 {
@@ -16,7 +17,7 @@ enum class RacerCreationStatus
 struct RacerCreationResult
 {
     RacerCreationStatus status = RacerCreationStatus::InvalidRequest;
-    ISimableView simable;
+    ISimable simable;
 };
 
 class RacerFactory final

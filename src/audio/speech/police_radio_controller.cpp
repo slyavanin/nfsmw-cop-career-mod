@@ -7,8 +7,8 @@
 #include <cstring>
 
 #include <NFSMODSDK/Game.MW05/MW05.h>
-#include "pursuit/pursuit.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "game/game.hpp"
 #include "platform/logger.hpp"
 
@@ -34,7 +34,7 @@ void PoliceRadioController::SetPursuit(native::IPursuit* pursuit, bool active)
 
 void PoliceRadioController::BeginTargetSwitch(native::IPursuit* currentPursuit, std::uint32_t now)
 {
-    if (!nfs::IPursuitView(currentPursuit).IsValid())
+    if (!nfs::IPursuit(currentPursuit).IsValid())
     {
         ForgetTargetSwitch();
         return;
@@ -61,12 +61,12 @@ void PoliceRadioController::BeginTargetSwitch(native::IPursuit* currentPursuit, 
 void PoliceRadioController::QueueRoadblockReport(native::IPursuit* pursuit, std::uint32_t now)
 {
     const auto status = g_pGame->pPursuit->ReadStatus();
-    const nfs::IPursuitView view(pursuit);
+    const nfs::IPursuit view(pursuit);
     if (!status.IsActive() || status.activePursuit != pursuit || !view.IsValid() || targetSwitchPending_)
     {
         return;
     }
-    const auto target = g_pGame->pWorld->TrackVehicle(nfs::ISimableView(status.activeTarget).GetVehicle());
+    const auto target = g_pGame->pWorld->TrackVehicle(nfs::ISimable(status.activeTarget).GetVehicle());
     bool active = false, pending = false;
     int deployed = 0;
     if (!target.handle || !view.ReadRoadblockState(active, pending, deployed)) return;
@@ -117,7 +117,7 @@ bool PoliceRadioController::IsCurrentRoadblockRequest() const
         || roadblock_.pursuit != reinterpret_cast<std::uintptr_t>(status.activePursuit)
         || status.activePursuit != GetContextPursuit()) return false;
     const auto target = g_pGame->pWorld->ResolveVehicle(roadblock_.target);
-    const nfs::IPursuitView pursuit(status.activePursuit);
+    const nfs::IPursuit pursuit(status.activePursuit);
     return target.IsValid() && target.GetSimable().GetNativeObject() == status.activeTarget
         && pursuit.IsValid() && !pursuit.ShouldEnd() && !pursuit.IsPerpBusted() && !pursuit.IsInCooldown();
 }
@@ -151,7 +151,7 @@ bool PoliceRadioController::ShouldSuppressRoadblockReply(native::EAXCop* actor) 
 
 bool PoliceRadioController::DispatchPoliceTactic(native::IActivity* activity, native::EAXCop* actor, std::uint32_t now)
 {
-    const nfs::IPursuitView pursuit(GetContextPursuit());
+    const nfs::IPursuit pursuit(GetContextPursuit());
     if (!IsActive() || !pursuit.IsValid() || pursuit.IsPerpBusted() || pursuit.IsInCooldown() || targetSwitchPending_)
     {
         tacticPursuit_ = nullptr;
@@ -210,7 +210,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
     std::uint32_t now
 )
 {
-    const nfs::IPursuitView pursuitView(pursuit);
+    const nfs::IPursuit pursuitView(pursuit);
     PoliceRadioStateUpdate update{};
     const bool supportedPursuit = pursuitView.IsValid();
 
@@ -339,7 +339,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
 
     if (targetSwitchPending_)
     {
-        if (IsActive() && nfs::IPursuitView(GetContextPursuit()).IsValid() && IsDeadlinePending(targetSwitchDeadline_, now))
+        if (IsActive() && nfs::IPursuit(GetContextPursuit()).IsValid() && IsDeadlinePending(targetSwitchDeadline_, now))
         {
             // The old AIPursuit remains alive during the short native request
             // hand-off. Keep it selected until the replacement is attached so
@@ -404,7 +404,7 @@ PoliceRadioStateUpdate PoliceRadioController::Synchronize(
 
     if (outcomePursuit_ && !outcomeHoldFinished_ && IsDeadlinePending(outcomeHoldUntil_, now))
     {
-        SetPursuit(nfs::IPursuitView(outcomePursuit_).IsValid() ? outcomePursuit_ : nullptr, true);
+        SetPursuit(nfs::IPursuit(outcomePursuit_).IsValid() ? outcomePursuit_ : nullptr, true);
         // Membership may already be gone. The retained activity/Heat/duration
         // are sufficient; never dereference the arrested racer for speech.
         update.bustedOutcome = DispatchPendingOutcome(soundAiActivity, voiceActor, now);
@@ -520,7 +520,7 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(native::Sound
     }
 
     native::IPursuit* selectedPursuit = GetContextPursuit();
-    const nfs::IPursuitView pursuitView(selectedPursuit);
+    const nfs::IPursuit pursuitView(selectedPursuit);
     if (!pursuitView.IsValid())
     {
         return result;
@@ -574,7 +574,7 @@ PoliceRadioPromotion PoliceRadioController::PromoteAfterNativeSync(native::Sound
         // processing suspect braking, U-turns and behaviour changes. Resetting
         // it to zero after every native SyncPursuit call starves those machines
         // and suppresses their radio reports.
-        const nfs::IPursuitView selected(selectedPursuit);
+        const nfs::IPursuit selected(selectedPursuit);
         const bool cooldown = selected.IsInCooldown();
         bool normalized = false;
         if (!cooldown && state == mw05::layout::SoundAiPursuitStateInactive)

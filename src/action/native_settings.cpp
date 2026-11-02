@@ -3,7 +3,7 @@
 #include "game/game.hpp"
 #include "ui/controls/action_settings_menu.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/ActionSettingsFunctions.h>
+#include <NFSMODSDK/Game.MW05/Action/ActionSettingsFunctionsAbi.h>
 #include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <algorithm>
@@ -92,7 +92,7 @@ bool ResolveText(void*, std::uint32_t key, const char*& text)
 void UpdateRows(void* screen)
 {
     if (menu.screen != screen || menu.device != 1) return;
-    nfs::ActionSettingsMenuView(screen).UpdateRows(menu.saved.size());
+    nfs::ActionSettingsMenu(screen).UpdateRows(menu.saved.size());
 }
 void NFSMOD_FASTCALL OnBuild(void* screen, void*)
 {
@@ -103,10 +103,10 @@ void NFSMOD_FASTCALL OnBuild(void* screen, void*)
     if (menu.device != 1) return;
     for (std::size_t i = 0; i < GetActions().size(); ++i)
     {
-        if (!nfs::ActionSettingsMenuView(screen).AppendRow(GetLabelHash(i), mw05::abi::action_registry::kStockChannels + i)) return;
+        if (!nfs::ActionSettingsMenu(screen).AppendRow(GetLabelHash(i), mw05::abi::action_registry::kStockChannels + i)) return;
         menu.saved.push_back(Read(i));
     }
-    nfs::ActionSettingsMenuView(screen).Redraw();
+    nfs::ActionSettingsMenu(screen).Redraw();
 }
 void NFSMOD_FASTCALL OnRefresh(void* screen, void*)
 {

@@ -5,7 +5,7 @@
 
 #include <cstdint>
 
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 
 namespace cpa
 {

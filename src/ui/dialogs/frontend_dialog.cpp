@@ -1,7 +1,7 @@
-#include "ui/feng/feng_manager.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/MenuFunctions.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FEngManager.h>
+#include <NFSMODSDK/Game.MW05/Frontend/MenuFunctionsAbi.h>
 #include "ui/dialogs/frontend_dialog.hpp"
-#include <NFSMODSDK/Game.MW05/Abi/FrontendDialog.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDialogAbi.h>
 #include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <windows.h>
@@ -9,7 +9,7 @@
 #include <string>
 #include <utility>
 
-#include "ui/feng/feng_package.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
 #include <cstring>
 
 #include "platform/sdk.hpp"
@@ -18,14 +18,14 @@
 
 namespace cpa::nfs
 {
-using FrontendDialog = mw05::abi::FrontendDialog;
+using FrontendDialogProfile = mw05::abi::FrontendDialog;
 
 namespace
 {
 // Native dialog descriptor is copied before the asynchronous FNG startup.
 // Keep our literal until that package is ready; clear its localization binding.
-constexpr std::uintptr_t kCurrentDialogRequest = FrontendDialog::CurrentRequest;
-constexpr std::uint32_t kDialogBody = FrontendDialog::Body; // UIDialog::Refresh, 0x58F734/0x58F753.
+constexpr std::uintptr_t kCurrentDialogRequest = FrontendDialogProfile::CurrentRequest;
+constexpr std::uint32_t kDialogBody = FrontendDialogProfile::Body; // UIDialog::Refresh, 0x58F734/0x58F753.
 // Private mod notification range. Tokens are never reused during the process.
 constexpr std::uint32_t ResponseBase = 0xCDA00000u;
 constexpr std::uint32_t ResponseLimit = 0x000FFFFFu;
@@ -57,7 +57,7 @@ bool CFrontendDialog::IsSupported()
 
 bool CFrontendDialog::IsOwnerCurrent() const
 {
-    return m_pending.owner && FEngManagerView::Get().FindPackage(
+    return m_pending.owner && FEngManager::Get().FindPackage(
         m_pending.description.ownerPackage.c_str()).GetNativeObject() == m_pending.owner;
 }
 
@@ -92,7 +92,7 @@ bool CFrontendDialog::Prepare(const DialogDescription& dialog, DialogCallback ye
     if (m_pending.owner && !IsOwnerCurrent()) Invalidate();
     if (m_pending.owner || dialog.id.empty() || dialog.ownerPackage.empty() || dialog.text.empty() ||
         m_responseSerial > ResponseLimit - 3) return false;
-    const auto owner = FEngManagerView::Get().FindPackage(dialog.ownerPackage.c_str());
+    const auto owner = FEngManager::Get().FindPackage(dialog.ownerPackage.c_str());
     if (!owner.IsValid()) return false;
     m_pending.description = dialog;
     m_pending.owner = owner.GetNativeObject();
@@ -146,7 +146,7 @@ CFrontendDialog::DialogRequest CFrontendDialog::ShowYesNo(const YesNoDialog& dia
         mw05::address::function::CreateYesNoDialog));
     if (!dialog.onYes || !dialog.onNo || !dialog.onDismiss ||
         !GameMemory::IsExecutableAddress(code) || !GameMemory::MatchesBytes(
-            code, FrontendDialog::CreateYesNoDialogSignature) ||
+            code, FrontendDialogProfile::CreateYesNoDialogSignature) ||
         !Prepare(dialog, dialog.onYes, dialog.onNo)) return {};
     return CompleteRequest(CreateYesNoDialog(
         m_pending.description.ownerPackage.c_str(), m_pending.description.text.c_str(),

@@ -2,7 +2,7 @@
 #include "core/vector3.hpp"
 
 #include "platform/sdk.hpp"
-#include "pursuit/pursuit_ai.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/PursuitAI.h>
 
 #include <windows.h>
 
@@ -18,7 +18,7 @@ namespace cpa::hooks
 {
 using VehicleForceStopOffFn = void(NFSMOD_THISCALL*)(native::IVehicle*, std::uint32_t);
 
-using StartCopPursuitFn = nfs::IPursuitAIView::StartPursuitFunction;
+using StartCopPursuitFn = nfs::IPursuitAI::StartPursuitFunction;
 using GetInterfaceHandleFn = void*(NFSMOD_CDECL*)();
 using FindInterfaceFn = void*(NFSMOD_THISCALL*)(void*, void*);
 using KnockoutRacerFn = void(NFSMOD_CDECL*)(native::ISimable*);
