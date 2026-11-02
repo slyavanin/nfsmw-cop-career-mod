@@ -29,8 +29,8 @@ public:
     bool IsBound() const;
     bool IsBoundTo(const CVehicle& vehicle) const;
 
-    NFSMWSDK::MW05::ISimable* GetSimable() const;
-    NFSMWSDK::MW05::IVehicle* GetVehicle() const;
+    NFSMODSDK::MW05::ISimable* GetSimable() const;
+    NFSMODSDK::MW05::IVehicle* GetVehicle() const;
     native::SimObject* GetAIObject() const;
     const CVehicle& GetTransport() const { return m_vehicle; }
     nfs::IVehicleAIView GetVehicleAI() const;

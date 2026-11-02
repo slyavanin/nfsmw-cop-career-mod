@@ -1,19 +1,19 @@
-#include <NFSMWSDK/Game.MW05/Abi/PoliceNotifications.h>
+#include <NFSMODSDK/Game.MW05/Abi/PoliceNotifications.h>
 #include "platform/logger.hpp"
 #include "game/game_hook_installer.hpp"
 #include "platform/sdk.hpp"
 #include "game/game.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::hooks
 {
 namespace
 {
-using SetTakedownCountFn = void(NFSMW_THISCALL*)(void*, int, std::uint32_t, int, int);
+using SetTakedownCountFn = void(NFSMOD_THISCALL*)(void*, int, std::uint32_t, int, int);
 SetTakedownCountFn setTakedownCount = nullptr;
 void* takedownTrampoline = nullptr;
 
-void NFSMW_FASTCALL SetPoliceTakedownCount(
+void NFSMOD_FASTCALL SetPoliceTakedownCount(
     void* board,
     void*,
     int count,

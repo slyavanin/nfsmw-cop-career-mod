@@ -15,7 +15,7 @@
 #include "ui/hud/hud_constants.hpp"
 #include "ui/hud/hud_system.hpp"
 #include "pursuit/cop_manager.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit.hpp"
 #include "race/race_status.hpp"
 #include "audio/speech/sound_ai.hpp"

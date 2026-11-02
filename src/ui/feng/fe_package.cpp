@@ -1,6 +1,6 @@
 #include "ui/feng/fe_package.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -16,7 +16,7 @@ const char* FEPackageView::GetName() const
 
 FEObjectView FEPackageView::FindObject(std::uint32_t hash) const
 {
-    using Find = native::FEObject*(NFSMW_THISCALL*)(native::FEPackage*, std::uint32_t);
+    using Find = native::FEObject*(NFSMOD_THISCALL*)(native::FEPackage*, std::uint32_t);
     const auto find = GameMemory::GetRebasedFunction<Find>(mw05::address::function::FEPackageFindObjectByHash);
     return FEObjectView(
         IsValid() && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(find))

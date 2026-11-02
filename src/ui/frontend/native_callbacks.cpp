@@ -4,7 +4,7 @@
 
 namespace cpa::runtime
 {
-bool NFSMW_FASTCALL CPlatformSystem::HookFEPackageStartup(void* package, void*, void* gameInterface)
+bool NFSMOD_FASTCALL CPlatformSystem::HookFEPackageStartup(void* package, void*, void* gameInterface)
 {
     return g_pGame->pUI->pFrontend->OnPackageStartup(package, gameInterface);
 }

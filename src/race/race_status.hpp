@@ -20,7 +20,7 @@ public:
     bool IsValid() const;
     NativeType* GetNativeObject() const;
     int GetIndex() const;
-    NFSMWSDK::MW05::ISimable* GetSimable() const;
+    NFSMODSDK::MW05::ISimable* GetSimable() const;
 
     bool IsKnockedOut() const;
     bool IsTotalled() const;
@@ -44,7 +44,7 @@ private:
     bool ReadFlag(std::size_t nOffset) const;
     bool WriteFlag(std::size_t nOffset, bool bValue) const;
 
-    NFSMWSDK::MW05::GRaceStatus* m_pRaceStatus = nullptr;
+    NFSMODSDK::MW05::GRaceStatus* m_pRaceStatus = nullptr;
     int m_nIndex = -1;
 };
 
@@ -53,7 +53,7 @@ private:
 class GRaceStatusView final
 {
 public:
-    using NativeType = NFSMWSDK::MW05::GRaceStatus;
+    using NativeType = NFSMODSDK::MW05::GRaceStatus;
     static constexpr int MaximumRacers = 16;
     GRaceStatusView();
     explicit GRaceStatusView(NativeType* pNativeStatus);

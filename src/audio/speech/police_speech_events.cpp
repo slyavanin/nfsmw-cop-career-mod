@@ -1,6 +1,6 @@
 #include "platform/sdk.hpp"
 #include "audio/speech/police_speech_events.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/PoliceSpeech.h>
+#include <NFSMODSDK/Game.MW05/Abi/PoliceSpeech.h>
 
 namespace cpa::nfs
 {

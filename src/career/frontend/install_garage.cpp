@@ -1,8 +1,8 @@
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/GarageHooks.h>
+#include <NFSMODSDK/Game.MW05/Abi/GarageHooks.h>
 #include "career/frontend/garage_hooks.hpp"
-#include <NFSMWSDK/Game.MW05/Addresses.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::hooks
 {

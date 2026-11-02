@@ -1,6 +1,6 @@
 #pragma once
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/ActionRegistry.h>
+#include <NFSMODSDK/Game.MW05/Abi/ActionRegistry.h>
 #include "action/action_hooks.hpp"
 #include <string>
 

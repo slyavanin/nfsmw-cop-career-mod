@@ -1,7 +1,7 @@
 #include "platform/sdk.hpp"
 #include "career/career_race_record.hpp"
-#include <NFSMWSDK/Game.MW05/AudioObjects.h>
-#include <NFSMWSDK/Game.MW05/Abi/CareerRace.h>
+#include <NFSMODSDK/Game.MW05/AudioObjects.h>
+#include <NFSMODSDK/Game.MW05/Abi/CareerRace.h>
 
 namespace cpa::nfs
 {

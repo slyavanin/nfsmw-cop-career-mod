@@ -9,8 +9,8 @@
 #include <cstdint>
 #include <cstring>
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -145,7 +145,7 @@ bool CFEngScreenFactoryRegistry::Install(TLog pLog)
     return true;
 }
 
-native::FEngScreenMetadata* NFSMW_FASTCALL CFEngScreenFactoryRegistry::AssociateFactory(
+native::FEngScreenMetadata* NFSMOD_FASTCALL CFEngScreenFactoryRegistry::AssociateFactory(
     native::FEngScreenMetadata* pMetadata,
     void*,
     native::FEngResourceChunk* pResourceChunk
@@ -154,7 +154,7 @@ native::FEngScreenMetadata* NFSMW_FASTCALL CFEngScreenFactoryRegistry::Associate
     return s_pInstance ? s_pInstance->OnAssociateFactory(pMetadata, pResourceChunk) : pMetadata;
 }
 
-void NFSMW_FASTCALL CFEngScreenFactoryRegistry::InstantiateScreen(
+void NFSMOD_FASTCALL CFEngScreenFactoryRegistry::InstantiateScreen(
     native::FEngScreenMetadata* pMetadata,
     void*,
     native::FrontendOwner* pFrontendOwner,

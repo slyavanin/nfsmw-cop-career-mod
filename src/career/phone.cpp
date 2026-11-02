@@ -2,7 +2,7 @@
 #include "career/phone.hpp"
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
 #include "ui/frontend/frontend_database.hpp"
 #include <cstring>
 
@@ -131,7 +131,7 @@ PhoneMessage* Phone::FindMessage(void* nativeCareer, unsigned id) const
     {
         return message;
     }
-    using Lookup = PhoneMessage*(NFSMW_THISCALL*)(void*, unsigned);
+    using Lookup = PhoneMessage*(NFSMOD_THISCALL*)(void*, unsigned);
     const auto* original = m_originalLookup.load();
     const auto address = original
                              ? original

@@ -1,11 +1,11 @@
 #include "platform/sdk.hpp"
 #include "audio/audio_manager.hpp"
 #include "audio/speech/speech_objects.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/MusicFlow.h>
+#include <NFSMODSDK/Game.MW05/Abi/MusicFlow.h>
 #include "audio/music/interactive_music.hpp"
 #include "audio/music/music_flow.hpp"
 #include "game/game.hpp"
-#include <NFSMWSDK/Game.MW05/VirtualSlots.h>
+#include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 #include "platform/platform_constants.hpp"
 
 #include <windows.h>
@@ -14,8 +14,8 @@
 #include <cstdint>
 #include <cstring>
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit.hpp"
 
 namespace cpa::nfs
@@ -23,7 +23,7 @@ namespace cpa::nfs
 namespace
 {
 using MusicFlow = mw05::abi::MusicFlow;
-using StopInteractiveMusicFn = void(NFSMW_THISCALL*)(native::MusicFlow*);
+using StopInteractiveMusicFn = void(NFSMOD_THISCALL*)(native::MusicFlow*);
 constexpr std::size_t kMusicFlowDiscoveryBudget = 1024u * 1024u;
 constexpr DWORD kMusicFlowDiscoverySweepIntervalMs = 1000u;
 

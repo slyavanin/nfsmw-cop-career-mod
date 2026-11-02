@@ -1,6 +1,6 @@
 #include "race/racer_vehicle.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/RacerVehicle.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/RacerVehicle.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "platform/sdk.hpp"
 
 namespace cpa::nfs
@@ -20,7 +20,7 @@ bool RacerVehicle::IsAvailable()
 
 bool RacerVehicle::CanQueryLoading() const
 {
-    return GameMemory::GetVirtualFunction<bool(NFSMW_THISCALL*)(void*)>(
+    return GameMemory::GetVirtualFunction<bool(NFSMOD_THISCALL*)(void*)>(
                m_vehicle.GetNativeObject(),
                mw05::slot::VehicleLoading
            ) != nullptr;
@@ -28,7 +28,7 @@ bool RacerVehicle::CanQueryLoading() const
 
 bool RacerVehicle::IsLoading() const
 {
-    const auto query = GameMemory::GetVirtualFunction<bool(NFSMW_THISCALL*)(void*)>(
+    const auto query = GameMemory::GetVirtualFunction<bool(NFSMOD_THISCALL*)(void*)>(
         m_vehicle.GetNativeObject(),
         mw05::slot::VehicleLoading
     );
@@ -37,7 +37,7 @@ bool RacerVehicle::IsLoading() const
 
 bool RacerVehicle::Deactivate() const
 {
-    const auto deactivate = GameMemory::GetVirtualFunction<void(NFSMW_THISCALL*)(void*)>(
+    const auto deactivate = GameMemory::GetVirtualFunction<void(NFSMOD_THISCALL*)(void*)>(
         m_vehicle.GetNativeObject(),
         mw05::slot::VehicleDeactivate
     );
@@ -51,7 +51,7 @@ bool RacerVehicle::Deactivate() const
 
 bool RacerVehicle::PrepareForPlacement() const
 {
-    const auto deactivate = GameMemory::GetVirtualFunction<void(NFSMW_THISCALL*)(void*)>(
+    const auto deactivate = GameMemory::GetVirtualFunction<void(NFSMOD_THISCALL*)(void*)>(
         m_vehicle.GetNativeObject(),
         mw05::slot::VehicleDeactivate
     );
@@ -70,14 +70,14 @@ bool RacerVehicle::PlaceAndStart(const Vector3& position, const Vector3& heading
 {
     auto* object = m_vehicle.GetNativeObject();
     void* racer = m_vehicle.FindInterface(mw05::address::function::GetRacerInterfaceHandle);
-    using Start = void(NFSMW_THISCALL*)(void*, int);
-    using Place = bool(NFSMW_THISCALL*)(void*, const Vector3*, const Vector3*);
-    using Action = void(NFSMW_THISCALL*)(void*);
+    using Start = void(NFSMOD_THISCALL*)(void*, int);
+    using Place = bool(NFSMOD_THISCALL*)(void*, const Vector3*, const Vector3*);
+    using Action = void(NFSMOD_THISCALL*)(void*);
     const auto start = GameMemory::GetVirtualFunction<Start>(racer, mw05::slot::RacerStart);
     const auto activate = GameMemory::GetVirtualFunction<Action>(object, mw05::slot::VehicleActivate);
     const auto deactivate = GameMemory::GetVirtualFunction<Action>(object, mw05::slot::VehicleDeactivate);
     const auto place = GameMemory::GetVirtualFunction<Place>(object, mw05::slot::VehicleSetOnGround);
-    const auto speed = GameMemory::GetVirtualFunction<void(NFSMW_THISCALL*)(void*, float)>(
+    const auto speed = GameMemory::GetVirtualFunction<void(NFSMOD_THISCALL*)(void*, float)>(
         object,
         mw05::slot::VehicleSetSpeed
     );

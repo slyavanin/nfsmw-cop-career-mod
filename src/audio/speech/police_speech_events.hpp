@@ -1,6 +1,6 @@
 #pragma once
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Types/PoliceSpeechSpec.h>
+#include <NFSMODSDK/Game.MW05/Types/PoliceSpeechSpec.h>
 
 #include <array>
 #include <cstdint>
@@ -17,8 +17,8 @@ enum class SpeechDelivery : std::uint8_t
     Accepted
 };
 
-using NFSMWSDK::MW05::PoliceSpeechEvent;
-using NFSMWSDK::MW05::PoliceSpeechSpec;
+using NFSMODSDK::MW05::PoliceSpeechEvent;
+using NFSMODSDK::MW05::PoliceSpeechSpec;
 
 const PoliceSpeechSpec& GetPoliceSpeechSpec(PoliceSpeechEvent event);
 const char* GetSpeechDeliveryName(SpeechDelivery result);

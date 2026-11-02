@@ -1,7 +1,7 @@
 #include "world/vehicle_list.hpp"
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 #include <algorithm>
 

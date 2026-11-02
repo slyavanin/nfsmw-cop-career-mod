@@ -1,23 +1,23 @@
 #pragma once
 
-// Binds the separate NFSMWSDK to the mod's namespaces; the SDK itself never includes this header.
-#include <NFSMWSDK/Core/CallingConventions.h>
-#include <NFSMWSDK/Core/CodePatch.h>
-#include <NFSMWSDK/Core/FunctionDetour.h>
-#include <NFSMWSDK/Core/GameMemory.h>
-#include <NFSMWSDK/Core/Memory.h>
-#include <NFSMWSDK/Core/NativeFunction.h>
-#include <NFSMWSDK/Core/X86.h>
-#include <NFSMWSDK/Game.MW05/Types.h>
+// Binds the separate NFSMODSDK to the mod's namespaces; the SDK itself never includes this header.
+#include <NFSMODSDK/Core/CallingConventions.h>
+#include <NFSMODSDK/Core/CodePatch.h>
+#include <NFSMODSDK/Core/FunctionDetour.h>
+#include <NFSMODSDK/Core/GameMemory.h>
+#include <NFSMODSDK/Core/Memory.h>
+#include <NFSMODSDK/Core/NativeFunction.h>
+#include <NFSMODSDK/Core/X86.h>
+#include <NFSMODSDK/Game.MW05/Types.h>
 
-namespace mw05 = NFSMWSDK::MW05;
+namespace mw05 = NFSMODSDK::MW05;
 
 namespace cpa
 {
-namespace native = NFSMWSDK::MW05;
-namespace x86 = NFSMWSDK::x86;
-using NFSMWSDK::CodePatcher;
-using NFSMWSDK::FunctionDetour;
-using NFSMWSDK::GameMemory;
-using NFSMWSDK::NativeFunction;
+namespace native = NFSMODSDK::MW05;
+namespace x86 = NFSMODSDK::x86;
+using NFSMODSDK::CodePatcher;
+using NFSMODSDK::FunctionDetour;
+using NFSMODSDK::GameMemory;
+using NFSMODSDK::NativeFunction;
 } // namespace cpa

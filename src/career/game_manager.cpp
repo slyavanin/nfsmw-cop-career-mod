@@ -1,7 +1,7 @@
 #include "career/game_manager.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/AudioObjects.h>
-#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
+#include <NFSMODSDK/Game.MW05/AudioObjects.h>
+#include <NFSMODSDK/Game.MW05/Abi/MilestoneMenu.h>
 
 namespace cpa::nfs
 {
@@ -48,7 +48,7 @@ bool GManagerView::GetEventMapLocation(std::uint32_t event, float (&position)[2]
     {
         return false;
     }
-    using GetLocation = bool(NFSMW_THISCALL*)(void*, std::uint32_t, float*, std::uint32_t*);
+    using GetLocation = bool(NFSMOD_THISCALL*)(void*, std::uint32_t, float*, std::uint32_t*);
     return GameMemory::GetRebasedFunction<GetLocation>(Profile::EventMapLocation)(m_career, event, position, &district);
 }
 
@@ -61,7 +61,7 @@ std::uint32_t GManagerView::GetBountyEvent(unsigned index) const
     {
         return 0u;
     }
-    using GetEvent = std::uint32_t(NFSMW_THISCALL*)(native::GManager*, unsigned);
+    using GetEvent = std::uint32_t(NFSMOD_THISCALL*)(native::GManager*, unsigned);
     return GameMemory::GetRebasedFunction<GetEvent>(Profile::BountyEvent)(m_career, index);
 }
 
@@ -74,7 +74,7 @@ bool GManagerView::RelocateToEvent(std::uint32_t event, bool startPursuit) const
     {
         return false;
     }
-    using Relocate = bool(NFSMW_THISCALL*)(native::GManager*, std::uint32_t, bool);
+    using Relocate = bool(NFSMOD_THISCALL*)(native::GManager*, std::uint32_t, bool);
     return GameMemory::GetRebasedFunction<Relocate>(Profile::RelocateToEvent)(m_career, event, startPursuit);
 }
 

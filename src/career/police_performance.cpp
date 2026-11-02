@@ -1,5 +1,5 @@
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/VehiclePerformance.h>
+#include <NFSMODSDK/Game.MW05/Abi/VehiclePerformance.h>
 #include "career/police_performance.hpp"
 #include "game/game.hpp"
 #include "ui/frontend/frontend_database.hpp"
@@ -113,7 +113,7 @@ std::size_t CPolicePerformance::GetRequiredRank(nfs::PerformancePartType type, i
     return m_configuration.rankIndices[static_cast<std::size_t>(type)][level - 1];
 }
 
-bool NFSMW_FASTCALL CPolicePerformance::IsPartLocked(
+bool NFSMOD_FASTCALL CPolicePerformance::IsPartLocked(
     native::CarCustomizeManager* manager,
     void*,
     native::SelectablePart* part,
@@ -136,11 +136,11 @@ bool NFSMW_FASTCALL CPolicePerformance::IsPartLocked(
         const auto& rank = PoliceCareerProgression::GetRanks()[self.GetRequiredRank(type, level)];
         return g_pGame->pCareer->GetPoliceCareerProfile().GetState().nExperience < rank.experienceRequired;
     }
-    using Original = bool(NFSMW_THISCALL*)(void*, void*, int);
+    using Original = bool(NFSMOD_THISCALL*)(void*, void*, int);
     return reinterpret_cast<Original>(self.m_locked.trampoline)(manager, part, nativeLevel);
 }
 
-std::uint32_t NFSMW_FASTCALL CPolicePerformance::UnlockHash(
+std::uint32_t NFSMOD_FASTCALL CPolicePerformance::UnlockHash(
     native::CarCustomizeManager* manager,
     void*,
     int menu,
@@ -153,7 +153,7 @@ std::uint32_t NFSMW_FASTCALL CPolicePerformance::UnlockHash(
     {
         return rankTextBase + static_cast<std::uint32_t>(self.GetRequiredRank(type, level));
     }
-    using Original = std::uint32_t(NFSMW_THISCALL*)(void*, int, int);
+    using Original = std::uint32_t(NFSMOD_THISCALL*)(void*, int, int);
     return reinterpret_cast<Original>(self.m_unlockHash.trampoline)(manager, menu, level);
 }
 

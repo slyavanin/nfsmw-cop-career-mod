@@ -2,8 +2,8 @@
 
 #include <cstring>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::nfs
 {
@@ -16,8 +16,8 @@ bool CopSpawnService::Enqueue(
 ) const
 {
     using namespace mw05::profile;
-    using CopSpawnServiceResetFn = void(NFSMW_THISCALL*)(void*, bool);
-    using CopSpawnServiceEnqueueFn = void(NFSMW_THISCALL*)(
+    using CopSpawnServiceResetFn = void(NFSMOD_THISCALL*)(void*, bool);
+    using CopSpawnServiceEnqueueFn = void(NFSMOD_THISCALL*)(
         void*,
         const Vector3*,
         const Vector3*,

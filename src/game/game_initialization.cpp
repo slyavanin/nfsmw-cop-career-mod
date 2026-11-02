@@ -1,4 +1,5 @@
 #include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Addresses.h>
 #include "game/game.hpp"
 #include "platform/logger.hpp"
 #include "career/frontend/police_milestones.hpp"
@@ -10,7 +11,7 @@
 #include "race/frontend/race_results.hpp"
 #include "ui/frontend/pause_menu.hpp"
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include "platform/runtime_constants.hpp"
 
 namespace cpa
@@ -81,7 +82,7 @@ DWORD CGame::Initialize()
 
 bool CGame::InitializePlatform()
 {
-    pPlatform->pMemory->Initialize(GetModuleHandleA(nullptr));
+    pPlatform->pMemory->Initialize(GetModuleHandleA(nullptr), mw05::address::PreferredImageBase);
     pPlatform->LoadConfiguration();
     pPlatform->ValidateRacerHeatCapability();
     NFSLogAlways(mw05::profile::kBuildId);

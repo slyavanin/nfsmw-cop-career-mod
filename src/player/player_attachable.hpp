@@ -2,7 +2,7 @@
 #include "platform/sdk.hpp"
 
 
-#include <NFSMWSDK/Game.MW05/VirtualSlots.h>
+#include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 
 #include <array>
 #include <cstddef>
@@ -30,10 +30,10 @@ public:
     std::size_t GetActivityCount() const;
 
 private:
-    static void* NFSMW_THISCALL DestroyNative(PlayerAttachableAdapter* self, unsigned flags);
-    static bool NFSMW_THISCALL AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
-    static bool NFSMW_THISCALL DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
-    static bool NFSMW_THISCALL ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity);
+    static void* NFSMOD_THISCALL DestroyNative(PlayerAttachableAdapter* self, unsigned flags);
+    static bool NFSMOD_THISCALL AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
+    static bool NFSMOD_THISCALL DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
+    static bool NFSMOD_THISCALL ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity);
     static std::array<void*, mw05::slot::AttachableVirtualCount>& GetNativeVtable();
 
 public:

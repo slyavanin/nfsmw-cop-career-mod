@@ -1,6 +1,6 @@
 #pragma once
-#include <NFSMWSDK/Game.MW05/Types/VehiclePaintDescription.h>
-#include <NFSMWSDK/Game.MW05/Types/PoliceSpeechSpec.h>
+#include <NFSMODSDK/Game.MW05/Types/VehiclePaintDescription.h>
+#include <NFSMODSDK/Game.MW05/Types/PoliceSpeechSpec.h>
 #include "platform/sdk.hpp"
 #include "audio/speech/sound_ai_enums.hpp"
 #include "core/vector3.hpp"
@@ -9,10 +9,10 @@
 
 namespace cpa::nfs
 {
-using NFSMWSDK::MW05::PoliceSpeechSpec;
+using NFSMODSDK::MW05::PoliceSpeechSpec;
 class EAXCopView;
 
-using NFSMWSDK::MW05::VehiclePaintDescription;
+using NFSMODSDK::MW05::VehiclePaintDescription;
 
 // Borrowed Speech::SoundAI primary and its secondary Sim::IActivity.
 class SoundAIView final

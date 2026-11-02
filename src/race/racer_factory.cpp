@@ -1,8 +1,8 @@
 #include "race/racer_factory.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/RacerFactory.h>
+#include <NFSMODSDK/Game.MW05/Abi/RacerFactory.h>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Types/VehicleParams.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Types/VehicleParams.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include <cmath>
 
 namespace cpa::nfs
@@ -95,9 +95,9 @@ RacerCreationResult RacerFactory::Create(
     // customization is null; 68995D skips MatchPerformance when it is null.
     params.customization = useStockSetup ? nullptr : customization.GetNativeObject();
     params.performance = useStockSetup ? nullptr : &performance;
-    ResolveNativeAddress<void(NFSMW_CDECL*)(void*)>(Profile::InitVehicleParamType)(&params);
+    ResolveNativeAddress<void(NFSMOD_CDECL*)(void*)>(Profile::InitVehicleParamType)(&params);
     result.simable = ISimableView(
-        ResolveNativeAddress<native::ISimable*(NFSMW_CDECL*)(SimParam)>(Profile::ConstructVehicle)(params.base)
+        ResolveNativeAddress<native::ISimable*(NFSMOD_CDECL*)(SimParam)>(Profile::ConstructVehicle)(params.base)
     );
     result.status = result.simable.IsValid() && result.simable.GetVehicle().IsValid()
                         ? RacerCreationStatus::Created

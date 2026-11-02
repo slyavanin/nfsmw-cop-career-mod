@@ -1,6 +1,6 @@
 #include "ui/feng/fe_object.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include <cmath>
 
 namespace cpa::nfs
@@ -12,7 +12,7 @@ bool FEObjectView::IsValid() const
 
 FEObjectView FEObjectView::Clone(bool copyChildren) const
 {
-    using Clone = native::FEObject*(NFSMW_THISCALL*)(native::FEObject*, bool);
+    using Clone = native::FEObject*(NFSMOD_THISCALL*)(native::FEObject*, bool);
     const auto clone = IsValid()
                            ? GameMemory::GetExecutableVirtualFunction<Clone>(m_object, mw05::slot::FEObjectClone)
                            : nullptr;
@@ -37,7 +37,7 @@ void FEObjectView::ClearCachedObject() const
 
 bool FEObjectView::SetVisible(bool visible) const
 {
-    using Set = void(NFSMW_CDECL*)(void*);
+    using Set = void(NFSMOD_CDECL*)(void*);
     const auto set = GameMemory::GetRebasedFunction<Set>(
         visible ? mw05::address::function::FEngShowObject : mw05::address::function::FEngHideObject
     );
@@ -51,7 +51,7 @@ bool FEObjectView::SetVisible(bool visible) const
 
 bool FEObjectView::SetTexture(std::uint32_t hash) const
 {
-    using Set = void(NFSMW_CDECL*)(void*, std::uint32_t);
+    using Set = void(NFSMOD_CDECL*)(void*, std::uint32_t);
     const auto call = GameMemory::GetRebasedFunction<Set>(mw05::address::function::FEngSetObjectTexture);
     if (!IsValid() || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)))
     {
@@ -64,7 +64,7 @@ bool FEObjectView::SetTexture(std::uint32_t hash) const
 bool FEObjectView::SetColor(std::uint32_t color) const
 {
     void* object = m_object;
-    using SetColor = void(NFSMW_CDECL*)(void*, std::uint32_t);
+    using SetColor = void(NFSMOD_CDECL*)(void*, std::uint32_t);
     const auto setColor = reinterpret_cast<SetColor>(GameMemory::Rebase(mw05::address::function::SetUiObjectColor));
     if (!GameMemory::IsReadable(object, sizeof(void*)) || !GameMemory::IsExecutableAddress(
             reinterpret_cast<const void*>(setColor)
@@ -109,7 +109,7 @@ bool FEObjectView::SetTransform(float x, float y, float scaleX, float scaleY) co
     {
         return false;
     }
-    using Set = void(NFSMW_CDECL*)(void*, float, float);
+    using Set = void(NFSMOD_CDECL*)(void*, float, float);
     const auto size = reinterpret_cast<Set>(GameMemory::Rebase(mw05::address::function::FEngSetObjectSize));
     const auto center = reinterpret_cast<Set>(GameMemory::Rebase(mw05::address::function::FEngSetObjectCenter));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(size)) || !GameMemory::IsExecutableAddress(

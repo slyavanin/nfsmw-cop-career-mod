@@ -1,7 +1,7 @@
 #include "ui/feng/feng_screen_metadata.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/FEngResource.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/FEngResource.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {

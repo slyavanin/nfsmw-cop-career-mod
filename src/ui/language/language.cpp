@@ -1,9 +1,9 @@
-#include <NFSMWSDK/Game.MW05/Abi/Language.h>
+#include <NFSMODSDK/Game.MW05/Abi/Language.h>
 #include "ui/language/language.hpp"
 
 #include <cstring>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -34,7 +34,7 @@ const char* CGameLanguage::FindText(std::uint32_t hash, void* nativeContext) con
     {
         return nullptr;
     }
-    using Lookup = const char*(NFSMW_FASTCALL*)(void*, std::uint32_t);
+    using Lookup = const char*(NFSMOD_FASTCALL*)(void*, std::uint32_t);
     return reinterpret_cast<Lookup>(const_cast<void*>(address))(nativeContext, hash);
 }
 
@@ -67,7 +67,7 @@ const char* CGameLanguage::FindNativeText(std::uint32_t hash)
     }
     // Hash in EDX, unused ECX, char* result in EAX. The trampoline copies
     // complete original instructions, then resumes after the patched entry.
-    using Lookup = const char*(NFSMW_FASTCALL*)(void*, std::uint32_t);
+    using Lookup = const char*(NFSMOD_FASTCALL*)(void*, std::uint32_t);
     const char* text = reinterpret_cast<Lookup>(const_cast<void*>(address))(nullptr, hash);
     return GameMemory::IsReadable(text, 1u) && *text ? text : nullptr;
 }
@@ -105,7 +105,7 @@ bool CGameLanguage::EncodeText(const wchar_t* text, char* buffer, int capacity) 
     {
         return false;
     }
-    using Encode = bool(NFSMW_CDECL*)(char*, int, const wchar_t*);
+    using Encode = bool(NFSMOD_CDECL*)(char*, int, const wchar_t*);
     const auto encode = GameMemory::GetRebasedFunction<Encode>(mw05::address::function::EncodeFrontendText);
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(encode)))
     {

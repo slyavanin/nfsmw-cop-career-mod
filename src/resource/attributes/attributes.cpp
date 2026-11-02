@@ -1,8 +1,8 @@
 #include "resource/attributes/attributes.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/Abi/CarModelAttributes.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/Abi/CarModelAttributes.h>
 
 namespace cpa::nfs
 {
@@ -14,7 +14,7 @@ AttributeCollectionView AttributeCollectionView::Find(std::uint32_t type, std::u
     {
         return AttributeCollectionView{};
     }
-    using FindCollection = native::AttributeCollection*(NFSMW_CDECL*)(std::uint32_t, std::uint32_t);
+    using FindCollection = native::AttributeCollection*(NFSMOD_CDECL*)(std::uint32_t, std::uint32_t);
     return AttributeCollectionView(
         reinterpret_cast<native::AttributeCollection*>(GameMemory::GetRebasedFunction<FindCollection>(
             mw05::address::function::AttribFindCollection
@@ -57,7 +57,7 @@ bool AttributeInstanceView::AssignCollection(AttributeCollectionView collection)
     {
         return false;
     }
-    using Assign = void(NFSMW_THISCALL*)(native::AttributeInstance*, native::AttributeCollection*);
+    using Assign = void(NFSMOD_THISCALL*)(native::AttributeInstance*, native::AttributeCollection*);
     GameMemory::GetRebasedFunction<Assign>(mw05::address::function::AttribAssignCollection)(
         m_object,
         collection.GetNativeObject()
@@ -74,7 +74,7 @@ const std::uint32_t* AttributeInstanceView::Get(std::uint32_t key, unsigned inde
     {
         return nullptr;
     }
-    using GetAttribute = const std::uint32_t*(NFSMW_THISCALL*)(native::AttributeInstance*, std::uint32_t, unsigned);
+    using GetAttribute = const std::uint32_t*(NFSMOD_THISCALL*)(native::AttributeInstance*, std::uint32_t, unsigned);
     return GameMemory::GetRebasedFunction<GetAttribute>(mw05::address::function::AttributeGet)(m_object, key, index);
 }
 } // namespace cpa::nfs

@@ -2,8 +2,8 @@
 
 #include <cstring>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/Activity.h>
-#include <NFSMWSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Abi/Activity.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
 
 namespace cpa::nfs
 {
@@ -48,7 +48,7 @@ bool GActivityView::IsValid() const
     return Resolve(m_activityKey) != nullptr;
 }
 
-bool GActivityView::NotifyRacePlacement(NFSMWSDK::MW05::ISimable* racer, int placement) const
+bool GActivityView::NotifyRacePlacement(NFSMODSDK::MW05::ISimable* racer, int placement) const
 {
     const auto address = GameMemory::Rebase(mw05::address::function::NotifyRacePlacement);
     if (placement < 1 || !GameMemory::IsReadable(racer, 12u) || !Matches(

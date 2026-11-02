@@ -9,7 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include <NFSMWSDK/Game.MW05/InterfaceSlots.h>
+#include <NFSMODSDK/Game.MW05/InterfaceSlots.h>
 
 namespace cpa::nfs
 {
@@ -19,8 +19,8 @@ namespace cpa::nfs
 struct PursuitRuntimeState
 {
     PursuitStatus status = PursuitStatus::Unknown;
-    NFSMWSDK::MW05::AITarget* target = nullptr;
-    NFSMWSDK::MW05::ISimable* targetSimable = nullptr;
+    NFSMODSDK::MW05::AITarget* target = nullptr;
+    NFSMODSDK::MW05::ISimable* targetSimable = nullptr;
     int currentLevel = 0;
     int copCount = 0;
     int fullyEngagedCopCount = 0;
@@ -84,14 +84,14 @@ constexpr bool IsCompletedPursuit(PursuitStatus status, bool perpetratorBusted)
 class IPursuitView final
 {
 public:
-    using NativeType = NFSMWSDK::MW05::IPursuit;
+    using NativeType = NFSMODSDK::MW05::IPursuit;
     IPursuitView() = default;
     explicit IPursuitView(NativeType* pNativePursuit);
 
     bool IsValid() const;
     NativeType* GetNativeObject() const;
     CAITarget GetTarget() const;
-    NFSMWSDK::MW05::ISimable* GetTargetSimable() const;
+    NFSMODSDK::MW05::ISimable* GetTargetSimable() const;
     PursuitFormation GetFormationType() const;
     bool IsCollapseActive() const;
     int GetNumCops() const;

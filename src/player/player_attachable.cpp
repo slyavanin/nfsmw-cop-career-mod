@@ -1,6 +1,6 @@
 #include "platform/sdk.hpp"
 #include "player/player_attachable.hpp"
-#include <NFSMWSDK/Game.MW05/VirtualSlots.h>
+#include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 
 #include <algorithm>
 
@@ -75,22 +75,22 @@ std::size_t PlayerAttachableAdapter::GetActivityCount() const
     return activityCount_;
 }
 
-void* NFSMW_THISCALL PlayerAttachableAdapter::DestroyNative(PlayerAttachableAdapter* self, unsigned)
+void* NFSMOD_THISCALL PlayerAttachableAdapter::DestroyNative(PlayerAttachableAdapter* self, unsigned)
 {
     return self;
 }
 
-bool NFSMW_THISCALL PlayerAttachableAdapter::AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
+bool NFSMOD_THISCALL PlayerAttachableAdapter::AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->AttachActivity(activity);
 }
 
-bool NFSMW_THISCALL PlayerAttachableAdapter::DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
+bool NFSMOD_THISCALL PlayerAttachableAdapter::DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->DetachActivity(activity);
 }
 
-bool NFSMW_THISCALL PlayerAttachableAdapter::ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity)
+bool NFSMOD_THISCALL PlayerAttachableAdapter::ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->ContainsActivity(activity);
 }

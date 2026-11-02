@@ -1,12 +1,12 @@
 #include "career/sms_context.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using QueueFn = void(NFSMW_THISCALL*)(native::SmsContext*, unsigned);
+using QueueFn = void(NFSMOD_THISCALL*)(native::SmsContext*, unsigned);
 }
 
 SmsContextView SmsContextView::Get()

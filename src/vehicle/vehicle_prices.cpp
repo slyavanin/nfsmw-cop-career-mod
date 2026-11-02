@@ -1,7 +1,7 @@
 #include "vehicle/vehicle_prices.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/GarageHooks.h>
-#include <NFSMWSDK/Game.MW05/Abi/VehicleCustomization.h>
+#include <NFSMODSDK/Game.MW05/Abi/GarageHooks.h>
+#include <NFSMODSDK/Game.MW05/Abi/VehicleCustomization.h>
 
 namespace cpa::nfs
 {
@@ -10,10 +10,10 @@ namespace
 FunctionDetour carPriceHook, partPriceHook;
 VehiclePrices::CarPriceOverride carPriceOverride = nullptr;
 VehiclePrices::PartPriceOverride partPriceOverride = nullptr;
-using CarPriceFn = std::uint32_t(NFSMW_THISCALL*)(native::FECarRecord*);
-using PartPriceFn = int(NFSMW_THISCALL*)(native::CarCustomizeManager*, const native::SelectablePart*);
+using CarPriceFn = std::uint32_t(NFSMOD_THISCALL*)(native::FECarRecord*);
+using PartPriceFn = int(NFSMOD_THISCALL*)(native::CarCustomizeManager*, const native::SelectablePart*);
 
-std::uint32_t NFSMW_FASTCALL GetCarPrice(native::FECarRecord* record, void*)
+std::uint32_t NFSMOD_FASTCALL GetCarPrice(native::FECarRecord* record, void*)
 {
     std::uint32_t price = 0;
     if (carPriceOverride && carPriceOverride(CarRecordView(record), price))
@@ -23,7 +23,7 @@ std::uint32_t NFSMW_FASTCALL GetCarPrice(native::FECarRecord* record, void*)
     return reinterpret_cast<CarPriceFn>(carPriceHook.trampoline)(record);
 }
 
-int NFSMW_FASTCALL GetPartPrice(native::CarCustomizeManager* manager, void*, const native::SelectablePart* part)
+int NFSMOD_FASTCALL GetPartPrice(native::CarCustomizeManager* manager, void*, const native::SelectablePart* part)
 {
     int price = 0;
     if (partPriceOverride && partPriceOverride(

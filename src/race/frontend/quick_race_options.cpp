@@ -1,10 +1,10 @@
 #include "game/game.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/QuickRaceOptions.h>
+#include <NFSMODSDK/Game.MW05/Abi/QuickRaceOptions.h>
 #include "race/frontend/quick_race_options.hpp"
 
 #include "platform/sdk.hpp"
 #include "ui/frontend/frontend_database.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 #include <cstring>
 
@@ -53,13 +53,13 @@ bool CQuickRaceOptions::Install(void (*populate)(void* screen))
     return true;
 }
 
-void NFSMW_FASTCALL CQuickRaceOptions::Select(void* screen, void*, int index)
+void NFSMOD_FASTCALL CQuickRaceOptions::Select(void* screen, void*, int index)
 {
     if (s_instance && FrontendDatabaseView::Get().IsOfflineQuickRace())
     {
         s_instance->m_populate(screen);
     }
-    ResolveNativeAddress<void(NFSMW_THISCALL*)(void*, int)>(qr::SelectOption)(screen, index);
+    ResolveNativeAddress<void(NFSMOD_THISCALL*)(void*, int)>(qr::SelectOption)(screen, index);
 }
 
 CQuickRaceOptions* CQuickRaceOptions::s_instance = nullptr;

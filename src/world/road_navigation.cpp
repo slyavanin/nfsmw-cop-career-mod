@@ -1,6 +1,6 @@
 #include "world/road_navigation.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/RoadNavigation.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/RoadNavigation.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "platform/sdk.hpp"
 
 namespace cpa::nfs
@@ -21,25 +21,25 @@ bool RoadNavigation::IsAvailable()
 
 RoadNavigation::RoadNavigation()
 {
-    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*)>(Profile::Construct)(m_storage);
+    GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*)>(Profile::Construct)(m_storage);
     mw05::GetField<int>(m_storage, Profile::Type) = Profile::DirectionMode;
 }
 
 RoadNavigation::~RoadNavigation()
 {
-    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*)>(Profile::Destroy)(m_storage);
+    GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*)>(Profile::Destroy)(m_storage);
 }
 
 bool RoadNavigation::Initialize(const Vector3& position, const Vector3& heading)
 {
-    using Init = void(NFSMW_THISCALL*)(void*, const Vector3*, const Vector3*, bool, float);
+    using Init = void(NFSMOD_THISCALL*)(void*, const Vector3*, const Vector3*, bool, float);
     GameMemory::GetRebasedFunction<Init>(Profile::Initialize)(m_storage, &position, &heading, false, 1.0f);
     return IsValid();
 }
 
 void RoadNavigation::Advance(float distance, const Vector3& heading)
 {
-    using Advance = void(NFSMW_THISCALL*)(void*, float, const Vector3*, float);
+    using Advance = void(NFSMOD_THISCALL*)(void*, float, const Vector3*, float);
     GameMemory::GetRebasedFunction<Advance>(Profile::Advance)(m_storage, distance, &heading, 0.0f);
 }
 

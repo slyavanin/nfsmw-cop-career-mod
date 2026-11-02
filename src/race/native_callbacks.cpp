@@ -10,22 +10,22 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-void NFSMW_THISCALL CPlatformSystem::HookRacerBustedUpdateRanks(native::GRaceStatus* nativeStatus)
+void NFSMOD_THISCALL CPlatformSystem::HookRacerBustedUpdateRanks(native::GRaceStatus* nativeStatus)
 {
     g_pGame->pRace->OnRacerBustedUpdateRanks(nativeStatus);
 }
 
-void NFSMW_CDECL CPlatformSystem::HookKnockoutRacer(native::ISimable* racerSimable)
+void NFSMOD_CDECL CPlatformSystem::HookKnockoutRacer(native::ISimable* racerSimable)
 {
     g_pGame->pRace->OnKnockoutRacer(racerSimable);
 }
 
-int NFSMW_CDECL CPlatformSystem::HookNotifyRaceFinished(native::ISimable* racerSimable)
+int NFSMOD_CDECL CPlatformSystem::HookNotifyRaceFinished(native::ISimable* racerSimable)
 {
     return g_pGame->pRace->OnNotifyRaceFinished(racerSimable);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookRacerDriveTaskUpdate(void* task, float dt)
+void NFSMOD_THISCALL CPlatformSystem::HookRacerDriveTaskUpdate(void* task, float dt)
 {
     g_pGame->pPursuit->OnRacerDriveTaskUpdate(task, dt);
 }

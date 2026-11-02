@@ -47,12 +47,12 @@ bool CPolicePlayer::IsBoundTo(const CVehicle& vehicle) const
     return m_vehicle.IsSame(vehicle);
 }
 
-NFSMWSDK::MW05::ISimable* CPolicePlayer::GetSimable() const
+NFSMODSDK::MW05::ISimable* CPolicePlayer::GetSimable() const
 {
     return m_vehicle.GetNativeSimable();
 }
 
-NFSMWSDK::MW05::IVehicle* CPolicePlayer::GetVehicle() const
+NFSMODSDK::MW05::IVehicle* CPolicePlayer::GetVehicle() const
 {
     return m_vehicle.GetNativeVehicle();
 }

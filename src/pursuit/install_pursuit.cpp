@@ -1,12 +1,12 @@
-#include <NFSMWSDK/Game.MW05/Abi/PursuitHooks.h>
+#include <NFSMODSDK/Game.MW05/Abi/PursuitHooks.h>
 #include "platform/logger.hpp"
 #include "platform/sdk.hpp"
 #include "game/game_hook_installer.hpp"
 
 #include <cstring>
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/Abi/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/Abi/Pursuit.h>
 
 namespace cpa::hooks
 {

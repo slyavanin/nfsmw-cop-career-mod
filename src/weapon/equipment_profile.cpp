@@ -4,8 +4,8 @@
 #include "game/game.hpp"
 #include "core/serializer.hpp"
 #include "platform/save_game_file.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/Equipment.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/Equipment.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "ui/frontend/frontend_database.hpp"
 #include <cstring>
 
@@ -285,7 +285,7 @@ EquipmentPurchase CEquipmentProfile::ApplyChanges(const EquipmentCar& car, const
         car.car.customizationHandle, car.car.careerHandle, std::move(tiers)};
     if (target->tiers.empty()) *target = {};
     auto* profile = nfs::FrontendDatabaseView::Get().GetUserProfile().GetNativeObject();
-    using Debit = void(NFSMW_THISCALL*)(void*, std::uint32_t);
+    using Debit = void(NFSMOD_THISCALL*)(void*, std::uint32_t);
     if (price) GameMemory::GetRebasedFunction<Debit>(mw05::abi::equipment::DebitCash)(
         reinterpret_cast<std::uint8_t*>(profile) + mw05::abi::equipment::ProfileMoney, static_cast<std::uint32_t>(price));
     m_entries.swap(entries);

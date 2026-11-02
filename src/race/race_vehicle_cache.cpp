@@ -1,6 +1,6 @@
-#include <NFSMWSDK/Game.MW05/Abi/RaceVehicleCache.h>
+#include <NFSMODSDK/Game.MW05/Abi/RaceVehicleCache.h>
 #include "race/race_vehicle_cache.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "platform/sdk.hpp"
 
 namespace cpa::nfs
@@ -14,13 +14,13 @@ enum class CacheDecision : int
     Want = 0
 };
 
-int NFSMW_FASTCALL Query(void* self, void*, native::IVehicle* vehicle, void* requester)
+int NFSMOD_FASTCALL Query(void* self, void*, native::IVehicle* vehicle, void* requester)
 {
     if (retainVehicle && retainVehicle(IVehicleView(vehicle)))
     {
         return static_cast<int>(CacheDecision::Want);
     }
-    using QueryFn = int(NFSMW_THISCALL*)(void*, void*, void*);
+    using QueryFn = int(NFSMOD_THISCALL*)(void*, void*, void*);
     return GameMemory::GetRebasedFunction<QueryFn>(mw05::address::function::QueryRaceVehicleCache)(
         self,
         vehicle,

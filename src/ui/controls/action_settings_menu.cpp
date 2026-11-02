@@ -1,8 +1,8 @@
 #include "ui/controls/action_settings_menu.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/ActionRegistry.h>
+#include <NFSMODSDK/Game.MW05/Abi/ActionRegistry.h>
 #include "action/action_hooks.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/ActionSettingsFunctions.h>
+#include <NFSMODSDK/Game.MW05/Abi/ActionSettingsFunctions.h>
 
 namespace cpa::nfs
 {
@@ -58,6 +58,6 @@ void ActionSettingsMenuView::Redraw() const
 {
     auto* list = static_cast<std::uint8_t*>(m_screen) + kMenuList;
     auto** vtable = GetField<void**>(list, 0);
-    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(vtable[kMenuRedrawSlot])(list);
+    reinterpret_cast<void(NFSMOD_THISCALL*)(void*)>(vtable[kMenuRedrawSlot])(list);
 }
 } // namespace cpa::nfs

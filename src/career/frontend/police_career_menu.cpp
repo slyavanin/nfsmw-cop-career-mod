@@ -1,15 +1,15 @@
 #include "ui/frontend/frontend_database.hpp"
 #include "platform/logger.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/Language.h>
-#include <NFSMWSDK/Game.MW05/Abi/CareerMenu.h>
+#include <NFSMODSDK/Game.MW05/Abi/Language.h>
+#include <NFSMODSDK/Game.MW05/Abi/CareerMenu.h>
 #include "career/frontend/police_career_menu.hpp"
 #include "game/game.hpp"
 
 #include <cstddef>
 #include "career/career_constants.hpp"
-#include <NFSMWSDK/Game.MW05/Constants.h>
-#include <NFSMWSDK/Game.MW05/Layouts.h>
-#include <NFSMWSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Layouts.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
 #include "career/frontend/police_garage.hpp"
 
 #include <windows.h>
@@ -25,7 +25,7 @@
 #include "ui/feng/feng_package.hpp"
 #include "ui/dialogs/frontend_dialog.hpp"
 #include "resource/lzc_resource_loader.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::career
 {
@@ -495,7 +495,7 @@ bool CPoliceCareerMenu::OpenPoliceMotorPool()
     auto** const pManager = reinterpret_cast<void**>(g_pGame->pPlatform->pMemory->Rebase(
         mw05::address::global::FEngManager
     ));
-    using TSwitchScreen = void(NFSMW_THISCALL*)(
+    using TSwitchScreen = void(NFSMOD_THISCALL*)(
         void* pManager,
         const char* szPackageName,
         std::uint32_t nParam1,
@@ -820,7 +820,7 @@ void CPoliceCareerMenu::RefreshLocalizedText()
     {
         return;
     }
-    using TEncode = bool(NFSMW_CDECL*)(char*, int, const wchar_t*);
+    using TEncode = bool(NFSMOD_CDECL*)(char*, int, const wchar_t*);
     const auto encode = reinterpret_cast<TEncode>(g_pGame->pPlatform->pMemory->Rebase(kEncodeFrontendText));
     for (const auto& text : texts)
     {

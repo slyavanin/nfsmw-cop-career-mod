@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <NFSMWSDK/Game.MW05/Types/CarSelectNode.h>
+#include <NFSMODSDK/Game.MW05/Types/CarSelectNode.h>
 
 namespace cpa::nfs
 {

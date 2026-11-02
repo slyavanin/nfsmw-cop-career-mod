@@ -3,7 +3,7 @@
 #include "platform/sdk.hpp"
 
 #include "core/vector3.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/racer_heat_controller.hpp"
 #include "pursuit/pursuit_target.hpp"

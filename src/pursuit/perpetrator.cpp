@@ -4,7 +4,7 @@
 #include <cstdint>
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "vehicle/vehicle.hpp"
 
 namespace cpa::nfs
@@ -13,10 +13,10 @@ namespace
 {
 constexpr float kHeatUpdateTolerance = 0.01f;
 
-using TGetHeat = float(NFSMW_THISCALL*)(native::IPerpetrator*);
-using TSetHeat = void(NFSMW_THISCALL*)(native::IPerpetrator*, float);
+using TGetHeat = float(NFSMOD_THISCALL*)(native::IPerpetrator*);
+using TSetHeat = void(NFSMOD_THISCALL*)(native::IPerpetrator*, float);
 template <typename Profile>
-using TGetProfile = Profile*(NFSMW_THISCALL*)(native::IPerpetrator*);
+using TGetProfile = Profile*(NFSMOD_THISCALL*)(native::IPerpetrator*);
 } // namespace
 
 IPerpetratorView::IPerpetratorView() = default;

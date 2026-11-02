@@ -421,6 +421,8 @@ using them.
 ## Build
 
 For JetBrains Rider on Linux, see [the Rider setup guide](docs/RIDER.md).
+NFSMODSDK is a submodule: after cloning run `git submodule update --init`.
+
 The shared `CMakePresets.json` provides Windows x86 Debug and Release profiles.
 
 Install an i686 MinGW compiler, then run:
@@ -546,13 +548,13 @@ lifecycle and the rules for adding further archives.
   audio, and HUD components in their corresponding `types` directories.
 - The classes in `src/nfs` adapt native interfaces and services to the mod.
   Public compatibility facades have been replaced by typed views; supported-build
-  metadata lives in `sdk/NFSMWSDK/Game.MW05`. Police Career integration lives in `src/career`.
+  metadata lives in `external/NFSMODSDK/Game.MW05`. Police Career integration lives in `src/career`.
 - `CPlayerBarrierFilter::Apply(const ISimableView&)` and `Restore(const ISimableView&)`
   manage the player's barrier exclusion bit on the gameplay thread. Both guard
   native access with the executable profile; `Apply` returns false when the
   profile or live collision objects are unavailable. Pass the current player
   again on restoration so an old world pointer is never dereferenced. Collision
-  addresses, slots and layouts live in `sdk/NFSMWSDK/Game.MW05`, with byte signatures
+  addresses, slots and layouts live in `external/NFSMODSDK/Game.MW05`, with byte signatures
   in `ExecutableProfile.h`.
 - `GameMemory`, `SettingsLoader`, `Logger`, and `CodePatcher` encapsulate
   process memory, configuration, diagnostics, and guarded executable writes.

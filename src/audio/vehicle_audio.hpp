@@ -1,7 +1,7 @@
 #pragma once
 #include "platform/sdk.hpp"
 
-#include <NFSMWSDK/Game.MW05/AudioObjects.h>
+#include <NFSMODSDK/Game.MW05/AudioObjects.h>
 
 namespace cpa::nfs
 {

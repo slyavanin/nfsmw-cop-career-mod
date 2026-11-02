@@ -1,5 +1,5 @@
 #include "race/racer_catchup.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/RacerCatchup.h>
+#include <NFSMODSDK/Game.MW05/Abi/RacerCatchup.h>
 
 #include "platform/sdk.hpp"
 #include "game/game.hpp"
@@ -19,7 +19,7 @@ using Profile = mw05::abi::RacerCatchup;
 // GetShortcutSkill adds [IVehicleAI+76C] to that same base. GetCatchupCheat
 // consumes the same skill pair through ICheater+40/+3C. All return in ST(0),
 // take only ECX and end with RET (409379/409381, 433429/433431, 4093DC/4093F8).
-using GetRating = float(NFSMW_THISCALL*)(void*);
+using GetRating = float(NFSMOD_THISCALL*)(void*);
 
 float CalculateWithoutCatchup(void* nativeInterface, std::uintptr_t address, std::size_t correctionOffset)
 {
@@ -43,17 +43,17 @@ float CalculateWithoutCatchup(void* nativeInterface, std::uintptr_t address, std
     return result;
 }
 
-float NFSMW_THISCALL GetSkill(void* ai)
+float NFSMOD_THISCALL GetSkill(void* ai)
 {
     return CalculateWithoutCatchup(ai, Profile::GetSkill, Profile::AiGlueSkill);
 }
 
-float NFSMW_THISCALL GetShortcutSkill(void* ai)
+float NFSMOD_THISCALL GetShortcutSkill(void* ai)
 {
     return CalculateWithoutCatchup(ai, Profile::GetShortcutSkill, Profile::AiGlueOutput);
 }
 
-float NFSMW_THISCALL GetCatchupCheat(void* cheater)
+float NFSMOD_THISCALL GetCatchupCheat(void* cheater)
 {
     return CalculateWithoutCatchup(cheater, Profile::GetCatchupCheat, Profile::CheaterGlueSkill);
 }

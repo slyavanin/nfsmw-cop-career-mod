@@ -1,24 +1,26 @@
 # Компонентная архитектура
 
 Адреса, смещения вторичных интерфейсов и машинные сигнатуры относятся к поддерживаемому
-`speed.exe` и находятся в `sdk/NFSMWSDK/Game.MW05/`.
+`speed.exe` и находятся в `external/NFSMODSDK/Game.MW05/`.
 
 ## Разделение SDK и мода
 
-Нативные контракты лежат в отдельном дереве `sdk/NFSMWSDK/`,
-собираются статической библиотекой `NFSMWSDK` и не зависят от `src/`.
+Нативные контракты лежат в отдельном репозитории NFSMODSDK, подключённом submodule в
+`external/NFSMODSDK/`. Он собирается статическими библиотеками `NFSMODSDK::Core` и
+`NFSMODSDK::MW05` и не зависит от `src/`. У каждой игры свой include-каталог.
+После клонирования: `git submodule update --init`.
 
 | Путь | Namespace | Содержимое |
 | --- | --- | --- |
-| `Core/` | `NFSMWSDK` | `GameMemory`, `NativeFunction`, `FunctionDetour`, `CodePatcher`, conventions, `Vector3` |
-| `Game.MW05/Addresses.h`, `Layouts.h`, `Constants.h`, `VirtualSlots.h`, `InterfaceSlots.h`, `ExecutableProfile.h` | `NFSMWSDK::MW05::{address,layout,slot,profile}` | Общий профиль сборки |
-| `Game.MW05/Types.h`, `Types/<Type>.h` | `NFSMWSDK::MW05` | Идентичности и частичные layout нативных типов |
-| `Game.MW05/Abi/<Область>.h` | `NFSMWSDK::MW05::abi` | Адреса, сигнатуры и смещения по предметным областям |
+| `Core/` | `NFSMODSDK` | `GameMemory`, `NativeFunction`, `FunctionDetour`, `CodePatcher`, conventions, `Vector3` |
+| `Game.MW05/Addresses.h`, `Layouts.h`, `Constants.h`, `VirtualSlots.h`, `InterfaceSlots.h`, `ExecutableProfile.h` | `NFSMODSDK::MW05::{address,layout,slot,profile}` | Общий профиль сборки |
+| `Game.MW05/Types.h`, `Types/<Type>.h` | `NFSMODSDK::MW05` | Идентичности и частичные layout нативных типов |
+| `Game.MW05/Abi/<Область>.h` | `NFSMODSDK::MW05::abi` | Адреса, сигнатуры и смещения по предметным областям |
 | `Game.MW05/MW05.h` | — | Общий заголовок всего SDK |
 
 Мод подключает SDK через `src/platform/sdk.hpp`: он даёт `cpa::native` и `::mw05` как псевдонимы
-`NFSMWSDK::MW05` и вводит типы `Core` в `cpa`. Логика, хуки и `src/` адаптеры остаются в моде.
-Цель `NFSMWSDKHeadersTest` компилирует `MW05.h` только с `sdk/` в include-путях.
+`NFSMODSDK::MW05` и вводит типы `Core` в `cpa`. Логика, хуки и `src/` адаптеры остаются в моде.
+Цели `*_HeaderCheck` в репозитории SDK компилируют каждый заголовок отдельно.
 
 ## Именование методов и функций
 

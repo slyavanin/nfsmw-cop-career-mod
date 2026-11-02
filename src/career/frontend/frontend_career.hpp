@@ -3,7 +3,7 @@
 
 #include "career/police_fleet.hpp"
 
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <cstddef>
 #include <cstdint>

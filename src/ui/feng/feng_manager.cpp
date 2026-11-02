@@ -1,6 +1,6 @@
 #include "ui/feng/feng_manager.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -16,7 +16,7 @@ FEngManagerView FEngManagerView::Get()
 
 FEPackageView FEngManagerView::FindPackage(const char* name) const
 {
-    using Find = native::FEPackage*(NFSMW_THISCALL*)(native::FEngManager*, const char*);
+    using Find = native::FEPackage*(NFSMOD_THISCALL*)(native::FEngManager*, const char*);
     const auto find = GameMemory::GetRebasedFunction<Find>(mw05::address::function::FEngFindPackage);
     return FEPackageView(
         m_manager && name && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(find))

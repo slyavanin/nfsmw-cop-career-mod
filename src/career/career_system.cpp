@@ -12,9 +12,9 @@
 #include "platform/sdk.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 #include "ui/dialogs/frontend_dialog.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "game/police_configuration.hpp"
 
 #include <algorithm>

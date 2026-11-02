@@ -1,4 +1,4 @@
-#include <NFSMWSDK/Game.MW05/Abi/PoliceRadioObservers.h>
+#include <NFSMODSDK/Game.MW05/Abi/PoliceRadioObservers.h>
 #include "audio/speech/police_radio_controller.hpp"
 #include "audio/sound_system.hpp"
 #include "platform/sdk.hpp"
@@ -6,7 +6,7 @@
 #include "game/game.hpp"
 #include "pursuit/pursuit.hpp"
 #include "vehicle/vehicle.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include <array>
 #include <cstring>
 
@@ -15,7 +15,7 @@ namespace cpa
 namespace
 {
 using RadioObserverProfile = mw05::abi::PoliceRadioObservers;
-using UpdateFn = void(NFSMW_THISCALL*)(void*);
+using UpdateFn = void(NFSMOD_THISCALL*)(void*);
 UpdateFn updateRollover = nullptr;
 void* rolloverTrampoline = nullptr;
 // Scoped to the synchronous native observer call, never retained between ticks.
@@ -23,20 +23,20 @@ native::ISimable* observedSimable = nullptr;
 WorldVehicleRef lastTarget{};
 void* lastFlow = nullptr;
 
-native::ISimable* NFSMW_FASTCALL GetRolloverSimable(void* player, void*)
+native::ISimable* NFSMOD_FASTCALL GetRolloverSimable(void* player, void*)
 {
     if (observedSimable)
     {
         return observedSimable;
     }
     // Original IPlayer::GetSimable, slot 1. Racer mode keeps its native source.
-    return GameMemory::GetVirtualFunction<native::ISimable*(NFSMW_THISCALL*)(void*)>(
+    return GameMemory::GetVirtualFunction<native::ISimable*(NFSMOD_THISCALL*)(void*)>(
         player,
         RadioObserverProfile::PlayerSimableSlot
     )(player);
 }
 
-void NFSMW_FASTCALL UpdateRollover(void* flow, void*)
+void NFSMOD_FASTCALL UpdateRollover(void* flow, void*)
 {
     if (!g_pGame->pPursuit->ArePoliceRuntimeHooksActive())
     {

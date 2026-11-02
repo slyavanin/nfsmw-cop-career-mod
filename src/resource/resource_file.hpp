@@ -9,15 +9,15 @@ namespace cpa::nfs
 class ResourceFileView final
 {
 public:
-    using Ready = void(NFSMW_CDECL*)(void*);
-    using CreateFunction = native::ResourceFile*(NFSMW_CDECL*)(
+    using Ready = void(NFSMOD_CDECL*)(void*);
+    using CreateFunction = native::ResourceFile*(NFSMOD_CDECL*)(
         const char*,
         std::uint32_t,
         std::uint32_t,
         std::uint32_t,
         std::uint32_t
     );
-    using StartFunction = void(NFSMW_THISCALL*)(native::ResourceFile*, Ready, void*);
+    using StartFunction = void(NFSMOD_THISCALL*)(native::ResourceFile*, Ready, void*);
 
     explicit ResourceFileView(native::ResourceFile* object = nullptr) :
         m_object(object)

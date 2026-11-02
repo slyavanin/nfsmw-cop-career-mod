@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -109,7 +109,7 @@ bool CAICopManager::IsVehicleSpawningEnabled() const
     // ICopMgr at primary +0x54, slot 1. The false argument asks about
     // creation rather than despawning; the native method is read-only.
     auto* service = reinterpret_cast<std::uint8_t*>(m_pNativeManager) + mw05::layout::CopManagerCopInterface;
-    using Function = bool(NFSMW_THISCALL*)(void*, bool);
+    using Function = bool(NFSMOD_THISCALL*)(void*, bool);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         service,
         mw05::slot::CopManagerVehicleSpawningEnabled

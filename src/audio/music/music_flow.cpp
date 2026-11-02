@@ -1,7 +1,7 @@
 #include "audio/music/music_flow.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::nfs
 {
@@ -84,7 +84,7 @@ bool MusicFlowView::TryStartPursuitMusic() const
     {
         return false;
     }
-    using Start = bool(NFSMW_THISCALL*)(native::MusicFlow*);
+    using Start = bool(NFSMOD_THISCALL*)(native::MusicFlow*);
     return GameMemory::GetRebasedFunction<Start>(mw05::address::function::MusicFlowTryStartPursuitMusic)(m_object);
 }
 
@@ -97,7 +97,7 @@ bool MusicFlowView::StartInteractive(std::uint32_t event) const
     {
         return false;
     }
-    using Start = void(NFSMW_THISCALL*)(native::MusicFlow*, std::uint32_t);
+    using Start = void(NFSMOD_THISCALL*)(native::MusicFlow*, std::uint32_t);
     GameMemory::GetRebasedFunction<Start>(mw05::address::function::MusicFlowStartInteractive)(m_object, event);
     return true;
 }
@@ -111,7 +111,7 @@ bool MusicFlowView::StartLicensed(std::uint32_t event) const
     {
         return false;
     }
-    using Start = void(NFSMW_THISCALL*)(native::MusicFlow*, std::uint32_t);
+    using Start = void(NFSMOD_THISCALL*)(native::MusicFlow*, std::uint32_t);
     GameMemory::GetRebasedFunction<Start>(mw05::address::function::MusicFlowStartLicensed)(m_object, event);
     return true;
 }

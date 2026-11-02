@@ -4,7 +4,7 @@
 
 #include <cstring>
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::hooks
 {

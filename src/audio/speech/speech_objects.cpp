@@ -2,10 +2,10 @@
 #include "audio/speech/speech_objects.hpp"
 #include "audio/speech/voice_registry.hpp"
 #include "audio/speech/police_speech_events.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/SoundAI.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/Abi/PoliceSpeech.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/SoundAI.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/Abi/PoliceSpeech.h>
 
 namespace cpa::nfs
 {
@@ -134,19 +134,19 @@ native::IActivity* SoundAIView::GetActivity() const
 
 void SoundAIView::AddCop(native::IVehicle* vehicle) const
 {
-    using Call = void(NFSMW_THISCALL*)(void*, void*);
+    using Call = void(NFSMOD_THISCALL*)(void*, void*);
     GameMemory::GetRebasedFunction<Call>(mw05::address::function::SoundAiAddNewCop)(m_object, vehicle);
 }
 
 void SoundAIView::RemoveCop(std::uint32_t actorId) const
 {
-    using Call = void(NFSMW_THISCALL*)(void*, std::uint32_t);
+    using Call = void(NFSMOD_THISCALL*)(void*, std::uint32_t);
     GameMemory::GetRebasedFunction<Call>(mw05::address::function::SoundAiRemoveCop)(m_object, actorId);
 }
 
 bool SoundAIView::MakeLeader(native::EAXCop* actor) const
 {
-    using Call = bool(NFSMW_THISCALL*)(void*, void*);
+    using Call = bool(NFSMOD_THISCALL*)(void*, void*);
     return GameMemory::GetRebasedFunction<Call>(mw05::address::function::SoundAiMakeLeader)(m_object, actor);
 }
 
@@ -273,7 +273,7 @@ bool SoundAIView::DescribeVehiclePaint(native::IVehicle* vehicle) const
     if (!description)
     {
         // Use the allocator paired with SoundAI's native cleanup (652B00).
-        description = static_cast<VehiclePaintDescription*>(GameMemory::GetRebasedFunction<void*(NFSMW_CDECL*)(unsigned)>(
+        description = static_cast<VehiclePaintDescription*>(GameMemory::GetRebasedFunction<void*(NFSMOD_CDECL*)(unsigned)>(
             SoundAI::Allocate
         )(sizeof(VehiclePaintDescription)));
     }
@@ -283,7 +283,7 @@ bool SoundAIView::DescribeVehiclePaint(native::IVehicle* vehicle) const
     }
     description->color = 0;
     description->flags = 0;
-    GameMemory::GetRebasedFunction<bool(NFSMW_THISCALL*)(void*, native::IVehicle*, VehiclePaintDescription*)>(
+    GameMemory::GetRebasedFunction<bool(NFSMOD_THISCALL*)(void*, native::IVehicle*, VehiclePaintDescription*)>(
         SoundAI::DescribeVehiclePaint
     )(m_object, vehicle, description);
 
@@ -371,7 +371,7 @@ bool EAXCopView::SetupBullhorn() const
     {
         return false;
     }
-    using Setup = void(NFSMW_THISCALL*)(void*);
+    using Setup = void(NFSMOD_THISCALL*)(void*);
     reinterpret_cast<Setup>(function)(m_object);
     return true;
 }
@@ -393,15 +393,15 @@ bool EAXCopView::Report(const PoliceSpeechSpec& report, std::uint32_t argument, 
     }
     if (report.arguments == 0)
     {
-        GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*)>(report.method)(m_object);
+        GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*)>(report.method)(m_object);
     }
     else if (report.arguments == 1)
     {
-        GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*, std::uint32_t)>(report.method)(m_object, argument);
+        GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*, std::uint32_t)>(report.method)(m_object, argument);
     }
     else
     {
-        GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*, std::uint32_t, std::uint32_t)>(report.method)(
+        GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*, std::uint32_t, std::uint32_t)>(report.method)(
             m_object,
             argument,
             secondArgument
@@ -432,7 +432,7 @@ bool EAXCopView::ReportLocation() const
     {
         return false;
     }
-    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*)>(Profile::ReportLocation)(m_object);
+    GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*)>(Profile::ReportLocation)(m_object);
     return true;
 }
 
@@ -472,7 +472,7 @@ bool EAXCopView::ReportManeuver(EPoliceSuspectManeuver maneuver) const
     {
         return false;
     }
-    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*)>(preferredAddress)(m_object);
+    GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*)>(preferredAddress)(m_object);
     return true;
 }
 
@@ -486,7 +486,7 @@ bool EAXCopView::RegainVisual() const
     {
         return false;
     }
-    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*)>(mw05::address::function::EaxCopRegainVisual)(m_object);
+    GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*)>(mw05::address::function::EaxCopRegainVisual)(m_object);
     return true;
 }
 
@@ -502,7 +502,7 @@ bool EAXCopView::CanReportArrest() const
 
 void EAXCopView::ReportArrest() const
 {
-    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*)>(mw05::address::function::EaxCopReportArrest)(m_object);
+    GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*)>(mw05::address::function::EaxCopReportArrest)(m_object);
 }
 
 bool EAXCopView::ExecuteStrategy() const
@@ -513,7 +513,7 @@ bool EAXCopView::ExecuteStrategy() const
     {
         return false;
     }
-    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*)>(Profile::ExecuteStrategy)(m_object);
+    GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*)>(Profile::ExecuteStrategy)(m_object);
     return true;
 }
 
@@ -525,13 +525,13 @@ bool EAXCopView::AnnounceStrategy(int formation) const
     {
         return false;
     }
-    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*, int)>(Profile::AnnounceStrategy)(m_object, formation);
+    GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*, int)>(Profile::AnnounceStrategy)(m_object, formation);
     return true;
 }
 
 void EAXCopView::AttemptVehicleStop() const
 {
-    using Call = void(NFSMW_THISCALL*)(void*);
+    using Call = void(NFSMOD_THISCALL*)(void*);
     GameMemory::GetRebasedFunction<Call>(mw05::address::function::EaxCopAttemptVehicleStop)(m_object);
 }
 

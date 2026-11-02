@@ -1,8 +1,8 @@
 #include "physics/rigid_vehicle.hpp"
 #include "vehicle/vehicle.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/RacerRecovery.h>
+#include <NFSMODSDK/Game.MW05/Abi/RacerRecovery.h>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -15,7 +15,7 @@ IRigidVehicleView IRigidVehicleView::Find(const IVehicleView& vehicle)
 
 bool IRigidVehicleView::ReadInvulnerability(int& state) const
 {
-    using Get = int(NFSMW_THISCALL*)(native::IRigidVehicle*);
+    using Get = int(NFSMOD_THISCALL*)(native::IRigidVehicle*);
     const auto get = GameMemory::GetExecutableVirtualFunction<Get>(
         m_object,
         mw05::abi::RacerRecovery::GetInvulnerabilitySlot

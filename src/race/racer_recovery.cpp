@@ -1,6 +1,6 @@
 #include "physics/rigid_vehicle.hpp"
 #include "race/racer_recovery.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/RacerRecovery.h>
+#include <NFSMODSDK/Game.MW05/Abi/RacerRecovery.h>
 
 #include "platform/sdk.hpp"
 #include "game/game.hpp"
@@ -29,7 +29,7 @@ constexpr float kOneSecondMultiplier = 20.0f;
 // this getter returns. Every query resets it, including ordinary player races.
 float recoveryMultiplier = kStockMultiplier;
 
-int NFSMW_FASTCALL GetRecoveryForArrest(native::IRigidVehicle* rigidVehicle, void*)
+int NFSMOD_FASTCALL GetRecoveryForArrest(native::IRigidVehicle* rigidVehicle, void*)
 {
     recoveryMultiplier = kStockMultiplier;
     int state = 0;

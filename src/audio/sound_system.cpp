@@ -8,7 +8,7 @@
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "vehicle/vehicle.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/targeting_component.hpp"

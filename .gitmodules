@@ -1,0 +1,3 @@
+[submodule "NFSMODSDK"]
+	path = external/NFSMODSDK
+	url = git@github.com:slyavanin/NFSMODSDK.git

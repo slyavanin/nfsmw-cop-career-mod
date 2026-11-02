@@ -1,8 +1,8 @@
 #include "game/game.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/Action.h>
+#include <NFSMODSDK/Game.MW05/Abi/Action.h>
 #include "action/action_hooks.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/ActionRegistry.h>
+#include <NFSMODSDK/Game.MW05/Abi/ActionRegistry.h>
 
 namespace cpa::nfs
 {
@@ -14,11 +14,11 @@ FunctionDetour resetDetour;
 FunctionDetour destroyDetour;
 FunctionDetour updateDetour;
 using Queue = native::ActionQueuePrefix;
-using Enqueue = bool (NFSMW_THISCALL*)(Queue*, const native::ActionData*);
-using QueueOperation = void (NFSMW_THISCALL*)(Queue*);
-using Update = void (NFSMW_THISCALL*)(void*);
+using Enqueue = bool (NFSMOD_THISCALL*)(Queue*, const native::ActionData*);
+using QueueOperation = void (NFSMOD_THISCALL*)(Queue*);
+using Update = void (NFSMOD_THISCALL*)(void*);
 
-bool NFSMW_FASTCALL OnEnqueue(Queue* queue, void*, const native::ActionData* action)
+bool NFSMOD_FASTCALL OnEnqueue(Queue* queue, void*, const native::ActionData* action)
 {
     const bool readable = GameMemory::IsReadable(queue, sizeof(*queue)) &&
                           GameMemory::IsReadable(action, sizeof(*action));
@@ -40,7 +40,7 @@ bool NFSMW_FASTCALL OnEnqueue(Queue* queue, void*, const native::ActionData* act
     return accepted;
 }
 
-void NFSMW_FASTCALL OnReset(Queue* queue, void*)
+void NFSMOD_FASTCALL OnReset(Queue* queue, void*)
 {
     const bool readable = GameMemory::IsReadable(queue, sizeof(*queue));
     const ActionSource source{readable ? queue->uniqueId : 0, readable ? queue->port : -1};
@@ -51,7 +51,7 @@ void NFSMW_FASTCALL OnReset(Queue* queue, void*)
     }
 }
 
-void NFSMW_FASTCALL OnDestroy(Queue* queue, void*)
+void NFSMOD_FASTCALL OnDestroy(Queue* queue, void*)
 {
     const bool readable = GameMemory::IsReadable(queue, sizeof(*queue));
     const ActionSource source{readable ? queue->uniqueId : 0, readable ? queue->port : -1};
@@ -62,7 +62,7 @@ void NFSMW_FASTCALL OnDestroy(Queue* queue, void*)
     }
 }
 
-void NFSMW_FASTCALL OnUpdate(void* manager, void*)
+void NFSMOD_FASTCALL OnUpdate(void* manager, void*)
 {
     InitializeActionRegistry();
     reinterpret_cast<Update>(updateDetour.trampoline)(manager);

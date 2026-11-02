@@ -36,11 +36,11 @@ public:
 
 private:
     using TScreenFactory = native::FEngScreenFactory;
-    using TAssociateFactory = native::FEngScreenMetadata*(NFSMW_THISCALL*)(
+    using TAssociateFactory = native::FEngScreenMetadata*(NFSMOD_THISCALL*)(
         native::FEngScreenMetadata* pMetadata,
         native::FEngResourceChunk* pResourceChunk
     );
-    using TInstantiateScreen = void(NFSMW_THISCALL*)(
+    using TInstantiateScreen = void(NFSMOD_THISCALL*)(
         native::FEngScreenMetadata* pMetadata,
         native::FrontendOwner* pFrontendOwner,
         native::FrontendScreenContext* pContext
@@ -57,12 +57,12 @@ private:
         bool bConstructed = false;
     };
 
-    static native::FEngScreenMetadata* NFSMW_FASTCALL AssociateFactory(
+    static native::FEngScreenMetadata* NFSMOD_FASTCALL AssociateFactory(
         native::FEngScreenMetadata* pMetadata,
         void* pEdx,
         native::FEngResourceChunk* pResourceChunk
     );
-    static void NFSMW_FASTCALL InstantiateScreen(
+    static void NFSMOD_FASTCALL InstantiateScreen(
         native::FEngScreenMetadata* pMetadata,
         void* pEdx,
         native::FrontendOwner* pFrontendOwner,

@@ -37,28 +37,12 @@ if (CPA_BUILD_FNG_EDITOR)
     endif ()
 endif ()
 
-# Game SDK: native contracts of speed.exe. Builds with sdk/ as its only project include root.
-file(GLOB_RECURSE NFSMWSDK_HEADERS CONFIGURE_DEPENDS sdk/NFSMWSDK/*.h)
-add_library(NFSMWSDK STATIC
-        sdk/NFSMWSDK/Core/CodePatch.cpp
-        sdk/NFSMWSDK/Core/GameMemory.cpp
-        sdk/NFSMWSDK/Game.MW05/Types/CarSfx.cpp
-        sdk/NFSMWSDK/Game.MW05/Types/SimulationClock.cpp
-        ${NFSMWSDK_HEADERS}
-)
-target_include_directories(NFSMWSDK PUBLIC sdk)
-target_compile_definitions(NFSMWSDK PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
-set_target_properties(NFSMWSDK PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
-if (MINGW)
-    target_compile_options(NFSMWSDK PRIVATE
-            -Wall
-            -Wextra
-            -Wpedantic
-            -Wno-attributes
-            -fno-exceptions
-            -fno-rtti
-    )
+# Game SDK: submodule with native contracts, independent of src/.
+if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/NFSMODSDK/CMakeLists.txt")
+    message(FATAL_ERROR "NFSMODSDK is missing; run: git submodule update --init")
 endif ()
+set(NFSMODSDK_GAMES MW05 CACHE STRING "Game profiles to build" FORCE)
+add_subdirectory(external/NFSMODSDK)
 
 set(CPA_GAME_SOURCES
 
@@ -584,7 +568,7 @@ set(CPA_GAME_SOURCES
 )
 add_library(CopPlayerAlly SHARED src/dllmain.cpp src/plugin.cpp src/plugin.hpp ${CPA_GAME_SOURCES})
 target_include_directories(CopPlayerAlly PRIVATE src)
-target_link_libraries(CopPlayerAlly PRIVATE NFSMWSDK)
+target_link_libraries(CopPlayerAlly PRIVATE NFSMODSDK::MW05)
 set_target_properties(CopPlayerAlly PROPERTIES
         PREFIX ""
         SUFFIX ".asi"
@@ -629,7 +613,7 @@ if (CPA_BUILD_LOAD_TEST)
             src/audio/speech/police_speech_events.cpp
     )
     target_include_directories(CopPlayerPoliceReportTest PRIVATE src)
-    target_link_libraries(CopPlayerPoliceReportTest PRIVATE NFSMWSDK)
+    target_link_libraries(CopPlayerPoliceReportTest PRIVATE NFSMODSDK::MW05)
     set_target_properties(CopPlayerPoliceReportTest PROPERTIES
             CXX_STANDARD 17
             CXX_STANDARD_REQUIRED YES
@@ -640,16 +624,13 @@ if (CPA_BUILD_LOAD_TEST)
     endif ()
     add_executable(CopPlayerFleetTest tests/fleet_presets_test.cpp ${CPA_GAME_SOURCES})
     target_include_directories(CopPlayerFleetTest PRIVATE src)
-    target_link_libraries(CopPlayerFleetTest PRIVATE NFSMWSDK)
+    target_link_libraries(CopPlayerFleetTest PRIVATE NFSMODSDK::MW05)
     target_compile_definitions(CopPlayerFleetTest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
     set_target_properties(CopPlayerFleetTest PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
     if (MINGW)
         target_compile_options(CopPlayerFleetTest PRIVATE -Wall -Wextra -Wpedantic -Wno-attributes)
         target_link_options(CopPlayerFleetTest PRIVATE -static -static-libgcc -static-libstdc++)
     endif ()
-    add_executable(NFSMWSDKHeadersTest tests/sdk_headers_test.cpp)
-    target_link_libraries(NFSMWSDKHeadersTest PRIVATE NFSMWSDK)
-    set_target_properties(NFSMWSDKHeadersTest PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
     add_executable(CopPlayerAllyLoadTest tests/load_test.cpp)
     add_executable(CopPlayerAllyCoreTest tests/core_test.cpp ${CPA_GAME_SOURCES})
     target_compile_definitions(CopPlayerAllyCoreTest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
@@ -669,7 +650,7 @@ if (CPA_BUILD_LOAD_TEST)
             CXX_STANDARD_REQUIRED YES
     )
     target_include_directories(CopPlayerAllyCoreTest PRIVATE src)
-    target_link_libraries(CopPlayerAllyCoreTest PRIVATE NFSMWSDK)
+    target_link_libraries(CopPlayerAllyCoreTest PRIVATE NFSMODSDK::MW05)
     if (MINGW)
         target_link_options(CopPlayerAllyLoadTest PRIVATE
                 -static

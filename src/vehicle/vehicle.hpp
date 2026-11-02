@@ -1,6 +1,6 @@
 #pragma once
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Types/VehiclePerformance.h>
+#include <NFSMODSDK/Game.MW05/Types/VehiclePerformance.h>
 
 #include "pursuit/pursuit_ai.hpp"
 #include "ai/ai_state.hpp"
@@ -22,7 +22,7 @@ using mw05::VehiclePerformance;
 class ISimableView final
 {
 public:
-    using NativeType = NFSMWSDK::MW05::ISimable;
+    using NativeType = NFSMODSDK::MW05::ISimable;
     ISimableView() = default;
     explicit ISimableView(NativeType* pNativeSimable);
 
@@ -42,7 +42,7 @@ private:
 class IVehicleAIView final
 {
 public:
-    using NativeType = NFSMWSDK::MW05::IVehicleAI;
+    using NativeType = NFSMODSDK::MW05::IVehicleAI;
     IVehicleAIView() = default;
     explicit IVehicleAIView(native::IVehicleAI* pNativeAI);
 
@@ -75,7 +75,7 @@ private:
 class IVehicleView final
 {
 public:
-    using NativeType = NFSMWSDK::MW05::IVehicle;
+    using NativeType = NFSMODSDK::MW05::IVehicle;
     IVehicleView() = default;
     explicit IVehicleView(NativeType* pNativeVehicle);
 

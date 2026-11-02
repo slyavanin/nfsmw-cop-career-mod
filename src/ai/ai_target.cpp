@@ -1,14 +1,14 @@
 #include "ai/ai_target.hpp"
 #include "platform/sdk.hpp"
 
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using ConstructAiTargetFn = native::AITarget*(NFSMW_THISCALL*)(native::AITarget*, native::ISimable*);
-using DestroyAiTargetFn = void(NFSMW_THISCALL*)(native::AITarget*);
+using ConstructAiTargetFn = native::AITarget*(NFSMOD_THISCALL*)(native::AITarget*, native::ISimable*);
+using DestroyAiTargetFn = void(NFSMOD_THISCALL*)(native::AITarget*);
 } // namespace
 
 CAITarget::CAITarget(NativeType* pNativeTarget) :
@@ -26,7 +26,7 @@ CAITarget::NativeType* CAITarget::GetNativeObject() const
     return IsValid() ? m_pNativeTarget : nullptr;
 }
 
-NFSMWSDK::MW05::ISimable* CAITarget::GetSimable() const
+NFSMODSDK::MW05::ISimable* CAITarget::GetSimable() const
 {
     if (!GameMemory::IsReadable(m_pNativeTarget, mw05::layout::PursuitTargetSimable + sizeof(void*)))
     {
@@ -70,7 +70,7 @@ void CAITarget::Acquire(native::ISimable* pSimable) const
     {
         return;
     }
-    using Function = void(NFSMW_THISCALL*)(native::AITarget*, native::ISimable*);
+    using Function = void(NFSMOD_THISCALL*)(native::AITarget*, native::ISimable*);
     const auto function = reinterpret_cast<Function>(GameMemory::Rebase(mw05::address::function::AcquirePursuitTarget));
     if (GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
     {
@@ -84,7 +84,7 @@ void CAITarget::Clear() const
     {
         return;
     }
-    using Function = void(NFSMW_THISCALL*)(native::AITarget*);
+    using Function = void(NFSMOD_THISCALL*)(native::AITarget*);
     const auto function = reinterpret_cast<Function>(GameMemory::Rebase(mw05::address::function::ClearPursuitTarget));
     if (GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
     {

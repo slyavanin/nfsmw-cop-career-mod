@@ -41,7 +41,7 @@ private:
     void OnRefreshCart(void* screen) override;
     void OnNotifyCart(void* screen, std::uint32_t message) override;
     void OnDestroyCart(void* screen) override;
-    static bool NFSMW_FASTCALL RemoveCar(native::PlayerCarDatabase* cars, void*, std::uint32_t key, std::uint32_t flags, bool career);
+    static bool NFSMOD_FASTCALL RemoveCar(native::PlayerCarDatabase* cars, void*, std::uint32_t key, std::uint32_t flags, bool career);
     static bool Text(void* owner, std::uint32_t hash, const char*& result);
     bool CaptureSelected(EquipmentCar& car);
     bool MatchesSelected(const EquipmentCar& car);

@@ -2,7 +2,7 @@
 #include "platform/logger.hpp"
 #include "action/native_settings.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/ActionRegistry.h>
+#include <NFSMODSDK/Game.MW05/Abi/ActionRegistry.h>
 #include "action/action_hooks.hpp"
 
 #include <algorithm>
@@ -75,7 +75,7 @@ bool MatchesName(const char* nativeName, const std::string& name)
 void* GetKeyboardFor(Queue* queue)
 {
     if (queue->port != 0) return nullptr;
-    using GetManager = void* (NFSMW_CDECL*)();
+    using GetManager = void* (NFSMOD_CDECL*)();
     auto* manager = GameMemory::GetRebasedFunction<GetManager>(kManager)();
     if (!GameMemory::IsReadable(manager, 12)) return nullptr;
     auto* keyboard = GetField<void*>(manager, 8); // manager's logical port 0
@@ -112,20 +112,20 @@ void AddMappings(Queue* queue)
         // 647B36..647B70: this=list, stack=(head, tail, &data), ret 12.
         // The game's allocator owns the resulting node; native list teardown
         // frees it together with the stock mappings (635210/6466B0).
-        using CreateNode = MappingNode* (NFSMW_THISCALL*)(MappingList*, MappingNode*, MappingNode*, const MappingData*);
+        using CreateNode = MappingNode* (NFSMOD_THISCALL*)(MappingList*, MappingNode*, MappingNode*, const MappingData*);
         auto* added = GameMemory::GetRebasedFunction<CreateNode>(kMappingNode)(list, list->head, list->head->previous, &data);
         if (!added) return;
-        using Grow = void (NFSMW_THISCALL*)(MappingList*, std::uint32_t);
+        using Grow = void (NFSMOD_THISCALL*)(MappingList*, std::uint32_t);
         GameMemory::GetRebasedFunction<Grow>(kMappingGrow)(list, 1);
         list->head->previous->next = added;
         list->head->previous = added;
     }
 }
 
-void NFSMW_FASTCALL OnMappingUpdate(Queue* queue, void*)
+void NFSMOD_FASTCALL OnMappingUpdate(Queue* queue, void*)
 {
     AddMappings(queue);
-    using Update = void (NFSMW_THISCALL*)(Queue*);
+    using Update = void (NFSMOD_THISCALL*)(Queue*);
     reinterpret_cast<Update>(mappingUpdateDetour.trampoline)(queue);
     if (initialized && !IsFocused() && GameMemory::IsReadable(queue, sizeof(*queue)))
     {
@@ -195,8 +195,8 @@ void InitializeActionRegistry()
             {{1, static_cast<std::uint32_t>(action.definition.key), 0}, {}, {}, {}}};
     }
     Dictionary replacement{};
-    using Construct = Dictionary* (NFSMW_THISCALL*)(Dictionary*, NameEntry*);
-    using Destroy = void (NFSMW_THISCALL*)(Dictionary*);
+    using Construct = Dictionary* (NFSMOD_THISCALL*)(Dictionary*, NameEntry*);
+    using Destroy = void (NFSMOD_THISCALL*)(Dictionary*);
     GameMemory::GetRebasedFunction<Construct>(kDictionaryConstruct)(&replacement, names.data());
     const void* targets[] = {&channels[0].bindings[0],
         reinterpret_cast<const std::uint8_t*>(channels.data() + kStockChannels + declarations.size()) + 4,
@@ -239,7 +239,7 @@ void PrepareActionKeyboard(void* keyboard)
     if (!GameMemory::IsReadable(deviceChannels, 256 * sizeof(DeviceChannel)) ||
         !GameMemory::IsReadable(previous, 256 * sizeof(float)) ||
         !GameMemory::IsReadable(current, 256 * sizeof(float))) return;
-    using Hash = std::uint32_t (NFSMW_CDECL*)(const char*);
+    using Hash = std::uint32_t (NFSMOD_CDECL*)(const char*);
     for (std::size_t i = kStockChannels; i < count; ++i)
     {
         // Native initialization 63F8CE..63F8EB uses the same channel layout.
@@ -262,7 +262,7 @@ bool InvokeRegisteredAction(EAction action, float value, std::int32_t slot)
         if (!GameMemory::IsReadable(queue, sizeof(*queue)) || !queue->enabled || queue->port != slot ||
             !MatchesName(queue->name, declaration->definition.context)) continue;
         const native::ActionData data{static_cast<std::uint32_t>(action), slot, value};
-        using Enqueue = bool (NFSMW_THISCALL*)(Queue*, const native::ActionData*);
+        using Enqueue = bool (NFSMOD_THISCALL*)(Queue*, const native::ActionData*);
         return GameMemory::GetRebasedFunction<Enqueue>(mw05::abi::action_native::kEnqueue)(queue, &data);
     }
     return false;

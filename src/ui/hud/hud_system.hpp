@@ -12,7 +12,7 @@
 #include "ui/hud/hud_state.hpp"
 #include "ui/hud/hud_minimap.hpp"
 #include "ui/hud/hud_widgets.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit_target.hpp"
 
 #include <cstddef>

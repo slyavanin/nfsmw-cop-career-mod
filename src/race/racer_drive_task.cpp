@@ -1,7 +1,7 @@
 #include "race/racer_drive_task.hpp"
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -26,7 +26,7 @@ IRigidBodyView RacerDriveTaskView::GetRigidBody() const
 
 void RacerDriveTaskView::Update(float dt) const
 {
-    using UpdateFn = void(NFSMW_THISCALL*)(void*, float);
+    using UpdateFn = void(NFSMOD_THISCALL*)(void*, float);
     GameMemory::GetRebasedFunction<UpdateFn>(mw05::address::function::RacerDriveTaskUpdate)(m_task, dt);
 }
 } // namespace cpa::nfs

@@ -3,7 +3,7 @@
 #include "core/vector3.hpp"
 #include <cstdint>
 #include <cstddef>
-#include <NFSMWSDK/Game.MW05/Types/WorldCollision.h>
+#include <NFSMODSDK/Game.MW05/Types/WorldCollision.h>
 
 namespace cpa::nfs
 {

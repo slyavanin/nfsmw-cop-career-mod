@@ -6,8 +6,8 @@
 #include "ui/feng/feng_package.hpp"
 #include "ui/frontend/frontend_database.hpp"
 #include "vehicle/car/car_model_attributes.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/CarRecord.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/CarRecord.h>
 
 #include <algorithm>
 #include <cctype>

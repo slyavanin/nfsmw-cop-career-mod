@@ -1,7 +1,7 @@
 #include "platform/sdk.hpp"
 #include "race/finished_race_vehicles.hpp"
 #include "world/world_system.hpp"
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 namespace cpa::runtime
 {

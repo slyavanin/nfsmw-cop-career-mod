@@ -1,9 +1,9 @@
 #include "race/race_parameters.hpp"
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/CareerRace.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/CareerRace.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 #include <cmath>
 #include <cstring>
@@ -13,8 +13,8 @@ namespace cpa::nfs
 {
 namespace
 {
-using TGetRaceType = int(NFSMW_THISCALL*)(native::GRaceParameters*);
-using TGetMaximumHeatLevel = float(NFSMW_THISCALL*)(native::GRaceParameters*);
+using TGetRaceType = int(NFSMOD_THISCALL*)(native::GRaceParameters*);
+using TGetMaximumHeatLevel = float(NFSMOD_THISCALL*)(native::GRaceParameters*);
 } // namespace
 
 bool GRaceParametersView::IsValid() const
@@ -68,7 +68,7 @@ std::uint32_t GRaceParametersView::GetCashReward() const
     {
         return 0u;
     }
-    using GetReward = float(NFSMW_THISCALL*)(native::GRaceParameters*);
+    using GetReward = float(NFSMOD_THISCALL*)(native::GRaceParameters*);
     const float reward = reinterpret_cast<GetReward>(address)(parameters);
     if (!std::isfinite(reward) || reward <= 0.0f)
     {
@@ -94,7 +94,7 @@ std::uint32_t GRaceParametersView::GetEventKey() const
     {
         return 0u;
     }
-    using GetKey = std::uint32_t(NFSMW_THISCALL*)(native::GRaceParameters*);
+    using GetKey = std::uint32_t(NFSMOD_THISCALL*)(native::GRaceParameters*);
     return reinterpret_cast<GetKey>(address)(m_object);
 }
 

@@ -3,9 +3,9 @@
 #include "vehicle/car/customization/car_appearance.hpp"
 #include "vehicle/car/customization/customization_record.hpp"
 #include "vehicle/car/car_type_database.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/VehicleCustomization.h>
+#include <NFSMODSDK/Game.MW05/Abi/VehicleCustomization.h>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {

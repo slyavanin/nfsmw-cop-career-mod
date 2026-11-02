@@ -22,13 +22,13 @@ public:
 
 private:
     std::size_t GetRequiredRank(nfs::PerformancePartType type, int level) const;
-    static bool NFSMW_FASTCALL IsPartLocked(
+    static bool NFSMOD_FASTCALL IsPartLocked(
         native::CarCustomizeManager* manager,
         void*,
         native::SelectablePart* part,
         int level
     );
-    static std::uint32_t NFSMW_FASTCALL UnlockHash(native::CarCustomizeManager* manager, void*, int menu, int level);
+    static std::uint32_t NFSMOD_FASTCALL UnlockHash(native::CarCustomizeManager* manager, void*, int menu, int level);
     static bool ResolveText(void* owner, std::uint32_t hash, const char*& text);
     FunctionDetour m_locked;
     FunctionDetour m_unlockHash;

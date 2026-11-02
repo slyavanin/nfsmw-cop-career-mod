@@ -12,7 +12,7 @@ public:
     bool Install(void (*populate)(void* screen));
 
 private:
-    static void NFSMW_FASTCALL Select(void* screen, void*, int index);
+    static void NFSMOD_FASTCALL Select(void* screen, void*, int index);
 
     static CQuickRaceOptions* s_instance;
     void (*m_populate)(void* screen) = nullptr;

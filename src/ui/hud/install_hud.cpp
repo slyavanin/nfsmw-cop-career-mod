@@ -1,11 +1,11 @@
-#include <NFSMWSDK/Game.MW05/Abi/FrontendHooks.h>
+#include <NFSMODSDK/Game.MW05/Abi/FrontendHooks.h>
 #include "platform/logger.hpp"
 #include "platform/sdk.hpp"
 #include "game/game_hook_installer.hpp"
 
 #include <cstring>
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::hooks
 {

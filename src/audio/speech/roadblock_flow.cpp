@@ -1,7 +1,7 @@
 #include "audio/speech/roadblock_flow.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::nfs
 {
@@ -34,7 +34,7 @@ std::uint32_t RoadblockFlowView::GetFlags() const
 
 void RoadblockFlowView::Update() const
 {
-    using Call = void(NFSMW_THISCALL*)(native::RoadblockFlow*);
+    using Call = void(NFSMOD_THISCALL*)(native::RoadblockFlow*);
     GameMemory::GetVirtualFunction<Call>(m_object, mw05::slot::RoadblockFlowUpdate)(m_object);
 }
 

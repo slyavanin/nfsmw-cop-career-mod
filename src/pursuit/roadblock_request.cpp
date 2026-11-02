@@ -3,7 +3,7 @@
 #include "pursuit/cop_manager.hpp"
 #include "vehicle/vehicle.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Abi/Pursuit.h>
 #include "platform/logger.hpp"
 
 #include <cstdio>

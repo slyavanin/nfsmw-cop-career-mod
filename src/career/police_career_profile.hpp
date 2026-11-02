@@ -11,7 +11,7 @@
 #include "platform/critical_section.hpp"
 #include "career/phone.hpp"
 
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <windows.h>
 

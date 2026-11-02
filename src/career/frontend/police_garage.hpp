@@ -5,7 +5,7 @@
 
 #include <cstdint>
 #include <atomic>
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 namespace cpa::career
 {
@@ -42,7 +42,7 @@ public:
 private:
     static bool OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price);
     static bool OverridePartPrice(nfs::CarCustomizeManagerView manager, nfs::SelectablePartView part, int& price);
-    static void NFSMW_FASTCALL HookBuildDealerList(void* screen, void*);
+    static void NFSMOD_FASTCALL HookBuildDealerList(void* screen, void*);
     bool IsActive();
     bool IsDealer();
     void BuildDealerList(void* screen);

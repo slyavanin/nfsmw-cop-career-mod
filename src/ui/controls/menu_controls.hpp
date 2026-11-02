@@ -4,7 +4,7 @@
 #include "ui/controls/grid_menu.hpp"
 #include "ui/controls/menu_toggle.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/QuickRaceOptions.h>
+#include <NFSMODSDK/Game.MW05/Abi/QuickRaceOptions.h>
 
 #include <array>
 #include <cstddef>
@@ -36,8 +36,8 @@ private:
         MenuToggle descriptor;
         std::array<std::uintptr_t, mw05::abi::quick_race_options::VirtualCount> vtable{};
     };
-    static void NFSMW_FASTCALL OnMenuToggleReact(void* option, void*, const char*, std::uint32_t message);
-    static void NFSMW_FASTCALL OnMenuToggleRefresh(void* option, void*);
+    static void NFSMOD_FASTCALL OnMenuToggleReact(void* option, void*, const char*, std::uint32_t message);
+    static void NFSMOD_FASTCALL OnMenuToggleRefresh(void* option, void*);
     MenuToggleBinding* FindMenuToggle(void* option);
     // Stable storage outlives all native options; no screen/widget pointers retained.
     std::list<MenuToggleBinding> m_menuToggles;

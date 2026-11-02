@@ -1,7 +1,7 @@
 #include "career/fe_career_record.hpp"
 #include "vehicle/car/customization/car_appearance.hpp"
 #include "vehicle/car/customization/customization_record.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/CarRecord.h>
+#include <NFSMODSDK/Game.MW05/Abi/CarRecord.h>
 #include "career/player_car_database.hpp"
 #include "ui/frontend/frontend_database.hpp"
 #include "vehicle/car/car_model_attributes.hpp"
@@ -13,7 +13,7 @@
 #include <cstring>
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -25,8 +25,8 @@ std::size_t PlayerCarDatabaseView::GetCapacity()
 namespace
 {
 using CarRecordLayout = mw05::abi::CarRecord;
-using CreateCareerCarFn = void*(NFSMW_THISCALL*)(void*, std::uint32_t);
-using CaptureCarStableFn = void(NFSMW_THISCALL*)(void*);
+using CreateCareerCarFn = void*(NFSMOD_THISCALL*)(void*, std::uint32_t);
+using CaptureCarStableFn = void(NFSMOD_THISCALL*)(void*);
 constexpr std::uint32_t kUnusedCarRecord = mw05::car_record::InvalidKey;
 // Native prize-car creation at 0x005A427A adds this to the career flags.
 // It survives hiding the career bit and must not change record ownership.
@@ -268,7 +268,7 @@ bool PlayerCarDatabaseView::EnsureSourceRecord(
         mw05::GetField<std::uint32_t>(existing, mw05::layout::FECarRecordIdentityA) = identityA;
         return true;
     }
-    using Initialize = void(NFSMW_THISCALL*)(void*);
+    using Initialize = void(NFSMOD_THISCALL*)(void*);
     const auto initialize = reinterpret_cast<Initialize>(GameMemory::Rebase(
         mw05::address::function::InitializeFECarRecord
     ));

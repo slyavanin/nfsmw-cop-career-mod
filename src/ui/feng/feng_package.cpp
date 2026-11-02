@@ -6,7 +6,7 @@
 #include <cstring>
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -21,7 +21,7 @@ void* CFEngPackage::Load(void* manager, std::uint32_t category) const
     {
         return nullptr;
     }
-    using LoadPackage = void*(NFSMW_THISCALL*)(void*, const char*, std::uint32_t);
+    using LoadPackage = void*(NFSMOD_THISCALL*)(void*, const char*, std::uint32_t);
     const auto load = GameMemory::GetRebasedFunction<LoadPackage>(mw05::address::function::FEngLoadPackage);
     return load ? load(manager, m_szPackageName, category) : nullptr;
 }
@@ -39,7 +39,7 @@ bool CFEngPackage::IsLoaded() const
         return false;
     }
 
-    using TIsPackageLoaded = bool(NFSMW_THISCALL*)(void*, const char*);
+    using TIsPackageLoaded = bool(NFSMOD_THISCALL*)(void*, const char*);
     const auto isPackageLoaded = reinterpret_cast<TIsPackageLoaded>(GameMemory::Rebase(
         mw05::address::function::FEngIsPackageLoaded
     ));
@@ -67,7 +67,7 @@ CFEText CFEngPackage::ResolveTextNode(std::uint32_t nObjectHash) const
         return CFEText();
     }
 
-    using TFindText = native::FEText*(NFSMW_CDECL*)(const char*, std::uint32_t);
+    using TFindText = native::FEText*(NFSMOD_CDECL*)(const char*, std::uint32_t);
     const auto findText = reinterpret_cast<TFindText>(GameMemory::Rebase(mw05::address::function::FEngFindTextObject));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(findText)))
     {
@@ -86,7 +86,7 @@ bool CFEngPackage::SetTextNode(std::uint32_t nObjectHash, const char* szText) co
     // Resolve and update in one native FEng operation.  This is safer than
     // retaining an FEText pointer across NIS/package generation changes and
     // is the same named-node path used by stock HUD controllers.
-    using TSetNamedText = int(NFSMW_CDECL*)(const char*, std::uint32_t, const char*, ...);
+    using TSetNamedText = int(NFSMOD_CDECL*)(const char*, std::uint32_t, const char*, ...);
     const auto setNamedText = reinterpret_cast<TSetNamedText>(GameMemory::Rebase(
         mw05::address::function::FEngSetNamedFormattedText
     ));
@@ -107,7 +107,7 @@ bool CFEngPackage::SetLiteralTextNode(std::uint32_t nObjectHash, const char* szT
     // A non-zero language hash lets the FNG localization pass overwrite a
     // value previously written with SetNamedFormattedText. Clear the binding
     // first for branch-local literal text such as the Police Motor Pool rows.
-    using TSetLanguageHash = void(NFSMW_CDECL*)(const char*, std::uint32_t, std::uint32_t);
+    using TSetLanguageHash = void(NFSMOD_CDECL*)(const char*, std::uint32_t, std::uint32_t);
     const auto setLanguageHash = reinterpret_cast<TSetLanguageHash>(GameMemory::Rebase(
         mw05::address::function::FEngSetLanguageHash
     ));
@@ -126,7 +126,7 @@ bool CFEngPackage::SetObjectVisible(std::uint32_t hash, bool visible) const
 
 void CFEngPackage::AnimateObject(std::uint32_t hash, std::uint32_t animation, bool restart) const
 {
-    using Animate = void(NFSMW_CDECL*)(const char*, std::uint32_t, std::uint32_t, bool);
+    using Animate = void(NFSMOD_CDECL*)(const char*, std::uint32_t, std::uint32_t, bool);
     GameMemory::GetRebasedFunction<Animate>(mw05::address::function::FEngAnimateObject)(
         m_szPackageName,
         hash,
@@ -137,7 +137,7 @@ void CFEngPackage::AnimateObject(std::uint32_t hash, std::uint32_t animation, bo
 
 void CFEngPackage::SetTextureNode(std::uint32_t hash, std::uint32_t texture) const
 {
-    using SetTexture = void(NFSMW_CDECL*)(const char*, std::uint32_t, std::uint32_t);
+    using SetTexture = void(NFSMOD_CDECL*)(const char*, std::uint32_t, std::uint32_t);
     GameMemory::GetRebasedFunction<SetTexture>(mw05::address::function::FEngSetNamedTexture)(
         m_szPackageName,
         hash,
@@ -173,8 +173,8 @@ bool CFEngPackage::FitTextWidth(std::uint32_t hash, float maximumWidth, float ba
     {
         return false;
     }
-    using Set = void(NFSMW_CDECL*)(void*, float, float);
-    using Get = void(NFSMW_CDECL*)(void*, float*, float*);
+    using Set = void(NFSMOD_CDECL*)(void*, float, float);
+    using Get = void(NFSMOD_CDECL*)(void*, float*, float*);
     const auto size = reinterpret_cast<Set>(GameMemory::Rebase(mw05::address::function::FEngSetObjectSize));
     const auto measure = reinterpret_cast<Get>(GameMemory::Rebase(mw05::address::function::FEngGetObjectSize));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(size)) || !GameMemory::IsExecutableAddress(
@@ -214,7 +214,7 @@ native::FEObject* CFEngPackage::ResolveObject(std::uint32_t hash) const
     {
         return nullptr;
     }
-    using Find = native::FEObject*(NFSMW_CDECL*)(const char*, std::uint32_t);
+    using Find = native::FEObject*(NFSMOD_CDECL*)(const char*, std::uint32_t);
     const auto find = reinterpret_cast<Find>(GameMemory::Rebase(mw05::address::function::FEngFindObject));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(find)))
     {

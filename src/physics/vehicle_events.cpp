@@ -1,7 +1,7 @@
 #include "physics/vehicle_events.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/PoliceRadioObservers.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/PoliceRadioObservers.h>
 
 namespace cpa::nfs
 {

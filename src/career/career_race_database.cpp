@@ -1,9 +1,9 @@
 #include "career/career_race_database.hpp"
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/AudioObjects.h>
-#include <NFSMWSDK/Game.MW05/Abi/CareerRace.h>
-#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
+#include <NFSMODSDK/Game.MW05/AudioObjects.h>
+#include <NFSMODSDK/Game.MW05/Abi/CareerRace.h>
+#include <NFSMODSDK/Game.MW05/Abi/MilestoneMenu.h>
 #include "race/race_parameters.hpp"
 #include "race/race_status.hpp"
 
@@ -35,7 +35,7 @@ GRaceBinView CareerRaceDatabaseView::FindBin(unsigned number) const
     {
         return GRaceBinView{};
     }
-    using FindBin = native::GRaceBin*(NFSMW_THISCALL*)(native::CareerRaceDatabase*, unsigned);
+    using FindBin = native::GRaceBin*(NFSMOD_THISCALL*)(native::CareerRaceDatabase*, unsigned);
     return GRaceBinView(GameMemory::GetRebasedFunction<FindBin>(Menu::FindBin)(m_database, number));
 }
 
@@ -151,7 +151,7 @@ bool CareerRaceDatabaseView::RecordCurrentRaceResult(std::uint32_t expectedEvent
     {
         return false;
     }
-    using RecordResult = void(NFSMW_THISCALL*)(native::CareerRaceDatabase*, bool);
+    using RecordResult = void(NFSMOD_THISCALL*)(native::CareerRaceDatabase*, bool);
     reinterpret_cast<RecordResult>(GameMemory::Rebase(CareerRace::RecordResult))(m_database, won);
     return true;
 }

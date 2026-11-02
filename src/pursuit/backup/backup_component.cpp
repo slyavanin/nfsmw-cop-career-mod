@@ -144,7 +144,7 @@ native::Attrib::Gen::pursuitlevels* BackupComponent::GetContingentProfile(native
         // A missing target profile must not borrow another racer's Heat.
         return view.GetPursuitLevelAttrib();
     }
-    using Function = native::Attrib::Gen::pursuitlevels*(NFSMW_CDECL*)();
+    using Function = native::Attrib::Gen::pursuitlevels*(NFSMOD_CDECL*)();
     return reinterpret_cast<Function>(GameMemory::Rebase(mw05::address::function::SelectGlobalPursuitLevelAttrib))();
 }
 

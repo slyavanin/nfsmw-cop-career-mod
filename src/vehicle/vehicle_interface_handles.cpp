@@ -1,7 +1,7 @@
 #include "vehicle/vehicle_interface_handles.hpp"
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
 
 namespace cpa::nfs
 {
@@ -9,7 +9,7 @@ namespace
 {
 native::InterfaceHandle* ResolveHandle(std::uintptr_t address)
 {
-    using GetHandle = native::InterfaceHandle*(NFSMW_CDECL*)();
+    using GetHandle = native::InterfaceHandle*(NFSMOD_CDECL*)();
     const auto get = GameMemory::GetRebasedFunction<GetHandle>(address);
     return get ? get() : nullptr;
 }

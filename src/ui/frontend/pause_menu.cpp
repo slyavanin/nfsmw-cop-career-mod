@@ -5,8 +5,8 @@
 #include "ui/feng/feng_manager.hpp"
 #include "game/game.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/PauseMenu.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/PauseMenu.h>
 
 #include <array>
 #include <cstdio>
@@ -18,8 +18,8 @@ namespace
 {
 using Profile = mw05::abi::PauseMenu;
 using Screen = native::IconScroller;
-using Notify = void(NFSMW_THISCALL*)(Screen*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
-using Refresh = void(NFSMW_THISCALL*)(Screen*);
+using Notify = void(NFSMOD_THISCALL*)(Screen*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
+using Refresh = void(NFSMOD_THISCALL*)(Screen*);
 FunctionDetour buildHook;
 std::array<void*, mw05::slot::FrontendScreenVirtualCount> screenTable{};
 std::array<void*, mw05::slot::IconOptionVirtualCount> optionTable{};
@@ -53,13 +53,13 @@ void Present(Screen* screen)
     IconScrollerView(screen).GetPrimaryText().SetText(label);
 }
 
-void NFSMW_FASTCALL RefreshPause(Screen* screen, void*)
+void NFSMOD_FASTCALL RefreshPause(Screen* screen, void*)
 {
     originalRefresh(screen);
     Present(screen);
 }
 
-void NFSMW_FASTCALL NotifyPause(
+void NFSMOD_FASTCALL NotifyPause(
     Screen* screen,
     void*,
     std::uint32_t message,
@@ -83,7 +83,7 @@ void NFSMW_FASTCALL NotifyPause(
     // ExitComplete can destroy the screen. RefreshPause owns label updates.
 }
 
-std::uint32_t NFSMW_FASTCALL ReactLeave(
+std::uint32_t NFSMOD_FASTCALL ReactLeave(
     native::IconOption*,
     void*,
     const char*,
@@ -127,7 +127,7 @@ void AddLeaveOption(Screen* screen)
     {
         return;
     }
-    using Hash = std::uint32_t(NFSMW_CDECL*)(const char*);
+    using Hash = std::uint32_t(NFSMOD_CDECL*)(const char*);
     const auto hash = GameMemory::GetRebasedFunction<Hash>(mw05::address::function::FEHashUpper);
     char nameBuffer[32]{};
     std::snprintf(nameBuffer, sizeof(nameBuffer), "option_%u", index);
@@ -161,7 +161,7 @@ void AddLeaveOption(Screen* screen)
     NFSLog("police pause menu: leave-pursuit option inserted first");
 }
 
-void NFSMW_FASTCALL BuildPause(Screen* screen, void*)
+void NFSMOD_FASTCALL BuildPause(Screen* screen, void*)
 {
     // Insert before the stock builder assigns option_N objects and carousel
     // coordinates. Reordering links afterwards can mismatch icons and actions.

@@ -3,7 +3,7 @@
 #include "game/game.hpp"
 #include "ui/feng/feng_package.hpp"
 #include "core/string_hash.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 #include <algorithm>
 #include <cstdio>

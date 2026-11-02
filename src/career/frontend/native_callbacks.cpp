@@ -9,12 +9,12 @@ void CPlatformSystem::OnPoliceCareerIconResourceCompleted(ResourceLoadResult res
     g_pGame->pCareer->GetPoliceCareerMenu().OnIconResourceLoadCompleted(result);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookCarSelectRefresh(void* self)
+void NFSMOD_THISCALL CPlatformSystem::HookCarSelectRefresh(void* self)
 {
     g_pGame->pCareer->OnCarSelectRefresh(self);
 }
 
-void NFSMW_FASTCALL CPlatformSystem::HookCarSelectNotify(
+void NFSMOD_FASTCALL CPlatformSystem::HookCarSelectNotify(
     void* self,
     void*,
     std::uint32_t message,

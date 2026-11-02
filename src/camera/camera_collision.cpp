@@ -1,6 +1,6 @@
 #include "camera/camera_collision.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -15,7 +15,7 @@ WColliderView CameraCollisionView::GetWorldCollider() const
 
 bool CameraCollisionView::Correct(native::CameraVector* position, native::CameraVector* target) const
 {
-    using Correct = bool(NFSMW_THISCALL*)(native::CameraCollision*, native::CameraVector*, native::CameraVector*);
+    using Correct = bool(NFSMOD_THISCALL*)(native::CameraCollision*, native::CameraVector*, native::CameraVector*);
     return GameMemory::GetRebasedFunction<Correct>(mw05::address::function::CorrectCameraCollision)(
         m_object,
         position,

@@ -1,15 +1,15 @@
 #include "pursuit/racer_bust_state.hpp"
 #include "vehicle/vehicle.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include <limits>
 
 namespace cpa::nfs
 {
 namespace
 {
-using ReadyFn = bool(NFSMW_THISCALL*)(void*);
-using CommitFn = void(NFSMW_THISCALL*)(void*);
+using ReadyFn = bool(NFSMOD_THISCALL*)(void*);
+using CommitFn = void(NFSMOD_THISCALL*)(void*);
 } // namespace
 IRacerBustStateView IRacerBustStateView::Find(const IVehicleView& vehicle)
 {

@@ -1,8 +1,8 @@
 #include "audio/speech/setup_flow.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/SoundAI.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/SoundAI.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::nfs
 {
@@ -36,7 +36,7 @@ bool SetupFlowView::CanReset() const
 
 void SetupFlowView::Reset() const
 {
-    using Call = void(NFSMW_THISCALL*)(native::SetupFlow*);
+    using Call = void(NFSMOD_THISCALL*)(native::SetupFlow*);
     GameMemory::GetVirtualFunction<Call>(m_object, mw05::slot::FlowReset)(m_object);
 }
 
@@ -53,7 +53,7 @@ void SetupFlowView::ClearExchangeFlags() const
 
 void SetupFlowView::SetState(int state) const
 {
-    using Call = void(NFSMW_THISCALL*)(native::SetupFlow*, int);
+    using Call = void(NFSMOD_THISCALL*)(native::SetupFlow*, int);
     GameMemory::GetVirtualFunction<Call>(m_object, mw05::slot::FlowSetState)(m_object, state);
 }
 
@@ -85,7 +85,7 @@ bool EAXDispatchView::IsValid() const
 
 void EAXDispatchView::AcknowledgePursuit() const
 {
-    using Call = void(NFSMW_THISCALL*)(native::SpeechDispatcher*);
+    using Call = void(NFSMOD_THISCALL*)(native::SpeechDispatcher*);
     GameMemory::GetRebasedFunction<Call>(mw05::address::function::EaxDispatchAcknowledgePursuit)(m_object);
 }
 
@@ -100,7 +100,7 @@ void EAXDispatchView::ReplyRoadblock(native::EAXCop* actor, bool pending) const
 {
     // 71B06B/71B0E4: reporting cop, pending-placement selector, native subtype.
     // 717740 consumes three arguments (ret 0xC), and reads location from actor.
-    using Call = void(NFSMW_THISCALL*)(native::SpeechDispatcher*, native::EAXCop*, bool, int);
+    using Call = void(NFSMOD_THISCALL*)(native::SpeechDispatcher*, native::EAXCop*, bool, int);
     GameMemory::GetRebasedFunction<Call>(mw05::address::function::EaxDispatchRoadblockReply)(
         m_object, actor, pending, 0);
 }

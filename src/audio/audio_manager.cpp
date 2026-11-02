@@ -2,10 +2,10 @@
 
 #include <cmath>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/AudioObjects.h>
-#include <NFSMWSDK/Game.MW05/Addresses.h>
-#include <NFSMWSDK/Game.MW05/Constants.h>
-#include <NFSMWSDK/Game.MW05/Layouts.h>
+#include <NFSMODSDK/Game.MW05/AudioObjects.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Layouts.h>
 
 namespace game
 {

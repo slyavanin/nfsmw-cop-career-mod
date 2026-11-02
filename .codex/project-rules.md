@@ -28,8 +28,9 @@
 | Путь | Назначение |
 | --- | --- |
 | `src/game/` | Композиция, конфигурация, порядок инициализации и обновлений; `CPlatformSystem`, контракты hooks |
-| `sdk/NFSMWSDK/Core/` | Память процесса, rebasing, патчи/detours, calling conventions, `NativeFunction`; без знаний о моде |
-| `sdk/NFSMWSDK/Game.MW05/` | Адреса, частичные нативные типы/layout (`Types/`), контракты по областям (`Abi/`), слоты и сигнатуры поддерживаемого exe |
+| `external/NFSMODSDK/Core/` | Память процесса, rebasing, патчи/detours, calling conventions, `NativeFunction`; без знаний о моде |
+| `external/NFSMODSDK/Game.MW05/` | Адреса, частичные нативные типы/layout (`Types/`), контракты по областям (`Abi/`), слоты и сигнатуры поддерживаемого exe |
+| `external/NFSMODSDK/` | Submodule с SDK; общий для модов, правки коммить в его репозитории |
 | `src/platform/` | Механизмы мода: синхронизация, логирование, файловый ввод-вывод; `sdk.hpp` связывает SDK с namespace мода |
 | `src/core/` | Общие примитивы: `Listeners`, `Serializer`, векторы, хеширование |
 | `src/world/` | Состояние и поколение мира, реестр идентичности, списки и population машин |
@@ -130,15 +131,15 @@ Police Career разделяет состояние профиля, archive/sche
 ## Граница ABI и установка hooks
 
 - Числовые адреса, смещения, слоты и ожидаемые байты размещай в соответствующих заголовках
-  `sdk/NFSMWSDK/Game.MW05/`. Механизмы работы с процессом — в `sdk/NFSMWSDK/Core/`, предметные операции — в адаптерах `src/`.
-- Направление зависимостей одностороннее: `src/` → `sdk/`. Цель `NFSMWSDK` собирается только с `sdk/` в include-путях,
+  `external/NFSMODSDK/Game.MW05/`. Механизмы работы с процессом — в `external/NFSMODSDK/Core/`, предметные операции — в адаптерах `src/`.
+- Направление зависимостей одностороннее: `src/` → `sdk/`. Цели SDK видят только свои include-каталоги и `Core`,
   поэтому заголовок мода внутри SDK — ошибка сборки. Типы, ключевые для таблиц SDK, принадлежат SDK, а мод делает `using`.
 - Адрес подтверждай для конкретного `speed.exe`: PE32/i386, база, fingerprint, сигнатура и callsites.
   Имена SDK и реестра реверса помогают ориентироваться, но не доказывают ABI.
 - Фиксируй calling convention, тип результата, аргументы и смещения secondary interfaces.
   Не определяй `thiscall` только по ECX. Учитывай длину целых инструкций и ограничения trampoline.
 - Для новых/перерабатываемых прямых вызовов используй `NativeFunction<Signature>` и именованные
-  объявления рядом с ABI, как в `sdk/NFSMWSDK/Game.MW05/Abi/MenuFunctions.h`. Он разрешает preferred VA
+  объявления рядом с ABI, как в `external/NFSMODSDK/Game.MW05/Abi/MenuFunctions.h`. Он разрешает preferred VA
   после инициализации `GameMemory`; он не проверяет совместимость и не предназначен для vtable/trampoline.
   Миграция всех старых вызовов на этот механизм пока не завершена.
 - Сохраняй разделение `GameHookInstaller`, таблицы callbacks и `SPoliceHookState` с оригиналами;

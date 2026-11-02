@@ -1,7 +1,7 @@
 #include "vehicle/spikeable.hpp"
 #include "platform/logger.hpp"
 #include "race/racer_tire_damage.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/RacerTireDamage.h>
+#include <NFSMODSDK/Game.MW05/Abi/RacerTireDamage.h>
 
 #include "platform/sdk.hpp"
 #include "game/game.hpp"
@@ -54,7 +54,7 @@ bool ShouldUseFullPhysics(const IVehicleView& vehicle)
     });
 }
 
-void NFSMW_THISCALL EnableSimplePhysics(void* nativeAI)
+void NFSMOD_THISCALL EnableSimplePhysics(void* nativeAI)
 {
     const IVehicleAIView ai(static_cast<native::IVehicleAI*>(nativeAI));
     if (ShouldUseFullPhysics(ai.GetVehicle()))

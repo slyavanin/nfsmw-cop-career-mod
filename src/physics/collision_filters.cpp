@@ -3,15 +3,15 @@
 #include "physics/collision_filters.hpp"
 #include "physics/rigid_body.hpp"
 #include "physics/physics_system.hpp"
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 #include "platform/sdk.hpp"
 #include "platform/platform_constants.hpp"
 
 #include <cmath>
 #include <cstring>
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "ui/language/language.hpp"
 
 namespace cpa::nfs
@@ -44,7 +44,7 @@ void ClearCollisionCache(native::WCollider* collider)
 
 bool (*CameraBarrierEnabled)() = nullptr;
 
-bool NFSMW_FASTCALL CorrectCamera(
+bool NFSMOD_FASTCALL CorrectCamera(
     native::CameraCollision* camera,
     void*,
     native::CameraVector* position,
@@ -85,7 +85,7 @@ bool NFSMW_FASTCALL CorrectCamera(
     return result;
 }
 
-int NFSMW_FASTCALL QueryCameraWorld(
+int NFSMOD_FASTCALL QueryCameraWorld(
     WorldCollisionQuery* query,
     void*,
     CollisionSegment* segment,

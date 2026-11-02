@@ -9,8 +9,8 @@
 #include <cstring>
 #include <vector>
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa
 {
@@ -70,7 +70,7 @@ CLzcResourceLoader::ResourceId CLzcResourceLoader::Register(const SDescriptor& d
     return index;
 }
 
-void* NFSMW_CDECL CLzcResourceLoader::HookCreateResourceFile(
+void* NFSMOD_CDECL CLzcResourceLoader::HookCreateResourceFile(
     const char* path,
     std::uint32_t phase,
     std::uint32_t memoryClass,
@@ -91,7 +91,7 @@ void* NFSMW_CDECL CLzcResourceLoader::HookCreateResourceFile(
     return resource;
 }
 
-void NFSMW_CDECL CLzcResourceLoader::OnResourceReady(void* context)
+void NFSMOD_CDECL CLzcResourceLoader::OnResourceReady(void* context)
 {
     auto* runtime = static_cast<SRuntime*>(context);
     if (!runtime || !runtime->owner || runtime->index >= runtime->owner->m_resourceCount)

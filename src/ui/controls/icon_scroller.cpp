@@ -1,6 +1,6 @@
 #include "ui/controls/icon_scroller.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -81,7 +81,7 @@ IconOptionView IconScrollerView::FindFrom(IconOptionView start, std::uint32_t nI
 
 FEObjectView IconScrollerView::AddOption(IconOptionView option) const
 {
-    using Add = native::FEObject*(NFSMW_THISCALL*)(native::IconScroller*, native::IconOption*);
+    using Add = native::FEObject*(NFSMOD_THISCALL*)(native::IconScroller*, native::IconOption*);
     const auto call = GameMemory::GetRebasedFunction<Add>(mw05::address::function::IconScrollerAddOption);
     return FEObjectView(
         m_object && option.IsValid() && GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call))

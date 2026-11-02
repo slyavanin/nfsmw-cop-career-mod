@@ -1,12 +1,12 @@
-#include <NFSMWSDK/Game.MW05/Abi/Language.h>
-#include <NFSMWSDK/Game.MW05/Abi/RacePresentation.h>
+#include <NFSMODSDK/Game.MW05/Abi/Language.h>
+#include <NFSMODSDK/Game.MW05/Abi/RacePresentation.h>
 #include "ui/hud/hud_widgets.hpp"
 #include "ui/feng/feng_package.hpp"
 
 #include <cstddef>
-#include <NFSMWSDK/Game.MW05/Constants.h>
-#include <NFSMWSDK/Game.MW05/Layouts.h>
-#include <NFSMWSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Layouts.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
 
 #include <cmath>
 #include <cstdint>
@@ -14,7 +14,7 @@
 #include <limits>
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -48,7 +48,7 @@ bool CallInterfaceSlot(void* pInterface, std::size_t nSlot, TArgs... args)
     {
         return false;
     }
-    using TFunction = void(NFSMW_THISCALL*)(void*, TArgs...);
+    using TFunction = void(NFSMOD_THISCALL*)(void*, TArgs...);
     const auto function = GameMemory::GetVirtualFunction<TFunction>(pInterface, nSlot);
     if (!function || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(function)))
     {
@@ -89,7 +89,7 @@ bool CHudGenericMessage::Request(const char* szText, int nPriority, std::uint32_
     }
     // 568033h compares argument 6 against the current signed priority at
     // interface+14h. Rejection returns AL=0; acceptance returns AL=1, ret 18h.
-    using TRequest = bool(NFSMW_THISCALL*)(void*, const char*, bool, std::uint32_t, std::uint32_t, std::uint32_t, int);
+    using TRequest = bool(NFSMOD_THISCALL*)(void*, const char*, bool, std::uint32_t, std::uint32_t, std::uint32_t, int);
     return reinterpret_cast<TRequest>(pTable[1])(
         pInterface,
         szText,
@@ -134,7 +134,7 @@ bool CHudGenericMessage::RequestLocalized(const char* english, const wchar_t* ru
         return Request(english, priority);
     }
 
-    using TEncode = bool(NFSMW_CDECL*)(char*, int, const wchar_t*);
+    using TEncode = bool(NFSMOD_CDECL*)(char*, int, const wchar_t*);
     static constexpr std::size_t kTextCapacity = 256;
     char text[kTextCapacity]{};
     const auto encode = reinterpret_cast<TEncode>(GameMemory::Rebase(encodeText));
@@ -368,10 +368,10 @@ bool CHudPursuitBoard::SetModel(
         return false;
     }
 
-    using TSetVisible = void(NFSMW_THISCALL*)(void*, bool);
-    using TSetArrestProgress = void(NFSMW_THISCALL*)(void*, float, bool);
-    using TSetUnitCount = void(NFSMW_THISCALL*)(void*, int);
-    using TSetBackupSeconds = void(NFSMW_THISCALL*)(void*, float);
+    using TSetVisible = void(NFSMOD_THISCALL*)(void*, bool);
+    using TSetArrestProgress = void(NFSMOD_THISCALL*)(void*, float, bool);
+    using TSetUnitCount = void(NFSMOD_THISCALL*)(void*, int);
+    using TSetBackupSeconds = void(NFSMOD_THISCALL*)(void*, float);
     const auto setVisible = GameMemory::GetVirtualFunction<TSetVisible>(pInterface, mw05::slot::PursuitBoardVisible);
     const auto setArrestProgress = GameMemory::GetVirtualFunction<TSetArrestProgress>(
         pInterface,
@@ -529,7 +529,7 @@ bool CHudHeatMeter::SetPursuitHeat(float fHeat) const
         mw05::address::vtable::HudHeatMeterInterface,
         mw05::layout::HudHeatMeterSize
     );
-    using TSetHeat = void(NFSMW_THISCALL*)(void*, float);
+    using TSetHeat = void(NFSMOD_THISCALL*)(void*, float);
     if (!pInterface || GameMemory::GetVirtualFunction<TSetHeat>(pInterface, mw05::slot::HudHeatMeterSetHeat) !=
         reinterpret_cast<TSetHeat>(GameMemory::Rebase(mw05::address::function::HudHeatMeterSetHeat)) ||
         GameMemory::GetVirtualFunction<TSetHeat>(pInterface, mw05::slot::HudHeatMeterSetOverride) != reinterpret_cast<

@@ -3,7 +3,7 @@
 #include "platform/logger.hpp"
 #include "platform/sdk.hpp"
 
-#include <NFSMWSDK/Game.MW05/VirtualSlots.h>
+#include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 
 #include <array>
 #include <cstdint>
@@ -111,16 +111,16 @@ public:
     }
 
 private:
-    using TScreenFactory = native::IconScroller*(NFSMW_CDECL*)(native::FEngScreenConstructorData* pConstructorData);
-    using TScreenNotify = void(NFSMW_THISCALL*)(
+    using TScreenFactory = native::IconScroller*(NFSMOD_CDECL*)(native::FEngScreenConstructorData* pConstructorData);
+    using TScreenNotify = void(NFSMOD_THISCALL*)(
         native::IconScroller* pScreen,
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    using TScreenRefresh = void(NFSMW_THISCALL*)(native::IconScroller* pScreen);
-    using TItemReact = std::uint32_t(NFSMW_THISCALL*)(
+    using TScreenRefresh = void(NFSMOD_THISCALL*)(native::IconScroller* pScreen);
+    using TItemReact = std::uint32_t(NFSMOD_THISCALL*)(
         native::IconOption* pOption,
         const char* szPackageName,
         std::uint32_t nMessage,
@@ -128,7 +128,7 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    using TAddOption = void*(NFSMW_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
+    using TAddOption = void*(NFSMOD_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
 
     struct SRegisteredMenu
     {
@@ -143,8 +143,8 @@ private:
         TItemReact pPreviousReact = nullptr;
     };
 
-    static native::IconScroller* NFSMW_CDECL CreateScreen(native::FEngScreenConstructorData* pConstructorData);
-    static std::uint32_t NFSMW_FASTCALL ReactItem(
+    static native::IconScroller* NFSMOD_CDECL CreateScreen(native::FEngScreenConstructorData* pConstructorData);
+    static std::uint32_t NFSMOD_FASTCALL ReactItem(
         native::IconOption* pOption,
         void* pEdx,
         const char* szPackageName,
@@ -153,7 +153,7 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    static void NFSMW_FASTCALL NotifyScreen(
+    static void NFSMOD_FASTCALL NotifyScreen(
         native::IconScroller* pScreen,
         void* pEdx,
         std::uint32_t nMessage,
@@ -161,8 +161,8 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    static void NFSMW_FASTCALL RefreshScreen(native::IconScroller* pScreen, void* pEdx);
-    static void* NFSMW_FASTCALL AddCareerNewOption(
+    static void NFSMOD_FASTCALL RefreshScreen(native::IconScroller* pScreen, void* pEdx);
+    static void* NFSMOD_FASTCALL AddCareerNewOption(
         native::IconScroller* pScreen,
         void* pEdx,
         native::IconOption* pOption

@@ -4,7 +4,7 @@
 #include "core/serializer.hpp"
 #include "game/game.hpp"
 #include "career/career_constants.hpp"
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <windows.h>
 
@@ -17,7 +17,7 @@
 #include "career/police_fleet.hpp"
 #include "platform/sdk.hpp"
 #include "career/police_profile_storage.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::career
 {

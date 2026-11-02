@@ -1,4 +1,4 @@
-#include <NFSMWSDK/Game.MW05/Abi/AbilityKey.h>
+#include <NFSMODSDK/Game.MW05/Abi/AbilityKey.h>
 #include "ui/hud/ability_key_patcher.hpp"
 #include "platform/sdk.hpp"
 

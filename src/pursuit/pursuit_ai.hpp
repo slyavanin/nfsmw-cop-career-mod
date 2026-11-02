@@ -14,7 +14,7 @@ class IPursuitAIView final
 {
 public:
     using NativeType = native::IPursuitAI;
-    using StartPursuitFunction = void(NFSMW_THISCALL*)(NativeType*, native::AITarget*, native::ISimable*);
+    using StartPursuitFunction = void(NFSMOD_THISCALL*)(NativeType*, native::AITarget*, native::ISimable*);
 
     explicit IPursuitAIView(NativeType* object = nullptr) :
         m_object(object)

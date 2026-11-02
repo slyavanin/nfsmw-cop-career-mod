@@ -1,4 +1,4 @@
-#include <NFSMWSDK/Game.MW05/Abi/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Abi/Pursuit.h>
 #include "pursuit/pursuit.hpp"
 #include "pursuit/cop_manager.hpp"
 #include "core/vector3.hpp"
@@ -8,7 +8,7 @@
 #include <cstring>
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -30,7 +30,7 @@ IPursuitView::NativeType* IPursuitView::GetNativeObject() const
 
 CAITarget IPursuitView::GetTarget() const
 {
-    using Function = native::AITarget*(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = native::AITarget*(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetVirtualFunction<Function>(m_pNativePursuit, mw05::slot::PursuitTarget);
     return CAITarget(function ? function(m_pNativePursuit) : nullptr);
 }
@@ -70,7 +70,7 @@ PursuitTakedownDetails IPursuitView::GetTakedownDetails() const
         mw05::GetField<int>(m_pNativePursuit, mw05::layout::PursuitRecentCopDestroyedRepPoints)};
 }
 
-NFSMWSDK::MW05::ISimable* IPursuitView::GetTargetSimable() const
+NFSMODSDK::MW05::ISimable* IPursuitView::GetTargetSimable() const
 {
     return GetTarget().GetSimable();
 }
@@ -90,7 +90,7 @@ PursuitFormation IPursuitView::GetFormationType() const
     {
         return PursuitFormation::None;
     }
-    using Function = int(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = int(NFSMOD_THISCALL*)(native::IPursuit*);
     const int value = reinterpret_cast<Function>(method)(m_pNativePursuit);
     return value >= static_cast<int>(PursuitFormation::None) && value <= static_cast<int>(
                PursuitFormation::StaggerFollow)
@@ -110,12 +110,12 @@ bool IPursuitView::IsCollapseActive() const
     {
         return false;
     }
-    return reinterpret_cast<bool(NFSMW_THISCALL*)(native::IPursuit*)>(method)(m_pNativePursuit);
+    return reinterpret_cast<bool(NFSMOD_THISCALL*)(native::IPursuit*)>(method)(m_pNativePursuit);
 }
 
 int IPursuitView::GetNumCops() const
 {
-    using Function = int(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = int(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         m_pNativePursuit,
         mw05::slot::PursuitCopCount
@@ -140,7 +140,7 @@ native::IVehicle* IPursuitView::GetCopVehicle(int index) const
 
 int IPursuitView::GetNumCopsDestroyed() const
 {
-    using Function = int(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = int(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         m_pNativePursuit,
         mw05::slot::PursuitDestroyedCopCount
@@ -150,7 +150,7 @@ int IPursuitView::GetNumCopsDestroyed() const
 
 int IPursuitView::GetNumCopsRemainingInWave() const
 {
-    using Function = int(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = int(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         m_pNativePursuit,
         mw05::slot::PursuitHudUnitCount
@@ -160,7 +160,7 @@ int IPursuitView::GetNumCopsRemainingInWave() const
 
 float IPursuitView::GetPursuitDuration() const
 {
-    using Function = float(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = float(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         m_pNativePursuit,
         mw05::slot::PursuitElapsedSeconds
@@ -172,8 +172,8 @@ bool IPursuitView::ReadOutcomeStatistics(float& duration, int& destroyedCops) co
 {
     duration = -1.0f;
     destroyedCops = -1;
-    using Duration = float(NFSMW_THISCALL*)(native::IPursuit*);
-    using Losses = int(NFSMW_THISCALL*)(native::IPursuit*);
+    using Duration = float(NFSMOD_THISCALL*)(native::IPursuit*);
+    using Losses = int(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto time = GameMemory::GetExecutableVirtualFunction<Duration>(
         m_pNativePursuit,
         mw05::slot::PursuitElapsedSeconds
@@ -193,14 +193,14 @@ bool IPursuitView::ReadOutcomeStatistics(float& duration, int& destroyedCops) co
 
 float IPursuitView::GetEvadeLevel() const
 {
-    using Function = float(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = float(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::GetEvadeLevel));
     return function ? function(m_pNativePursuit) : 0.0f;
 }
 
 float IPursuitView::GetCoolDownTimeRemaining() const
 {
-    using Function = float(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = float(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         m_pNativePursuit,
         mw05::slot::PursuitCooldownSecondsRemaining
@@ -210,21 +210,21 @@ float IPursuitView::GetCoolDownTimeRemaining() const
 
 float IPursuitView::GetCoolDownTimeRequired() const
 {
-    using Function = float(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = float(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::GetCoolDownTimeRequired));
     return function ? function(m_pNativePursuit) : 0.0f;
 }
 
 float IPursuitView::GetTimeToBackupSpawned() const
 {
-    using Function = float(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = float(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::GetTimeToBackupSpawned));
     return function ? function(m_pNativePursuit) : 0.0f;
 }
 
 bool IPursuitView::IsPerpInSight() const
 {
-    using Function = bool(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = bool(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         m_pNativePursuit,
         mw05::slot::PursuitPerpInSight
@@ -234,7 +234,7 @@ bool IPursuitView::IsPerpInSight() const
 
 float IPursuitView::GetArrestProgress() const
 {
-    using Function = float(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = float(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         m_pNativePursuit,
         mw05::slot::PursuitArrestProgress
@@ -244,7 +244,7 @@ float IPursuitView::GetArrestProgress() const
 
 bool IPursuitView::CanPursuitMeterShowBusted() const
 {
-    using Function = bool(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = bool(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         m_pNativePursuit,
         mw05::slot::PursuitCanShowBusted
@@ -254,7 +254,7 @@ bool IPursuitView::CanPursuitMeterShowBusted() const
 
 bool IPursuitView::IsPerpBusted() const
 {
-    using Function = bool(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = bool(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(
         m_pNativePursuit,
         mw05::slot::PursuitIsPerpBusted
@@ -264,7 +264,7 @@ bool IPursuitView::IsPerpBusted() const
 
 PursuitStatus IPursuitView::GetPursuitStatus() const
 {
-    using Function = int(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = int(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = GameMemory::GetExecutableVirtualFunction<Function>(m_pNativePursuit, mw05::slot::PursuitStatus);
     if (!function)
     {
@@ -283,28 +283,28 @@ bool IPursuitView::IsInCooldown() const
 
 bool IPursuitView::ShouldEnd() const
 {
-    using Function = bool(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = bool(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::ShouldEnd));
     return function && function(m_pNativePursuit);
 }
 
 bool IPursuitView::AddVehicle(native::IVehicle* pVehicle) const
 {
-    using Function = bool(NFSMW_THISCALL*)(native::IPursuit*, native::IVehicle*);
+    using Function = bool(NFSMOD_THISCALL*)(native::IPursuit*, native::IVehicle*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::AddVehicle));
     return function && pVehicle && function(m_pNativePursuit, pVehicle);
 }
 
 bool IPursuitView::RemoveVehicle(native::IVehicle* pVehicle) const
 {
-    using Function = bool(NFSMW_THISCALL*)(native::IPursuit*, native::IVehicle*);
+    using Function = bool(NFSMOD_THISCALL*)(native::IPursuit*, native::IVehicle*);
     const auto function = GameMemory::GetVirtualFunction<Function>(m_pNativePursuit, mw05::slot::PursuitRemoveVehicle);
     return function && pVehicle && function(m_pNativePursuit, pVehicle);
 }
 
 bool IPursuitView::AddRoadBlock(native::IRoadBlock* pRoadBlock) const
 {
-    using Function = void(NFSMW_THISCALL*)(native::IPursuit*, native::IRoadBlock*);
+    using Function = void(NFSMOD_THISCALL*)(native::IPursuit*, native::IRoadBlock*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::AddRoadBlock));
     if (!function || !pRoadBlock)
     {
@@ -316,7 +316,7 @@ bool IPursuitView::AddRoadBlock(native::IRoadBlock* pRoadBlock) const
 
 int IPursuitView::RequestRoadBlock() const
 {
-    using Function = int(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = int(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::RequestRoadBlock));
     return function ? function(m_pNativePursuit) : 0;
 }
@@ -338,9 +338,9 @@ bool IPursuitView::ReadRoadblockState(bool& active, bool& pending, int& deployed
     if (!IsValid() || !GameMemory::MatchesCode(Layout::RoadblockGetter, Layout::RoadblockSignature) ||
         !GameMemory::MatchesCode(Layout::RoadblockPendingGetter, Layout::RoadblockPendingSignature) ||
         !GameMemory::MatchesCode(Layout::RoadblockCountGetter, Layout::RoadblockCountSignature)) return false;
-    using GetBlock = native::IRoadBlock*(NFSMW_THISCALL*)(native::IPursuit*);
-    using GetPending = bool(NFSMW_THISCALL*)(native::IPursuit*);
-    using GetCount = int(NFSMW_THISCALL*)(native::IPursuit*);
+    using GetBlock = native::IRoadBlock*(NFSMOD_THISCALL*)(native::IPursuit*);
+    using GetPending = bool(NFSMOD_THISCALL*)(native::IPursuit*);
+    using GetCount = int(NFSMOD_THISCALL*)(native::IPursuit*);
     active = reinterpret_cast<GetBlock>(GameMemory::Rebase(Layout::RoadblockGetter))(m_pNativePursuit) != nullptr;
     pending = reinterpret_cast<GetPending>(GameMemory::Rebase(Layout::RoadblockPendingGetter))(m_pNativePursuit);
     deployed = reinterpret_cast<GetCount>(GameMemory::Rebase(Layout::RoadblockCountGetter))(m_pNativePursuit);
@@ -379,14 +379,14 @@ bool IPursuitView::CancelEquipmentRoadblockRequest() const
 
 native::GroundSupportRequest* IPursuitView::RequestGroundSupport() const
 {
-    using Function = native::GroundSupportRequest*(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = native::GroundSupportRequest*(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::RequestGroundSupport));
     return function ? function(m_pNativePursuit) : nullptr;
 }
 
 void IPursuitView::ClearGroundSupportRequest() const
 {
-    using Function = void(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = void(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::ClearGroundSupportRequest));
     if (function)
     {
@@ -396,7 +396,7 @@ void IPursuitView::ClearGroundSupportRequest() const
 
 void IPursuitView::EndCurrentFormation() const
 {
-    using Function = void(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = void(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::EndCurrentFormation));
     if (function)
     {
@@ -406,7 +406,7 @@ void IPursuitView::EndCurrentFormation() const
 
 void IPursuitView::BailPursuit() const
 {
-    using Function = void(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = void(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::BailPursuit));
     if (function)
     {
@@ -416,7 +416,7 @@ void IPursuitView::BailPursuit() const
 
 void IPursuitView::EndPursuitEnteringSafehouse() const
 {
-    using Function = void(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = void(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::EndPursuitEnteringSafehouse));
     if (function)
     {
@@ -426,7 +426,7 @@ void IPursuitView::EndPursuitEnteringSafehouse() const
 
 void IPursuitView::LockInPursuitAttribs() const
 {
-    using Function = void(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = void(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::LockInPursuitAttribs));
     if (function)
     {
@@ -436,21 +436,21 @@ void IPursuitView::LockInPursuitAttribs() const
 
 native::Attrib::Gen::pursuitlevels* IPursuitView::GetPursuitLevelAttrib() const
 {
-    using Function = native::Attrib::Gen::pursuitlevels*(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = native::Attrib::Gen::pursuitlevels*(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::GetPursuitLevelAttrib));
     return function ? function(m_pNativePursuit) : nullptr;
 }
 
 bool IPursuitView::IsPlayerPursuit() const
 {
-    using Function = bool(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = bool(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::IsPlayerPursuit));
     return function && function(m_pNativePursuit);
 }
 
 void IPursuitView::SetBustedTimerToZero() const
 {
-    using Function = void(NFSMW_THISCALL*)(native::IPursuit*);
+    using Function = void(NFSMOD_THISCALL*)(native::IPursuit*);
     const auto function = reinterpret_cast<Function>(GetMethodAddress(mw05::abi::IPursuitSlot::SetBustedTimerToZero));
     if (function)
     {

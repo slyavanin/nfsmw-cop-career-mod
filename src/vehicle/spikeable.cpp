@@ -1,7 +1,7 @@
 #include "vehicle/spikeable.hpp"
 #include "vehicle/vehicle.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/RacerTireDamage.h>
+#include <NFSMODSDK/Game.MW05/Abi/RacerTireDamage.h>
 
 namespace cpa::nfs
 {
@@ -14,7 +14,7 @@ ISpikeableView ISpikeableView::Find(const IVehicleView& vehicle)
 
 bool ISpikeableView::ReadTireDamage(unsigned wheel, unsigned char& state) const
 {
-    using Get = unsigned char(NFSMW_THISCALL*)(native::ISpikeable*, unsigned);
+    using Get = unsigned char(NFSMOD_THISCALL*)(native::ISpikeable*, unsigned);
     const auto get = GameMemory::GetExecutableVirtualFunction<Get>(m_object, Profile::DamageSlot);
     if (wheel >= Profile::WheelCount || reinterpret_cast<std::uintptr_t>(get) !=
         GameMemory::Rebase(Profile::GetTireDamage) || !GameMemory::MatchesCode(

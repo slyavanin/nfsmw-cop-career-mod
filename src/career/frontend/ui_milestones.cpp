@@ -1,8 +1,8 @@
 #include "ui/feng/frontend_screen.hpp"
 #include "career/frontend/ui_milestones.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/AudioObjects.h>
-#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
+#include <NFSMODSDK/Game.MW05/AudioObjects.h>
+#include <NFSMODSDK/Game.MW05/Abi/MilestoneMenu.h>
 
 namespace cpa::nfs
 {
@@ -57,7 +57,7 @@ void UIMilestonesView::SetTitleObject(std::uint32_t hash) const
 
 void UIMilestonesView::NotifyGrid(std::uint32_t message, void* object, std::uint32_t param1, std::uint32_t param2) const
 {
-    using Notify = void(NFSMW_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
+    using Notify = void(NFSMOD_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
     GameMemory::GetRebasedFunction<Notify>(Profile::BaseNotify)(m_object, message, object, param1, param2);
 }
 } // namespace cpa::nfs

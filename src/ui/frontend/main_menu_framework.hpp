@@ -3,7 +3,7 @@
 #include "platform/logger.hpp"
 #include "platform/sdk.hpp"
 
-#include <NFSMWSDK/Game.MW05/VirtualSlots.h>
+#include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 
 #include <array>
 #include <cstdint>
@@ -160,21 +160,21 @@ private:
     std::uint32_t FindActiveIndex(TItemHandle handle) const;
     void SnapshotRegisteredItems();
 
-    using TScreenFactory = native::IconScroller*(NFSMW_CDECL*)(native::FEngScreenConstructorData* pConstructorData);
-    using TScreenNotify = void(NFSMW_THISCALL*)(
+    using TScreenFactory = native::IconScroller*(NFSMOD_CDECL*)(native::FEngScreenConstructorData* pConstructorData);
+    using TScreenNotify = void(NFSMOD_THISCALL*)(
         native::IconScroller* pScreen,
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    using TScreenRefresh = void(NFSMW_THISCALL*)(native::IconScroller* pScreen);
-    using TControllerTick = void(NFSMW_THISCALL*)(native::IconScrollerController* pController);
-    using TBuildOptions = void(NFSMW_THISCALL*)(native::IconScroller* pScreen);
-    using TGetLastButton = bool(NFSMW_CDECL*)(void* pPackageName);
+    using TScreenRefresh = void(NFSMOD_THISCALL*)(native::IconScroller* pScreen);
+    using TControllerTick = void(NFSMOD_THISCALL*)(native::IconScrollerController* pController);
+    using TBuildOptions = void(NFSMOD_THISCALL*)(native::IconScroller* pScreen);
+    using TGetLastButton = bool(NFSMOD_CDECL*)(void* pPackageName);
 
-    static native::IconScroller* NFSMW_CDECL CreateMainMenu(native::FEngScreenConstructorData* pConstructorData);
-    static std::uint32_t NFSMW_FASTCALL ReactCustomItem(
+    static native::IconScroller* NFSMOD_CDECL CreateMainMenu(native::FEngScreenConstructorData* pConstructorData);
+    static std::uint32_t NFSMOD_FASTCALL ReactCustomItem(
         native::IconOption* pOption,
         void* pEdx,
         const char* szPackageName,
@@ -183,7 +183,7 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    static void NFSMW_FASTCALL NotifyMainMenu(
+    static void NFSMOD_FASTCALL NotifyMainMenu(
         native::IconScroller* pScreen,
         void* pEdx,
         std::uint32_t nMessage,
@@ -191,10 +191,10 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    static void NFSMW_FASTCALL RefreshMainMenu(native::IconScroller* pScreen, void* pEdx);
-    static void NFSMW_FASTCALL TickMainMenuController(native::IconScrollerController* pController, void* pEdx);
-    static void NFSMW_FASTCALL BuildMainMenuOptions(native::IconScroller* pScreen, void* pEdx);
-    static bool NFSMW_CDECL FinalizeMainMenuOptions(void* pPackageName);
+    static void NFSMOD_FASTCALL RefreshMainMenu(native::IconScroller* pScreen, void* pEdx);
+    static void NFSMOD_FASTCALL TickMainMenuController(native::IconScrollerController* pController, void* pEdx);
+    static void NFSMOD_FASTCALL BuildMainMenuOptions(native::IconScroller* pScreen, void* pEdx);
+    static bool NFSMOD_CDECL FinalizeMainMenuOptions(void* pPackageName);
 
     bool InstallNativeBuildHooks();
     bool PrepareNextPackageSlot(void* pPackage);

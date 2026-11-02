@@ -1,8 +1,8 @@
 #include "resource/lzc_resource_loader.hpp"
 #include "platform/logger.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Addresses.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include <cstring>
 #include <windows.h>
 

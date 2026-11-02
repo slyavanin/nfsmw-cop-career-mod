@@ -88,14 +88,14 @@ private:
         bool missingLogged = false;
     };
 
-    static void* NFSMW_CDECL HookCreateResourceFile(
+    static void* NFSMOD_CDECL HookCreateResourceFile(
         const char* path,
         std::uint32_t phase,
         std::uint32_t memoryClass,
         std::uint32_t fileOffset,
         std::uint32_t sizeOverride
     );
-    static void NFSMW_CDECL OnResourceReady(void* context);
+    static void NFSMOD_CDECL OnResourceReady(void* context);
 
     void QueueFollowers(const char* nativePath, std::uint32_t phase, std::uint32_t memoryClass);
     bool QueueResource(

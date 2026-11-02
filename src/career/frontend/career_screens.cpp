@@ -1,8 +1,8 @@
 #include "ui/feng/frontend_screen.hpp"
 #include "career/frontend/career_screens.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/AudioObjects.h>
-#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
+#include <NFSMODSDK/Game.MW05/AudioObjects.h>
+#include <NFSMODSDK/Game.MW05/Abi/MilestoneMenu.h>
 
 namespace cpa::nfs
 {

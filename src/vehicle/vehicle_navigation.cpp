@@ -1,8 +1,8 @@
 #include "vehicle/vehicle_navigation.hpp"
 #include "vehicle/vehicle.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/SoundAI.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/SoundAI.h>
 
 namespace cpa::nfs
 {
@@ -15,7 +15,7 @@ VehicleNavigationView VehicleNavigationView::Find(const IVehicleView& vehicle)
 
 RoadNavigationView VehicleNavigationView::GetRoadNavigation() const
 {
-    using Get = native::RoadNavigation*(NFSMW_THISCALL*)(native::VehicleNavigation*);
+    using Get = native::RoadNavigation*(NFSMOD_THISCALL*)(native::VehicleNavigation*);
     const auto get = GameMemory::GetExecutableVirtualFunction<Get>(m_object, mw05::abi::SoundAI::NavigationRoadNavSlot);
     return RoadNavigationView(
         get && reinterpret_cast<std::uintptr_t>(get) != GameMemory::Rebase(mw05::address::function::PureCall)

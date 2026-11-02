@@ -1,7 +1,7 @@
 #include "platform/sdk.hpp"
 #include "ui/hud/race_hud.hpp"
 #include "ui/feng/feng_package.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/RacePresentation.h>
+#include <NFSMODSDK/Game.MW05/Abi/RacePresentation.h>
 
 namespace cpa::nfs
 {

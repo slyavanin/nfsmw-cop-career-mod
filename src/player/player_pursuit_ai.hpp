@@ -7,7 +7,7 @@
 #include <windows.h>
 
 #include "core/vector3.hpp"
-#include <NFSMWSDK/Game.MW05/InterfaceSlots.h>
+#include <NFSMODSDK/Game.MW05/InterfaceSlots.h>
 
 #include <cstddef>
 #include <cstdint>

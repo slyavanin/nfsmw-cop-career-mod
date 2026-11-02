@@ -1,12 +1,12 @@
 #include "pursuit/pursuit_ai.hpp"
 
-#include <NFSMWSDK/Game.MW05/Layouts.h>
+#include <NFSMODSDK/Game.MW05/Layouts.h>
 #include "vehicle/vehicle.hpp"
 #include "game/game.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/Vehicle.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/Vehicle.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 #include <cstdint>
 
@@ -40,7 +40,7 @@ AICommandResult IPursuitAIView::StartPatrol() const
     }
     // This changes local behavior. Removal from the shared pursuit remains
     // the responsibility of the existing assignment/cleanup controller.
-    using Function = void(NFSMW_THISCALL*)(NativeType*);
+    using Function = void(NFSMOD_THISCALL*)(NativeType*);
     GameMemory::GetRebasedFunction<Function>(mw05::address::function::StartPolicePatrol)(m_object);
     return AICommandResult::Submitted;
 }

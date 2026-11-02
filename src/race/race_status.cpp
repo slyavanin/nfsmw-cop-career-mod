@@ -1,15 +1,15 @@
 #include "race/race_status.hpp"
 #include "career/race_bin.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/CareerRace.h>
+#include <NFSMODSDK/Game.MW05/Abi/CareerRace.h>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -19,11 +19,11 @@ namespace
 {
 constexpr int MAX_RACERS = GRaceStatusView::MaximumRacers;
 
-using TGetGameElement = native::ISimable*(NFSMW_CDECL*)(int);
-using TShowRaceOverMessage = void(NFSMW_CDECL*)();
-using TAllocateEvent = void*(NFSMW_CDECL*)(std::size_t);
-using TConstructShowResultsEvent = void*(NFSMW_THISCALL*)(void*, int, bool);
-using TSetActivelyRacing = void(NFSMW_THISCALL*)(native::GRaceStatus*, bool);
+using TGetGameElement = native::ISimable*(NFSMOD_CDECL*)(int);
+using TShowRaceOverMessage = void(NFSMOD_CDECL*)();
+using TAllocateEvent = void*(NFSMOD_CDECL*)(std::size_t);
+using TConstructShowResultsEvent = void*(NFSMOD_THISCALL*)(void*, int, bool);
+using TSetActivelyRacing = void(NFSMOD_THISCALL*)(native::GRaceStatus*, bool);
 
 native::ISimable* GetRacerSimable(int nIndex)
 {
@@ -69,7 +69,7 @@ int GRacerInfoView::GetIndex() const
     return IsValid() ? m_nIndex : -1;
 }
 
-NFSMWSDK::MW05::ISimable* GRacerInfoView::GetSimable() const
+NFSMODSDK::MW05::ISimable* GRacerInfoView::GetSimable() const
 {
     return IsValid() ? GetRacerSimable(m_nIndex) : nullptr;
 }
@@ -347,7 +347,7 @@ int GRaceStatusView::GetBlacklistOpponentBin() const
     {
         return 0;
     }
-    if (!reinterpret_cast<bool(NFSMW_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::IsRivalRace))(parameters))
+    if (!reinterpret_cast<bool(NFSMOD_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::IsRivalRace))(parameters))
     {
         return 0;
     }
@@ -426,10 +426,10 @@ bool GRaceStatusView::NotifyRaceAbandoned() const
     {
         return false;
     }
-    reinterpret_cast<void*(NFSMW_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructUnpauseEvent))(event);
+    reinterpret_cast<void*(NFSMOD_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructUnpauseEvent))(event);
     alignas(CareerRace::MessageAlignment) std::uint32_t message[CareerRace::AbandonedMessageWords]{};
-    reinterpret_cast<void*(NFSMW_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructAbandonedMessage))(message);
-    reinterpret_cast<void(NFSMW_THISCALL*)(void*, std::uint32_t)>(GameMemory::Rebase(CareerRace::SendRaceFlowMessage))(
+    reinterpret_cast<void*(NFSMOD_THISCALL*)(void*)>(GameMemory::Rebase(CareerRace::ConstructAbandonedMessage))(message);
+    reinterpret_cast<void(NFSMOD_THISCALL*)(void*, std::uint32_t)>(GameMemory::Rebase(CareerRace::SendRaceFlowMessage))(
         message,
         CareerRace::RaceFlowRecipient
     );
@@ -475,7 +475,7 @@ bool GRaceStatusView::UpdateRanks() const
     {
         return false;
     }
-    using Function = void(NFSMW_THISCALL*)(NativeType*);
+    using Function = void(NFSMOD_THISCALL*)(NativeType*);
     const auto function = reinterpret_cast<Function>(GameMemory::Rebase(
         mw05::address::function::RaceStatusUpdateRanks
     ));
@@ -566,7 +566,7 @@ bool GRaceStatusView::ShowWinningPostRaceScreen() const
     {
         return false;
     }
-    using Function = void(NFSMW_CDECL*)();
+    using Function = void(NFSMOD_CDECL*)();
     reinterpret_cast<Function>(address)();
     return true;
 }

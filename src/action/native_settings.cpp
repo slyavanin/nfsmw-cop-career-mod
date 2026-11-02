@@ -3,8 +3,8 @@
 #include "game/game.hpp"
 #include "ui/controls/action_settings_menu.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/ActionSettingsFunctions.h>
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Abi/ActionSettingsFunctions.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <algorithm>
 #include <array>
@@ -94,9 +94,9 @@ void UpdateRows(void* screen)
     if (menu.screen != screen || menu.device != 1) return;
     nfs::ActionSettingsMenuView(screen).UpdateRows(menu.saved.size());
 }
-void NFSMW_FASTCALL OnBuild(void* screen, void*)
+void NFSMOD_FASTCALL OnBuild(void* screen, void*)
 {
-    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(build.trampoline)(screen);
+    reinterpret_cast<void(NFSMOD_THISCALL*)(void*)>(build.trampoline)(screen);
     menu = {};
     menu.screen = screen;
     menu.device = GetField<int>(screen, kMenuDevice);
@@ -108,14 +108,14 @@ void NFSMW_FASTCALL OnBuild(void* screen, void*)
     }
     nfs::ActionSettingsMenuView(screen).Redraw();
 }
-void NFSMW_FASTCALL OnRefresh(void* screen, void*)
+void NFSMOD_FASTCALL OnRefresh(void* screen, void*)
 {
-    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(refresh.trampoline)(screen);
+    reinterpret_cast<void(NFSMOD_THISCALL*)(void*)>(refresh.trampoline)(screen);
     UpdateRows(screen);
 }
-bool NFSMW_FASTCALL OnUnchanged(void* screen, void*)
+bool NFSMOD_FASTCALL OnUnchanged(void* screen, void*)
 {
-    if (!reinterpret_cast<bool(NFSMW_THISCALL*)(void*)>(unchanged.trampoline)(screen)) return false;
+    if (!reinterpret_cast<bool(NFSMOD_THISCALL*)(void*)>(unchanged.trampoline)(screen)) return false;
     if (menu.screen == screen && menu.device == 1)
         for (std::size_t i = 0; i < menu.saved.size(); ++i)
         {
@@ -124,7 +124,7 @@ bool NFSMW_FASTCALL OnUnchanged(void* screen, void*)
         }
     return true;
 }
-void NFSMW_FASTCALL OnCancel(void* screen, void*)
+void NFSMOD_FASTCALL OnCancel(void* screen, void*)
 {
     if (menu.screen == screen && menu.device == 1)
         for (std::size_t i = 0; i < menu.saved.size(); ++i)
@@ -133,33 +133,33 @@ void NFSMW_FASTCALL OnCancel(void* screen, void*)
             std::copy_n(menu.saved[i].begin(), 2, current.begin());
             Write(i, current);
         }
-    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(cancel.trampoline)(screen);
+    reinterpret_cast<void(NFSMOD_THISCALL*)(void*)>(cancel.trampoline)(screen);
 }
-void NFSMW_FASTCALL OnDefaults(void* keyboard, void*)
+void NFSMOD_FASTCALL OnDefaults(void* keyboard, void*)
 {
     settings::Defaults(keyboard);
     SetDefaults();
 }
-void NFSMW_FASTCALL OnCapture(void* keyboard, void*, int device, int row, bool primary)
+void NFSMOD_FASTCALL OnCapture(void* keyboard, void*, int device, int row, bool primary)
 {
     settings::BeginCapture(keyboard, device, GetChannelIndex(device, row), primary);
 }
-void NFSMW_FASTCALL OnClear(void* keyboard, void*, int device, int row, bool primary)
+void NFSMOD_FASTCALL OnClear(void* keyboard, void*, int device, int row, bool primary)
 {
     settings::ClearBinding(keyboard, device, GetChannelIndex(device, row), primary);
 }
-std::uint32_t NFSMW_CDECL OnLabel(int row)
+std::uint32_t NFSMOD_CDECL OnLabel(int row)
 {
     return settings::ActionLabelHash(GetChannelIndex(menu.device, row));
 }
-void NFSMW_FASTCALL OnCommit(void* keyboard, void*, void* event, const Binding* binding)
+void NFSMOD_FASTCALL OnCommit(void* keyboard, void*, void* event, const Binding* binding)
 {
     const Binding value = *binding;
     const auto selected = GetField<int>(keyboard, kCaptureChannel);
     const auto slot = GetField<int>(keyboard, kCaptureSlot);
     if (selected >= static_cast<int>(mw05::abi::action_registry::kStockChannels) &&
         (value.type != 1 || value.code == 0 || value.code >= 256 || value.extra != 0)) return;
-    reinterpret_cast<void(NFSMW_THISCALL*)(void*, void*, const Binding*)>(commit.trampoline)(keyboard, event, binding);
+    reinterpret_cast<void(NFSMOD_THISCALL*)(void*, void*, const Binding*)>(commit.trampoline)(keyboard, event, binding);
     // Stock conflict resolution visits channels 0..18. Extend it to declarations,
     // without allowing a gameplay rebind to clear reserved frontend channels.
     if (slot < 0 || slot > 3) return;
@@ -178,7 +178,7 @@ void NFSMW_FASTCALL OnCommit(void* keyboard, void*, void* event, const Binding* 
     }
 }
 
-std::uint8_t* NFSMW_CDECL OnWrite(std::uint8_t* begin, std::uint8_t* end)
+std::uint8_t* NFSMOD_CDECL OnWrite(std::uint8_t* begin, std::uint8_t* end)
 {
     auto* next = settings::WriteBindings(begin, end);
     if (next > end || static_cast<std::size_t>(end - next) < sizeof(Archive) + 16) return next;
@@ -195,7 +195,7 @@ std::uint8_t* NFSMW_CDECL OnWrite(std::uint8_t* begin, std::uint8_t* end)
     std::memcpy(next, &archive, sizeof(archive));
     return next + sizeof(archive);
 }
-std::uint8_t* NFSMW_CDECL OnRead(std::uint8_t* begin, std::uint8_t* end)
+std::uint8_t* NFSMOD_CDECL OnRead(std::uint8_t* begin, std::uint8_t* end)
 {
     auto* next = settings::ReadBindings(begin, end);
     SetDefaults();
@@ -223,21 +223,21 @@ std::uint8_t* NFSMW_CDECL OnRead(std::uint8_t* begin, std::uint8_t* end)
     }
     return next + sizeof(archive);
 }
-bool NFSMW_FASTCALL OnLoad(void* profile, void*, void* buffer, std::uint32_t bytes, int skipCareer, int player)
+bool NFSMOD_FASTCALL OnLoad(void* profile, void*, void* buffer, std::uint32_t bytes, int skipCareer, int player)
 {
     std::vector<Bindings> previous;
     for (std::size_t i = 0; i < GetActions().size(); ++i) previous.push_back(Read(i));
-    const bool accepted = reinterpret_cast<bool(NFSMW_THISCALL*)(void*, void*, std::uint32_t, int, int)>(load.trampoline)(
+    const bool accepted = reinterpret_cast<bool(NFSMOD_THISCALL*)(void*, void*, std::uint32_t, int, int)>(load.trampoline)(
         profile, buffer, bytes, skipCareer, player);
     if (!accepted)
         for (std::size_t i = 0; i < previous.size(); ++i) Write(i, previous[i]);
     return accepted;
 }
-std::uint32_t NFSMW_FASTCALL OnSize(void* owner, void*, bool partial)
+std::uint32_t NFSMOD_FASTCALL OnSize(void* owner, void*, bool partial)
 {
-    return reinterpret_cast<std::uint32_t(NFSMW_THISCALL*)(void*, bool)>(size.trampoline)(owner, partial) + kArchiveSize;
+    return reinterpret_cast<std::uint32_t(NFSMOD_THISCALL*)(void*, bool)>(size.trampoline)(owner, partial) + kArchiveSize;
 }
-std::uint32_t NFSMW_CDECL OnReadSize(std::uint32_t value, int bits, int stream)
+std::uint32_t NFSMOD_CDECL OnReadSize(std::uint32_t value, int bits, int stream)
 {
     const auto actual = settings::ReadSizeValue(value, bits, stream);
     auto* operation = *reinterpret_cast<void**>(GameMemory::Rebase(kSaveOperation));

@@ -19,12 +19,12 @@ public:
     static std::array<void*, static_cast<std::size_t>(mw05::abi::IPursuitAISlot::Count)>& Vtable();
 
 private:
-    static void* NFSMW_THISCALL Destroy(PlayerPursuitAiAdapter* self, unsigned)
+    static void* NFSMOD_THISCALL Destroy(PlayerPursuitAiAdapter* self, unsigned)
     {
         return self;
     }
 
-    static void NFSMW_THISCALL StartPatrol(PlayerPursuitAiAdapter* self)
+    static void NFSMOD_THISCALL StartPatrol(PlayerPursuitAiAdapter* self)
     {
         if (self->DeferNativePursuitEnd())
         {
@@ -37,19 +37,19 @@ private:
         self->StartPatrol();
     }
 
-    static void NFSMW_THISCALL StartRoadBlock(PlayerPursuitAiAdapter*)
+    static void NFSMOD_THISCALL StartRoadBlock(PlayerPursuitAiAdapter*)
     {
     }
 
-    static void NFSMW_THISCALL StartFlee(PlayerPursuitAiAdapter*)
+    static void NFSMOD_THISCALL StartFlee(PlayerPursuitAiAdapter*)
     {
     }
 
-    static void NFSMW_THISCALL DoInPositionGoal(PlayerPursuitAiAdapter*)
+    static void NFSMOD_THISCALL DoInPositionGoal(PlayerPursuitAiAdapter*)
     {
     }
 
-    static void NFSMW_THISCALL SetInPursuit(PlayerPursuitAiAdapter* self, bool value)
+    static void NFSMOD_THISCALL SetInPursuit(PlayerPursuitAiAdapter* self, bool value)
     {
         if (!value && self->DeferNativePursuitEnd())
         {
@@ -71,12 +71,12 @@ private:
         }
     }
 
-    static bool NFSMW_THISCALL GetInPursuit(PlayerPursuitAiAdapter* self)
+    static bool NFSMOD_THISCALL GetInPursuit(PlayerPursuitAiAdapter* self)
     {
         return self->inPursuit;
     }
 
-    static void NFSMW_THISCALL StartPursuit(PlayerPursuitAiAdapter* self, native::AITarget* target, native::ISimable*)
+    static void NFSMOD_THISCALL StartPursuit(PlayerPursuitAiAdapter* self, native::AITarget* target, native::ISimable*)
     {
         self->StartPursuit(target);
         if (!self->startPursuitLogged)
@@ -86,7 +86,7 @@ private:
         }
     }
 
-    static void NFSMW_THISCALL EndPursuit(PlayerPursuitAiAdapter* self)
+    static void NFSMOD_THISCALL EndPursuit(PlayerPursuitAiAdapter* self)
     {
         if (self->DeferNativePursuitEnd())
         {
@@ -96,7 +96,7 @@ private:
         self->EndPursuit();
     }
 
-    static native::AITarget* NFSMW_THISCALL GetPursuitTarget(PlayerPursuitAiAdapter* self)
+    static native::AITarget* NFSMOD_THISCALL GetPursuitTarget(PlayerPursuitAiAdapter* self)
     {
         if (self->pursuitTarget && !self->requestReturnedLogged)
         {
@@ -106,129 +106,129 @@ private:
         return self->pursuitTarget;
     }
 
-    static native::AITarget* NFSMW_THISCALL OnPursuitRequest(PlayerPursuitAiAdapter* self)
+    static native::AITarget* NFSMOD_THISCALL OnPursuitRequest(PlayerPursuitAiAdapter* self)
     {
         return GetPursuitTarget(self);
     }
 
-    static bool NFSMW_THISCALL StartSupportGoal(PlayerPursuitAiAdapter*)
+    static bool NFSMOD_THISCALL StartSupportGoal(PlayerPursuitAiAdapter*)
     {
         return false;
     }
 
-    static void NFSMW_THISCALL SetInFormation(PlayerPursuitAiAdapter* self, bool value)
+    static void NFSMOD_THISCALL SetInFormation(PlayerPursuitAiAdapter* self, bool value)
     {
         self->inFormation = value;
     }
 
-    static bool NFSMW_THISCALL GetInFormation(PlayerPursuitAiAdapter* self)
+    static bool NFSMOD_THISCALL GetInFormation(PlayerPursuitAiAdapter* self)
     {
         return self->inFormation;
     }
 
-    static void NFSMW_THISCALL SetInPosition(PlayerPursuitAiAdapter* self, bool value)
+    static void NFSMOD_THISCALL SetInPosition(PlayerPursuitAiAdapter* self, bool value)
     {
         self->inPosition = value;
     }
 
-    static bool NFSMW_THISCALL GetInPosition(PlayerPursuitAiAdapter* self)
+    static bool NFSMOD_THISCALL GetInPosition(PlayerPursuitAiAdapter* self)
     {
         return self->inPosition;
     }
 
-    static void NFSMW_THISCALL SetPursuitOffset(PlayerPursuitAiAdapter* self, const Vector3& value)
+    static void NFSMOD_THISCALL SetPursuitOffset(PlayerPursuitAiAdapter* self, const Vector3& value)
     {
         self->pursuitOffset = value;
     }
 
-    static const Vector3* NFSMW_THISCALL GetPursuitOffset(PlayerPursuitAiAdapter* self)
+    static const Vector3* NFSMOD_THISCALL GetPursuitOffset(PlayerPursuitAiAdapter* self)
     {
         return &self->pursuitOffset;
     }
 
-    static void NFSMW_THISCALL SetInPositionGoal(PlayerPursuitAiAdapter* self, const std::uint32_t& value)
+    static void NFSMOD_THISCALL SetInPositionGoal(PlayerPursuitAiAdapter* self, const std::uint32_t& value)
     {
         self->inPositionGoal = value;
     }
 
-    static const std::uint32_t* NFSMW_THISCALL GetInPositionGoal(PlayerPursuitAiAdapter* self)
+    static const std::uint32_t* NFSMOD_THISCALL GetInPositionGoal(PlayerPursuitAiAdapter* self)
     {
         return &self->inPositionGoal;
     }
 
-    static void NFSMW_THISCALL SetInPositionOffset(PlayerPursuitAiAdapter* self, const Vector3& value)
+    static void NFSMOD_THISCALL SetInPositionOffset(PlayerPursuitAiAdapter* self, const Vector3& value)
     {
         self->inPositionOffset = value;
     }
 
-    static const Vector3* NFSMW_THISCALL GetInPositionOffset(PlayerPursuitAiAdapter* self)
+    static const Vector3* NFSMOD_THISCALL GetInPositionOffset(PlayerPursuitAiAdapter* self)
     {
         return &self->inPositionOffset;
     }
 
-    static void NFSMW_THISCALL SetBreaker(PlayerPursuitAiAdapter* self, bool value)
+    static void NFSMOD_THISCALL SetBreaker(PlayerPursuitAiAdapter* self, bool value)
     {
         self->breaker = value;
     }
 
-    static bool NFSMW_THISCALL GetBreaker(PlayerPursuitAiAdapter* self)
+    static bool NFSMOD_THISCALL GetBreaker(PlayerPursuitAiAdapter* self)
     {
         return self->breaker;
     }
 
-    static void NFSMW_THISCALL SetChicken(PlayerPursuitAiAdapter* self, bool value)
+    static void NFSMOD_THISCALL SetChicken(PlayerPursuitAiAdapter* self, bool value)
     {
         self->chicken = value;
     }
 
-    static bool NFSMW_THISCALL GetChicken(PlayerPursuitAiAdapter* self)
+    static bool NFSMOD_THISCALL GetChicken(PlayerPursuitAiAdapter* self)
     {
         return self->chicken;
     }
 
-    static void NFSMW_THISCALL SetDamagedByPerp(PlayerPursuitAiAdapter* self, bool value)
+    static void NFSMOD_THISCALL SetDamagedByPerp(PlayerPursuitAiAdapter* self, bool value)
     {
         self->damagedByPerp = value;
     }
 
-    static bool NFSMW_THISCALL GetDamagedByPerp(PlayerPursuitAiAdapter* self)
+    static bool NFSMOD_THISCALL GetDamagedByPerp(PlayerPursuitAiAdapter* self)
     {
         return self->damagedByPerp;
     }
 
-    static int NFSMW_THISCALL GetSirenState(PlayerPursuitAiAdapter* self)
+    static int NFSMOD_THISCALL GetSirenState(PlayerPursuitAiAdapter* self)
     {
         return self->inPursuit ? 1 : 0;
     }
 
-    static float NFSMW_THISCALL GetTimeSinceTargetSeen(PlayerPursuitAiAdapter* self)
+    static float NFSMOD_THISCALL GetTimeSinceTargetSeen(PlayerPursuitAiAdapter* self)
     {
         return self->targetSeenAt
                    ? static_cast<float>(GetTickCount() - self->targetSeenAt) * numeric::SecondsPerMillisecond
                    : 0.0f;
     }
 
-    static void NFSMW_THISCALL ZeroTimeSinceTargetSeen(PlayerPursuitAiAdapter* self)
+    static void NFSMOD_THISCALL ZeroTimeSinceTargetSeen(PlayerPursuitAiAdapter* self)
     {
         self->targetSeenAt = GetTickCount();
     }
 
-    static bool NFSMW_THISCALL CanSeeTarget(PlayerPursuitAiAdapter* self, void*)
+    static bool NFSMOD_THISCALL CanSeeTarget(PlayerPursuitAiAdapter* self, void*)
     {
         return self->canSeeTarget;
     }
 
-    static const std::uint32_t* NFSMW_THISCALL GetSupportGoal(PlayerPursuitAiAdapter* self)
+    static const std::uint32_t* NFSMOD_THISCALL GetSupportGoal(PlayerPursuitAiAdapter* self)
     {
         return &self->supportGoal;
     }
 
-    static void NFSMW_THISCALL SetSupportGoal(PlayerPursuitAiAdapter* self, std::uint32_t value)
+    static void NFSMOD_THISCALL SetSupportGoal(PlayerPursuitAiAdapter* self, std::uint32_t value)
     {
         self->supportGoal = value;
     }
 
-    static void NFSMW_THISCALL SetWithinEngagementRadius(PlayerPursuitAiAdapter* self)
+    static void NFSMOD_THISCALL SetWithinEngagementRadius(PlayerPursuitAiAdapter* self)
     {
         // This latch belongs to the police participant, not to the local-player
         // offender state. Once PlayerCar's pursuit target is an AI racer it is
@@ -236,7 +236,7 @@ private:
         self->withinEngagementRadius = true;
     }
 
-    static bool NFSMW_THISCALL WasWithinEngagementRadius(PlayerPursuitAiAdapter* self)
+    static bool NFSMOD_THISCALL WasWithinEngagementRadius(PlayerPursuitAiAdapter* self)
     {
         return self->withinEngagementRadius;
     }

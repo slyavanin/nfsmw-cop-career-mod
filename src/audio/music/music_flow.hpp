@@ -8,7 +8,7 @@ namespace cpa::nfs
 class MusicFlowView final
 {
 public:
-    using StopFunction = void(NFSMW_THISCALL*)(native::MusicFlow*);
+    using StopFunction = void(NFSMOD_THISCALL*)(native::MusicFlow*);
 
     explicit MusicFlowView(native::MusicFlow* object) :
         m_object(object)

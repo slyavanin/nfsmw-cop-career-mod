@@ -1,9 +1,9 @@
 #pragma once
 
-#include <NFSMWSDK/Core/Vector3.h>
+#include <NFSMODSDK/Core/Vector3.h>
 
 namespace cpa
 {
-using NFSMWSDK::CalculateDistanceSquared;
-using NFSMWSDK::Vector3;
+using NFSMODSDK::CalculateDistanceSquared;
+using NFSMODSDK::Vector3;
 } // namespace cpa

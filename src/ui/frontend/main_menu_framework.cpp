@@ -15,8 +15,8 @@
 #include <cstring>
 #include <algorithm>
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -285,7 +285,7 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
     }
     if (m_nPendingInitialButton != 0u)
     {
-        using TSetLastButton = void(NFSMW_CDECL*)(const char* szPackageName, std::uint32_t nButton);
+        using TSetLastButton = void(NFSMOD_CDECL*)(const char* szPackageName, std::uint32_t nButton);
         const auto pSetLastButton = GameMemory::GetRebasedFunction<TSetLastButton>(
             mw05::address::function::SetFEngPackageLastButton
         );
@@ -453,12 +453,12 @@ void CMainMenuFramework::SnapshotRegisteredItems()
     m_activeRevision = m_registryRevision;
 }
 
-native::IconScroller* NFSMW_CDECL CMainMenuFramework::CreateMainMenu(native::FEngScreenConstructorData* pConstructorData)
+native::IconScroller* NFSMOD_CDECL CMainMenuFramework::CreateMainMenu(native::FEngScreenConstructorData* pConstructorData)
 {
     return s_pInstance ? s_pInstance->OnCreateMainMenu(pConstructorData) : nullptr;
 }
 
-std::uint32_t NFSMW_FASTCALL CMainMenuFramework::ReactCustomItem(
+std::uint32_t NFSMOD_FASTCALL CMainMenuFramework::ReactCustomItem(
     native::IconOption* pOption,
     void*,
     const char* szPackageName,
@@ -473,7 +473,7 @@ std::uint32_t NFSMW_FASTCALL CMainMenuFramework::ReactCustomItem(
                : 0u;
 }
 
-void NFSMW_FASTCALL CMainMenuFramework::NotifyMainMenu(
+void NFSMOD_FASTCALL CMainMenuFramework::NotifyMainMenu(
     native::IconScroller* pScreen,
     void*,
     std::uint32_t nMessage,
@@ -488,7 +488,7 @@ void NFSMW_FASTCALL CMainMenuFramework::NotifyMainMenu(
     }
 }
 
-void NFSMW_FASTCALL CMainMenuFramework::RefreshMainMenu(native::IconScroller* pScreen, void*)
+void NFSMOD_FASTCALL CMainMenuFramework::RefreshMainMenu(native::IconScroller* pScreen, void*)
 {
     if (s_pInstance)
     {
@@ -496,7 +496,7 @@ void NFSMW_FASTCALL CMainMenuFramework::RefreshMainMenu(native::IconScroller* pS
     }
 }
 
-void NFSMW_FASTCALL CMainMenuFramework::TickMainMenuController(native::IconScrollerController* pController, void*)
+void NFSMOD_FASTCALL CMainMenuFramework::TickMainMenuController(native::IconScrollerController* pController, void*)
 {
     if (s_pInstance)
     {
@@ -504,7 +504,7 @@ void NFSMW_FASTCALL CMainMenuFramework::TickMainMenuController(native::IconScrol
     }
 }
 
-void NFSMW_FASTCALL CMainMenuFramework::BuildMainMenuOptions(native::IconScroller* pScreen, void*)
+void NFSMOD_FASTCALL CMainMenuFramework::BuildMainMenuOptions(native::IconScroller* pScreen, void*)
 {
     if (s_pInstance)
     {
@@ -512,7 +512,7 @@ void NFSMW_FASTCALL CMainMenuFramework::BuildMainMenuOptions(native::IconScrolle
     }
 }
 
-bool NFSMW_CDECL CMainMenuFramework::FinalizeMainMenuOptions(void* pPackageName)
+bool NFSMOD_CDECL CMainMenuFramework::FinalizeMainMenuOptions(void* pPackageName)
 {
     if (!s_pInstance || !s_pInstance->m_pPreviousGetLastButton)
     {
@@ -584,7 +584,7 @@ bool CMainMenuFramework::InstallNativeBuildHooks()
 
 bool CMainMenuFramework::PrepareNextPackageSlot(void* pPackage)
 {
-    using THash = std::uint32_t(NFSMW_CDECL*)(const char* szText);
+    using THash = std::uint32_t(NFSMOD_CDECL*)(const char* szText);
     const auto pHash = GameMemory::GetRebasedFunction<THash>(mw05::address::function::FEHashUpper);
 
     if (!GameMemory::IsReadable(pPackage, mw05::layout::FEPackageObjectTail + sizeof(void*)) || !
@@ -618,7 +618,7 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
         return false;
     }
 
-    using THash = std::uint32_t(NFSMW_CDECL*)(const char* szText);
+    using THash = std::uint32_t(NFSMOD_CDECL*)(const char* szText);
     const auto pHash = GameMemory::GetRebasedFunction<THash>(mw05::address::function::FEHashUpper);
 
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)))
@@ -680,15 +680,15 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
     {
         return false;
     }
-    using TAllocate = void*(NFSMW_CDECL*)(std::size_t nSize);
-    using TConstruct = void*(NFSMW_THISCALL*)(
+    using TAllocate = void*(NFSMOD_CDECL*)(std::size_t nSize);
+    using TConstruct = void*(NFSMOD_THISCALL*)(
         native::IconOption* pOption,
         std::uint32_t nIconHash,
         std::uint32_t nLanguageHash,
         std::uint32_t nAuxiliaryHash
     );
-    using TAddOption = void*(NFSMW_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
-    using TSetTexture = void(NFSMW_CDECL*)(void* pObject, std::uint32_t nTextureHash);
+    using TAddOption = void*(NFSMOD_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
+    using TSetTexture = void(NFSMOD_CDECL*)(void* pObject, std::uint32_t nTextureHash);
     const auto pAllocate = GameMemory::GetRebasedFunction<TAllocate>(mw05::address::function::GameAllocate);
     const auto pConstruct = GameMemory::GetRebasedFunction<TConstruct>(mw05::address::function::ConstructIconOption);
     const auto pAddOption = GameMemory::GetRebasedFunction<TAddOption>(mw05::address::function::IconScrollerAddOption);
@@ -1024,13 +1024,13 @@ void CMainMenuFramework::OnMainMenuControllerTick(native::IconScrollerController
 
 void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
 {
-    using TSetTexture = void(NFSMW_CDECL*)(void* pObject, std::uint32_t nTextureHash);
-    using TGetTextureInfo = void*(NFSMW_CDECL*)(
+    using TSetTexture = void(NFSMOD_CDECL*)(void* pObject, std::uint32_t nTextureHash);
+    using TGetTextureInfo = void*(NFSMOD_CDECL*)(
         std::uint32_t nTextureHash,
         int nReturnDefault,
         int nIncludeUnloadedTextures
     );
-    using TSetText = int(NFSMW_CDECL*)(const char* szPackageName, void* pText, const char* szFormat, ...);
+    using TSetText = int(NFSMOD_CDECL*)(const char* szPackageName, void* pText, const char* szFormat, ...);
     const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(mw05::address::function::FEngSetObjectTexture);
     const auto pGetTextureInfo = GameMemory::GetRebasedFunction<TGetTextureInfo>(mw05::address::function::GetTextureInfo);
     const auto pSetText = GameMemory::GetRebasedFunction<TSetText>(mw05::address::function::FEngSetFormattedText);

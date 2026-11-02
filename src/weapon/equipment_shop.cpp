@@ -1,9 +1,9 @@
 #include "platform/sdk.hpp"
 #include "weapon/equipment_shop.hpp"
 #include "game/game.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/Equipment.h>
-#include <NFSMWSDK/Game.MW05/Abi/Shop.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/Equipment.h>
+#include <NFSMODSDK/Game.MW05/Abi/Shop.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "ui/controls/icon_scroller.hpp"
 #include "ui/feng/feng_manager.hpp"
 #include <cstdio>
@@ -545,9 +545,9 @@ void CEquipmentShop::OnDestroy(void* screen)
     screens.erase(screen);
 }
 
-bool NFSMW_FASTCALL CEquipmentShop::RemoveCar(native::PlayerCarDatabase* cars, void*, std::uint32_t key, std::uint32_t flags, bool career)
+bool NFSMOD_FASTCALL CEquipmentShop::RemoveCar(native::PlayerCarDatabase* cars, void*, std::uint32_t key, std::uint32_t flags, bool career)
 {
-    using Remove = bool(NFSMW_THISCALL*)(native::PlayerCarDatabase*, std::uint32_t, std::uint32_t, bool);
+    using Remove = bool(NFSMOD_THISCALL*)(native::PlayerCarDatabase*, std::uint32_t, std::uint32_t, bool);
     const bool removed = reinterpret_cast<Remove>(g_pGame->pEquipmentShop->m_remove.trampoline)(cars, key, flags, career);
     if (removed) g_pGame->pEquipmentProfile->OnCarRemoved(cars, key);
     return removed;

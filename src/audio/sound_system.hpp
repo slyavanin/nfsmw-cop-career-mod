@@ -19,7 +19,7 @@ class CARSFX_Siren;
 #include "audio/police_siren.hpp"
 #include "audio/audio_state.hpp"
 #include "audio/music/interactive_music.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "audio/speech/sound_ai.hpp"
 
 #include <cstddef>

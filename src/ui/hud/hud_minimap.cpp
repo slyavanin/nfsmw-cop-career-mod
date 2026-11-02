@@ -1,7 +1,7 @@
 #include "ui/hud/hud_minimap.hpp"
 #include "platform/sdk.hpp"
 
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -11,7 +11,7 @@ constexpr std::uint32_t kBlueCycleEnd = 2u;
 constexpr std::uint32_t kRedCycleBegin = 4u;
 constexpr std::uint32_t kRedCycleEnd = 6u;
 
-using TSetUIObjectColor = void(NFSMW_CDECL*)(native::FEObject*, std::uint32_t);
+using TSetUIObjectColor = void(NFSMOD_CDECL*)(native::FEObject*, std::uint32_t);
 
 constexpr std::uint32_t kPatrolColor = 0xFFCCCCCCu;
 constexpr std::uint32_t kPursuitBlue = 0xFF0000FFu;
@@ -59,7 +59,7 @@ std::uint32_t CHudMinimap::GetColorCycle() const
 
 void CHudMinimap::UpdatePoliceVehicle(native::IVehicle* pVehicle, bool bypassPursuitVisibilityGate) const
 {
-    using UpdateFn = void(NFSMW_THISCALL*)(native::HudMinimap*, native::IVehicle*);
+    using UpdateFn = void(NFSMOD_THISCALL*)(native::HudMinimap*, native::IVehicle*);
     const auto update = reinterpret_cast<UpdateFn>(GameMemory::Rebase(
         mw05::address::function::UpdateMinimapPoliceVehicle
     ));

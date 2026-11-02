@@ -49,7 +49,7 @@ struct SInteractiveMusicFlowUpdate
 class CInteractiveMusicFlow final
 {
 public:
-    using StopInteractiveMusicFn = void(NFSMW_THISCALL*)(native::MusicFlow*);
+    using StopInteractiveMusicFn = void(NFSMOD_THISCALL*)(native::MusicFlow*);
     void SetStopInteractiveOriginal(StopInteractiveMusicFn original);
     SInteractiveMusicFlowUpdate Synchronize(
         native::IActivity* pSoundAiActivity,

@@ -10,47 +10,47 @@ using nfs::IVehicleView;
 
 using namespace cpa::hooks;
 
-void NFSMW_CDECL CPlatformSystem::HookSetSoundControlFlag(int enabled, int flagIndex, int source)
+void NFSMOD_CDECL CPlatformSystem::HookSetSoundControlFlag(int enabled, int flagIndex, int source)
 {
     g_pGame->pSound->OnSetSoundControlFlag(enabled, flagIndex, source);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookSoundAiSyncPursuit(native::SoundAI* soundAi)
+void NFSMOD_THISCALL CPlatformSystem::HookSoundAiSyncPursuit(native::SoundAI* soundAi)
 {
     g_pGame->pSound->OnSoundAiSyncPursuit(soundAi);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookSoundAiUpdateVoiceActors(native::SoundAI* soundAi)
+void NFSMOD_THISCALL CPlatformSystem::HookSoundAiUpdateVoiceActors(native::SoundAI* soundAi)
 {
     g_pGame->pSound->OnSoundAiUpdateVoiceActors(soundAi);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
+void NFSMOD_THISCALL CPlatformSystem::HookSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
 {
     g_pGame->pSound->OnSoundAiUpdatePoliceVehicles(soundAi);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookMusicFlowSetControl(native::MusicFlow* musicFlow, const void* message)
+void NFSMOD_THISCALL CPlatformSystem::HookMusicFlowSetControl(native::MusicFlow* musicFlow, const void* message)
 {
     g_pGame->pSound->OnMusicFlowSetControl(musicFlow, message);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookMusicFlowStopInteractive(native::MusicFlow* musicFlow)
+void NFSMOD_THISCALL CPlatformSystem::HookMusicFlowStopInteractive(native::MusicFlow* musicFlow)
 {
     g_pGame->pSound->OnMusicFlowStopInteractive(musicFlow);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookMusicFlowStartLicensed(native::MusicFlow* musicFlow, std::uint32_t eventId)
+void NFSMOD_THISCALL CPlatformSystem::HookMusicFlowStartLicensed(native::MusicFlow* musicFlow, std::uint32_t eventId)
 {
     g_pGame->pSound->OnMusicFlowStartLicensed(musicFlow, eventId);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookEaxCopLostVisual(native::EAXCop* eaxCop)
+void NFSMOD_THISCALL CPlatformSystem::HookEaxCopLostVisual(native::EAXCop* eaxCop)
 {
     g_pGame->pSound->OnEaxCopLostVisual(eaxCop);
 }
 
-bool NFSMW_THISCALL CPlatformSystem::HookBuildVehicleAudioSnapshot(
+bool NFSMOD_THISCALL CPlatformSystem::HookBuildVehicleAudioSnapshot(
     mw05::ActiveVehicleAudioComponent* component,
     mw05::VehicleAudioSnapshot* snapshot
 )
@@ -58,7 +58,7 @@ bool NFSMW_THISCALL CPlatformSystem::HookBuildVehicleAudioSnapshot(
     return g_pGame->pSound->OnBuildVehicleAudioSnapshot(component, snapshot);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookInitializeCarSfxContainer(
+void NFSMOD_THISCALL CPlatformSystem::HookInitializeCarSfxContainer(
     mw05::CARSFX_Container* self,
     std::uint32_t componentMask
 )
@@ -66,7 +66,7 @@ void NFSMW_THISCALL CPlatformSystem::HookInitializeCarSfxContainer(
     g_pGame->pSound->OnInitializeCarSfxContainer(self, componentMask);
 }
 
-void NFSMW_THISCALL CPlatformSystem::HookCarSfxSirenBind(mw05::CARSFX_Siren* self, mw05::CARSFX_Container* owner)
+void NFSMOD_THISCALL CPlatformSystem::HookCarSfxSirenBind(mw05::CARSFX_Siren* self, mw05::CARSFX_Container* owner)
 {
     g_pGame->pSound->OnCarSfxSirenBind(self, owner);
 }

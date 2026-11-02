@@ -1,8 +1,8 @@
 #include "vehicle/car/pvehicle_attributes.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/CarModelAttributes.h>
-#include <NFSMWSDK/Game.MW05/Abi/VehicleCustomization.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/CarModelAttributes.h>
+#include <NFSMODSDK/Game.MW05/Abi/VehicleCustomization.h>
 
 namespace cpa::nfs
 {
@@ -20,7 +20,7 @@ PVehicleAttributes::PVehicleAttributes(std::uint32_t key)
     {
         return;
     }
-    using Construct = void(NFSMW_THISCALL*)(void*, std::uint32_t, void*, unsigned);
+    using Construct = void(NFSMOD_THISCALL*)(void*, std::uint32_t, void*, unsigned);
     GameMemory::GetRebasedFunction<Construct>(mw05::address::function::ConstructPVehicleAttributes)(
         m_storage.data(),
         key,
@@ -36,7 +36,7 @@ PVehicleAttributes::~PVehicleAttributes()
     {
         return;
     }
-    using Destroy = void(NFSMW_THISCALL*)(void*);
+    using Destroy = void(NFSMOD_THISCALL*)(void*);
     GameMemory::GetRebasedFunction<Destroy>(mw05::address::function::DestroyAttributeInstance)(m_storage.data());
 }
 
@@ -60,7 +60,7 @@ bool PVehicleAttributes::ReadModelNameHash(std::uint32_t& hash) const
     {
         return false;
     }
-    using Hash = std::uint32_t(NFSMW_CDECL*)(const void*);
+    using Hash = std::uint32_t(NFSMOD_CDECL*)(const void*);
     hash = GameMemory::GetRebasedFunction<Hash>(Layout::ModelNameHash)(model);
     return true;
 }

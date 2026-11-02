@@ -1,6 +1,6 @@
 #include "ui/controls/icon_scroller_controller.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -24,7 +24,7 @@ native::IconScroller* IconScrollerControllerView::GetScreen() const
 
 bool IconScrollerControllerView::ReadCurrentIndex(std::uint32_t& index) const
 {
-    using Get = std::uint32_t(NFSMW_THISCALL*)(native::IconScrollerController*);
+    using Get = std::uint32_t(NFSMOD_THISCALL*)(native::IconScrollerController*);
     const auto get = GameMemory::GetRebasedFunction<Get>(mw05::address::function::IconScrollerGetCurrentOptionIndex);
     if (!GameMemory::IsReadable(m_object) || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(get)))
     {

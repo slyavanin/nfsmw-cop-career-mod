@@ -1,7 +1,7 @@
 #include "platform/sdk.hpp"
 #include "ui/controls/menu_controls.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/MenuFunctions.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/MenuFunctions.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::runtime
 {

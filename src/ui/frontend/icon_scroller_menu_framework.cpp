@@ -13,8 +13,8 @@
 #include <cstdint>
 #include <cstring>
 
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -215,12 +215,12 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     return true;
 }
 
-native::IconScroller* NFSMW_CDECL CIconScrollerMenuFramework::CreateScreen(native::FEngScreenConstructorData* pConstructorData)
+native::IconScroller* NFSMOD_CDECL CIconScrollerMenuFramework::CreateScreen(native::FEngScreenConstructorData* pConstructorData)
 {
     return s_pInstance ? s_pInstance->OnCreateScreen(pConstructorData) : nullptr;
 }
 
-std::uint32_t NFSMW_FASTCALL CIconScrollerMenuFramework::ReactItem(
+std::uint32_t NFSMOD_FASTCALL CIconScrollerMenuFramework::ReactItem(
     native::IconOption* pOption,
     void*,
     const char* szPackageName,
@@ -233,7 +233,7 @@ std::uint32_t NFSMW_FASTCALL CIconScrollerMenuFramework::ReactItem(
     return s_pInstance ? s_pInstance->OnReactItem(pOption, szPackageName, nMessage, pObject, nParam1, nParam2) : 0u;
 }
 
-void NFSMW_FASTCALL CIconScrollerMenuFramework::NotifyScreen(
+void NFSMOD_FASTCALL CIconScrollerMenuFramework::NotifyScreen(
     native::IconScroller* pScreen,
     void*,
     std::uint32_t nMessage,
@@ -248,7 +248,7 @@ void NFSMW_FASTCALL CIconScrollerMenuFramework::NotifyScreen(
     }
 }
 
-void NFSMW_FASTCALL CIconScrollerMenuFramework::RefreshScreen(native::IconScroller* pScreen, void*)
+void NFSMOD_FASTCALL CIconScrollerMenuFramework::RefreshScreen(native::IconScroller* pScreen, void*)
 {
     if (s_pInstance)
     {
@@ -256,7 +256,7 @@ void NFSMW_FASTCALL CIconScrollerMenuFramework::RefreshScreen(native::IconScroll
     }
 }
 
-void* NFSMW_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(
+void* NFSMOD_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(
     native::IconScroller* pScreen,
     void*,
     native::IconOption* pOption
@@ -405,7 +405,7 @@ void* CIconScrollerMenuFramework::OnAddCareerNewOption(native::IconScroller* pSc
         return m_pAddOption(pScreen, pOption);
     }
 
-    using TDeletingDestructor = void(NFSMW_THISCALL*)(void* pObject, std::uint32_t nFlags);
+    using TDeletingDestructor = void(NFSMOD_THISCALL*)(void* pObject, std::uint32_t nFlags);
     if (!GameMemory::IsReadable(pOption, mw05::layout::IconOptionSize))
     {
         return m_pAddOption(pScreen, pOption);
@@ -448,7 +448,7 @@ bool CIconScrollerMenuFramework::ShouldSuppressOption(native::IconOption* pOptio
 
 bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegisteredMenu& menu)
 {
-    using TSetTexture = void(NFSMW_CDECL*)(void* pObject, std::uint32_t nTextureHash);
+    using TSetTexture = void(NFSMOD_CDECL*)(void* pObject, std::uint32_t nTextureHash);
     const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(mw05::address::function::FEngSetObjectTexture);
 
     m_pActiveMenu = &menu;
@@ -568,8 +568,8 @@ void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScre
     {
         return;
     }
-    using TSetText = int(NFSMW_CDECL*)(const char* szPackageName, void* pText, const char* szFormat, ...);
-    using TSetNamedText = int(NFSMW_CDECL*)(
+    using TSetText = int(NFSMOD_CDECL*)(const char* szPackageName, void* pText, const char* szFormat, ...);
+    using TSetNamedText = int(NFSMOD_CDECL*)(
         const char* szPackageName,
         std::uint32_t nObjectHash,
         const char* szFormat,

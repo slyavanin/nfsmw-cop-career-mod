@@ -1,6 +1,6 @@
 #include "world/road_navigation_view.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/SoundAI.h>
+#include <NFSMODSDK/Game.MW05/Abi/SoundAI.h>
 
 namespace cpa::nfs
 {
@@ -14,7 +14,7 @@ bool RoadNavigationView::ReadStreetSpeechId(int& street) const
     {
         return false;
     }
-    const auto value = GameMemory::GetRebasedFunction<int(NFSMW_THISCALL *)(native::RoadNavigation*)>(
+    const auto value = GameMemory::GetRebasedFunction<int(NFSMOD_THISCALL *)(native::RoadNavigation*)>(
         Profile::StreetSpeechId
     )(m_object);
     if (value <= 0 || value >= static_cast<int>(Profile::FirstInvalidStreet))

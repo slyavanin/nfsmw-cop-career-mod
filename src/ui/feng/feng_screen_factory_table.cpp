@@ -1,6 +1,6 @@
 #include "ui/feng/feng_screen_factory_table.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
 
 #include <windows.h>
 

@@ -1,6 +1,6 @@
 #include "platform/sdk.hpp"
 #include "vehicle/vehicle_instance.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/Helicopter.h>
+#include <NFSMODSDK/Game.MW05/Abi/Helicopter.h>
 
 namespace cpa
 {

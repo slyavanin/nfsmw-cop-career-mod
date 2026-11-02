@@ -12,8 +12,8 @@
 #include "platform/sdk.hpp"
 #include "game/settings.hpp"
 #include "pursuit/cop_manager.hpp"
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "ui/hud/hud_minimap.hpp"
 #include "ui/hud/hud_widgets.hpp"
 #include "ui/frontend/main_menu_framework.hpp"
@@ -42,7 +42,7 @@ struct VehicleBindingFixture
     void* simableStorage[3]{};
 };
 
-cpa::native::ISimable* NFSMW_THISCALL BindingFixtureGetSimable(cpa::native::IVehicle* vehicle)
+cpa::native::ISimable* NFSMOD_THISCALL BindingFixtureGetSimable(cpa::native::IVehicle* vehicle)
 {
     return reinterpret_cast<cpa::native::ISimable*>(
         reinterpret_cast<VehicleBindingFixture*>(vehicle)->simableStorage);
@@ -52,7 +52,7 @@ cpa::native::ISimable* NFSMW_THISCALL BindingFixtureGetSimable(cpa::native::IVeh
 std::uint32_t g_forceStopArgument = 0;
 cpa::native::IVehicle* g_forceStopVehicle = nullptr;
 
-void NFSMW_THISCALL RecordForceStop(
+void NFSMOD_THISCALL RecordForceStop(
     cpa::native::IVehicle* vehicle, std::uint32_t argument) {
     g_forceStopVehicle = vehicle;
     g_forceStopArgument = argument;
@@ -1111,7 +1111,7 @@ int main(int argc, char** argv) {
         reinterpret_cast<cpa::native::IActivity*>(0x700);
     attachable.SetComObject(owner);
     using AttachableActivityFn =
-        bool(NFSMW_THISCALL*)(
+        bool(NFSMOD_THISCALL*)(
             cpa::PlayerAttachableAdapter*, void*);
     const auto nativeAttach =
         reinterpret_cast<AttachableActivityFn>(
@@ -1156,13 +1156,13 @@ int main(int argc, char** argv) {
 
     cpa::PlayerPursuitAiAdapter pursuitAi{nullptr};
     using PursuitAiPatrolFn =
-        void(NFSMW_THISCALL*)(
+        void(NFSMOD_THISCALL*)(
             cpa::PlayerPursuitAiAdapter*);
     using PursuitAiSetActiveFn =
-        void(NFSMW_THISCALL*)(
+        void(NFSMOD_THISCALL*)(
             cpa::PlayerPursuitAiAdapter*, bool);
     using PursuitAiStartFn =
-        void(NFSMW_THISCALL*)(
+        void(NFSMOD_THISCALL*)(
             cpa::PlayerPursuitAiAdapter*, void*, void*);
     const auto pursuitAiStart =
         reinterpret_cast<PursuitAiStartFn>(

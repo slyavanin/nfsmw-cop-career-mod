@@ -1,8 +1,8 @@
 #pragma once
 #include "platform/sdk.hpp"
 #include "core/vector3.hpp"
-#include <NFSMWSDK/Game.MW05/Layouts.h>
-#include <NFSMWSDK/Game.MW05/Abi/RoadNavigation.h>
+#include <NFSMODSDK/Game.MW05/Layouts.h>
+#include <NFSMODSDK/Game.MW05/Abi/RoadNavigation.h>
 #include <cstdint>
 
 namespace cpa::nfs

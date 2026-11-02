@@ -7,8 +7,8 @@
 #include "platform/logger.hpp"
 #include "game/settings.hpp"
 #include "physics/collision_filters.hpp"
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "platform/runtime_constants.hpp"
 
 #include <algorithm>

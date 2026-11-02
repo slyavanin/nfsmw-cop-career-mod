@@ -1,6 +1,6 @@
 #include "pursuit/police_pursuit_intro.hpp"
 #include "camera/camera.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/PursuitIntro.h>
+#include <NFSMODSDK/Game.MW05/Abi/PursuitIntro.h>
 #include "platform/sdk.hpp"
 #include "game/game.hpp"
 #include "vehicle/vehicle.hpp"
@@ -27,7 +27,7 @@ constexpr std::uintptr_t kBeginImpact = PursuitCamera::BeginImpact;
 WorldVehicleRef introTarget{};
 bool installed = false;
 
-bool NFSMW_FASTCALL GetIntroLookAt(game::TrackCopCameraMover* mover, void*, Vector3* position)
+bool NFSMOD_FASTCALL GetIntroLookAt(game::TrackCopCameraMover* mover, void*, Vector3* position)
 {
     const auto camera = CameraAIView::GetPlayer();
     if (camera.IsImpactActive() && g_pGame->pPlayer->HasPoliceRole() && introTarget.handle)

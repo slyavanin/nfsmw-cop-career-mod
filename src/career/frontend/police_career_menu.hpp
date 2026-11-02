@@ -54,7 +54,7 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    using StockCareerTransition = void(NFSMW_THISCALL*)(
+    using StockCareerTransition = void(NFSMOD_THISCALL*)(
         void* pOption,
         const char* szPackageName,
         std::uint32_t nMessage,

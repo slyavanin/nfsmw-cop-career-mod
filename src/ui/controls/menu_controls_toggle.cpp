@@ -1,7 +1,7 @@
 #include "platform/sdk.hpp"
 #include "ui/controls/menu_controls.hpp"
 #include "game/game.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/MenuFunctions.h>
+#include <NFSMODSDK/Game.MW05/Abi/MenuFunctions.h>
 #include "ui/controls/quick_race_toggle.hpp"
 
 namespace cpa::runtime
@@ -76,7 +76,7 @@ CMenuControls::MenuToggleBinding* CMenuControls::FindMenuToggle(void* option)
     return nullptr;
 }
 
-void NFSMW_FASTCALL CMenuControls::OnMenuToggleReact(void* option, void*, const char*, std::uint32_t message)
+void NFSMOD_FASTCALL CMenuControls::OnMenuToggleReact(void* option, void*, const char*, std::uint32_t message)
 {
     auto* binding = g_pGame->pUI->pControls->FindMenuToggle(option);
     if (!binding || (message != qr::Left && message != qr::Right)) return;
@@ -87,7 +87,7 @@ void NFSMW_FASTCALL CMenuControls::OnMenuToggleReact(void* option, void*, const 
     OnMenuToggleRefresh(option, nullptr);
 }
 
-void NFSMW_FASTCALL CMenuControls::OnMenuToggleRefresh(void* option, void*)
+void NFSMOD_FASTCALL CMenuControls::OnMenuToggleRefresh(void* option, void*)
 {
     auto* binding = g_pGame->pUI->pControls->FindMenuToggle(option);
     if (!binding) return;

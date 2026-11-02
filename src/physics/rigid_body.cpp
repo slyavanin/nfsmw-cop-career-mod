@@ -1,17 +1,17 @@
 #include "physics/rigid_body.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "platform/platform_constants.hpp"
 #include "core/vector3.hpp"
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/VirtualSlots.h>
+#include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 
 namespace cpa::nfs
 {
 bool IRigidBodyView::StopMotion() const
 {
     void* body = m_body;
-    using SetVectorFn = void(NFSMW_THISCALL*)(void*, const Vector3*);
+    using SetVectorFn = void(NFSMOD_THISCALL*)(void*, const Vector3*);
     const auto setAngular = GameMemory::GetVirtualFunction<SetVectorFn>(body, mw05::slot::RigidBodySetAngularVelocity);
     const auto setLinear = GameMemory::GetVirtualFunction<SetVectorFn>(body, mw05::slot::RigidBodySetLinearVelocity);
     if (!setAngular || !setLinear || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(setAngular)) || !
@@ -60,7 +60,7 @@ void WColliderView::SetExclusionMask(std::uint32_t mask) const
 
 void WColliderView::ClearCache() const
 {
-    using Clear = void(NFSMW_THISCALL*)(void*);
+    using Clear = void(NFSMOD_THISCALL*)(void*);
     GameMemory::GetRebasedFunction<Clear>(mw05::address::function::ClearWorldColliderCache)(m_object);
 }
 

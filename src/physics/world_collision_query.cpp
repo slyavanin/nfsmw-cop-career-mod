@@ -1,7 +1,7 @@
 #include "physics/world_collision_query.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include <cmath>
 
 namespace cpa::nfs
@@ -18,7 +18,7 @@ void WorldCollisionQueryView::SetExclusionMask(std::uint32_t mask) const
 
 int WorldCollisionQueryView::Execute(CollisionSegment* segment, WorldCollisionResult* result, int flags) const
 {
-    using Query = int(NFSMW_THISCALL*)(WorldCollisionQuery*, CollisionSegment*, WorldCollisionResult*, int);
+    using Query = int(NFSMOD_THISCALL*)(WorldCollisionQuery*, CollisionSegment*, WorldCollisionResult*, int);
     return GameMemory::GetRebasedFunction<Query>(mw05::address::function::QueryWorldCollision)(
         m_query,
         segment,

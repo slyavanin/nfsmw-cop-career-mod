@@ -1,8 +1,8 @@
 #include "audio/speech/speech_queue.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/SoundAI.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/SoundAI.h>
 
 namespace cpa::nfs
 {
@@ -63,7 +63,7 @@ bool SpeechQueueView::CanClearPoliceQueues()
 
 void SpeechQueueView::ClearPoliceQueues()
 {
-    GameMemory::GetRebasedFunction<void(NFSMW_CDECL*)()>(mw05::address::function::ClearPoliceSpeechQueue)();
+    GameMemory::GetRebasedFunction<void(NFSMOD_CDECL*)()>(mw05::address::function::ClearPoliceSpeechQueue)();
 }
 
 SpeechSearchResult SpeechQueueView::Find(native::EAXCop* actor, std::uintptr_t descriptor) const

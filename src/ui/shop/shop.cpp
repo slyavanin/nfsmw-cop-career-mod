@@ -1,7 +1,7 @@
 #include "platform/sdk.hpp"
 #include "ui/shop/shop.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/Shop.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/Shop.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "ui/controls/icon_scroller.hpp"
 #include "ui/feng/feng_manager.hpp"
 #include "ui/feng/feng_package.hpp"
@@ -16,16 +16,16 @@ namespace cpa::nfs
 namespace
 {
 namespace abi = mw05::abi::shop;
-using ScreenMethod = void(NFSMW_THISCALL*)(void*);
-using NotifyMethod = void(NFSMW_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
+using ScreenMethod = void(NFSMOD_THISCALL*)(void*);
+using NotifyMethod = void(NFSMOD_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
 constexpr const char* CategoryPackage = "CustomizeCategory.fng";
 const char* Package(void* screen) { return CShop::GetPackageName(screen); }
 void SetCartPosition(const char* package, std::uint32_t hash, float x, float y, bool rightAligned = false)
 {
     const auto node = FEngManagerView::Get().FindPackage(package).FindObject(hash);
     if (!node.IsValid()) return;
-    using Get = void(NFSMW_CDECL*)(void*, float*, float*);
-    using Set = void(NFSMW_CDECL*)(void*, float, float);
+    using Get = void(NFSMOD_CDECL*)(void*, float*, float*);
+    using Set = void(NFSMOD_CDECL*)(void*, float, float);
     if (rightAligned)
     {
         float width = 0, height = 0;
@@ -123,7 +123,7 @@ bool CShop::AddOption(void* screen, std::uint32_t label, std::uint32_t id, std::
     const auto package = nfs::FEngManagerView::Get().FindPackage(name);
     const auto index = mw05::GetField<std::uint32_t>(screen, mw05::layout::IconScrollerNextOptionIndex);
     if (!package.IsValid() || index < 1 || index > 32) return false;
-    using Hash = std::uint32_t(NFSMW_CDECL*)(const char*);
+    using Hash = std::uint32_t(NFSMOD_CDECL*)(const char*);
     const auto hash = GameMemory::GetRebasedFunction<Hash>(mw05::address::function::FEHashUpper);
     char objectName[32]{};
     std::snprintf(objectName, sizeof(objectName), "option_%u", index);
@@ -138,8 +138,8 @@ bool CShop::AddOption(void* screen, std::uint32_t label, std::uint32_t id, std::
         }
         if (!source.IsValid() || !package.CloneObjectAfter(source, target)) return false;
     }
-    using Allocate = void*(NFSMW_CDECL*)(std::size_t);
-    using Construct = void*(NFSMW_THISCALL*)(void*, std::uint32_t, std::uint32_t, std::uint32_t);
+    using Allocate = void*(NFSMOD_CDECL*)(std::size_t);
+    using Construct = void*(NFSMOD_THISCALL*)(void*, std::uint32_t, std::uint32_t, std::uint32_t);
     void* option = GameMemory::GetRebasedFunction<Allocate>(abi::Allocate)(0x58);
     if (!option) return false;
     GameMemory::GetRebasedFunction<Construct>(abi::OptionConstructor)(option, icon, label, 0);
@@ -156,13 +156,13 @@ bool CShop::AddOption(void* screen, std::uint32_t label, std::uint32_t id, std::
 void CShop::OpenCategory(const char* package, std::uint32_t category)
 {
     auto* manager = nfs::FEngManagerView::Get().GetNativeObject();
-    using Push = void(NFSMW_THISCALL*)(void*, const char*, std::uint32_t, std::uint32_t, std::uint32_t);
+    using Push = void(NFSMOD_THISCALL*)(void*, const char*, std::uint32_t, std::uint32_t, std::uint32_t);
     if (manager) GameMemory::GetRebasedFunction<Push>(abi::PushPackage)(manager, package, category, 0, 0);
 }
 
-void* NFSMW_CDECL CShop::CreatePerformance(void* data)
+void* NFSMOD_CDECL CShop::CreatePerformance(void* data)
 {
-    using Factory = void*(NFSMW_CDECL*)(void*);
+    using Factory = void*(NFSMOD_CDECL*)(void*);
     // Reuse the performance resource, but never construct its engine-upgrade
     // controller for the registered category. All ordinary performance categories retain
     // their original factory and object layout.
@@ -196,7 +196,7 @@ void CShop::RestoreCategory(void* screen)
         const CFEngPackage package(Package(screen));
         for (std::size_t i = 0; i < found->second.size(); ++i)
             package.SetObjectVisible(abi::StockOnlyObjects[i], found->second[i]);
-        using SetLanguage = void(NFSMW_CDECL*)(const char*, std::uint32_t, std::uint32_t);
+        using SetLanguage = void(NFSMOD_CDECL*)(const char*, std::uint32_t, std::uint32_t);
         GameMemory::GetRebasedFunction<SetLanguage>(mw05::address::function::FEngSetLanguageHash)(
             Package(screen), abi::DetailsTitle, abi::StockDetailsTitle);
     }
@@ -221,13 +221,13 @@ void CShop::CaptureCart(void* screen)
             // right-aligned numeric columns, but restore via the actual centre
             // expected by SetObjectTransform (which calls FEngSetObjectCenter).
             saved.anchorX = saved.x;
-            using Get = void(NFSMW_CDECL*)(void*, float*, float*);
+            using Get = void(NFSMOD_CDECL*)(void*, float*, float*);
             GameMemory::GetRebasedFunction<Get>(mw05::address::function::FEngGetObjectCenter)(
                 node.GetNativeObject(), &saved.x, &saved.y);
             nodes.push_back(saved);
         }
     };
-    using Hash = std::uint32_t(NFSMW_CDECL*)(const char*);
+    using Hash = std::uint32_t(NFSMOD_CDECL*)(const char*);
     const auto hash = GameMemory::GetRebasedFunction<Hash>(mw05::address::function::FEHashUpper);
     for (unsigned i = 1; i <= abi::CartRowCount; ++i)
         for (const auto* prefix : {"PART_NAME_", "PRICE_", "TRADE_IN_", "CHECK_ICON_", "OPTION_BACKING_"})
@@ -248,7 +248,7 @@ void CShop::PresentCart(void* screen, const std::vector<ShopCartItem>& items, st
     SetCartVisibility(Package(screen), abi::CartRows, true);
     SetCartVisibility(Package(screen), abi::CartRemoveGroup, !items.empty());
     if (selected >= items.size()) selected = 0;
-    using SetLanguage = void(NFSMW_CDECL*)(const char*, std::uint32_t, std::uint32_t);
+    using SetLanguage = void(NFSMOD_CDECL*)(const char*, std::uint32_t, std::uint32_t);
     GameMemory::GetRebasedFunction<SetLanguage>(mw05::address::function::FEngSetLanguageHash)(
         Package(screen), abi::CartRemoveText, items.empty() || items[selected].checked ? abi::CartRemoveLabel : abi::CartAddLabel);
     const auto number = [&](std::uint32_t id, long long value)
@@ -333,7 +333,7 @@ void CShop::SetParent(void* screen, const char* package, std::uint32_t category)
 void CShop::FinalizeOptions(void* screen)
 {
     auto* controller = static_cast<std::uint8_t*>(screen) + 0x2C;
-    using Finalize = void(NFSMW_THISCALL*)(void*, std::uint32_t);
+    using Finalize = void(NFSMOD_THISCALL*)(void*, std::uint32_t);
     const auto finalize = GameMemory::GetExecutableVirtualFunction<Finalize>(controller, 16);
     if (finalize) finalize(controller, 0);
 }
@@ -356,18 +356,18 @@ void CShop::NotifyBase(void* screen, std::uint32_t message, void* object, std::u
 void CShop::OpenCart()
 {
     auto* manager = FEngManagerView::Get().GetNativeObject();
-    using Queue = void(NFSMW_THISCALL*)(void*, const char*, std::uint32_t, std::uint32_t, std::uint32_t);
+    using Queue = void(NFSMOD_THISCALL*)(void*, const char*, std::uint32_t, std::uint32_t, std::uint32_t);
     if (manager) GameMemory::GetRebasedFunction<Queue>(abi::QueuePackage)(manager, abi::CartPackage, m_categories.cart, 0, 0);
 }
 
 void CShop::CloseCart()
 {
     auto* manager = FEngManagerView::Get().GetNativeObject();
-    using Pop = void(NFSMW_THISCALL*)(void*, int);
+    using Pop = void(NFSMOD_THISCALL*)(void*, int);
     if (manager) GameMemory::GetRebasedFunction<Pop>(abi::PopPackage)(manager, 1);
 }
 
-void NFSMW_FASTCALL CShop::MainCategories(void* screen, void*)
+void NFSMOD_FASTCALL CShop::MainCategories(void* screen, void*)
 {
     auto& self = *s_active;
     reinterpret_cast<ScreenMethod>(self.m_main.trampoline)(screen);
@@ -375,7 +375,7 @@ void NFSMW_FASTCALL CShop::MainCategories(void* screen, void*)
     // Native caller finalizes the complete list after this callback.
 }
 
-void NFSMW_FASTCALL CShop::Setup(void* screen, void*)
+void NFSMOD_FASTCALL CShop::Setup(void* screen, void*)
 {
     auto& self = *s_active;
     const auto category = mw05::GetField<std::uint32_t>(screen, 0x150);
@@ -389,35 +389,35 @@ void NFSMW_FASTCALL CShop::Setup(void* screen, void*)
     self.m_client->OnSetup(screen, category);
 }
 
-void NFSMW_FASTCALL CShop::Refresh(void* screen, void*)
+void NFSMOD_FASTCALL CShop::Refresh(void* screen, void*)
 {
     s_active->m_client->OnRefresh(screen);
 }
 
-void NFSMW_FASTCALL CShop::Notify(void* screen, void*, std::uint32_t message, void* object, std::uint32_t p1, std::uint32_t p2)
+void NFSMOD_FASTCALL CShop::Notify(void* screen, void*, std::uint32_t message, void* object, std::uint32_t p1, std::uint32_t p2)
 {
     s_active->m_client->OnNotify(screen, message, object, p1, p2);
 }
 
-void* NFSMW_FASTCALL CShop::Destroy(void* screen, void*, std::uint32_t flags)
+void* NFSMOD_FASTCALL CShop::Destroy(void* screen, void*, std::uint32_t flags)
 {
     s_active->RestoreCategory(screen);
     s_active->m_client->OnDestroy(screen);
-    using Destructor = void*(NFSMW_THISCALL*)(void*, std::uint32_t);
+    using Destructor = void*(NFSMOD_THISCALL*)(void*, std::uint32_t);
     return GameMemory::GetRebasedFunction<Destructor>(abi::SubDestructor)(screen, flags);
 }
 
-std::uint32_t NFSMW_FASTCALL CShop::React(void* option, void*, const char*, std::uint32_t message, void*, std::uint32_t, std::uint32_t)
+std::uint32_t NFSMOD_FASTCALL CShop::React(void* option, void*, const char*, std::uint32_t message, void*, std::uint32_t, std::uint32_t)
 {
     // Native scroller dispatches this after ExitComplete.
     if (message == mw05::feng_message::ButtonPressed) s_active->m_client->OnReact(GetOptionId(option));
     return 0;
 }
 
-void* NFSMW_CDECL CShop::CreateCart(void* data)
+void* NFSMOD_CDECL CShop::CreateCart(void* data)
 {
     auto& self = *s_active;
-    using Factory = void*(NFSMW_CDECL*)(void*);
+    using Factory = void*(NFSMOD_CDECL*)(void*);
     const bool custom = GameMemory::IsReadable(data, 12) &&
         mw05::GetField<std::uint32_t>(data, 8) == self.m_categories.cart;
     if (!custom) return reinterpret_cast<Factory>(self.m_cartFactory.trampoline)(data);
@@ -435,7 +435,7 @@ void* NFSMW_CDECL CShop::CreateCart(void* data)
     return result;
 }
 
-void NFSMW_FASTCALL CShop::SetupCart(void* screen, void*)
+void NFSMOD_FASTCALL CShop::SetupCart(void* screen, void*)
 {
     auto& self = *s_active;
     if (!self.m_constructingCart)
@@ -448,12 +448,12 @@ void NFSMW_FASTCALL CShop::SetupCart(void* screen, void*)
     self.m_client->OnSetupCart(screen);
 }
 
-void NFSMW_FASTCALL CShop::RefreshCart(void* screen, void*)
+void NFSMOD_FASTCALL CShop::RefreshCart(void* screen, void*)
 {
     s_active->m_client->OnRefreshCart(screen);
 }
 
-void NFSMW_FASTCALL CShop::NotifyCart(void* screen, void*, std::uint32_t message, void*, std::uint32_t, std::uint32_t)
+void NFSMOD_FASTCALL CShop::NotifyCart(void* screen, void*, std::uint32_t message, void*, std::uint32_t, std::uint32_t)
 {
     s_active->m_client->OnNotifyCart(screen, message);
 }
@@ -471,12 +471,12 @@ void CShop::RestoreCart(void* screen)
     m_cartNodes.erase(found);
 }
 
-void* NFSMW_FASTCALL CShop::DestroyCart(void* screen, void*, std::uint32_t flags)
+void* NFSMOD_FASTCALL CShop::DestroyCart(void* screen, void*, std::uint32_t flags)
 {
     auto& self = *s_active;
     self.RestoreCart(screen);
     self.m_client->OnDestroyCart(screen);
-    using Destructor = void*(NFSMW_THISCALL*)(void*, std::uint32_t);
+    using Destructor = void*(NFSMOD_THISCALL*)(void*, std::uint32_t);
     return GameMemory::GetRebasedFunction<Destructor>(abi::CartDestructor)(screen, flags);
 }
 } // namespace cpa::nfs

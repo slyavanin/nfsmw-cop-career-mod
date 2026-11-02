@@ -11,7 +11,7 @@ class IVehicleView;
 class IPerpetratorView final
 {
 public:
-    using NativeType = NFSMWSDK::MW05::IPerpetrator;
+    using NativeType = NFSMODSDK::MW05::IPerpetrator;
     IPerpetratorView();
     explicit IPerpetratorView(NativeType* pNativePerpetrator);
 

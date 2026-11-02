@@ -1,8 +1,8 @@
 #include "ai/ai_catalog.hpp"
 #include "platform/sdk.hpp"
 
-#include <NFSMWSDK/Game.MW05/Abi/Vehicle.h>
-#include <NFSMWSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Abi/Vehicle.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
 
 namespace cpa::nfs
 {
@@ -54,7 +54,7 @@ constexpr Entry<AIAction> Actions[] = {
     {AIAction::HeliExit, "AIActionHeliExit"},
 };
 
-using HashFunction = std::uint32_t(NFSMW_CDECL*)(const char*);
+using HashFunction = std::uint32_t(NFSMOD_CDECL*)(const char*);
 
 HashFunction GetHashFunction()
 {

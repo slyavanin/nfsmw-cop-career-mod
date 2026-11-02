@@ -1,7 +1,7 @@
 #include "audio/speech/voice_registry.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/SoundAI.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/SoundAI.h>
 
 namespace cpa::nfs
 {
@@ -25,11 +25,11 @@ bool VoiceRegistryView::CanExchange() const
 
 void VoiceRegistryView::Register(int id) const
 {
-    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*, int)>(Profile::RegisterVoice)(m_object, id);
+    GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*, int)>(Profile::RegisterVoice)(m_object, id);
 }
 
 void VoiceRegistryView::Unregister(int id) const
 {
-    GameMemory::GetRebasedFunction<void(NFSMW_THISCALL*)(void*, int)>(Profile::UnregisterVoice)(m_object, id);
+    GameMemory::GetRebasedFunction<void(NFSMOD_THISCALL*)(void*, int)>(Profile::UnregisterVoice)(m_object, id);
 }
 } // namespace cpa::nfs

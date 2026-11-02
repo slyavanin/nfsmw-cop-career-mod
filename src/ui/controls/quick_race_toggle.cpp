@@ -1,7 +1,7 @@
 #include "ui/controls/quick_race_toggle.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/QuickRaceOptions.h>
+#include <NFSMODSDK/Game.MW05/Abi/QuickRaceOptions.h>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "ui/feng/fe_text.hpp"
 
 namespace cpa::nfs
@@ -21,7 +21,7 @@ void SetLiteral(void* node, const char* text)
     const CFEText label(static_cast<native::FEText*>(node));
     if (label.IsValid() && text)
     {
-        ResolveNativeAddress<void(NFSMW_CDECL*)(void*, std::uint32_t)>(qr::SetTextLanguageHash)(node, 0u);
+        ResolveNativeAddress<void(NFSMOD_CDECL*)(void*, std::uint32_t)>(qr::SetTextLanguageHash)(node, 0u);
         label.SetText(text);
     }
 }

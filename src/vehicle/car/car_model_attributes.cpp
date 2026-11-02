@@ -1,4 +1,4 @@
-#include <NFSMWSDK/Game.MW05/Abi/CarModelAttributes.h>
+#include <NFSMODSDK/Game.MW05/Abi/CarModelAttributes.h>
 #include "vehicle/car/car_model_attributes.hpp"
 #include "vehicle/car/pvehicle_attributes.hpp"
 
@@ -6,7 +6,7 @@
 #include "vehicle/car/car_type_database.hpp"
 #include <cstring>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -82,7 +82,7 @@ bool CarModelAttributes::CanLoad(std::uint32_t frontendKey, std::uint32_t pvehic
 
 std::uint32_t CarModelAttributes::HashName(const char* name)
 {
-    using Hash = std::uint32_t(NFSMW_CDECL*)(const char*);
+    using Hash = std::uint32_t(NFSMOD_CDECL*)(const char*);
     return GameMemory::GetRebasedFunction<Hash>(mw05::address::function::BuildStringHash)(name);
 }
 } // namespace cpa::nfs

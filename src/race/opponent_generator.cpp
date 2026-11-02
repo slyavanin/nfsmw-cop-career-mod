@@ -1,7 +1,7 @@
 #include "race/opponent_generator.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/OpponentGenerator.h>
+#include <NFSMODSDK/Game.MW05/Abi/OpponentGenerator.h>
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/Types/OpponentKeyList.h>
+#include <NFSMODSDK/Game.MW05/Types/OpponentKeyList.h>
 
 #include <cmath>
 
@@ -52,14 +52,14 @@ public:
 
     NativeKeyList()
     {
-        value.head = ResolveNativeAddress<KeyNode*(NFSMW_CDECL*)()>(Profile::CreateListNode)();
+        value.head = ResolveNativeAddress<KeyNode*(NFSMOD_CDECL*)()>(Profile::CreateListNode)();
     }
 
     ~NativeKeyList()
     {
         if (value.head)
         {
-            ResolveNativeAddress<void(NFSMW_THISCALL*)(KeyList*)>(Profile::DestroyList)(&value);
+            ResolveNativeAddress<void(NFSMOD_THISCALL*)(KeyList*)>(Profile::DestroyList)(&value);
         }
     }
 
@@ -96,7 +96,7 @@ OpponentGenerationResult OpponentGenerator::Generate(const VehiclePerformance& p
         result.status = OpponentGenerationStatus::AllocationFailed;
         return result;
     }
-    using Generate = bool(NFSMW_CDECL*)(KeyList*, unsigned, const VehiclePerformance*);
+    using Generate = bool(NFSMOD_CDECL*)(KeyList*, unsigned, const VehiclePerformance*);
     if (ResolveNativeAddress<Generate>(Profile::GenerateOpponents)(&list.value, count, &performance))
     {
         auto* node = list.value.head->next;

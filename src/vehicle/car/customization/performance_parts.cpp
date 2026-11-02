@@ -1,7 +1,7 @@
 #include "platform/sdk.hpp"
 #include "vehicle/car/customization/performance_parts.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
-#include <NFSMWSDK/Game.MW05/Abi/VehicleCustomization.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Abi/VehicleCustomization.h>
 
 namespace cpa::nfs
 {
@@ -69,7 +69,7 @@ bool CarCustomizeManagerView::ReadPerformancePackage(
         level = 0;
         return true;
     }
-    using GetMaxLevel = int(NFSMW_CDECL*)(void*, PerformancePartType);
+    using GetMaxLevel = int(NFSMOD_CDECL*)(void*, PerformancePartType);
     const auto get = GameMemory::GetRebasedFunction<GetMaxLevel>(mw05::address::function::GetPhysicsUpgradeMaxLevel);
     const int maximum = get(reinterpret_cast<std::uint8_t*>(m_manager) + 8, type);
     if (maximum <= 0 || maximum > GetPerformancePackageCount(type) || upgradeLevel > maximum)

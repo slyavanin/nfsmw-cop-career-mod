@@ -1,14 +1,14 @@
 #include "world/sim_object.hpp"
 #include "world/sim_activity.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using ActivityObjectFn = bool(NFSMW_THISCALL*)(native::IActivity*, native::SimInterface*);
-using GetInterfaceHandleFn = native::InterfaceHandle*(NFSMW_CDECL*)();
+using ActivityObjectFn = bool(NFSMOD_THISCALL*)(native::IActivity*, native::SimInterface*);
+using GetInterfaceHandleFn = native::InterfaceHandle*(NFSMOD_CDECL*)();
 
 constexpr int kMaximumActivityObjects = 256;
 

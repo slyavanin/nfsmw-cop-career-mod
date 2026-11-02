@@ -7,8 +7,8 @@
 #include "audio/speech/setup_flow.hpp"
 #include "audio/speech/roadblock_flow.hpp"
 #include "resource/attributes/attributes.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/SoundAI.h>
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Abi/SoundAI.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <cmath>
 #include <cstddef>
@@ -16,8 +16,8 @@
 #include <cstring>
 
 #include "pursuit/cop_manager.hpp"
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit.hpp"
 #include "vehicle/vehicle.hpp"
 #include "pursuit/perpetrator.hpp"
@@ -114,7 +114,7 @@ bool SoundAiFacade::SynchronizePlayerContext(
     // range at 0x70CB23. Its bullhorn vehicle predicate also reads +0x168.
     // Rebind the owned Attrib instance with the same collection transaction
     // as 0x71D1A9..0x71D1EE; never memcpy a reference-counted Attrib instance.
-    using GetAttributesFn = void*(NFSMW_THISCALL*)(void*);
+    using GetAttributesFn = void*(NFSMOD_THISCALL*)(void*);
     native::ISimable* simable = target.GetSimable().GetNativeObject();
     auto getAttributes = GameMemory::GetVirtualFunction<GetAttributesFn>(simable, mw05::slot::SimableGetAttributes);
     if (!getAttributes || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getAttributes)) || !
@@ -310,7 +310,7 @@ SoundAiVoiceActorUpdate SoundAiFacade::AddPoliceVoiceActor(native::IActivity* ac
     // ISimable::GetOwnerHandle (slot 13), not by mLatestCop. AddNewCop can
     // return without creating an actor and leave mLatestCop unchanged.
     const auto simable = IVehicleView(vehicle).GetSimable().GetNativeObject();
-    using GetOwnerHandleFn = std::uint32_t(NFSMW_THISCALL*)(native::ISimable*);
+    using GetOwnerHandleFn = std::uint32_t(NFSMOD_THISCALL*)(native::ISimable*);
     const auto getOwnerHandle = GameMemory::GetVirtualFunction<GetOwnerHandleFn>(simable, mw05::slot::SimableOwnerHandle);
     if (!getOwnerHandle || !GameMemory::IsExecutableAddress(reinterpret_cast<void*>(getOwnerHandle)))
     {
@@ -632,7 +632,7 @@ SpeechDelivery SoundAiFacade::DispatchPoliceReport(
         // The same native model predicate used at 71818E. Do not substitute
         // an unrelated car name when this vehicle has no speech attributes.
         if (!mw05::GetField<std::uint32_t>(description, SoundAI::DescriptionColor) || !GameMemory::GetRebasedFunction<bool(
-                NFSMW_CDECL*)()>(SoundAI::CanDescribeModel)())
+                NFSMOD_CDECL*)()>(SoundAI::CanDescribeModel)())
         {
             return SpeechDelivery::MissingSpeechData;
         }
@@ -756,7 +756,7 @@ SoundAiBullhornUpdate SoundAiFacade::DispatchBullhorn(
 
     constexpr std::uintptr_t eligibleAddress = SoundAI::CanDescribeModel;
     if (!GameMemory::MatchesCode(eligibleAddress, SoundAI::CanDescribeModelEligibilitySignature) || !reinterpret_cast<
-            bool(NFSMW_CDECL*)()>(GameMemory::Rebase(eligibleAddress))())
+            bool(NFSMOD_CDECL*)()>(GameMemory::Rebase(eligibleAddress))())
     {
         return update;
     }

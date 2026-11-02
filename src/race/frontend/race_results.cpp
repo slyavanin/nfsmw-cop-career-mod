@@ -1,7 +1,7 @@
 #include "race/frontend/race_results.hpp"
 #include "core/listeners.hpp"
 #include "ui/feng/feng_package.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/RacePresentation.h>
+#include <NFSMODSDK/Game.MW05/Abi/RacePresentation.h>
 
 #include "platform/sdk.hpp"
 
@@ -23,9 +23,9 @@ Listeners<IRaceResultsListener>& GetObservers()
     return listeners;
 }
 
-void NFSMW_FASTCALL Refresh(void* screen, void*)
+void NFSMOD_FASTCALL Refresh(void* screen, void*)
 {
-    reinterpret_cast<void(NFSMW_THISCALL*)(void*)>(refresh.trampoline)(screen);
+    reinterpret_cast<void(NFSMOD_THISCALL*)(void*)>(refresh.trampoline)(screen);
     if (!GameMemory::IsReadable(screen, Profile::ScreenExtent))
     {
         return;

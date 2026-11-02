@@ -1,8 +1,8 @@
 #include "ui/feng/feng_manager.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/MenuFunctions.h>
+#include <NFSMODSDK/Game.MW05/Abi/MenuFunctions.h>
 #include "ui/dialogs/frontend_dialog.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/FrontendDialog.h>
-#include <NFSMWSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Abi/FrontendDialog.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <windows.h>
 #include <cstdint>
@@ -13,8 +13,8 @@
 #include <cstring>
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {

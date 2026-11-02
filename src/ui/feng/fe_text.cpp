@@ -1,6 +1,6 @@
 #include "ui/feng/fe_text.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include <cmath>
 
 namespace cpa::nfs
@@ -57,7 +57,7 @@ bool CFEText::SetCenter(float fX, float fY) const
     {
         return false;
     }
-    using TSetCenter = void(NFSMW_CDECL*)(void*, float, float);
+    using TSetCenter = void(NFSMOD_CDECL*)(void*, float, float);
     const auto setCenter = reinterpret_cast<TSetCenter>(GameMemory::Rebase(
         mw05::address::function::FEngSetObjectCenter
     ));
@@ -71,7 +71,7 @@ bool CFEText::SetCenter(float fX, float fY) const
 
 bool CFEText::SetNamedText(const char* package, std::uint32_t hash, const char* text)
 {
-    using Set = int(NFSMW_CDECL*)(const char*, std::uint32_t, const char*, ...);
+    using Set = int(NFSMOD_CDECL*)(const char*, std::uint32_t, const char*, ...);
     const auto call = GameMemory::GetRebasedFunction<Set>(mw05::address::function::FEngSetNamedFormattedText);
     if (!package || !text || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)))
     {
@@ -86,7 +86,7 @@ bool CFEText::SetText(const char* szText) const
     {
         return false;
     }
-    using TSetText = int(NFSMW_CDECL*)(const char*, void*, const char*, ...);
+    using TSetText = int(NFSMOD_CDECL*)(const char*, void*, const char*, ...);
     const auto setText = reinterpret_cast<TSetText>(GameMemory::Rebase(mw05::address::function::FEngSetFormattedText));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(setText)))
     {
@@ -102,7 +102,7 @@ bool CFEText::SetVisible(bool bVisible) const
     {
         return false;
     }
-    using TSetVisible = void(NFSMW_CDECL*)(void*);
+    using TSetVisible = void(NFSMOD_CDECL*)(void*);
     const auto setVisible = reinterpret_cast<TSetVisible>(GameMemory::Rebase(
         bVisible ? mw05::address::function::FEngShowObject : mw05::address::function::FEngHideObject
     ));

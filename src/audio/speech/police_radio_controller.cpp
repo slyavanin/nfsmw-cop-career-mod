@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit.hpp"
 #include "vehicle/vehicle.hpp"
 #include "game/game.hpp"

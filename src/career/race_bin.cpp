@@ -1,9 +1,9 @@
 #include "career/career_race_database.hpp"
 #include "career/race_bin.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/AudioObjects.h>
-#include <NFSMWSDK/Game.MW05/Abi/CareerRace.h>
-#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
+#include <NFSMODSDK/Game.MW05/AudioObjects.h>
+#include <NFSMODSDK/Game.MW05/Abi/CareerRace.h>
+#include <NFSMODSDK/Game.MW05/Abi/MilestoneMenu.h>
 
 namespace cpa::nfs
 {
@@ -31,7 +31,7 @@ int GRaceBinView::GetNumber() const
     {
         return 0;
     }
-    using Get = int(NFSMW_THISCALL*)(native::GRaceBin*);
+    using Get = int(NFSMOD_THISCALL*)(native::GRaceBin*);
     const int number = GameMemory::GetRebasedFunction<Get>(Profile::BinNumber)(m_object);
     return number >= 1 && number <= 15 ? number : 0;
 }
@@ -50,7 +50,7 @@ bool GRaceBinView::ReadRaceWins(int& wins) const
     {
         return false;
     }
-    using Get = int(NFSMW_THISCALL*)(native::GRaceBin*);
+    using Get = int(NFSMOD_THISCALL*)(native::GRaceBin*);
     const int value = GameMemory::GetRebasedFunction<Get>(Menu::RaceWins)(m_object);
     if (value < 0)
     {
@@ -67,7 +67,7 @@ bool GRaceBinView::ReadRequiredRaceWins(int& wins) const
     {
         return false;
     }
-    using Get = int(NFSMW_THISCALL*)(native::GRaceBin*);
+    using Get = int(NFSMOD_THISCALL*)(native::GRaceBin*);
     const int value = GameMemory::GetRebasedFunction<Get>(Menu::RequiredRaceWins)(m_object);
     if (value < 0)
     {
@@ -85,7 +85,7 @@ bool GRaceBinView::ReadRivalRaceKeys(std::vector<std::uint32_t>& keys) const
     {
         return false;
     }
-    using Count = unsigned(NFSMW_THISCALL*)(native::GRaceBin*);
+    using Count = unsigned(NFSMOD_THISCALL*)(native::GRaceBin*);
     const auto count = GameMemory::GetRebasedFunction<Count>(Profile::RivalRaceCount)(m_object);
     if (count > Profile::MaximumRivalRaces)
     {
@@ -110,7 +110,7 @@ unsigned GRaceBinView::GetRivalRaceCount() const
     {
         return 0u;
     }
-    using Get = unsigned(NFSMW_THISCALL*)(native::GRaceBin*);
+    using Get = unsigned(NFSMOD_THISCALL*)(native::GRaceBin*);
     const auto count = GameMemory::GetRebasedFunction<Get>(Profile::RivalRaceCount)(m_object);
     return count <= Profile::MaximumRivalRaces ? count : 0u;
 }
@@ -121,7 +121,7 @@ std::uint32_t GRaceBinView::GetRivalRaceKey(unsigned index) const
     {
         return 0u;
     }
-    using Get = std::uint32_t(NFSMW_THISCALL*)(native::GRaceBin*, unsigned);
+    using Get = std::uint32_t(NFSMOD_THISCALL*)(native::GRaceBin*, unsigned);
     return GameMemory::GetRebasedFunction<Get>(Profile::RivalRaceKey)(m_object, index);
 }
 } // namespace cpa::nfs

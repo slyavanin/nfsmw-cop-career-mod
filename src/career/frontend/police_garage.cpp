@@ -2,11 +2,11 @@
 #include "game/game.hpp"
 
 #include <cstddef>
-#include <NFSMWSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include "career/career_constants.hpp"
-#include <NFSMWSDK/Game.MW05/Constants.h>
-#include <NFSMWSDK/Game.MW05/Layouts.h>
-#include <NFSMWSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Layouts.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
 #include "platform/sdk.hpp"
 #include "ui/language/language.hpp"
 
@@ -26,7 +26,7 @@
 #include "career/player_car_database.hpp"
 #include "ui/frontend/frontend_database.hpp"
 #include "career/phone.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "career/frontend/police_career_menu.hpp"
 #include "career/police_career_profile.hpp"
 
@@ -79,7 +79,7 @@ static bool HasReplacementServiceCar(void* screen)
     return false;
 }
 
-using BuildList = void(NFSMW_THISCALL*)(void*);
+using BuildList = void(NFSMOD_THISCALL*)(void*);
 
 bool CPoliceGarage::OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price)
 {
@@ -182,12 +182,12 @@ const char* CPoliceGarage::GetText(const char* english, const wchar_t* russian, 
     return buffer;
 }
 
-static void* NFSMW_FASTCALL GetSms(void* nativeCareer, void*, unsigned id)
+static void* NFSMOD_FASTCALL GetSms(void* nativeCareer, void*, unsigned id)
 {
     return g_pGame->pPhone->FindMessage(nativeCareer, id);
 }
 
-static const char* NFSMW_FASTCALL GetLocalized(void* nativeContext, std::uint32_t key)
+static const char* NFSMOD_FASTCALL GetLocalized(void* nativeContext, std::uint32_t key)
 {
     return g_pGame->pUI->pLanguage->FindText(key, nativeContext);
 }
@@ -569,7 +569,7 @@ void CPoliceGarage::OnPackageReady(const char* packageName)
     PresentVehicleArrests(displayedCarKey);
 }
 
-void NFSMW_FASTCALL CPoliceGarage::HookBuildDealerList(void* screen, void*)
+void NFSMOD_FASTCALL CPoliceGarage::HookBuildDealerList(void* screen, void*)
 {
     g_pGame->pCareer->pGarage->BuildDealerList(screen);
 }

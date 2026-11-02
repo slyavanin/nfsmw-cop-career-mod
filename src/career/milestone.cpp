@@ -1,8 +1,8 @@
 #include "career/milestone.hpp"
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/AudioObjects.h>
-#include <NFSMWSDK/Game.MW05/Abi/MilestoneMenu.h>
+#include <NFSMODSDK/Game.MW05/AudioObjects.h>
+#include <NFSMODSDK/Game.MW05/Abi/MilestoneMenu.h>
 
 namespace cpa::nfs
 {
@@ -26,7 +26,7 @@ std::uint32_t GMilestoneView::GetEventKey() const
         return 0u;
     }
     // 5E5640: ECX=GMilestone, no stack arguments, result in EAX (ret).
-    using GetEvent = std::uint32_t(NFSMW_THISCALL*)(NativeType*);
+    using GetEvent = std::uint32_t(NFSMOD_THISCALL*)(NativeType*);
     return GameMemory::GetRebasedFunction<GetEvent>(Profile::MilestoneEvent)(m_object);
 }
 } // namespace cpa::nfs

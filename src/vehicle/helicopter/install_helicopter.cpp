@@ -1,8 +1,8 @@
 #include "vehicle/helicopter/helicopter.hpp"
 #include "platform/logger.hpp"
 #include "game/game_hook_installer.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/HelicopterHooks.h>
-#include <NFSMWSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Abi/HelicopterHooks.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
 #include "platform/sdk.hpp"
 #include <array>
 #include <cstring>
@@ -11,7 +11,7 @@ namespace cpa::hooks
 {
 namespace
 {
-native::Attrib::Gen::pursuitlevels* NFSMW_FASTCALL ResolveHelicopterTargetLevelProfile(
+native::Attrib::Gen::pursuitlevels* NFSMOD_FASTCALL ResolveHelicopterTargetLevelProfile(
     native::IPerpetrator* perpetrator,
     void*
 )

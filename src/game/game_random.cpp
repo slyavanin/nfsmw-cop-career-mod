@@ -1,5 +1,5 @@
 #include "game/game_random.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/GameRandom.h>
+#include <NFSMODSDK/Game.MW05/Abi/GameRandom.h>
 #include "platform/sdk.hpp"
 
 namespace cpa::nfs
@@ -11,6 +11,6 @@ bool GameRandom::IsAvailable()
 
 unsigned GameRandom::GenerateBelow(unsigned upperBound)
 {
-    return GameMemory::GetRebasedFunction<unsigned(NFSMW_CDECL*)(unsigned)>(mw05::abi::Random::Integer)(upperBound);
+    return GameMemory::GetRebasedFunction<unsigned(NFSMOD_CDECL*)(unsigned)>(mw05::abi::Random::Integer)(upperBound);
 }
 } // namespace cpa::nfs

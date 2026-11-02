@@ -1,8 +1,8 @@
 #include "career/frontend/car_select.hpp"
-#include <NFSMWSDK/Game.MW05/Abi/MenuFunctions.h>
+#include <NFSMODSDK/Game.MW05/Abi/MenuFunctions.h>
 
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -32,7 +32,7 @@ void CarSelectListView::Append(native::CarSelectNode* node) const
 void CarSelectListView::Clear() const
 {
     auto* sentinel = m_sentinel;
-    using Free = void(NFSMW_CDECL*)(native::CarSelectNode*);
+    using Free = void(NFSMOD_CDECL*)(native::CarSelectNode*);
     const auto free = GameMemory::GetRebasedFunction<Free>(mw05::address::function::FreeCarSelectNode);
     while (sentinel->next != sentinel)
     {
@@ -113,7 +113,7 @@ void CarSelectView::RestoreSelection(std::size_t count) const
     }
     if (count)
     {
-        using Select = void(NFSMW_THISCALL*)(void*, int);
+        using Select = void(NFSMOD_THISCALL*)(void*, int);
         GameMemory::GetRebasedFunction<Select>(mw05::address::function::SelectCarSelectIndex)(m_screen, selection);
     }
 }

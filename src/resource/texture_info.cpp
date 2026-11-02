@@ -1,12 +1,12 @@
 #include "resource/texture_info.hpp"
 #include "platform/sdk.hpp"
-#include <NFSMWSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 TextureInfoView TextureInfoView::FindLoaded(std::uint32_t hash)
 {
-    using Find = native::TextureInfo*(NFSMW_CDECL*)(std::uint32_t, int, int);
+    using Find = native::TextureInfo*(NFSMOD_CDECL*)(std::uint32_t, int, int);
     const auto call = GameMemory::GetRebasedFunction<Find>(mw05::address::function::GetTextureInfo);
     return TextureInfoView(
         GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(call)) ? call(hash, 0, 0) : nullptr
