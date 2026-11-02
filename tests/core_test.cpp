@@ -12,6 +12,7 @@
 #include "platform/sdk.hpp"
 #include "game/settings.hpp"
 #include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
+#include <NFSMODSDK/Game.MW05/Race/GRaceStatus.h>
 #include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
 #include <NFSMODSDK/Game.MW05/Hud/HudMinimap.h>
@@ -623,18 +624,18 @@ int main(int argc, char** argv) {
             mw05::layout::FEObjectHidden;
         Require(!text.IsVisible());
     }
-    Require(mw05::layout::RaceCount == 0x1958u);
-    Require(mw05::layout::RaceIsLoading == 0x195Cu);
-    Require(mw05::layout::RacePlayMode == 0x1960u);
-    Require(mw05::layout::RaceParameters == 0x1968u);
-    Require(mw05::layout::RaceTimerRunning == 0x1978u);
-    Require(mw05::layout::RaceActivelyRacing == 0x198Au);
-    Require(mw05::layout::RacerBusted == 0x1Fu);
+    Require(offsetof(mw05::native::GRaceStatus, mRacerCount) == 0x1958u);
+    Require(offsetof(mw05::native::GRaceStatus, mIsLoading) == 0x195Cu);
+    Require(offsetof(mw05::native::GRaceStatus, mPlayMode) == 0x1960u);
+    Require(offsetof(mw05::native::GRaceStatus, mRaceParameters) == 0x1968u);
+    Require(offsetof(mw05::native::GRaceStatus, mRaceTimerRunning) == 0x1978u);
+    Require(offsetof(mw05::native::GRaceStatus, mActivelyRacing) == 0x198Au);
+    Require(offsetof(mw05::native::GRacerInfo, mBusted) == 0x1Fu);
     Require(
-        mw05::layout::RacerChallengeComplete == 0x20u);
-    Require(mw05::layout::RacerFinished == 0x21u);
+        offsetof(mw05::native::GRacerInfo, mChallengeComplete) == 0x20u);
+    Require(offsetof(mw05::native::GRacerInfo, mFinished) == 0x21u);
     Require(
-        mw05::layout::RacerDidNotFinish == 0x190u);
+        offsetof(mw05::native::GRacerInfo, mDidNotFinish) == 0x190u);
     Require(
         mw05::address::function::GetRaceType ==
         0x005FAA20u);
@@ -933,21 +934,21 @@ int main(int argc, char** argv) {
         0.0f);
 
     alignas(void*) std::uint8_t raceStatusStorage[
-        mw05::layout::RaceActivelyRacing + 1]{};
+        offsetof(mw05::native::GRaceStatus, mActivelyRacing) + 1]{};
     cpa::nfs::GRaceStatus raceStatus(
         reinterpret_cast<cpa::native::GRaceStatus*>(raceStatusStorage));
     mw05::GetField<int>(
         raceStatusStorage,
-        mw05::layout::RacePlayMode) =
+        offsetof(mw05::native::GRaceStatus, mPlayMode)) =
         cpa::nfs::eRPM_Racing;
     mw05::GetField<std::uint8_t>(
         raceStatusStorage,
-        mw05::layout::RaceActivelyRacing) = 1u;
+        offsetof(mw05::native::GRaceStatus, mActivelyRacing)) = 1u;
     Require(raceStatus.IsRacing());
     Require(!raceStatus.IsRaceTimerRunning());
     mw05::GetField<std::uint8_t>(
         raceStatusStorage,
-        mw05::layout::RaceTimerRunning) = 1u;
+        offsetof(mw05::native::GRaceStatus, mRaceTimerRunning)) = 1u;
     Require(raceStatus.IsRaceTimerRunning());
 
     Require(
