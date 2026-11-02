@@ -116,7 +116,15 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
 {
     if (!ClearPlayerLocalOffenderPursuitLink(playerVehicle))
     {
-        NFSLogError("failed to isolate LocalPlayer from offender pursuit state");
+        static constexpr std::size_t kLineCapacity = 128;
+        char line[kLineCapacity]{};
+        wsprintfA(
+            line,
+            "failed to isolate LocalPlayer from offender pursuit state: vehicle=%p vtable=%p",
+            playerVehicle,
+            g_pGame->pPlatform->pMemory->IsReadable(playerVehicle) ? *reinterpret_cast<void**>(playerVehicle) : nullptr
+        );
+        NFSLogError(line);
         return;
     }
     native::IPursuit* nativePursuit = m_pursuit.GetRegisteredVehicle() == playerVehicle && GetRegisteredPursuit().IsValid()
@@ -486,9 +494,42 @@ void CPursuitSystem::OnRegisterPolicePlayerWithNewPursuitTask(
     AcceptNativePolicePlayerRegistration(pursuitTask, playerVehicle, nativeAddResult != 0u);
 }
 
+void CPursuitSystem::SuspendRuntimeIfPlayerVehicleReplaced()
+{
+    // A world can be replaced between HUD ticks without either update observing
+    // the loading state. The binding then still names the destroyed PlayerCar,
+    // whose memory may stay readable or already belong to another object. Drop
+    // the runtime flag so every hook takes its inactive path; the next HUD tick
+    // releases the old binding and prepares the current PlayerCar.
+    auto& policePlayer = g_pGame->pPlayer->GetPolicePlayer();
+    if (!ArePoliceRuntimeHooksActive() || !policePlayer.IsBound())
+    {
+        return;
+    }
+    // Build the identity as the HUD tick does, or IsSame could report a false
+    // replacement: CreateFromSimable also rejects a differing ISimable pointer.
+    const CVehicle current(g_pGame->pPlayer->GetSimable().GetVehicle().GetNativeObject());
+    if (policePlayer.IsBoundTo(current))
+    {
+        return;
+    }
+    InterlockedExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L);
+
+    static constexpr std::size_t kLineCapacity = 128;
+    char line[kLineCapacity]{};
+    wsprintfA(
+        line,
+        "police runtime suspended: PlayerCar replaced before AICopManager update: bound=%p current=%p",
+        policePlayer.GetVehicle(),
+        current.GetNativeVehicle()
+    );
+    NFSLog(line);
+}
+
 void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
 {
     g_pGame->RefreshWorld();
+    SuspendRuntimeIfPlayerVehicleReplaced();
     // Remember the offender before native busted cleanup clears cop targets.
     m_targeting.ObserveRaceCopAssignments();
     const auto copManager = g_pGame->pAI->GetCopManager(manager);

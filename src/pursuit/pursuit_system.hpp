@@ -214,6 +214,7 @@ private:
     );
     bool ValidatePolicePlayerOwnership(native::IVehicle* playerVehicle);
     void ReleasePolicePlayerRequestState();
+    void SuspendRuntimeIfPlayerVehicleReplaced();
     bool ShouldRetainPolicePlayerPursuitMembership(native::IVehicle* playerVehicle);
     void ReconcilePolicePlayerPursuitMembership(native::IVehicle* playerVehicle);
     void EnforceFreeRoamArrests(DWORD now);
