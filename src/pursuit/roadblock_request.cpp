@@ -1,4 +1,6 @@
 #include "pursuit/roadblock_request.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/NativeSpeech.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/AICopManager.h>
 #include "game/game.hpp"
 #include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
 #include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
@@ -306,7 +308,7 @@ bool RoadblockRequest::BeginPlacement(native::AICopManager* manager, native::IPu
     const auto currentManager = nfs::CAICopManager::Get();
     if (currentManager.GetNativeObject() != manager || currentManager.GetSupportRequestPursuit() != pursuit ||
         currentManager.GetSupportRequestCount() != request) return false;
-    m_placementService = reinterpret_cast<std::uint8_t*>(manager) + mw05::layout::CopManagerCopInterface;
+    m_placementService = reinterpret_cast<std::uint8_t*>(manager) + offsetof(native::AICopManager, mCopInterface);
     m_placementThread = GetCurrentThreadId();
     m_placementGateCalls = 0;
     m_placementGateOverrides = 0;

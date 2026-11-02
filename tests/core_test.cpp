@@ -13,6 +13,8 @@
 #include "game/settings.hpp"
 #include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
 #include <NFSMODSDK/Game.MW05/Race/GRaceStatus.h>
+#include <NFSMODSDK/Game.MW05/Audio/NativeSpeech.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/AICopManager.h>
 #include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include <NFSMODSDK/Game.MW05/MW05.h>
 #include <NFSMODSDK/Game.MW05/Hud/HudMinimap.h>
@@ -698,13 +700,13 @@ int main(int argc, char** argv) {
     Require(
         mw05::layout::PursuitObjectSize == 0x28Cu);
     Require(
-        mw05::layout::CopManagerActivePoliceCount == 0x94u);
+        offsetof(mw05::native::AICopManager, mActivePoliceCount) == 0x94u);
     Require(
-        mw05::layout::CopManagerMaximumPoliceCount == 0x98u);
+        offsetof(mw05::native::AICopManager, mMaximumPoliceCount) == 0x98u);
     Require(
-        mw05::layout::CopManagerSupportRequestCount == 0xB8u);
+        offsetof(mw05::native::AICopManager, mSupportRequestCount) == 0xB8u);
     Require(
-        mw05::layout::CopManagerSupportRequestPursuit == 0xBCu);
+        offsetof(mw05::native::AICopManager, mSupportRequestPursuit) == 0xBCu);
     Require(
         mw05::address::function::GetPursuitSupportRequest ==
         0x004194B0u);
@@ -821,32 +823,32 @@ int main(int argc, char** argv) {
         mw05::address::callsite::SoundAiSyncPursuit ==
         0x00720887u);
     Require(
-        mw05::layout::SoundAiActivityInterface == 0x2Cu);
-    Require(mw05::layout::SoundAiObjectSize == 0x258u);
+        offsetof(mw05::native::SoundAI, mActivityInterface) == 0x2Cu);
+    Require(sizeof(mw05::native::SoundAI) == 0x258u);
     Require(
-        mw05::layout::SoundAiActorMapBegin == 0x5Cu);
+        offsetof(mw05::native::SoundAI, mActorMapBegin) == 0x5Cu);
     Require(
-        mw05::layout::SoundAiLatestCop == 0x100u);
+        offsetof(mw05::native::SoundAI, mLatestCop) == 0x100u);
     Require(
-        mw05::layout::SoundAiDispatch == 0xD8u);
+        offsetof(mw05::native::SoundAI, mDispatch) == 0xD8u);
     Require(
-        mw05::layout::SoundAiLeader == 0xDCu);
+        offsetof(mw05::native::SoundAI, mLeader) == 0xDCu);
     Require(
-        mw05::layout::SoundAiPerpSpeedMph == 0x108u);
+        offsetof(mw05::native::SoundAI, mPerpSpeedMph) == 0x108u);
     Require(
-        mw05::layout::SoundAiPursuit == 0x130u);
+        offsetof(mw05::native::SoundAI, mPursuit) == 0x130u);
     Require(
-        mw05::layout::SoundAiAiPursuit == 0x134u);
+        offsetof(mw05::native::SoundAI, mAiPursuit) == 0x134u);
     Require(
-        mw05::layout::SoundAiFocus == 0x138u);
+        offsetof(mw05::native::SoundAI, mFocus) == 0x138u);
     Require(
-        mw05::layout::SoundAiNearestCopDistance == 0x13Cu);
+        offsetof(mw05::native::SoundAI, mNearestCopDistance) == 0x13Cu);
     Require(
-        mw05::layout::SoundAiCopObservationCount == 0x148u);
+        offsetof(mw05::native::SoundAI, mCopObservationCount) == 0x148u);
     Require(
-        mw05::layout::SoundAiPursuitState == 0x1D4u);
+        offsetof(mw05::native::SoundAI, mPursuitState) == 0x1D4u);
     Require(
-        mw05::layout::SoundAiFlags == 0x54u);
+        offsetof(mw05::native::SoundAI, mFlags) == 0x54u);
     Require(
         mw05::layout::SoundAiFlagBusted == 0x80u);
     Require(mw05::layout::SoundAiFocusPursuit == 1);
@@ -854,12 +856,12 @@ int main(int argc, char** argv) {
     Require(mw05::layout::SoundAiFocusAnytime == 5);
     Require(mw05::layout::SoundAiFocusLost == 666);
     Require(mw05::layout::SoundAiFocusTerminal == 999);
-    Require(mw05::layout::EaxCopState == 0x0Cu);
-    Require(mw05::layout::EaxCopObjectSize == 0x74u);
+    Require(offsetof(mw05::native::EAXCop, mVoiceId) == 0x0Cu);
+    Require(sizeof(mw05::native::EAXCop) == 0x74u);
     Require(
-        mw05::layout::SoundAiStrategyFlow == 0x200u);
+        offsetof(mw05::native::SoundAI, mStrategyFlow) == 0x200u);
     Require(
-        mw05::layout::SoundAiRoadblockFlow == 0x204u);
+        offsetof(mw05::native::SoundAI, mRoadblockFlow) == 0x208u);
     Require(mw05::slot::RoadblockFlowUpdate == 10u);
     Require(
         mw05::layout::RoadblockFlowFlags == 0x24u);

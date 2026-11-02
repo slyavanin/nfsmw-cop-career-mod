@@ -1,4 +1,6 @@
 #include <NFSMODSDK/Game.MW05/Audio/SpeechObjects.h>
+#include <NFSMODSDK/Game.MW05/Audio/NativeSpeech.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/AICopManager.h>
 #include "platform/logger.hpp"
 #include "platform/sdk.hpp"
 #include "audio/sound_system.hpp"
@@ -190,7 +192,7 @@ PoliceRadioStateUpdate CSoundSystem::PrepareRadioContext(const RadioContext& con
         native::SoundAI* soundAi = pSpeech->ResolvePrimary(context.soundActivity);
         if (soundAi && target && target->lastPursuitHeat >= 1.0f)
         {
-            mw05::GetField<int>(soundAi, mw05::layout::SoundAiHeat) = static_cast<int>(target->lastPursuitHeat);
+            soundAi->mHeat = static_cast<int>(target->lastPursuitHeat);
         }
     }
     return GetRadio().Synchronize(
@@ -913,7 +915,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
     if (!g_pGame->pPursuit->ArePoliceRuntimeHooksActive() || !g_pGame->pPursuit->IsPlayerPursuitPresentationActive() || !
         g_pGame->pPlatform->pMemory->IsReadable(
             soundAi,
-            mw05::layout::SoundAiCopObservationCount + sizeof(std::uint16_t)
+            offsetof(native::SoundAI, mCopObservationCount) + sizeof(std::uint16_t)
         ))
     {
         return;
@@ -945,7 +947,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
         return;
     }
 
-    float& nearestPoliceDistance = mw05::GetField<float>(soundAi, mw05::layout::SoundAiNearestCopDistance);
+    float& nearestPoliceDistance = soundAi->mNearestCopDistance;
     if (!std::isfinite(nearestPoliceDistance) || nearestPoliceDistance < 0.0f || playerDistance < nearestPoliceDistance)
     {
         nearestPoliceDistance = playerDistance;
@@ -956,7 +958,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
     // contribute its positive sight result explicitly and only once.
     if (HasPlayerPursuitSight(pursuit))
     {
-        auto& observationCount = mw05::GetField<std::uint16_t>(soundAi, mw05::layout::SoundAiCopObservationCount);
+        auto& observationCount = soundAi->mCopObservationCount;
         if (observationCount < UINT8_MAX)
         {
             ++observationCount;
@@ -1171,7 +1173,7 @@ bool CSoundSystem::SynchronizePlayerSpeechContext(native::SoundAI* soundAi)
             ++nearbyRacers;
         }
     }
-    auto& flags = mw05::GetField<std::uint32_t>(soundAi, mw05::layout::SoundAiFlags);
+    auto& flags = soundAi->mFlags;
     flags = nearbyRacers > 1 ? flags | 0x800u : flags & ~0x800u;
     return pSpeech->SynchronizePlayerContext(
         GetPlayerVoice().GetActivity(),
