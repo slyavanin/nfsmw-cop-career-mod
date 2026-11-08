@@ -1,28 +1,28 @@
 #include "game/game.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/function_detour.hpp"
-#include "platform/mw05/action.hpp"
-#include "platform/mw05/action_registry.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Action/ActionAbi.h>
+#include "action/action_hooks.hpp"
+#include <NFSMODSDK/Game.MW05/Action/ActionRegistryAbi.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using namespace action_native;
+using namespace mw05::abi::action_native;
 FunctionDetour enqueueDetour;
 FunctionDetour resetDetour;
 FunctionDetour destroyDetour;
 FunctionDetour updateDetour;
-using Queue = native::ActionQueuePrefix;
-using Enqueue = bool (CPA_THISCALL*)(Queue*, const native::ActionData*);
-using QueueOperation = void (CPA_THISCALL*)(Queue*);
-using Update = void (CPA_THISCALL*)(void*);
+using Queue = mw05::ActionQueuePrefix;
+using Enqueue = bool (NFSMOD_THISCALL*)(Queue*, const mw05::ActionData*);
+using QueueOperation = void (NFSMOD_THISCALL*)(Queue*);
+using Update = void (NFSMOD_THISCALL*)(void*);
 
-bool CPA_FASTCALL OnEnqueue(Queue* queue, void*, const native::ActionData* action)
+bool NFSMOD_FASTCALL OnEnqueue(Queue* queue, void*, const mw05::ActionData* action)
 {
     const bool readable = GameMemory::IsReadable(queue, sizeof(*queue)) &&
                           GameMemory::IsReadable(action, sizeof(*action));
-    const auto data = readable ? *action : native::ActionData{};
+    const auto data = readable ? *action : mw05::ActionData{};
     const ActionSource source{readable ? queue->uniqueId : 0, data.slot};
     const bool accepted = reinterpret_cast<Enqueue>(enqueueDetour.trampoline)(queue, action);
     if (accepted && readable)
@@ -32,7 +32,7 @@ bool CPA_FASTCALL OnEnqueue(Queue* queue, void*, const native::ActionData* actio
         if (g_pGame->pActions->FindAction(static_cast<EAction>(data.id)))
         {
             const auto* active = reinterpret_cast<const std::uint32_t*>(
-                GameMemory::Rebase(action_registry::kApplicationActive));
+                GameMemory::Rebase(mw05::abi::action_registry::kApplicationActive));
             if (!GameMemory::IsReadable(active) || !*active) return accepted;
         }
         g_pGame->pActions->OnNativeAction(static_cast<EAction>(data.id), data.value, source);
@@ -40,7 +40,7 @@ bool CPA_FASTCALL OnEnqueue(Queue* queue, void*, const native::ActionData* actio
     return accepted;
 }
 
-void CPA_FASTCALL OnReset(Queue* queue, void*)
+void NFSMOD_FASTCALL OnReset(Queue* queue, void*)
 {
     const bool readable = GameMemory::IsReadable(queue, sizeof(*queue));
     const ActionSource source{readable ? queue->uniqueId : 0, readable ? queue->port : -1};
@@ -51,7 +51,7 @@ void CPA_FASTCALL OnReset(Queue* queue, void*)
     }
 }
 
-void CPA_FASTCALL OnDestroy(Queue* queue, void*)
+void NFSMOD_FASTCALL OnDestroy(Queue* queue, void*)
 {
     const bool readable = GameMemory::IsReadable(queue, sizeof(*queue));
     const ActionSource source{readable ? queue->uniqueId : 0, readable ? queue->port : -1};
@@ -62,7 +62,7 @@ void CPA_FASTCALL OnDestroy(Queue* queue, void*)
     }
 }
 
-void CPA_FASTCALL OnUpdate(void* manager, void*)
+void NFSMOD_FASTCALL OnUpdate(void* manager, void*)
 {
     InitializeActionRegistry();
     reinterpret_cast<Update>(updateDetour.trampoline)(manager);
@@ -76,9 +76,9 @@ bool InstallActionHooks()
         !GameMemory::MatchesCode(kReset, kResetPrefix) ||
         !GameMemory::MatchesCode(kDestroy, kDestroyPrefix) ||
         !GameMemory::MatchesCode(kUpdate, kUpdatePrefix) ||
-        !GameMemory::MatchesCode(0x006440BB, kPortCheck) ||
-        !GameMemory::MatchesCode(0x0064416A, kEnqueueCall) ||
-        !GameMemory::MatchesCode(0x00644A3A, kMappingData))
+        !GameMemory::MatchesCode(kPortCheckAddress, kPortCheck) ||
+        !GameMemory::MatchesCode(kEnqueueCallAddress, kEnqueueCall) ||
+        !GameMemory::MatchesCode(kMappingDataAddress, kMappingData))
     {
         return false;
     }

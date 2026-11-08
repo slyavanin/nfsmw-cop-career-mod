@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "pursuit/pursuit_session.hpp"
 
 namespace cpa

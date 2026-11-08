@@ -1,10 +1,9 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 
 #include "audio/music/pursuit_music_request.hpp"
-#include "platform/calling_conventions.hpp"
-#include "audio/speech/sound_ai.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/SoundAI.h>
 
 namespace cpa::nfs
 {
@@ -50,7 +49,7 @@ struct SInteractiveMusicFlowUpdate
 class CInteractiveMusicFlow final
 {
 public:
-    using StopInteractiveMusicFn = void(CPA_THISCALL*)(native::MusicFlow*);
+    using StopInteractiveMusicFn = void(NFSMOD_THISCALL*)(native::MusicFlow*);
     void SetStopInteractiveOriginal(StopInteractiveMusicFn original);
     SInteractiveMusicFlowUpdate Synchronize(
         native::IActivity* pSoundAiActivity,

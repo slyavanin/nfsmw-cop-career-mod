@@ -1,6 +1,6 @@
 #include "ai/ai_system.hpp"
 
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa::nfs
 {

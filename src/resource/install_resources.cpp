@@ -1,10 +1,8 @@
 #include "resource/lzc_resource_loader.hpp"
 #include "platform/logger.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/x86.hpp"
-#include "platform/mw05/addresses.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include <cstring>
 #include <windows.h>
 
@@ -22,11 +20,11 @@ bool CLzcResourceLoader::Install(LogFn log)
     }
     m_log = log;
 
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::CreateResourceFile));
-    constexpr std::size_t stolenSize = sizeof(profile::kExpectedCreateResourceFilePrologue);
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::CreateResourceFile));
+    constexpr std::size_t stolenSize = sizeof(mw05::profile::kExpectedCreateResourceFilePrologue);
     if (!GameMemory::IsReadable(target, stolenSize) || std::memcmp(
             target,
-            profile::kExpectedCreateResourceFilePrologue,
+            mw05::profile::kExpectedCreateResourceFilePrologue,
             stolenSize
         ) != 0)
     {
@@ -42,15 +40,15 @@ bool CLzcResourceLoader::Install(LogFn log)
     }
 
     const auto start = reinterpret_cast<StartResourceFileFn>(GameMemory::Rebase(
-        game::address::function::StartResourceFile
+        mw05::address::function::StartResourceFile
     ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(start)) || !GameMemory::IsReadable(
             reinterpret_cast<const void*>(start),
-            sizeof(profile::kExpectedStartResourceFilePrologue)
+            sizeof(mw05::profile::kExpectedStartResourceFilePrologue)
         ) || std::memcmp(
             reinterpret_cast<const void*>(start),
-            profile::kExpectedStartResourceFilePrologue,
-            sizeof(profile::kExpectedStartResourceFilePrologue)
+            mw05::profile::kExpectedStartResourceFilePrologue,
+            sizeof(mw05::profile::kExpectedStartResourceFilePrologue)
         ) != 0)
     {
         VirtualFree(trampoline, 0, MEM_RELEASE);

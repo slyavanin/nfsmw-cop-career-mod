@@ -1,15 +1,15 @@
 #include "race/racer_factory.hpp"
-#include "platform/mw05/racer_factory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RacerFactoryAbi.h>
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Race/VehicleParams.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include <cmath>
 
 namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::VehicleFactory;
+using Profile = mw05::abi::VehicleFactory;
 // Installed PE32 SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 
 template <typename Function>
@@ -39,31 +39,8 @@ bool IsSupported()
     return true;
 }
 
-struct SimParam
-{
-    std::uint32_t type = 0;
-    std::uint32_t name = game::vehicle_parameter::Name;
-    void* data = nullptr;
-    std::uint32_t padding = 0;
-};
-
-struct VehicleParams
-{
-    SimParam base{};
-    int driverClass = game::vehicle_parameter::RacerDriverClass;
-    std::uint32_t key = 0;
-    const Vector3* direction = nullptr;
-    const Vector3* position = nullptr;
-    native::FECustomizationRecord* customization = nullptr;
-    void* cache = nullptr;
-    const VehiclePerformance* performance = nullptr;
-    std::uint32_t flags = game::vehicle_parameter::SnapToGroundAndCalculatePerformance;
-    // SnapToGround | CalcPerformance; NOT
-    // pre-spooled.
-};
-
-static_assert(sizeof(SimParam) == game::layout::SimParamSize);
-static_assert(sizeof(VehicleParams) == game::layout::VehicleParamsSize);
+using mw05::SimParam;
+using mw05::VehicleParams;
 }
 
 bool RacerFactory::IsAvailable()
@@ -118,9 +95,9 @@ RacerCreationResult RacerFactory::Create(
     // customization is null; 68995D skips MatchPerformance when it is null.
     params.customization = useStockSetup ? nullptr : customization.GetNativeObject();
     params.performance = useStockSetup ? nullptr : &performance;
-    ResolveNativeAddress<void(CPA_CDECL*)(void*)>(Profile::InitVehicleParamType)(&params);
-    result.simable = ISimableView(
-        ResolveNativeAddress<native::ISimable*(CPA_CDECL*)(SimParam)>(Profile::ConstructVehicle)(params.base)
+    ResolveNativeAddress<void(NFSMOD_CDECL*)(void*)>(Profile::InitVehicleParamType)(&params);
+    result.simable = ISimable(
+        ResolveNativeAddress<native::ISimable*(NFSMOD_CDECL*)(SimParam)>(Profile::ConstructVehicle)(params.base)
     );
     result.status = result.simable.IsValid() && result.simable.GetVehicle().IsValid()
                         ? RacerCreationStatus::Created

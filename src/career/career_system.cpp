@@ -1,7 +1,7 @@
 #include "career/career_system.hpp"
 #include "platform/logger.hpp"
-#include "career/player_car_database.hpp"
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Career/PlayerCarDatabase.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 #include "career/frontend/police_milestones.hpp"
 #include "game/game.hpp"
 
@@ -9,13 +9,12 @@
 #include "career/frontend/frontend_career.hpp"
 #include "career/police_career_profile.hpp"
 #include "career/frontend/police_garage.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMODSDK/Game.MW05/Constants.h>
 #include "ui/dialogs/frontend_dialog.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "game/police_configuration.hpp"
 
 #include <algorithm>
@@ -167,14 +166,14 @@ void CCareerSystem::OnCarSelectNotify(
     {
         return;
     }
-    std::uint32_t soldKey = game::car_record::InvalidKey;
-    if (message == game::feng_message::SellCar && HasActivePoliceCareer()
-        && g_pGame->pPlatform->pMemory->IsReadable(self, game::layout::CarSelectSelectedNodeExtent))
+    std::uint32_t soldKey = mw05::car_record::InvalidKey;
+    if (message == mw05::feng_message::SellCar && HasActivePoliceCareer()
+        && g_pGame->pPlatform->pMemory->IsReadable(self, mw05::layout::CarSelectSelectedNodeExtent))
     {
-        auto* selected = game::GetField<void*>(self, game::layout::CarSelectSelectedNode);
-        if (g_pGame->pPlatform->pMemory->IsReadable(selected, game::layout::CarSelectNodeSize))
+        auto* selected = mw05::GetField<void*>(self, mw05::layout::CarSelectSelectedNode);
+        if (g_pGame->pPlatform->pMemory->IsReadable(selected, mw05::layout::CarSelectNodeSize))
         {
-            soldKey = game::GetField<std::uint32_t>(selected, game::layout::CarSelectNodeKey);
+            soldKey = mw05::GetField<std::uint32_t>(selected, mw05::layout::CarSelectNodeKey);
         }
     }
     if (g_pGame->pPlatform->GetHooks().m_pCarSelectNotify)
@@ -183,11 +182,11 @@ void CCareerSystem::OnCarSelectNotify(
     }
     // Native keys can be reused after a sale. Only clear statistics when
     // the confirmed sale actually removed the service-car record.
-    if (soldKey != game::car_record::InvalidKey)
+    if (soldKey != mw05::car_record::InvalidKey)
     {
         const auto context = nfs::CareerCarContext::Resolve();
         nfs::CarRecordSnapshot remaining;
-        if (context.userProfile && !nfs::UserProfileView(context.userProfile).GetCars().ReadCar(soldKey, remaining))
+        if (context.userProfile && !nfs::UserProfile(context.userProfile).GetCars().ReadCar(soldKey, remaining))
             m_policeCareerProfile.ClearVehicleArrests(soldKey);
     }
     pGarage->OnRefresh(self);

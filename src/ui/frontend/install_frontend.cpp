@@ -1,17 +1,15 @@
-#include "platform/mw05/frontend_hooks.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendHooksAbi.h>
 #include "platform/logger.hpp"
-#include "platform/x86.hpp"
+#include "platform/sdk.hpp"
 #include "game/game_hook_installer.hpp"
 
 #include <cstring>
 
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::hooks
 {
-using namespace cpa::profile;
+using namespace mw05::profile;
 
 bool GameHookInstaller::InstallFEPackageStartupHook()
 {
@@ -19,7 +17,7 @@ bool GameHookInstaller::InstallFEPackageStartupHook()
     {
         return true;
     }
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::FEPackageStartup));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::FEPackageStartup));
     constexpr std::size_t stolenSize = sizeof(kExpectedFEPackageStartupPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedFEPackageStartupPrologue, stolenSize))
     {

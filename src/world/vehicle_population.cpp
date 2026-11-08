@@ -1,11 +1,12 @@
+#include "platform/sdk.hpp"
 #include "world/vehicle_population.hpp"
-#include "world/vehicle_list.hpp"
+#include <NFSMODSDK/Game.MW05/World/VehicleList.h>
 #include "race/opponent_generator.hpp"
 #include "race/racer_factory.hpp"
-#include "world/road_navigation.hpp"
-#include "race/racer_vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/World/RoadNavigation.h>
+#include <NFSMODSDK/Game.MW05/Race/RacerVehicle.h>
 #include "race/race_vehicle_cache.hpp"
-#include "game/game_random.hpp"
+#include <NFSMODSDK/Game.MW05/World/GameRandom.h>
 #include "game/game.hpp"
 
 #include <cstddef>
@@ -16,7 +17,7 @@
 #include <cstring>
 
 #include "platform/logger.hpp"
-#include "race/race_status.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
 
 namespace cpa
 {
@@ -51,7 +52,7 @@ namespace
 constexpr std::uint32_t kSpawnInterval = 30000;
 VehiclePopulation* Population = nullptr;
 
-bool RetainPopulationVehicle(const IVehicleView& vehicle)
+bool RetainPopulationVehicle(const IVehicle& vehicle)
 {
     return Population && g_pGame->pRace->GetStatus().IsFreeroam() && g_pGame->pWorld->IsAvailable() && Population->
            KeepsVehicle(vehicle);
@@ -68,7 +69,7 @@ bool IsSupported()
     return true;
 }
 
-bool IsNoticeablePosition(const IVehicleView& player, const Vector3& position, float maximumDistance)
+bool IsNoticeablePosition(const IVehicle& player, const Vector3& position, float maximumDistance)
 {
     const auto* origin = player.GetPosition();
     Vector3 forward{};
@@ -117,7 +118,7 @@ bool IsPlacementOccupied(const VehicleList& vehicles, const Vector3& position, n
 }
 
 bool FindSpawnPosition(
-    const IVehicleView& player,
+    const IVehicle& player,
     Vector3& position,
     Vector3& heading,
     native::IVehicle* pendingVehicle,
@@ -191,7 +192,7 @@ bool FindSpawnPosition(
     return found;
 }
 
-std::uint32_t Handle(const IVehicleView& vehicle)
+std::uint32_t Handle(const IVehicle& vehicle)
 {
     return vehicle.GetSimable().GetHandle();
 }
@@ -227,14 +228,14 @@ WorldVehicleRef VehiclePopulation::GetMilestoneRacer() const
 // Borrowed for one Update call; neither native identities nor position escape it.
 struct VehiclePopulation::UpdateFrame
 {
-    const IVehicleView& player;
+    const IVehicle& player;
     const VehicleList& vehicles;
     const Vector3* origin;
     std::uint32_t now;
     unsigned racerCount;
 };
 
-void VehiclePopulation::Update(const IVehicleView& player, bool enabled, bool paused, std::uint32_t now)
+void VehiclePopulation::Update(const IVehicle& player, bool enabled, bool paused, std::uint32_t now)
 {
     if (!PrepareUpdate(player, enabled, paused) || !EnsureNativeSupport() || !BeginScheduledUpdate(now))
     {
@@ -272,7 +273,7 @@ void VehiclePopulation::ResetDistanceTimers()
     }
 }
 
-bool VehiclePopulation::PrepareUpdate(const IVehicleView& player, bool enabled, bool paused)
+bool VehiclePopulation::PrepareUpdate(const IVehicle& player, bool enabled, bool paused)
 {
     const auto race = g_pGame->pRace->GetStatus();
     if (!race.IsValid() || g_pGame->pWorld->IsLoading())
@@ -369,7 +370,7 @@ void VehiclePopulation::UpdateTrackedRacer(Racer& entry, const UpdateFrame& fram
     {
         return;
     }
-    IVehicleView vehicle;
+    IVehicle vehicle;
     for (int i = 0; i < frame.vehicles.GetCount(); ++i)
     {
         const auto candidate = frame.vehicles.GetVehicle(i);
@@ -425,7 +426,7 @@ void VehiclePopulation::UpdateTrackedRacer(Racer& entry, const UpdateFrame& fram
     }
 }
 
-void VehiclePopulation::TryPlaceRacer(Racer& entry, const IVehicleView& vehicle, const UpdateFrame& frame)
+void VehiclePopulation::TryPlaceRacer(Racer& entry, const IVehicle& vehicle, const UpdateFrame& frame)
 {
     const RacerVehicle racer(vehicle);
 
@@ -473,7 +474,7 @@ void VehiclePopulation::TryPlaceRacer(Racer& entry, const IVehicleView& vehicle,
     return;
 }
 
-void VehiclePopulation::UpdateActiveRacer(Racer& entry, const IVehicleView& vehicle, const UpdateFrame& frame)
+void VehiclePopulation::UpdateActiveRacer(Racer& entry, const IVehicle& vehicle, const UpdateFrame& frame)
 {
     // Preserve the reserved target until the launch sequence confirms its
     // pursuit; population maintenance must not retire it during retries.
@@ -558,7 +559,7 @@ void VehiclePopulation::RetireOldestIdleRacer(const UpdateFrame& frame)
     // Replace the oldest mod-owned free racer, not the first array slot.
     // Wait for native deletion before reusing its customization/storage.
     Racer* oldest = nullptr;
-    IVehicleView retiring;
+    IVehicle retiring;
     for (auto& entry : m_racers)
     {
         if (entry.state != RacerState::Active)
@@ -593,7 +594,7 @@ void VehiclePopulation::RetireOldestIdleRacer(const UpdateFrame& frame)
     return;
 }
 
-bool VehiclePopulation::SelectRacerModel(const IVehicleView& player, std::uint32_t& key)
+bool VehiclePopulation::SelectRacerModel(const IVehicle& player, std::uint32_t& key)
 {
     // Each attempt reads the current player's performance. Selection does not
     // reuse a race roster or a pointer saved from an earlier world.
@@ -721,7 +722,7 @@ void VehiclePopulation::CreateRacer(Racer& entry, bool requested, const UpdateFr
     NFSLogAlways(message);
 }
 
-bool VehiclePopulation::KeepsVehicle(const IVehicleView& vehicle) const
+bool VehiclePopulation::KeepsVehicle(const IVehicle& vehicle) const
 {
     const auto handle = Handle(vehicle);
     return handle && std::any_of(

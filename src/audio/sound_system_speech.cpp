@@ -1,6 +1,8 @@
-#include "audio/speech/speech_objects.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/SpeechObjects.h>
+#include <NFSMODSDK/Game.MW05/Audio/NativeSpeech.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/AICopManager.h>
 #include "platform/logger.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
 
@@ -8,15 +10,14 @@
 #include "audio/music/police_pursuit_music.hpp"
 #include "core/core_constants.hpp"
 #include "core/numeric_constants.hpp"
-#include "platform/game_memory.hpp"
 #include "core/vector3.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
-#include "platform/mw05/native.hpp"
-#include "pursuit/pursuit.hpp"
-#include "race/race_status.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "pursuit/pursuit_target.hpp"
@@ -32,10 +33,10 @@
 namespace cpa::runtime
 {
 using PursuitTargetContext = PursuitTarget;
-using nfs::GRaceStatusView;
-using nfs::IPursuitView;
-using nfs::ISimableView;
-using nfs::IVehicleView;
+using nfs::GRaceStatus;
+using nfs::IPursuit;
+using nfs::ISimable;
+using nfs::IVehicle;
 using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
@@ -191,7 +192,7 @@ PoliceRadioStateUpdate CSoundSystem::PrepareRadioContext(const RadioContext& con
         native::SoundAI* soundAi = pSpeech->ResolvePrimary(context.soundActivity);
         if (soundAi && target && target->lastPursuitHeat >= 1.0f)
         {
-            game::GetField<int>(soundAi, game::layout::SoundAiHeat) = static_cast<int>(target->lastPursuitHeat);
+            soundAi->mHeat = static_cast<int>(target->lastPursuitHeat);
         }
     }
     return GetRadio().Synchronize(
@@ -914,7 +915,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
     if (!g_pGame->pPursuit->ArePoliceRuntimeHooksActive() || !g_pGame->pPursuit->IsPlayerPursuitPresentationActive() || !
         g_pGame->pPlatform->pMemory->IsReadable(
             soundAi,
-            game::layout::SoundAiCopObservationCount + sizeof(std::uint16_t)
+            offsetof(native::SoundAI, mCopObservationCount) + sizeof(std::uint16_t)
         ))
     {
         return;
@@ -922,7 +923,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
 
     native::IPursuit* pursuit = g_pGame->pPursuit->ReadStatus().activePursuit;
     const auto pursuitView = g_pGame->pPursuit->GetPursuit(pursuit);
-    const nfs::SoundAIView sound(soundAi);
+    const nfs::SoundAI sound(soundAi);
     const auto* soundPursuit = sound.GetPursuit();
     const auto* soundAiPursuit = sound.GetAiPursuit();
     if ((pursuit != soundPursuit && pursuit != soundAiPursuit) || !pursuitView.IsValid())
@@ -931,7 +932,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
     }
 
     const auto& playerVehicle = g_pGame->pPlayer->GetPolicePlayer().GetTransport();
-    const IVehicleView targetVehicle = g_pGame->pVehicles->GetSimable(pursuitView.GetTargetSimable()).GetVehicle();
+    const IVehicle targetVehicle = g_pGame->pVehicles->GetSimable(pursuitView.GetTargetSimable()).GetVehicle();
     Vector3 playerPositionValue{};
     const Vector3* playerPosition = playerVehicle.TryGetPosition(playerPositionValue) ? &playerPositionValue : nullptr;
     const Vector3* targetPosition = targetVehicle.GetPosition();
@@ -946,7 +947,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
         return;
     }
 
-    float& nearestPoliceDistance = game::GetField<float>(soundAi, game::layout::SoundAiNearestCopDistance);
+    float& nearestPoliceDistance = soundAi->mNearestCopDistance;
     if (!std::isfinite(nearestPoliceDistance) || nearestPoliceDistance < 0.0f || playerDistance < nearestPoliceDistance)
     {
         nearestPoliceDistance = playerDistance;
@@ -957,7 +958,7 @@ void CSoundSystem::OnSoundAiUpdatePoliceVehicles(native::SoundAI* soundAi)
     // contribute its positive sight result explicitly and only once.
     if (HasPlayerPursuitSight(pursuit))
     {
-        auto& observationCount = game::GetField<std::uint16_t>(soundAi, game::layout::SoundAiCopObservationCount);
+        auto& observationCount = soundAi->mCopObservationCount;
         if (observationCount < UINT8_MAX)
         {
             ++observationCount;
@@ -971,7 +972,7 @@ void CSoundSystem::OnMusicFlowSetControl(native::MusicFlow* musicFlow, const voi
     {
         return;
     }
-    std::uint8_t overridden[game::layout::MusicControlMessageSize]{};
+    std::uint8_t overridden[mw05::layout::MusicControlMessageSize]{};
     const void* effectiveMessage = message;
     if (pMusic->OverridePursuitControl(musicFlow, message, overridden, sizeof(overridden)))
     {
@@ -1172,7 +1173,7 @@ bool CSoundSystem::SynchronizePlayerSpeechContext(native::SoundAI* soundAi)
             ++nearbyRacers;
         }
     }
-    auto& flags = game::GetField<std::uint32_t>(soundAi, game::layout::SoundAiFlags);
+    auto& flags = soundAi->mFlags;
     flags = nearbyRacers > 1 ? flags | 0x800u : flags & ~0x800u;
     return pSpeech->SynchronizePlayerContext(
         GetPlayerVoice().GetActivity(),

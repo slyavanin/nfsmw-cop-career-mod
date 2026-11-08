@@ -2,20 +2,19 @@
 #include "platform/logger.hpp"
 #include "audio/sound_system.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "audio/audio_constants.hpp"
 #include "audio/siren_math.hpp"
 #include "core/numeric_constants.hpp"
-#include "platform/game_memory.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
-#include "platform/mw05/constants.hpp"
-#include "vehicle/vehicle.hpp"
-#include "audio/vehicle_audio.hpp"
-#include "audio/audio_manager.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
+#include <NFSMODSDK/Game.MW05/Audio/VehicleAudio.h>
+#include <NFSMODSDK/Game.MW05/Audio/AudioManager.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit_constants.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/targeting_component.hpp"
@@ -33,7 +32,7 @@ using namespace cpa::hooks;
 
 bool CSoundSystem::IsGameAudioPaused()
 {
-    return game::AudioManager::IsMenuPaused();
+    return mw05::AudioManager::IsMenuPaused();
 }
 
 void CSoundSystem::UpdatePlayerSirenMixer()
@@ -163,7 +162,7 @@ int CSoundSystem::CalculateDesiredSirenMode()
                           : kNativeSirenNormal;
         const auto pursuit = g_pGame->pPursuit->GetActivePursuit();
         const auto& player = g_pGame->pPlayer->GetPolicePlayer().GetTransport();
-        const nfs::IVehicleView target = g_pGame->pVehicles->GetSimable(pursuit.GetTargetSimable()).GetVehicle();
+        const nfs::IVehicle target = g_pGame->pVehicles->GetSimable(pursuit.GetTargetSimable()).GetVehicle();
         Vector3 playerPositionValue{};
         const Vector3* playerPosition = player.TryGetPosition(playerPositionValue) ? &playerPositionValue : nullptr;
         const Vector3* targetPosition = target.GetPosition();
@@ -217,18 +216,18 @@ void CSoundSystem::BindPlayerSirenAudio(native::ISimable* playerSimable)
         auto* audioState = component->GetState();
         if (!m_siren.GetDiagnostics().m_bCopAudioDumped && g_pGame->pPlatform->pMemory->IsReadable(body) && *
             reinterpret_cast<void**>(body) == reinterpret_cast<void*>(g_pGame->pPlatform->pMemory->Rebase(
-                game::address::vtable::CopVehicle
+                mw05::address::vtable::CopVehicle
             )))
         {
             LogDebugAudioState("AI CopCar", audioState);
             m_siren.GetDiagnostics().m_bCopAudioDumped = true;
         }
-        if (!g_pGame->pPlatform->pMemory->IsReadable(body, game::PhysicsVehicle::MinimumReadableSize) || body->GetSimable()
+        if (!g_pGame->pPlatform->pMemory->IsReadable(body, mw05::PhysicsVehicle::MinimumReadableSize) || body->GetSimable()
             != playerSimable)
         {
             continue;
         }
-        if (!g_pGame->pPlatform->pMemory->IsReadable(audioState, game::VehicleAudioState::MinimumReadableSize))
+        if (!g_pGame->pPlatform->pMemory->IsReadable(audioState, mw05::VehicleAudioState::MinimumReadableSize))
         {
             continue;
         }
@@ -256,11 +255,11 @@ void CSoundSystem::BindPlayerSirenAudio(native::ISimable* playerSimable)
 
             const bool hasPlayerController = g_pGame->pPlatform->pMemory->IsReadable(
                                                  m_siren.GetState().m_pController,
-                                                 game::CARSFX_Siren::Size
+                                                 mw05::CARSFX_Siren::Size
                                              ) && g_pGame->pPlatform->pMemory->IsReadable(
                                                  m_siren.GetState().m_pOwner,
-                                                 game::CARSFX_Container::MinimumReadableSize
-                                             ) && game::CARSFX_Siren::IsInstance(m_siren.GetState().m_pController) &&
+                                                 mw05::CARSFX_Container::MinimumReadableSize
+                                             ) && mw05::CARSFX_Siren::IsInstance(m_siren.GetState().m_pController) &&
                                              m_siren.GetState().m_pOwner->GetState() == audioState;
             if (hasPlayerController)
             {
@@ -278,21 +277,21 @@ void CSoundSystem::BindPlayerSirenAudio(native::ISimable* playerSimable)
             m_siren.GetDiagnostics().m_bControllerDumped = true;
         }
         void* vtable = *reinterpret_cast<void**>(body);
-        if (vtable == reinterpret_cast<void*>(g_pGame->pPlatform->pMemory->Rebase(game::address::vtable::CopVehicle)) &&
+        if (vtable == reinterpret_cast<void*>(g_pGame->pPlatform->pMemory->Rebase(mw05::address::vtable::CopVehicle)) &&
             !m_siren.GetDiagnostics().m_bCopBodyLogged)
         {
             NFSLog("player uses the native CopCar physics body");
             m_siren.GetDiagnostics().m_bCopBodyLogged = true;
         }
         else if (vtable == reinterpret_cast<void*>(g_pGame->pPlatform->pMemory->Rebase(
-                     game::address::vtable::PlayerVehicle
+                     mw05::address::vtable::PlayerVehicle
                  )) && !m_siren.GetDiagnostics().m_bPlayerBodyLogged)
         {
             NFSLog("player uses the native PlayerCar physics body");
             m_siren.GetDiagnostics().m_bPlayerBodyLogged = true;
         }
         else if (vtable == reinterpret_cast<void*>(g_pGame->pPlatform->pMemory->
-                                                            Rebase(game::address::vtable::AiVehicle)) && !m_siren.
+                                                            Rebase(mw05::address::vtable::AiVehicle)) && !m_siren.
                  GetDiagnostics().m_bAIBodyLogged)
         {
             NFSLog("player uses the native AICar physics body");
@@ -303,8 +302,8 @@ void CSoundSystem::BindPlayerSirenAudio(native::ISimable* playerSimable)
 }
 
 bool CSoundSystem::OnBuildVehicleAudioSnapshot(
-    game::ActiveVehicleAudioComponent* component,
-    game::VehicleAudioSnapshot* snapshot
+    mw05::ActiveVehicleAudioComponent* component,
+    mw05::VehicleAudioSnapshot* snapshot
 )
 {
     const bool built = g_pGame->pPlatform->GetHooks().m_pBuildVehicleAudioSnapshot(component, snapshot);
@@ -316,14 +315,14 @@ bool CSoundSystem::OnBuildVehicleAudioSnapshot(
 
     if (!built || !g_pGame->pPlatform->GetConfiguration().m_bSirenEnabled || !g_pGame->pPlatform->pMemory->IsReadable(
             component,
-            game::ActiveVehicleAudioComponent::MinimumReadableSize
-        ) || !g_pGame->pPlatform->pMemory->IsReadable(snapshot, game::VehicleAudioSnapshot::MinimumReadableSize))
+            mw05::ActiveVehicleAudioComponent::MinimumReadableSize
+        ) || !g_pGame->pPlatform->pMemory->IsReadable(snapshot, mw05::VehicleAudioSnapshot::MinimumReadableSize))
     {
         return built;
     }
 
     auto* vehicle = component->GetVehicle();
-    if (!g_pGame->pPlatform->pMemory->IsReadable(vehicle, game::PhysicsVehicle::MinimumReadableSize))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(vehicle, mw05::PhysicsVehicle::MinimumReadableSize))
     {
         return built;
     }
@@ -348,23 +347,23 @@ bool CSoundSystem::OnBuildVehicleAudioSnapshot(
     return built;
 }
 
-void CSoundSystem::OnInitializeCarSfxContainer(game::CARSFX_Container* self, std::uint32_t componentMask)
+void CSoundSystem::OnInitializeCarSfxContainer(mw05::CARSFX_Container* self, std::uint32_t componentMask)
 {
     g_pGame->pPlatform->GetHooks().m_pInitializeCarSfxContainer(self, componentMask);
-    if (!g_pGame->pPlatform->pMemory->IsReadable(self, game::CARSFX_Container::MinimumReadableSize))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(self, mw05::CARSFX_Container::MinimumReadableSize))
     {
         return;
     }
-    m_siren.RecordContainer(static_cast<game::CARSFX_Container*>(self));
+    m_siren.RecordContainer(static_cast<mw05::CARSFX_Container*>(self));
 }
 
-void CSoundSystem::OnCarSfxSirenBind(game::CARSFX_Siren* self, game::CARSFX_Container* owner)
+void CSoundSystem::OnCarSfxSirenBind(mw05::CARSFX_Siren* self, mw05::CARSFX_Container* owner)
 {
     g_pGame->pPlatform->GetHooks().m_pCarSfxSirenBind(self, owner);
-    auto* siren = static_cast<game::CARSFX_Siren*>(self);
-    auto* container = static_cast<game::CARSFX_Container*>(owner);
-    if (!g_pGame->pPlatform->pMemory->IsReadable(siren, game::CARSFX_Siren::Size) || !g_pGame->pPlatform->pMemory->
-        IsReadable(container, game::CARSFX_Container::MinimumReadableSize))
+    auto* siren = static_cast<mw05::CARSFX_Siren*>(self);
+    auto* container = static_cast<mw05::CARSFX_Container*>(owner);
+    if (!g_pGame->pPlatform->pMemory->IsReadable(siren, mw05::CARSFX_Siren::Size) || !g_pGame->pPlatform->pMemory->
+        IsReadable(container, mw05::CARSFX_Container::MinimumReadableSize))
     {
         return;
     }
@@ -392,9 +391,9 @@ void CSoundSystem::OnCarSfxSirenBind(game::CARSFX_Siren* self, game::CARSFX_Cont
     }
 }
 
-void CSoundSystem::LogDebugAudioState(const char* owner, const game::VehicleAudioState* state)
+void CSoundSystem::LogDebugAudioState(const char* owner, const mw05::VehicleAudioState* state)
 {
-    if (!owner || !g_pGame->pPlatform->pMemory->IsReadable(state, game::VehicleAudioState::MinimumReadableSize))
+    if (!owner || !g_pGame->pPlatform->pMemory->IsReadable(state, mw05::VehicleAudioState::MinimumReadableSize))
     {
         return;
     }
@@ -409,32 +408,32 @@ void CSoundSystem::LogDebugAudioState(const char* owner, const game::VehicleAudi
         state,
         state->GetType(),
         state->GetSirenMode(),
-        game::GetField<const LONG>(state, game::layout::VehicleAudioDiagnosticA0),
-        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic90]),
-        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic94]),
-        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic95]),
-        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic96]),
-        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic97]),
-        static_cast<unsigned>(bytes[game::layout::VehicleAudioDiagnostic6C]),
+        mw05::GetField<const LONG>(state, mw05::layout::VehicleAudioDiagnosticA0),
+        static_cast<unsigned>(bytes[mw05::layout::VehicleAudioDiagnostic90]),
+        static_cast<unsigned>(bytes[mw05::layout::VehicleAudioDiagnostic94]),
+        static_cast<unsigned>(bytes[mw05::layout::VehicleAudioDiagnostic95]),
+        static_cast<unsigned>(bytes[mw05::layout::VehicleAudioDiagnostic96]),
+        static_cast<unsigned>(bytes[mw05::layout::VehicleAudioDiagnostic97]),
+        static_cast<unsigned>(bytes[mw05::layout::VehicleAudioDiagnostic6C]),
         static_cast<unsigned>(state->GetEnabled()),
-        game::GetField<const DWORD>(state, game::layout::VehicleAudioDiagnostic78),
-        game::GetField<const DWORD>(state, game::layout::VehicleAudioDiagnostic7C),
-        game::GetField<const DWORD>(state, game::layout::VehicleAudioDiagnostic80),
-        game::GetField<const DWORD>(state, game::layout::VehicleAudioDiagnostic84),
-        game::GetField<const DWORD>(state, game::layout::VehicleAudioDiagnostic88),
-        game::GetField<const DWORD>(state, game::layout::VehicleAudioDiagnostic8C)
+        mw05::GetField<const DWORD>(state, mw05::layout::VehicleAudioDiagnostic78),
+        mw05::GetField<const DWORD>(state, mw05::layout::VehicleAudioDiagnostic7C),
+        mw05::GetField<const DWORD>(state, mw05::layout::VehicleAudioDiagnostic80),
+        mw05::GetField<const DWORD>(state, mw05::layout::VehicleAudioDiagnostic84),
+        mw05::GetField<const DWORD>(state, mw05::layout::VehicleAudioDiagnostic88),
+        mw05::GetField<const DWORD>(state, mw05::layout::VehicleAudioDiagnostic8C)
     );
     NFSLog(line);
 }
 
 void CSoundSystem::LogDebugSirenController(
     const char* label,
-    const game::CARSFX_Siren* controller,
-    const game::CARSFX_Container* owner
+    const mw05::CARSFX_Siren* controller,
+    const mw05::CARSFX_Container* owner
 )
 {
-    if (!label || !g_pGame->pPlatform->pMemory->IsReadable(controller, game::CARSFX_Siren::Size) || !g_pGame->pPlatform
-        ->pMemory->IsReadable(owner, game::CARSFX_Container::MinimumReadableSize))
+    if (!label || !g_pGame->pPlatform->pMemory->IsReadable(controller, mw05::CARSFX_Siren::Size) || !g_pGame->pPlatform
+        ->pMemory->IsReadable(owner, mw05::CARSFX_Container::MinimumReadableSize))
     {
         return;
     }
@@ -459,7 +458,7 @@ void CSoundSystem::LogDebugSirenController(
     NFSLog(line);
 }
 
-void CSoundSystem::LogDebugSirenMixer(const game::SirenMixerControls* mixer, const game::AudioVoice* voice)
+void CSoundSystem::LogDebugSirenMixer(const mw05::SirenMixerControls* mixer, const mw05::AudioVoice* voice)
 {
     if (!g_pGame->pPlatform->pMemory->IsReadable(mixer, sizeof(*mixer)))
     {
@@ -467,7 +466,7 @@ void CSoundSystem::LogDebugSirenMixer(const game::SirenMixerControls* mixer, con
     }
     static constexpr std::size_t kLineCapacity = 512;
     char line[kLineCapacity]{};
-    if (g_pGame->pPlatform->pMemory->IsReadable(voice, game::AudioVoice::Size))
+    if (g_pGame->pPlatform->pMemory->IsReadable(voice, mw05::AudioVoice::Size))
     {
         wsprintfA(
             line,
@@ -510,25 +509,25 @@ void CSoundSystem::LogDebugSirenMixer(const game::SirenMixerControls* mixer, con
     NFSLog(line);
 }
 
-bool CSoundSystem::EnsurePlayerSiren(game::CARSFX_Container* owner, game::VehicleAudioState* audioState)
+bool CSoundSystem::EnsurePlayerSiren(mw05::CARSFX_Container* owner, mw05::VehicleAudioState* audioState)
 {
-    if (!g_pGame->pPlatform->pMemory->IsReadable(owner, game::CARSFX_Container::MinimumReadableSize) || owner->GetState()
+    if (!g_pGame->pPlatform->pMemory->IsReadable(owner, mw05::CARSFX_Container::MinimumReadableSize) || owner->GetState()
         != audioState)
     {
         return false;
     }
     if (m_siren.GetState().m_pController != m_siren.GetState().m_pPendingInitialization &&
-        game::CARSFX_Siren::IsInstance(m_siren.GetState().m_pController) && g_pGame->pPlatform->pMemory->IsReadable(
+        mw05::CARSFX_Siren::IsInstance(m_siren.GetState().m_pController) && g_pGame->pPlatform->pMemory->IsReadable(
             m_siren.GetState().m_pOwner,
-            game::CARSFX_Container::MinimumReadableSize
+            mw05::CARSFX_Container::MinimumReadableSize
         ) && m_siren.GetState().m_pOwner->GetState() == audioState)
     {
         return true;
     }
 
-    game::CARSFX_Siren* siren = nullptr;
+    mw05::CARSFX_Siren* siren = nullptr;
     const auto preparation = owner->PrepareSiren(siren);
-    using Status = game::CARSFX_Container::SirenPreparationStatus;
+    using Status = mw05::CARSFX_Container::SirenPreparationStatus;
     if (preparation == Status::Existing && siren != m_siren.GetState().m_pPendingInitialization)
     {
         m_siren.GetState().m_pController = siren;
@@ -599,8 +598,8 @@ void CSoundSystem::SubmitPlayerSirenMixer()
 {
     auto* siren = m_siren.GetState().m_pController;
     if (siren == m_siren.GetState().m_pPendingInitialization || !g_pGame->pPlatform->pMemory->
-                                                                          IsReadable(siren, game::CARSFX_Siren::Size) ||
-        !game::CARSFX_Siren::IsInstance(siren) || siren->GetActiveMixer() != &m_siren.GetState().m_activeMixer)
+                                                                          IsReadable(siren, mw05::CARSFX_Siren::Size) ||
+        !mw05::CARSFX_Siren::IsInstance(siren) || siren->GetActiveMixer() != &m_siren.GetState().m_activeMixer)
     {
         return;
     }
@@ -639,7 +638,7 @@ int CSoundSystem::GetPlayerSirenVolumePercent()
 
     // The fallback siren mixer has no native car-volume input. Convert the
     // live game setting here, where the police siren's volume policy belongs.
-    const auto* manager = game::AudioManager::Get();
+    const auto* manager = mw05::AudioManager::Get();
     float volume = 0.0f;
     if (!manager || !manager->ReadCarVolume(volume))
     {
@@ -651,7 +650,7 @@ int CSoundSystem::GetPlayerSirenVolumePercent()
 
 float CSoundSystem::GetPlayerSirenTimeScale()
 {
-    const auto* clock = game::SimulationClock::Get();
+    const auto* clock = mw05::SimulationClock::Get();
     return clock ? SirenMath::ClampTimeScale(clock->GetTimeScale()) : 1.0f;
 }
 

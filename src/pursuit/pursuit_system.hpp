@@ -3,17 +3,17 @@
 #include "action/action_listener.hpp"
 #include "pursuit/arrest_listener.hpp"
 #include "world/world_listener.hpp"
-#include "race/race_status.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
 
 #include "pursuit/backup/backup_component.hpp"
 #include "pursuit/targeting_component.hpp"
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "player/police_player_context.hpp"
 #include "pursuit/police_pursuit.hpp"
 #include "pursuit/police_pursuit_continuation.hpp"
-#include "pursuit/pursuit.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
 #include "pursuit/pursuit_state.hpp"
 #include "pursuit/pursuit_target.hpp"
 #include "pursuit/roadblock_request.hpp"
@@ -79,9 +79,9 @@ public:
     CPursuitSystem(const CPursuitSystem&) = delete;
     CPursuitSystem& operator=(const CPursuitSystem&) = delete;
 
-    nfs::IPursuitView GetPursuit(native::IPursuit* object) const
+    nfs::IPursuit GetPursuit(native::IPursuit* object) const
     {
-        return nfs::IPursuitView(object);
+        return nfs::IPursuit(object);
     }
 
     // Read-only observation; callers cannot mutate the participation state.
@@ -96,7 +96,7 @@ public:
     {
         return m_pursuit.GetTargetSelector().IsInProgress();
     }
-    nfs::IPursuitView GetActivePursuit() const
+    nfs::IPursuit GetActivePursuit() const
     {
         return GetPursuit(ReadStatus().activePursuit);
     }
@@ -104,7 +104,7 @@ public:
     {
         return m_targeting.FindPursuitTarget(ReadStatus().activeTarget);
     }
-    nfs::IPursuitView GetRegisteredPursuit() const
+    nfs::IPursuit GetRegisteredPursuit() const
     {
         return GetPursuit(m_pursuit.GetNativePursuit());
     }
@@ -114,7 +114,7 @@ public:
         return m_pursuit.m_continuation;
     }
 
-    void ReleaseRaceArrests(const nfs::GRaceStatusView& race);
+    void ReleaseRaceArrests(const nfs::GRaceStatus& race);
     void RegisterActions();
     EAction StartPursuitAction() const { return m_startPursuitAction; }
     void OnActionStartPursuit(const ActionEvent& event);
@@ -214,6 +214,7 @@ private:
     );
     bool ValidatePolicePlayerOwnership(native::IVehicle* playerVehicle);
     void ReleasePolicePlayerRequestState();
+    void SuspendRuntimeIfPlayerVehicleReplaced();
     bool ShouldRetainPolicePlayerPursuitMembership(native::IVehicle* playerVehicle);
     void ReconcilePolicePlayerPursuitMembership(native::IVehicle* playerVehicle);
     void EnforceFreeRoamArrests(DWORD now);

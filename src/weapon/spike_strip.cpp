@@ -1,5 +1,6 @@
+#include "platform/sdk.hpp"
 #include "weapon/spike_strip.hpp"
-#include "platform/mw05/spike_strip.hpp"
+#include <NFSMODSDK/Game.MW05/Weapon/SpikeStripAbi.h>
 
 #include <cmath>
 #include <algorithm>
@@ -8,7 +9,7 @@ namespace cpa::nfs
 {
 namespace
 {
-namespace Native = mw05::spike_strip;
+namespace Native = mw05::abi::spike_strip;
 
 bool IsRegistered(void* deployable)
 {

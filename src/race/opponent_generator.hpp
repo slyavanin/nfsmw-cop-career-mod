@@ -1,6 +1,7 @@
 #pragma once
+#include "platform/sdk.hpp"
 
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include <cstdint>
 #include <vector>
 

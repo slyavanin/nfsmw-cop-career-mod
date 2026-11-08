@@ -2,11 +2,11 @@
 
 #include "platform/atomic_pointer.hpp"
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include <windows.h>
 
-#include "ai/ai_target.hpp"
+#include <NFSMODSDK/Game.MW05/AI/AITarget.h>
 #include "pursuit/police_target_selector.hpp"
 #include "pursuit/pursuit_target.hpp"
 #include "pursuit/pursuit_session.hpp"

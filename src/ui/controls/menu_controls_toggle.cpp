@@ -1,12 +1,13 @@
+#include "platform/sdk.hpp"
 #include "ui/controls/menu_controls.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/menu_functions.hpp"
-#include "ui/controls/quick_race_toggle.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/MenuFunctionsAbi.h>
+#include <NFSMODSDK/Game.MW05/Frontend/QuickRaceToggle.h>
 
 namespace cpa::runtime
 {
-namespace qr = nfs::mw05::quick_race_options;
-namespace menu = nfs::mw05::menu_functions;
+namespace qr = mw05::abi::quick_race_options;
+namespace menu = mw05::abi::menu_functions;
 
 bool CMenuControls::InitializeMenuToggles()
 {
@@ -21,7 +22,7 @@ bool CMenuControls::InitializeMenuToggles()
             !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(table[i]))) return false;
         m_menuToggleVtable[i] = table[i];
     }
-    using Profile = game::mw05::QuickRaceOptions;
+    using Profile = mw05::abi::QuickRaceOptions;
     if (!GameMemory::MatchesCode(qr::ConstructToggle, Profile::ConstructToggleSignature) ||
         !GameMemory::MatchesCode(qr::AddToggle, Profile::AddToggleSignature) ||
         !GameMemory::MatchesCode(qr::SetTextLanguageHash, Profile::SetTextLanguageHashSignature) ||
@@ -60,7 +61,7 @@ bool CMenuControls::AddMenuToggle(void* screen, const MenuToggle& toggle)
     if (!option) return false;
     menu::ConstructQuickRaceToggle(option, true);
     *static_cast<std::uintptr_t**>(option) = binding->vtable.data();
-    if (!nfs::QuickRaceToggleView(option).IsValid()) return false;
+    if (!nfs::QuickRaceToggle(option).IsValid()) return false;
     // Register the binding before AddToggle: it synchronously invokes Refresh.
     menu::AddQuickRaceToggle(screen, option, 1);
     return true;
@@ -68,25 +69,25 @@ bool CMenuControls::AddMenuToggle(void* screen, const MenuToggle& toggle)
 
 CMenuControls::MenuToggleBinding* CMenuControls::FindMenuToggle(void* option)
 {
-    if (!nfs::QuickRaceToggleView(option).IsValid()) return nullptr;
+    if (!nfs::QuickRaceToggle(option).IsValid()) return nullptr;
     const auto* table = *static_cast<std::uintptr_t**>(option);
     for (auto& binding : m_menuToggles)
         if (binding.vtable.data() == table) return &binding;
     return nullptr;
 }
 
-void CPA_FASTCALL CMenuControls::OnMenuToggleReact(void* option, void*, const char*, std::uint32_t message)
+void NFSMOD_FASTCALL CMenuControls::OnMenuToggleReact(void* option, void*, const char*, std::uint32_t message)
 {
     auto* binding = g_pGame->pUI->pControls->FindMenuToggle(option);
     if (!binding || (message != qr::Left && message != qr::Right)) return;
     const auto& toggle = binding->descriptor;
     if (toggle.canChange && !toggle.canChange()) return;
     toggle.onChanged(!toggle.getValue());
-    nfs::QuickRaceToggleView(option).MarkChanged();
+    nfs::QuickRaceToggle(option).MarkChanged();
     OnMenuToggleRefresh(option, nullptr);
 }
 
-void CPA_FASTCALL CMenuControls::OnMenuToggleRefresh(void* option, void*)
+void NFSMOD_FASTCALL CMenuControls::OnMenuToggleRefresh(void* option, void*)
 {
     auto* binding = g_pGame->pUI->pControls->FindMenuToggle(option);
     if (!binding) return;
@@ -97,7 +98,7 @@ void CPA_FASTCALL CMenuControls::OnMenuToggleRefresh(void* option, void*)
     char labelBuffer[96]{};
     char valueBuffer[96]{};
     const auto& language = *g_pGame->pUI->pLanguage;
-    if (language.IsLanguage(game::frontend_language::Russian))
+    if (language.IsLanguage(mw05::frontend_language::Russian))
     {
         if (!toggle.russianLabel.empty() &&
             language.EncodeText(toggle.russianLabel.c_str(), labelBuffer, sizeof(labelBuffer))) label = labelBuffer;
@@ -105,6 +106,6 @@ void CPA_FASTCALL CMenuControls::OnMenuToggleRefresh(void* option, void*)
         if (!translatedValue.empty() &&
             language.EncodeText(translatedValue.c_str(), valueBuffer, sizeof(valueBuffer))) value = valueBuffer;
     }
-    nfs::QuickRaceToggleView(option).SetText(label, value);
+    nfs::QuickRaceToggle(option).SetText(label, value);
 }
 } // namespace cpa::runtime

@@ -24,6 +24,29 @@ preferred ImageBase и секции. Для runtime — фактическую �
 Адрес ASI относится к его модулю, а не к базе `speed.exe`. Имя патча игры и
 совпадение одного адреса не подтверждают совместимость остальных функций.
 
+## Построй индекс до любого поиска
+
+Обязательный шаг: до поиска строк, ссылок и инструкций построй индекс SQLite и дальше работай через него.
+Кэш привязан к SHA-256 файла, поэтому повторная сборка не нужна. Храни его на файловой системе WSL вне репозитория:
+он содержит дизассемблирование и не публикуется.
+
+```sh
+P=~/.claude/skills/re-fingerprint-binary/scripts/pe_research.py
+C=~/.cache/nfsmw-speed-research
+python3 "$P" --registry "$C" init /path/to/speed.exe
+python3 "$P" --registry "$C" index /path/to/speed.exe --code-section .text    # печатает путь к индексу
+python3 "$P" --registry "$C" strings /path/to/speed.exe "$C/cache/HASH.sqlite" TEXT
+python3 "$P" --registry "$C" xrefs /path/to/speed.exe "$C/cache/HASH.sqlite" 0xVA
+python3 ../nfsmw-speed-exe-disassebly/tools/asm_index.py build /path/to/speed.exe --functions ../nfsmw-speed-exe-disassebly/registry/function-map.csv
+python3 ../nfsmw-speed-exe-disassebly/tools/asm_index.py range /path/to/speed.exe START STOP
+python3 ../nfsmw-speed-exe-disassebly/tools/asm_index.py grep /path/to/speed.exe 'call 0x5d7930'
+```
+
+- Первая таблица даёт строки и ссылки, вторая — инструкции и границы функций. Ссылки в индексе — кандидаты, а не доказательство.
+- Не разбирай полный текстовый листинг в скриптах и не проходи его заново на каждый запрос. Пакетный анализ делай SQL-запросами.
+- Другой хеш файла — другой индекс; переносить результаты между сборками нельзя.
+- Если индекс построить не удалось, сначала устрани причину и не переходи к линейному поиску молча.
+
 ## Получи доказательство
 
 Используй доступный дизассемблер: `i686-w64-mingw32-objdump`, Ghidra или другой

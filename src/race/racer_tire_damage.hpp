@@ -1,13 +1,13 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 namespace cpa::nfs
 {
-class IVehicleView;
 
 class RacerTireDamage final
 {
 public:
     static bool Install();
-    static void Update(const IVehicleView& vehicle);
+    static void Update(const IVehicle& vehicle);
 };
 }

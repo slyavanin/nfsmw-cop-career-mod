@@ -10,11 +10,11 @@
 
 namespace cpa::runtime
 {
-using nfs::GRaceStatusView;
+using nfs::GRaceStatus;
 
 void TargetingComponent::SynchronizeRacerHeat()
 {
-    const GRaceStatusView race = g_pGame->pRace->GetStatus();
+    const GRaceStatus race = g_pGame->pRace->GetStatus();
     const bool raceContext = race.IsRacing();
     const auto update = m_racerHeat.Synchronize(
         m_targets.GetTargets(), m_targets.GetTargetCount(), raceContext, raceContext ? race.GetMaximumHeatLevel() : 0.0f);

@@ -1,12 +1,12 @@
 #include "game/game.hpp"
 #include "platform/logger.hpp"
-#include "ui/controls/icon_scroller_controller.hpp"
-#include "ui/controls/icon_scroller.hpp"
-#include "ui/feng/frontend_screen.hpp"
-#include "resource/texture_info.hpp"
-#include "ui/feng/feng_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/IconScrollerController.h>
+#include <NFSMODSDK/Game.MW05/Frontend/IconScroller.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendScreen.h>
+#include <NFSMODSDK/Game.MW05/Resource/TextureInfo.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FEngManager.h>
 #include "ui/frontend/main_menu_framework.hpp"
-#include "platform/x86.hpp"
+#include "platform/sdk.hpp"
 
 #include <windows.h>
 
@@ -15,9 +15,8 @@
 #include <cstring>
 #include <algorithm>
 
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
@@ -31,8 +30,8 @@ constexpr std::uint32_t kMaximumMainMenuOptionIndex = 64u;
 constexpr std::size_t kFactoryRecordSize = 8u;
 constexpr std::size_t kFactoryNameOffset = 0u;
 constexpr std::size_t kFactoryFunctionOffset = 4u;
-constexpr std::size_t kScreenVirtualCount = game::slot::FrontendScreenVirtualCount;
-constexpr std::size_t kControllerVirtualCount = game::slot::FrontendControllerVirtualCount;
+constexpr std::size_t kScreenVirtualCount = mw05::slot::FrontendScreenVirtualCount;
+constexpr std::size_t kControllerVirtualCount = mw05::slot::FrontendControllerVirtualCount;
 constexpr std::size_t kNotifySlot = 1u;
 constexpr std::size_t kRefreshSlot = 3u;
 constexpr std::size_t kControllerTickSlot = 1u;
@@ -193,7 +192,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
     m_pEnsureResources = pEnsureResources;
 
     auto* const pRecord = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::global::FEngScreenFactoryTableBegin
+        mw05::address::global::FEngScreenFactoryTableBegin
     ));
     if (!GameMemory::IsReadable(pRecord, kFactoryRecordSize))
     {
@@ -223,7 +222,7 @@ bool CMainMenuFramework::Install(TLog pLog, TEnsureResources pEnsureResources)
         return false;
     }
     const auto pDestructor = reinterpret_cast<void*>(GameMemory::Rebase(
-        game::address::function::DestroyMainMenuIconOption
+        mw05::address::function::DestroyMainMenuIconOption
     ));
     if (!GameMemory::IsExecutableAddress(pDestructor))
     {
@@ -286,15 +285,15 @@ bool CMainMenuFramework::PreparePackageSlots(void* pPackage)
     }
     if (m_nPendingInitialButton != 0u)
     {
-        using TSetLastButton = void(CPA_CDECL*)(const char* szPackageName, std::uint32_t nButton);
+        using TSetLastButton = void(NFSMOD_CDECL*)(const char* szPackageName, std::uint32_t nButton);
         const auto pSetLastButton = GameMemory::GetRebasedFunction<TSetLastButton>(
-            game::address::function::SetFEngPackageLastButton
+            mw05::address::function::SetFEngPackageLastButton
         );
         const auto* const szPackageName = GameMemory::IsReadable(
                                               pPackage,
-                                              game::layout::FEPackageName + sizeof(const char*)
+                                              mw05::layout::FEPackageName + sizeof(const char*)
                                           )
-                                              ? FEPackageView(static_cast<native::FEPackage*>(pPackage)).GetName()
+                                              ? FEPackage(static_cast<native::FEPackage*>(pPackage)).GetName()
                                               : nullptr;
         if (GameMemory::IsReadable(szPackageName, sizeof(kMainMenuPackage)) && GameMemory::IsExecutableAddress(
                 reinterpret_cast<const void*>(pSetLastButton)
@@ -324,14 +323,14 @@ bool CMainMenuFramework::RememberItemFocusForNextStartup(TItemHandle nItem)
 {
     const auto index = FindActiveIndex(nItem);
     if (m_registryRevision != m_activeRevision || !IsRegisteredHandle(nItem) || index == InvalidItem || !
-        GameMemory::IsReadable(m_pActiveMainMenuScreen, game::layout::UIMainSize) || IconScrollerView(
+        GameMemory::IsReadable(m_pActiveMainMenuScreen, mw05::layout::UIMainSize) || IconScroller(
             m_pActiveMainMenuScreen
         ).GetCurrentOption().GetNativeObject() != m_items[index].pOption)
     {
         return false;
     }
     std::uint32_t nButton = 0;
-    if (!IconScrollerControllerView::CreateFromScreen(m_pActiveMainMenuScreen).ReadCurrentIndex(nButton))
+    if (!IconScrollerController::CreateFromScreen(m_pActiveMainMenuScreen).ReadCurrentIndex(nButton))
     {
         return false;
     }
@@ -356,7 +355,7 @@ void CMainMenuFramework::RefreshTexturePresentation(std::uint32_t nTextureHash)
             item.nTextureResolvePolls = kTextureResolvePollLimit;
         }
     }
-    if (GameMemory::IsReadable(m_pActiveMainMenuScreen, game::layout::UIMainSize))
+    if (GameMemory::IsReadable(m_pActiveMainMenuScreen, mw05::layout::UIMainSize))
     {
         RefreshPresentations(m_pActiveMainMenuScreen);
     }
@@ -454,12 +453,12 @@ void CMainMenuFramework::SnapshotRegisteredItems()
     m_activeRevision = m_registryRevision;
 }
 
-native::IconScroller* CPA_CDECL CMainMenuFramework::CreateMainMenu(FEngScreenConstructorData* pConstructorData)
+native::IconScroller* NFSMOD_CDECL CMainMenuFramework::CreateMainMenu(mw05::FEngScreenConstructorData* pConstructorData)
 {
     return s_pInstance ? s_pInstance->OnCreateMainMenu(pConstructorData) : nullptr;
 }
 
-std::uint32_t CPA_FASTCALL CMainMenuFramework::ReactCustomItem(
+std::uint32_t NFSMOD_FASTCALL CMainMenuFramework::ReactCustomItem(
     native::IconOption* pOption,
     void*,
     const char* szPackageName,
@@ -474,7 +473,7 @@ std::uint32_t CPA_FASTCALL CMainMenuFramework::ReactCustomItem(
                : 0u;
 }
 
-void CPA_FASTCALL CMainMenuFramework::NotifyMainMenu(
+void NFSMOD_FASTCALL CMainMenuFramework::NotifyMainMenu(
     native::IconScroller* pScreen,
     void*,
     std::uint32_t nMessage,
@@ -489,7 +488,7 @@ void CPA_FASTCALL CMainMenuFramework::NotifyMainMenu(
     }
 }
 
-void CPA_FASTCALL CMainMenuFramework::RefreshMainMenu(native::IconScroller* pScreen, void*)
+void NFSMOD_FASTCALL CMainMenuFramework::RefreshMainMenu(native::IconScroller* pScreen, void*)
 {
     if (s_pInstance)
     {
@@ -497,7 +496,7 @@ void CPA_FASTCALL CMainMenuFramework::RefreshMainMenu(native::IconScroller* pScr
     }
 }
 
-void CPA_FASTCALL CMainMenuFramework::TickMainMenuController(native::IconScrollerController* pController, void*)
+void NFSMOD_FASTCALL CMainMenuFramework::TickMainMenuController(native::IconScrollerController* pController, void*)
 {
     if (s_pInstance)
     {
@@ -505,7 +504,7 @@ void CPA_FASTCALL CMainMenuFramework::TickMainMenuController(native::IconScrolle
     }
 }
 
-void CPA_FASTCALL CMainMenuFramework::BuildMainMenuOptions(native::IconScroller* pScreen, void*)
+void NFSMOD_FASTCALL CMainMenuFramework::BuildMainMenuOptions(native::IconScroller* pScreen, void*)
 {
     if (s_pInstance)
     {
@@ -513,7 +512,7 @@ void CPA_FASTCALL CMainMenuFramework::BuildMainMenuOptions(native::IconScroller*
     }
 }
 
-bool CPA_CDECL CMainMenuFramework::FinalizeMainMenuOptions(void* pPackageName)
+bool NFSMOD_CDECL CMainMenuFramework::FinalizeMainMenuOptions(void* pPackageName)
 {
     if (!s_pInstance || !s_pInstance->m_pPreviousGetLastButton)
     {
@@ -529,32 +528,32 @@ bool CPA_CDECL CMainMenuFramework::FinalizeMainMenuOptions(void* pPackageName)
 bool CMainMenuFramework::InstallNativeBuildHooks()
 {
     auto* const pBuildCall = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::callsite::UIMainBuildOptions
+        mw05::address::callsite::UIMainBuildOptions
     ));
     auto* const pFinalizeCall = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::callsite::UIMainFinalizeOptions
+        mw05::address::callsite::UIMainFinalizeOptions
     ));
     if (!GameMemory::IsReadable(pBuildCall, x86::RelativeBranchSize) || !
         GameMemory::IsReadable(pFinalizeCall, x86::RelativeBranchSize) || pBuildCall[0] !=
-        profile::kExpectedUIMainBuildOptionsCall[0] || pFinalizeCall[0] != profile::kExpectedUIMainFinalizeOptionsCall[
+        mw05::profile::kExpectedUIMainBuildOptionsCall[0] || pFinalizeCall[0] != mw05::profile::kExpectedUIMainFinalizeOptionsCall[
             0])
     {
         return false;
     }
     const bool bStockBuildCall = std::memcmp(
                                      pBuildCall,
-                                     profile::kExpectedUIMainBuildOptionsCall,
-                                     sizeof(profile::kExpectedUIMainBuildOptionsCall)
+                                     mw05::profile::kExpectedUIMainBuildOptionsCall,
+                                     sizeof(mw05::profile::kExpectedUIMainBuildOptionsCall)
                                  ) == 0;
     const bool bStockFinalizeCall = std::memcmp(
                                         pFinalizeCall,
-                                        profile::kExpectedUIMainFinalizeOptionsCall,
-                                        sizeof(profile::kExpectedUIMainFinalizeOptionsCall)
+                                        mw05::profile::kExpectedUIMainFinalizeOptionsCall,
+                                        sizeof(mw05::profile::kExpectedUIMainFinalizeOptionsCall)
                                     ) == 0;
 
     void* pPreviousBuild = nullptr;
     if (!PatchRelativeCall(
-        game::address::callsite::UIMainBuildOptions,
+        mw05::address::callsite::UIMainBuildOptions,
         reinterpret_cast<const void*>(&BuildMainMenuOptions),
         &pPreviousBuild
     ))
@@ -565,13 +564,13 @@ bool CMainMenuFramework::InstallNativeBuildHooks()
 
     void* pPreviousFinalize = nullptr;
     if (!PatchRelativeCall(
-        game::address::callsite::UIMainFinalizeOptions,
+        mw05::address::callsite::UIMainFinalizeOptions,
         reinterpret_cast<const void*>(&FinalizeMainMenuOptions),
         &pPreviousFinalize
     ))
     {
         void* pIgnored = nullptr;
-        PatchRelativeCall(game::address::callsite::UIMainBuildOptions, pPreviousBuild, &pIgnored);
+        PatchRelativeCall(mw05::address::callsite::UIMainBuildOptions, pPreviousBuild, &pIgnored);
         m_pPreviousBuildOptions = nullptr;
         return false;
     }
@@ -585,10 +584,10 @@ bool CMainMenuFramework::InstallNativeBuildHooks()
 
 bool CMainMenuFramework::PrepareNextPackageSlot(void* pPackage)
 {
-    using THash = std::uint32_t(CPA_CDECL*)(const char* szText);
-    const auto pHash = GameMemory::GetRebasedFunction<THash>(game::address::function::FEHashUpper);
+    using THash = std::uint32_t(NFSMOD_CDECL*)(const char* szText);
+    const auto pHash = GameMemory::GetRebasedFunction<THash>(mw05::address::function::FEHashUpper);
 
-    if (!GameMemory::IsReadable(pPackage, game::layout::FEPackageObjectTail + sizeof(void*)) || !
+    if (!GameMemory::IsReadable(pPackage, mw05::layout::FEPackageObjectTail + sizeof(void*)) || !
         GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)))
     {
         return false;
@@ -598,7 +597,7 @@ bool CMainMenuFramework::PrepareNextPackageSlot(void* pPackage)
         static constexpr std::size_t kObjectNameCapacity = 32;
         char szObjectName[kObjectNameCapacity]{};
         wsprintfA(szObjectName, kMainMenuObjectFormat, static_cast<unsigned>(nOptionIndex));
-        if (!FEPackageView(static_cast<native::FEPackage*>(pPackage)).FindObject(pHash(szObjectName)).GetNativeObject())
+        if (!FEPackage(static_cast<native::FEPackage*>(pPackage)).FindObject(pHash(szObjectName)).GetNativeObject())
         {
             return PreparePackageSlot(pPackage, nOptionIndex);
         }
@@ -608,19 +607,19 @@ bool CMainMenuFramework::PrepareNextPackageSlot(void* pPackage)
 
 bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptionIndex)
 {
-    if (!GameMemory::IsReadable(pPackage, game::layout::FEPackageObjectTail + sizeof(void*)))
+    if (!GameMemory::IsReadable(pPackage, mw05::layout::FEPackageObjectTail + sizeof(void*)))
     {
         return false;
     }
-    const auto* const szPackageName = FEPackageView(static_cast<native::FEPackage*>(pPackage)).GetName();
+    const auto* const szPackageName = FEPackage(static_cast<native::FEPackage*>(pPackage)).GetName();
     if (!GameMemory::IsReadable(szPackageName, sizeof(kMainMenuPackage)) || lstrcmpiA(szPackageName, kMainMenuPackage)
         != 0 || nOptionIndex < 1u || nOptionIndex > kMaximumMainMenuOptionIndex)
     {
         return false;
     }
 
-    using THash = std::uint32_t(CPA_CDECL*)(const char* szText);
-    const auto pHash = GameMemory::GetRebasedFunction<THash>(game::address::function::FEHashUpper);
+    using THash = std::uint32_t(NFSMOD_CDECL*)(const char* szText);
+    const auto pHash = GameMemory::GetRebasedFunction<THash>(mw05::address::function::FEHashUpper);
 
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pHash)))
     {
@@ -631,7 +630,7 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     char szTargetName[kTargetNameCapacity]{};
     wsprintfA(szTargetName, kMainMenuObjectFormat, static_cast<unsigned>(nOptionIndex));
     const std::uint32_t nTargetHash = pHash(szTargetName);
-    if (FEPackageView(static_cast<native::FEPackage*>(pPackage)).FindObject(nTargetHash).GetNativeObject())
+    if (FEPackage(static_cast<native::FEPackage*>(pPackage)).FindObject(nTargetHash).GetNativeObject())
     {
         return true;
     }
@@ -644,15 +643,15 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
     {
         --nSourceIndex;
         wsprintfA(szSourceName, kMainMenuObjectFormat, static_cast<unsigned>(nSourceIndex));
-        pCloneTarget = FEPackageView(static_cast<native::FEPackage*>(pPackage)).FindObject(pHash(szSourceName)).
+        pCloneTarget = FEPackage(static_cast<native::FEPackage*>(pPackage)).FindObject(pHash(szSourceName)).
         GetNativeObject();
     }
-    if (!GameMemory::IsReadable(pCloneTarget, game::layout::FEObjectSize))
+    if (!GameMemory::IsReadable(pCloneTarget, mw05::layout::FEObjectSize))
     {
         return false;
     }
-    if (!FEPackageView(static_cast<native::FEPackage*>(pPackage)).CloneObjectAfter(
-        FEObjectView(static_cast<native::FEObject*>(pCloneTarget)),
+    if (!FEPackage(static_cast<native::FEPackage*>(pPackage)).CloneObjectAfter(
+        FEObject(static_cast<native::FEObject*>(pCloneTarget)),
         nTargetHash
     ))
     {
@@ -672,7 +671,7 @@ bool CMainMenuFramework::PreparePackageSlot(void* pPackage, std::uint32_t nOptio
 
 bool CMainMenuFramework::PrepareActivePackageSlot(std::uint32_t nOptionIndex)
 {
-    return PreparePackageSlot(FEngManagerView::Get().FindPackage(kMainMenuPackage).GetNativeObject(), nOptionIndex);
+    return PreparePackageSlot(FEngManager::Get().FindPackage(kMainMenuPackage).GetNativeObject(), nOptionIndex);
 }
 
 bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nItem, std::uint32_t nOptionIndex)
@@ -681,19 +680,19 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
     {
         return false;
     }
-    using TAllocate = void*(CPA_CDECL*)(std::size_t nSize);
-    using TConstruct = void*(CPA_THISCALL*)(
+    using TAllocate = void*(NFSMOD_CDECL*)(std::size_t nSize);
+    using TConstruct = void*(NFSMOD_THISCALL*)(
         native::IconOption* pOption,
         std::uint32_t nIconHash,
         std::uint32_t nLanguageHash,
         std::uint32_t nAuxiliaryHash
     );
-    using TAddOption = void*(CPA_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
-    using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
-    const auto pAllocate = GameMemory::GetRebasedFunction<TAllocate>(game::address::function::GameAllocate);
-    const auto pConstruct = GameMemory::GetRebasedFunction<TConstruct>(game::address::function::ConstructIconOption);
-    const auto pAddOption = GameMemory::GetRebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
-    const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
+    using TAddOption = void*(NFSMOD_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
+    using TSetTexture = void(NFSMOD_CDECL*)(void* pObject, std::uint32_t nTextureHash);
+    const auto pAllocate = GameMemory::GetRebasedFunction<TAllocate>(mw05::address::function::GameAllocate);
+    const auto pConstruct = GameMemory::GetRebasedFunction<TConstruct>(mw05::address::function::ConstructIconOption);
+    const auto pAddOption = GameMemory::GetRebasedFunction<TAddOption>(mw05::address::function::IconScrollerAddOption);
+    const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(mw05::address::function::FEngSetObjectTexture);
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pAllocate)) || !GameMemory::IsExecutableAddress(
             reinterpret_cast<const void*>(pConstruct)
         ) || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pAddOption)) || !
@@ -712,7 +711,7 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
         return false;
     }
     *reinterpret_cast<void***>(pOption) = m_optionVTable.data();
-    void* const pBoundObject = IconScrollerView(pScreen).AddOption(IconOptionView(pOption)).GetNativeObject();
+    void* const pBoundObject = IconScroller(pScreen).AddOption(IconOption(pOption)).GetNativeObject();
     if (!pBoundObject)
     {
         static constexpr std::size_t kLineCapacity = 128;
@@ -726,7 +725,7 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
         NFSLog(szLine);
         return false;
     }
-    FEObjectView(static_cast<native::FEObject*>(pBoundObject)).SetTexture(descriptor.nIconHash);
+    FEObject(static_cast<native::FEObject*>(pBoundObject)).SetTexture(descriptor.nIconHash);
     m_items[nItem].pOption = pOption;
     if (descriptor.nInsertAfterIconHash != 0u && !PlaceItemAfterAnchor(nItem))
     {
@@ -745,7 +744,7 @@ bool CMainMenuFramework::AddItem(native::IconScroller* pScreen, TItemHandle nIte
 
 bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
 {
-    if (nItem >= m_nItemCount || !GameMemory::IsReadable(m_items[nItem].pOption, game::layout::IconOptionSize))
+    if (nItem >= m_nItemCount || !GameMemory::IsReadable(m_items[nItem].pOption, mw05::layout::IconOptionSize))
     {
         return false;
     }
@@ -763,7 +762,7 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
         const auto& previous = m_items[nPreviousItem];
         if (previous.snapshot.nInsertAfterIconHash == nAnchorHash && GameMemory::IsReadable(
                 previous.pOption,
-                game::layout::IconOptionSize
+                mw05::layout::IconOptionSize
             ))
         {
             pAnchorOption = previous.pOption;
@@ -772,8 +771,8 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
 
     if (!pAnchorOption)
     {
-        pAnchorOption = IconScrollerView::FindFrom(
-            IconOptionView(m_items[nItem].pOption),
+        pAnchorOption = IconScroller::FindFrom(
+            IconOption(m_items[nItem].pOption),
             nAnchorHash,
             kMaximumMainMenuOptionIndex
         ).GetNativeObject();
@@ -783,9 +782,9 @@ bool CMainMenuFramework::PlaceItemAfterAnchor(TItemHandle nItem)
         return false;
     }
 
-    if (!IconScrollerView::PlaceAfter(
-        IconOptionView(m_items[nItem].pOption),
-        IconOptionView(pAnchorOption),
+    if (!IconScroller::PlaceAfter(
+        IconOption(m_items[nItem].pOption),
+        IconOption(pAnchorOption),
         kMaximumMainMenuOptionIndex
     ))
     {
@@ -825,7 +824,7 @@ bool CMainMenuFramework::ReplaceMainMenuVTable(native::IconScroller* pScreen)
     m_mainMenuVTable[kRefreshSlot] = reinterpret_cast<void*>(&RefreshMainMenu);
     *reinterpret_cast<void***>(pScreen) = m_mainMenuVTable.data();
 
-    auto* const pController = IconScrollerControllerView::CreateFromScreen(pScreen).GetNativeObject();
+    auto* const pController = IconScrollerController::CreateFromScreen(pScreen).GetNativeObject();
     auto** const pCurrentControllerVTable = *reinterpret_cast<void***>(pController);
     if (!GameMemory::IsReadable(pCurrentControllerVTable, kControllerVirtualCount * sizeof(void*)))
     {
@@ -845,7 +844,7 @@ bool CMainMenuFramework::ReplaceMainMenuVTable(native::IconScroller* pScreen)
     return true;
 }
 
-native::IconScroller* CMainMenuFramework::OnCreateMainMenu(FEngScreenConstructorData* pConstructorData)
+native::IconScroller* CMainMenuFramework::OnCreateMainMenu(mw05::FEngScreenConstructorData* pConstructorData)
 {
     if (!m_pPreviousFactory)
     {
@@ -859,7 +858,7 @@ native::IconScroller* CMainMenuFramework::OnCreateMainMenu(FEngScreenConstructor
     m_pBuildingMainMenuScreen = nullptr;
     SnapshotRegisteredItems();
     native::IconScroller* const pScreen = m_pPreviousFactory(pConstructorData);
-    if (!GameMemory::IsReadable(pScreen, game::layout::UIMainSize))
+    if (!GameMemory::IsReadable(pScreen, mw05::layout::UIMainSize))
     {
         NFSLogError("MainMenu framework: factory returned invalid screen");
         return pScreen;
@@ -872,7 +871,7 @@ native::IconScroller* CMainMenuFramework::OnCreateMainMenu(FEngScreenConstructor
     bool bAnyItem = false;
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {
-        bAnyItem = bAnyItem || GameMemory::IsReadable(m_items[nItem].pOption, game::layout::IconOptionSize);
+        bAnyItem = bAnyItem || GameMemory::IsReadable(m_items[nItem].pOption, mw05::layout::IconOptionSize);
     }
     if (!bAnyItem)
     {
@@ -902,7 +901,7 @@ void CMainMenuFramework::OnBuildMainMenuOptions(native::IconScroller* pScreen)
 
 void CMainMenuFramework::OnBeforeMainMenuFinalize(native::IconScroller* pScreen, const char* szPackageName)
 {
-    if (!GameMemory::IsReadable(pScreen, game::layout::UIMainSize) || !GameMemory::IsReadable(
+    if (!GameMemory::IsReadable(pScreen, mw05::layout::UIMainSize) || !GameMemory::IsReadable(
             szPackageName,
             sizeof(kMainMenuPackage)
         ) || lstrcmpiA(szPackageName, kMainMenuPackage) != 0)
@@ -911,9 +910,9 @@ void CMainMenuFramework::OnBeforeMainMenuFinalize(native::IconScroller* pScreen,
     }
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {
-        const std::uint32_t nOptionIndex = game::GetField<std::uint32_t>(
+        const std::uint32_t nOptionIndex = mw05::GetField<std::uint32_t>(
             pScreen,
-            game::layout::IconScrollerNextOptionIndex
+            mw05::layout::IconScrollerNextOptionIndex
         );
         if (!PrepareActivePackageSlot(nOptionIndex) || !AddItem(pScreen, nItem, nOptionIndex))
         {
@@ -951,7 +950,7 @@ std::uint32_t CMainMenuFramework::OnReactCustomItem(
 )
 {
     const TItemHandle nItem = FindOptionIndex(pOption);
-    if (nItem != InvalidItem && nMessage == game::feng_message::ButtonPressed)
+    if (nItem != InvalidItem && nMessage == mw05::feng_message::ButtonPressed)
     {
         ActivateItem(nItem, pOption, szPackageName, nMessage, pObject, nParam1, nParam2);
     }
@@ -967,23 +966,23 @@ void CMainMenuFramework::OnMainMenuNotify(
 )
 {
     if (g_pGame->pUI->pDialogs->HandleResponse(
-            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
+            FrontendScreen(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
             pScreen, nMessage)) return;
 
     native::IconOption* pCurrentOption = nullptr;
-    if (GameMemory::IsReadable(pScreen, game::layout::IconScrollerCurrentOption + sizeof(void*)))
+    if (GameMemory::IsReadable(pScreen, mw05::layout::IconScrollerCurrentOption + sizeof(void*)))
     {
-        pCurrentOption = IconScrollerView(pScreen).GetCurrentOption().GetNativeObject();
+        pCurrentOption = IconScroller(pScreen).GetCurrentOption().GetNativeObject();
     }
     const TItemHandle nSelectedItem = FindOptionIndex(pCurrentOption);
-    const bool bAccept = nMessage == game::feng_message::PadAccept || nMessage == game::feng_message::ButtonPressed;
+    const bool bAccept = nMessage == mw05::feng_message::PadAccept || nMessage == mw05::feng_message::ButtonPressed;
     auto disposition = InputDisposition::ContinueNative;
     if (bAccept && nSelectedItem != InvalidItem)
     {
         disposition = ActivateItem(
             nSelectedItem,
             pCurrentOption,
-            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
+            FrontendScreen(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
             nMessage,
             pObject,
             nParam1,
@@ -1016,7 +1015,7 @@ void CMainMenuFramework::OnMainMenuControllerTick(native::IconScrollerController
     {
         m_pPreviousControllerTick(pController);
     }
-    auto* const pScreen = IconScrollerControllerView(pController).GetScreen();
+    auto* const pScreen = IconScrollerController(pController).GetScreen();
     if (pScreen == m_pActiveMainMenuScreen)
     {
         RefreshPresentations(pScreen);
@@ -1025,36 +1024,36 @@ void CMainMenuFramework::OnMainMenuControllerTick(native::IconScrollerController
 
 void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
 {
-    using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
-    using TGetTextureInfo = void*(CPA_CDECL*)(
+    using TSetTexture = void(NFSMOD_CDECL*)(void* pObject, std::uint32_t nTextureHash);
+    using TGetTextureInfo = void*(NFSMOD_CDECL*)(
         std::uint32_t nTextureHash,
         int nReturnDefault,
         int nIncludeUnloadedTextures
     );
-    using TSetText = int(CPA_CDECL*)(const char* szPackageName, void* pText, const char* szFormat, ...);
-    const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
-    const auto pGetTextureInfo = GameMemory::GetRebasedFunction<TGetTextureInfo>(game::address::function::GetTextureInfo);
-    const auto pSetText = GameMemory::GetRebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
+    using TSetText = int(NFSMOD_CDECL*)(const char* szPackageName, void* pText, const char* szFormat, ...);
+    const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(mw05::address::function::FEngSetObjectTexture);
+    const auto pGetTextureInfo = GameMemory::GetRebasedFunction<TGetTextureInfo>(mw05::address::function::GetTextureInfo);
+    const auto pSetText = GameMemory::GetRebasedFunction<TSetText>(mw05::address::function::FEngSetFormattedText);
     native::IconOption* pCurrentOption = nullptr;
     void* pText = nullptr;
     const char* szPackageName = nullptr;
-    if (GameMemory::IsReadable(pScreen, game::layout::UIMainSize))
+    if (GameMemory::IsReadable(pScreen, mw05::layout::UIMainSize))
     {
-        const auto screen = IconScrollerView(pScreen);
+        const auto screen = IconScroller(pScreen);
         pCurrentOption = screen.GetCurrentOption().GetNativeObject();
         pText = screen.GetPrimaryText().GetNativeObject();
-        szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName();
+        szPackageName = FrontendScreen(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName();
     }
 
     for (std::uint32_t nItem = 0u; nItem < m_nItemCount; ++nItem)
     {
         auto& item = m_items[nItem];
-        if (!GameMemory::IsReadable(item.pOption, game::layout::IconOptionSize))
+        if (!GameMemory::IsReadable(item.pOption, mw05::layout::IconOptionSize))
         {
             continue;
         }
-        void* const pBoundObject = IconOptionView(item.pOption).GetBoundObject().GetNativeObject();
-        if (GameMemory::IsReadable(pBoundObject, game::layout::FEObjectSize) && GameMemory::IsExecutableAddress(
+        void* const pBoundObject = IconOption(item.pOption).GetBoundObject().GetNativeObject();
+        if (GameMemory::IsReadable(pBoundObject, mw05::layout::FEObjectSize) && GameMemory::IsExecutableAddress(
                 reinterpret_cast<const void*>(pSetTexture)
             ))
         {
@@ -1063,12 +1062,12 @@ void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
                 ))
             {
                 --item.nTextureResolvePolls;
-                if (TextureInfoView::FindLoaded(item.snapshot.nIconHash).Matches(item.snapshot.nIconHash))
+                if (TextureInfo::FindLoaded(item.snapshot.nIconHash).Matches(item.snapshot.nIconHash))
                 {
                     item.bTextureResolved = true;
                     item.bTextureUnavailableLogged = false;
-                    FEObjectView(static_cast<native::FEObject*>(pBoundObject)).SetTexture(0u);
-                    FEObjectView(static_cast<native::FEObject*>(pBoundObject)).SetTexture(item.snapshot.nIconHash);
+                    FEObject(static_cast<native::FEObject*>(pBoundObject)).SetTexture(0u);
+                    FEObject(static_cast<native::FEObject*>(pBoundObject)).SetTexture(item.snapshot.nIconHash);
                 }
                 else if (item.nTextureResolvePolls == 0u && !item.bTextureUnavailableLogged)
                 {
@@ -1083,11 +1082,11 @@ void CMainMenuFramework::RefreshPresentations(native::IconScroller* pScreen)
                     item.bTextureUnavailableLogged = true;
                 }
             }
-            FEObjectView(static_cast<native::FEObject*>(pBoundObject)).SetTexture(item.snapshot.nIconHash);
+            FEObject(static_cast<native::FEObject*>(pBoundObject)).SetTexture(item.snapshot.nIconHash);
         }
 
         if (pCurrentOption != item.pOption || (!item.snapshot.hasSelectedLabel && !item.snapshot.pSelectedLabel) || !
-            GameMemory::IsReadable(pText, game::layout::FEObjectRenderState + sizeof(void*)) || !GameMemory::IsReadable(
+            GameMemory::IsReadable(pText, mw05::layout::FEObjectRenderState + sizeof(void*)) || !GameMemory::IsReadable(
                 szPackageName,
                 sizeof(kMainMenuPackage)
             ) || !GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pSetText)))

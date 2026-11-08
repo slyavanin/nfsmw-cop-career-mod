@@ -1,5 +1,5 @@
 #include "player/police_player_lifecycle.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa
 {

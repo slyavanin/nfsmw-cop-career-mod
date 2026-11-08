@@ -2,12 +2,12 @@
 #include "game/game.hpp"
 
 #include <cstddef>
-#include "platform/mw05/executable_profile.hpp"
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 #include "career/career_constants.hpp"
-#include "platform/mw05/constants.hpp"
-#include "platform/mw05/layouts.hpp"
-#include "platform/mw05/addresses.hpp"
-#include "platform/x86.hpp"
+#include <NFSMODSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/Layouts.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
+#include "platform/sdk.hpp"
 #include "ui/language/language.hpp"
 
 #include <algorithm>
@@ -19,27 +19,24 @@
 #include <windows.h>
 
 #include "career/police_fleet.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
 #include "career/frontend/frontend_career.hpp"
 #include "ui/dialogs/frontend_dialog.hpp"
-#include "ui/feng/feng_package.hpp"
-#include "career/frontend/car_select.hpp"
-#include "career/player_car_database.hpp"
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
+#include <NFSMODSDK/Game.MW05/Career/CarSelect.h>
+#include <NFSMODSDK/Game.MW05/Career/PlayerCarDatabase.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 #include "career/phone.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "career/frontend/police_career_menu.hpp"
 #include "career/police_career_profile.hpp"
 
 namespace cpa::career
 {
-constexpr std::uint32_t invalidKey = game::car_record::InvalidKey;
+constexpr std::uint32_t invalidKey = mw05::car_record::InvalidKey;
 
 static void* GetNativeProfile()
 {
-    return nfs::FrontendDatabaseView::Get().GetUserProfile().GetNativeObject();
+    return nfs::FrontendDatabase::Get().GetUserProfile().GetNativeObject();
 }
 
 bool CPoliceGarage::IsActive()
@@ -49,17 +46,17 @@ bool CPoliceGarage::IsActive()
 
 bool CPoliceGarage::IsDealer()
 {
-    return IsActive() && nfs::FrontendDatabaseView::Get().HasMenuMode(game::frontend_mode::PoliceDealer);
+    return IsActive() && nfs::FrontendDatabase::Get().HasMenuMode(mw05::frontend_mode::PoliceDealer);
 }
 
 static const char* GetPackage(void* screen)
 {
-    return nfs::CarSelectView(screen).GetPackageName();
+    return nfs::CarSelect(screen).GetPackageName();
 }
 
 static std::uint32_t GetSelectedKey(void* screen)
 {
-    return nfs::CarSelectView(screen).GetSelectedKey();
+    return nfs::CarSelect(screen).GetSelectedKey();
 }
 
 static bool HasReplacementServiceCar(void* screen)
@@ -70,7 +67,7 @@ static bool HasReplacementServiceCar(void* screen)
         return false;
     }
     // The owned selector includes undercover cars as well as fleet models.
-    auto entries = nfs::CarSelectView(screen).GetEntries();
+    auto entries = nfs::CarSelect(screen).GetEntries();
     nfs::CarSelectEntry entry{};
     while (entries.ReadNext(entry))
     {
@@ -82,9 +79,9 @@ static bool HasReplacementServiceCar(void* screen)
     return false;
 }
 
-using BuildList = void(CPA_THISCALL*)(void*);
+using BuildList = void(NFSMOD_THISCALL*)(void*);
 
-bool CPoliceGarage::OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& price)
+bool CPoliceGarage::OverrideCarPrice(nfs::CarRecord record, std::uint32_t& price)
 {
     auto& garage = *g_pGame->pCareer->pGarage;
     if (!garage.installed || !garage.IsDealer() || !record.CanReadKey() || CFrontendCareer::GetActivePoliceVehicleIndex(
@@ -97,11 +94,11 @@ bool CPoliceGarage::OverrideCarPrice(nfs::CarRecordView record, std::uint32_t& p
     return true;
 }
 
-bool CPoliceGarage::OverridePartPrice(nfs::CarCustomizeManagerView, nfs::SelectablePartView, int& price)
+bool CPoliceGarage::OverridePartPrice(nfs::CarCustomizeManager, nfs::SelectablePart, int& price)
 {
     auto& garage = *g_pGame->pCareer->pGarage;
-    if (!garage.installed || !garage.IsActive() || !nfs::FrontendDatabaseView::Get().HasMenuMode(
-            game::frontend_mode::MainMenuSubA
+    if (!garage.installed || !garage.IsActive() || !nfs::FrontendDatabase::Get().HasMenuMode(
+            mw05::frontend_mode::MainMenuSubA
         ))
     {
         return false;
@@ -117,7 +114,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
         reinterpret_cast<BuildList>(g_pGame->pPlatform->GetHookInstaller().GetGarage().listHook.trampoline)(screen);
         return;
     }
-    const nfs::CarSelectView selector(screen);
+    const nfs::CarSelect selector(screen);
     const auto keys = career->PreparePoliceDealerCatalog();
     const auto bin = profile->GetState().GetServiceBin();
     std::array<nfs::CarSelectEntry, kPoliceFleetVehicleCount> entries{};
@@ -150,7 +147,7 @@ void CPoliceGarage::BuildDealerList(void* screen)
         }
         entries[availableCount++] = {keys[index], !g_pGame->pCareer->pFleet->IsUnlocked(bin, vehicles[index])};
     }
-    if (!nfs::CarSelectView(screen).ReplaceCatalog(entries.data(), availableCount))
+    if (!nfs::CarSelect(screen).ReplaceCatalog(entries.data(), availableCount))
     {
         if (logMessage)
         {
@@ -178,19 +175,19 @@ const char* CPoliceGarage::GetText(const char* english, const wchar_t* russian, 
 {
     lstrcpynA(buffer, english, size);
     const auto& language = *g_pGame->pUI->pLanguage;
-    if (language.IsLanguage(game::frontend_language::Russian))
+    if (language.IsLanguage(mw05::frontend_language::Russian))
     {
         language.EncodeText(russian, buffer, size);
     }
     return buffer;
 }
 
-static void* CPA_FASTCALL GetSms(void* nativeCareer, void*, unsigned id)
+static void* NFSMOD_FASTCALL GetSms(void* nativeCareer, void*, unsigned id)
 {
     return g_pGame->pPhone->FindMessage(nativeCareer, id);
 }
 
-static const char* CPA_FASTCALL GetLocalized(void* nativeContext, std::uint32_t key)
+static const char* NFSMOD_FASTCALL GetLocalized(void* nativeContext, std::uint32_t key)
 {
     return g_pGame->pUI->pLanguage->FindText(key, nativeContext);
 }
@@ -280,11 +277,11 @@ bool CPoliceGarage::OnNotify(void* screen, std::uint32_t message)
     }
     // Never forward native purchase confirmation responses: they call
     // CreateNewCareerCar and debit the racer's cash independently of UI locks.
-    if (message == game::feng_message::CarSelectPrevious || message == game::feng_message::CarSelectNext)
+    if (message == mw05::feng_message::CarSelectPrevious || message == mw05::feng_message::CarSelectNext)
     {
         return true;
     }
-    if (message != game::feng_message::PadAccept && message != game::feng_message::ButtonPressed)
+    if (message != mw05::feng_message::PadAccept && message != mw05::feng_message::ButtonPressed)
     {
         return false;
     }
@@ -297,7 +294,7 @@ bool CPoliceGarage::GuardServiceVehicleSale(void* screen, std::uint32_t message)
     // Showcase, so neither that input nor its queued request is a sale guard.
     // Native 0x007C1F45 credits cash and deletes the record before selecting
     // the next car; validate the current list immediately before that branch.
-    if (IsActive() && !IsDealer() && GetPackage(screen) && message == game::feng_message::SellCar && !HasReplacementServiceCar(
+    if (IsActive() && !IsDealer() && GetPackage(screen) && message == mw05::feng_message::SellCar && !HasReplacementServiceCar(
             screen
         ))
     {
@@ -333,7 +330,7 @@ bool CPoliceGarage::GuardServiceVehicleSale(void* screen, std::uint32_t message)
 bool CPoliceGarage::HandleNotice(void* screen, std::uint32_t message)
 {
     if (noticeOpen && noticeScreen == screen && (
-            message == game::feng_message::PadAccept || message == game::feng_message::ButtonPressed))
+            message == mw05::feng_message::PadAccept || message == mw05::feng_message::ButtonPressed))
     {
         return true;
     }
@@ -463,7 +460,7 @@ void CPoliceGarage::PrepareRefresh(void* screen)
 {
     if (!installed || !IsActive() || !GetPackage(screen) || !g_pGame->pPlatform->pMemory->IsReadable(
             screen,
-            game::layout::CarSelectSelectedNodeExtent
+            mw05::layout::CarSelectSelectedNodeExtent
         ))
     {
         return;
@@ -473,7 +470,7 @@ void CPoliceGarage::PrepareRefresh(void* screen)
     {
         return;
     }
-    nfs::CarSelectView(screen).SetSelectedLocked(
+    nfs::CarSelect(screen).SetSelectedLocked(
         IsDealer() && !g_pGame->pCareer->pFleet->IsUnlocked(
             profile->GetState().GetServiceBin(),
             g_pGame->pCareer->pFleet->GetVehicles()[index]
@@ -513,7 +510,7 @@ void CPoliceGarage::OnRefresh(void* screen)
     auto package = g_pGame->pUI->GetPackage(packageName);
     if (IsDealer())
     {
-        package.SetLiteralTextNode(game::garage_widget::DealerPrice, "0");
+        package.SetLiteralTextNode(mw05::garage_widget::DealerPrice, "0");
     }
     const auto index = CFrontendCareer::GetActivePoliceVehicleIndex(GetSelectedKey(screen));
     if (index < kPoliceFleetVehicleCount)
@@ -524,7 +521,7 @@ void CPoliceGarage::OnRefresh(void* screen)
                             );
         char text[256]{};
         package.SetLiteralTextNode(
-            game::garage_widget::DealerUnlockText,
+            mw05::garage_widget::DealerUnlockText,
             locked
                 ? GetText(
                     "Unlocks after a service promotion",
@@ -543,7 +540,7 @@ std::uint32_t CPoliceGarage::RecordCurrentVehicleArrest(float heat)
     {
         return 0u;
     }
-    const auto nativeProfile = nfs::FrontendDatabaseView::Get().GetUserProfile();
+    const auto nativeProfile = nfs::FrontendDatabase::Get().GetUserProfile();
     auto key = invalidKey;
     if (!nativeProfile.ReadCurrentCar(key))
     {
@@ -572,7 +569,7 @@ void CPoliceGarage::OnPackageReady(const char* packageName)
     PresentVehicleArrests(displayedCarKey);
 }
 
-void CPA_FASTCALL CPoliceGarage::HookBuildDealerList(void* screen, void*)
+void NFSMOD_FASTCALL CPoliceGarage::HookBuildDealerList(void* screen, void*)
 {
     g_pGame->pCareer->pGarage->BuildDealerList(screen);
 }
@@ -588,19 +585,19 @@ void CPoliceGarage::PresentVehicleArrests(std::uint32_t key)
     {
         return;
     }
-    package.SetObjectVisible(game::garage_widget::HeatGroup, false);    // Heat group.
-    package.SetObjectVisible(game::garage_widget::ImpoundGroup, false); // Tow truck and impound crosses.
+    package.SetObjectVisible(mw05::garage_widget::HeatGroup, false);    // Heat group.
+    package.SetObjectVisible(mw05::garage_widget::ImpoundGroup, false); // Tow truck and impound crosses.
     // Garage Bounty/Fines nodes are distinct from the dealer Funds/Cost
     // nodes. Native garage refresh writes these at 0x007AE218..0x007AE2B0.
-    package.SetObjectVisible(game::garage_widget::FinesLabel, false);   // Fines Due label.
-    package.SetObjectVisible(game::garage_widget::FinesValue, false);   // Fines Due value.
+    package.SetObjectVisible(mw05::garage_widget::FinesLabel, false);   // Fines Due label.
+    package.SetObjectVisible(mw05::garage_widget::FinesValue, false);   // Fines Due value.
     static constexpr std::size_t kLabelCapacity = 128;
     char label[kLabelCapacity]{};
     static constexpr std::size_t kCountCapacity = 24;
     char count[kCountCapacity]{};
     const auto arrests = key != invalidKey ? profile->GetVehicleArrests(key) : 0u;
     std::snprintf(count, sizeof(count), "%lu", static_cast<unsigned long>(arrests));
-    package.SetLiteralTextNode(game::garage_widget::BountyLabel, GetText("Arrests:", L"Аресты:", label, sizeof(label)));
-    package.SetLiteralTextNode(game::garage_widget::BountyValue, count);
+    package.SetLiteralTextNode(mw05::garage_widget::BountyLabel, GetText("Arrests:", L"Аресты:", label, sizeof(label)));
+    package.SetLiteralTextNode(mw05::garage_widget::BountyValue, count);
 }
 } // namespace cpa::career

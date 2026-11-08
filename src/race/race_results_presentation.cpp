@@ -1,8 +1,9 @@
+#include "platform/sdk.hpp"
 #include "race/race_results_presentation.hpp"
 #include "platform/logger.hpp"
 #include "race/police_race_results.hpp"
 #include "race/race_constants.hpp"
-#include "race/race_status.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
 #include "game/platform_system.hpp"
 #include "world/world_system.hpp"
 #include "player/player_system.hpp"
@@ -16,9 +17,9 @@ namespace cpa::runtime
 {
 namespace
 {
-nfs::GRaceStatusView ReadStatus(const RacePresentationContext& context)
+nfs::GRaceStatus ReadStatus(const RacePresentationContext& context)
 {
-    return context.platform.pMemory->GetImageBase() ? nfs::GRaceStatusView::Get() : nfs::GRaceStatusView{};
+    return context.platform.pMemory->GetImageBase() ? nfs::GRaceStatus::Get() : nfs::GRaceStatus{};
 }
 } // namespace
 

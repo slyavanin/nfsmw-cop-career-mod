@@ -1,14 +1,13 @@
 #pragma once
-#include "ui/feng/feng_screen_metadata.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngScreenMetadata.h>
 #include "platform/logger.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
-#include "platform/mw05/virtual_slots.hpp"
+#include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 
 #include <array>
 #include <cstdint>
 
-#include "platform/calling_conventions.hpp"
 
 namespace cpa::nfs
 {
@@ -112,16 +111,16 @@ public:
     }
 
 private:
-    using TScreenFactory = native::IconScroller*(CPA_CDECL*)(FEngScreenConstructorData* pConstructorData);
-    using TScreenNotify = void(CPA_THISCALL*)(
+    using TScreenFactory = native::IconScroller*(NFSMOD_CDECL*)(mw05::FEngScreenConstructorData* pConstructorData);
+    using TScreenNotify = void(NFSMOD_THISCALL*)(
         native::IconScroller* pScreen,
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    using TScreenRefresh = void(CPA_THISCALL*)(native::IconScroller* pScreen);
-    using TItemReact = std::uint32_t(CPA_THISCALL*)(
+    using TScreenRefresh = void(NFSMOD_THISCALL*)(native::IconScroller* pScreen);
+    using TItemReact = std::uint32_t(NFSMOD_THISCALL*)(
         native::IconOption* pOption,
         const char* szPackageName,
         std::uint32_t nMessage,
@@ -129,7 +128,7 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    using TAddOption = void*(CPA_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
+    using TAddOption = void*(NFSMOD_THISCALL*)(native::IconScroller* pScreen, native::IconOption* pOption);
 
     struct SRegisteredMenu
     {
@@ -144,8 +143,8 @@ private:
         TItemReact pPreviousReact = nullptr;
     };
 
-    static native::IconScroller* CPA_CDECL CreateScreen(FEngScreenConstructorData* pConstructorData);
-    static std::uint32_t CPA_FASTCALL ReactItem(
+    static native::IconScroller* NFSMOD_CDECL CreateScreen(mw05::FEngScreenConstructorData* pConstructorData);
+    static std::uint32_t NFSMOD_FASTCALL ReactItem(
         native::IconOption* pOption,
         void* pEdx,
         const char* szPackageName,
@@ -154,7 +153,7 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    static void CPA_FASTCALL NotifyScreen(
+    static void NFSMOD_FASTCALL NotifyScreen(
         native::IconScroller* pScreen,
         void* pEdx,
         std::uint32_t nMessage,
@@ -162,14 +161,14 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    static void CPA_FASTCALL RefreshScreen(native::IconScroller* pScreen, void* pEdx);
-    static void* CPA_FASTCALL AddCareerNewOption(
+    static void NFSMOD_FASTCALL RefreshScreen(native::IconScroller* pScreen, void* pEdx);
+    static void* NFSMOD_FASTCALL AddCareerNewOption(
         native::IconScroller* pScreen,
         void* pEdx,
         native::IconOption* pOption
     );
 
-    native::IconScroller* OnCreateScreen(FEngScreenConstructorData* pConstructorData);
+    native::IconScroller* OnCreateScreen(mw05::FEngScreenConstructorData* pConstructorData);
     std::uint32_t OnReactItem(
         native::IconOption* pOption,
         const char* szPackageName,
@@ -207,8 +206,8 @@ private:
     native::IconScroller* m_pActiveScreen = nullptr;
     std::array<SRegisteredMenu, MaximumMenus> m_menus{};
     std::array<SActiveItem, MaximumItems> m_activeItems{};
-    std::array<std::array<void*, game::slot::IconOptionVirtualCount>, MaximumItems> m_itemVTables{};
-    std::array<void*, game::slot::FrontendScreenVirtualCount> m_screenVTable{};
+    std::array<std::array<void*, mw05::slot::IconOptionVirtualCount>, MaximumItems> m_itemVTables{};
+    std::array<void*, mw05::slot::FrontendScreenVirtualCount> m_screenVTable{};
     std::uint32_t m_nMenuCount = 0u;
     std::uint32_t m_nActiveItemCount = 0u;
     bool m_bInstalled = false;

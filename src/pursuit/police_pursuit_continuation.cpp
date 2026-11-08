@@ -1,5 +1,5 @@
 #include "pursuit/police_pursuit_continuation.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "core/vector3.hpp"
 
 #include <cstring>

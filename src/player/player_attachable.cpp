@@ -1,5 +1,6 @@
+#include "platform/sdk.hpp"
 #include "player/player_attachable.hpp"
-#include "platform/mw05/virtual_slots.hpp"
+#include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 
 #include <algorithm>
 
@@ -74,29 +75,29 @@ std::size_t PlayerAttachableAdapter::GetActivityCount() const
     return activityCount_;
 }
 
-void* CPA_THISCALL PlayerAttachableAdapter::DestroyNative(PlayerAttachableAdapter* self, unsigned)
+void* NFSMOD_THISCALL PlayerAttachableAdapter::DestroyNative(PlayerAttachableAdapter* self, unsigned)
 {
     return self;
 }
 
-bool CPA_THISCALL PlayerAttachableAdapter::AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
+bool NFSMOD_THISCALL PlayerAttachableAdapter::AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->AttachActivity(activity);
 }
 
-bool CPA_THISCALL PlayerAttachableAdapter::DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
+bool NFSMOD_THISCALL PlayerAttachableAdapter::DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->DetachActivity(activity);
 }
 
-bool CPA_THISCALL PlayerAttachableAdapter::ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity)
+bool NFSMOD_THISCALL PlayerAttachableAdapter::ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity)
 {
     return self->ContainsActivity(activity);
 }
 
-std::array<void*, game::slot::AttachableVirtualCount>& PlayerAttachableAdapter::GetNativeVtable()
+std::array<void*, mw05::slot::AttachableVirtualCount>& PlayerAttachableAdapter::GetNativeVtable()
 {
-    static std::array<void*, game::slot::AttachableVirtualCount> table = {
+    static std::array<void*, mw05::slot::AttachableVirtualCount> table = {
         reinterpret_cast<void*>(&DestroyNative),
         reinterpret_cast<void*>(&AttachNative),
         reinterpret_cast<void*>(&DetachNative),

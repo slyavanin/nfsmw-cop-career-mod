@@ -1,6 +1,6 @@
 # CopPlayerAlly
 
-Code layers, native interface identities and the NFSPluginSDK reference are
+Code layers and native interface identities are
 documented in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 `CopPlayerAlly.asi` enables the police role whenever the local player drives
@@ -421,6 +421,8 @@ using them.
 ## Build
 
 For JetBrains Rider on Linux, see [the Rider setup guide](docs/RIDER.md).
+NFSMODSDK is a submodule: after cloning run `git submodule update --init`.
+
 The shared `CMakePresets.json` provides Windows x86 Debug and Release profiles.
 
 Install an i686 MinGW compiler, then run:
@@ -526,14 +528,14 @@ lifecycle and the rules for adding further archives.
   visibility without
   entering the transient generic-message state machine. Each wrapper
   validates native objects before invoking recovered stock methods.
-- `GRaceStatusView` and `GRacerInfoView` contain the native race singleton, play mode,
+- `GRaceStatus` and `GRacerInfo` contain the native race singleton, play mode,
   racer array, lifecycle flags, and `GetRacerGameElement` handle convention.
   Race gameplay no longer reads `GRaceStatus` offsets directly.
-- `IPursuitView` and `AITargetView` contain pursuit virtual calls and mutable chase
+- `IPursuit` and `AITarget` contain pursuit virtual calls and mutable chase
   state. `CAICopManager` owns the transient pursuit-request contract and
   exposes its native police roster as a deliberately read-only
   `CPoliceVehicleRoster`.
-- `ISimableView`, `IVehicleView`, and `IVehicleAIView` are non-owning typed references
+- `ISimable`, `IVehicle`, and `IVehicleAI` are non-owning typed references
   used at gameplay boundaries. They make the Simable/vehicle/AI distinction
   explicit without changing native object ownership or inheritance.
 - `CPoliceSiren` owns borrowed CARSFX controller state, mixers, recent
@@ -546,14 +548,14 @@ lifecycle and the rules for adding further archives.
   audio, and HUD components in their corresponding `types` directories.
 - The classes in `src/nfs` adapt native interfaces and services to the mod.
   Public compatibility facades have been replaced by typed views; supported-build
-  metadata lives in `src/nfs/mw05`. Police Career integration lives in `src/career`.
-- `CPlayerBarrierFilter::Apply(const ISimableView&)` and `Restore(const ISimableView&)`
+  metadata lives in `external/NFSMODSDK/Game.MW05`. Police Career integration lives in `src/career`.
+- `CPlayerBarrierFilter::Apply(const ISimable&)` and `Restore(const ISimable&)`
   manage the player's barrier exclusion bit on the gameplay thread. Both guard
   native access with the executable profile; `Apply` returns false when the
   profile or live collision objects are unavailable. Pass the current player
   again on restoration so an old world pointer is never dereferenced. Collision
-  addresses, slots and layouts live in `nfs/mw05/native.hpp`, with byte signatures
-  in `nfs/mw05/executable_profile.hpp`.
+  addresses, slots and layouts live in `external/NFSMODSDK/Game.MW05`, with byte signatures
+  in `ExecutableProfile.h`.
 - `GameMemory`, `SettingsLoader`, `Logger`, and `CodePatcher` encapsulate
   process memory, configuration, diagnostics, and guarded executable writes.
 - `PlayerPursuitAiNativeApi` contains the raw native vtable thunks, while

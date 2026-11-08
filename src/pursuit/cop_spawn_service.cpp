@@ -1,10 +1,9 @@
 #include "pursuit/cop_spawn_service.hpp"
 
 #include <cstring>
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::nfs
 {
@@ -16,9 +15,9 @@ bool CopSpawnService::Enqueue(
     bool roadblock
 ) const
 {
-    using namespace cpa::profile;
-    using CopSpawnServiceResetFn = void(CPA_THISCALL*)(void*, bool);
-    using CopSpawnServiceEnqueueFn = void(CPA_THISCALL*)(
+    using namespace mw05::profile;
+    using CopSpawnServiceResetFn = void(NFSMOD_THISCALL*)(void*, bool);
+    using CopSpawnServiceEnqueueFn = void(NFSMOD_THISCALL*)(
         void*,
         const Vector3*,
         const Vector3*,
@@ -30,23 +29,23 @@ bool CopSpawnService::Enqueue(
     {
         return false;
     }
-    auto** serviceSlot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::global::CopSpawnService));
+    auto** serviceSlot = reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::global::CopSpawnService));
     if (!GameMemory::IsReadable(serviceSlot) || !GameMemory::IsReadable(*serviceSlot))
     {
         return false;
     }
     void* service = *serviceSlot;
     auto** table = *reinterpret_cast<void***>(service);
-    if (table != reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::CopSpawnService)) || !
-        GameMemory::IsReadable(table + game::slot::CopSpawnServiceReset, sizeof(void*)))
+    if (table != reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::vtable::CopSpawnService)) || !
+        GameMemory::IsReadable(table + mw05::slot::CopSpawnServiceReset, sizeof(void*)))
     {
         return false;
     }
 
-    const auto reset = reinterpret_cast<CopSpawnServiceResetFn>(table[game::slot::CopSpawnServiceReset]);
-    const auto enqueue = reinterpret_cast<CopSpawnServiceEnqueueFn>(table[game::slot::CopSpawnServiceEnqueue]);
-    if (reinterpret_cast<std::uintptr_t>(reset) != GameMemory::Rebase(game::address::function::CopSpawnServiceReset) ||
-        reinterpret_cast<std::uintptr_t>(enqueue) != GameMemory::Rebase(game::address::function::CopSpawnServiceEnqueue)
+    const auto reset = reinterpret_cast<CopSpawnServiceResetFn>(table[mw05::slot::CopSpawnServiceReset]);
+    const auto enqueue = reinterpret_cast<CopSpawnServiceEnqueueFn>(table[mw05::slot::CopSpawnServiceEnqueue]);
+    if (reinterpret_cast<std::uintptr_t>(reset) != GameMemory::Rebase(mw05::address::function::CopSpawnServiceReset) ||
+        reinterpret_cast<std::uintptr_t>(enqueue) != GameMemory::Rebase(mw05::address::function::CopSpawnServiceEnqueue)
         || !GameMemory::IsReadable(reinterpret_cast<const void*>(reset), sizeof(kExpectedCopSpawnServiceResetPrologue))
         || std::memcmp(
             reinterpret_cast<const void*>(reset),

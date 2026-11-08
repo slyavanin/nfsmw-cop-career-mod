@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
-#include "vehicle/vehicle_interface_handles.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/VehicleInterfaceHandles.h>
 
 #include <cstddef>
 #include <cstdint>

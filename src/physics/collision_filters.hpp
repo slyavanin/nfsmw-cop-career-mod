@@ -1,7 +1,7 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 
 namespace cpa::nfs
 {
@@ -12,9 +12,9 @@ class CPlayerBarrierFilter final
 public:
     static bool IsSupported();
     // Apply also checks the executable profile; callers need not call IsSupported.
-    bool Apply(const ISimableView& currentPlayer);
-    void Restore(const ISimableView& currentPlayer);
-    bool IsAppliedTo(const ISimableView& currentPlayer) const;
+    bool Apply(const ISimable& currentPlayer);
+    void Restore(const ISimable& currentPlayer);
+    bool IsAppliedTo(const ISimable& currentPlayer) const;
 
 private:
     struct BarrierLease

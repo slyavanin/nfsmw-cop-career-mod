@@ -1,8 +1,9 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include "ui/controls/menu_controls.hpp"
 #include "ui/dialogs/frontend_dialog.hpp"
-#include "ui/feng/feng_package.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
 #include "ui/feng/feng_screen_factory_registry.hpp"
 #include "ui/frontend/frontend_system.hpp"
 #include "ui/hud/hud_system.hpp"

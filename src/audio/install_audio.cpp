@@ -1,16 +1,14 @@
-#include "platform/x86.hpp"
+#include "platform/sdk.hpp"
 #include "platform/logger.hpp"
 #include "game/game_hook_installer.hpp"
 
 #include <cstring>
 
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::hooks
 {
-using namespace cpa::profile;
+using namespace mw05::profile;
 
 bool GameHookInstaller::InstallMusicFlowSetControlDetour()
 {
@@ -18,7 +16,7 @@ bool GameHookInstaller::InstallMusicFlowSetControlDetour()
     {
         return true;
     }
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::MusicFlowSetControl));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::MusicFlowSetControl));
     if (!GameMemory::MatchesBytes(target, kExpectedMusicFlowSetControlPrologue))
     {
         NFSLogWarning("MusicFlow Control signature mismatch; pursuit stem arbitration disabled");
@@ -51,7 +49,7 @@ bool GameHookInstaller::InstallMusicFlowStopInteractiveDetour()
         return true;
     }
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::MusicFlowStopInteractive
+        mw05::address::function::MusicFlowStopInteractive
     ));
     constexpr std::size_t stolenSize = sizeof(kExpectedMusicFlowStopInteractivePrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedMusicFlowStopInteractivePrologue, stolenSize))
@@ -86,7 +84,7 @@ bool GameHookInstaller::InstallMusicFlowStartLicensedDetour()
     {
         return true;
     }
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::MusicFlowStartLicensed));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::MusicFlowStartLicensed));
     constexpr std::size_t stolenSize = sizeof(kExpectedMusicFlowStartLicensedPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedMusicFlowStartLicensedPrologue, stolenSize))
     {
@@ -118,9 +116,9 @@ bool GameHookInstaller::InstallEaxCopLostVisualHook()
     {
         return true;
     }
-    auto** table = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::EaxCop));
-    void** slot = table + game::slot::EaxCopLostVisual;
-    void* expected = reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::EaxCopLostVisual));
+    auto** table = reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::vtable::EaxCop));
+    void** slot = table + mw05::slot::EaxCopLostVisual;
+    void* expected = reinterpret_cast<void*>(GameMemory::Rebase(mw05::address::function::EaxCopLostVisual));
     if (!GameMemory::IsReadable(slot, sizeof(*slot)) || *slot != expected || !GameMemory::IsReadable(
             expected,
             sizeof(kExpectedEaxCopLostVisualPrologue)
@@ -152,7 +150,7 @@ bool GameHookInstaller::InstallSoundAiSyncPursuitHook()
     {
         return true;
     }
-    auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::callsite::SoundAiSyncPursuit));
+    auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::callsite::SoundAiSyncPursuit));
     constexpr std::size_t callSize = sizeof(kExpectedSoundAiSyncPursuitCall);
     if (!GameMemory::MatchesBytes(call, kExpectedSoundAiSyncPursuitCall, callSize))
     {
@@ -161,7 +159,7 @@ bool GameHookInstaller::InstallSoundAiSyncPursuitHook()
     }
 
     m_hooks.m_pSoundAiSyncPursuit = reinterpret_cast<SoundAiSyncPursuitFn>(GameMemory::Rebase(
-        game::address::function::SoundAiSyncPursuit
+        mw05::address::function::SoundAiSyncPursuit
     ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(m_hooks.m_pSoundAiSyncPursuit)))
     {
@@ -194,7 +192,7 @@ bool GameHookInstaller::InstallSoundAiUpdateVoiceActorsHook()
     {
         return true;
     }
-    auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::callsite::SoundAiUpdateVoiceActors));
+    auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::callsite::SoundAiUpdateVoiceActors));
     constexpr std::size_t callSize = sizeof(kExpectedSoundAiUpdateVoiceActorsCall);
     if (!GameMemory::MatchesBytes(call, kExpectedSoundAiUpdateVoiceActorsCall, callSize))
     {
@@ -203,7 +201,7 @@ bool GameHookInstaller::InstallSoundAiUpdateVoiceActorsHook()
     }
 
     m_hooks.m_pSoundAiUpdateVoiceActors = reinterpret_cast<SoundAiSyncPursuitFn>(GameMemory::Rebase(
-        game::address::function::SoundAiUpdateVoiceActors
+        mw05::address::function::SoundAiUpdateVoiceActors
     ));
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<void*>(m_hooks.m_pSoundAiUpdateVoiceActors)))
     {
@@ -237,7 +235,7 @@ bool GameHookInstaller::InstallSoundAiUpdatePoliceVehiclesHook()
         return true;
     }
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::SoundAiUpdatePoliceVehicles
+        mw05::address::function::SoundAiUpdatePoliceVehicles
     ));
     constexpr std::size_t stolenSize = sizeof(kExpectedSoundAiUpdatePoliceVehiclesPrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedSoundAiUpdatePoliceVehiclesPrologue, stolenSize))
@@ -270,7 +268,7 @@ bool GameHookInstaller::InstallFinalAudioSnapshotHook()
     }
 
     auto* call = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::callsite::BuildVehicleAudioSnapshot
+        mw05::address::callsite::BuildVehicleAudioSnapshot
     ));
     if (!GameMemory::MatchesBytes(call, kExpectedBuildAudioSnapshotCall))
     {
@@ -279,7 +277,7 @@ bool GameHookInstaller::InstallFinalAudioSnapshotHook()
     }
 
     m_hooks.m_pBuildVehicleAudioSnapshot = reinterpret_cast<BuildVehicleAudioSnapshotFn>(GameMemory::Rebase(
-        game::address::function::BuildVehicleAudioSnapshot
+        mw05::address::function::BuildVehicleAudioSnapshot
     ));
 
     DWORD oldProtect = 0;
@@ -309,7 +307,7 @@ bool GameHookInstaller::InstallSoundControlFlagHook()
     }
     // Also owns HUD visibility on pause, including with sirens disabled.
 
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::SetSoundControlFlag));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::SetSoundControlFlag));
     if (!GameMemory::MatchesBytes(target, kExpectedSetSoundControlFlagPrologue))
     {
         NFSLogWarning(
@@ -341,14 +339,14 @@ bool GameHookInstaller::InstallCarSfxSirenBindHook()
     {
         return true;
     }
-    auto** table = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::CARSFX_Siren));
-    auto** slot = table + game::slot::CarSfxBind;
-    auto** updateSlot = table + game::slot::CarSfxUpdateSound;
+    auto** table = reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::vtable::CARSFX_Siren));
+    auto** slot = table + mw05::slot::CarSfxBind;
+    auto** updateSlot = table + mw05::slot::CarSfxUpdateSound;
     auto* updateTarget = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::UpdateCarSfxSiren
+        mw05::address::function::UpdateCarSfxSiren
     ));
     if (!GameMemory::IsReadable(slot) || *slot != reinterpret_cast<void*>(GameMemory::Rebase(
-            game::address::function::BindCarSfxSiren
+            mw05::address::function::BindCarSfxSiren
         )))
     {
         NFSLogWarning(
@@ -393,7 +391,7 @@ bool GameHookInstaller::InstallCarSfxContainerRecorderHook()
         return true;
     }
     auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(
-        game::address::function::InitializeCarSfxContainer
+        mw05::address::function::InitializeCarSfxContainer
     ));
     if (!GameMemory::MatchesBytes(target, kExpectedInitializeCarSfxPrologue))
     {

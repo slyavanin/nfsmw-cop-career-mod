@@ -1,11 +1,11 @@
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "audio/speech/police_suspect_observation_controller.hpp"
 #include "game/game.hpp"
 #include "core/numeric_constants.hpp"
 
 #include <cstdint>
 
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 
 namespace cpa
 {

@@ -1,15 +1,14 @@
 #pragma once
-#include "ui/feng/feng_screen_metadata.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngScreenMetadata.h>
 #include "platform/logger.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
-#include "platform/mw05/virtual_slots.hpp"
+#include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 
 #include <array>
 #include <cstdint>
 #include <string>
 
-#include "platform/calling_conventions.hpp"
 
 namespace cpa::nfs
 {
@@ -161,21 +160,21 @@ private:
     std::uint32_t FindActiveIndex(TItemHandle handle) const;
     void SnapshotRegisteredItems();
 
-    using TScreenFactory = native::IconScroller*(CPA_CDECL*)(FEngScreenConstructorData* pConstructorData);
-    using TScreenNotify = void(CPA_THISCALL*)(
+    using TScreenFactory = native::IconScroller*(NFSMOD_CDECL*)(mw05::FEngScreenConstructorData* pConstructorData);
+    using TScreenNotify = void(NFSMOD_THISCALL*)(
         native::IconScroller* pScreen,
         std::uint32_t nMessage,
         void* pObject,
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    using TScreenRefresh = void(CPA_THISCALL*)(native::IconScroller* pScreen);
-    using TControllerTick = void(CPA_THISCALL*)(native::IconScrollerController* pController);
-    using TBuildOptions = void(CPA_THISCALL*)(native::IconScroller* pScreen);
-    using TGetLastButton = bool(CPA_CDECL*)(void* pPackageName);
+    using TScreenRefresh = void(NFSMOD_THISCALL*)(native::IconScroller* pScreen);
+    using TControllerTick = void(NFSMOD_THISCALL*)(native::IconScrollerController* pController);
+    using TBuildOptions = void(NFSMOD_THISCALL*)(native::IconScroller* pScreen);
+    using TGetLastButton = bool(NFSMOD_CDECL*)(void* pPackageName);
 
-    static native::IconScroller* CPA_CDECL CreateMainMenu(FEngScreenConstructorData* pConstructorData);
-    static std::uint32_t CPA_FASTCALL ReactCustomItem(
+    static native::IconScroller* NFSMOD_CDECL CreateMainMenu(mw05::FEngScreenConstructorData* pConstructorData);
+    static std::uint32_t NFSMOD_FASTCALL ReactCustomItem(
         native::IconOption* pOption,
         void* pEdx,
         const char* szPackageName,
@@ -184,7 +183,7 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    static void CPA_FASTCALL NotifyMainMenu(
+    static void NFSMOD_FASTCALL NotifyMainMenu(
         native::IconScroller* pScreen,
         void* pEdx,
         std::uint32_t nMessage,
@@ -192,10 +191,10 @@ private:
         std::uint32_t nParam1,
         std::uint32_t nParam2
     );
-    static void CPA_FASTCALL RefreshMainMenu(native::IconScroller* pScreen, void* pEdx);
-    static void CPA_FASTCALL TickMainMenuController(native::IconScrollerController* pController, void* pEdx);
-    static void CPA_FASTCALL BuildMainMenuOptions(native::IconScroller* pScreen, void* pEdx);
-    static bool CPA_CDECL FinalizeMainMenuOptions(void* pPackageName);
+    static void NFSMOD_FASTCALL RefreshMainMenu(native::IconScroller* pScreen, void* pEdx);
+    static void NFSMOD_FASTCALL TickMainMenuController(native::IconScrollerController* pController, void* pEdx);
+    static void NFSMOD_FASTCALL BuildMainMenuOptions(native::IconScroller* pScreen, void* pEdx);
+    static bool NFSMOD_CDECL FinalizeMainMenuOptions(void* pPackageName);
 
     bool InstallNativeBuildHooks();
     bool PrepareNextPackageSlot(void* pPackage);
@@ -204,7 +203,7 @@ private:
     bool AddItem(native::IconScroller* pScreen, TItemHandle nItem, std::uint32_t nOptionIndex);
     bool PlaceItemAfterAnchor(TItemHandle nItem);
     bool ReplaceMainMenuVTable(native::IconScroller* pScreen);
-    native::IconScroller* OnCreateMainMenu(FEngScreenConstructorData* pConstructorData);
+    native::IconScroller* OnCreateMainMenu(mw05::FEngScreenConstructorData* pConstructorData);
     void OnBuildMainMenuOptions(native::IconScroller* pScreen);
     void OnBeforeMainMenuFinalize(native::IconScroller* pScreen, const char* szPackageName);
     std::uint32_t OnReactCustomItem(
@@ -261,9 +260,9 @@ private:
     native::IconScroller* m_pBuildingMainMenuScreen = nullptr;
     std::array<SRegisteredItem, MaximumItems> m_items{};
     std::array<SItemRegistration, MaximumItems> m_registeredItems{};
-    std::array<void*, game::slot::IconOptionVirtualCount> m_optionVTable{};
-    std::array<void*, game::slot::FrontendScreenVirtualCount> m_mainMenuVTable{};
-    std::array<void*, game::slot::FrontendControllerVirtualCount> m_controllerVTable{};
+    std::array<void*, mw05::slot::IconOptionVirtualCount> m_optionVTable{};
+    std::array<void*, mw05::slot::FrontendScreenVirtualCount> m_mainMenuVTable{};
+    std::array<void*, mw05::slot::FrontendControllerVirtualCount> m_controllerVTable{};
     std::uint32_t m_nItemCount = 0u;
     std::uint32_t m_nRegisteredCount = 0u;
     TItemHandle m_pendingFocusItem = InvalidItem;

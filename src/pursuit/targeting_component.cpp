@@ -1,9 +1,8 @@
 #include "pursuit/targeting_component.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "audio/sound_system.hpp"
-#include "platform/code_patch.hpp"
 #include "core/numeric_constants.hpp"
 #include "platform/platform_constants.hpp"
 #include "platform/logger.hpp"
@@ -11,7 +10,7 @@
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "pursuit/pursuit_constants.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/pursuit_target.hpp"
@@ -27,8 +26,8 @@
 namespace cpa::runtime
 {
 using PursuitTargetContext = PursuitTarget;
-using nfs::ISimableView;
-using nfs::IVehicleView;
+using nfs::ISimable;
+using nfs::IVehicle;
 
 using namespace cpa::hooks;
 
@@ -137,7 +136,7 @@ bool TargetingComponent::IsUsableRacer(native::ISimable* wantedSimable)
     {
         return false;
     }
-    const IVehicleView vehicle = g_pGame->pVehicles->GetSimable(wantedSimable).GetVehicle();
+    const IVehicle vehicle = g_pGame->pVehicles->GetSimable(wantedSimable).GetVehicle();
     return vehicle.IsValid() && vehicle.IsActive() && !vehicle.IsDestroyed();
 }
 } // namespace cpa::runtime

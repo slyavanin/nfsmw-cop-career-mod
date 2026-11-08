@@ -1,15 +1,16 @@
+#include "platform/sdk.hpp"
 #include "ui/controls/menu_controls.hpp"
-#include "platform/mw05/menu_functions.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/MenuFunctionsAbi.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::runtime
 {
-namespace menu = nfs::mw05::menu_functions;
-using Profile = game::mw05::MilestoneMenu;
-using nfs::IconOptionView;
-using nfs::GridMenuOptionView;
+namespace menu = mw05::abi::menu_functions;
+using Profile = mw05::abi::MilestoneMenu;
+using nfs::IconOption;
+using nfs::GridMenuOption;
 
-nfs::IconOptionView CMenuControls::CreateMenuIconOption(std::uint32_t icon, std::uint32_t label, std::uint32_t auxiliary)
+nfs::IconOption CMenuControls::CreateMenuIconOption(std::uint32_t icon, std::uint32_t label, std::uint32_t auxiliary)
 {
     const auto allocate = menu::AllocateIconOption.Get();
     const auto construct = menu::ConstructIconOption.Get();
@@ -17,20 +18,20 @@ nfs::IconOptionView CMenuControls::CreateMenuIconOption(std::uint32_t icon, std:
             reinterpret_cast<const void*>(construct)
         ))
     {
-        return IconOptionView();
+        return IconOption();
     }
-    auto* memory = static_cast<native::IconOption*>(allocate(game::layout::IconOptionSize));
-    return IconOptionView(memory ? construct(memory, icon, label, auxiliary) : nullptr);
+    auto* memory = static_cast<native::IconOption*>(allocate(mw05::layout::IconOptionSize));
+    return IconOption(memory ? construct(memory, icon, label, auxiliary) : nullptr);
 }
 
-nfs::GridMenuOptionView CMenuControls::CreateGridMenuOption(std::uint32_t icon, std::uint32_t language)
+nfs::GridMenuOption CMenuControls::CreateGridMenuOption(std::uint32_t icon, std::uint32_t language)
 {
     auto* option = static_cast<native::GridMenuOption*>(menu::AllocateGridOption(Profile::OptionSize));
     if (option)
     {
         menu::ConstructGridOption(option, icon, language);
     }
-    return GridMenuOptionView(option);
+    return GridMenuOption(option);
 }
 
 } // namespace cpa::runtime

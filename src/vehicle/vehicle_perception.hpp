@@ -1,5 +1,6 @@
 #pragma once
-#include "vehicle/vehicle.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 
 namespace cpa::nfs
 {
@@ -10,8 +11,8 @@ class VehiclePerception final
 {
 public:
     static bool CanObserve(
-        const IVehicleView& observer,
-        const IVehicleView& target,
+        const IVehicle& observer,
+        const IVehicle& target,
         float range,
         float closeRange,
         float fieldOfViewCosine

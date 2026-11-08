@@ -1,7 +1,8 @@
+#include "platform/sdk.hpp"
 #include "race/race_system.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 
 namespace cpa::runtime
 {
@@ -14,7 +15,7 @@ bool GetQuickRacePoliceMode()
 
 bool CanChangeQuickRacePoliceMode()
 {
-    return nfs::FrontendDatabaseView::Get().IsOfflineQuickRace();
+    return nfs::FrontendDatabase::Get().IsOfflineQuickRace();
 }
 
 void SetQuickRacePoliceMode(bool enabled)

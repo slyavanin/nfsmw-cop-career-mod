@@ -1,12 +1,12 @@
 #pragma once
-#include "resource/resource_file.hpp"
+#include <NFSMODSDK/Game.MW05/Resource/ResourceFile.h>
 #include "platform/logger.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
-#include "platform/calling_conventions.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa
 {
@@ -67,9 +67,9 @@ public:
     ResourceId Register(const SDescriptor& descriptor);
 
 private:
-    using CreateResourceFileFn = nfs::ResourceFileView::CreateFunction;
-    using NativeResourceReadyFn = nfs::ResourceFileView::Ready;
-    using StartResourceFileFn = nfs::ResourceFileView::StartFunction;
+    using CreateResourceFileFn = nfs::ResourceFile::CreateFunction;
+    using NativeResourceReadyFn = nfs::ResourceFile::Ready;
+    using StartResourceFileFn = nfs::ResourceFile::StartFunction;
 
     enum class EState : long
     {
@@ -88,14 +88,14 @@ private:
         bool missingLogged = false;
     };
 
-    static void* CPA_CDECL HookCreateResourceFile(
+    static void* NFSMOD_CDECL HookCreateResourceFile(
         const char* path,
         std::uint32_t phase,
         std::uint32_t memoryClass,
         std::uint32_t fileOffset,
         std::uint32_t sizeOverride
     );
-    static void CPA_CDECL OnResourceReady(void* context);
+    static void NFSMOD_CDECL OnResourceReady(void* context);
 
     void QueueFollowers(const char* nativePath, std::uint32_t phase, std::uint32_t memoryClass);
     bool QueueResource(

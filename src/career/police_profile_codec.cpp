@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "career/police_profile_codec.hpp"
 #include "career/police_profile_archive.hpp"
 #include "career/police_fleet.hpp"
@@ -143,7 +144,7 @@ bool DecodeState(
         state.nCompletedOperations = legacy.nCompletedOperations;
         state.nServicePoints = legacy.nServicePoints;
         state.nSelectedServiceCar = legacy.nSelectedServiceCar;
-        state.nSelectedRacerCar = game::car_record::InvalidKey;
+        state.nSelectedRacerCar = mw05::car_record::InvalidKey;
         state.nExperience = std::max(state.nServicePoints, GetLegacyRankExperience(state.nCurrentBin));
         PoliceCampaignDirector::Normalize(state);
         state.nShownFleetNotificationMask = PoliceFleetProgression::GetUnlockedVehicleMask(state.GetServiceBin());
@@ -344,13 +345,13 @@ bool DecodeState(
         for (std::size_t i = 0; i < state.vehicleArrests.size(); ++i)
         {
             const auto& entry = vehicleRecord.vehicles[i];
-            if (entry.key == game::car_record::InvalidKey && entry.count != 0u)
+            if (entry.key == mw05::car_record::InvalidKey && entry.count != 0u)
             {
                 return false;
             }
             for (std::size_t j = 0; j < i; ++j)
             {
-                if (entry.key != game::car_record::InvalidKey && state.vehicleArrests[j].key == entry.key)
+                if (entry.key != mw05::car_record::InvalidKey && state.vehicleArrests[j].key == entry.key)
                 {
                     return false;
                 }

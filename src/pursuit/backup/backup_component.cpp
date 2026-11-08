@@ -1,15 +1,14 @@
 #include "pursuit/backup/backup_component.hpp"
 #include "platform/logger.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
-#include "platform/game_memory.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
-#include "pursuit/cop_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
 #include "game/game.hpp"
-#include "pursuit/pursuit.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
 #include "audio/sound_system.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "pursuit/pursuit_system.hpp"
 
 #include <cmath>
@@ -20,8 +19,8 @@
 namespace cpa::runtime
 {
 using nfs::CAICopManager;
-using nfs::IPursuitView;
-using nfs::IVehicleView;
+using nfs::IPursuit;
+using nfs::IVehicle;
 using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
@@ -33,7 +32,7 @@ void BackupComponent::ResetPoliceBackupObservation()
 
 float BackupComponent::GetBackupCountdownSeconds(native::IPursuit* pursuit) const
 {
-    const IPursuitView view(pursuit);
+    const IPursuit view(pursuit);
     if (!view.IsValid() || view.IsPerpBusted() || view.GetPursuitStatus() != PursuitStatus::BackupRequested)
     {
         return 0.0f;
@@ -49,7 +48,7 @@ BackupComponent::ObservationContext BackupComponent::RefreshObservationContext()
         ResetPoliceBackupObservation();
         return {};
     }
-    const IPursuitView pursuit(g_pGame->pPursuit->ReadStatus().registeredPursuit);
+    const IPursuit pursuit(g_pGame->pPursuit->ReadStatus().registeredPursuit);
     if (!pursuit.IsValid())
     {
         ResetPoliceBackupObservation();
@@ -99,7 +98,7 @@ void BackupComponent::CompleteManagerObservation(native::AICopManager* nativeMan
     {
         return;
     }
-    const IPursuitView pursuit(context.pursuit);
+    const IPursuit pursuit(context.pursuit);
     const bool baseline = context.baseline;
 
     ObserveParticipants(pursuit, baseline);
@@ -139,19 +138,19 @@ int BackupComponent::OnPursuitSupportRequest(native::IPursuit* pursuit)
 
 native::Attrib::Gen::pursuitlevels* BackupComponent::GetContingentProfile(native::IPursuit* pursuit) const
 {
-    const IPursuitView view(pursuit);
+    const IPursuit view(pursuit);
     if (g_pGame->pPursuit->ArePoliceRuntimeHooksActive() && view.IsValid() && !view.IsPlayerPursuit())
     {
         // A missing target profile must not borrow another racer's Heat.
         return view.GetPursuitLevelAttrib();
     }
-    using Function = native::Attrib::Gen::pursuitlevels*(CPA_CDECL*)();
-    return reinterpret_cast<Function>(GameMemory::Rebase(game::address::function::SelectGlobalPursuitLevelAttrib))();
+    using Function = native::Attrib::Gen::pursuitlevels*(NFSMOD_CDECL*)();
+    return reinterpret_cast<Function>(GameMemory::Rebase(mw05::address::function::SelectGlobalPursuitLevelAttrib))();
 }
 
 bool BackupComponent::UsesContingentHeatBudget(native::IPursuit* pursuit) const
 {
-    const IPursuitView view(pursuit);
+    const IPursuit view(pursuit);
     // Only this contingent callsite uses the extended budget. The native
     // IsPlayerPursuit vtable and all offender/control paths remain intact.
     return view.IsPlayerPursuit() || (g_pGame->pPursuit->ArePoliceRuntimeHooksActive() && view.IsValid() && view.
@@ -166,7 +165,7 @@ void BackupComponent::ObserveCopRequest(native::IPursuit* pursuit, const char* m
     }
     m_backupState.requestObserved = true;
     m_backupState.modelReturned = model != nullptr;
-    m_backupState.requestStateValid = IPursuitView(pursuit).ReadRuntimeState(m_backupState.requestState);
+    m_backupState.requestStateValid = IPursuit(pursuit).ReadRuntimeState(m_backupState.requestState);
     lstrcpynA(m_backupState.requestedModel, model ? model : "", sizeof(m_backupState.requestedModel));
 }
 
@@ -179,7 +178,7 @@ void BackupComponent::ObserveCopPlacement(native::IPursuit* pursuit, bool placed
     }
 }
 
-void BackupComponent::ObserveParticipants(const IPursuitView& pursuit, bool baseline)
+void BackupComponent::ObserveParticipants(const IPursuit& pursuit, bool baseline)
 {
     std::array<WorldVehicleRef, 20> current{};
     int count = 0;
@@ -190,7 +189,7 @@ void BackupComponent::ObserveParticipants(const IPursuitView& pursuit, bool base
     }
     for (int i = 0; i < nativeCount; ++i)
     {
-        const IVehicleView vehicle(pursuit.GetCopVehicle(i));
+        const IVehicle vehicle(pursuit.GetCopVehicle(i));
         if (!vehicle.IsValid() || vehicle.GetNativeObject() == g_pGame->pPlayer->GetPolicePlayer().GetVehicle() || !vehicle
             .IsPoliceVehicle() || !vehicle.IsActive() || vehicle.IsDestroyed())
         {
@@ -239,7 +238,7 @@ void BackupComponent::ObserveParticipants(const IPursuitView& pursuit, bool base
     m_backupState.participantCount = count;
 }
 
-void BackupComponent::LogNativeSpawnResult(const CAICopManager& manager, const IPursuitView& pursuit)
+void BackupComponent::LogNativeSpawnResult(const CAICopManager& manager, const IPursuit& pursuit)
 {
     nfs::PursuitRuntimeState state;
     if (!pursuit.ReadRuntimeState(state))

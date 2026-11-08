@@ -1,18 +1,16 @@
-#include "platform/mw05/pursuit_hooks.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/PursuitHooksAbi.h>
 #include "platform/logger.hpp"
-#include "platform/x86.hpp"
+#include "platform/sdk.hpp"
 #include "game/game_hook_installer.hpp"
 
 #include <cstring>
 
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/pursuit.hpp"
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/PursuitAbi.h>
 
 namespace cpa::hooks
 {
-using namespace cpa::profile;
+using namespace mw05::profile;
 
 bool GameHookInstaller::InstallScriptSpawnCopDetour()
 {
@@ -20,7 +18,7 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
     {
         return true;
     }
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::ScriptSpawnCop));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::ScriptSpawnCop));
     if (!GameMemory::MatchesBytes(target, kExpectedScriptSpawnCopPrologue))
     {
         NFSLogWarning("script SpawnCop signature mismatch; spawn-origin redirect disabled");
@@ -46,7 +44,7 @@ bool GameHookInstaller::InstallScriptSpawnCopDetour()
 
 bool GameHookInstaller::InstallStartCopPursuitDetour()
 {
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::StartAiCopPursuit));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::StartAiCopPursuit));
     if (!GameMemory::MatchesBytes(target, kExpectedStartCopPursuitPrologue))
     {
         NFSLogWarning("StartPursuit signature mismatch; fallback disabled");
@@ -73,7 +71,7 @@ bool GameHookInstaller::InstallFindInterfaceHook()
     {
         return true;
     }
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::FindInterface));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::FindInterface));
     constexpr std::size_t stolenSize = sizeof(kExpectedFindInterfacePrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedFindInterfacePrologue, stolenSize))
     {
@@ -106,7 +104,7 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
     {
         return true;
     }
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::callsite::CopManagerAddVehicle));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::callsite::CopManagerAddVehicle));
     constexpr std::size_t patchedSize = sizeof(kExpectedCopManagerAddVehicleCallsite);
     if (!GameMemory::IsReadable(target, kCopManagerTaskAddContinuation) || std::memcmp(
             target,
@@ -139,13 +137,13 @@ bool GameHookInstaller::InstallCopManagerAddVehicleHook()
 
     std::memcpy(
         stub,
-        game::mw05::PursuitHooks::CopManagerCreatePursuitStub,
-        sizeof(game::mw05::PursuitHooks::CopManagerCreatePursuitStub)
+        mw05::abi::PursuitHooks::CopManagerCreatePursuitStub,
+        sizeof(mw05::abi::PursuitHooks::CopManagerCreatePursuitStub)
     );
     const auto helper = reinterpret_cast<std::uintptr_t>(m_callbacks.RegisterPolicePlayerWithNewPursuitTask);
     std::memcpy(stub + kCopManagerTaskAddHelperOffset, &helper, sizeof(helper));
     CodePatcher::WriteRelativeJump(stub + kCopManagerTaskAddJumpOffset, target + kCopManagerTaskAddContinuation);
-    FlushInstructionCache(GetCurrentProcess(), stub, sizeof(game::mw05::PursuitHooks::CopManagerCreatePursuitStub));
+    FlushInstructionCache(GetCurrentProcess(), stub, sizeof(mw05::abi::PursuitHooks::CopManagerCreatePursuitStub));
 
     DWORD oldProtect = 0;
     if (!VirtualProtect(target, patchedSize, PAGE_EXECUTE_READWRITE, &oldProtect))
@@ -180,7 +178,7 @@ bool GameHookInstaller::InstallCopManagerUpdateHook()
     {
         return true;
     }
-    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::UpdateCopManager));
+    auto* target = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::UpdateCopManager));
     constexpr std::size_t stolenSize = sizeof(kExpectedCopManagerUpdatePrologue);
     if (!GameMemory::MatchesBytes(target, kExpectedCopManagerUpdatePrologue, stolenSize))
     {
@@ -216,7 +214,7 @@ bool GameHookInstaller::InstallPursuitContingentPolicy()
     }
     std::uint8_t replacement[sizeof(kExpectedPursuitContingentPolicy)];
     std::memcpy(replacement, kExpectedPursuitContingentPolicy, sizeof(replacement));
-    const auto base = GameMemory::Rebase(game::address::callsite::PursuitContingentPolicy);
+    const auto base = GameMemory::Rebase(mw05::address::callsite::PursuitContingentPolicy);
     const auto redirectCall = [&](std::size_t offset, const void* destination)
     {
         replacement[offset] = 0xE8;
@@ -230,7 +228,7 @@ bool GameHookInstaller::InstallPursuitContingentPolicy()
     // Install both calls together, before the gameplay hooks become active.
     // No relative instruction is relocated and no global classification is patched.
     if (!CodePatcher::Patch(
-        game::address::callsite::PursuitContingentPolicy,
+        mw05::address::callsite::PursuitContingentPolicy,
         kExpectedPursuitContingentPolicy,
         replacement,
         sizeof(replacement),
@@ -247,8 +245,8 @@ bool GameHookInstaller::InstallPursuitContingentPolicy()
 
 bool GameHookInstaller::InstallReinforcementObservation()
 {
-    auto* request = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::PursuitCopRequest));
-    auto* placement = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(game::address::function::PlacePursuitCop));
+    auto* request = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::PursuitCopRequest));
+    auto* placement = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(mw05::address::function::PlacePursuitCop));
     if (!m_hooks.m_pPursuitCopRequest && (!m_callbacks.HookPursuitCopRequest || !
                                           GameMemory::MatchesBytes(request, kExpectedPursuitCopRequest) || !
                                           CodePatcher::InstallDetour(
@@ -284,9 +282,9 @@ bool GameHookInstaller::InstallPursuitSupportRequestHook()
     {
         return true;
     }
-    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::PursuitInterface) +
-                                           game::slot::PursuitSupportRequest * sizeof(void*));
-    void* expected = reinterpret_cast<void*>(GameMemory::Rebase(game::address::function::GetPursuitSupportRequest));
+    auto** slot = reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::vtable::PursuitInterface) +
+                                           mw05::slot::PursuitSupportRequest * sizeof(void*));
+    void* expected = reinterpret_cast<void*>(GameMemory::Rebase(mw05::address::function::GetPursuitSupportRequest));
     if (!GameMemory::IsReadable(slot) || *slot != expected || !GameMemory::IsReadable(
             expected,
             sizeof(kExpectedPursuitSupportRequestPrologue)
@@ -318,7 +316,7 @@ bool GameHookInstaller::InstallPursuitSupportRequestHook()
 bool GameHookInstaller::InstallRoadblockPlacementHooks()
 {
     if (m_hooks.m_bRoadblockPlacementInstalled) return true;
-    using Layout = game::mw05::Pursuit;
+    using Layout = mw05::abi::Pursuit;
     if (!m_callbacks.HookPlaceRoadblock || !m_callbacks.HookVehicleSpawningEnabled ||
         !m_callbacks.KeepRoadblockCar ||
         !GameMemory::MatchesCode(Layout::ManagerRoadblockPlacementCall, Layout::ManagerRoadblockPlacementSignature) ||
@@ -330,8 +328,8 @@ bool GameHookInstaller::InstallRoadblockPlacementHooks()
         return false;
     }
     auto* gate = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(Layout::VehicleSpawningEnabled));
-    auto** gateSlot = reinterpret_cast<void**>(GameMemory::Rebase(game::address::vtable::CopSpawnService) +
-                                              game::slot::CopManagerVehicleSpawningEnabled * sizeof(void*));
+    auto** gateSlot = reinterpret_cast<void**>(GameMemory::Rebase(mw05::address::vtable::CopSpawnService) +
+                                              mw05::slot::CopManagerVehicleSpawningEnabled * sizeof(void*));
     if (!GameMemory::IsReadable(gateSlot) || *gateSlot != gate ||
         (!m_hooks.m_pVehicleSpawningEnabled &&
          !GameMemory::MatchesBytes(gate, Layout::VehicleSpawningEnabledSignature)))
@@ -357,14 +355,14 @@ bool GameHookInstaller::InstallRoadblockPlacementHooks()
     }
     auto* cleanup = reinterpret_cast<std::uint8_t*>(GameMemory::Rebase(Layout::ManagerCopCleanupBranch));
     auto* stub = static_cast<std::uint8_t*>(VirtualAlloc(
-        nullptr, sizeof(game::mw05::PursuitHooks::CopCleanupStub),
+        nullptr, sizeof(mw05::abi::PursuitHooks::CopCleanupStub),
         MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
     if (!stub)
     {
         NFSLogWarning("cop cleanup hook allocation failed; player roadblock equipment disabled");
         return false;
     }
-    using Stub = game::mw05::PursuitHooks;
+    using Stub = mw05::abi::PursuitHooks;
     static_assert(sizeof(Stub::CopCleanupStub) ==
                   Stub::CopCleanupContinueJumpOffset + x86::RelativeBranchSize);
     std::memcpy(stub, Stub::CopCleanupStub, sizeof(Stub::CopCleanupStub));

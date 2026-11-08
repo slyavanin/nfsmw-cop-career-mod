@@ -2,29 +2,28 @@
 #include "ui/hud/hud_system.hpp"
 #include "ui/hud/weapon_hud.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
+#include "vehicle/vehicle_text.hpp"
 
 #include "audio/sound_system.hpp"
 #include "pursuit/backup/backup_component.hpp"
 #include "career/career_system.hpp"
 #include "career/frontend/police_garage.hpp"
-#include "platform/code_patch.hpp"
 #include "core/numeric_constants.hpp"
 #include "platform/platform_constants.hpp"
-#include "platform/game_memory.hpp"
 #include "platform/logger.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_constants.hpp"
-#include "ui/feng/feng_package.hpp"
-#include "ui/hud/hud_minimap.hpp"
-#include "ui/hud/hud_widgets.hpp"
-#include "platform/mw05/constants.hpp"
-#include "platform/mw05/native.hpp"
-#include "pursuit/perpetrator.hpp"
-#include "pursuit/pursuit.hpp"
-#include "vehicle/vehicle.hpp"
-#include "audio/vehicle_audio.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
+#include <NFSMODSDK/Game.MW05/Hud/HudMinimap.h>
+#include <NFSMODSDK/Game.MW05/Hud/HudWidgets.h>
+#include <NFSMODSDK/Game.MW05/Constants.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/Perpetrator.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
+#include <NFSMODSDK/Game.MW05/Audio/VehicleAudio.h>
 #include "pursuit/pursuit_system.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "pursuit/pursuit_target.hpp"
@@ -42,9 +41,9 @@ namespace cpa::runtime
 using PursuitTargetContext = PursuitTarget;
 using nfs::CHudMinimap;
 using nfs::CHudWidgetArray;
-using nfs::IPursuitView;
-using nfs::ISimableView;
-using nfs::IVehicleView;
+using nfs::IPursuit;
+using nfs::ISimable;
+using nfs::IVehicle;
 using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
@@ -205,7 +204,7 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
         if (!g_pGame->pResources->IsPoliceHudReady())
         {
             m_pendingPoliceHudManager = manager;
-            m_pendingPoliceHudCategory = game::hud::ResourceCategory;
+            m_pendingPoliceHudCategory = mw05::hud::ResourceCategory;
             if (!m_policeHudDeferredLogged)
             {
                 NFSLog(
@@ -217,7 +216,7 @@ void* CHudSystem::OnHudPackageLoad(void* manager, const char* packageName, std::
         }
     }
 
-    const bool policePackage = ActivatePoliceHudPackage(manager, game::hud::ResourceCategory);
+    const bool policePackage = ActivatePoliceHudPackage(manager, mw05::hud::ResourceCategory);
     NFSLog(
         policePackage
             ? "CopPlayerHUD.fng loaded beside HUD_SingleRace.fng"
@@ -559,7 +558,7 @@ namespace
 {
 std::string GetRaceLabel(const char* english, const wchar_t* russian)
 {
-    if (!g_pGame->pUI->pLanguage->IsLanguage(game::frontend_language::Russian))
+    if (!g_pGame->pUI->pLanguage->IsLanguage(mw05::frontend_language::Russian))
     {
         return english;
     }
@@ -766,7 +765,7 @@ bool CHudSystem::UpdateRacePanel()
         auto* target = g_pGame->pPursuit->pTargeting->FindPursuitTarget(simable);
         if (target && g_pGame->pPursuit->pTargeting->IsCurrentWorldTarget(*target))
         {
-            const auto* name = target->vehicle.GetDisplayName();
+            const auto* name = nfs::GetVehicleDisplayName(target->vehicle);
             if (name && *name)
             {
                 std::snprintf(m_raceNames[index], sizeof(m_raceNames[index]), "%s", name);
@@ -987,7 +986,7 @@ void CHudSystem::UpdatePoliceHudPanel(CHudWidgetArray& hud)
         m_hud.HideTargetPanel(hud);
         return;
     }
-    const char* name = target->vehicle.GetDisplayName();
+    const char* name = nfs::GetVehicleDisplayName(target->vehicle);
     if (!name || !*name)
     {
         m_hud.HideTargetPanel(hud);
@@ -1058,7 +1057,7 @@ void CHudSystem::UpdateNativePolicePursuitBoardModel(CHudWidgetArray& hud)
         wsprintfA(rewardText, "%lu XP", static_cast<unsigned long>(arrestExperience));
         // Native pursuit-board bounty text (+0x9C), resolved anew each frame.
         g_pGame->pUI->GetPackage("HUD_SingleRace.fng").SetLiteralTextNode(
-            game::hud::PursuitBountyText,
+            mw05::hud::PursuitBountyText,
             rewardText
         );
     }

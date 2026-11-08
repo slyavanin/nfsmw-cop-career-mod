@@ -1,9 +1,9 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "core/vector3.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/police_pursuit_continuation.hpp"
 #include "pursuit/racer_heat_controller.hpp"
 #include "pursuit/pursuit_target.hpp"

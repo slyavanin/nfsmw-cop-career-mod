@@ -1,7 +1,8 @@
-#include "platform/mw05/garage_hooks.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Career/GarageHooksAbi.h>
 #include "career/frontend/garage_hooks.hpp"
-#include "platform/mw05/addresses.hpp"
-#include "platform/mw05/executable_profile.hpp"
+#include <NFSMODSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
 
 namespace cpa::hooks
 {
@@ -30,13 +31,13 @@ bool GarageHooks::Install(
                    sizeof(signature)
                ) == 0;
     };
-    if (!supports(game::address::function::EncodeFrontendText, profile::kExpectedGarageEncodeFrontendText) || !supports(
-            game::address::function::AllocateCarSelectNode,
-            profile::kExpectedGarageAllocateCarSelectNode
-        ) || !supports(game::address::function::FreeCarSelectNode, profile::kExpectedGarageFreeCarSelectNode) || !
-        supports(game::address::function::QueueSmsMessage, profile::kExpectedGarageQueueSmsMessage) || !supports(
-            game::address::function::SelectCarSelectIndex,
-            profile::kExpectedGarageSelectCarSelectIndex
+    if (!supports(mw05::address::function::EncodeFrontendText, mw05::profile::kExpectedGarageEncodeFrontendText) || !supports(
+            mw05::address::function::AllocateCarSelectNode,
+            mw05::profile::kExpectedGarageAllocateCarSelectNode
+        ) || !supports(mw05::address::function::FreeCarSelectNode, mw05::profile::kExpectedGarageFreeCarSelectNode) || !
+        supports(mw05::address::function::QueueSmsMessage, mw05::profile::kExpectedGarageQueueSmsMessage) || !supports(
+            mw05::address::function::SelectCarSelectIndex,
+            mw05::profile::kExpectedGarageSelectCarSelectIndex
         ))
     {
         if (logger)
@@ -50,26 +51,26 @@ bool GarageHooks::Install(
     std::memcpy(extendedMailbox + 1, &mailboxLastId, sizeof(mailboxLastId));
     if (!listHook.
         Attach(
-            game::address::function::BuildDealerCarList,
+            mw05::address::function::BuildDealerCarList,
             listCallback,
-            game::mw05::GarageHooks::BuildDealerCarListSignature,
-            sizeof(game::mw05::GarageHooks::BuildDealerCarListSignature)
+            mw05::abi::GarageHooks::BuildDealerCarListSignature,
+            sizeof(mw05::abi::GarageHooks::BuildDealerCarListSignature)
         ) || !smsHook.
         Attach(
-            game::address::function::GetSmsMessage,
+            mw05::address::function::GetSmsMessage,
             smsCallback,
-            game::mw05::GarageHooks::GetSmsMessageSignature,
-            sizeof(game::mw05::GarageHooks::GetSmsMessageSignature)
+            mw05::abi::GarageHooks::GetSmsMessageSignature,
+            sizeof(mw05::abi::GarageHooks::GetSmsMessageSignature)
         ) || !languageHook.Attach(
-            game::address::function::GetLocalizedString,
+            mw05::address::function::GetLocalizedString,
             languageCallback,
-            game::mw05::GarageHooks::GetLocalizedStringSignature,
-            sizeof(game::mw05::GarageHooks::GetLocalizedStringSignature)
+            mw05::abi::GarageHooks::GetLocalizedStringSignature,
+            sizeof(mw05::abi::GarageHooks::GetLocalizedStringSignature)
         ) || !CodePatcher::Patch(
-            game::address::function::MailboxMessageLimitPatch,
-            game::mw05::GarageHooks::MailboxMessageLimitSignature,
+            mw05::address::function::MailboxMessageLimitPatch,
+            mw05::abi::GarageHooks::MailboxMessageLimitSignature,
             extendedMailbox,
-            sizeof(game::mw05::GarageHooks::MailboxMessageLimitSignature),
+            sizeof(mw05::abi::GarageHooks::MailboxMessageLimitSignature),
             false
         ))
     {

@@ -1,10 +1,9 @@
-#include "platform/mw05/ability_key.hpp"
+#include <NFSMODSDK/Game.MW05/Input/AbilityKeyAbi.h>
 #include "ui/hud/ability_key_patcher.hpp"
-#include "platform/x86.hpp"
+#include "platform/sdk.hpp"
 
 #include <cstring>
 #include <cstdio>
-#include "platform/game_memory.hpp"
 
 namespace cpa::hooks
 {
@@ -48,12 +47,12 @@ std::uint8_t* FindAbilityKeyInstruction(
             GameMemory::IsExecutableProtection(mbi.Protect))
         {
             for (auto* p = regionBegin; p + x86::PushImmediateByteSize + sizeof(
-                                            game::mw05::AbilityKey::KeyStateInstructionSuffix) <= regionEnd; ++p)
+                                            mw05::abi::AbilityKey::KeyStateInstructionSuffix) <= regionEnd; ++p)
             {
                 if (p[0] != x86::PushImmediateByte || (p[1] != originalKey && p[1] != configuredKey) || std::memcmp(
                         p + x86::PushImmediateByteSize,
-                        game::mw05::AbilityKey::KeyStateInstructionSuffix,
-                        sizeof(game::mw05::AbilityKey::KeyStateInstructionSuffix)
+                        mw05::abi::AbilityKey::KeyStateInstructionSuffix,
+                        sizeof(mw05::abi::AbilityKey::KeyStateInstructionSuffix)
                     ) != 0)
                 {
                     continue;

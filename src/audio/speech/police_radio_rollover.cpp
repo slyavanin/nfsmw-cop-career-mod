@@ -1,14 +1,12 @@
-#include "platform/mw05/police_radio_observers.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/PoliceRadioObserversAbi.h>
 #include "audio/speech/police_radio_controller.hpp"
 #include "audio/sound_system.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 #include "platform/logger.hpp"
-#include "platform/calling_conventions.hpp"
 #include "game/game.hpp"
-#include "pursuit/pursuit.hpp"
-#include "vehicle/vehicle.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include <array>
 #include <cstring>
 
@@ -16,8 +14,8 @@ namespace cpa
 {
 namespace
 {
-using RadioObserverProfile = game::mw05::PoliceRadioObservers;
-using UpdateFn = void(CPA_THISCALL*)(void*);
+using RadioObserverProfile = mw05::abi::PoliceRadioObservers;
+using UpdateFn = void(NFSMOD_THISCALL*)(void*);
 UpdateFn updateRollover = nullptr;
 void* rolloverTrampoline = nullptr;
 // Scoped to the synchronous native observer call, never retained between ticks.
@@ -25,20 +23,20 @@ native::ISimable* observedSimable = nullptr;
 WorldVehicleRef lastTarget{};
 void* lastFlow = nullptr;
 
-native::ISimable* CPA_FASTCALL GetRolloverSimable(void* player, void*)
+native::ISimable* NFSMOD_FASTCALL GetRolloverSimable(void* player, void*)
 {
     if (observedSimable)
     {
         return observedSimable;
     }
     // Original IPlayer::GetSimable, slot 1. Racer mode keeps its native source.
-    return GameMemory::GetVirtualFunction<native::ISimable*(CPA_THISCALL*)(void*)>(
+    return GameMemory::GetVirtualFunction<native::ISimable*(NFSMOD_THISCALL*)(void*)>(
         player,
         RadioObserverProfile::PlayerSimableSlot
     )(player);
 }
 
-void CPA_FASTCALL UpdateRollover(void* flow, void*)
+void NFSMOD_FASTCALL UpdateRollover(void* flow, void*)
 {
     if (!g_pGame->pPursuit->ArePoliceRuntimeHooksActive())
     {
@@ -48,11 +46,11 @@ void CPA_FASTCALL UpdateRollover(void* flow, void*)
         return;
     }
     auto& sound = *g_pGame->pSound;
-    const nfs::IPursuitView pursuit(sound.GetRadio().GetContextPursuit());
+    const nfs::IPursuit pursuit(sound.GetRadio().GetContextPursuit());
     const auto context = sound.pSpeech->ReadRuntimeState(sound.GetPlayerVoice().GetActivity());
     const auto target = pursuit.IsValid()
-                            ? nfs::ISimableView(pursuit.GetTargetSimable()).GetVehicle()
-                            : nfs::IVehicleView{};
+                            ? nfs::ISimable(pursuit.GetTargetSimable()).GetVehicle()
+                            : nfs::IVehicle{};
     const bool ready = g_pGame->pWorld->IsAvailable() && sound.GetRadio().IsActive() && target.IsValid() && target.
                        IsActive() && !pursuit.IsPerpBusted() && !pursuit.IsInCooldown() && context.readable && context.
                        pursuit == pursuit.GetNativeObject() && context.aiPursuit == pursuit.GetNativeObject();
@@ -62,7 +60,7 @@ void CPA_FASTCALL UpdateRollover(void* flow, void*)
     {
         // 70A7C0/70A7CF: native flip duration uses the game's tick counter,
         // not GetTickCount. A new target must not inherit the old car's timer.
-        game::GetField<std::uint32_t>(flow, RadioObserverProfile::RolloverStartTick) = *reinterpret_cast<const
+        mw05::GetField<std::uint32_t>(flow, RadioObserverProfile::RolloverStartTick) = *reinterpret_cast<const
             std::uint32_t*>(GameMemory::Rebase(RadioObserverProfile::SimulationTick));
         lastFlow = flow;
         lastTarget = reference;

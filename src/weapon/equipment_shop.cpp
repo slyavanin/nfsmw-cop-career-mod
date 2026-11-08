@@ -1,10 +1,11 @@
+#include "platform/sdk.hpp"
 #include "weapon/equipment_shop.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/equipment.hpp"
-#include "platform/mw05/shop.hpp"
-#include "platform/mw05/native.hpp"
-#include "ui/controls/icon_scroller.hpp"
-#include "ui/feng/feng_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Weapon/EquipmentAbi.h>
+#include <NFSMODSDK/Game.MW05/Frontend/ShopAbi.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Frontend/IconScroller.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FEngManager.h>
 #include <cstdio>
 #include <cwchar>
 #include <iterator>
@@ -13,8 +14,8 @@ namespace cpa
 {
 namespace
 {
-namespace abi = game::mw05::equipment;
-namespace shop = game::mw05::shop;
+namespace abi = mw05::abi::equipment;
+namespace shop = mw05::abi::shop;
 const char* Package(void* screen)
 {
     return nfs::CShop::GetPackageName(screen);
@@ -49,7 +50,7 @@ bool CEquipmentShop::Install()
 std::string CEquipmentShop::Encode(const char* english, const wchar_t* russian) const
 {
     char buffer[1024]{};
-    if (g_pGame->pUI->pLanguage->IsLanguage(game::frontend_language::Russian) &&
+    if (g_pGame->pUI->pLanguage->IsLanguage(mw05::frontend_language::Russian) &&
         g_pGame->pUI->pLanguage->EncodeText(russian, buffer, sizeof(buffer))) return buffer;
     return english;
 }
@@ -122,7 +123,7 @@ Equipment* CEquipmentShop::GetSelectedEquipment(void* screen) const
     const auto found = m_screens.find(screen);
     if (found == m_screens.end()) return nullptr;
     if (found->second.category != abi::Category) return FindEquipment(found->second.equipment);
-    const auto option = nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
+    const auto option = nfs::IconScroller(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
     if (!option.IsValid()) return nullptr;
     const auto index = m_shop.GetOptionId(option.GetNativeObject()) - EquipmentOptionBase;
     return index < GetEquipmentCatalog().size() ? GetEquipmentCatalog()[index] : nullptr;
@@ -187,7 +188,7 @@ void CEquipmentShop::Present(void* screen)
     if (found == m_screens.end()) return;
     const auto* packageName = Package(screen);
     if (!packageName) return;
-    const nfs::IconScrollerView carousel(static_cast<native::IconScroller*>(screen));
+    const nfs::IconScroller carousel(static_cast<native::IconScroller*>(screen));
     if (!carousel.GetCurrentOption().IsValid()) return;
     m_shop.RefreshCategory(screen);
     const nfs::CFEngPackage package(packageName);
@@ -283,13 +284,13 @@ void CEquipmentShop::Activate(void* screen)
     }
     if (found->second.category == abi::Category)
     {
-        const auto option = nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
+        const auto option = nfs::IconScroller(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
         found->second.transitioning = true;
         m_shop.NotifyBase(
-            screen, game::feng_message::ButtonPressed, option.GetBoundObject().GetNativeObject(), 0, 0);
+            screen, mw05::feng_message::ButtonPressed, option.GetBoundObject().GetNativeObject(), 0, 0);
         return;
     }
-    const auto option = nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
+    const auto option = nfs::IconScroller(static_cast<native::IconScroller*>(screen)).GetCurrentOption();
     if (!option.IsValid()) return;
     const auto id = m_shop.GetOptionId(option.GetNativeObject());
     if (id > 3) return;
@@ -312,7 +313,7 @@ void CEquipmentShop::Activate(void* screen)
 void CEquipmentShop::OpenCart(void* screen, bool leaveAfterCart)
 {
     const auto found = m_screens.find(screen);
-    auto* manager = nfs::FEngManagerView::Get().GetNativeObject();
+    auto* manager = nfs::FEngManager::Get().GetNativeObject();
     if (!manager || m_cartOwner || found == m_screens.end() || found->second.modal ||
         found->second.transitioning || !MatchesSelected(found->second.car)) return;
     found->second.modal = true;
@@ -392,7 +393,7 @@ void CEquipmentShop::CloseCart(void* screen, bool confirmed)
     {
         m_screens.at(state.cartOwner).transitioning = true;
         m_shop.NotifyCategory(
-            state.cartOwner, game::feng_message::PadBack, nullptr, 0, 0);
+            state.cartOwner, mw05::feng_message::PadBack, nullptr, 0, 0);
     }
     else Present(state.cartOwner);
 }
@@ -403,8 +404,8 @@ void CEquipmentShop::OnNotifyCart(void* screen, std::uint32_t message)
     const auto found = m_screens.find(screen);
     if (found == m_screens.end() || found->second.modal || found->second.transitioning) return;
     ValidateCart(found->second.car);
-    if (message == game::feng_message::PadBack) { CloseCart(screen, false); return; }
-    if (message == game::feng_message::PadAccept)
+    if (message == mw05::feng_message::PadBack) { CloseCart(screen, false); return; }
+    if (message == mw05::feng_message::PadAccept)
     {
         if (GetChanges(found->second.car).empty()) { m_pending.clear(); CloseCart(screen, true); }
         else Checkout(screen);
@@ -413,15 +414,15 @@ void CEquipmentShop::OnNotifyCart(void* screen, std::uint32_t message)
     if (m_pending.empty()) return;
     auto& selected = found->second.cartSelection;
     if (selected >= m_pending.size()) selected = m_pending.size() - 1;
-    if (message == game::feng_message::PadUp) { if (selected) --selected; }
-    else if (message == game::feng_message::PadDown) { if (selected + 1 < m_pending.size()) ++selected; }
-    else if (message == game::feng_message::PadButton4)
+    if (message == mw05::feng_message::PadUp) { if (selected) --selected; }
+    else if (message == mw05::feng_message::PadDown) { if (selected + 1 < m_pending.size()) ++selected; }
+    else if (message == mw05::feng_message::PadButton4)
     {
         auto item = m_pending.begin();
         std::advance(item, selected);
         item->second.checked = !item->second.checked;
     }
-    else if (message == game::feng_message::PadButton5)
+    else if (message == mw05::feng_message::PadButton5)
         for (auto& item : m_pending) item.second.checked = false;
     else return;
     PresentCart(screen);
@@ -486,7 +487,7 @@ void CEquipmentShop::OnNotify(void* screen, std::uint32_t message, void* object,
     if (g_pGame->pUI->pDialogs->HandleResponse(Package(screen), screen, message)) return;
     const auto found = m_screens.find(screen);
     if (found == m_screens.end() || found->second.modal) return;
-    if (message == game::feng_message::ExitComplete)
+    if (message == mw05::feng_message::ExitComplete)
     {
         // Includes the parent's reconstruction on Back and the option's React
         // on forward navigation. BaseNotify alone omits the former.
@@ -498,8 +499,8 @@ void CEquipmentShop::OnNotify(void* screen, std::uint32_t message, void* object,
         OpenCart(screen, false);
         return;
     }
-    const bool back = message == game::feng_message::PadBack;
-    const bool accept = message == game::feng_message::PadAccept || message == game::feng_message::ButtonPressed;
+    const bool back = message == mw05::feng_message::PadBack;
+    const bool accept = message == mw05::feng_message::PadAccept || message == mw05::feng_message::ButtonPressed;
     if (found->second.transitioning && (back || accept)) return;
     if (back || accept)
     {
@@ -511,7 +512,7 @@ void CEquipmentShop::OnNotify(void* screen, std::uint32_t message, void* object,
     }
     if (back)
     {
-        if (!nfs::IconScrollerView(static_cast<native::IconScroller*>(screen)).IsAcceptEnabled()) return;
+        if (!nfs::IconScroller(static_cast<native::IconScroller*>(screen)).IsAcceptEnabled()) return;
         ValidateCart(found->second.car);
         if (found->second.category == abi::Category && !m_pending.empty())
         {
@@ -522,13 +523,13 @@ void CEquipmentShop::OnNotify(void* screen, std::uint32_t message, void* object,
         m_shop.NotifyCategory(screen, message, object, p1, p2);
         return;
     }
-    const nfs::IconScrollerView carousel(static_cast<native::IconScroller*>(screen));
+    const nfs::IconScroller carousel(static_cast<native::IconScroller*>(screen));
     const auto option = carousel.GetCurrentOption();
     if (!option.IsValid()) return;
     if (accept)
     {
         if (carousel.IsAcceptEnabled() && option.CanActivate() &&
-            (message == game::feng_message::PadAccept || option.GetBoundObject().GetNativeObject() == object))
+            (message == mw05::feng_message::PadAccept || option.GetBoundObject().GetNativeObject() == object))
             Activate(screen);
         return; // Never allow the native category/part purchase path.
     }
@@ -544,9 +545,9 @@ void CEquipmentShop::OnDestroy(void* screen)
     screens.erase(screen);
 }
 
-bool CPA_FASTCALL CEquipmentShop::RemoveCar(native::PlayerCarDatabase* cars, void*, std::uint32_t key, std::uint32_t flags, bool career)
+bool NFSMOD_FASTCALL CEquipmentShop::RemoveCar(native::PlayerCarDatabase* cars, void*, std::uint32_t key, std::uint32_t flags, bool career)
 {
-    using Remove = bool(CPA_THISCALL*)(native::PlayerCarDatabase*, std::uint32_t, std::uint32_t, bool);
+    using Remove = bool(NFSMOD_THISCALL*)(native::PlayerCarDatabase*, std::uint32_t, std::uint32_t, bool);
     const bool removed = reinterpret_cast<Remove>(g_pGame->pEquipmentShop->m_remove.trampoline)(cars, key, flags, career);
     if (removed) g_pGame->pEquipmentProfile->OnCarRemoved(cars, key);
     return removed;

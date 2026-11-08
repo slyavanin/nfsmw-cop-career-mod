@@ -1,12 +1,12 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "platform/atomic_pointer.hpp"
 
 
 #include <cstdint>
 
-#include "audio/speech/sound_ai.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/SoundAI.h>
 #include "audio/speech/police_report_queue.hpp"
 #include "world/world_vehicle_ref.hpp"
 

@@ -5,14 +5,14 @@
 #include "race/race_listener.hpp"
 #include "race/frontend/race_results.hpp"
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "ui/hud/ability_key_patcher.hpp"
 #include "ui/hud/police_hud.hpp"
 #include "ui/hud/hud_state.hpp"
-#include "ui/hud/hud_minimap.hpp"
-#include "ui/hud/hud_widgets.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/Hud/HudMinimap.h>
+#include <NFSMODSDK/Game.MW05/Hud/HudWidgets.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 #include "pursuit/pursuit_target.hpp"
 
 #include <cstddef>
@@ -129,7 +129,7 @@ private:
     hooks::AbilityKeyPatcher m_abilityKeyPatcher;
     CPoliceHUD m_hud;
     void* m_pendingPoliceHudManager = nullptr;
-    std::uint32_t m_pendingPoliceHudCategory = game::hud::ResourceCategory;
+    std::uint32_t m_pendingPoliceHudCategory = mw05::hud::ResourceCategory;
     bool m_policeHudDeferredLogged = false;
     HudState m_hudState;
     DWORD m_lastMinimapLogAt = 0;

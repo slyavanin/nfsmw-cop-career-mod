@@ -1,16 +1,16 @@
 #include "ui/controls/action_settings_menu.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/action_registry.hpp"
-#include "platform/mw05/action_settings_functions.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Action/ActionRegistryAbi.h>
+#include "action/action_hooks.hpp"
+#include <NFSMODSDK/Game.MW05/Action/ActionSettingsFunctionsAbi.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-namespace settings = action_settings::functions;
+namespace settings = mw05::abi::action_settings::functions;
 
-using namespace action_settings;
+using namespace mw05::abi::action_settings;
 
 template <class T>
 T& GetField(
@@ -20,7 +20,7 @@ T& GetField(
 }
 } // namespace
 
-bool ActionSettingsMenuView::AppendRow(
+bool ActionSettingsMenu::AppendRow(
     std::uint32_t labelHash, int channel) const
 {
     auto* list = static_cast<std::uint8_t*>(m_screen) + kMenuList;
@@ -37,7 +37,7 @@ bool ActionSettingsMenuView::AppendRow(
     return true;
 }
 
-void ActionSettingsMenuView::UpdateRows(
+void ActionSettingsMenu::UpdateRows(
     std::size_t count) const
 {
     auto* list = static_cast<std::uint8_t*>(m_screen) + kMenuList;
@@ -49,15 +49,15 @@ void ActionSettingsMenuView::UpdateRows(
             if (!row)
                 continue;
             settings::FormatBinding(
-                static_cast<char*>(row) + kRowText, 1, action_registry::kStockChannels + i, column == 0);
+                static_cast<char*>(row) + kRowText, 1, mw05::abi::action_registry::kStockChannels + i, column == 0);
         }
     Redraw();
 }
 
-void ActionSettingsMenuView::Redraw() const
+void ActionSettingsMenu::Redraw() const
 {
     auto* list = static_cast<std::uint8_t*>(m_screen) + kMenuList;
     auto** vtable = GetField<void**>(list, 0);
-    reinterpret_cast<void(CPA_THISCALL*)(void*)>(vtable[kMenuRedrawSlot])(list);
+    reinterpret_cast<void(NFSMOD_THISCALL*)(void*)>(vtable[kMenuRedrawSlot])(list);
 }
 } // namespace cpa::nfs

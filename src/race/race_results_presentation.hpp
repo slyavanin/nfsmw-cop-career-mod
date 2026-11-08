@@ -1,10 +1,11 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include <cstdint>
 
 #include "race/race_state.hpp"
 #include "race/police_objective_settings.hpp"
-#include "ui/hud/hud_widgets.hpp"
+#include <NFSMODSDK/Game.MW05/Hud/HudWidgets.h>
 
 namespace cpa
 {

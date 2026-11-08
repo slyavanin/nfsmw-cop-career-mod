@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "race/race_system.hpp"
 
 namespace cpa::runtime

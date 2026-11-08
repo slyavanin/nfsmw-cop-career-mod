@@ -1,22 +1,21 @@
-#include "vehicle/vehicle_interface_handles.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/VehicleInterfaceHandles.h>
 #include "platform/logger.hpp"
 #include "pursuit/pursuit_system.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "audio/sound_system.hpp"
 #include "pursuit/backup/backup_component.hpp"
 #include "career/career_system.hpp"
-#include "platform/game_memory.hpp"
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_constants.hpp"
 #include "ui/hud/hud_system.hpp"
-#include "pursuit/cop_manager.hpp"
-#include "platform/mw05/native.hpp"
-#include "pursuit/pursuit.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
 #include "pursuit/police_pursuit_intro.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "pursuit/pursuit_constants.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "race/race_system.hpp"
@@ -31,10 +30,10 @@
 namespace cpa::runtime
 {
 using nfs::CAICopManager;
-using nfs::IPursuitView;
-using nfs::ISimableView;
-using nfs::IVehicleAIView;
-using nfs::IVehicleView;
+using nfs::IPursuit;
+using nfs::ISimable;
+using nfs::IVehicleAI;
+using nfs::IVehicle;
 using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
@@ -117,7 +116,15 @@ void CPursuitSystem::SynchronizePolicePlayerPursuit(native::IVehicle* playerVehi
 {
     if (!ClearPlayerLocalOffenderPursuitLink(playerVehicle))
     {
-        NFSLogError("failed to isolate LocalPlayer from offender pursuit state");
+        static constexpr std::size_t kLineCapacity = 128;
+        char line[kLineCapacity]{};
+        wsprintfA(
+            line,
+            "failed to isolate LocalPlayer from offender pursuit state: vehicle=%p vtable=%p",
+            playerVehicle,
+            g_pGame->pPlatform->pMemory->IsReadable(playerVehicle) ? *reinterpret_cast<void**>(playerVehicle) : nullptr
+        );
+        NFSLogError(line);
         return;
     }
     native::IPursuit* nativePursuit = m_pursuit.GetRegisteredVehicle() == playerVehicle && GetRegisteredPursuit().IsValid()
@@ -394,7 +401,7 @@ void CPursuitSystem::AcceptNativePolicePlayerRegistration(
     bool nativeAddSucceeded
 )
 {
-    if (!g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, game::layout::ComObjectSize) || !g_pGame->pPlatform->
+    if (!g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, mw05::layout::ComObjectSize) || !g_pGame->pPlatform->
         pMemory->IsReadable(pursuitTask))
     {
         return;
@@ -480,16 +487,49 @@ void CPursuitSystem::OnRegisterPolicePlayerWithNewPursuitTask(
     // new-pursuit branch at 0x43EE8F. The native call is the registration;
     // this helper only synchronizes the player-side pursuit adapter.
     native::IVehicle* playerVehicle = m_pursuit.RequestInFlightVehicle();
-    if (!g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, game::layout::ComObjectSize))
+    if (!g_pGame->pPlatform->pMemory->IsReadable(playerVehicle, mw05::layout::ComObjectSize))
     {
         return;
     }
     AcceptNativePolicePlayerRegistration(pursuitTask, playerVehicle, nativeAddResult != 0u);
 }
 
+void CPursuitSystem::SuspendRuntimeIfPlayerVehicleReplaced()
+{
+    // A world can be replaced between HUD ticks without either update observing
+    // the loading state. The binding then still names the destroyed PlayerCar,
+    // whose memory may stay readable or already belong to another object. Drop
+    // the runtime flag so every hook takes its inactive path; the next HUD tick
+    // releases the old binding and prepares the current PlayerCar.
+    auto& policePlayer = g_pGame->pPlayer->GetPolicePlayer();
+    if (!ArePoliceRuntimeHooksActive() || !policePlayer.IsBound())
+    {
+        return;
+    }
+    // Build the identity as the HUD tick does, or IsSame could report a false
+    // replacement: CreateFromSimable also rejects a differing ISimable pointer.
+    const CVehicle current(g_pGame->pPlayer->GetSimable().GetVehicle().GetNativeObject());
+    if (policePlayer.IsBoundTo(current))
+    {
+        return;
+    }
+    InterlockedExchange(&m_pursuitState.m_bPoliceRuntimeActive, 0L);
+
+    static constexpr std::size_t kLineCapacity = 128;
+    char line[kLineCapacity]{};
+    wsprintfA(
+        line,
+        "police runtime suspended: PlayerCar replaced before AICopManager update: bound=%p current=%p",
+        policePlayer.GetVehicle(),
+        current.GetNativeVehicle()
+    );
+    NFSLog(line);
+}
+
 void CPursuitSystem::OnCopManagerUpdate(native::AICopManager* manager)
 {
     g_pGame->RefreshWorld();
+    SuspendRuntimeIfPlayerVehicleReplaced();
     // Remember the offender before native busted cleanup clears cop targets.
     m_targeting.ObserveRaceCopAssignments();
     const auto copManager = g_pGame->pAI->GetCopManager(manager);

@@ -1,14 +1,13 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 
-#include "platform/mw05/virtual_slots.hpp"
+#include <NFSMODSDK/Game.MW05/VirtualSlots.h>
 
 #include <array>
 #include <cstddef>
 #include <type_traits>
 
-#include "platform/calling_conventions.hpp"
 
 namespace cpa
 {
@@ -31,11 +30,11 @@ public:
     std::size_t GetActivityCount() const;
 
 private:
-    static void* CPA_THISCALL DestroyNative(PlayerAttachableAdapter* self, unsigned flags);
-    static bool CPA_THISCALL AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
-    static bool CPA_THISCALL DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
-    static bool CPA_THISCALL ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity);
-    static std::array<void*, game::slot::AttachableVirtualCount>& GetNativeVtable();
+    static void* NFSMOD_THISCALL DestroyNative(PlayerAttachableAdapter* self, unsigned flags);
+    static bool NFSMOD_THISCALL AttachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
+    static bool NFSMOD_THISCALL DetachNative(PlayerAttachableAdapter* self, native::IActivity* activity);
+    static bool NFSMOD_THISCALL ContainsNative(PlayerAttachableAdapter* self, native::IActivity* activity);
+    static std::array<void*, mw05::slot::AttachableVirtualCount>& GetNativeVtable();
 
 public:
     // Native ABI: vtable and COM owner must be the first two fields.

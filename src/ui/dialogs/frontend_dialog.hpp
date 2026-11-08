@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/frontend/frontend_listener.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include <cstdint>
 #include <functional>
 #include <string>

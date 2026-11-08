@@ -1,5 +1,6 @@
 #pragma once
-#include "career/player_car_database.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Career/PlayerCarDatabase.h>
 #include "platform/critical_section.hpp"
 #include "weapon/weapon_catalog.hpp"
 #include <array>

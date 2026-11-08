@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"
@@ -10,8 +11,8 @@
 
 namespace cpa::runtime
 {
-using nfs::GRaceStatusView;
-using nfs::IVehicleView;
+using nfs::GRaceStatus;
+using nfs::IVehicle;
 
 void TargetingComponent::ObservePoliceRacePursuitContinuation()
 {
@@ -28,7 +29,7 @@ void TargetingComponent::ObservePoliceRacePursuitContinuation()
     {
         return;
     }
-    const IVehicleView vehicle = g_pGame->pVehicles->GetSimable(targetSimable).GetVehicle();
+    const IVehicle vehicle = g_pGame->pVehicles->GetSimable(targetSimable).GetVehicle();
     if (!vehicle.IsValid())
     {
         return;
@@ -66,7 +67,7 @@ bool TargetingComponent::UpdateContinuedPursuit(
     DWORD now
 )
 {
-    const GRaceStatusView raceStatus = g_pGame->pRace->GetStatus();
+    const GRaceStatus raceStatus = g_pGame->pRace->GetStatus();
     if (!g_pGame->pWorld->IsAvailable() || !raceStatus.IsFreeroam()
         || !g_pGame->pPursuit->GetMutableContinuation().IsPending())
     {

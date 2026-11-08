@@ -1,13 +1,13 @@
 #include "pursuit/racer_heat_controller.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-#include "pursuit/perpetrator.hpp"
-#include "pursuit/pursuit.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Perpetrator.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 
 namespace cpa
 {
@@ -89,7 +89,7 @@ SRacerHeatUpdate CRacerHeatController::Synchronize(
         }
 
         const auto& vehicle = target.vehicle;
-        const nfs::IPerpetratorView perpetrator = vehicle.GetPerpetrator();
+        const nfs::IPerpetrator perpetrator = vehicle.GetPerpetrator();
         if (!perpetrator.IsValid())
         {
             ++update.m_nUnavailable;

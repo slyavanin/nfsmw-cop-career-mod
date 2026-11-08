@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "race/race_system.hpp"
 #include "platform/logger.hpp"
 #include "race/police_race_results.hpp"
@@ -32,7 +33,7 @@ void CRaceSystem::ShowPendingPostRaceResults(CHudWidgetArray& hud)
 }
 
 CRaceSystem::RaceResultPublication CRaceSystem::PublishResolvedOpponents(
-    const nfs::GRaceStatusView& raceStatus,
+    const nfs::GRaceStatus& raceStatus,
     native::ISimable* playerSimable
 )
 {
@@ -74,7 +75,7 @@ CRaceSystem::RaceResultPublication CRaceSystem::PublishResolvedOpponents(
     return publication;
 }
 
-void CRaceSystem::CommitCareerResult(const nfs::GRaceStatusView& raceStatus, bool victory)
+void CRaceSystem::CommitCareerResult(const nfs::GRaceStatus& raceStatus, bool victory)
 {
     PoliceCampaignResult campaignResult{};
     if (raceStatus.GetContext() == nfs::RaceContext::Career && g_pGame->pCareer->HasActivePoliceCareer())
@@ -142,7 +143,7 @@ void CRaceSystem::FinalizePoliceRace(native::ISimable* playerSimable, bool victo
     // finish-line function with a Simable already transitioned by
     // CommitRacerBust. The latter queues an invalid asynchronous frontend
     // operation and crashes after this function returns.
-    const nfs::GRaceStatusView raceStatus = GetStatus();
+    const nfs::GRaceStatus raceStatus = GetStatus();
     const auto publication = PublishResolvedOpponents(raceStatus, playerSimable);
     // Every victory, including a boss arrest, passes through the player
     // finish notifier to credit the native event and rival series.

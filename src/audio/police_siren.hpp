@@ -1,10 +1,10 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include <windows.h>
 
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa
 {
@@ -28,13 +28,13 @@ struct SPoliceSirenState
 {
     bool m_bMixerMuted = true;
     volatile LONG m_nBindCount = 0;
-    game::CARSFX_Siren* m_pController = nullptr;
+    mw05::CARSFX_Siren* m_pController = nullptr;
     // Attached through our creation path, but mixer setup/Initialize is pending.
-    game::CARSFX_Siren* m_pPendingInitialization = nullptr;
-    game::CARSFX_Container* m_pOwner = nullptr;
+    mw05::CARSFX_Siren* m_pPendingInitialization = nullptr;
+    mw05::CARSFX_Container* m_pOwner = nullptr;
     native::ISimable* m_pPlayerSimable = nullptr;
-    game::SirenMixerControls m_primaryMixer{};
-    game::SirenMixerControls m_activeMixer{};
+    mw05::SirenMixerControls m_primaryMixer{};
+    mw05::SirenMixerControls m_activeMixer{};
     int m_nLiveState = -1;
     DWORD m_dwModeChangedAt = 0;
     int m_nBasePitchCents = 0;
@@ -50,8 +50,8 @@ public:
 
     void Reset();
     void ResetController();
-    void RecordContainer(game::CARSFX_Container* container);
-    game::CARSFX_Container* FindContainer(const game::VehicleAudioState* state) const;
+    void RecordContainer(mw05::CARSFX_Container* container);
+    mw05::CARSFX_Container* FindContainer(const mw05::VehicleAudioState* state) const;
 
     SPoliceSirenState& GetState();
     SPoliceSirenDiagnostics& GetDiagnostics();
@@ -61,7 +61,7 @@ private:
     // FindContainer rechecks readability and the current audio-state identity.
     static constexpr unsigned MaximumRecentContainers = 256;
     volatile LONG m_containerWriteIndex = 0;
-    game::CARSFX_Container* m_recentContainers[MaximumRecentContainers]{};
+    mw05::CARSFX_Container* m_recentContainers[MaximumRecentContainers]{};
 
     SPoliceSirenState m_state;
     SPoliceSirenDiagnostics m_diagnostics;

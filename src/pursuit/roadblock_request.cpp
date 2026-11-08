@@ -1,9 +1,11 @@
 #include "pursuit/roadblock_request.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/NativeSpeech.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/AICopManager.h>
 #include "game/game.hpp"
-#include "pursuit/cop_manager.hpp"
-#include "vehicle/vehicle.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/pursuit.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/PursuitAbi.h>
 #include "platform/logger.hpp"
 
 #include <cstdio>
@@ -30,7 +32,7 @@ struct RoadblockCars final
     float nearestForwardMeters = 0.0f;
 };
 
-RoadblockCars ReadRoadblockCars(native::IPursuit* pursuit, const nfs::IVehicleView& target)
+RoadblockCars ReadRoadblockCars(native::IPursuit* pursuit, const nfs::IVehicle& target)
 {
     RoadblockCars result;
     const auto roster = nfs::CAICopManager::Get().GetPoliceVehicleRoster();
@@ -40,7 +42,7 @@ RoadblockCars ReadRoadblockCars(native::IPursuit* pursuit, const nfs::IVehicleVi
     if (!roster.IsValid()) return result;
     for (int index = 0; index < roster.GetCount(); ++index)
     {
-        const nfs::IVehicleView vehicle(roster.GetVehicle(index));
+        const nfs::IVehicle vehicle(roster.GetVehicle(index));
         if (!vehicle.IsValid()) continue;
         const auto ai = vehicle.GetAIVehiclePtr();
         if (!ai.HasGoal(nfs::AIGoal::StaticRoadBlock) &&
@@ -111,7 +113,7 @@ bool RoadblockRequest::CanReplaceCurrentBlock(native::IPursuit* pursuit) const
         (!g_pGame->pRace->IsRaceActive() ||
          g_pGame->pRace->GetRaceParameters() != m_countedRaceEvent ||
          m_countedWorldGeneration != g_pGame->pWorld->GetGeneration())) return false;
-    return game::GetField<native::IRoadBlock*>(pursuit, game::layout::PursuitCurrentRoadBlock) ==
+    return mw05::GetField<native::IRoadBlock*>(pursuit, mw05::layout::PursuitCurrentRoadBlock) ==
         m_ownedCurrentBlock;
 }
 
@@ -122,9 +124,9 @@ void RoadblockRequest::RestoreDisplacedBlock()
     {
         auto* pursuit = g_pGame->pPursuit->GetActivePursuit().GetNativeObject();
         if (pursuit && reinterpret_cast<std::uintptr_t>(pursuit) == m_ownedCurrentPursuit &&
-            !game::GetField<native::IRoadBlock*>(pursuit, game::layout::PursuitCurrentRoadBlock))
+            !mw05::GetField<native::IRoadBlock*>(pursuit, mw05::layout::PursuitCurrentRoadBlock))
         {
-            game::GetField<native::IRoadBlock*>(pursuit, game::layout::PursuitCurrentRoadBlock) =
+            mw05::GetField<native::IRoadBlock*>(pursuit, mw05::layout::PursuitCurrentRoadBlock) =
                 m_displacedBlock;
             NFSLog("equipment roadblock: previous current block restored after failed placement");
         }
@@ -149,8 +151,8 @@ RoadblockRequestResult RoadblockRequest::Begin(WorldVehicleRef source, std::uint
     const auto& hooks = g_pGame->pPlatform->GetHooks();
     if (!hooks.m_bCopManagerUpdateInstalled || !hooks.m_bPursuitSupportRequestInstalled ||
         !hooks.m_bRoadblockPlacementInstalled ||
-        !nfs::IPursuitView::CanRequestEquipmentRoadblocks()) return RoadblockRequestResult::Denied;
-    const auto target = g_pGame->pWorld->TrackVehicle(nfs::ISimableView(status.activeTarget).GetVehicle());
+        !nfs::IPursuit::CanRequestEquipmentRoadblocks()) return RoadblockRequestResult::Denied;
+    const auto target = g_pGame->pWorld->TrackVehicle(nfs::ISimable(status.activeTarget).GetVehicle());
     const auto manager = nfs::CAICopManager::Get();
     bool active = false, pending = false;
     int deployed = 0;
@@ -222,7 +224,7 @@ void RoadblockRequest::BeginManagerUpdate()
                 continue;
             }
             if (!roster.Contains(m_protectedVehicles[index])) continue;
-            const nfs::IVehicleView vehicle(m_protectedVehicles[index]);
+            const nfs::IVehicle vehicle(m_protectedVehicles[index]);
             if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed() ||
                 vehicle.GetSimable().GetHandle() != m_protectedReferences[index].handle) continue;
             m_protectedVehicles[retained] = m_protectedVehicles[index];
@@ -274,7 +276,7 @@ bool RoadblockRequest::TryConsume(native::IPursuit* pursuit, int& request)
         Finish(RoadblockRequestResult::AlreadyActive);
         return true;
     }
-    if (!nfs::IPursuitView(pursuit).ReadRoadblockState(active, pending, deployed)) return true;
+    if (!nfs::IPursuit(pursuit).ReadRoadblockState(active, pending, deployed)) return true;
     if (pending || (active && !CanReplaceCurrentBlock(pursuit)))
     {
         NFSLog(active ? "equipment roadblock: native roadblock became active before placement"
@@ -287,12 +289,12 @@ bool RoadblockRequest::TryConsume(native::IPursuit* pursuit, int& request)
         // The old AIRoadBlock stays registered with AICopManager and remains
         // attached to its cars. Only AIPursuit's single current pointer is
         // released so both native request gates can admit another placement.
-        m_displacedBlock = game::GetField<native::IRoadBlock*>(
-            pursuit, game::layout::PursuitCurrentRoadBlock);
-        game::GetField<native::IRoadBlock*>(pursuit, game::layout::PursuitCurrentRoadBlock) = nullptr;
+        m_displacedBlock = mw05::GetField<native::IRoadBlock*>(
+            pursuit, mw05::layout::PursuitCurrentRoadBlock);
+        mw05::GetField<native::IRoadBlock*>(pursuit, mw05::layout::PursuitCurrentRoadBlock) = nullptr;
         NFSLogAlways("equipment roadblock: previous block retained; current slot released");
     }
-    request = game::mw05::Pursuit::EquipmentRoadblockRequest;
+    request = mw05::abi::Pursuit::EquipmentRoadblockRequest;
     m_phase = RoadblockRequestPhase::Placing;
     NFSLogAlways("equipment roadblock: admitted by native manager; placing");
     return true;
@@ -301,12 +303,12 @@ bool RoadblockRequest::TryConsume(native::IPursuit* pursuit, int& request)
 bool RoadblockRequest::BeginPlacement(native::AICopManager* manager, native::IPursuit* pursuit, int request)
 {
     if (m_placementService || !m_inManagerUpdate || m_result != RoadblockRequestResult::Pending ||
-        m_phase != RoadblockRequestPhase::Placing || request != game::mw05::Pursuit::EquipmentRoadblockRequest ||
+        m_phase != RoadblockRequestPhase::Placing || request != mw05::abi::Pursuit::EquipmentRoadblockRequest ||
         reinterpret_cast<std::uintptr_t>(pursuit) != m_pursuitIdentity || !IsContextValid()) return false;
     const auto currentManager = nfs::CAICopManager::Get();
     if (currentManager.GetNativeObject() != manager || currentManager.GetSupportRequestPursuit() != pursuit ||
         currentManager.GetSupportRequestCount() != request) return false;
-    m_placementService = reinterpret_cast<std::uint8_t*>(manager) + game::layout::CopManagerCopInterface;
+    m_placementService = reinterpret_cast<std::uint8_t*>(manager) + offsetof(native::AICopManager, mCopInterface);
     m_placementThread = GetCurrentThreadId();
     m_placementGateCalls = 0;
     m_placementGateOverrides = 0;
@@ -319,7 +321,7 @@ bool RoadblockRequest::BeginPlacement(native::AICopManager* manager, native::IPu
     if (roster.IsValid())
         for (int index = 0; index < roster.GetCount(); ++index)
         {
-            const nfs::IVehicleView vehicle(roster.GetVehicle(index));
+            const nfs::IVehicle vehicle(roster.GetVehicle(index));
             if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed()) continue;
             if (m_activeBeforeCount == sizeof(m_activeBefore) / sizeof(m_activeBefore[0]))
             {
@@ -363,7 +365,7 @@ bool RoadblockRequest::ProtectRoadblockVehicle(native::AICopManager* manager, na
         if (m_protectedVehicles[index] == vehicle)
         {
             if (HasExpired(GetTickCount(), m_protectedVehicleExpiry[index])) return false;
-            const nfs::IVehicleView view(vehicle);
+            const nfs::IVehicle view(vehicle);
             if (!view.IsValid() || !view.IsActive() || view.IsDestroyed()) return false;
             if (view.GetSimable().GetHandle() != m_protectedReferences[index].handle) return false;
             ++m_protectedRemovals;
@@ -392,7 +394,7 @@ void RoadblockRequest::CompletePlacement(bool placed)
         if (m_beforeSnapshotComplete && roster.IsValid())
             for (int index = 0; index < roster.GetCount(); ++index)
             {
-                const nfs::IVehicleView vehicle(roster.GetVehicle(index));
+                const nfs::IVehicle vehicle(roster.GetVehicle(index));
                 if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed()) continue;
                 bool activeBefore = false;
                 for (std::uint32_t previous = 0; previous < m_activeBeforeCount; ++previous)
@@ -408,13 +410,13 @@ void RoadblockRequest::CompletePlacement(bool placed)
             (!raceEvent && (m_protectedPursuitIdentity != m_pursuitIdentity ||
                             m_protectedOperation != m_operation)))
             m_protectedVehicleCount = 0;
-        auto* placedBlock = game::GetField<native::IRoadBlock*>(
+        auto* placedBlock = mw05::GetField<native::IRoadBlock*>(
             reinterpret_cast<native::IPursuit*>(m_pursuitIdentity),
-            game::layout::PursuitCurrentRoadBlock);
+            mw05::layout::PursuitCurrentRoadBlock);
         for (std::uint32_t index = 0; index < m_placementVehicleCount; ++index)
         {
             if (m_protectedVehicleCount == sizeof(m_protectedVehicles) / sizeof(m_protectedVehicles[0])) break;
-            const auto handle = nfs::IVehicleView(m_placementVehicles[index]).GetSimable().GetHandle();
+            const auto handle = nfs::IVehicle(m_placementVehicles[index]).GetSimable().GetHandle();
             if (!handle) continue;
             m_protectedVehicles[m_protectedVehicleCount] = m_placementVehicles[index];
             m_protectedReferences[m_protectedVehicleCount] = {handle, g_pGame->pWorld->GetGeneration()};
@@ -465,7 +467,7 @@ void RoadblockRequest::CompleteManagerUpdate()
         for (std::uint32_t index = 0; roster.IsValid() && index < m_placementVehicleCount; ++index)
         {
             if (!roster.Contains(m_placementVehicles[index])) continue;
-            const nfs::IVehicleView vehicle(m_placementVehicles[index]);
+            const nfs::IVehicle vehicle(m_placementVehicles[index]);
             if (vehicle.IsActive() && !vehicle.IsDestroyed()) ++trackedActive;
         }
         const std::uint32_t now = GetTickCount();
@@ -479,8 +481,8 @@ void RoadblockRequest::CompleteManagerUpdate()
             NFSLogAlways(message);
             m_lastAppearanceLog = now;
         }
-        auto* currentBlock = game::GetField<native::IRoadBlock*>(
-            pursuit.GetNativeObject(), game::layout::PursuitCurrentRoadBlock);
+        auto* currentBlock = mw05::GetField<native::IRoadBlock*>(
+            pursuit.GetNativeObject(), mw05::layout::PursuitCurrentRoadBlock);
         if (m_postPlacementUpdates > 1 && active && currentBlock != m_displacedBlock && trackedActive > 0)
         {
             if (!m_protectedRaceEvent && m_displacedBlock)

@@ -1,11 +1,9 @@
 #include "pursuit/police_pursuit_intro.hpp"
-#include "camera/camera.hpp"
-#include "platform/mw05/pursuit_intro.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
+#include <NFSMODSDK/Game.MW05/Camera/Camera.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/PursuitIntroAbi.h>
+#include "platform/sdk.hpp"
 #include "game/game.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "world/world_vehicle_ref.hpp"
 
 #include <array>
@@ -14,24 +12,24 @@
 
 namespace cpa
 {
-using nfs::CameraAIView;
-using nfs::TrackCopCameraMoverView;
-using nfs::ScreenEffectsView;
-using nfs::IVehicleView;
-using PursuitCamera = game::mw05::PursuitCamera;
+using nfs::CameraAI;
+using nfs::TrackCopCameraMover;
+using nfs::ScreenEffects;
+using nfs::IVehicle;
+using PursuitCameraProfile = mw05::abi::PursuitCamera;
 
 namespace
 {
 // Verified against installed PE32 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 // CameraAI owns the 2.5-second TrackCop action and slow motion.
 // Screen flash is a separate native effect (ENISScreenFlash).
-constexpr std::uintptr_t kBeginImpact = PursuitCamera::BeginImpact;
+constexpr std::uintptr_t kBeginImpact = PursuitCameraProfile::BeginImpact;
 WorldVehicleRef introTarget{};
 bool installed = false;
 
-bool CPA_FASTCALL GetIntroLookAt(game::TrackCopCameraMover* mover, void*, Vector3* position)
+bool NFSMOD_FASTCALL GetIntroLookAt(native::TrackCopCameraMover* mover, void*, Vector3* position)
 {
-    const auto camera = CameraAIView::GetPlayer();
+    const auto camera = CameraAI::GetPlayer();
     if (camera.IsImpactActive() && g_pGame->pPlayer->HasPoliceRole() && introTarget.handle)
     {
         // Keep the player's camera subject intact. TrackCop separately selects
@@ -51,10 +49,10 @@ bool CPA_FASTCALL GetIntroLookAt(game::TrackCopCameraMover* mover, void*, Vector
             return false;
         }
         // Same world -> camera conversion as 475273..4752F3: (z, -x, y).
-        *position = TrackCopCameraMoverView::ConvertWorldToCameraPosition(*worldPosition);
+        *position = TrackCopCameraMover::ConvertWorldToCameraPosition(*worldPosition);
         return true;
     }
-    return TrackCopCameraMoverView(mover).FindCopPosition(position);
+    return TrackCopCameraMover(mover).FindCopPosition(position);
 }
 } // namespace
 
@@ -67,22 +65,22 @@ bool PolicePursuitIntro::Install()
     // TrackCopCameraMover::Init calls FindCopPosition(this, Vector3*), ret 4.
     // Intercept only this call; native camera subject/listeners remain untouched.
 
-    if (!GameMemory::MatchesCode(PursuitCamera::TrackCopLookAtCall, PursuitCamera::TrackCopLookAtCallSignature) || !
-        GameMemory::MatchesCode(kBeginImpact, PursuitCamera::BeginImpactSignature) || !GameMemory::MatchesCode(
-            PursuitCamera::GetScreenEffects,
-            PursuitCamera::GetScreenEffectsSignature
-        ) || !GameMemory::MatchesCode(PursuitCamera::ScreenFlash, PursuitCamera::ScreenFlashSignature))
+    if (!GameMemory::MatchesCode(PursuitCameraProfile::TrackCopLookAtCall, PursuitCameraProfile::TrackCopLookAtCallSignature) || !
+        GameMemory::MatchesCode(kBeginImpact, PursuitCameraProfile::BeginImpactSignature) || !GameMemory::MatchesCode(
+            PursuitCameraProfile::GetScreenEffects,
+            PursuitCameraProfile::GetScreenEffectsSignature
+        ) || !GameMemory::MatchesCode(PursuitCameraProfile::ScreenFlash, PursuitCameraProfile::ScreenFlashSignature))
     {
         return false;
     }
-    std::array<std::uint8_t, sizeof(PursuitCamera::TrackCopLookAtCallSignature)> patch{0xE8};
+    std::array<std::uint8_t, sizeof(PursuitCameraProfile::TrackCopLookAtCallSignature)> patch{0xE8};
     const auto displacement = static_cast<std::int32_t>(
-        reinterpret_cast<std::uintptr_t>(&GetIntroLookAt) - GameMemory::Rebase(PursuitCamera::TrackCopLookAtCall) - patch.
+        reinterpret_cast<std::uintptr_t>(&GetIntroLookAt) - GameMemory::Rebase(PursuitCameraProfile::TrackCopLookAtCall) - patch.
         size());
     std::memcpy(patch.data() + 1, &displacement, sizeof(displacement));
     if (!CodePatcher::Patch(
-        PursuitCamera::TrackCopLookAtCall,
-        PursuitCamera::TrackCopLookAtCallSignature,
+        PursuitCameraProfile::TrackCopLookAtCall,
+        PursuitCameraProfile::TrackCopLookAtCallSignature,
         patch.data(),
         patch.size(),
         false
@@ -101,12 +99,12 @@ bool PolicePursuitIntro::Start(native::IVehicle* target)
     {
         return false;
     }
-    const auto vehicle = IVehicleView(target);
+    const auto vehicle = IVehicle(target);
     if (!vehicle.IsValid() || !vehicle.IsActive() || vehicle.IsDestroyed())
     {
         return false;
     }
-    const auto camera = CameraAIView::GetPlayer();
+    const auto camera = CameraAI::GetPlayer();
     if (!camera.CanBeginImpact())
     {
         return false;
@@ -122,7 +120,7 @@ bool PolicePursuitIntro::Start(native::IVehicle* target)
         return false;
     }
     // Stock camera-flash duration at 472B59..472B69; optional visual effect.
-    ScreenEffectsView::Get().Flash(0.2f);
+    ScreenEffects::Get().Flash(0.2f);
     return true;
 }
 }

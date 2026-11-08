@@ -49,8 +49,8 @@ public:
     }
 
     nfs::VehicleList GetVehicles() const;
-    WorldVehicleRef TrackVehicle(const nfs::IVehicleView& vehicle) const;
-    nfs::IVehicleView ResolveVehicle(WorldVehicleRef reference) const;
+    WorldVehicleRef TrackVehicle(const nfs::IVehicle& vehicle) const;
+    nfs::IVehicle ResolveVehicle(WorldVehicleRef reference) const;
 
     VehiclePopulation& GetPopulation()
     {

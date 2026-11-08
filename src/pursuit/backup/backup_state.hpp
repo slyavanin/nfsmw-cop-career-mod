@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
-#include "pursuit/pursuit.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
 #include "world/world_vehicle_ref.hpp"
 
 #include <array>

@@ -1,6 +1,7 @@
+#include "platform/sdk.hpp"
 #include "race/finished_race_vehicles.hpp"
 #include "world/world_system.hpp"
-#include "platform/mw05/constants.hpp"
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 namespace cpa::runtime
 {
@@ -10,7 +11,7 @@ void FinishedRaceVehicles::Reset()
 }
 
 void FinishedRaceVehicles::ReleaseForRace(
-    const nfs::GRaceStatusView& race,
+    const nfs::GRaceStatus& race,
     CWorldSystem& world,
     hooks::VehicleForceStopOffFn releaseStop
 )
@@ -23,7 +24,7 @@ void FinishedRaceVehicles::ReleaseForRace(
             entry = {};
             if (releaseStop)
             {
-                releaseStop(vehicle.GetNativeObject(), game::vehicle_stop::ForceStop);
+                releaseStop(vehicle.GetNativeObject(), mw05::vehicle_stop::ForceStop);
             }
         }
     }
@@ -49,7 +50,7 @@ void FinishedRaceVehicles::Update(CWorldSystem& world, DWORD now, void (*log)(co
             log("finished racer queued for native despawn after 30 seconds");
             continue;
         }
-        vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
+        vehicle.ForceStopOn(mw05::vehicle_stop::ForceStop);
     }
 }
 
@@ -69,7 +70,7 @@ bool FinishedRaceVehicles::Contains(native::IVehicle* vehicle, const CWorldSyste
     return false;
 }
 
-void FinishedRaceVehicles::Stop(const nfs::ISimableView& simable, CWorldSystem& world, DWORD now)
+void FinishedRaceVehicles::Stop(const nfs::ISimable& simable, CWorldSystem& world, DWORD now)
 {
     const auto vehicle = simable.GetVehicle();
     if (!vehicle.IsValid())
@@ -90,7 +91,7 @@ void FinishedRaceVehicles::Stop(const nfs::ISimableView& simable, CWorldSystem& 
                 return;
             }
             entry = {reference, now, false};
-            vehicle.ForceStopOn(game::vehicle_stop::ForceStop);
+            vehicle.ForceStopOn(mw05::vehicle_stop::ForceStop);
             return;
         }
     }

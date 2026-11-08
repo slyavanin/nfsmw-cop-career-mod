@@ -1,0 +1,3 @@
+[submodule "NFSMODSDK"]
+	path = external/NFSMODSDK
+	url = git@gitlab.com:slyavanin/nfs-mod-sdk.git

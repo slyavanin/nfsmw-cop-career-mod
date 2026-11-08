@@ -1,11 +1,11 @@
 #pragma once
-#include "ui/feng/feng_screen_metadata.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngScreenMetadata.h>
 #include "platform/logger.hpp"
 
 #include <array>
 #include <cstdint>
 
-#include "platform/calling_conventions.hpp"
+#include "platform/sdk.hpp"
 
 namespace cpa::nfs
 {
@@ -35,18 +35,18 @@ public:
     }
 
 private:
-    using TScreenFactory = FEngScreenFactory;
-    using TAssociateFactory = native::FEngScreenMetadata*(CPA_THISCALL*)(
+    using TScreenFactory = mw05::FEngScreenFactory;
+    using TAssociateFactory = native::FEngScreenMetadata*(NFSMOD_THISCALL*)(
         native::FEngScreenMetadata* pMetadata,
         native::FEngResourceChunk* pResourceChunk
     );
-    using TInstantiateScreen = void(CPA_THISCALL*)(
+    using TInstantiateScreen = void(NFSMOD_THISCALL*)(
         native::FEngScreenMetadata* pMetadata,
         native::FrontendOwner* pFrontendOwner,
         native::FrontendScreenContext* pContext
     );
 
-    using SFactoryRecord = FEngScreenFactoryRecord;
+    using SFactoryRecord = mw05::FEngScreenFactoryRecord;
 
     struct SRegisteredAlias
     {
@@ -57,12 +57,12 @@ private:
         bool bConstructed = false;
     };
 
-    static native::FEngScreenMetadata* CPA_FASTCALL AssociateFactory(
+    static native::FEngScreenMetadata* NFSMOD_FASTCALL AssociateFactory(
         native::FEngScreenMetadata* pMetadata,
         void* pEdx,
         native::FEngResourceChunk* pResourceChunk
     );
-    static void CPA_FASTCALL InstantiateScreen(
+    static void NFSMOD_FASTCALL InstantiateScreen(
         native::FEngScreenMetadata* pMetadata,
         void* pEdx,
         native::FrontendOwner* pFrontendOwner,

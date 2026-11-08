@@ -1,9 +1,9 @@
 #pragma once
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "career/police_fleet.hpp"
 
-#include "platform/mw05/constants.hpp"
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -11,8 +11,6 @@
 
 namespace cpa::nfs
 {
-class PlayerCarDatabaseView;
-struct CareerCarContext;
 } // namespace cpa::nfs
 
 namespace cpa::career
@@ -31,10 +29,10 @@ struct PoliceFleetIssueResult final
     std::uint32_t issuedVehicleMask = 0;
     std::uint32_t unsupportedVehicleMask = 0;
     std::uint32_t failedVehicleMask = 0;
-    std::uint32_t previousCar = game::car_record::InvalidKey;
-    std::uint32_t selectedCar = game::car_record::InvalidKey;
-    std::uint32_t racerCar = game::car_record::InvalidKey;
-    std::uint32_t serviceCar = game::car_record::InvalidKey;
+    std::uint32_t previousCar = mw05::car_record::InvalidKey;
+    std::uint32_t selectedCar = mw05::car_record::InvalidKey;
+    std::uint32_t racerCar = mw05::car_record::InvalidKey;
+    std::uint32_t serviceCar = mw05::car_record::InvalidKey;
     bool profileUnavailable = false;
     bool garageCapacityBlocked = false;
     bool serviceVehicleSelected = false;
@@ -50,10 +48,10 @@ struct PoliceFleetHideResult final
     std::size_t civilianAlreadyVisible = 0;
     std::uint32_t hiddenVehicleMask = 0;
     std::uint32_t unsupportedVehicleMask = 0;
-    std::uint32_t previousCar = game::car_record::InvalidKey;
-    std::uint32_t selectedCar = game::car_record::InvalidKey;
-    std::uint32_t racerCar = game::car_record::InvalidKey;
-    std::uint32_t serviceCar = game::car_record::InvalidKey;
+    std::uint32_t previousCar = mw05::car_record::InvalidKey;
+    std::uint32_t selectedCar = mw05::car_record::InvalidKey;
+    std::uint32_t racerCar = mw05::car_record::InvalidKey;
+    std::uint32_t serviceCar = mw05::car_record::InvalidKey;
     bool profileUnavailable = false;
     bool civilianSelected = false;
 };

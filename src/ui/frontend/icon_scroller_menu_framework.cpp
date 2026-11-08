@@ -1,11 +1,11 @@
 #include "game/game.hpp"
 #include "platform/logger.hpp"
-#include "ui/controls/icon_scroller.hpp"
-#include "ui/feng/frontend_screen.hpp"
-#include "resource/texture_info.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/IconScroller.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendScreen.h>
+#include <NFSMODSDK/Game.MW05/Resource/TextureInfo.h>
 #include "ui/frontend/icon_scroller_menu_framework.hpp"
-#include "ui/feng/feng_screen_factory_table.hpp"
-#include "platform/x86.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngScreenFactoryTable.h>
+#include "platform/sdk.hpp"
 
 #include <windows.h>
 
@@ -13,16 +13,14 @@
 #include <cstdint>
 #include <cstring>
 
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-constexpr std::size_t kScreenVirtualCount = game::slot::FrontendScreenVirtualCount;
+constexpr std::size_t kScreenVirtualCount = mw05::slot::FrontendScreenVirtualCount;
 constexpr std::size_t kNotifySlot = 1u;
 constexpr std::size_t kRefreshSlot = 3u;
 constexpr std::uint32_t kMaximumOptionTraversal = 32u;
@@ -106,7 +104,7 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     }
     m_pLog = pLog;
     const char* const szPackageName = m_menus[0].descriptor.szPackageName;
-    const FEngScreenFactoryTableView table;
+    const FEngScreenFactoryTable table;
     if (!table.IsValid())
     {
         NFSLogWarning("IconScroller menu framework unavailable: factory table unreadable");
@@ -122,15 +120,15 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     }
 
     m_pPreviousFactory = *pFactoryField;
-    m_pAddOption = GameMemory::GetRebasedFunction<TAddOption>(game::address::function::IconScrollerAddOption);
+    m_pAddOption = GameMemory::GetRebasedFunction<TAddOption>(mw05::address::function::IconScrollerAddOption);
     std::uint8_t replacementNewCall[x86::RelativeBranchSize]{};
     std::uint8_t replacementRapSheetCall[x86::RelativeBranchSize]{};
     if (!GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(m_pAddOption)) || !BuildRelativeCall(
-            game::address::callsite::CareerNewAddOption,
+            mw05::address::callsite::CareerNewAddOption,
             reinterpret_cast<const void*>(&AddCareerNewOption),
             replacementNewCall
         ) || !BuildRelativeCall(
-            game::address::callsite::CareerRapSheetAddOption,
+            mw05::address::callsite::CareerRapSheetAddOption,
             reinterpret_cast<const void*>(&AddCareerNewOption),
             replacementRapSheetCall
         ))
@@ -142,8 +140,8 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     }
     s_pInstance = this;
     if (!CodePatcher::Patch(
-        game::address::callsite::CareerNewAddOption,
-        profile::kExpectedCareerNewAddOptionCall,
+        mw05::address::callsite::CareerNewAddOption,
+        mw05::profile::kExpectedCareerNewAddOptionCall,
         replacementNewCall,
         sizeof(replacementNewCall),
         false
@@ -156,16 +154,16 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
         return false;
     }
     if (!CodePatcher::Patch(
-        game::address::callsite::CareerRapSheetAddOption,
-        profile::kExpectedCareerRapSheetAddOptionCall,
+        mw05::address::callsite::CareerRapSheetAddOption,
+        mw05::profile::kExpectedCareerRapSheetAddOptionCall,
         replacementRapSheetCall,
         sizeof(replacementRapSheetCall),
         false
     ))
     {
         CodePatcher::Patch(
-            game::address::callsite::CareerNewAddOption,
-            profile::kExpectedCareerNewAddOptionCall,
+            mw05::address::callsite::CareerNewAddOption,
+            mw05::profile::kExpectedCareerNewAddOptionCall,
             replacementNewCall,
             sizeof(replacementNewCall),
             true
@@ -180,15 +178,15 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     if (!VirtualProtect(pFactoryField, sizeof(*pFactoryField), PAGE_READWRITE, &nOldProtection))
     {
         CodePatcher::Patch(
-            game::address::callsite::CareerNewAddOption,
-            profile::kExpectedCareerNewAddOptionCall,
+            mw05::address::callsite::CareerNewAddOption,
+            mw05::profile::kExpectedCareerNewAddOptionCall,
             replacementNewCall,
             sizeof(replacementNewCall),
             true
         );
         CodePatcher::Patch(
-            game::address::callsite::CareerRapSheetAddOption,
-            profile::kExpectedCareerRapSheetAddOptionCall,
+            mw05::address::callsite::CareerRapSheetAddOption,
+            mw05::profile::kExpectedCareerRapSheetAddOptionCall,
             replacementRapSheetCall,
             sizeof(replacementRapSheetCall),
             true
@@ -217,12 +215,12 @@ bool CIconScrollerMenuFramework::Install(TLog pLog)
     return true;
 }
 
-native::IconScroller* CPA_CDECL CIconScrollerMenuFramework::CreateScreen(FEngScreenConstructorData* pConstructorData)
+native::IconScroller* NFSMOD_CDECL CIconScrollerMenuFramework::CreateScreen(mw05::FEngScreenConstructorData* pConstructorData)
 {
     return s_pInstance ? s_pInstance->OnCreateScreen(pConstructorData) : nullptr;
 }
 
-std::uint32_t CPA_FASTCALL CIconScrollerMenuFramework::ReactItem(
+std::uint32_t NFSMOD_FASTCALL CIconScrollerMenuFramework::ReactItem(
     native::IconOption* pOption,
     void*,
     const char* szPackageName,
@@ -235,7 +233,7 @@ std::uint32_t CPA_FASTCALL CIconScrollerMenuFramework::ReactItem(
     return s_pInstance ? s_pInstance->OnReactItem(pOption, szPackageName, nMessage, pObject, nParam1, nParam2) : 0u;
 }
 
-void CPA_FASTCALL CIconScrollerMenuFramework::NotifyScreen(
+void NFSMOD_FASTCALL CIconScrollerMenuFramework::NotifyScreen(
     native::IconScroller* pScreen,
     void*,
     std::uint32_t nMessage,
@@ -250,7 +248,7 @@ void CPA_FASTCALL CIconScrollerMenuFramework::NotifyScreen(
     }
 }
 
-void CPA_FASTCALL CIconScrollerMenuFramework::RefreshScreen(native::IconScroller* pScreen, void*)
+void NFSMOD_FASTCALL CIconScrollerMenuFramework::RefreshScreen(native::IconScroller* pScreen, void*)
 {
     if (s_pInstance)
     {
@@ -258,7 +256,7 @@ void CPA_FASTCALL CIconScrollerMenuFramework::RefreshScreen(native::IconScroller
     }
 }
 
-void* CPA_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(
+void* NFSMOD_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(
     native::IconScroller* pScreen,
     void*,
     native::IconOption* pOption
@@ -267,14 +265,14 @@ void* CPA_FASTCALL CIconScrollerMenuFramework::AddCareerNewOption(
     return s_pInstance ? s_pInstance->OnAddCareerNewOption(pScreen, pOption) : nullptr;
 }
 
-native::IconScroller* CIconScrollerMenuFramework::OnCreateScreen(FEngScreenConstructorData* pConstructorData)
+native::IconScroller* CIconScrollerMenuFramework::OnCreateScreen(mw05::FEngScreenConstructorData* pConstructorData)
 {
     if (!m_pPreviousFactory)
     {
         return nullptr;
     }
     native::IconScroller* const pScreen = m_pPreviousFactory(pConstructorData);
-    if (!GameMemory::IsReadable(pScreen, game::layout::IconScrollerDeferredParam2 + sizeof(std::uint32_t)))
+    if (!GameMemory::IsReadable(pScreen, mw05::layout::IconScrollerDeferredParam2 + sizeof(std::uint32_t)))
     {
         return pScreen;
     }
@@ -320,7 +318,7 @@ std::uint32_t CIconScrollerMenuFramework::OnReactItem(
     }
     const std::uint32_t nItem = FindActiveItemIndex(pOption);
     bool bConsumed = false;
-    if (!m_bActivationDispatched && nMessage == game::feng_message::ButtonPressed && pItem->pDescriptor->pActivate)
+    if (!m_bActivationDispatched && nMessage == mw05::feng_message::ButtonPressed && pItem->pDescriptor->pActivate)
     {
         SAction action{};
         action.nItem = nItem;
@@ -344,7 +342,7 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
 )
 {
     if (g_pGame->pUI->pDialogs->HandleResponse(
-            FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
+            FrontendScreen(reinterpret_cast<native::FrontendScreen*>(pScreen)).GetPackageName(),
             pScreen, nMessage)) return;
 
     if (m_pActiveMenu && m_pActiveMenu->descriptor.pNotify)
@@ -353,13 +351,13 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
     }
     // IconScroller::Notify starts the exit animation before the option's
     // React callback can consume the press. Decide at the screen boundary.
-    const auto screen = IconScrollerView(pScreen);
+    const auto screen = IconScroller(pScreen);
     bool consumed = false;
     bool dispatched = false;
-    if (pScreen == m_pActiveScreen && nMessage == game::feng_message::ButtonPressed && screen.IsAcceptEnabled())
+    if (pScreen == m_pActiveScreen && nMessage == mw05::feng_message::ButtonPressed && screen.IsAcceptEnabled())
     {
         native::IconOption* option = screen.GetCurrentOption().GetNativeObject();
-        const auto optionView = IconOptionView(option);
+        const auto optionView = IconOption(option);
         auto* item = FindActiveItem(option);
         if (item && item->pDescriptor->pActivate && optionView.CanActivate()
             && optionView.GetBoundObject().GetNativeObject() == pObject)
@@ -367,7 +365,7 @@ void CIconScrollerMenuFramework::OnNotifyScreen(
             SAction action{};
             action.nItem = FindActiveItemIndex(option);
             action.pOption = option;
-            action.szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).
+            action.szPackageName = FrontendScreen(reinterpret_cast<native::FrontendScreen*>(pScreen)).
             GetPackageName();
             action.nMessage = nMessage;
             action.pObject = pObject;
@@ -407,8 +405,8 @@ void* CIconScrollerMenuFramework::OnAddCareerNewOption(native::IconScroller* pSc
         return m_pAddOption(pScreen, pOption);
     }
 
-    using TDeletingDestructor = void(CPA_THISCALL*)(void* pObject, std::uint32_t nFlags);
-    if (!GameMemory::IsReadable(pOption, game::layout::IconOptionSize))
+    using TDeletingDestructor = void(NFSMOD_THISCALL*)(void* pObject, std::uint32_t nFlags);
+    if (!GameMemory::IsReadable(pOption, mw05::layout::IconOptionSize))
     {
         return m_pAddOption(pScreen, pOption);
     }
@@ -424,11 +422,11 @@ void* CIconScrollerMenuFramework::OnAddCareerNewOption(native::IconScroller* pSc
 
 bool CIconScrollerMenuFramework::ShouldSuppressOption(native::IconOption* pOption) const
 {
-    if (!GameMemory::IsReadable(pOption, game::layout::IconOptionSize))
+    if (!GameMemory::IsReadable(pOption, mw05::layout::IconOptionSize))
     {
         return false;
     }
-    const std::uint32_t nIconHash = game::GetField<const std::uint32_t>(pOption, game::layout::IconOptionIconHash);
+    const std::uint32_t nIconHash = mw05::GetField<const std::uint32_t>(pOption, mw05::layout::IconOptionIconHash);
     for (std::uint32_t nMenu = 0u; nMenu < m_nMenuCount; ++nMenu)
     {
         const auto& menu = m_menus[nMenu];
@@ -450,8 +448,8 @@ bool CIconScrollerMenuFramework::ShouldSuppressOption(native::IconOption* pOptio
 
 bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegisteredMenu& menu)
 {
-    using TSetTexture = void(CPA_CDECL*)(void* pObject, std::uint32_t nTextureHash);
-    const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(game::address::function::FEngSetObjectTexture);
+    using TSetTexture = void(NFSMOD_CDECL*)(void* pObject, std::uint32_t nTextureHash);
+    const auto pSetTexture = GameMemory::GetRebasedFunction<TSetTexture>(mw05::address::function::FEngSetObjectTexture);
 
     m_pActiveMenu = &menu;
     m_pActiveScreen = pScreen;
@@ -469,7 +467,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegis
             continue;
         }
         native::IconOption* const pOption = FindOptionByIconHash(pScreen, descriptor.nStockIconHash);
-        if (!GameMemory::IsReadable(pOption, game::layout::IconOptionSize))
+        if (!GameMemory::IsReadable(pOption, mw05::layout::IconOptionSize))
         {
             static constexpr std::size_t kLineCapacity = 160;
             char szLine[kLineCapacity]{};
@@ -484,7 +482,7 @@ bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegis
             continue;
         }
         auto** const pVTable = *reinterpret_cast<void***>(pOption);
-        if (!GameMemory::IsReadable(pVTable, game::slot::IconOptionVirtualCount * sizeof(void*)) || !
+        if (!GameMemory::IsReadable(pVTable, mw05::slot::IconOptionVirtualCount * sizeof(void*)) || !
             GameMemory::IsExecutableAddress(pVTable[0]) || !GameMemory::IsExecutableAddress(pVTable[1]))
         {
             continue;
@@ -499,16 +497,16 @@ bool CIconScrollerMenuFramework::ApplyMenu(native::IconScroller* pScreen, SRegis
         *reinterpret_cast<void***>(pOption) = m_itemVTables[m_nActiveItemCount].data();
         ++m_nActiveItemCount;
 
-        const auto optionView = IconOptionView(pOption);
+        const auto optionView = IconOption(pOption);
         if (descriptor.nIconHash != 0u)
         {
             optionView.SetIconHash(descriptor.nIconHash);
             void* const pObject = optionView.GetBoundObject().GetNativeObject();
-            if (GameMemory::IsReadable(pObject, game::layout::FEObjectSize) && GameMemory::IsExecutableAddress(
+            if (GameMemory::IsReadable(pObject, mw05::layout::FEObjectSize) && GameMemory::IsExecutableAddress(
                     reinterpret_cast<const void*>(pSetTexture)
                 ))
             {
-                FEObjectView(static_cast<native::FEObject*>(pObject)).SetTexture(descriptor.nIconHash);
+                FEObject(static_cast<native::FEObject*>(pObject)).SetTexture(descriptor.nIconHash);
             }
         }
         if (descriptor.nLanguageHash != 0u)
@@ -570,20 +568,20 @@ void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScre
     {
         return;
     }
-    using TSetText = int(CPA_CDECL*)(const char* szPackageName, void* pText, const char* szFormat, ...);
-    using TSetNamedText = int(CPA_CDECL*)(
+    using TSetText = int(NFSMOD_CDECL*)(const char* szPackageName, void* pText, const char* szFormat, ...);
+    using TSetNamedText = int(NFSMOD_CDECL*)(
         const char* szPackageName,
         std::uint32_t nObjectHash,
         const char* szFormat,
         ...
     );
-    const auto pSetText = GameMemory::GetRebasedFunction<TSetText>(game::address::function::FEngSetFormattedText);
+    const auto pSetText = GameMemory::GetRebasedFunction<TSetText>(mw05::address::function::FEngSetFormattedText);
     const auto pSetNamedText = GameMemory::GetRebasedFunction<TSetNamedText>(
-        game::address::function::FEngSetNamedFormattedText
+        mw05::address::function::FEngSetNamedFormattedText
     );
-    const char* const szPackageName = FrontendScreenView(reinterpret_cast<native::FrontendScreen*>(pScreen)).
+    const char* const szPackageName = FrontendScreen(reinterpret_cast<native::FrontendScreen*>(pScreen)).
     GetPackageName();
-    const auto screen = IconScrollerView(pScreen);
+    const auto screen = IconScroller(pScreen);
     native::IconOption* const pCurrentOption = screen.GetCurrentOption().GetNativeObject();
     const std::uint32_t nSelectedItem = FindActiveItemIndex(pCurrentOption);
 
@@ -591,7 +589,7 @@ void CIconScrollerMenuFramework::RefreshPresentation(native::IconScroller* pScre
         GameMemory::IsExecutableAddress(reinterpret_cast<const void*>(pSetText)))
     {
         void* const pText = screen.GetPrimaryText().GetNativeObject();
-        if (GameMemory::IsReadable(pText, game::layout::FEObjectRenderState + sizeof(void*)))
+        if (GameMemory::IsReadable(pText, mw05::layout::FEObjectRenderState + sizeof(void*)))
         {
             CFEText(static_cast<native::FEText*>(pText)).SetText(
                 m_activeItems[nSelectedItem].pDescriptor->szSelectedLabel
@@ -626,7 +624,7 @@ native::IconOption* CIconScrollerMenuFramework::FindOptionByIconHash(
     std::uint32_t nIconHash
 ) const
 {
-    return IconScrollerView(pScreen).FindOptionByIconHash(nIconHash, kMaximumOptionTraversal).GetNativeObject();
+    return IconScroller(pScreen).FindOptionByIconHash(nIconHash, kMaximumOptionTraversal).GetNativeObject();
 }
 
 CIconScrollerMenuFramework::SActiveItem* CIconScrollerMenuFramework::FindActiveItem(native::IconOption* pOption)

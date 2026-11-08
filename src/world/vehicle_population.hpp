@@ -1,11 +1,12 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include <array>
 #include <cstdint>
 
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "world/world_vehicle_ref.hpp"
-#include "vehicle/car/customization/car_customization.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/CarCustomization.h>
 
 namespace cpa
 {
@@ -38,8 +39,8 @@ public:
     }
 
     WorldVehicleRef GetMilestoneRacer() const;
-    void Update(const nfs::IVehicleView& player, bool enabled, bool paused, std::uint32_t now);
-    bool KeepsVehicle(const nfs::IVehicleView& vehicle) const;
+    void Update(const nfs::IVehicle& player, bool enabled, bool paused, std::uint32_t now);
+    bool KeepsVehicle(const nfs::IVehicle& vehicle) const;
 
 private:
     enum class RacerState
@@ -72,17 +73,17 @@ private:
     };
 
     struct UpdateFrame;
-    bool PrepareUpdate(const nfs::IVehicleView& player, bool enabled, bool paused);
+    bool PrepareUpdate(const nfs::IVehicle& player, bool enabled, bool paused);
     bool EnsureNativeSupport();
     bool BeginScheduledUpdate(std::uint32_t now);
     void ResetDistanceTimers();
     void UpdateTrackedRacers(const UpdateFrame& frame);
     void UpdateTrackedRacer(Racer& entry, const UpdateFrame& frame);
-    void TryPlaceRacer(Racer& entry, const nfs::IVehicleView& vehicle, const UpdateFrame& frame);
-    void UpdateActiveRacer(Racer& entry, const nfs::IVehicleView& vehicle, const UpdateFrame& frame);
+    void TryPlaceRacer(Racer& entry, const nfs::IVehicle& vehicle, const UpdateFrame& frame);
+    void UpdateActiveRacer(Racer& entry, const nfs::IVehicle& vehicle, const UpdateFrame& frame);
     void ScheduleSpawn(const UpdateFrame& frame);
     void RetireOldestIdleRacer(const UpdateFrame& frame);
-    static bool SelectRacerModel(const nfs::IVehicleView& player, std::uint32_t& key);
+    static bool SelectRacerModel(const nfs::IVehicle& player, std::uint32_t& key);
     void CreateRacer(Racer& entry, bool requested, const UpdateFrame& frame);
 
     // A foreground assignment must not wait for ambient retirement.

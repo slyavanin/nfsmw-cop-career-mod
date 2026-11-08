@@ -1,7 +1,6 @@
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 #include "audio/speech/police_unit_sound_registration.hpp"
 
-#include "platform/game_memory.hpp"
 
 namespace cpa
 {

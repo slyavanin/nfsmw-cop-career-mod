@@ -1,11 +1,12 @@
+#include "platform/sdk.hpp"
 #include "career/frontend/police_milestones.hpp"
 #include "platform/logger.hpp"
 
 #include "game/game.hpp"
 #include "career/frontend/milestone_menu.hpp"
-#include "career/milestone.hpp"
-#include "career/game_manager.hpp"
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Career/Milestone.h>
+#include <NFSMODSDK/Game.MW05/Career/GameManager.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 
 #include <algorithm>
 #include <cmath>
@@ -38,7 +39,7 @@ std::string GetText(const char* english, const wchar_t* russian)
 {
     char buffer[1024]{};
     const auto& language = *g_pGame->pUI->pLanguage;
-    if (language.IsLanguage(game::frontend_language::Russian) && language.EncodeText(russian, buffer, sizeof(buffer)))
+    if (language.IsLanguage(mw05::frontend_language::Russian) && language.EncodeText(russian, buffer, sizeof(buffer)))
     {
         return buffer;
     }
@@ -216,12 +217,12 @@ std::uint32_t ResolveMilestoneLocation(unsigned opponentBin)
     // City access belongs to the native racer story, not the police sidecar.
     // Lower bins are later in the story; never borrow a locked city's start.
     unsigned storyBin = 0u;
-    if (!nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentBin(storyBin) || storyBin > 15u)
+    if (!nfs::FrontendDatabase::Get().GetUserProfile().ReadCurrentBin(storyBin) || storyBin > 15u)
     {
         return 0u;
     }
     opponentBin = std::max(opponentBin, storyBin);
-    const auto milestones = nfs::GManagerView::Get();
+    const auto milestones = nfs::GManager::Get();
     std::vector<std::uint32_t> events;
     const auto count = milestones.GetMilestoneCount();
     for (unsigned i = 0; i < count; ++i)
@@ -324,7 +325,7 @@ bool CanChallengeWarrant(unsigned opponentBin, bool raceWinsComplete)
         // Permit that one outstanding native rival after a failed continuation;
         // never rewrite the sidecar or grant access to a future opponent.
         unsigned storyBin = 0u;
-        if (opponentBin != state.nCurrentBin || !nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentBin(
+        if (opponentBin != state.nCurrentBin || !nfs::FrontendDatabase::Get().GetUserProfile().ReadCurrentBin(
                 storyBin
             ) || storyBin != opponentBin)
         {

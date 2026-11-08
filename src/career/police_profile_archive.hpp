@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include "career/police_career_profile.hpp"
 #include "core/serializer.hpp"
@@ -33,7 +34,7 @@ struct SLegacySidecarFile final
     std::uint8_t nClosedCases = 0u;
     std::uint16_t nCompletedOperations = 0u;
     std::uint32_t nServicePoints = 0u;
-    std::uint32_t nSelectedServiceCar = game::car_record::InvalidKey;
+    std::uint32_t nSelectedServiceCar = mw05::car_record::InvalidKey;
     std::uint32_t nChecksum = 0u;
 
     void Serialize(Serializer& ser)
@@ -63,8 +64,8 @@ struct SCarIsolationSidecarFile final
     std::uint8_t nClosedCases = 0u;
     std::uint16_t nCompletedOperations = 0u;
     std::uint32_t nServicePoints = 0u;
-    std::uint32_t nSelectedServiceCar = game::car_record::InvalidKey;
-    std::uint32_t nSelectedRacerCar = game::car_record::InvalidKey;
+    std::uint32_t nSelectedServiceCar = mw05::car_record::InvalidKey;
+    std::uint32_t nSelectedRacerCar = mw05::car_record::InvalidKey;
     std::uint32_t nChecksum = 0u;
 
     void Serialize(Serializer& ser)
@@ -95,8 +96,8 @@ struct SSidecarFile final
     std::uint8_t nClosedCases = 0u;
     std::uint16_t nCompletedOperations = 0u;
     std::uint32_t nServicePoints = 0u;
-    std::uint32_t nSelectedServiceCar = game::car_record::InvalidKey;
-    std::uint32_t nSelectedRacerCar = game::car_record::InvalidKey;
+    std::uint32_t nSelectedServiceCar = mw05::car_record::InvalidKey;
+    std::uint32_t nSelectedRacerCar = mw05::car_record::InvalidKey;
     std::uint8_t nCompletedOperationMasks[PoliceCampaignCaseCount]{};
     std::uint8_t nBestOperationRatings[PoliceCampaignCaseCount * PoliceCampaignMaximumOperationsPerCase]{};
     std::uint16_t nCompletedWarrantMask = 0u;

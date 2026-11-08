@@ -1,9 +1,7 @@
 #include "race/racer_catchup.hpp"
-#include "platform/mw05/racer_catchup.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RacerCatchupAbi.h>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 #include "game/game.hpp"
 
 #include <cstddef>
@@ -14,14 +12,14 @@ namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::RacerCatchup;
+using Profile = mw05::abi::RacerCatchup;
 // Installed PE32 SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 // These are interface-relative fields, not an assumed complete AIPerpVehicle
 // layout. GetSkill adds [IVehicleAI+760] to base skill [IVehicleAI+75C];
 // GetShortcutSkill adds [IVehicleAI+76C] to that same base. GetCatchupCheat
 // consumes the same skill pair through ICheater+40/+3C. All return in ST(0),
 // take only ECX and end with RET (409379/409381, 433429/433431, 4093DC/4093F8).
-using GetRating = float(CPA_THISCALL*)(void*);
+using GetRating = float(NFSMOD_THISCALL*)(void*);
 
 float CalculateWithoutCatchup(void* nativeInterface, std::uintptr_t address, std::size_t correctionOffset)
 {
@@ -45,17 +43,17 @@ float CalculateWithoutCatchup(void* nativeInterface, std::uintptr_t address, std
     return result;
 }
 
-float CPA_THISCALL GetSkill(void* ai)
+float NFSMOD_THISCALL GetSkill(void* ai)
 {
     return CalculateWithoutCatchup(ai, Profile::GetSkill, Profile::AiGlueSkill);
 }
 
-float CPA_THISCALL GetShortcutSkill(void* ai)
+float NFSMOD_THISCALL GetShortcutSkill(void* ai)
 {
     return CalculateWithoutCatchup(ai, Profile::GetShortcutSkill, Profile::AiGlueOutput);
 }
 
-float CPA_THISCALL GetCatchupCheat(void* cheater)
+float NFSMOD_THISCALL GetCatchupCheat(void* cheater)
 {
     return CalculateWithoutCatchup(cheater, Profile::GetCatchupCheat, Profile::CheaterGlueSkill);
 }

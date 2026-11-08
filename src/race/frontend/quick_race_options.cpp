@@ -1,11 +1,10 @@
 #include "game/game.hpp"
-#include "platform/mw05/quick_race_options.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/QuickRaceOptionsAbi.h>
 #include "race/frontend/quick_race_options.hpp"
 
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "ui/frontend/frontend_database.hpp"
-#include "platform/mw05/native.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 #include <cstring>
 
@@ -13,7 +12,7 @@ namespace cpa::nfs
 {
 namespace
 {
-namespace qr = mw05::quick_race_options;
+namespace qr = mw05::abi::quick_race_options;
 
 template <typename T>
 T ResolveNativeAddress(std::uintptr_t address)
@@ -34,7 +33,7 @@ bool CQuickRaceOptions::Install(void (*populate)(void* screen))
     }
     if (!g_pGame->pUI->pControls->InitializeMenuToggles() || !GameMemory::MatchesBytes(
             ResolveNativeAddress<const void*>(qr::SelectOption),
-            game::mw05::QuickRaceOptions::SelectOptionSignature))
+            mw05::abi::QuickRaceOptions::SelectOptionSignature))
     {
         return false;
     }
@@ -54,13 +53,13 @@ bool CQuickRaceOptions::Install(void (*populate)(void* screen))
     return true;
 }
 
-void CPA_FASTCALL CQuickRaceOptions::Select(void* screen, void*, int index)
+void NFSMOD_FASTCALL CQuickRaceOptions::Select(void* screen, void*, int index)
 {
-    if (s_instance && FrontendDatabaseView::Get().IsOfflineQuickRace())
+    if (s_instance && FrontendDatabase::Get().IsOfflineQuickRace())
     {
         s_instance->m_populate(screen);
     }
-    ResolveNativeAddress<void(CPA_THISCALL*)(void*, int)>(qr::SelectOption)(screen, index);
+    ResolveNativeAddress<void(NFSMOD_THISCALL*)(void*, int)>(qr::SelectOption)(screen, index);
 }
 
 CQuickRaceOptions* CQuickRaceOptions::s_instance = nullptr;

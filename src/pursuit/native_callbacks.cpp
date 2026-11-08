@@ -1,25 +1,26 @@
+#include "platform/sdk.hpp"
 #include "game/platform_system.hpp"
 #include "game/game.hpp"
 
 namespace cpa::runtime
 {
-using nfs::GRaceStatusView;
-using nfs::ISimableView;
-using nfs::IVehicleView;
+using nfs::GRaceStatus;
+using nfs::ISimable;
+using nfs::IVehicle;
 
 using namespace cpa::hooks;
 
-void CPA_THISCALL CPlatformSystem::HookCopManagerUpdate(native::AICopManager* manager)
+void NFSMOD_THISCALL CPlatformSystem::HookCopManagerUpdate(native::AICopManager* manager)
 {
     g_pGame->pPursuit->OnCopManagerUpdate(manager);
 }
 
-int CPA_THISCALL CPlatformSystem::HookPursuitSupportRequest(native::IPursuit* pursuit)
+int NFSMOD_THISCALL CPlatformSystem::HookPursuitSupportRequest(native::IPursuit* pursuit)
 {
     return g_pGame->pPursuit->pBackup->OnPursuitSupportRequest(pursuit);
 }
 
-bool CPA_THISCALL CPlatformSystem::HookPlaceRoadblock(
+bool NFSMOD_THISCALL CPlatformSystem::HookPlaceRoadblock(
     native::AICopManager* manager, native::IPursuit* pursuit, int request,
     const void* position, const void* placementContext)
 {
@@ -31,37 +32,37 @@ bool CPA_THISCALL CPlatformSystem::HookPlaceRoadblock(
     return placed;
 }
 
-bool CPA_THISCALL CPlatformSystem::HookVehicleSpawningEnabled(void* service, bool isDespawn)
+bool NFSMOD_THISCALL CPlatformSystem::HookVehicleSpawningEnabled(void* service, bool isDespawn)
 {
     const bool nativeResult = g_pGame->pPlatform->GetHooks().m_pVehicleSpawningEnabled(service, isDespawn);
     return g_pGame->pPursuit->pRoadblocks->AllowVehicleSpawning(service, isDespawn, nativeResult);
 }
 
-bool CPA_CDECL CPlatformSystem::KeepRoadblockCar(native::AICopManager* manager, native::IVehicle* vehicle)
+bool NFSMOD_CDECL CPlatformSystem::KeepRoadblockCar(native::AICopManager* manager, native::IVehicle* vehicle)
 {
     return g_pGame->pPursuit->pRoadblocks->ProtectRoadblockVehicle(manager, vehicle);
 }
 
-native::Attrib::Gen::pursuitlevels* CPA_THISCALL CPlatformSystem::HookContingentProfile(void* pursuitPrimary)
+native::Attrib::Gen::pursuitlevels* NFSMOD_THISCALL CPlatformSystem::HookContingentProfile(void* pursuitPrimary)
 {
     auto* pursuit = reinterpret_cast<native::IPursuit*>(
-        static_cast<std::uint8_t*>(pursuitPrimary) + game::layout::PursuitInterfaceOffset);
+        static_cast<std::uint8_t*>(pursuitPrimary) + mw05::layout::PursuitInterfaceOffset);
     return g_pGame->pPursuit->pBackup->GetContingentProfile(pursuit);
 }
 
-bool CPA_THISCALL CPlatformSystem::HookContingentUsesHeatBudget(native::IPursuit* pursuit)
+bool NFSMOD_THISCALL CPlatformSystem::HookContingentUsesHeatBudget(native::IPursuit* pursuit)
 {
     return g_pGame->pPursuit->pBackup->UsesContingentHeatBudget(pursuit);
 }
 
-const char* CPA_THISCALL CPlatformSystem::HookPursuitCopRequest(native::IPursuit* pursuit)
+const char* NFSMOD_THISCALL CPlatformSystem::HookPursuitCopRequest(native::IPursuit* pursuit)
 {
     const char* model = g_pGame->pPlatform->GetHooks().m_pPursuitCopRequest(pursuit);
     g_pGame->pPursuit->pBackup->ObserveCopRequest(pursuit, model);
     return model;
 }
 
-bool CPA_THISCALL CPlatformSystem::HookPlacePursuitCop(
+bool NFSMOD_THISCALL CPlatformSystem::HookPlacePursuitCop(
     native::AICopManager* manager,
     native::IPursuit* pursuit,
     native::IVehicle* vehicle
@@ -72,7 +73,7 @@ bool CPA_THISCALL CPlatformSystem::HookPlacePursuitCop(
     return placed;
 }
 
-void CPA_THISCALL CPlatformSystem::HookStartCopPursuit(
+void NFSMOD_THISCALL CPlatformSystem::HookStartCopPursuit(
     native::IPursuitAI* self,
     native::AITarget* requestedTarget,
     native::ISimable* requestedSimable
@@ -81,7 +82,7 @@ void CPA_THISCALL CPlatformSystem::HookStartCopPursuit(
     g_pGame->pPursuit->OnStartCopPursuit(self, requestedTarget, requestedSimable);
 }
 
-void CPA_CDECL CPlatformSystem::HookScriptSpawnCop(
+void NFSMOD_CDECL CPlatformSystem::HookScriptSpawnCop(
     void* requestedElement,
     const char* vehicleName,
     bool inPursuit,
@@ -91,7 +92,7 @@ void CPA_CDECL CPlatformSystem::HookScriptSpawnCop(
     g_pGame->pPursuit->OnScriptSpawnCop(requestedElement, vehicleName, inPursuit, roadBlock);
 }
 
-void CPA_THISCALL CPlatformSystem::HookVehicleForceStopOff(native::IVehicle* vehicle, std::uint32_t flags)
+void NFSMOD_THISCALL CPlatformSystem::HookVehicleForceStopOff(native::IVehicle* vehicle, std::uint32_t flags)
 {
     g_pGame->pPursuit->OnVehicleForceStopOff(vehicle, flags);
 }

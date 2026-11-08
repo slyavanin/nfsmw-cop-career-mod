@@ -1,11 +1,12 @@
 #pragma once
-#include "vehicle/vehicle_instance.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/VehicleInstance.h>
 
 #include "player/police_player_types.hpp"
 
 #include <windows.h>
 
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "player/player_attachable.hpp"
 #include "player/player_pursuit_ai.hpp"
 
@@ -28,11 +29,11 @@ public:
     bool IsBound() const;
     bool IsBoundTo(const CVehicle& vehicle) const;
 
-    NFSPluginSDK::MW05::ISimable* GetSimable() const;
-    NFSPluginSDK::MW05::IVehicle* GetVehicle() const;
+    native::ISimable* GetSimable() const;
+    native::IVehicle* GetVehicle() const;
     native::SimObject* GetAIObject() const;
     const CVehicle& GetTransport() const { return m_vehicle; }
-    nfs::IVehicleAIView GetVehicleAI() const;
+    nfs::IVehicleAI GetVehicleAI() const;
     void SetAIObject(native::SimObject* pAIObject);
 
     PlayerPursuitAiAdapter& GetPursuitAI();

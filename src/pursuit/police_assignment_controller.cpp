@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "pursuit/police_assignment_controller.hpp"
 #include "platform/logger.hpp"
 #include "pursuit/targeting_component.hpp"

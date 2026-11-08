@@ -1,7 +1,8 @@
+#include "platform/sdk.hpp"
 #include "weapon/weapon_system.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"
-#include "ui/frontend/frontend_database.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 #include <cstdio>
 
 namespace cpa
@@ -12,7 +13,7 @@ WeaponTier GetPlayerEquipmentTier(EquipmentId id)
 {
     std::uint32_t key = 0;
     EquipmentCar car{};
-    if (!nfs::FrontendDatabaseView::Get().GetUserProfile().ReadCurrentCar(key) ||
+    if (!nfs::FrontendDatabase::Get().GetUserProfile().ReadCurrentCar(key) ||
         !g_pGame->pEquipmentProfile->Capture(key, car)) return WeaponTier::None;
     return g_pGame->pEquipmentProfile->GetTier(car, id);
 }

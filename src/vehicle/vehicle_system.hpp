@@ -1,6 +1,7 @@
 #pragma once
+#include "platform/sdk.hpp"
 
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 
 namespace cpa::nfs
 {
@@ -8,24 +9,24 @@ namespace cpa::nfs
 class CVehicleSystem final
 {
 public:
-    ISimableView GetSimable(native::ISimable* object) const
+    ISimable GetSimable(native::ISimable* object) const
     {
-        return ISimableView(object);
+        return ISimable(object);
     }
 
-    IVehicleView GetVehicle(native::IVehicle* object) const
+    IVehicle GetVehicle(native::IVehicle* object) const
     {
-        return IVehicleView(object);
+        return IVehicle(object);
     }
 
-    IVehicleView FindVehicle(const ISimableView& simable) const
+    IVehicle FindVehicle(const ISimable& simable) const
     {
-        return IVehicleView::Find(simable);
+        return IVehicle::Find(simable);
     }
 
     bool IsPoliceName(const char* name) const
     {
-        return IVehicleView::IsPoliceName(name);
+        return IVehicle::IsPoliceName(name);
     }
 };
 } // namespace cpa::nfs

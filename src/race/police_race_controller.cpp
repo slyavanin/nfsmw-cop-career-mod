@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "race/police_race_controller.hpp"
 #include <algorithm>
 

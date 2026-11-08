@@ -1,7 +1,8 @@
 #include "pursuit/pursuit_system.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
+#include "vehicle/vehicle_text.hpp"
 
 #include "audio/sound_system.hpp"
 #include "audio/audio_constants.hpp"
@@ -12,14 +13,14 @@
 #include "game/game_hooks.hpp"
 #include "game/police_hook_state.hpp"
 #include "ui/hud/hud_system.hpp"
-#include "platform/mw05/native.hpp"
-#include "pursuit/perpetrator.hpp"
-#include "pursuit/pursuit.hpp"
-#include "race/race_status.hpp"
-#include "race/racer_drive_task.hpp"
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/Perpetrator.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
+#include <NFSMODSDK/Game.MW05/Race/RacerDriveTask.h>
 #include "race/racer_tire_damage.hpp"
-#include "vehicle/vehicle.hpp"
-#include "pursuit/racer_bust_state.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/RacerBustState.h>
 #include "pursuit/pursuit_constants.hpp"
 #include "pursuit/targeting_component.hpp"
 #include "pursuit/pursuit_target.hpp"
@@ -35,19 +36,19 @@
 namespace cpa::runtime
 {
 using PursuitTargetContext = PursuitTarget;
-using nfs::GRaceStatusView;
-using nfs::IPursuitView;
-using nfs::ISimableView;
-using nfs::IVehicleView;
+using nfs::GRaceStatus;
+using nfs::IPursuit;
+using nfs::ISimable;
+using nfs::IVehicle;
 using nfs::PursuitStatus;
 
 using namespace cpa::hooks;
 
 namespace
 {
-bool CommitRacerBust(const IVehicleView& vehicle)
+bool CommitRacerBust(const IVehicle& vehicle)
 {
-    const auto state = nfs::IRacerBustStateView::Find(vehicle);
+    const auto state = nfs::IRacerBustState::Find(vehicle);
     if (!state.CanCommit())
     {
         return false;
@@ -68,7 +69,7 @@ void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint3
     g_pGame->RefreshWorld();
     if (g_pGame->pRace->IsStoppedFinishedVehicle(vehicle))
     {
-        flags &= ~game::vehicle_stop::ForceStop;
+        flags &= ~mw05::vehicle_stop::ForceStop;
     }
     for (int i = 0; i < m_targeting.m_targets.GetTargetCount(); ++i)
     {
@@ -77,7 +78,7 @@ void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint3
         {
             // Native AI cleanup may release the stop on every update.
             // Preserve arrest bits, but allow other stop owners to release theirs.
-            flags &= ~game::vehicle_stop::ArrestedFreeRoam;
+            flags &= ~mw05::vehicle_stop::ArrestedFreeRoam;
             break;
         }
     }
@@ -87,7 +88,7 @@ void CPursuitSystem::OnVehicleForceStopOff(native::IVehicle* vehicle, std::uint3
 void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
 {
     g_pGame->RefreshWorld();
-    const nfs::RacerDriveTaskView driveTask(task);
+    const nfs::RacerDriveTask driveTask(task);
     if (driveTask.IsValid())
     {
         native::IVehicle* vehicle = driveTask.GetVehicle();
@@ -138,7 +139,7 @@ void CPursuitSystem::OnRacerDriveTaskUpdate(void* task, float dt)
     // Physics-mode changes can replace that body and its suspension interfaces.
     if (driveTask.IsValid())
     {
-        nfs::RacerTireDamage::Update(nfs::IVehicleView(driveTask.GetVehicle()));
+        nfs::RacerTireDamage::Update(nfs::IVehicle(driveTask.GetVehicle()));
     }
 }
 
@@ -152,7 +153,7 @@ void CPursuitSystem::ResetBustedAiStopState()
 
 void CPursuitSystem::FormatPoliceTargetLabel(const PursuitTargetContext& target, char* text, std::size_t size)
 {
-    const char* name = target.vehicle.GetDisplayName();
+    const char* name = nfs::GetVehicleDisplayName(target.vehicle);
     if (!name || !*name)
     {
         name = "RACER";
@@ -190,7 +191,7 @@ void CPursuitSystem::EnforceFreeRoamArrests(DWORD now)
             }
             target.despawnRequested = false;
         }
-        if (!nfs::IVehicleView(target.vehicle.GetNativeVehicle()).ForceStopOn(game::vehicle_stop::ArrestedFreeRoam))
+        if (!nfs::IVehicle(target.vehicle.GetNativeVehicle()).ForceStopOn(mw05::vehicle_stop::ArrestedFreeRoam))
         {
             continue;
         }
@@ -229,7 +230,7 @@ void CPursuitSystem::RecordPlayerArrest(const PursuitTargetContext& target, floa
     PoliceArrestEvent event{};
     event.target = target.worldVehicle;
     event.heat = heat;
-    const char* displayName = target.vehicle.GetDisplayName();
+    const char* displayName = nfs::GetVehicleDisplayName(target.vehicle);
     lstrcpynA(event.displayName, displayName && *displayName ? displayName : "RACER", sizeof(event.displayName));
     event.awardedExperience = g_pGame->pCareer->pGarage->RecordCurrentVehicleArrest(heat);
     const auto race = g_pGame->pRace->GetStatus();
@@ -362,7 +363,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
     {
         if (target->source != EPursuitTargetSource::FreeRoam)
         {
-            nfs::IVehicleView(target->vehicle.GetNativeVehicle()).ForceStopOn();
+            nfs::IVehicle(target->vehicle.GetNativeVehicle()).ForceStopOn();
             return;
         }
         const bool firstLatch = !target->arrestedInFreeRoam;
@@ -414,7 +415,7 @@ void CPursuitSystem::UpdateBustedAiRacerControl(DWORD now, bool debugArrest)
         target->actionableViolation = false;
     }
     EnforceFreeRoamArrests(now);
-    const nfs::IVehicleView racerVehicle(target->vehicle.GetNativeVehicle());
+    const nfs::IVehicle racerVehicle(target->vehicle.GetNativeVehicle());
     // CommitRacerBust can detach the native offender synchronously. Retain
     // the terminal radio state before that transition, as in free roam.
     g_pGame->pSound->SynchronizePoliceRadioContext();

@@ -1,46 +1,45 @@
 #pragma once
+#include "core/vector3.hpp"
 
-#include "platform/mw05/types.hpp"
-#include "pursuit/pursuit_ai.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/PursuitAI.h>
 
 #include <windows.h>
 
 #include <cstdint>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/mw05/native.hpp"
+#include <NFSMODSDK/Game.MW05/MW05.h>
 
 namespace cpa
 {
-struct Vector3;
 }
 
 namespace cpa::hooks
 {
-using VehicleForceStopOffFn = void(CPA_THISCALL*)(native::IVehicle*, std::uint32_t);
+using VehicleForceStopOffFn = void(NFSMOD_THISCALL*)(native::IVehicle*, std::uint32_t);
 
-using StartCopPursuitFn = nfs::IPursuitAIView::StartPursuitFunction;
-using GetInterfaceHandleFn = void*(CPA_CDECL*)();
-using FindInterfaceFn = void*(CPA_THISCALL*)(void*, void*);
-using KnockoutRacerFn = void(CPA_CDECL*)(native::ISimable*);
-using NotifyRaceFinishedFn = int(CPA_CDECL*)(native::ISimable*);
-using HudTickFn = void(CPA_THISCALL*)(native::HudWidgetArray*, std::uint32_t, std::uint32_t);
-using FEngLoadPackageFn = void*(CPA_THISCALL*)(void*, const char*, std::uint32_t);
-using FEPackageStartupFn = bool(CPA_THISCALL*)(void*, void*);
-using CarSelectRefreshFn = void(CPA_THISCALL*)(void*);
-using CarSelectNotifyFn = void(CPA_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
-using MinimapTickFn = void(CPA_THISCALL*)(native::HudMinimap*, void*);
-using BuildVehicleAudioSnapshotFn = bool(CPA_THISCALL*)(
-    game::ActiveVehicleAudioComponent*,
-    game::VehicleAudioSnapshot*
+using StartCopPursuitFn = nfs::IPursuitAI::StartPursuitFunction;
+using GetInterfaceHandleFn = void*(NFSMOD_CDECL*)();
+using FindInterfaceFn = void*(NFSMOD_THISCALL*)(void*, void*);
+using KnockoutRacerFn = void(NFSMOD_CDECL*)(native::ISimable*);
+using NotifyRaceFinishedFn = int(NFSMOD_CDECL*)(native::ISimable*);
+using HudTickFn = void(NFSMOD_THISCALL*)(native::HudWidgetArray*, std::uint32_t, std::uint32_t);
+using FEngLoadPackageFn = void*(NFSMOD_THISCALL*)(void*, const char*, std::uint32_t);
+using FEPackageStartupFn = bool(NFSMOD_THISCALL*)(void*, void*);
+using CarSelectRefreshFn = void(NFSMOD_THISCALL*)(void*);
+using CarSelectNotifyFn = void(NFSMOD_THISCALL*)(void*, std::uint32_t, void*, std::uint32_t, std::uint32_t);
+using MinimapTickFn = void(NFSMOD_THISCALL*)(native::HudMinimap*, void*);
+using BuildVehicleAudioSnapshotFn = bool(NFSMOD_THISCALL*)(
+    mw05::ActiveVehicleAudioComponent*,
+    mw05::VehicleAudioSnapshot*
 );
-using CarSfxBindFn = void(CPA_THISCALL*)(void*, void*);
-using CreateCarSfxSirenFn = void*(CPA_CDECL*)(int);
-using InitializeCarSfxContainerFn = void(CPA_THISCALL*)(void*, std::uint32_t);
-using AssignDefaultCarSfxMixersFn = void(CPA_THISCALL*)(void*);
-using SetSoundControlFlagFn = void(CPA_CDECL*)(int, int, int);
-using SetUiObjectColorFn = void(CPA_CDECL*)(void*, std::uint32_t);
-using GenericMessageFn = void(CPA_THISCALL*)(
+using CarSfxBindFn = void(NFSMOD_THISCALL*)(void*, void*);
+using CreateCarSfxSirenFn = void*(NFSMOD_CDECL*)(int);
+using InitializeCarSfxContainerFn = void(NFSMOD_THISCALL*)(void*, std::uint32_t);
+using AssignDefaultCarSfxMixersFn = void(NFSMOD_THISCALL*)(void*);
+using SetSoundControlFlagFn = void(NFSMOD_CDECL*)(int, int, int);
+using SetUiObjectColorFn = void(NFSMOD_CDECL*)(void*, std::uint32_t);
+using GenericMessageFn = void(NFSMOD_THISCALL*)(
     void*,
     const char*,
     bool,
@@ -49,20 +48,20 @@ using GenericMessageFn = void(CPA_THISCALL*)(
     std::uint32_t,
     std::uint32_t
 );
-using ScriptSpawnCopFn = void(CPA_CDECL*)(void*, const char*, bool, bool);
-using CopManagerUpdateFn = void(CPA_THISCALL*)(native::AICopManager*);
-using PursuitCopRequestFn = const char*(CPA_THISCALL*)(native::IPursuit*);
-using PlacePursuitCopFn = bool(CPA_THISCALL*)(native::AICopManager*, native::IPursuit*, native::IVehicle*);
-using PursuitSupportRequestFn = int(CPA_THISCALL*)(native::IPursuit*);
-using PlaceRoadblockFn = bool(CPA_THISCALL*)(native::AICopManager*, native::IPursuit*, int, const void*, const void*);
-using VehicleSpawningEnabledFn = bool(CPA_THISCALL*)(void*, bool);
-using KeepRoadblockCarFn = bool(CPA_CDECL*)(native::AICopManager*, native::IVehicle*);
-using SoundAiSyncPursuitFn = void(CPA_THISCALL*)(native::SoundAI*);
-using SoundAiUpdatePoliceVehiclesFn = void(CPA_THISCALL*)(native::SoundAI*);
-using MusicFlowSetControlFn = void(CPA_THISCALL*)(native::MusicFlow*, const void*);
-using MusicFlowStopInteractiveFn = void(CPA_THISCALL*)(native::MusicFlow*);
-using MusicFlowStartLicensedFn = void(CPA_THISCALL*)(native::MusicFlow*, std::uint32_t);
-using EaxCopLostVisualFn = void(CPA_THISCALL*)(native::EAXCop*);
-using CopSpawnServiceResetFn = void(CPA_THISCALL*)(void*, bool);
-using CopSpawnServiceEnqueueFn = void(CPA_THISCALL*)(void*, const Vector3*, const Vector3*, const char*, bool, bool);
+using ScriptSpawnCopFn = void(NFSMOD_CDECL*)(void*, const char*, bool, bool);
+using CopManagerUpdateFn = void(NFSMOD_THISCALL*)(native::AICopManager*);
+using PursuitCopRequestFn = const char*(NFSMOD_THISCALL*)(native::IPursuit*);
+using PlacePursuitCopFn = bool(NFSMOD_THISCALL*)(native::AICopManager*, native::IPursuit*, native::IVehicle*);
+using PursuitSupportRequestFn = int(NFSMOD_THISCALL*)(native::IPursuit*);
+using PlaceRoadblockFn = bool(NFSMOD_THISCALL*)(native::AICopManager*, native::IPursuit*, int, const void*, const void*);
+using VehicleSpawningEnabledFn = bool(NFSMOD_THISCALL*)(void*, bool);
+using KeepRoadblockCarFn = bool(NFSMOD_CDECL*)(native::AICopManager*, native::IVehicle*);
+using SoundAiSyncPursuitFn = void(NFSMOD_THISCALL*)(native::SoundAI*);
+using SoundAiUpdatePoliceVehiclesFn = void(NFSMOD_THISCALL*)(native::SoundAI*);
+using MusicFlowSetControlFn = void(NFSMOD_THISCALL*)(native::MusicFlow*, const void*);
+using MusicFlowStopInteractiveFn = void(NFSMOD_THISCALL*)(native::MusicFlow*);
+using MusicFlowStartLicensedFn = void(NFSMOD_THISCALL*)(native::MusicFlow*, std::uint32_t);
+using EaxCopLostVisualFn = void(NFSMOD_THISCALL*)(native::EAXCop*);
+using CopSpawnServiceResetFn = void(NFSMOD_THISCALL*)(void*, bool);
+using CopSpawnServiceEnqueueFn = void(NFSMOD_THISCALL*)(void*, const Vector3*, const Vector3*, const char*, bool, bool);
 } // namespace cpa::hooks

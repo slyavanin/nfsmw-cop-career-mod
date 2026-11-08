@@ -1,9 +1,9 @@
 #pragma once
 
-#include "platform/mw05/types.hpp"
+#include "platform/sdk.hpp"
 
 #include "pursuit/backup/backup_state.hpp"
-#include "pursuit/cop_manager.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -39,8 +39,8 @@ private:
     };
 
     ObservationContext RefreshObservationContext();
-    void ObserveParticipants(const nfs::IPursuitView& pursuit, bool baseline);
-    void LogNativeSpawnResult(const CAICopManager& manager, const nfs::IPursuitView& pursuit);
+    void ObserveParticipants(const nfs::IPursuit& pursuit, bool baseline);
+    void LogNativeSpawnResult(const CAICopManager& manager, const nfs::IPursuit& pursuit);
     BackupState m_backupState;
 };
 } // namespace cpa::runtime

@@ -1,21 +1,20 @@
 #include "vehicle/vehicle_suspension.hpp"
-#include "vehicle/vehicle.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/vehicle_suspension.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/VehicleSuspensionAbi.h>
 
 namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::VehicleSuspension;
-using Set = void(CPA_THISCALL*)(void*, std::uint32_t, std::uint32_t);
-using Remove = void(CPA_THISCALL*)(void*, std::uint32_t);
-using Commit = void(CPA_THISCALL*)(void*);
+using Profile = mw05::abi::VehicleSuspension;
+using Set = void(NFSMOD_THISCALL*)(void*, std::uint32_t, std::uint32_t);
+using Remove = void(NFSMOD_THISCALL*)(void*, std::uint32_t);
+using Commit = void(NFSMOD_THISCALL*)(void*);
 
 std::uint32_t Hash(const char* name)
 {
-    return GameMemory::GetRebasedFunction<std::uint32_t(CPA_CDECL*)(const char*)>(Profile::Hash)(name);
+    return GameMemory::GetRebasedFunction<std::uint32_t(NFSMOD_CDECL*)(const char*)>(Profile::Hash)(name);
 }
 
 bool Validate(void* vehicle)
@@ -72,7 +71,7 @@ bool ReadOverride(void* vehicle, bool& present, std::uint32_t& key)
 bool ReadBehavior(void* vehicle, std::uint32_t& key)
 {
     const auto kind = Kind();
-    using Get = void*(CPA_THISCALL*)(void*, const std::uint32_t*);
+    using Get = void*(NFSMOD_THISCALL*)(void*, const std::uint32_t*);
     auto* primary = static_cast<std::uint8_t*>(vehicle) - Profile::VehicleInterface;
     auto* behavior = static_cast<std::uint8_t*>(
         GameMemory::GetRebasedFunction<Get>(Profile::GetBehavior)(primary, &kind));
@@ -93,7 +92,7 @@ bool VehicleSuspension::IsAvailable()
         GameMemory::IsReadable(reinterpret_cast<void*>(GameMemory::Rebase(Profile::SuspensionKind)));
 }
 
-bool VehicleSuspension::EnableTireDamage(const IVehicleView& vehicle, TireSuspensionOverride& state)
+bool VehicleSuspension::EnableTireDamage(const IVehicle& vehicle, TireSuspensionOverride& state)
 {
     auto* native = vehicle.GetNativeObject();
     bool present = false;
@@ -116,7 +115,7 @@ bool VehicleSuspension::EnableTireDamage(const IVehicleView& vehicle, TireSuspen
     return ReadBehavior(native, current) && current == racer;
 }
 
-bool VehicleSuspension::Restore(const IVehicleView& vehicle, TireSuspensionOverride& state)
+bool VehicleSuspension::Restore(const IVehicle& vehicle, TireSuspensionOverride& state)
 {
     if (!state.owned)
         return true;

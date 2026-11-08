@@ -7,10 +7,10 @@ namespace cpa::nfs
 {
 // Borrows a live controls screen during its native callback. Entrypoints must
 // have been validated by InstallActionSettings before using this adapter.
-class ActionSettingsMenuView final
+class ActionSettingsMenu final
 {
 public:
-    explicit ActionSettingsMenuView(
+    explicit ActionSettingsMenu(
         void* screen) :
         m_screen(screen)
     {

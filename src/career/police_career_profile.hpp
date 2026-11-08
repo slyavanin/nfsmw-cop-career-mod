@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/sdk.hpp"
 #include "career/native_profile_files.hpp"
 #include "platform/logger.hpp"
 
@@ -10,7 +11,7 @@
 #include "platform/critical_section.hpp"
 #include "career/phone.hpp"
 
-#include "platform/mw05/constants.hpp"
+#include <NFSMODSDK/Game.MW05/Constants.h>
 
 #include <windows.h>
 
@@ -40,7 +41,7 @@ public:
 
     struct SVehicleArrests final
     {
-        std::uint32_t key = game::car_record::InvalidKey;
+        std::uint32_t key = mw05::car_record::InvalidKey;
         std::uint32_t count = 0u;
 
         void Serialize(Serializer& ser)
@@ -76,11 +77,11 @@ public:
             return PoliceCareerProgression::GetRankForExperience(nExperience).entryBin;
         }
 
-        std::uint32_t nSelectedServiceCar = game::car_record::InvalidKey;
+        std::uint32_t nSelectedServiceCar = mw05::car_record::InvalidKey;
         // UserProfile::CurrentCar is shared by both branches. Keep the last
         // racer key here while Police Career temporarily owns that native
         // field, so returning to Career restores the exact purchased car.
-        std::uint32_t nSelectedRacerCar = game::car_record::InvalidKey;
+        std::uint32_t nSelectedRacerCar = mw05::car_record::InvalidKey;
         // Bit zero is the starter cruiser and is considered acknowledged.
         // Later bits are queued exactly when their career threshold is
         // crossed and survive until the native OK dialog is constructed.

@@ -1,5 +1,6 @@
 #pragma once
-#include "audio/speech/police_speech_events.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Audio/PoliceSpeechEvents.h>
 #include <array>
 #include <cstdint>
 

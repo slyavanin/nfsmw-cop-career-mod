@@ -1,10 +1,8 @@
-#include "physics/rigid_vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Physics/RigidVehicle.h>
 #include "race/racer_recovery.hpp"
-#include "platform/mw05/racer_recovery.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RacerRecoveryAbi.h>
 
-#include "platform/calling_conventions.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
+#include "platform/sdk.hpp"
 #include "game/game.hpp"
 #include "pursuit/targeting_component.hpp"
 
@@ -16,7 +14,7 @@ namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::RacerRecovery;
+using Profile = mw05::abi::RacerRecovery;
 // speed.exe SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 // AIPursuit::OnTask resolves IRBVehicle through 40E6C0, then calls slot 5
 // at 444477. Only FromManualReset (1) enters the stock recovery branch.
@@ -31,11 +29,11 @@ constexpr float kOneSecondMultiplier = 20.0f;
 // this getter returns. Every query resets it, including ordinary player races.
 float recoveryMultiplier = kStockMultiplier;
 
-int CPA_FASTCALL GetRecoveryForArrest(native::IRigidVehicle* rigidVehicle, void*)
+int NFSMOD_FASTCALL GetRecoveryForArrest(native::IRigidVehicle* rigidVehicle, void*)
 {
     recoveryMultiplier = kStockMultiplier;
     int state = 0;
-    if (!IRigidVehicleView(rigidVehicle).ReadInvulnerability(state))
+    if (!IRigidVehicle(rigidVehicle).ReadInvulnerability(state))
     {
         return 0;
     }
@@ -59,7 +57,7 @@ int CPA_FASTCALL GetRecoveryForArrest(native::IRigidVehicle* rigidVehicle, void*
         {
             continue;
         }
-        if (IRigidVehicleView::Find(nfs::IVehicleView(vehicle.GetNativeVehicle())).GetNativeObject() != rigidVehicle)
+        if (IRigidVehicle::Find(nfs::IVehicle(vehicle.GetNativeVehicle())).GetNativeObject() != rigidVehicle)
         {
             continue;
         }

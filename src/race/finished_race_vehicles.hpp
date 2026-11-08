@@ -1,9 +1,10 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include "world/world_vehicle_ref.hpp"
 #include "race/race_constants.hpp"
-#include "race/race_status.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "game/game_hooks.hpp"
 
 #include <array>
@@ -21,11 +22,11 @@ class FinishedRaceVehicles final
 public:
     void Reset();
     void ReleaseForRace(
-        const nfs::GRaceStatusView& race,
+        const nfs::GRaceStatus& race,
         CWorldSystem& world,
         hooks::VehicleForceStopOffFn releaseStop
     );
-    void Stop(const nfs::ISimableView& simable, CWorldSystem& world, DWORD now);
+    void Stop(const nfs::ISimable& simable, CWorldSystem& world, DWORD now);
     void Update(CWorldSystem& world, DWORD now, void (*log)(const char*));
     bool Contains(native::IVehicle* vehicle, const CWorldSystem& world) const;
 

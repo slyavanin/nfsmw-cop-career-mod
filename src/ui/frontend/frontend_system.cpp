@@ -1,7 +1,8 @@
+#include "platform/sdk.hpp"
 #include "ui/frontend/frontend_system.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"
-#include "ui/feng/feng_package.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
 #include "ui/hud/race_hud.hpp"
 
 namespace cpa
@@ -56,9 +57,9 @@ bool CFrontendSystem::IsServiceScreenActive()
 
 bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
 {
-    if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
+    if (g_pGame->pPlatform->pMemory->IsReadable(package, mw05::layout::FEPackageName + sizeof(const char*)))
     {
-        const char* name = game::GetField<const char*>(package, game::layout::FEPackageName);
+        const char* name = mw05::GetField<const char*>(package, mw05::layout::FEPackageName);
         if (g_pGame->pPlatform->pMemory->IsReadable(name, 32) && IsServicePackage(name))
         {
             // The service frontend may stop HUD ticks immediately on entry.
@@ -74,9 +75,9 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
             }
         }
     }
-    if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
+    if (g_pGame->pPlatform->pMemory->IsReadable(package, mw05::layout::FEPackageName + sizeof(const char*)))
     {
-        const char* packageName = game::GetField<const char*>(package, game::layout::FEPackageName);
+        const char* packageName = mw05::GetField<const char*>(package, mw05::layout::FEPackageName);
         if (g_pGame->pPlatform->pMemory->IsReadable(packageName, sizeof("MainMenu.fng")) && lstrcmpiA(
                 packageName,
                 "MainMenu.fng"
@@ -102,9 +103,9 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
         }
     }
     g_pGame->pCareer->PrepareCarList(package);
-    if (g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
+    if (g_pGame->pPlatform->pMemory->IsReadable(package, mw05::layout::FEPackageName + sizeof(const char*)))
     {
-        const auto* name = game::GetField<const char*>(package, game::layout::FEPackageName);
+        const auto* name = mw05::GetField<const char*>(package, mw05::layout::FEPackageName);
         if (g_pGame->pPlatform->pMemory->IsReadable(name, sizeof("Car_Select.fng")))
         {
             m_listeners.NotifyListeners(
@@ -118,9 +119,9 @@ bool CFrontendSystem::OnPackageStartup(void* package, void* gameInterface)
     const bool started = g_pGame->pPlatform->GetHooks().m_pFEPackageStartup
                              ? g_pGame->pPlatform->GetHooks().m_pFEPackageStartup(package, gameInterface)
                              : false;
-    if (started && g_pGame->pPlatform->pMemory->IsReadable(package, game::layout::FEPackageName + sizeof(const char*)))
+    if (started && g_pGame->pPlatform->pMemory->IsReadable(package, mw05::layout::FEPackageName + sizeof(const char*)))
     {
-        const auto* name = game::GetField<const char*>(package, game::layout::FEPackageName);
+        const auto* name = mw05::GetField<const char*>(package, mw05::layout::FEPackageName);
         if (g_pGame->pPlatform->pMemory->IsReadable(name, sizeof("Car_Select.fng")))
         {
             m_listeners.NotifyListeners(

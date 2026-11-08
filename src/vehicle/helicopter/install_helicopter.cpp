@@ -1,11 +1,9 @@
-#include "vehicle/helicopter/helicopter.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/Helicopter.h>
 #include "platform/logger.hpp"
 #include "game/game_hook_installer.hpp"
-#include "platform/mw05/helicopter_hooks.hpp"
-#include "platform/mw05/addresses.hpp"
-#include "platform/code_patch.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/calling_conventions.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/HelicopterHooksAbi.h>
+#include <NFSMODSDK/Game.MW05/Addresses.h>
+#include "platform/sdk.hpp"
 #include <array>
 #include <cstring>
 
@@ -13,7 +11,7 @@ namespace cpa::hooks
 {
 namespace
 {
-native::Attrib::Gen::pursuitlevels* CPA_FASTCALL ResolveHelicopterTargetLevelProfile(
+native::Attrib::Gen::pursuitlevels* NFSMOD_FASTCALL ResolveHelicopterTargetLevelProfile(
     native::IPerpetrator* perpetrator,
     void*
 )
@@ -31,21 +29,21 @@ bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
     {
         return true;
     }
-    constexpr auto address = game::address::callsite::HelicopterTargetLevelProfile;
+    constexpr auto address = mw05::address::callsite::HelicopterTargetLevelProfile;
     // mov eax,[esi]; mov ecx,esi; call [eax+10h]. Replace all three whole
     // instructions with mov ecx,esi; call fastcall(perp, unused). Both calls
     // have no stack arguments and return the profile in EAX. The existing
     // null-result branch at 41713E selects the native 250-unit default range.
 
     if (!GameMemory::MatchesCode(
-        address + sizeof(game::mw05::HelicopterHooks::HelicopterTargetLevelProfileSignature),
-        game::mw05::HelicopterHooks::HelicopterTargetLevelContinuationSignature
+        address + sizeof(mw05::abi::HelicopterHooks::HelicopterTargetLevelProfileSignature),
+        mw05::abi::HelicopterHooks::HelicopterTargetLevelContinuationSignature
     ))
     {
         NFSLogWarning("helicopter visibility guard: unsupported native continuation");
         return false;
     }
-    std::array<std::uint8_t, sizeof(game::mw05::HelicopterHooks::HelicopterTargetLevelProfileSignature)> replacement{
+    std::array<std::uint8_t, sizeof(mw05::abi::HelicopterHooks::HelicopterTargetLevelProfileSignature)> replacement{
         0x8B,
         0xCE,
         0xE8
@@ -56,7 +54,7 @@ bool GameHookInstaller::InstallHelicopterPerpetratorGuard()
     std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
     installed = CodePatcher::Patch(
         address,
-        game::mw05::HelicopterHooks::HelicopterTargetLevelProfileSignature,
+        mw05::abi::HelicopterHooks::HelicopterTargetLevelProfileSignature,
         replacement.data(),
         replacement.size(),
         false
@@ -76,21 +74,21 @@ bool GameHookInstaller::InstallHelicopterPursuitProfileGuard()
     {
         return true;
     }
-    constexpr auto address = game::address::callsite::HelicopterPursuitLevelProfile;
+    constexpr auto address = mw05::address::callsite::HelicopterPursuitLevelProfile;
     // 412F6A resolves IPerpetrator, but the native call dereferences even a
     // null result (also explicitly produced at 412F71). The police player
     // has no perpetrator. Preserve the existing null-profile exit at 412F7C.
     // mov edx,[eax]; mov ecx,eax; call [edx+10h] -> mov ecx,eax; call guard.
 
     if (!GameMemory::MatchesCode(
-        address + sizeof(game::mw05::HelicopterHooks::HelicopterPursuitLevelProfileSignature),
-        game::mw05::HelicopterHooks::HelicopterPursuitLevelContinuationSignature
+        address + sizeof(mw05::abi::HelicopterHooks::HelicopterPursuitLevelProfileSignature),
+        mw05::abi::HelicopterHooks::HelicopterPursuitLevelContinuationSignature
     ))
     {
         NFSLogWarning("helicopter pursuit profile guard: unsupported native continuation");
         return false;
     }
-    std::array<std::uint8_t, sizeof(game::mw05::HelicopterHooks::HelicopterPursuitLevelProfileSignature)> replacement{
+    std::array<std::uint8_t, sizeof(mw05::abi::HelicopterHooks::HelicopterPursuitLevelProfileSignature)> replacement{
         0x8B,
         0xC8,
         0xE8
@@ -101,7 +99,7 @@ bool GameHookInstaller::InstallHelicopterPursuitProfileGuard()
     std::memcpy(replacement.data() + 3, &displacement, sizeof(displacement));
     installed = CodePatcher::Patch(
         address,
-        game::mw05::HelicopterHooks::HelicopterPursuitLevelProfileSignature,
+        mw05::abi::HelicopterHooks::HelicopterPursuitLevelProfileSignature,
         replacement.data(),
         replacement.size(),
         false

@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "player/player_pursuit_ai.hpp"
 #include "platform/logger.hpp"
 

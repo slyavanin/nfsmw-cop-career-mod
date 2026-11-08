@@ -1,7 +1,7 @@
 #include "race/opponent_generator.hpp"
-#include "platform/mw05/opponent_generator.hpp"
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
+#include <NFSMODSDK/Game.MW05/Race/OpponentGeneratorAbi.h>
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Race/OpponentKeyList.h>
 
 #include <cmath>
 
@@ -9,7 +9,7 @@ namespace cpa::nfs
 {
 namespace
 {
-using Profile = game::mw05::OpponentGenerator;
+using Profile = mw05::abi::OpponentGenerator;
 // Installed PE32 SHA256 325304a2cdd5d1d5789c09c90d249774743d1b273889b1093339ac922d56a968.
 
 template <typename Function>
@@ -40,21 +40,9 @@ bool IsSupported()
     return true;
 }
 
-struct KeyNode
-{
-    KeyNode* next;
-    KeyNode* previous;
-    std::uint32_t key;
-};
+using mw05::KeyList;
+using mw05::KeyNode;
 
-struct KeyList
-{
-    std::uint32_t allocator = 0;
-    KeyNode* head = nullptr;
-    std::uint32_t size = 0;
-};
-
-static_assert(sizeof(KeyList) == 12);
 static_assert(sizeof(VehiclePerformance) == 12);
 
 class NativeKeyList final
@@ -64,14 +52,14 @@ public:
 
     NativeKeyList()
     {
-        value.head = ResolveNativeAddress<KeyNode*(CPA_CDECL*)()>(Profile::CreateListNode)();
+        value.head = ResolveNativeAddress<KeyNode*(NFSMOD_CDECL*)()>(Profile::CreateListNode)();
     }
 
     ~NativeKeyList()
     {
         if (value.head)
         {
-            ResolveNativeAddress<void(CPA_THISCALL*)(KeyList*)>(Profile::DestroyList)(&value);
+            ResolveNativeAddress<void(NFSMOD_THISCALL*)(KeyList*)>(Profile::DestroyList)(&value);
         }
     }
 
@@ -108,7 +96,7 @@ OpponentGenerationResult OpponentGenerator::Generate(const VehiclePerformance& p
         result.status = OpponentGenerationStatus::AllocationFailed;
         return result;
     }
-    using Generate = bool(CPA_CDECL*)(KeyList*, unsigned, const VehiclePerformance*);
+    using Generate = bool(NFSMOD_CDECL*)(KeyList*, unsigned, const VehiclePerformance*);
     if (ResolveNativeAddress<Generate>(Profile::GenerateOpponents)(&list.value, count, &performance))
     {
         auto* node = list.value.head->next;

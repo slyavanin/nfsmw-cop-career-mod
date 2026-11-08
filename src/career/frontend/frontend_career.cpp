@@ -1,12 +1,13 @@
+#include "platform/sdk.hpp"
 #include "career/frontend/frontend_career.hpp"
 #include "game/game.hpp"
-#include "career/player_car_database.hpp"
+#include <NFSMODSDK/Game.MW05/Career/PlayerCarDatabase.h>
 #include "career/police_career_profile.hpp"
-#include "ui/feng/feng_package.hpp"
-#include "ui/frontend/frontend_database.hpp"
-#include "vehicle/car/car_model_attributes.hpp"
-#include "platform/mw05/native.hpp"
-#include "platform/mw05/car_record.hpp"
+#include <NFSMODSDK/Game.MW05/Frontend/FEngPackage.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/CarModelAttributes.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Career/CarRecordAbi.h>
 
 #include <algorithm>
 #include <cctype>
@@ -16,13 +17,13 @@
 
 namespace cpa::career
 {
-using nfs::PlayerCarDatabaseView;
+using nfs::PlayerCarDatabase;
 using nfs::CareerCarContext;
 using nfs::CarRecordSnapshot;
 
 namespace
 {
-constexpr auto invalidKey = game::car_record::InvalidKey;
+constexpr auto invalidKey = mw05::car_record::InvalidKey;
 constexpr auto missingSlot = kPoliceFleetVehicleCount;
 using KnownModel = CPoliceCareerProfile::SKnownFleetModel;
 
@@ -62,7 +63,7 @@ bool ResolveModel(const char* name, ModelIdentity& model)
     char source[80]{};
     std::snprintf(source, sizeof(source), "cpa_model_%s", lower);
     model.source = nfs::CarModelAttributes::HashName(source);
-    return model.source != invalidKey && model.source >= PlayerCarDatabaseView::GetCapacity();
+    return model.source != invalidKey && model.source >= PlayerCarDatabase::GetCapacity();
 }
 
 std::vector<KnownModel> GetConfiguredModels()
@@ -181,7 +182,7 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         m_profileIdentity = identity;
         m_policeBranchActive = false;
     }
-    const auto records = nfs::UserProfileView(context.userProfile).GetCars();
+    const auto records = nfs::UserProfile(context.userProfile).GetCars();
     std::vector<CarRecordSnapshot> cars;
     if (!records.EnumerateCars(cars, nfs::CarRecordFilter::Career) || !RememberModels())
     {
@@ -198,7 +199,7 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         return result;
     }
     std::uint32_t current = invalidKey;
-    nfs::UserProfileView(context.userProfile).ReadCurrentCar(current);
+    nfs::UserProfile(context.userProfile).ReadCurrentCar(current);
     result.previousCar = current;
     result.selectedCar = current;
     std::uint32_t selected = invalidKey;
@@ -258,7 +259,7 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
             }
         }
         const auto needed = records.HasSource(model.source) ? 1u : 2u;
-        if (!PlayerCarDatabaseView::CanCreateCareerCar() || records.GetFreeCarRecordCount() < needed || !records.
+        if (!PlayerCarDatabase::CanCreateCareerCar() || records.GetFreeCarRecordCount() < needed || !records.
             GetFreeCareerRecordCount() || !records.GetFreeCustomizationRecordCount())
         {
             result.garageCapacityBlocked = true;
@@ -296,7 +297,7 @@ PoliceFleetIssueResult CFrontendCareer::IssueUnlockedPoliceFleet(
         records.SetCareerVisibility(car.key, visible);
         if (GetKnownSlot(car.vehicleKey, known) == missingSlot && visible)
         {
-            if (car.filterBits & game::mw05::CarRecord::CareerRecordBit)
+            if (car.filterBits & mw05::abi::CarRecord::CareerRecordBit)
                 ++result.civilianAlreadyVisible;
             else
                 ++result.civilianRestored;
@@ -318,7 +319,7 @@ std::array<std::uint32_t, kPoliceFleetVehicleCount> CFrontendCareer::PreparePoli
     if (!context.userProfile || !PoliceFleetProgression::IsConfigured() || !nfs::CarModelAttributes::IsAvailable() || !
         CareerCarContext::CanCaptureCarStable() || !RememberModels())
         return keys;
-    const auto records = nfs::UserProfileView(context.userProfile).GetCars();
+    const auto records = nfs::UserProfile(context.userProfile).GetCars();
     if (!records.IsValid())
         return keys;
     for (std::size_t i = 0; i < keys.size(); ++i)
@@ -339,7 +340,7 @@ std::size_t CFrontendCareer::GetPoliceVehicleIndex(std::uint32_t key)
     if (!context.userProfile || !nfs::CarModelAttributes::IsAvailable())
         return missingSlot;
     CarRecordSnapshot car;
-    if (!nfs::UserProfileView(context.userProfile).GetCars().ReadCar(key, car))
+    if (!nfs::UserProfile(context.userProfile).GetCars().ReadCar(key, car))
         return missingSlot;
     return GetKnownSlot(car.vehicleKey, GetKnownModels());
 }
@@ -350,7 +351,7 @@ std::size_t CFrontendCareer::GetActivePoliceVehicleIndex(std::uint32_t key)
     if (!context.userProfile || !PoliceFleetProgression::IsConfigured() || !nfs::CarModelAttributes::IsAvailable())
         return missingSlot;
     CarRecordSnapshot car;
-    if (!nfs::UserProfileView(context.userProfile).GetCars().ReadCar(key, car) || !IsLoadable(car))
+    if (!nfs::UserProfile(context.userProfile).GetCars().ReadCar(key, car) || !IsLoadable(car))
         return missingSlot;
     return GetActiveSlot(car.vehicleKey);
 }
@@ -369,7 +370,7 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
         result.profileUnavailable = true;
         return result;
     }
-    const auto records = nfs::UserProfileView(context.userProfile).GetCars();
+    const auto records = nfs::UserProfile(context.userProfile).GetCars();
     std::vector<CarRecordSnapshot> cars;
     if (!records.EnumerateCars(cars, nfs::CarRecordFilter::Career))
     {
@@ -384,7 +385,7 @@ PoliceFleetHideResult CFrontendCareer::HidePoliceFleetFromCareer(
     }
     const auto known = GetKnownModels();
     std::uint32_t current = invalidKey;
-    nfs::UserProfileView(context.userProfile).ReadCurrentCar(current);
+    nfs::UserProfile(context.userProfile).ReadCurrentCar(current);
     result.previousCar = current;
     result.selectedCar = current;
     const bool leavingPolice = m_policeBranchActive && m_pScopedUserProfile == context.userProfile && m_profileIdentity

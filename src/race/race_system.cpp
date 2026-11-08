@@ -1,3 +1,4 @@
+#include "platform/sdk.hpp"
 #include "race/race_system.hpp"
 #include "platform/logger.hpp"
 #include "game/game.hpp"
@@ -8,7 +9,7 @@
 
 namespace cpa::runtime
 {
-using nfs::GRaceStatusView;
+using nfs::GRaceStatus;
 
 void CRaceSystem::OnRacerBustedUpdateRanks(native::GRaceStatus* nativeStatus)
 {
@@ -22,9 +23,9 @@ void CRaceSystem::OnRacerBustedUpdateRanks(native::GRaceStatus* nativeStatus)
     }
 }
 
-GRaceStatusView CRaceSystem::GetStatus() const
+GRaceStatus CRaceSystem::GetStatus() const
 {
-    return g_pGame->pPlatform->pMemory->GetImageBase() ? GRaceStatusView::Get() : GRaceStatusView{};
+    return g_pGame->pPlatform->pMemory->GetImageBase() ? GRaceStatus::Get() : GRaceStatus{};
 }
 
 bool CRaceSystem::IsRaceActive()
@@ -65,7 +66,7 @@ bool CRaceSystem::IsResolvedRaceOpponent(native::ISimable* racerSimable)
 
 bool CRaceSystem::DoesRacerInfoAllowTarget(native::ISimable* simable)
 {
-    const GRaceStatusView race = GetStatus();
+    const GRaceStatus race = GetStatus();
     if (m_race.IsArrestedOpponent(race.GetParameters(), simable) || m_race.IsFinishedOpponent(
             race.GetParameters(),
             simable
@@ -385,7 +386,7 @@ bool CRaceSystem::IsRaceOpponent(native::ISimable* racerSimable, native::ISimabl
 PoliceRaceRoster CRaceSystem::ReadPoliceRaceRoster(native::ISimable* playerSimable)
 {
     PoliceRaceRoster roster{};
-    const GRaceStatusView race = GetStatus();
+    const GRaceStatus race = GetStatus();
     roster.requiredArrests = GetCurrentObjective().requiredArrests;
     for (int index = 0; index < race.GetRacerCount(); ++index)
     {

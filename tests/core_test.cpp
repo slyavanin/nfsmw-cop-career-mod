@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <NFSMODSDK/Game.MW05/Audio/NativeAudioObjects.h>
 
 #include <cstdlib>
 #include <cstdio>
@@ -9,20 +10,23 @@
 #include "career/police_campaign.hpp"
 #include "career/police_fleet.hpp"
 #include "career/police_career.hpp"
-#include "platform/calling_conventions.hpp"
+#include "platform/sdk.hpp"
 #include "game/settings.hpp"
-#include "pursuit/cop_manager.hpp"
-#include "platform/mw05/executable_profile.hpp"
-#include "platform/mw05/native.hpp"
-#include "ui/hud/hud_minimap.hpp"
-#include "ui/hud/hud_widgets.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/CopManager.h>
+#include <NFSMODSDK/Game.MW05/Race/GRaceStatus.h>
+#include <NFSMODSDK/Game.MW05/Audio/NativeSpeech.h>
+#include <NFSMODSDK/Game.MW05/Pursuit/AICopManager.h>
+#include <NFSMODSDK/Game.MW05/ExecutableProfile.h>
+#include <NFSMODSDK/Game.MW05/MW05.h>
+#include <NFSMODSDK/Game.MW05/Hud/HudMinimap.h>
+#include <NFSMODSDK/Game.MW05/Hud/HudWidgets.h>
 #include "ui/frontend/main_menu_framework.hpp"
 #include "career/police_career_profile.hpp"
 #include "career/promotion_messages.hpp"
 #include "career/frontend/police_career_menu.hpp"
-#include "pursuit/pursuit.hpp"
-#include "race/race_status.hpp"
-#include "vehicle/vehicle.hpp"
+#include <NFSMODSDK/Game.MW05/Pursuit/Pursuit.h>
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
+#include <NFSMODSDK/Game.MW05/Vehicle/Vehicle.h>
 #include "world/world_system.hpp"
 #include "player/player_attachable.hpp"
 #include "player/player_pursuit_ai.hpp"
@@ -42,7 +46,7 @@ struct VehicleBindingFixture
     void* simableStorage[3]{};
 };
 
-cpa::native::ISimable* CPA_THISCALL BindingFixtureGetSimable(cpa::native::IVehicle* vehicle)
+cpa::native::ISimable* NFSMOD_THISCALL BindingFixtureGetSimable(cpa::native::IVehicle* vehicle)
 {
     return reinterpret_cast<cpa::native::ISimable*>(
         reinterpret_cast<VehicleBindingFixture*>(vehicle)->simableStorage);
@@ -52,7 +56,7 @@ cpa::native::ISimable* CPA_THISCALL BindingFixtureGetSimable(cpa::native::IVehic
 std::uint32_t g_forceStopArgument = 0;
 cpa::native::IVehicle* g_forceStopVehicle = nullptr;
 
-void CPA_THISCALL RecordForceStop(
+void NFSMOD_THISCALL RecordForceStop(
     cpa::native::IVehicle* vehicle, std::uint32_t argument) {
     g_forceStopVehicle = vehicle;
     g_forceStopArgument = argument;
@@ -128,11 +132,11 @@ int main(int argc, char** argv) {
     }
     {
     cpa::CPoliceSiren policeSiren{};
-    alignas(4) std::uint8_t containerStorage[game::CARSFX_Container::MinimumReadableSize]{};
-    alignas(4) std::uint8_t stateStorage[game::VehicleAudioState::MinimumReadableSize]{};
-    auto* audioContainer = reinterpret_cast<game::CARSFX_Container*>(containerStorage);
-    auto* audioState = reinterpret_cast<game::VehicleAudioState*>(stateStorage);
-    game::GetField<game::VehicleAudioState*>(containerStorage, game::CARSFX_Container::StateOffset) = audioState;
+    alignas(4) std::uint8_t containerStorage[mw05::CARSFX_Container::MinimumReadableSize]{};
+    alignas(4) std::uint8_t stateStorage[mw05::VehicleAudioState::MinimumReadableSize]{};
+    auto* audioContainer = reinterpret_cast<mw05::CARSFX_Container*>(containerStorage);
+    auto* audioState = reinterpret_cast<mw05::VehicleAudioState*>(stateStorage);
+    mw05::GetField<mw05::VehicleAudioState*>(containerStorage, offsetof(mw05::native::CARSFX_Container, mState)) = audioState;
     policeSiren.RecordContainer(audioContainer);
     Require(policeSiren.FindContainer(audioState) == audioContainer);
     policeSiren.GetState().m_pPlayerSimable =
@@ -191,33 +195,33 @@ int main(int argc, char** argv) {
         Require(!framework.RegisterItem(item));
     }
     Require(
-        game::address::function::FEPackageStartup ==
+        mw05::address::function::FEPackageStartup ==
         0x005BC4D0u);
     Require(
-        game::address::function::CreateDirectGenericDialog ==
+        mw05::address::function::CreateDirectGenericDialog ==
         0x00598BB0u);
     Require(
-        game::address::function::CreateNewPresetCar ==
+        mw05::address::function::CreateNewPresetCar ==
         0x00590A20u);
     Require(
-        game::address::function::CreateNewCareerCar ==
+        mw05::address::function::CreateNewCareerCar ==
         0x00599D20u);
     Require(
-        game::address::global::FrontendDatabase ==
+        mw05::address::global::FrontendDatabase ==
         0x0091CF90u);
     Require(
-        game::address::global::Kernel32CreateFileAIat ==
+        mw05::address::global::Kernel32CreateFileAIat ==
         0x008902ACu);
     Require(
-        game::address::global::Kernel32CloseHandleIat ==
+        mw05::address::global::Kernel32CloseHandleIat ==
         0x00890078u);
     Require(
-        game::layout::UserProfileCurrentBin == 0xB0u);
+        mw05::layout::UserProfileCurrentBin == 0xB0u);
     Require(
-        game::layout::UserProfilePlayerCarDatabase ==
+        mw05::layout::UserProfilePlayerCarDatabase ==
         0x414u);
     Require(
-        game::layout::FEPlayerCarDatabaseSize ==
+        mw05::layout::FEPlayerCarDatabaseSize ==
         0x8CC8u);
     Require(
         !cpa::PoliceFleetProgression::IsValidCareerBin(0));
@@ -416,197 +420,197 @@ int main(int argc, char** argv) {
     Require(lstrcmpiA(fleet[2].modelName, "") == 0);
     Require(lstrcmpiA(fleet[3].modelName, "cs_c6_copsporthench") == 0);
     Require(
-        game::address::function::FEngSetFormattedText ==
+        mw05::address::function::FEngSetFormattedText ==
         0x005253B0u);
     Require(
-        game::address::function::FEngSetNamedFormattedText ==
+        mw05::address::function::FEngSetNamedFormattedText ==
         0x005252D0u);
     Require(
-        game::address::function::FEngShowObject ==
+        mw05::address::function::FEngShowObject ==
         0x00514CC0u);
     Require(
-        game::address::function::FEngHideObject ==
+        mw05::address::function::FEngHideObject ==
         0x00514C70u);
     Require(
-        game::address::function::CarSelectRefresh ==
+        mw05::address::function::CarSelectRefresh ==
         0x007ADA50u);
     Require(
-        game::address::function::CarSelectNotify ==
+        mw05::address::function::CarSelectNotify ==
         0x007C1770u);
     Require(
         sizeof(
-            cpa::profile::
+            mw05::profile::
                 kExpectedCarSelectRefreshPrologue) ==
         8u);
     Require(
         sizeof(
-            cpa::profile::
+            mw05::profile::
                 kExpectedCarSelectNotifyPrologue) ==
         6u);
     Require(
-        game::address::function::FEngSetLanguageHash ==
+        mw05::address::function::FEngSetLanguageHash ==
         0x00525220u);
     Require(
-        game::feng_message::PadButton0 ==
+        mw05::feng_message::PadButton0 ==
         0xC519BFBFu);
     Require(
-        game::address::function::FEngSetObjectCenter ==
+        mw05::address::function::FEngSetObjectCenter ==
         0x00525050u);
     Require(
-        game::address::function::FEngLoadPackage ==
+        mw05::address::function::FEngLoadPackage ==
         0x00516990u);
     Require(
-        game::address::callsite::HudPackageLoad ==
+        mw05::address::callsite::HudPackageLoad ==
         0x005A6754u);
     Require(
-        game::address::function::FEngIsPackageLoaded ==
+        mw05::address::function::FEngIsPackageLoaded ==
         0x00516B50u);
     Require(
-        game::address::function::FEngFindPackage ==
+        mw05::address::function::FEngFindPackage ==
         0x00516AF0u);
     Require(
-        game::address::function::FEngFindTextObject ==
+        mw05::address::function::FEngFindTextObject ==
         0x005251E0u);
     Require(
-        game::address::function::FEngHashString ==
+        mw05::address::function::FEngHashString ==
         0x00460BF0u);
     Require(
-        game::address::function::FEngFindObject ==
+        mw05::address::function::FEngFindObject ==
         0x00524850u);
     Require(
-        game::address::function::FEngQueuePackageMessage ==
+        mw05::address::function::FEngQueuePackageMessage ==
         0x00516C90u);
     Require(
-        game::address::function::FEngSwitchScreen ==
+        mw05::address::function::FEngSwitchScreen ==
         0x00525940u);
     Require(
-        game::address::function::RegisterFEngScreenFactory ==
+        mw05::address::function::RegisterFEngScreenFactory ==
         0x00571F30u);
     Require(
-        game::address::function::UIMainBuildOptions ==
+        mw05::address::function::UIMainBuildOptions ==
         0x00544E50u);
     Require(
-        game::address::callsite::UIMainBuildOptions ==
+        mw05::address::callsite::UIMainBuildOptions ==
         0x0054FD11u);
     Require(
-        game::address::callsite::UIMainFinalizeOptions ==
+        mw05::address::callsite::UIMainFinalizeOptions ==
         0x005451F3u);
     Require(
-        game::address::function::UIMainNotify ==
+        mw05::address::function::UIMainNotify ==
         0x00559FC0u);
     Require(
-        game::address::function::IconScrollerRefresh ==
+        mw05::address::function::IconScrollerRefresh ==
         0x00573870u);
     Require(
-        game::address::function::GameAllocate ==
+        mw05::address::function::GameAllocate ==
         0x00652AD0u);
     Require(
-        game::address::function::DestroyMainMenuIconOption ==
+        mw05::address::function::DestroyMainMenuIconOption ==
         0x00528AA0u);
     Require(
-        game::address::function::FEPackageFindObjectByHash ==
+        mw05::address::function::FEPackageFindObjectByHash ==
         0x005B8550u);
     Require(
-        game::address::function::FEPackageConnectObjectResources ==
+        mw05::address::function::FEPackageConnectObjectResources ==
         0x005B87E0u);
     Require(
-        game::address::function::FEPackageBuildMouseObjectStateList ==
+        mw05::address::function::FEPackageBuildMouseObjectStateList ==
         0x005B88F0u);
     Require(
-        game::address::global::FEngManager ==
+        mw05::address::global::FEngManager ==
         0x0091CADCu);
     Require(
-        game::address::global::FEngScreenFactoryTableBegin ==
+        mw05::address::global::FEngScreenFactoryTableBegin ==
         0x008F4320u);
     Require(
-        game::address::function::UIMainCareerOptionReact ==
+        mw05::address::function::UIMainCareerOptionReact ==
         0x0051AC80u);
     Require(
-        game::address::function::CareerContinueOptionReact ==
+        mw05::address::function::CareerContinueOptionReact ==
         0x0051FF10u);
     Require(
-        game::address::function::CareerNewOptionReact ==
+        mw05::address::function::CareerNewOptionReact ==
         0x00532150u);
     Require(
-        game::address::function::CareerCarSelectOptionReact ==
+        mw05::address::function::CareerCarSelectOptionReact ==
         0x00532080u);
     Require(
-        game::address::callsite::CareerNewAddOption ==
+        mw05::address::callsite::CareerNewAddOption ==
         0x005322C6u);
     Require(
-        game::address::global::FEngScreenFactoryTableEnd ==
+        mw05::address::global::FEngScreenFactoryTableEnd ==
         0x008F48B0u);
     Require(
-        (game::address::global::FEngScreenFactoryTableEnd -
-         game::address::global::FEngScreenFactoryTableBegin) /
+        (mw05::address::global::FEngScreenFactoryTableEnd -
+         mw05::address::global::FEngScreenFactoryTableBegin) /
             8u ==
         178u);
     Require(
-        game::address::vtable::UIMain ==
+        mw05::address::vtable::UIMain ==
         0x0089EAD4u);
     Require(
-        game::feng_message::ButtonPressed ==
+        mw05::feng_message::ButtonPressed ==
         0x0C407210u);
     Require(
-        game::frontend_mode::StockMask ==
+        mw05::frontend_mode::StockMask ==
         0x1FFu);
     Require(
-        game::layout::GenericMessageSecondLine ==
+        mw05::layout::GenericMessageSecondLine ==
         0x40u);
-    Require(game::layout::FEObjectType == 0x18u);
-    Require(game::layout::FEObjectNameHash == 0x10u);
-    Require(game::layout::FEObjectSize == 0x5Cu);
-    Require(game::layout::FEPackageObjectList == 0x44u);
-    Require(game::layout::FEPackageObjectCount == 0x48u);
-    Require(game::layout::FEPackageObjectHead == 0x4Cu);
-    Require(game::layout::FEPackageObjectTail == 0x50u);
-    Require(game::layout::FEGroupChildCount == 0x60u);
-    Require(game::layout::FEGroupFirstChild == 0x64u);
+    Require(mw05::layout::FEObjectType == 0x18u);
+    Require(mw05::layout::FEObjectNameHash == 0x10u);
+    Require(mw05::layout::FEObjectSize == 0x5Cu);
+    Require(mw05::layout::FEPackageObjectList == 0x44u);
+    Require(mw05::layout::FEPackageObjectCount == 0x48u);
+    Require(mw05::layout::FEPackageObjectHead == 0x4Cu);
+    Require(mw05::layout::FEPackageObjectTail == 0x50u);
+    Require(mw05::layout::FEGroupChildCount == 0x60u);
+    Require(mw05::layout::FEGroupFirstChild == 0x64u);
     Require(
-        game::layout::FEObjectRenderState == 0x2Cu);
+        mw05::layout::FEObjectRenderState == 0x2Cu);
     Require(
-        game::layout::FERenderStateCenterX == 0x1Cu);
+        mw05::layout::FERenderStateCenterX == 0x1Cu);
     Require(
-        game::layout::FERenderStateCenterY == 0x20u);
+        mw05::layout::FERenderStateCenterY == 0x20u);
     Require(
-        game::layout::FERenderStateScaleX == 0x38u);
+        mw05::layout::FERenderStateScaleX == 0x38u);
     Require(
-        game::layout::FERenderStateScaleY == 0x3Cu);
-    Require(game::layout::IconOptionSize == 0x4Cu);
-    Require(game::layout::UIMainSize == 0x14Cu);
+        mw05::layout::FERenderStateScaleY == 0x3Cu);
+    Require(mw05::layout::IconOptionSize == 0x4Cu);
+    Require(mw05::layout::UIMainSize == 0x14Cu);
     Require(
-        game::layout::IconScrollerCurrentOption ==
+        mw05::layout::IconScrollerCurrentOption ==
         0x38u);
     Require(
-        game::layout::IconScrollerNextOptionIndex ==
+        mw05::layout::IconScrollerNextOptionIndex ==
         0x50u);
     Require(
-        game::layout::IconScrollerRightBoundaryOption ==
+        mw05::layout::IconScrollerRightBoundaryOption ==
         0x5Cu);
     Require(
-        game::layout::IconScrollerPrimaryText ==
+        mw05::layout::IconScrollerPrimaryText ==
         0x12Cu);
     Require(
-        game::layout::FrontendDatabaseMainMenuMode ==
+        mw05::layout::FrontendDatabaseMainMenuMode ==
         0x12Cu);
     {
         alignas(void*) std::uint8_t textStorage[0x40]{};
         alignas(float) std::uint8_t renderStorage[0x40]{};
-        game::GetField<int>(
+        mw05::GetField<int>(
             textStorage,
-            game::layout::FEObjectType) =
-            game::layout::FEObjectTypeText;
-        game::GetField<void*>(
+            mw05::layout::FEObjectType) =
+            mw05::layout::FEObjectTypeText;
+        mw05::GetField<void*>(
             textStorage,
-            game::layout::FEObjectRenderState) =
+            mw05::layout::FEObjectRenderState) =
             renderStorage;
-        game::GetField<float>(
+        mw05::GetField<float>(
             renderStorage,
-            game::layout::FERenderStateCenterX) =
+            mw05::layout::FERenderStateCenterX) =
             123.0f;
-        game::GetField<float>(
+        mw05::GetField<float>(
             renderStorage,
-            game::layout::FERenderStateCenterY) =
+            mw05::layout::FERenderStateCenterY) =
             45.0f;
 
         cpa::nfs::CFEText text(textStorage);
@@ -617,117 +621,117 @@ int main(int argc, char** argv) {
         Require(text.GetCenter(x, y));
         Require(x == 123.0f);
         Require(y == 45.0f);
-        game::GetField<std::uint32_t>(
+        mw05::GetField<std::uint32_t>(
             textStorage,
-            game::layout::FEObjectFlags) =
-            game::layout::FEObjectHidden;
+            mw05::layout::FEObjectFlags) =
+            mw05::layout::FEObjectHidden;
         Require(!text.IsVisible());
     }
-    Require(game::layout::RaceCount == 0x1958u);
-    Require(game::layout::RaceIsLoading == 0x195Cu);
-    Require(game::layout::RacePlayMode == 0x1960u);
-    Require(game::layout::RaceParameters == 0x1968u);
-    Require(game::layout::RaceTimerRunning == 0x1978u);
-    Require(game::layout::RaceActivelyRacing == 0x198Au);
-    Require(game::layout::RacerBusted == 0x1Fu);
+    Require(offsetof(mw05::native::GRaceStatus, mRacerCount) == 0x1958u);
+    Require(offsetof(mw05::native::GRaceStatus, mIsLoading) == 0x195Cu);
+    Require(offsetof(mw05::native::GRaceStatus, mPlayMode) == 0x1960u);
+    Require(offsetof(mw05::native::GRaceStatus, mRaceParameters) == 0x1968u);
+    Require(offsetof(mw05::native::GRaceStatus, mRaceTimerRunning) == 0x1978u);
+    Require(offsetof(mw05::native::GRaceStatus, mActivelyRacing) == 0x198Au);
+    Require(offsetof(mw05::native::GRacerInfo, mBusted) == 0x1Fu);
     Require(
-        game::layout::RacerChallengeComplete == 0x20u);
-    Require(game::layout::RacerFinished == 0x21u);
+        offsetof(mw05::native::GRacerInfo, mChallengeComplete) == 0x20u);
+    Require(offsetof(mw05::native::GRacerInfo, mFinished) == 0x21u);
     Require(
-        game::layout::RacerDidNotFinish == 0x190u);
+        offsetof(mw05::native::GRacerInfo, mDidNotFinish) == 0x190u);
     Require(
-        game::address::function::GetRaceType ==
+        mw05::address::function::GetRaceType ==
         0x005FAA20u);
     Require(
-        game::address::function::NotifyRaceFinished ==
+        mw05::address::function::NotifyRaceFinished ==
         0x006119F0u);
     Require(
-        game::address::function::ShowRaceOverMessage ==
+        mw05::address::function::ShowRaceOverMessage ==
         0x006120C0u);
     Require(
-        game::address::function::AllocateEvent ==
+        mw05::address::function::AllocateEvent ==
         0x00627400u);
     Require(
-        game::address::function::
+        mw05::address::function::
             ConstructShowResultsEvent ==
         0x00642140u);
     Require(
-        game::address::function::
+        mw05::address::function::
             RaceStatusSetActivelyRacing ==
         0x00604050u);
     Require(
-        game::address::function::
+        mw05::address::function::
             SetPerpetratorHeat ==
         0x00409060u);
     Require(
-        game::address::function::
+        mw05::address::function::
             GetRaceMaximumHeatLevel ==
         0x005FC2C0u);
     Require(
-        game::slot::PerpetratorGetHeat == 1u);
+        mw05::slot::PerpetratorGetHeat == 1u);
     Require(
-        game::slot::PerpetratorSetHeat == 2u);
+        mw05::slot::PerpetratorSetHeat == 2u);
     Require(
-        game::slot::PerpetratorLevelProfile == 4u);
+        mw05::slot::PerpetratorLevelProfile == 4u);
     Require(
-        game::slot::PerpetratorSupportProfile == 5u);
+        mw05::slot::PerpetratorSupportProfile == 5u);
     Require(
-        game::address::function::MusicFlowSetControl ==
+        mw05::address::function::MusicFlowSetControl ==
         0x004DFB80u);
     Require(
-        game::address::function::CopSpawnServiceEnqueue ==
+        mw05::address::function::CopSpawnServiceEnqueue ==
         0x00439DD0u);
     Require(
-        game::address::function::CopSpawnServiceReset ==
+        mw05::address::function::CopSpawnServiceReset ==
         0x00411410u);
     Require(
-        game::layout::PursuitIsPerpBusted == 0xE8u);
+        mw05::layout::PursuitIsPerpBusted == 0xE8u);
     Require(
-        game::layout::PursuitPerpInSight == 0x114u);
+        mw05::layout::PursuitPerpInSight == 0x114u);
     Require(
-        game::layout::PursuitState == 0x218u);
+        mw05::layout::PursuitState == 0x218u);
     Require(
-        game::layout::PursuitStateTimer == 0x21Cu);
+        mw05::layout::PursuitStateTimer == 0x21Cu);
     Require(
-        game::layout::PursuitTimeSinceAnyCopSawPerp ==
+        mw05::layout::PursuitTimeSinceAnyCopSawPerp ==
         0x128u);
     Require(
-        game::layout::PursuitLastKnownLocation ==
+        mw05::layout::PursuitLastKnownLocation ==
         0x118u);
     Require(
-        game::layout::PursuitObjectSize == 0x28Cu);
+        mw05::layout::PursuitObjectSize == 0x28Cu);
     Require(
-        game::layout::CopManagerActivePoliceCount == 0x94u);
+        offsetof(mw05::native::AICopManager, mActivePoliceCount) == 0x94u);
     Require(
-        game::layout::CopManagerMaximumPoliceCount == 0x98u);
+        offsetof(mw05::native::AICopManager, mMaximumPoliceCount) == 0x98u);
     Require(
-        game::layout::CopManagerSupportRequestCount == 0xB8u);
+        offsetof(mw05::native::AICopManager, mSupportRequestCount) == 0xB8u);
     Require(
-        game::layout::CopManagerSupportRequestPursuit == 0xBCu);
+        offsetof(mw05::native::AICopManager, mSupportRequestPursuit) == 0xBCu);
     Require(
-        game::address::function::GetPursuitSupportRequest ==
+        mw05::address::function::GetPursuitSupportRequest ==
         0x004194B0u);
-    Require(game::slot::PursuitSupportRequest == 33u);
-    Require(game::slot::PursuitStatus == 69u);
-    Require(game::slot::PursuitHudUnitCount == 52u);
+    Require(mw05::slot::PursuitSupportRequest == 33u);
+    Require(mw05::slot::PursuitStatus == 69u);
+    Require(mw05::slot::PursuitHudUnitCount == 52u);
     Require(
-        game::slot::PursuitElapsedSeconds == 6u);
+        mw05::slot::PursuitElapsedSeconds == 6u);
     Require(
-        game::slot::PursuitBoardBackupSeconds == 5u);
-    Require(game::slot::PursuitBoardTargetInSight == 6u);
-    Require(game::slot::PursuitBoardElapsedSeconds == 7u);
-    Require(game::slot::PursuitBoardTakedownCount == 11u);
-    Require(game::slot::PursuitBoardBounty == 15u);
+        mw05::slot::PursuitBoardBackupSeconds == 5u);
+    Require(mw05::slot::PursuitBoardTargetInSight == 6u);
+    Require(mw05::slot::PursuitBoardElapsedSeconds == 7u);
+    Require(mw05::slot::PursuitBoardTakedownCount == 11u);
+    Require(mw05::slot::PursuitBoardBounty == 15u);
     Require(
-        game::slot::PursuitCooldownSecondsRemaining == 8u);
-    Require(game::slot::PursuitEvadeLevel == 7u);
-    Require(game::slot::PursuitMethodCount == 81u);
-    Require(game::slot::PursuitArrestProgress == 24u);
+        mw05::slot::PursuitCooldownSecondsRemaining == 8u);
+    Require(mw05::slot::PursuitEvadeLevel == 7u);
+    Require(mw05::slot::PursuitMethodCount == 81u);
+    Require(mw05::slot::PursuitArrestProgress == 24u);
     Require(
-        game::layout::PursuitCooldownSecondsRemaining == 0x100u);
-    Require(game::layout::PursuitEvadeLevel == 0xFCu);
+        mw05::layout::PursuitCooldownSecondsRemaining == 0x100u);
+    Require(mw05::layout::PursuitEvadeLevel == 0xFCu);
     Require(
-        game::layout::PursuitElapsedSeconds == 0xB4u);
+        mw05::layout::PursuitElapsedSeconds == 0xB4u);
     Require(
         cpa::nfs::CHudMinimap::ResolvePolicePlayerColor(
             cpa::nfs::ePPMS_Patrol, 0u) ==
@@ -745,185 +749,185 @@ int main(int argc, char** argv) {
             cpa::nfs::ePPMS_Pursuit, 3u) ==
         0xFFCCCCCCu);
     Require(
-        game::address::function::GetVehicleInterfaceHandle ==
+        mw05::address::function::GetVehicleInterfaceHandle ==
         0x004040E0u);
-    Require(game::slot::VehicleForceStopOn == 27u);
-    Require(game::vehicle_stop::ForceStop == 1u);
-    Require(game::vehicle_stop::InstantStop == 2u);
-    Require(game::vehicle_stop::ArrestedFreeRoam == 3u);
+    Require(mw05::slot::VehicleForceStopOn == 27u);
+    Require(mw05::vehicle_stop::ForceStop == 1u);
+    Require(mw05::vehicle_stop::InstantStop == 2u);
+    Require(mw05::vehicle_stop::ArrestedFreeRoam == 3u);
     Require(
-        game::address::callsite::CopManagerAddVehicle ==
+        mw05::address::callsite::CopManagerAddVehicle ==
         0x0043EE8Fu);
     Require(
-        game::address::function::SoundAiAddNewCop ==
+        mw05::address::function::SoundAiAddNewCop ==
         0x0071FA90u);
     Require(
-        game::address::function::SoundAiRemoveCop ==
+        mw05::address::function::SoundAiRemoveCop ==
         0x007159D0u);
     Require(
-        game::address::function::SoundAiSyncPursuit ==
+        mw05::address::function::SoundAiSyncPursuit ==
         0x00704E70u);
     Require(
-        game::address::function::
+        mw05::address::function::
             SoundAiUpdatePoliceVehicles ==
         0x00720DC0u);
     Require(
-        game::address::function::
+        mw05::address::function::
             SoundAiMessageAiPerpBusted ==
         0x0070AD10u);
     Require(
-        game::address::function::
+        mw05::address::function::
             EaxCopSetupBullhorn ==
         0x00718DF0u);
     Require(
-        game::address::function::
+        mw05::address::function::
             EaxCopAttemptVehicleStop ==
         0x00717DC0u);
     Require(
-        game::address::function::
+        mw05::address::function::
             EaxCopReportSuspectUTurn ==
         0x00718FF0u);
     Require(
-        game::address::function::
+        mw05::address::function::
             EaxCopReportSuspectBehaviour ==
         0x00718EE0u);
     Require(
-        game::address::function::
+        mw05::address::function::
             EaxCopReportSuspectBrake ==
         0x00719420u);
     Require(
-        game::address::function::
+        mw05::address::function::
             EaxCopReportCollisionCivilian ==
         0x00719360u);
     Require(
-        game::address::function::EaxCopLostVisual ==
+        mw05::address::function::EaxCopLostVisual ==
         0x00718BE0u);
     Require(
-        game::address::function::EaxCopRegainVisual ==
+        mw05::address::function::EaxCopRegainVisual ==
         0x00718C50u);
     Require(
-        game::address::function::SoundAiMakeLeader ==
+        mw05::address::function::SoundAiMakeLeader ==
         0x00713310u);
     Require(
-        game::address::function::
+        mw05::address::function::
             SoundAiSetupFlowUpdate ==
         0x0071E3F0u);
     Require(
-        game::address::function::
+        mw05::address::function::
             SoundAiRoadblockFlowUpdate ==
         0x00720090u);
     Require(
-        game::address::function::
+        mw05::address::function::
             SetPursuitBoardBackupSeconds ==
         0x00568CC0u);
     Require(
-        game::address::callsite::SoundAiSyncPursuit ==
+        mw05::address::callsite::SoundAiSyncPursuit ==
         0x00720887u);
     Require(
-        game::layout::SoundAiActivityInterface == 0x2Cu);
-    Require(game::layout::SoundAiObjectSize == 0x258u);
+        offsetof(mw05::native::SoundAI, mActivityInterface) == 0x2Cu);
+    Require(sizeof(mw05::native::SoundAI) == 0x258u);
     Require(
-        game::layout::SoundAiActorMapBegin == 0x5Cu);
+        offsetof(mw05::native::SoundAI, mActorMapBegin) == 0x5Cu);
     Require(
-        game::layout::SoundAiLatestCop == 0x100u);
+        offsetof(mw05::native::SoundAI, mLatestCop) == 0x100u);
     Require(
-        game::layout::SoundAiDispatch == 0xD8u);
+        offsetof(mw05::native::SoundAI, mDispatch) == 0xD8u);
     Require(
-        game::layout::SoundAiLeader == 0xDCu);
+        offsetof(mw05::native::SoundAI, mLeader) == 0xDCu);
     Require(
-        game::layout::SoundAiPerpSpeedMph == 0x108u);
+        offsetof(mw05::native::SoundAI, mPerpSpeedMph) == 0x108u);
     Require(
-        game::layout::SoundAiPursuit == 0x130u);
+        offsetof(mw05::native::SoundAI, mPursuit) == 0x130u);
     Require(
-        game::layout::SoundAiAiPursuit == 0x134u);
+        offsetof(mw05::native::SoundAI, mAiPursuit) == 0x134u);
     Require(
-        game::layout::SoundAiFocus == 0x138u);
+        offsetof(mw05::native::SoundAI, mFocus) == 0x138u);
     Require(
-        game::layout::SoundAiNearestCopDistance == 0x13Cu);
+        offsetof(mw05::native::SoundAI, mNearestCopDistance) == 0x13Cu);
     Require(
-        game::layout::SoundAiCopObservationCount == 0x148u);
+        offsetof(mw05::native::SoundAI, mCopObservationCount) == 0x148u);
     Require(
-        game::layout::SoundAiPursuitState == 0x1D4u);
+        offsetof(mw05::native::SoundAI, mPursuitState) == 0x1D4u);
     Require(
-        game::layout::SoundAiFlags == 0x54u);
+        offsetof(mw05::native::SoundAI, mFlags) == 0x54u);
     Require(
-        game::layout::SoundAiFlagBusted == 0x80u);
-    Require(game::layout::SoundAiFocusPursuit == 1);
-    Require(game::layout::SoundAiFocusStrategy == 2);
-    Require(game::layout::SoundAiFocusAnytime == 5);
-    Require(game::layout::SoundAiFocusLost == 666);
-    Require(game::layout::SoundAiFocusTerminal == 999);
-    Require(game::layout::EaxCopState == 0x0Cu);
-    Require(game::layout::EaxCopObjectSize == 0x74u);
+        mw05::layout::SoundAiFlagBusted == 0x80u);
+    Require(mw05::layout::SoundAiFocusPursuit == 1);
+    Require(mw05::layout::SoundAiFocusStrategy == 2);
+    Require(mw05::layout::SoundAiFocusAnytime == 5);
+    Require(mw05::layout::SoundAiFocusLost == 666);
+    Require(mw05::layout::SoundAiFocusTerminal == 999);
+    Require(offsetof(mw05::native::EAXCop, mVoiceId) == 0x0Cu);
+    Require(sizeof(mw05::native::EAXCop) == 0x74u);
     Require(
-        game::layout::SoundAiStrategyFlow == 0x200u);
+        offsetof(mw05::native::SoundAI, mStrategyFlow) == 0x200u);
     Require(
-        game::layout::SoundAiRoadblockFlow == 0x204u);
-    Require(game::slot::RoadblockFlowUpdate == 10u);
+        offsetof(mw05::native::SoundAI, mRoadblockFlow) == 0x208u);
+    Require(mw05::slot::RoadblockFlowUpdate == 10u);
     Require(
-        game::layout::RoadblockFlowFlags == 0x24u);
+        mw05::layout::RoadblockFlowFlags == 0x24u);
     Require(
-        game::layout::StrategyFlowStage == 0x0Cu);
+        mw05::layout::StrategyFlowStage == 0x0Cu);
     Require(
-        game::layout::AudioManagerMusicContext == 0x24u);
+        mw05::layout::AudioManagerMusicContext == 0x24u);
     Require(
-        game::layout::
+        mw05::layout::
             AudioManagerPursuitScoreReferences ==
         0x28u);
-    Require(game::layout::MusicFlowControl == 0x138u);
+    Require(mw05::layout::MusicFlowControl == 0x138u);
     Require(
-        game::layout::MusicFlowPreviousControl == 0x139u);
+        mw05::layout::MusicFlowPreviousControl == 0x139u);
     Require(
-        game::address::vtable::EaxDispatch ==
+        mw05::address::vtable::EaxDispatch ==
         0x008B1E18u);
     Require(
-        game::address::vtable::StrategyFlow ==
+        mw05::address::vtable::StrategyFlow ==
         0x008B1EE0u);
     Require(
-        game::address::vtable::RoadblockFlow ==
+        mw05::address::vtable::RoadblockFlow ==
         0x008B259Cu);
     Require(
-        game::address::global::SoundAi == 0x00993CC8u);
+        mw05::address::global::SoundAi == 0x00993CC8u);
     Require(
-        game::address::global::CopSpawnService ==
+        mw05::address::global::CopSpawnService ==
         0x0092C67Cu);
     Require(
-        game::address::vtable::CopSpawnService ==
+        mw05::address::vtable::CopSpawnService ==
         0x00891900u);
     Require(
-        game::address::vtable::EaxCop == 0x008B1FA0u);
+        mw05::address::vtable::EaxCop == 0x008B1FA0u);
     Require(
-        game::slot::EaxCopMethodCount == 130u);
+        mw05::slot::EaxCopMethodCount == 130u);
     Require(
-        game::slot::SoundAiMethodCount == 22u);
+        mw05::slot::SoundAiMethodCount == 22u);
     Require(
-        game::slot::EaxCopSetupBullhorn == 75u);
+        mw05::slot::EaxCopSetupBullhorn == 75u);
     Require(
-        game::slot::EaxCopAttemptVehicleStop == 32u);
+        mw05::slot::EaxCopAttemptVehicleStop == 32u);
     Require(
-        game::slot::EaxCopReportSuspectUTurn == 51u);
+        mw05::slot::EaxCopReportSuspectUTurn == 51u);
     Require(
-        game::slot::EaxCopReportSuspectBehaviour == 49u);
+        mw05::slot::EaxCopReportSuspectBehaviour == 49u);
     Require(
-        game::slot::EaxCopReportSuspectBrake == 101u);
+        mw05::slot::EaxCopReportSuspectBrake == 101u);
     Require(
-        game::slot::EaxCopReportCollisionCivilian == 129u);
-    Require(game::slot::EaxCopLostVisual == 53u);
-    Require(game::slot::EaxCopRegainVisual == 54u);
-    Require(game::slot::CopSpawnServiceEnqueue == 7u);
-    Require(game::slot::CopSpawnServiceReset == 11u);
+        mw05::slot::EaxCopReportCollisionCivilian == 129u);
+    Require(mw05::slot::EaxCopLostVisual == 53u);
+    Require(mw05::slot::EaxCopRegainVisual == 54u);
+    Require(mw05::slot::CopSpawnServiceEnqueue == 7u);
+    Require(mw05::slot::CopSpawnServiceReset == 11u);
     Require(
-        game::layout::HudPursuitBoardArrestProgress == 0x40u);
+        mw05::layout::HudPursuitBoardArrestProgress == 0x40u);
     Require(
-        game::layout::HudPursuitBoardBackupSeconds == 0x44u);
+        mw05::layout::HudPursuitBoardBackupSeconds == 0x44u);
     Require(
-        game::layout::HudPursuitBoardElapsedSeconds == 0x4Cu);
+        mw05::layout::HudPursuitBoardElapsedSeconds == 0x4Cu);
     Require(
-        game::layout::HudPursuitBoardUnitCount == 0x58u);
+        mw05::layout::HudPursuitBoardUnitCount == 0x58u);
     Require(
-        game::layout::RacerBustStateProgress == 0x3Cu);
+        mw05::layout::RacerBustStateProgress == 0x3Cu);
 
-    cpa::nfs::GRaceStatusView emptyRaceStatus{};
+    cpa::nfs::GRaceStatus emptyRaceStatus{};
     Require(!emptyRaceStatus.IsValid());
     Require(!emptyRaceStatus.IsRaceTimerRunning());
     Require(emptyRaceStatus.GetRacerCount() == 0);
@@ -933,21 +937,21 @@ int main(int argc, char** argv) {
         0.0f);
 
     alignas(void*) std::uint8_t raceStatusStorage[
-        game::layout::RaceActivelyRacing + 1]{};
-    cpa::nfs::GRaceStatusView raceStatus(
+        offsetof(mw05::native::GRaceStatus, mActivelyRacing) + 1]{};
+    cpa::nfs::GRaceStatus raceStatus(
         reinterpret_cast<cpa::native::GRaceStatus*>(raceStatusStorage));
-    game::GetField<int>(
+    mw05::GetField<int>(
         raceStatusStorage,
-        game::layout::RacePlayMode) =
+        offsetof(mw05::native::GRaceStatus, mPlayMode)) =
         cpa::nfs::eRPM_Racing;
-    game::GetField<std::uint8_t>(
+    mw05::GetField<std::uint8_t>(
         raceStatusStorage,
-        game::layout::RaceActivelyRacing) = 1u;
+        offsetof(mw05::native::GRaceStatus, mActivelyRacing)) = 1u;
     Require(raceStatus.IsRacing());
     Require(!raceStatus.IsRaceTimerRunning());
-    game::GetField<std::uint8_t>(
+    mw05::GetField<std::uint8_t>(
         raceStatusStorage,
-        game::layout::RaceTimerRunning) = 1u;
+        offsetof(mw05::native::GRaceStatus, mRaceTimerRunning)) = 1u;
     Require(raceStatus.IsRaceTimerRunning());
 
     Require(
@@ -960,7 +964,7 @@ int main(int argc, char** argv) {
         cpa::CRacerHeatController::ClampMinimum(
             0.0f, 5.0f) == 1.0f);
 
-    cpa::nfs::IPursuitView emptyPursuit{};
+    cpa::nfs::IPursuit emptyPursuit{};
     Require(!emptyPursuit.IsValid());
     Require(emptyPursuit.GetTargetSimable() == nullptr);
     Require(
@@ -989,31 +993,31 @@ int main(int argc, char** argv) {
     Require(!emptyHud.IsValid());
     Require(!emptyHud.GetPursuitBoard().IsValid());
 
-    cpa::nfs::ISimableView emptySimable{};
+    cpa::nfs::ISimable emptySimable{};
     Require(!emptySimable.IsValid());
     Require(!emptySimable.GetVehicle().IsValid());
-    cpa::nfs::IVehicleView emptyVehicle{};
+    cpa::nfs::IVehicle emptyVehicle{};
     Require(!emptyVehicle.IsValid());
     Require(!emptyVehicle.GetAIVehiclePtr().IsValid());
     {
         void* vehicleVtable[54]{};
-        vehicleVtable[game::slot::VehicleForceStopOn] =
+        vehicleVtable[mw05::slot::VehicleForceStopOn] =
             reinterpret_cast<void*>(&RecordForceStop);
         void* vehicleStorage[2]{vehicleVtable, nullptr};
-        cpa::nfs::IVehicleView vehicle(reinterpret_cast<cpa::native::IVehicle*>(vehicleStorage));
+        cpa::nfs::IVehicle vehicle(reinterpret_cast<cpa::native::IVehicle*>(vehicleStorage));
         g_forceStopVehicle = nullptr;
         g_forceStopArgument = 0;
         Require(vehicle.ForceStopOn());
         Require(g_forceStopVehicle == vehicle.GetNativeObject());
         Require(
             g_forceStopArgument ==
-            game::vehicle_stop::ForceStop);
+            mw05::vehicle_stop::ForceStop);
         g_forceStopArgument = 0;
         Require(vehicle.ForceStopOn(
-            game::vehicle_stop::ArrestedFreeRoam));
+            mw05::vehicle_stop::ArrestedFreeRoam));
         Require(
             g_forceStopArgument ==
-            game::vehicle_stop::ArrestedFreeRoam);
+            mw05::vehicle_stop::ArrestedFreeRoam);
     }
 
     Require(!cpa::nfs::IsTerminalPursuitStatus(
@@ -1065,29 +1069,29 @@ int main(int argc, char** argv) {
             100, 2.0f) == 1300);
 
     Require(
-        game::address::function::BindCarSfxSiren ==
+        mw05::address::function::BindCarSfxSiren ==
         0x004DEE80u);
     Require(
-        game::address::function::UpdateCarSfxSiren ==
+        mw05::address::function::UpdateCarSfxSiren ==
         0x004F03A0u);
     Require(
-        game::address::function::CreateCarSfxSiren ==
+        mw05::address::function::CreateCarSfxSiren ==
         0x004F8750u);
     Require(
-        game::address::function::AssignDefaultCarSfxMixers ==
+        mw05::address::function::AssignDefaultCarSfxMixers ==
         0x004D9010u);
     Require(
-        game::address::vtable::CARSFX_Siren == 0x00899954u);
-    Require(game::slot::CarSfxSirenMethodCount == 13u);
-    Require(game::slot::CarSfxBind == 5u);
-    Require(game::slot::CarSfxInitialize == 7u);
-    Require(game::slot::CarSfxUpdateSound == 10u);
-    Require(game::vehicle_light::PoliceRed == 0x1000u);
-    Require(game::vehicle_light::PoliceBlue == 0x2000u);
-    Require(game::vehicle_light::PoliceCentre == 0x4000u);
-    Require(game::vehicle_light::PoliceAll == 0x7000u);
+        mw05::address::vtable::CARSFX_Siren == 0x00899954u);
+    Require(mw05::slot::CarSfxSirenMethodCount == 13u);
+    Require(mw05::slot::CarSfxBind == 5u);
+    Require(mw05::slot::CarSfxInitialize == 7u);
+    Require(mw05::slot::CarSfxUpdateSound == 10u);
+    Require(mw05::vehicle_light::PoliceRed == 0x1000u);
+    Require(mw05::vehicle_light::PoliceBlue == 0x2000u);
+    Require(mw05::vehicle_light::PoliceCentre == 0x4000u);
+    Require(mw05::vehicle_light::PoliceAll == 0x7000u);
 
-    game::SirenMixerControls sirenMixer{};
+    mw05::SirenMixerControls sirenMixer{};
     sirenMixer.GetPackedVoiceControls() = 0xA5A55A5Au;
     sirenMixer.GetPackedAuxiliaryControl() = 0x12347FFFu;
     sirenMixer.SetSirenVolumePercent(100);
@@ -1111,7 +1115,7 @@ int main(int argc, char** argv) {
         reinterpret_cast<cpa::native::IActivity*>(0x700);
     attachable.SetComObject(owner);
     using AttachableActivityFn =
-        bool(CPA_THISCALL*)(
+        bool(NFSMOD_THISCALL*)(
             cpa::PlayerAttachableAdapter*, void*);
     const auto nativeAttach =
         reinterpret_cast<AttachableActivityFn>(
@@ -1156,34 +1160,34 @@ int main(int argc, char** argv) {
 
     cpa::PlayerPursuitAiAdapter pursuitAi{nullptr};
     using PursuitAiPatrolFn =
-        void(CPA_THISCALL*)(
+        void(NFSMOD_THISCALL*)(
             cpa::PlayerPursuitAiAdapter*);
     using PursuitAiSetActiveFn =
-        void(CPA_THISCALL*)(
+        void(NFSMOD_THISCALL*)(
             cpa::PlayerPursuitAiAdapter*, bool);
     using PursuitAiStartFn =
-        void(CPA_THISCALL*)(
+        void(NFSMOD_THISCALL*)(
             cpa::PlayerPursuitAiAdapter*, void*, void*);
     const auto pursuitAiStart =
         reinterpret_cast<PursuitAiStartFn>(
             pursuitAi.vtable[
                 static_cast<std::size_t>(
-                    cpa::nfs::mw05::IPursuitAISlot::StartPursuit)]);
+                    mw05::abi::IPursuitAISlot::StartPursuit)]);
     const auto pursuitAiPatrol =
         reinterpret_cast<PursuitAiPatrolFn>(
             pursuitAi.vtable[
                 static_cast<std::size_t>(
-                    cpa::nfs::mw05::IPursuitAISlot::StartPatrol)]);
+                    mw05::abi::IPursuitAISlot::StartPatrol)]);
     const auto pursuitAiSetActive =
         reinterpret_cast<PursuitAiSetActiveFn>(
             pursuitAi.vtable[
                 static_cast<std::size_t>(
-                    cpa::nfs::mw05::IPursuitAISlot::SetInPursuit)]);
+                    mw05::abi::IPursuitAISlot::SetInPursuit)]);
     const auto pursuitAiEnd =
         reinterpret_cast<PursuitAiPatrolFn>(
             pursuitAi.vtable[
                 static_cast<std::size_t>(
-                    cpa::nfs::mw05::IPursuitAISlot::EndPursuit)]);
+                    mw05::abi::IPursuitAISlot::EndPursuit)]);
     void* const adapterTarget =
         reinterpret_cast<void*>(0xA000);
     pursuitAiStart(

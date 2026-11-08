@@ -1,8 +1,9 @@
 #pragma once
+#include "platform/sdk.hpp"
 
 #include <algorithm>
 #include <array>
-#include "race/race_status_enums.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RaceStatusEnums.h>
 
 namespace cpa
 {

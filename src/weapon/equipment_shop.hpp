@@ -1,7 +1,7 @@
 #pragma once
 #include "weapon/equipment_profile.hpp"
 #include "ui/shop/shop.hpp"
-#include "platform/calling_conventions.hpp"
+#include "platform/sdk.hpp"
 #include <array>
 #include <map>
 #include <optional>
@@ -41,7 +41,7 @@ private:
     void OnRefreshCart(void* screen) override;
     void OnNotifyCart(void* screen, std::uint32_t message) override;
     void OnDestroyCart(void* screen) override;
-    static bool CPA_FASTCALL RemoveCar(native::PlayerCarDatabase* cars, void*, std::uint32_t key, std::uint32_t flags, bool career);
+    static bool NFSMOD_FASTCALL RemoveCar(native::PlayerCarDatabase* cars, void*, std::uint32_t key, std::uint32_t flags, bool career);
     static bool Text(void* owner, std::uint32_t hash, const char*& result);
     bool CaptureSelected(EquipmentCar& car);
     bool MatchesSelected(const EquipmentCar& car);

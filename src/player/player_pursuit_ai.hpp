@@ -1,12 +1,13 @@
 #pragma once
-#include "vehicle/vehicle_instance.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Vehicle/VehicleInstance.h>
 #include "platform/logger.hpp"
 
 
 #include <windows.h>
 
 #include "core/vector3.hpp"
-#include "platform/mw05/interface_slots.hpp"
+#include <NFSMODSDK/Game.MW05/InterfaceSlots.h>
 
 #include <cstddef>
 #include <cstdint>

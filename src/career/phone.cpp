@@ -1,10 +1,9 @@
-#include "career/sms_context.hpp"
+#include <NFSMODSDK/Game.MW05/Career/SmsContext.h>
 #include "career/phone.hpp"
 
-#include "platform/calling_conventions.hpp"
-#include "platform/game_memory.hpp"
-#include "platform/mw05/addresses.hpp"
-#include "ui/frontend/frontend_database.hpp"
+#include "platform/sdk.hpp"
+#include <NFSMODSDK/Game.MW05/Addresses.h>
+#include <NFSMODSDK/Game.MW05/Frontend/FrontendDatabase.h>
 #include <cstring>
 
 namespace cpa::nfs
@@ -94,7 +93,7 @@ void Phone::Update()
     {
         m_lastAttempt = now;
     }
-    const bool ready = retry && FrontendDatabaseView::Get().GetUserProfile().GetNativeObject() && CanQueueMessage();
+    const bool ready = retry && FrontendDatabase::Get().GetUserProfile().GetNativeObject() && CanQueueMessage();
     for (auto& app : m_applications)
     {
         if (!app.owner || !Synchronize(app))
@@ -132,12 +131,12 @@ PhoneMessage* Phone::FindMessage(void* nativeCareer, unsigned id) const
     {
         return message;
     }
-    using Lookup = PhoneMessage*(CPA_THISCALL*)(void*, unsigned);
+    using Lookup = PhoneMessage*(NFSMOD_THISCALL*)(void*, unsigned);
     const auto* original = m_originalLookup.load();
     const auto address = original
                              ? original
                              : reinterpret_cast<const void*>(GameMemory::Rebase(
-                                 game::address::function::GetSmsMessage
+                                 mw05::address::function::GetSmsMessage
                              ));
     if (!GameMemory::IsExecutableAddress(address))
     {
@@ -154,12 +153,12 @@ PhoneMessage* Phone::FindMessage(void* nativeCareer, unsigned id) const
 
 bool Phone::CanQueueMessage() const
 {
-    return SmsContextView::Get().CanQueue();
+    return SmsContext::Get().CanQueue();
 }
 
 bool Phone::QueueMessage(unsigned id) const
 {
-    return SmsContextView::Get().Queue(id);
+    return SmsContext::Get().Queue(id);
 }
 
 bool Phone::ResolveApplication(void* owner, unsigned id, PhoneMessage*& message)

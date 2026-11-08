@@ -1,12 +1,12 @@
 #include "world/world_system.hpp"
-#include "race/race_status.hpp"
-#include "platform/game_memory.hpp"
+#include <NFSMODSDK/Game.MW05/Race/RaceStatus.h>
+#include "platform/sdk.hpp"
 
 namespace cpa
 {
 void CWorldSystem::Refresh()
 {
-    const auto status = GameMemory::GetImageBase() ? nfs::GRaceStatusView::Get() : nfs::GRaceStatusView{};
+    const auto status = GameMemory::GetImageBase() ? nfs::GRaceStatus::Get() : nfs::GRaceStatus{};
     Update(status.IsValid(), status.IsLoading(), status.IsDrivingSessionActive());
 }
 
@@ -32,12 +32,12 @@ nfs::VehicleList CWorldSystem::GetVehicles() const
     return HasWorld() ? nfs::VehicleList::Capture() : nfs::VehicleList{};
 }
 
-WorldVehicleRef CWorldSystem::TrackVehicle(const nfs::IVehicleView& vehicle) const
+WorldVehicleRef CWorldSystem::TrackVehicle(const nfs::IVehicle& vehicle) const
 {
     return m_vehicles.Track(vehicle, m_lifecycle);
 }
 
-nfs::IVehicleView CWorldSystem::ResolveVehicle(WorldVehicleRef reference) const
+nfs::IVehicle CWorldSystem::ResolveVehicle(WorldVehicleRef reference) const
 {
     return m_vehicles.Resolve(reference, m_lifecycle);
 }

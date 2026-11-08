@@ -1,7 +1,8 @@
 #pragma once
+#include "platform/sdk.hpp"
 #include "world/world_vehicle_ref.hpp"
 #include "world/world_lifecycle.hpp"
-#include "world/vehicle_list.hpp"
+#include <NFSMODSDK/Game.MW05/World/VehicleList.h>
 
 namespace cpa
 {
@@ -9,7 +10,7 @@ namespace cpa
 class WorldVehicleRegistry final
 {
 public:
-    WorldVehicleRef Track(const nfs::IVehicleView& vehicle, const WorldLifecycle& world) const;
-    nfs::IVehicleView Resolve(WorldVehicleRef reference, const WorldLifecycle& world) const;
+    WorldVehicleRef Track(const nfs::IVehicle& vehicle, const WorldLifecycle& world) const;
+    nfs::IVehicle Resolve(WorldVehicleRef reference, const WorldLifecycle& world) const;
 };
 } // namespace cpa
